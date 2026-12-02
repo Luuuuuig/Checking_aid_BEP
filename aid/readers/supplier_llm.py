@@ -20,11 +20,15 @@ value is uncertain when the model marks it, when its text cannot be read as a va
 is its number as printed; a blank one is the line's place, and a repeat gets its count in brackets ("10 (2)", _unique_ids).
 
 Checking the sources. On a PDF with a text layer, a value is also uncertain unless both of these hold:
-- the text its source quotes is on the page the source names (find_source: case, runs of white space and the way an accented
-  letter is composed do not matter);
+- the text its source quotes is on the page the source names (find_source: case, white space and the way an accented letter
+  is composed do not matter, so a quote with a space more or less than the text layer still finds its line; a quote of white
+  space only finds nothing);
 - the value's own text, with runs of white space as one space and its case kept, stands in the line the source names, or
-  in that line joined by spaces with the line before and the line after it (a value wrapped over two lines).
-So a certain value on such a PDF is printed, as the model gives it, on the line it cites or on the line before or after it.
+  in that line joined by spaces with the line before and the line after it (a value wrapped over two lines). A space between
+  a digit and a percent sign does not matter here, in either direction ("5%" stands in a printed "5 %", and "5 %" in "5%");
+  every other space does, so "15%" does not stand in a printed "1 5 %".
+So a certain value on such a PDF is printed, as the model gives it, on the line it cites or on the line before or after it,
+apart from a space between a digit and a percent sign.
 The check cannot tell whether the text was put in the right field (a quantity given as the price of the same line passes),
 nor find a value the model left out. A value given without its text (a whole Document as the answer) has nothing to find and
 is uncertain there. A scan or an image has no text layer, so nothing is checked: its values are uncertain only by the rules
@@ -249,12 +253,16 @@ def _stands_where_cited(text: str | None, source: SourceRef, lines: list[TextLin
     if source.line not in page:
         return False
     window = " ".join(page[number] for number in (source.line - 1, source.line, source.line + 1) if number in page)
-    return _collapsed(text) in _collapsed(window)
+    return _comparable(text) in _comparable(window)
 
 
-def _collapsed(text: str) -> str:
-    """The text with runs of white space as one space and accented letters in one composed form; the case is kept."""
-    return " ".join(unicodedata.normalize("NFC", text).split())
+def _comparable(text: str) -> str:
+    """The text with runs of white space as one space, accented letters in one composed form and no space between a digit and a
+    percent sign ("5 %" is "5%"); the case is kept. Every other space stays, so two numbers side by side ("1 5 %") never read as one."""
+    return _DIGIT_SPACE_PERCENT.sub("%", " ".join(unicodedata.normalize("NFC", text).split()))
+
+
+_DIGIT_SPACE_PERCENT = re.compile(r"(?<=\d) %")
 
 
 def _normalise(field: str, text: str, decimal_comma: bool | None, document_date: date | None) -> str | None:

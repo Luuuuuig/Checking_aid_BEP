@@ -150,8 +150,10 @@ def render_page(pdf: Path, page: int, dpi: int = 150) -> bytes:
 
 
 def find_source(lines: list[TextLine], page: int, needle: str) -> TextLine | None:
-    """The first line of `page` whose text holds `needle`, or None. Case, runs of white space and the way an accented letter
-    is composed do not matter. A needle with no text in it finds nothing, because it would verify nothing."""
+    """The first line of `page` whose text holds `needle`, or None. Case, white space and the way an accented letter is composed
+    do not matter: the needle and the line are compared without their white space, so a space added, removed or doubled anywhere
+    in the needle still finds the line. A needle with no text in it, or with white space only, finds nothing, because it would
+    verify nothing."""
     wanted = _squash(needle)
     if not wanted:
         return None
@@ -159,5 +161,5 @@ def find_source(lines: list[TextLine], page: int, needle: str) -> TextLine | Non
 
 
 def _squash(text: str) -> str:
-    """The text in the form that find_source compares: composed letters, single spaces, no case."""
-    return " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+    """The text in the form that find_source compares: composed letters, no white space, no case."""
+    return "".join(unicodedata.normalize("NFC", text).split()).casefold()

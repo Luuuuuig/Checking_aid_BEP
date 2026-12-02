@@ -873,7 +873,8 @@ def _stands(code: str, text: str) -> bool:
 
 
 def _squashed(text: str) -> str:
-    """The text with runs of white space as one space, accented letters in one composed form and no case, as find_source compares."""
+    """The text with runs of white space as one space, accented letters in one composed form and no case. Unlike find_source, which
+    drops all white space, it keeps one space between words, so that _stands can tell a code that stands as a word of its own."""
     return " ".join(unicodedata.normalize("NFC", text).split()).casefold()
 
 
