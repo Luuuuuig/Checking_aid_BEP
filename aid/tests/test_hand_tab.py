@@ -542,8 +542,8 @@ def test_the_texts_of_the_tab_in_both_languages():
     hand = {key for key in NL if key.startswith("hand_")}
     assert hand == {key for key in EN if key.startswith("hand_")}
     brief = {"hand_tab": ("In Exact invoeren", "Enter in Exact"), "hand_tab_count": ("In Exact invoeren ({n})", "Enter in Exact ({n})"),
-             "hand_intro": ("De assistent verandert zelf niets in Exact. Voer deze wijzigingen in Exact in en vink aan wat u hebt ingevoerd.",
-                            "The assistant changes nothing in Exact itself. Enter these changes in Exact and tick what you have entered."),
+             "hand_intro": ("Er is nog geen verbinding met Exact. Voer deze wijzigingen zelf in Exact in en vink aan wat u hebt ingevoerd.",
+                            "There is no connection to Exact yet. Enter these changes in Exact and tick what you have entered."),
              "hand_nothing": ("Er is niets in te voeren. Nieuwe wijzigingen komen hier vanzelf na een controle of een besluit op Beoordelen.",
                               "There is nothing to enter. New changes appear here automatically after a check or a decision on Review."),
              "hand_done_empty": ("Nog geen afgehandelde wijzigingen in de laatste 14 dagen. Wijzigingen die u afvinkt of laat vallen, verschijnen hier.",
@@ -730,7 +730,7 @@ def test_the_documents_say_what_the_review_round_settled():
     assert "the buyer attaches the confirmation and sets the status Bevestigd in Exact himself" in manual["3.10"]
     assert "the buyer attaches the confirmation and sets the status Bevestigd in Exact himself" in readme
     assert "\"(zelf in Exact doen)\"" in manual["2.1"] and "\"in Exact zelf te doen\"" in manual["2.1"]
-    assert "\"(zelf in Exact doen)\"" in guide and "voegt u zelf toe in Exact" in guide
+    assert "\"(zelf in Exact doen)\"" in guide and "voegt u de bevestiging zelf toe in Exact" in guide
     for words in ("the aid attaches the confirmation", "Then the aid attaches", "sets the PO to Bevestigd", "voegt de assistent de bevestiging toe",
                   "heeft de assistent al verwerkt", "every change it makes, and every change you confirm"):
         assert words not in whole and words not in readme, words
@@ -1252,14 +1252,53 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
                                         "1 confirmation of the last 7 days: attach it in Exact and set the status to Bevestigd."),
              "hand_confirmations_many": ("{n} bevestigingen van de laatste 7 dagen: voeg ze in Exact bij en zet de status op Bevestigd.",
                                          "{n} confirmations of the last 7 days: attach them in Exact and set the status to Bevestigd."),
-             "hand_intro": ("De assistent verandert zelf niets in Exact. Voer deze wijzigingen in Exact in en vink aan wat u hebt ingevoerd.",
-                            "The assistant changes nothing in Exact itself. Enter these changes in Exact and tick what you have entered."),
+             "hand_intro": ("Er is nog geen verbinding met Exact. Voer deze wijzigingen zelf in Exact in en vink aan wat u hebt ingevoerd.",
+                            "There is no connection to Exact yet. Enter these changes in Exact and tick what you have entered."),
              "hand_block": ("Inkooporder of artikelprijzen", "Purchase order or article prices"),
              "hand_block_entered": ("Alles hiervan is ingevoerd", "All of this has been entered")}
     assert {key: (NL[key], EN[key]) for key in texts} == texts
     manual = manual_sections()["2.6"]
     assert "stays at the top of the window while the list scrolls" in manual and "with the answer of every press right under it" in manual
     assert f"\"{NL['hand_confirmations_many'].format(n=2)}\"" in manual and "before the handled changes" in manual
+
+
+def test_the_texts_say_there_is_no_connection_to_exact_yet():
+    """The target design of 2 December 2026: the aid writes into Exact once it is connected. So no text says that it never
+    writes there; each says that there is no connection yet, and the manual and the README say what the aid does once there is."""
+    manual, readme = Path("aid/MANUAL.md").read_text(encoding="utf-8"), Path("aid/README.md").read_text(encoding="utf-8")
+    for words in ('It writes nothing in Exact yet, because there is no connection to Exact (section 3.10). Once connected, it writes changes '
+                  'within the margins itself, writes what the buyer accepts with the button on "In Exact invoeren", and sets the order to '
+                  '"Bevestigd" with the PDF files attached.',
+                  "**You enter the changes in Exact.** Until there is a connection to Exact, the aid changes nothing in Exact itself (section 3.10):",
+                  "The aid changes nothing in Exact yet: there is no connection, and from your seat no program reaches Exact.",
+                  f"Under the line \"{NL['hand_intro']}\"",
+                  "Until there is a connection to Exact, attach that file to the order in Exact and set its status to Bevestigd; then the aid "
+                  "does this after each case.",
+                  "**The list.** The aid writes nothing in Exact yet, because there is no connection.",
+                  "No command builds a write route into Exact yet; it is built once IT names a route.",
+                  "The aid connects to Exact through what Exact itself delivers, and, until a connection exists, it changes nothing in Exact.",
+                  "dus zolang er geen verbinding met Exact is, voegt u de bevestiging zelf toe in Exact en zet u de order daar zelf op Bevestigd, zoals nu.",
+                  "**Let op:** zolang er geen verbinding met Exact is, verandert de pagina zelf niets in Exact.",
+                  "is de zaak afgesloten: voeg dan, zolang er geen verbinding met Exact is, de bevestiging zelf toe aan de order in Exact",
+                  "**In Exact invoeren.** Zolang er geen verbinding met Exact is, verandert de assistent zelf niets in Exact.",
+                  "Only with a program's write route, which no installation has yet (section 3.10), the label can also be",
+                  "as its tests run it; no installation shows any of it yet.",
+                  "The import prepares its changes; it writes nothing to Exact yet.",
+                  "Zolang er geen verbinding met Exact is, verandert de assistent niets in Exact. Staat er \"De gegevens zijn veranderd"):
+        assert words in manual, words
+    assert ("The aid writes nothing in Exact yet: there is no connection, so until there is one the buyer enters each change" in readme
+            and "Once connected, the aid writes changes within the margins itself, writes what the buyer accepts with the button, and sets "
+                "Bevestigd with the PDF files attached." in readme
+            and "`exact_base_url` must stay empty: no command builds a write route into Exact yet, and" in readme)
+    for stale in ("no installation does)", "no installation does (", "The aid changes nothing in Exact itself", "verandert zelf niets in Exact.", "writes nothing in Exact at all",
+                  "de pagina verandert zelf niets", "The aid writes nothing in Exact.", "and it changes nothing in Exact",
+                  "which no installation has (", "no installation shows any of it;", "the aid writes nothing in Exact, and",
+                  "always prepares its changes", "In Exact verandert de assistent niets", "write route into Exact:", "write route into Exact,",
+                  "no installation has and no command builds (", "no command builds:", "which no command builds;"):
+        assert stale not in manual + readme, stale
+    for strings in (NL, EN):
+        assert not [key for key, text in strings.items() if re.search(
+            r"verandert zelf niets in Exact|in Exact verandert de assistent|changes nothing in Exact itself|and changes nothing in Exact", text)]
 
 
 def test_the_hand_tab_label_follows_the_list_and_leaves_the_ticks(tmp_path, madeup_out):

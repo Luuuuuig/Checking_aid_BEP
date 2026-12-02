@@ -4089,9 +4089,9 @@ def test_both_languages_hold_the_same_keys():
         assert re.findall(r"\{(\w+)\}", nl[key]) == re.findall(r"\{(\w+)\}", en[key]), key       # the same places for the same values
         assert not re.search(r"[—–_]", nl[key] + en[key]), key                                  # no dash, and no setting's name
     assert (nl["exact_title"], en["exact_title"]) == ("Koppeling met Exact", "Connection to Exact")
-    assert nl["exact_intro"] == ("De assistent leest wat Exact zelf levert en verandert zelf niets in Exact. Hier stelt u in hoe de documenten uit "
+    assert nl["exact_intro"] == ("De assistent leest wat Exact zelf levert en verandert, zolang er geen verbinding is, zelf niets in Exact. Hier stelt u in hoe de documenten uit "
                                  "Exact eruitzien. Uw voorbeeldbestanden blijven op deze pc.")
-    assert en["exact_intro"] == ("The assistant reads what Exact itself delivers and changes nothing in Exact. Here you set what the documents "
+    assert en["exact_intro"] == ("The assistant reads what Exact itself delivers and, until there is a connection, changes nothing in Exact. Here you set what the documents "
                                  "from Exact look like. Your sample files stay on this PC.")
     assert (nl["exact_part_po"], en["exact_part_po"]) == ("1. Inkooporders die Exact per e-mail stuurt (pdf)",
                                                           "1. Purchase orders that Exact sends by e-mail (PDF)")

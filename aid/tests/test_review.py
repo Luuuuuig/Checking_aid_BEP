@@ -3460,14 +3460,14 @@ def test_the_manual_says_what_a_write_made_and_not_verified_is_and_what_an_undo_
                   "\"write outcome not known: check in Exact\"", "\"not applied: an earlier change waits for a look in Exact\""):
         assert words in troubles, words
     for words in ("puts the change on the list \"In Exact invoeren\" for the buyer to enter",
-                  "It writes nothing in Exact itself, and no installation does (section 3.10).",
+                  "It writes nothing in Exact yet, because there is no connection to Exact (section 3.10).",
                   "puts both on the list \"In Exact invoeren\" for the buyer to enter"):
         assert words in one, words
     assert "web API route" not in one and "the aid makes the change itself" not in whole and "the aid writes the new" not in whole
     # the last round (V10 to V13): no command builds the route, and the buyer's guide does not speak of it
     sentence = ('exact_base_url is set, but this version of the aid writes nothing in Exact: every change is prepared for the tab '
                 '"In Exact invoeren". Remove exact_base_url from the settings file.')
-    no_route = "Only with a program's write route, which no installation has (section 3.10)."
+    no_route = "Only with a program's write route, which no installation has yet (section 3.10)."
     for row in (f"| write made, not verified: check in Exact | {NOT_VERIFIED_NL} | {NOT_VERIFIED_EN} | {no_route} ",
                 f"| write outcome not known: check in Exact | {NOT_SURE_NL} | {NOT_SURE_EN} | {no_route} ",
                 f"| not applied: an earlier change waits for a look in Exact ... | {nl[behind]} | {en[behind]} | {no_route} "):
@@ -3485,8 +3485,8 @@ def test_the_manual_says_what_a_write_made_and_not_verified_is_and_what_an_undo_
                   "by \"leeg\" where the field was empty before the write and \"onbekend\" where nothing was read, as its put-back does"):
         assert words in route, words
     settings_file, starting, capture = section("3.2", "3.3"), section("3.4", "3.5"), section("3.13", "3.14")
-    assert "| `exact_base_url` | `null` | Must stay `null` or empty. No command builds a write route into Exact" in settings_file
-    assert "no command reads `AID_EXACT_TOKEN` (section 3.10)" in settings_file and "the Exact route (" not in settings_file
+    assert "| `exact_base_url` | `null` | Must stay `null` or empty. No command builds a write route into Exact yet:" in settings_file
+    assert "There is no Exact token: the aid writes nothing in Exact yet, and no command reads `AID_EXACT_TOKEN` (section 3.10)" in settings_file and "the Exact route (" not in settings_file
     assert "`AID_EXACT_TOKEN` is not used: no command reads it (section 3.10)" in starting and "$env:AID_MAIL_PASSWORD" in starting
     assert "its writer is the prepared writer" in capture and "`AID_EXACT_TOKEN` is not used" in capture
     assert "**A settings file with `exact_base_url` set.**" in troubles and sentence in troubles

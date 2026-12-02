@@ -10,12 +10,18 @@ import pytest
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 
+from aid.comparison import compare
+from aid.decider import NoDecider
 from aid.evalscripts.score_reading import expected_fields, score_reading
 from aid.madeup.generate import load_specs
+from aid.matching import match_lines
 from aid.readers.llm_client import LlmResponse, RecordedClient
 from aid.readers.pdf_text import extract_lines
 from aid.readers.supplier_llm import ReaderError, documents_to_record, main, read_supplier_document, reading_schema
+from aid.review.app import FlagRow
+from aid.review.page import _describe
 from aid.schema import DocLine, DocValue, Document, SourceRef
+from aid.tests.fakes import line, po
 from aid.tests.helpers import answer_from_spec, document_from_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -406,3 +412,56 @@ def test_the_recorder_names_no_model(capsys):
     help_text = capsys.readouterr().out
     assert "<model id>" in help_text and "<model id>" in module.__doc__
     assert not re.search(r"claude-[a-z]", help_text + module.__doc__)
+
+
+# --- line ids that repeat ---
+
+def answer_with_lines(ids: list[str], rows: list[tuple[str, str, str]]) -> str:
+    """A reading of a screenshot with a line for each id: its item code, quantity and unit price as printed, each cited."""
+    def shown(text, line): return {"text": text, "source": {"page": 1, "line": line, "text": text}, "uncertain": False}
+    lines = [{"line_id": line_id, **{name: nothing_shown() for name in FIELDS},
+              "item_code": shown(code, n), "quantity": shown(qty, n), "unit_price": shown(price, n)}
+             for n, (line_id, (code, qty, price)) in enumerate(zip(ids, rows), 1)]
+    return json.dumps({"language": "nl", **{name: nothing_shown() for name in HEADER}, "lines": lines})
+
+
+def read_ids(tmp_path: Path, ids: list[str], rows: list[tuple[str, str, str]] | None = None) -> Document:
+    """The Document the reader makes of a reading whose lines carry these ids."""
+    (tmp_path / "page.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    rows = rows or [(f"KM-{n}", "1", "1,00") for n in range(1, len(ids) + 1)]
+    return read_supplier_document(tmp_path / "page.png", FakeClient([answer_with_lines(ids, rows)]))[0]
+
+
+def test_two_lines_with_the_same_id_are_matched_and_compared_each_with_its_own_values(tmp_path):
+    doc = read_ids(tmp_path, ["10", "10"], [("KM-1", "3", "12,50"), ("KM-2", "5", "22,00")])
+    assert [one.line_id for one in doc.lines] == ["10", "10 (2)"]
+    po_doc = po([line("KM-1", "3", "12.50"), line("KM-2", "5", "20.00")])
+    findings = compare(match_lines(doc, po_doc, NoDecider()), doc, po_doc, "confirmation")
+    assert [(f.field, f.po_line_ids, f.doc_line_ids, f.doc_value.value) for f in findings.flags] == [("price", ["2"], ["10 (2)"], "22.00")]
+    assert {(m.field, tuple(m.po_line_ids), tuple(m.doc_line_ids)) for m in findings.matches} >= {
+        ("price", ("1",), ("10",)), ("quantity", ("1",), ("10",)), ("quantity", ("2",), ("10 (2)",))}
+
+
+def test_each_repeat_of_an_id_gets_its_own_mark(tmp_path):
+    assert [line.line_id for line in read_ids(tmp_path, ["10", "20", "10", "10", "10"]).lines] == ["10", "20", "10 (2)", "10 (3)", "10 (4)"]
+    assert [line.line_id for line in read_ids(tmp_path, [" 10", "10 "]).lines] == ["10", "10 (2)"]
+
+
+def test_a_mark_never_takes_an_id_that_is_printed(tmp_path):
+    assert [line.line_id for line in read_ids(tmp_path, ["10", "10", "10 (2)"]).lines] == ["10", "10 (3)", "10 (2)"]
+
+
+def test_a_reading_without_repeats_keeps_its_ids(tmp_path):
+    ids = ["10", "20", "A-3", "10.1", "", "1"]
+    assert [line.line_id for line in read_ids(tmp_path, ids).lines] == ["10", "20", "A-3", "10.1", "5", "1"]
+
+
+def test_a_blank_id_is_numbered_by_its_place_and_never_takes_a_printed_id(tmp_path):
+    assert [line.line_id for line in read_ids(tmp_path, ["", "", " "]).lines] == ["1", "2", "3"]
+    assert [line.line_id for line in read_ids(tmp_path, ["", "1"]).lines] == ["1 (2)", "1"]       # line 2 prints "1": the blank line 1 gives way
+    assert [line.line_id for line in read_ids(tmp_path, ["2", ""]).lines] == ["2", "2 (2)"]
+
+
+def test_the_review_page_shows_a_marked_id_as_it_is():
+    row = FlagRow(item_id="1", field="price", line="10 (2)", po_value="12.50", doc_value="22.00", po_source="", doc_source="", thumbnail=None)
+    assert "regel 10 (2)" in _describe(row, "nl") and "line 10 (2)" in _describe(row, "en")

@@ -6,6 +6,8 @@ writes its output to the case folder as steps/<nn>_<name>.json and records it in
     01_po_versions    what the store gives the case's PO to be matched against (PoStore.candidates of aid/po_store.py): its PDF
                       versions, or the PO as it stands alone when that is a look from an ERP export and the case is a cart or the PO
                       has no PDF version; none when the PO number is unknown
+    02_completeness   written only when a reading by an AI service left out lines that stand on the document (see "An incomplete
+                      reading" below): the readings of the document, with what each left out and its tokens
     02_read_document  the supplier's document, the first input file of the case, as deps.reader reads it
     03_version        the version the document answers (aid/versioning.py), among those of step 01. A cart is checked against the PO
                       as it stands: the last of step 01, the latest PDF version or the look from the export
@@ -42,6 +44,19 @@ no version was selected, an action of R09 with the reason "no version selected" 
 that the buyer sees that nothing was compared and decides that item as any other. So it is for a cart whose order the pre-check
 could only guess by the cart's items (aid/sources/capture.py: an order the aid is not sure of, or one that was sent already): its
 action has the reason GUESSED_CART, by which the review page and the digest name that guess in its own words.
+
+An incomplete reading. An AI service may answer with a valid reading that holds fewer lines than the document (MU04 on 2 December
+2026: 5 of its 32 lines, an answer not cut off). A reading by the LLM reader (its reader "llm:...") of a document with a text layer
+is checked against the item codes of the lines of the PO's versions of step 01 (of a cart, the last): a code that stands in the text
+layer as a word of its own, while no line of the reading carries it in its item code or its description, is a line the reading left
+out. A code that stands nowhere in the text is a line that is really not on the document, and leaves nothing out; a scan, a picture
+and a reading of the template parser or the cart reader are not checked. A reading that leaves out a line is read once more, and the
+reading that leaves out fewer is used, the first on a tie; a second reading that fails with a ReaderError leaves the first. Step
+02_completeness, {"used": 1 or 2, "complete": bool, "readings": [{"lines", "left_out", "input_tokens", "output_tokens", "request_id"}
+and "document" for the reading not used, or {"error", ...} for a second reading that failed]}, and the audit's calls keep both. When
+the reading used still leaves lines out, one REVIEW action of the pipeline's own rule INCOMPLETE_RULE, "I01", with the reason
+incomplete_reason(<the number of lines left out>), covers the whole case as GUESSED_RULE does (below) and comes before an action of
+G01 or L01: nothing is written or asked, nothing leaves the list "In Exact invoeren", and the buyer checks the confirmation himself.
 
 Entered values. The aid changes nothing in Exact: the buyer enters each change from the list "In Exact invoeren" and ticks it off,
 or the aid sees it in a newer print of the order (aid/execution/by_hand.py). Which version is selected never rests on those marks:
@@ -170,6 +185,7 @@ import json
 import re
 import time
 import traceback
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime
@@ -195,6 +211,7 @@ from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, REPLIES, SENT_FILE, 
 from aid.po_store import PoStore, PoVersion
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.llm_client import LlmResponse, ReaderError
+from aid.readers.pdf_text import extract_lines
 from aid.readers.supplier_llm import reading_request
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template
 from aid.routing import (NO_VERSION, RULE_SETTINGS, Action, CaseContext, MessageSpec, findings_by_id, route,
@@ -237,9 +254,19 @@ GUESSED_RULE = "G01"                             # the pipeline's own rule of th
                                                  # an id of its own: P01 is the price list's rule (aid/pricelist.py)
 UNREAD_LIST = "the list of changes to enter in Exact could not be read"     # the reason of a case that ran while it could not
 UNREAD_RULE = "L01"                              # the pipeline's own rule of that reason: one REVIEW action for the whole case, as G01
+INCOMPLETE_RULE = "I01"                          # the pipeline's own rule of a reading that left out lines: one REVIEW action, as G01
+INCOMPLETE = "reading incomplete: "              # the reason of that rule begins so (incomplete_reason), and its label is of "<this>*"
 ENTERED_STEP = "03_entered.json"                 # the step file of the values entered in Exact, under a case's steps
+COMPLETENESS_STEP = "02_completeness.json"       # the step file of a reading that left out lines, under a case's steps
 DISPOSITION_FILE = "dispositions.csv"
 DISPOSITION_COLUMNS = ("case_id", "version_selected", "line_id", "field", "decision", "source", "note")   # evaluation/templates/dispositions.csv
+
+
+def incomplete_reason(count: int) -> str:
+    """The reason of rule I01 for a reading that leaves out `count` lines that stand on the document."""
+    if count == 1:
+        return f"{INCOMPLETE}1 line that stands on the document is missing in the reading"
+    return f"{INCOMPLETE}{count} lines that stand on the document are missing in the reading"
 
 
 class Deps(BaseModel, arbitrary_types_allowed=True):
@@ -322,6 +349,7 @@ class _Run:
         self.po_lines: dict[str, DocLine] = {}   # the lines of the selected version by line id, which a question's table shows
         self.listed = False                          # the list "In Exact invoeren" was read for the selected version (entered)
         self.unread = False                          # that list could not be read: the case goes to the buyer (UNREAD_RULE)
+        self.incomplete = 0                          # the lines the reading used leaves out: the case goes to the buyer (INCOMPLETE_RULE)
         self.ctx: CaseContext | None = None
         self.actions: list[Action] = []
         self.entries: list[WriteLogEntry] = []
@@ -393,7 +421,7 @@ class _Run:
         self.end(1, {"po_number": self.case.po_number, "versions": [version.model_dump(mode="json") for version in versions]})
 
         self.begin("read_document")
-        doc = self.read()
+        doc = self.read(versions[-1:] if self.case.kind == "cart" else versions)
         self.end(2, doc)
 
         self.begin("version")
@@ -424,7 +452,8 @@ class _Run:
         self.ctx = ctx = self.context(po)
         self.actions = route(findings, ctx, self.settings)
         guessed = GUESSED_CART if self.case.kind == "cart" else GUESSED_PO
-        whole = [(GUESSED_RULE, guessed)] if self.case.po_found_by is not None else []             # a guessed PO: the buyer checks it first
+        whole = [(INCOMPLETE_RULE, incomplete_reason(self.incomplete))] if self.incomplete else []   # lines left out: the buyer reads it
+        whole += [(GUESSED_RULE, guessed)] if self.case.po_found_by is not None else []            # a guessed PO: the buyer checks it
         whole += [(UNREAD_RULE, UNREAD_LIST)] if self.unread else []                              # no list: the aid does not know what Exact holds
         if whole:                                    # the whole case goes to the buyer (see the module docstring)
             finding_ids = [flag.flag_id for flag in sorted(findings.flags, key=_id_order)] + _uncompared_ids(findings)
@@ -484,9 +513,9 @@ class _Run:
     def withdrawn(self, po: PoVersion | None) -> None:
         """Take off the list the open changes of the lines whose value this case's document names again as the marks say Exact holds
         it (withdraw of aid/execution/by_hand.py): a later document asked another value, and the supplier returns to the entered one.
-        Only for a case that was compared with the list read, and whose PO is no guess; a list that cannot be written just then
-        keeps its rows."""
-        if po is None or self.findings is None or not self.listed or self.case.po_found_by is not None:
+        Only for a case that was compared with the list read, whose PO is no guess and whose reading left out no line; a list that
+        cannot be written just then keeps its rows."""
+        if po is None or self.findings is None or not self.listed or self.case.po_found_by is not None or self.incomplete:
             return
         confirmed = {(match.po_line_ids[0], match.field) for match in self.findings.matches
                      if match.field in LIST_FIELDS.values() and len(match.po_line_ids) == 1}
@@ -497,13 +526,47 @@ class _Run:
         except OSError:
             pass
 
-    def read(self) -> Document:
-        """Step 02: the case's first input file, read by deps.reader. When the reader returns its model's response, the call is
-        recorded, and for a reading by the LLM reader its model too; a ReaderError that carries the model's last answer has that call
-        recorded before it fails the case."""
+    def read(self, versions: list[PoVersion]) -> Document:
+        """Step 02: the case's first input file, read by deps.reader (read_once), and once more when a reading by an AI service left
+        out lines that stand on the document (see "An incomplete reading" in the module docstring): `versions` are the PO's versions
+        the document may answer, whose item codes are looked for. Step 02_completeness is written, and recorded in the audit, only
+        when the first reading left out a line; a step file that an earlier attempt of the case left is removed when this run writes
+        none."""
         if not self.case.input_files:
             raise ValueError(f"case {self.case.case_id} has no document to read")
         path = self.case.input_files[0]
+        written = False
+        try:
+            doc, response = self.read_once(path)
+            codes = _po_codes(versions) if _llm_prompt_version(doc) is not None else []
+            text = _text_layer(path) if codes else ""
+            left_out = _left_out(doc, codes, text)
+            if not left_out:
+                return doc
+            started = time.monotonic()
+            readings = [(doc, response, left_out, None)]
+            try:
+                second, again = self.read_once(path)
+                readings.append((second, again, _left_out(second, codes, text), None))
+            except ReaderError as error:             # no second reading: the first one stays, with what it leaves out
+                readings.append((None, error.response, None, f"{type(error).__name__}: {error}"))
+            usable = [number for number, (reading, _, _, _) in enumerate(readings) if reading is not None]
+            used = min(usable, key=lambda number: len(readings[number][2]))     # the fewest lines left out, the first on a tie
+            doc, self.incomplete = readings[used][0], len(readings[used][2])
+            payload = {"used": used + 1, "complete": not self.incomplete,
+                       "readings": [_reading_record(*reading, used=number == used) for number, reading in enumerate(readings)]}
+            written = True
+            self.case.write_step(2, "completeness", payload)
+            self.audit.step("completeness", payload, time.monotonic() - started)
+            return doc
+        finally:
+            if not written:
+                (self.case.root / "steps" / COMPLETENESS_STEP).unlink(missing_ok=True)
+
+    def read_once(self, path: Path) -> tuple[Document, LlmResponse | None]:
+        """One reading of the document by deps.reader, and the model's response when the reader returns it. The call is then
+        recorded, and for a reading by the LLM reader its model too; a ReaderError that carries the model's last answer has that call
+        recorded before it is raised."""
         try:
             read = self.deps.reader(path, self.case.kind)
         except ReaderError as error:
@@ -511,12 +574,12 @@ class _Run:
                 self.audit.call("reader", error.response)
             raise
         if not isinstance(read, tuple):
-            return read
+            return read, None
         doc, response = read
         self.audit.call("reader", response)
         if (prompt_version := _llm_prompt_version(doc)) is not None:
             self.audit.model(response.model, prompt_version, reading_request(path, self.case.kind, prompt_version).system, role="reader")
-        return doc
+        return doc, response
 
     def context(self, po: PoVersion | None) -> CaseContext:
         """The context of the routing (see the module docstring)."""
@@ -691,6 +754,55 @@ def _llm_prompt_version(doc: Document) -> str | None:
     """The prompt version of a reading by the LLM reader, which names its reader "llm:<client name>:<prompt version>"; None for any
     other reader."""
     return doc.reader.rpartition(":")[2] if doc.reader.startswith("llm:") else None
+
+
+def _po_codes(versions: list[PoVersion]) -> list[str]:
+    """The item codes of the lines of the PO's versions, each once, the latest version's first, in the order of its lines."""
+    codes = {}
+    for version in reversed(versions):
+        for line in version.document.lines:
+            if (code := line.item_code.value) and _squashed(code):
+                codes.setdefault(_squashed(code), code.strip())
+    return list(codes.values())
+
+
+def _text_layer(path: Path) -> str:
+    """The text layer of a PDF document as one text in the form _squashed gives it; "" for a scan, a picture or any other file."""
+    if Path(path).suffix.lower() != ".pdf":
+        return ""
+    return " ".join(_squashed(line.text) for line in extract_lines(path))
+
+
+def _left_out(doc: Document, codes: list[str], text: str) -> list[str]:
+    """The item codes among `codes` that stand in the text layer `text` while no line of the reading carries them, in their order: a
+    line carries a code that stands, as a word of its own, in its item code or its description, so that a merged line ("KM-1901 /
+    KM-1902") carries both. A document without a text layer leaves out nothing that can be told."""
+    if not text:
+        return []
+    carried = " ".join(_squashed(part) for line in doc.lines for value in (line.item_code, line.description)
+                       for part in (value.value, value.text) if part)
+    return [code for code in codes if _stands(code, text) and not _stands(code, carried)]
+
+
+def _stands(code: str, text: str) -> bool:
+    """Whether the code stands in the text as a word of its own: no letter or digit right before or after it (KM-1 is not in KM-12)."""
+    return re.search(rf"(?<![^\W_]){re.escape(_squashed(code))}(?![^\W_])", text) is not None
+
+
+def _squashed(text: str) -> str:
+    """The text with runs of white space as one space, accented letters in one composed form and no case, as find_source compares."""
+    return " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+
+
+def _reading_record(doc: Document | None, response: LlmResponse | None, left_out: list[str] | None, error: str | None,
+                    used: bool) -> dict:
+    """A reading as step 02_completeness records it: its lines, the item codes it left out and the tokens of its request; the whole
+    reading when it is not the one used (the one used is step 02), and the error of a second reading that failed."""
+    record = {"lines": len(doc.lines), "left_out": left_out} if doc is not None else {"error": error}
+    record |= {name: getattr(response, name, None) for name in ("input_tokens", "output_tokens", "request_id")}
+    if doc is not None and not used:
+        record["document"] = doc.model_dump(mode="json")
+    return record
 
 
 _PROMPT_VERSION = re.compile(r"<!--\s*\w+\s+(v\d+)\s*-->")      # the first line of a prompt file: "<!-- decide v1 -->"

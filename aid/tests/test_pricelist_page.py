@@ -2153,10 +2153,10 @@ TEXTS = {
                         "Koppeling met Exact, deel 3.",
                         "The columns of the export of the articles are not set yet. That is done at the installation: Settings, Connection to "
                         "Exact, part 3."),
-    "pricelist_intro": ("Vergelijk hier een prijslijst met uw inkoopprijzen uit Exact en zet de wijzigingen op de lijst In Exact invoeren; in "
-                        "Exact verandert de assistent zelf niets.",
-                        "Compare a supplier's price list with your Exact purchase prices and put the changes on the list Enter in Exact; the "
-                        "assistant changes nothing in Exact itself."),
+    "pricelist_intro": ("Vergelijk hier een prijslijst met uw inkoopprijzen uit Exact en zet de wijzigingen op de lijst In Exact invoeren; zolang "
+                        "er geen verbinding met Exact is, verandert de assistent daar zelf niets.",
+                        "Compare a supplier's price list with your Exact purchase prices and put the changes on the list Enter in Exact; until "
+                        "there is a connection to Exact, the assistant changes nothing there itself."),
     "pricelist_supplier": ("Leverancier", "Supplier"),
     "pricelist_supplier_help": ("Kies de leverancier, of typ de naam bij een nieuwe leverancier.",
                                 "Choose the supplier, or type the name for a new supplier."),

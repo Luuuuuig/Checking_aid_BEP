@@ -3,7 +3,8 @@
 A key with a prefix labels a value of the aid: "field:<field>" a field of the comparison, "pair:<kind>" the kind of a matched pair,
 "kind:<kind>" a write operation, "status:<status>" the status of a case, and "reason:<text>" a reason of a row (the reason of a
 review item, the detail of a flag or the reason of an uncompared item). A reason key that ends in " *" labels every reason that
-begins with the text before the asterisk, for the reasons that name a write or a number of days. The page shows these labels and
+begins with the text before the asterisk, for the reasons that name a write or a number of days; in such a label "{count}" stands
+for the first number of the rest of the reason (the lines that a reading left out). The page shows these labels and
 never the texts themselves, so that no rule code and no setting value reaches it. reason_label gives the label of a reason, for
 the page and for the digest (aid/notify.py), which imports these strings and not gradio. "message_not_sent" is what the page says
 after a close whose message could not be sent, followed by "not_sent:<cause>", the kind of its cause and what to do about it
@@ -179,6 +180,8 @@ that the press "pricelist_remove" asks under the supplier's field, with its two 
 parts. "hand_pricelist" and "hand_pricelist_entered" are the one press of the tab "In Exact invoeren" for the article prices of one
 price list.
 """
+import re
+
 
 STRINGS: dict[str, dict[str, str]] = {
     "nl": {
@@ -263,7 +266,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_tab": "In Exact invoeren",
         "hand_tab_count": "In Exact invoeren ({n})",
         "hand_tab_unread": "In Exact invoeren (?)",
-        "hand_intro": "De assistent verandert zelf niets in Exact. Voer deze wijzigingen in Exact in en vink aan wat u hebt ingevoerd.",
+        "hand_intro": "Er is nog geen verbinding met Exact. Voer deze wijzigingen zelf in Exact in en vink aan wat u hebt ingevoerd.",
         "hand_nothing": "Er is niets in te voeren. Nieuwe wijzigingen komen hier vanzelf na een controle of een besluit op Beoordelen.",
         "hand_block_po": "Inkooporder {number} ({supplier})",
         "hand_block_po_alone": "Inkooporder {number}",
@@ -593,8 +596,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_tab": "Prijslijst",
         "pricelist_unset": ("De kolommen van de export van de artikelen zijn nog niet ingesteld. Dat gebeurt bij de installatie: Instellingen, "
                             "Koppeling met Exact, deel 3."),
-        "pricelist_intro": ("Vergelijk hier een prijslijst met uw inkoopprijzen uit Exact en zet de wijzigingen op de lijst In Exact invoeren; in "
-                            "Exact verandert de assistent zelf niets."),
+        "pricelist_intro": ("Vergelijk hier een prijslijst met uw inkoopprijzen uit Exact en zet de wijzigingen op de lijst In Exact invoeren; zolang "
+                            "er geen verbinding met Exact is, verandert de assistent daar zelf niets."),
         "pricelist_supplier": "Leverancier",
         "pricelist_supplier_help": "Kies de leverancier, of typ de naam bij een nieuwe leverancier.",
         "pricelist_state": "Inkoopprijzen van {supplier} opgenomen op {time} uit {file}: {articles}.",
@@ -1019,7 +1022,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_problem:supplier_name": "een naam van 1 tot 80 tekens",
         "settings_problem:language": "Nederlands of English",
         "exact_title": "Koppeling met Exact",
-        "exact_intro": ("De assistent leest wat Exact zelf levert en verandert zelf niets in Exact. Hier stelt u in hoe de documenten uit "
+        "exact_intro": ("De assistent leest wat Exact zelf levert en verandert, zolang er geen verbinding is, zelf niets in Exact. Hier stelt u in hoe de documenten uit "
                         "Exact eruitzien. Uw voorbeeldbestanden blijven op deze pc."),
         "exact_part_po": "1. Inkooporders die Exact per e-mail stuurt (pdf)",
         "exact_layout": "Opmaak van de inkooporder",
@@ -1383,6 +1386,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:new supplier": "Nieuwe leverancier",
         "reason:supplier marked for review": "Leverancier gemarkeerd voor beoordeling",
         "reason:no version selected": "Geen versie van de inkooporder gekozen",
+        "reason:reading incomplete: *": ("De lezing van de orderbevestiging is onvolledig. Regels die op het document staan maar in de "
+                                         "lezing ontbreken: {count}. De assistent vroeg de leverancier niets en bereidde niets voor: "
+                                         "controleer de orderbevestiging zelf."),
         "reason:PO found otherwise than by the number recognition": ("Kijk na of dit de goede inkooporder is: de assistent vond haar niet "
                                                                      "aan het nummer achter een van de woorden van de nummerherkenning."),
         "reason:the list of changes to enter in Exact could not be read": ("De lijst In Exact invoeren kon niet worden gelezen: de "
@@ -1497,7 +1503,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_tab": "Enter in Exact",
         "hand_tab_count": "Enter in Exact ({n})",
         "hand_tab_unread": "Enter in Exact (?)",
-        "hand_intro": "The assistant changes nothing in Exact itself. Enter these changes in Exact and tick what you have entered.",
+        "hand_intro": "There is no connection to Exact yet. Enter these changes in Exact and tick what you have entered.",
         "hand_nothing": "There is nothing to enter. New changes appear here automatically after a check or a decision on Review.",
         "hand_block_po": "Purchase order {number} ({supplier})",
         "hand_block_po_alone": "Purchase order {number}",
@@ -1818,8 +1824,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_tab": "Price list",
         "pricelist_unset": ("The columns of the export of the articles are not set yet. That is done at the installation: Settings, "
                             "Connection to Exact, part 3."),
-        "pricelist_intro": ("Compare a supplier's price list with your Exact purchase prices and put the changes on the list Enter in Exact; the "
-                            "assistant changes nothing in Exact itself."),
+        "pricelist_intro": ("Compare a supplier's price list with your Exact purchase prices and put the changes on the list Enter in Exact; until "
+                            "there is a connection to Exact, the assistant changes nothing there itself."),
         "pricelist_supplier": "Supplier",
         "pricelist_supplier_help": "Choose the supplier, or type the name for a new supplier.",
         "pricelist_state": "Purchase prices of {supplier} filed on {time} from {file}: {articles}.",
@@ -2229,7 +2235,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_problem:supplier_name": "a name of 1 to 80 characters",
         "settings_problem:language": "Nederlands or English",
         "exact_title": "Connection to Exact",
-        "exact_intro": ("The assistant reads what Exact itself delivers and changes nothing in Exact. Here you set what the documents from "
+        "exact_intro": ("The assistant reads what Exact itself delivers and, until there is a connection, changes nothing in Exact. Here you set what the documents from "
                         "Exact look like. Your sample files stay on this PC."),
         "exact_part_po": "1. Purchase orders that Exact sends by e-mail (PDF)",
         "exact_layout": "Layout of the purchase order",
@@ -2584,6 +2590,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:new supplier": "New supplier",
         "reason:supplier marked for review": "Supplier marked for review",
         "reason:no version selected": "No version of the purchase order chosen",
+        "reason:reading incomplete: *": ("The reading of the confirmation is incomplete. Lines that stand on the document but are "
+                                         "missing in the reading: {count}. The assistant asked the supplier nothing and prepared "
+                                         "nothing: check the confirmation yourself."),
         "reason:PO found otherwise than by the number recognition": ("Check that this is the right purchase order: the assistant did not "
                                                                      "find it by the number after a word of the number recognition."),
         "reason:the list of changes to enter in Exact could not be read": ("The list Enter in Exact could not be read: the assistant "
@@ -2623,10 +2632,13 @@ STRINGS: dict[str, dict[str, str]] = {
 
 def reason_label(reason: str, strings: dict[str, str]) -> str | None:
     """The label of a reason among the strings of a language (STRINGS["nl"] or STRINGS["en"]): that of "reason:<reason>", else that
-    of the first key ending in " *" whose text the reason begins with; None for a reason without a label."""
+    of the first key ending in " *" whose text the reason begins with, its "{count}" the first number of the rest of the reason; None
+    for a reason without a label."""
     if (label := strings.get(f"reason:{reason}")) is not None:
         return label
     for key, label in strings.items():
-        if key.startswith("reason:") and key.endswith(" *") and reason.startswith(key[len("reason:"):-1]):
-            return label
+        prefix = key[len("reason:"):-1]
+        if key.startswith("reason:") and key.endswith(" *") and reason.startswith(prefix):
+            number = re.search(r"\d+", reason[len(prefix):])
+            return label.replace("{count}", number[0] if number else "?")
     return None

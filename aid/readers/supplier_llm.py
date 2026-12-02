@@ -16,7 +16,8 @@ same whichever reader produced it:
     version_hint, supplier, incoterm
 
 The language is the one given to read_supplier_document, or else the one the model reports. A blank text is no value. A
-value is uncertain when the model marks it, when its text cannot be read as a value, or when it has no source.
+value is uncertain when the model marks it, when its text cannot be read as a value, or when it has no source. A line's id
+is its number as printed; a blank one is the line's place, and a repeat gets its count in brackets ("10 (2)", _unique_ids).
 
 Checking the sources. On a PDF with a text layer, a value is also uncertain unless both of these hold:
 - the text its source quotes is on the page the source names (find_source: case, runs of white space and the way an accented
@@ -201,11 +202,30 @@ def _document(reading: Reading, kind: Kind, decimal_comma: bool | None, lines: l
     document_date = _as_date(header["document_date"].value)
     header |= {name: _value(name, getattr(reading, name), decimal_comma, document_date, lines)
                for name in ("po_reference", "version_hint", "supplier", "currency", "incoterm", "capture_date")}
-    doc_lines = [DocLine(line_id=line.line_id.strip() or str(number),            # as the prompt numbers lines the document does not number
-                         **{name: _value(name, getattr(line, name), decimal_comma, document_date, lines)
-                            for name in ReadLine.model_fields if name != "line_id"})
-                 for number, line in enumerate(reading.lines, 1)]
+    doc_lines = [DocLine(line_id=line_id, **{name: _value(name, getattr(line, name), decimal_comma, document_date, lines)
+                                             for name in ReadLine.model_fields if name != "line_id"})
+                 for line_id, line in zip(_unique_ids([line.line_id for line in reading.lines]), reading.lines)]
     return Document(kind=kind, lines=doc_lines, **header, **facts)
+
+
+def _unique_ids(printed: list[str]) -> list[str]:
+    """The line ids of a reading, one for each line and no two the same, so that later steps, which look a line up by its id,
+    find each line with its own values. An id is the text printed, without the spaces around it; a blank id is the line's
+    place in the list, as the prompt numbers lines the document does not number. The first line with an id keeps it; a
+    later line with the same id gets it with its count in brackets: the second "10" is "10 (2)", the third "10 (3)". An id
+    printed on the document is never given to another line: a mark or a place that is printed elsewhere counts on. A
+    reading without repeats keeps its ids as they are."""
+    wanted = [given.strip() or str(number) for number, given in enumerate(printed, 1)]
+    held = {given.strip() for given in printed if given.strip()}
+    ids: list[str] = []
+    for given, line_id in zip(printed, wanted):
+        if line_id in ids or (not given.strip() and line_id in held):
+            count = 2
+            while f"{line_id} ({count})" in ids or f"{line_id} ({count})" in held:
+                count += 1
+            line_id = f"{line_id} ({count})"
+        ids.append(line_id)
+    return ids
 
 
 def _value(field: str, read: ReadValue, decimal_comma: bool | None, document_date: date | None, lines: list[TextLine]) -> DocValue:
