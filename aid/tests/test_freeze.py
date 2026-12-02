@@ -144,7 +144,7 @@ def test_the_record_names_the_reader_chosen_by_the_environment_and_no_key_or_add
     settings = freeze.load_settings(settings_file)
     record = freeze.freeze_record(settings_file, settings, tmp_path, lambda: CLOCK, environ=SECRETS | environ)
     assert record["stand_in"] == expected
-    assert sorted(record) == sorted(KEYS + ["stand_in"]) and record["model"] == settings.model
+    assert sorted(record) == sorted(KEYS + ["stand_in", "template_first"]) and record["model"] == settings.model
     text = json.dumps(record)
     assert not [value for value in SECRETS.values() if value in text]
     plain = freeze.freeze_record(settings_file, settings, tmp_path, lambda: CLOCK, environ={})
@@ -179,7 +179,7 @@ def test_the_record_names_the_reader_chosen_on_the_settings_tab_and_no_key_endpo
     path.write_text(SETTINGS.model_copy(update={"reader": reader, "test_mode": True} | TAB).model_dump_json(indent=2), encoding="utf-8")
     settings = freeze.load_settings(path)
     record = freeze.freeze_record(path, settings, tmp_path, lambda: CLOCK, environ=SECRETS | environ)
-    assert record["stand_in"] == expected and sorted(record) == sorted(KEYS + ["stand_in"])
+    assert record["stand_in"] == expected and sorted(record) == sorted(KEYS + ["stand_in", "template_first"])
     text = json.dumps(record)
     assert not [value for value in [*SECRETS.values(), *(TAB[name] for name in ADDRESSES)] if value in text]
     assert {name: record["settings"][name] for name in ADDRESSES} == dict.fromkeys(ADDRESSES, "set")

@@ -12,6 +12,8 @@ freeze_record gathers:
   is hidden;
 - prompts, each prompt file of aid/readers/prompts: its path, the version marker of its first line and its sha256;
 - model, the model id of the settings;
+- template_first, the value of the option of that name (aid/settings.py), which says whether a confirmation that a layout template
+  fits is read by the template before the reader of the settings is asked; the settings above leave it out while it is false;
 - stand_in, the exploration reader or the stand-in that a run reads with, as build_deps of aid/runner.py chooses it: while the
   settings name a reader chosen on the settings tab ("azure_openai" or "foundry"), that reader, which build_deps takes whatever
   AID_STAND_IN holds, with the deployment of the settings (azure_openai_deployment or foundry_deployment); else, with reader "llm"
@@ -80,6 +82,7 @@ def freeze_record(settings_path: Path, settings: Settings, repo_root: Path, cloc
         "settings": dumped,
         "prompts": [_prompt(path, repo_root) for path in sorted((repo_root / PROMPTS).glob("*.md"))],
         "model": settings.model,
+        "template_first": settings.template_first,
         "stand_in": _stand_in(settings, environ),
         "rules": {rule: {"settings": {name: dumped[name] for name in names}}
                   for rule, names in sorted(RULE_SETTINGS.items()) if rule != FALLBACK_RULE},

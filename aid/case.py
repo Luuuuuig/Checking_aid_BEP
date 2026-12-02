@@ -40,6 +40,8 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
+from aid.patient_replace import patient_replace
+
 CaseKind = Literal["confirmation", "cart"]
 NAME_BYTES_MAX = 255                             # the most bytes the name of a folder has on the systems the aid runs on
 _NOT_ON_WINDOWS = frozenset('<>:"|?*')            # the characters Windows refuses in the name of a folder, the separators aside
@@ -203,10 +205,12 @@ def _case_from_meta(root: Path, meta: dict) -> Case:
 
 def _write_json(path: Path, data) -> None:
     """Write data as JSON (UTF-8, one-space indent, final newline). The file appears whole or not at
-    all: a Colab session can end at any moment, and every case.json is read when a new document arrives."""
+    all: a Colab session can end at any moment, and every case.json is read when a new document arrives. When the system refuses
+    the rename with PermissionError (on Windows another program may hold the file for a moment), it is tried again for about
+    2 seconds (aid/patient_replace.py) before the last refusal is raised."""
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    patient_replace(tmp, path)
 
 
 # Under cases_root, the folder where a part keeps a copy of a document for a moment, never in the system's temporary folder, which lies

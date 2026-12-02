@@ -71,6 +71,8 @@ with "service_hint:<kind>"; "settings_key_refused", "settings_key_refused_git" a
 keys is refused, as the three of the sign-in do; "settings_ai_key_removed" and "settings_ai_key_removed_reader" answer "Sleutel
 verwijderen", "settings_ai_key_kept" a removal that removed nothing, as the parser could not be written in the place of the
 service that reads, and "settings_ai_key_still_stored" stands before the failure of a removal after the parser was written.
+"settings_template_first" labels the tick box of the setting template_first under the choice of the reader, with
+"settings_template_first_help" under it; its save answers "settings_buyer_saved" on the line of the choice.
 "settings_ai_named:<control>" is the name for a screen reader of a control that both blocks show with the same text (PAGE_JS of
 aid/review/look.py).
 "settings_section:<section>"
@@ -848,6 +850,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_reader:parser": "zonder AI (parser)",
         "settings_reader:azure_openai": "Azure OpenAI (verzonnen documenten)",
         "settings_reader:foundry": "Foundry (verzonnen documenten)",
+        "settings_template_first": "Bekende indelingen eerst zonder AI lezen",
+        "settings_template_first_help": ("Past een sjabloon op de orderbevestiging, dan leest de assistent die zonder de AI-dienst. "
+                                         "De AI-dienst leest alleen als geen sjabloon past of als er iets ontbreekt."),
         "settings_ai_ids_needed": "Sla eerst de map-id en de toepassings-id op; daarna kan Copilot de documenten lezen.",
         "settings_ai_field:azure_openai_endpoint": "Endpoint van de resource",
         "settings_ai_field:azure_openai_deployment": "Deployment",
@@ -2071,6 +2076,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_reader:parser": "without AI (parser)",
         "settings_reader:azure_openai": "Azure OpenAI (made-up documents)",
         "settings_reader:foundry": "Foundry (made-up documents)",
+        "settings_template_first": "Read known layouts without AI first",
+        "settings_template_first_help": ("If a template fits the confirmation, the assistant reads it without the AI service. The AI "
+                                         "service reads only when no template fits or something is missing."),
         "settings_ai_ids_needed": "Save the tenant ID and the client ID first; then Copilot can read the documents.",
         "settings_ai_field:azure_openai_endpoint": "Endpoint of the resource",
         "settings_ai_field:azure_openai_deployment": "Deployment",

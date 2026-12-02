@@ -74,6 +74,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from aid.case import sha256_file
+from aid.patient_replace import patient_replace
 from aid.readers.po_export import EXPORT_FIELDS, read_export  # noqa: F401 (EXPORT_FIELDS is importable from here too)
 from aid.readers.po_export import is_folder_name as _folder_name      # one rule for a PO number as a folder, for the store and the reader
 from aid.readers.po_layout import PoLayout
@@ -368,11 +369,12 @@ class PoStore:
 
     def _write(self, folder: Path, version: PoVersion) -> None:
         """Write the PoVersion as the po.json of the folder, made when it is not there: through a temporary file and a rename, so
-        that po.json appears whole or not at all."""
+        that po.json appears whole or not at all. A rename that the system refuses with PermissionError (on Windows another program
+        may hold a file for a moment just after it was written) is tried again for about 2 seconds (aid/patient_replace.py)."""
         folder.mkdir(parents=True, exist_ok=True)
         tmp = folder / "po.json.tmp"
         tmp.write_text(version.model_dump_json(indent=1) + "\n", encoding="utf-8")
-        os.replace(tmp, folder / "po.json")
+        patient_replace(tmp, folder / "po.json")
 
     def _read(self, path: Path) -> PoVersion:
         """The version or the look that po.json at path holds. A PDF version (a folder v<n>) has the store's copy as its pdf_path,

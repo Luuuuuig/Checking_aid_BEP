@@ -117,6 +117,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from aid.patient_replace import patient_replace
 from aid.settings import WriteRouteSet, load_settings
 
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent   # the folder that holds the package aid: the parts' working folder
@@ -544,14 +545,16 @@ class _Supervisor:
 
     def _write(self) -> OSError | None:
         """Write the state file through a temporary file with a name of this launcher's own, so that two launchers that write in
-        the same moment never take each other's; the error when it cannot be written."""
+        the same moment never take each other's; the error when it cannot be written. A rename that the system refuses with
+        PermissionError (on Windows another program may hold the file for a moment) is tried again for about 2 seconds
+        (aid/patient_replace.py); after the last refusal the temporary file is removed and the refusal is returned."""
         state = {"launcher": {"pid": os.getpid(), "started": self.started, "heartbeat": self.wall(), "heartbeat_at": self._now_text(),
                               "runner_poll_seconds": self.runner_poll},
                  "parts": {part.name: part.record() for part in self.parts}}
         temporary = self.folder / f".{STATE_FILE}.{os.getpid()}.tmp"
         try:
             temporary.write_text(json.dumps(state, indent=2), encoding="utf-8")
-            os.replace(temporary, self.folder / STATE_FILE)
+            patient_replace(temporary, self.folder / STATE_FILE)
         except OSError as exc:
             try:
                 temporary.unlink(missing_ok=True)

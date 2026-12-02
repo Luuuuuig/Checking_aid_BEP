@@ -6,6 +6,8 @@ writes its output to the case folder as steps/<nn>_<name>.json and records it in
     01_po_versions    what the store gives the case's PO to be matched against (PoStore.candidates of aid/po_store.py): its PDF
                       versions, or the PO as it stands alone when that is a look from an ERP export and the case is a cart or the PO
                       has no PDF version; none when the PO number is unknown
+    02_template_first written only when the option template_first applies (see "Known layouts first" below): which reader read
+                      the document, the template that was tried and why its reading was dropped
     02_completeness   written only when a reading by an AI service left out lines that stand on the document (see "An incomplete
                       reading" below): the readings of the document, with what each left out and its tokens
     02_read_document  the supplier's document, the first input file of the case, as deps.reader reads it
@@ -57,6 +59,19 @@ and "document" for the reading not used, or {"error", ...} for a second reading 
 the reading used still leaves lines out, one REVIEW action of the pipeline's own rule INCOMPLETE_RULE, "I01", with the reason
 incomplete_reason(<the number of lines left out>), covers the whole case as GUESSED_RULE does (below) and comes before an action of
 G01 or L01: nothing is written or asked, nothing leaves the list "In Exact invoeren", and the buyer checks the confirmation himself.
+
+Known layouts first. With the setting template_first on and an AI reader in the settings ("llm", "azure_openai", "foundry"), a
+confirmation PDF with a text layer is first offered to the layout templates (detect_template and read_with_template of
+aid/readers/supplier_parser.py), before any call to the service. The template's reading is used when it is whole: the template reader
+raised nothing, it gave lines, each line has a quantity and a unit price that could be read (a value that could not be read is a
+DocValue whose value is None), and no item code of the PO's versions of step 01 stands in the text layer while no read line carries
+it (the check of "An incomplete reading"). Such a reading is the document of step 02, its reader "parser:<template>", with no call and
+no tokens in the audit. When no template fits, or its reading is not whole, the reader of deps reads the document as without the
+option, with the check of an incomplete reading on that reading. Step 02_template_first, {"read_by": "template" or "service",
+"template": the name of the template that fitted or null, "reason": null or why the service read, in plain words}, is written and
+recorded in the audit in both cases; a step file that an earlier attempt of the case left is removed when this run writes none. A cart
+page, a file that is no PDF, a PDF without a text layer, a document of another kind and a run with reader "parser" go as without the
+option, and write no such step. With the option off nothing of this happens, and the records are those of a run without it.
 
 Entered values. The aid changes nothing in Exact: the buyer enters each change from the list "In Exact invoeren" and ticks it off,
 or the aid sees it in a newer print of the order (aid/execution/by_hand.py). Which version is selected never rests on those marks:
@@ -258,6 +273,11 @@ INCOMPLETE_RULE = "I01"                          # the pipeline's own rule of a 
 INCOMPLETE = "reading incomplete: "              # the reason of that rule begins so (incomplete_reason), and its label is of "<this>*"
 ENTERED_STEP = "03_entered.json"                 # the step file of the values entered in Exact, under a case's steps
 COMPLETENESS_STEP = "02_completeness.json"       # the step file of a reading that left out lines, under a case's steps
+TEMPLATE_FIRST_STEP = "02_template_first.json"   # the step file of the option template_first, under a case's steps
+AI_READERS = ("llm", "azure_openai", "foundry")  # the readers of the settings that send a document to an AI service
+NO_TEMPLATE = "no template fits the document"    # why the service read a document with the option template_first on
+TEMPLATE_FAILED = "the template reader failed: "
+NO_LINES = "the template reading has no lines"
 DISPOSITION_FILE = "dispositions.csv"
 DISPOSITION_COLUMNS = ("case_id", "version_selected", "line_id", "field", "decision", "source", "note")   # evaluation/templates/dispositions.csv
 
@@ -537,6 +557,8 @@ class _Run:
         path = self.case.input_files[0]
         written = False
         try:
+            if (known := self.known_layout(path, versions)) is not None:
+                return known
             doc, response = self.read_once(path)
             codes = _po_codes(versions) if _llm_prompt_version(doc) is not None else []
             text = _text_layer(path) if codes else ""
@@ -562,6 +584,32 @@ class _Run:
         finally:
             if not written:
                 (self.case.root / "steps" / COMPLETENESS_STEP).unlink(missing_ok=True)
+
+    def known_layout(self, path: Path, versions: list[PoVersion]) -> Document | None:
+        """The reading of a layout template when the option template_first applies and that reading is whole, else None (see
+        "Known layouts first" in the module docstring). Step 02_template_first is written, and recorded in the audit, whenever the
+        option applies; a step file that an earlier attempt of the case left is removed when this run writes none."""
+        record = None
+        try:
+            if not _template_first(self.settings, path, self.case.kind):
+                return None
+            started = time.monotonic()
+            template, doc = None, None
+            try:
+                template = detect_template(path, load_templates())
+                reason = NO_TEMPLATE
+                if template is not None:
+                    doc = read_with_template(path, template)
+                    reason = _not_whole(doc, _po_codes(versions), path)
+            except Exception as error:               # whatever stops the template reader, the service reads as without the option
+                reason = f"{TEMPLATE_FAILED}{type(error).__name__}: {error}"
+            record = {"read_by": "service" if reason else "template", "template": template.name if template else None, "reason": reason}
+            self.case.write_step(2, "template_first", record)
+            self.audit.step("template_first", record, time.monotonic() - started)
+            return None if reason else doc
+        finally:
+            if record is None:
+                (self.case.root / "steps" / TEMPLATE_FIRST_STEP).unlink(missing_ok=True)
 
     def read_once(self, path: Path) -> tuple[Document, LlmResponse | None]:
         """One reading of the document by deps.reader, and the model's response when the reader returns it. The call is then
@@ -748,6 +796,41 @@ def read_with_parser(path: Path, kind: str) -> Document:
         return read_with_template(path, template)
     except ValueError as error:
         raise ReaderError(f"no template for {path.name}: {error}") from error
+
+
+def _template_first(settings: Settings, path: Path, kind: str) -> bool:
+    """Whether the option template_first applies to the document (see "Known layouts first" in the module docstring): the option is
+    on, the settings name an AI reader, and the document is a confirmation PDF with a text layer. A PDF whose text cannot be read
+    goes as without the option."""
+    if not (settings.template_first and settings.reader in AI_READERS and kind == "confirmation"):
+        return False
+    path = Path(path)
+    if is_cart_page(path, kind) or path.suffix.lower() != ".pdf":
+        return False
+    try:
+        return bool(extract_lines(path))
+    except Exception:
+        return False
+
+
+def _not_whole(doc: Document, codes: list[str], path: Path) -> str | None:
+    """Why a template's reading is not whole, in plain words, or None when it is: it has no lines, a line has no quantity or no unit
+    price that could be read (a DocValue whose value is None), or item codes of the PO (`codes`) stand in the text layer of the
+    document while no read line carries them (_left_out, the check of an incomplete reading)."""
+    if not doc.lines:
+        return NO_LINES
+    for line in doc.lines:
+        if line.quantity.value is None:
+            return f"line {line.line_id} has no quantity that could be read"
+        if line.unit_price.value is None:
+            return f"line {line.line_id} has no price that could be read"
+    left_out = _left_out(doc, codes, _text_layer(path)) if codes else []
+    if len(left_out) == 1:
+        return f"1 item code of the order stands in the document but in no line of the template reading: {left_out[0]}"
+    if left_out:
+        return (f"{len(left_out)} item codes of the order stand in the document but in no line of the template reading: "
+                f"{', '.join(left_out)}")
+    return None
 
 
 def _llm_prompt_version(doc: Document) -> str | None:

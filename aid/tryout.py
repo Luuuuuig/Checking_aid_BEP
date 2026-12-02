@@ -144,7 +144,6 @@ A capture case made from a try-out cart is a try-out for every guard of aid/tryo
 above 0 it comes to the buyer until that many cases of its order's supplier were closed (a try-out is no supplier's case), and
 always when its order names no supplier.
 """
-import os
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -165,6 +164,7 @@ from aid.madeup.generate import (BODY, BOLD, CONFIRMATION_WORDS, CONTENT_WIDTH, 
                                  day_text, pdf_bytes)
 from aid.matching import match_lines, norm_code
 from aid.pipeline import read_with_parser
+from aid.patient_replace import patient_replace
 from aid.po_store import PoStore, PoVersion
 from aid.readers.cart import read_cart_html
 from aid.readers.llm_client import ReaderError
@@ -353,14 +353,16 @@ def cart_html(po: PoVersion, change: CartChange, today: date) -> str:
 def write_cart(cases_root: Path, po: PoVersion, change: CartChange, today: date) -> str:
     """Write the try-out cart of cart_html as <cases_root>/tryout/<PO number>_<change>.html, whole or not at all, and return the
     name of the file, by which the capture server serves it (cart_link gives its address). A cart made again of the same order with
-    the same change takes the place of the earlier one. Raises what cart_html raises, and writes nothing then."""
+    the same change takes the place of the earlier one. Raises what cart_html raises, and writes nothing then. A rename that the
+    system refuses with PermissionError (on Windows another program may hold the file for a moment) is tried again for about
+    2 seconds (aid/patient_replace.py)."""
     page = cart_html(po, change, today)
     name = f"{po.po_number}_{change}.html"
     folder = Path(cases_root) / CART_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     temporary = folder / f".{name}.tmp"
     temporary.write_bytes(page.encode("utf-8"))
-    os.replace(temporary, folder / name)
+    patient_replace(temporary, folder / name)
     return name
 
 

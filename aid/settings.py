@@ -62,6 +62,12 @@ and foundry_deployment, which are no secrets; an empty text counts as null. Thei
 the settings tab keeps them in the secrets store of this PC (aid/connections/secrets.py), and a file that holds a key is refused
 by its name, as any key the settings do not know.
 
+template_first chooses the reader per document (false by default). It has an effect only with an AI reader ("llm", "azure_openai",
+"foundry"): a confirmation PDF with a text layer that a layout template fits is then read by that template, without the AI service,
+and the service reads only when no template fits or the template's reading is not whole ("Known layouts first" in aid/pipeline.py).
+With reader "parser" it changes nothing. While it is false it is left out of a dump of the settings, so that the audit record of a
+case is what it was before the setting existed. The settings tab writes it with its tick box under the choice of the reader.
+
 own_addresses are the owner's own e-mail addresses for the test mode, one address to each entry, with no name around it, no second
 address, no comma and no colon (a mail program reads "x:y@example.org" as a group that holds y@example.org, and the SMTP mailer would
 send to that address); an entry that is no such address is refused by its place (own_addresses.1), never by what it holds, as the
@@ -82,8 +88,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError, ValidationInfo, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
+from aid.patient_replace import patient_replace
 from aid.readers.po_layout import PoLayout
 
 _GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -148,6 +155,9 @@ class Settings(BaseModel):
     supplier_lead_times: dict[str, int] = {}     # supplier -> days, from the ERP export (question G7 of the solution requirements); unknown supplier -> None
     # chosen by the AI-necessity check; "azure_openai" and "foundry" read made-up documents only (see the docstring)
     reader: Literal["llm", "parser", "azure_openai", "foundry"] = "llm"
+    # With an AI reader, a confirmation PDF that a layout template fits is read by the template first (see the docstring). Left out
+    # of a dump of the settings while false.
+    template_first: bool = Field(default=False, exclude_if=lambda value: not value)
     model: str = "claude-opus-5-5"
     effort: Literal["low", "medium", "high"] = "medium"
     # The two exploration services that the settings tab offers as readers (aid/readers/exploration.py): addresses and deployments,
@@ -330,8 +340,10 @@ def update_settings_file(path: Path, values: Mapping[str, object] | Callable[[Se
     permissions: the temporary file is made for its owner only and given the file's mode before the rename, so that a file only
     its owner may read is never readable by others there. On Windows a mode sets no more than the read-only flag, and the new
     file takes the access its folder gives (see the module docstring). Content that does not validate raises SettingsInvalid as
-    load_settings does, naming the fields and never the values, and the file is left as it was. A write that fails leaves the
-    file as it was too: its temporary file is removed and the error is raised."""
+    load_settings does, naming the fields and never the values, and the file is left as it was. When the system refuses the rename
+    with PermissionError (on Windows another program, such as a virus scanner, may hold the file for a moment just after it was
+    written), the rename is tried again for about 2 seconds (aid/patient_replace.py). A write that fails leaves the file as it was
+    too: its temporary file is removed and the error is raised, after a refused rename the last refusal."""
     path = Path(path).resolve()
     with _WRITING:
         content = path.read_bytes()
@@ -356,7 +368,7 @@ def update_settings_file(path: Path, values: Mapping[str, object] | Callable[[Se
             with os.fdopen(handle, "wb") as f:
                 f.write(mark + text.encode("utf-8"))
             os.chmod(temporary, mode)
-            os.replace(temporary, path)
+            patient_replace(temporary, path)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise

@@ -22,6 +22,7 @@
   "watched_folder": "inbox",
   "supplier_lead_times": {},
   "reader": "llm",
+  "template_first": false,
   "model": "<model id>",
   "effort": "medium",
   "azure_openai_endpoint": null,

@@ -30,7 +30,7 @@ output: that writes a new audit record and leaves steps/09_close.json, whose rec
 
 Reading only. Every file of a case folder is read with one Path.read_bytes() and parsed from memory, and none is read twice, so
 that no handle on it stays open: on Windows the aid's own write to a file fails while another process has the file open, as the
-aid replaces a file as a whole and does not try again (aid/case.py, _write_json). A file that cannot be read at that moment is
+aid replaces a file whole and tries a refused rename again for 2 seconds only (aid/case.py, _write_json). A file unreadable then is
 passed over and counted (Folders.unreadable, Run.unread), by its name inside the folder and never by the folder's. The records
 are not made at all while the aid runs on the data folder (aid_running), unless the person at the keyboard says so. Only the
 present state is told by the aid's own reading (case_states of aid/review/status.py), which opens for reading only as well.

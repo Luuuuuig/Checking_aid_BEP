@@ -596,7 +596,9 @@ its cause by a status code and the cases that wait for it, or refusing documents
 (aid/review/status.py), read when the page loads, when the section is selected, at the language switch and after each choice. Then
 "Documenten lezen met", in this order Copilot, "Azure OpenAI (verzonnen documenten)", "Foundry (verzonnen documenten)" or "zonder AI
 (parser)", writes the setting reader ("llm", "azure_openai", "foundry" or "parser") into the settings file as soon as it is chosen, as
-"Postvak opslaan" writes the settings of the mailbox, and answers on settings-reader-note right under it. Copilot is written only once
+"Postvak opslaan" writes the settings of the mailbox, and answers on settings-reader-note right under it. Under that line the tick box
+"Bekende indelingen eerst zonder AI lezen" writes the setting template_first as soon as it is ticked or cleared, filled from the
+settings file when the page loads, and answers on the same line. Copilot is written only once
 the tenant and the client are saved, and only once Copilot answered the test message of "Copilot testen", sent with them (finding 6 of
 the owner's test): a refusal writes nothing, keeps the reader of the file and says why by the status code with a hint (400: most often
 no licence or a personal account; 401: sign in for Copilot first; 403: a permission or a consent missing), never by Copilot's own
@@ -5418,6 +5420,22 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
             return _service_text(value, settings, error, strings)
         return None
 
+    def template_first_opened(language_now: str) -> bool:
+        """The tab opened: the setting template_first of the settings file."""
+        return read(STRINGS[language_now])[0].template_first
+
+    def save_template_first(ticked: bool, language_now: str) -> tuple:
+        """Write the tick box into the setting template_first: (the value the file then holds, a note). Nothing is written into a
+        file that cannot be read: the note is then the line that says so, and the box shows what the settings in use hold."""
+        strings = STRINGS[language_now]
+        before, line = read(strings)
+        if line is not None:
+            return before.template_first, line
+        saved, refused, _ = write(lambda held: {"template_first": bool(ticked)}, strings)
+        if saved is None:
+            return before.template_first, refused
+        return saved.template_first, strings["settings_buyer_saved"]
+
     def reader_shown(language_now: str):
         """The line of what reads the documents now, by the settings file (_reader_text), read from the files of this PC by
         aid/review/status.py, also the problem of the cases that wait for the exploration service that reads; it asks Microsoft
@@ -5447,8 +5465,9 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
         return read(STRINGS[language_now])[0].reader, reader_shown(language_now), ""
 
     def ai_relabel(language_now: str, reader_now: str | None) -> tuple:
-        """The language switch: the section's labels and lines in the language, the answer lines emptied, and of each service's
-        block its heading, its help, its fields, its key box and its two buttons, with the line of its key read again."""
+        """The language switch: the section's labels and lines in the language, the answer lines emptied, of each service's block
+        its heading, its help, its fields, its key box and its two buttons, with the line of its key read again, and last the label
+        and the help of the tick box of template_first."""
         strings = STRINGS[language_now]
         services = [shown for value in exploration.SERVICES for shown in (
             f"### {strings[f'settings_reader:{value}']}", strings["settings_ai_service_help"],
@@ -5457,7 +5476,8 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
             gr.update(value=strings[f"settings_ai_save:{value}"]), gr.update(value=strings["settings_ai_key_remove"]), "")]
         return (f"### {strings['settings_ai']}", strings["settings_ai_needs"], gr.update(value=strings["settings_ai_sign_in"]),
                 gr.update(value=strings["settings_ai_test"]),
-                gr.update(label=strings["settings_ai_reader"], choices=_reader_choices(strings), value=reader_now), "", *services)
+                gr.update(label=strings["settings_ai_reader"], choices=_reader_choices(strings), value=reader_now), "", *services,
+                gr.update(label=strings["settings_template_first"], info=strings["settings_template_first_help"]))
 
     def services_opened(language_now: str) -> tuple:
         """The page loaded: the fields of the blocks of the two services from the settings file, and the line of each key, which
@@ -5598,6 +5618,8 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     reader_state = gr.Markdown("", elem_id="settings-reader-state")         # what reads the documents now
     reader = gr.Radio(choices=_reader_choices(first), value=None, label=first["settings_ai_reader"])
     reader_note = gr.Markdown("", elem_id="settings-reader-note", elem_classes=["answer"])       # the answer of the choice
+    known_first = gr.Checkbox(value=False, label=first["settings_template_first"], info=first["settings_template_first_help"],
+                              elem_id="settings-template-first")                                   # the setting template_first
     title = gr.Markdown(f"### {first['settings_ai']}")
     needs = gr.Markdown(first["settings_ai_needs"])
     with gr.Row():
@@ -5607,6 +5629,9 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     blocks = [_service_block(gr, value, first) for value in exploration.SERVICES]      # Azure OpenAI, then Foundry
 
     app.load(ai_opened, inputs=language, outputs=reader)
+    app.load(template_first_opened, inputs=language, outputs=known_first)
+    known_first.input(save_template_first, inputs=[known_first, language], outputs=[known_first, reader_note], show_progress="hidden",
+                      api_visibility="private")
     app.load(services_opened, inputs=language, outputs=[*(box for block in blocks for box in block.fields), *(block.line for block in blocks)])
     for value, block in zip(exploration.SERVICES, blocks):
         # not in the page's API (the gate's K2): only the page's own buttons call them
@@ -5623,7 +5648,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
         reader_shown, inputs=language, outputs=reader_state, show_progress="hidden")
     language.change(ai_relabel, inputs=[language, reader], outputs=[title, needs, copilot_button, copilot_test_button, reader, note, *(
         shown for block in blocks for shown in (block.heading, block.help, *block.fields, block.key, block.line, block.save, block.remove,
-                                                 block.answer))])
+                                                 block.answer)), known_first])
     return _Reader(reader_note, reader, reader_state, reader_refreshed)
 
 
