@@ -67,13 +67,31 @@ def audit_steps(c) -> list[str]:
     return [step["name"] for step in audit(c)["steps"]]
 
 
+def named_as(text: str, one_root, other_root) -> str:
+    """The text of a record with the one folder named as the other. A record is JSON, so on Windows a path stands in it with each
+    backslash written twice; the folder is replaced in that form first, then as the path itself."""
+    for form in (lambda root: json.dumps(str(root))[1:-1], str):
+        text = text.replace(form(one_root), form(other_root))
+    return text
+
+
 def same_steps(one, other, one_root, other_root) -> None:
     """The step files of two cases run in two folders are the same, byte for byte, once the one folder is named as the other and the
     random id of each write-log entry is left out."""
     assert steps_of(one) == steps_of(other)
     for name in steps_of(one):
-        text = (one.root / "steps" / name).read_text(encoding="utf-8").replace(str(one_root), str(other_root))
+        text = named_as((one.root / "steps" / name).read_text(encoding="utf-8"), one_root, other_root)
         assert ENTRY_ID.sub("", text) == ENTRY_ID.sub("", (other.root / "steps" / name).read_text(encoding="utf-8")), name
+
+
+def test_a_folder_in_a_record_is_renamed_in_the_form_windows_writes_it():
+    """On Windows a path in a JSON record has its backslashes doubled. named_as replaces the folder in that form, so that the records of
+    two folders compare there as they do on Linux."""
+    from pathlib import PureWindowsPath
+    one, other = PureWindowsPath(r"D:\a\_temp\on"), PureWindowsPath(r"D:\a\_temp\off")
+    record = json.dumps({"file": str(one / "cases" / "c1" / "input" / "x.pdf"), "note": "on"})
+    assert named_as(record, one, other) == json.dumps({"file": str(other / "cases" / "c1" / "input" / "x.pdf"), "note": "on"})
+    assert named_as("/tmp/on/cases", "/tmp/on", "/tmp/off") == "/tmp/off/cases"
 
 
 # --- T1: the option off, the default ---
