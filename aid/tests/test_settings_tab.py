@@ -590,7 +590,7 @@ def test_a_page_without_its_settings_file_offers_no_settings_either(tmp_path, ma
 
 def test_the_review_command_gives_the_page_its_settings_file_and_its_share_and_stays_on_the_loopback(tmp_path, monkeypatch):
     import aid.review.__main__ as review
-    from aid.review import look
+    from aid.review import look, looks
     monkeypatch.setenv("GRADIO_TEMP_DIR", "")                   # recorded, so that the folder the command names is undone after the test
     monkeypatch.delenv("GRADIO_TEMP_DIR")
     path = settings_file(tmp_path)
@@ -611,9 +611,10 @@ def test_the_review_command_gives_the_page_its_settings_file_and_its_share_and_s
     # the page gets the environment too, where it looks up the password of the aid's mailbox for the mailer of a close (Task 44); it
     # is launched without holding the thread, so that the command can remove the page library's empty folder after the launch, and
     # the command then waits for the page itself (the review round of Task 44, ruling S28); it has the look of aid/review/look.py,
-    # a theme without a stylesheet, the style rules and the load script, and no footer (the redesign's chunk 2)
-    launched = {"server_name": "127.0.0.1", "ssr_mode": False, "prevent_thread_lock": True, "css": look.PAGE_CSS, "js": look.PAGE_JS,
-                "footer_links": []}
+    # a theme without a stylesheet, the style rules and the load script, and no footer (the redesign's chunk 2); the style rules of
+    # the looks of aid/review/looks.py after today's, and the head script that sets the chosen look (the settings redesign, Task 1)
+    launched = {"server_name": "127.0.0.1", "ssr_mode": False, "prevent_thread_lock": True, "css": look.PAGE_CSS + looks.LOOK_CSS,
+                "js": look.PAGE_JS, "head": looks.LOOK_HEAD, "footer_links": []}
     assert built == [{"settings_file": path, "share": False, "environ": os.environ}, launched | {"share": False}, "waiting for the page",
                      {"settings_file": path, "share": True, "environ": os.environ}, launched | {"share": True}, "waiting for the page"]
     for guard in guards:                                      # each launch with the check of the Host header, and nothing else
@@ -878,8 +879,9 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     shown = {child.id: shown_headings(child) for child in sections.children}
     assert shown["regels"] == [f"## {nl[f'settings_group:{group}']}" for group in ("handled", "questions", "digest", "approval")]
     assert shown["leveranciers"] == shown["assistent"] == []
-    assert shown["koppelingen"] == [f"## {nl['settings_trigger']}", *[f"## {nl[f'mail_step:{step}']}" for step in ("ids", "sign_in", "mailbox",
-                                                                                                                 "send", "read")],
+    # the settings redesign (Task 5): the five steps are folds whose labels carry their titles, and the first status row tells the
+    # state of the mailbox; their headings of today stay as hidden carriers, under the one heading "Inrichting"
+    assert shown["koppelingen"] == [f"## {nl['mailbox_setup']}",
                                     f"### {nl['settings_ai']}", f"### {nl['settings_reader:azure_openai']}", f"### {nl['settings_reader:foundry']}"]
     exact = shown.pop("exact")
     assert exact and all(heading.startswith("### ") for heading in exact)          # the part for the installation, to align later
@@ -977,9 +979,12 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
     assert steps == ["## 1. Gegevens van de app-registratie", "## 2. Aanmelden bij Microsoft", "## 3. Map van het postvak", "## 4. Verzenden",
                      "## 5. Documenten lezen"]
     order = [name(block) for block in inside(connections) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Dropdown, gr.Radio, gr.Button))]
-    assert order == ["account", f"## {nl['settings_trigger']}", "trigger", nl["settings_intro"],
+    # the settings redesign (Task 5): the introduction, the status rows (HTML, not listed), today's line of the state as a hidden
+    # carrier, the heading "Inrichting", then the steps as folds (their headings hidden carriers), the signed-in account in step 2
+    # above its buttons, "Postvak opslaan" with its answer in a save bar under step 4
+    assert order == [nl["settings_intro"], f"## {nl['settings_trigger']}", "trigger", "mailbox-setup",
                      steps[0], nl["settings_tenant"], nl["settings_client"],
-                     steps[1], nl["settings_browser_note"], f"button {nl['settings_sign_in']}", f"button {nl['settings_sign_in_code']}",
+                     steps[1], "account", nl["settings_browser_note"], f"button {nl['settings_sign_in']}", f"button {nl['settings_sign_in_code']}",
                      f"button {nl['settings_sign_out']}", "settings-sign-note",
                      steps[2], nl["settings_mailbox"], nl["settings_folder"], f"button {nl['settings_folders']}", nl["settings_order_folder"],
                      f"button {nl['settings_test']}", "settings-folder-note",
@@ -1110,7 +1115,8 @@ def test_the_settings_tab_has_five_sections(tmp_path, madeup_out):
     them. Under the line of a settings file that cannot be read, which stays its first block, the tab now holds five sections in a
     gr.Tabs of its own, settings-sections, the buyer's things first and the installer's after: "Uw regels" (chosen when the page
     opens), "Leveranciers", "Postvak en AI", "Koppeling met Exact" (the block of before, with its id) and "Stand van de assistent".
-    Each part stands in its section, and no fold is left. The language switch relabels the three new sections
+    Each part stands in its section, and no fold is left but the five steps of "Postvak en AI" (the settings redesign of 3 December
+    2026 reverses that rule for them). The language switch relabels the three new sections
     (sections_relabelled), while the other two keep their own relabel, and selecting "Postvak en AI" reads its state again, as
     opening its fold did. On a public link and without a settings file the tab shows its one line and nothing else."""
     gr = import_gradio()
@@ -1143,7 +1149,9 @@ def test_the_settings_tab_has_five_sections(tmp_path, madeup_out):
     assert {nl["settings_tenant"], nl["settings_folder"], nl["settings_ai_reader"], nl["settings_extension_code"]} <= held_in("koppelingen")
     assert {nl["exact_sample"], nl["exact_export_sample"], nl["exact_articles_sample"], nl["tryout_switch"]} <= held_in("exact")
     assert {"assistant-lines", "assistant-refresh", "assistant-log", "assistant-log-help"} <= held_in("assistent")
-    assert not [block for block in inside(settings) if isinstance(block, gr.Accordion)]                  # no fold is left
+    # reversed by the settings redesign (design of 2 December 2026, section 4 (a), Task 5): "no fold is left" holds but for the five
+    # steps of "Postvak en AI", each a fold of its own
+    assert [block.elem_id for block in inside(settings) if isinstance(block, gr.Accordion)] == [f"mail-step-{n}" for n in range(1, 6)]
     # the language switch: the three new sections by sections_relabelled, "Postvak en AI" and the Exact section by their own relabel
     [relabelled] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "sections_relabelled"]
     new = [section(page, tab_id) for tab_id in ("regels", "leveranciers", "assistent")]
@@ -1237,7 +1245,7 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
     assert [block.elem_id for block in (lines, refresh, refresh_note, log, help_line)] == [
         "assistant-lines", "assistant-refresh", "assistant-note", "assistant-log", "assistant-log-help"]
     assert (lines.value, refresh.value, refresh.variant) == ("", nl["assistant_refresh"], "primary")
-    assert refresh_note.value == "" and refresh_note.elem_classes == ["answer"]
+    assert refresh_note.value == "" and refresh_note.elem_classes == ["answer", "ia-answer", "tone-info"]     # as information (Task 7)
     assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 12, 20)
     assert help_line.value == nl["assistant_log_help"] == "Deze regels zijn voor de onderzoeker. Ze staan alleen op deze pc."
     assert (nl["assistant_refresh"], nl["assistant_log"]) == ("Stand van de assistent vernieuwen",
@@ -2984,10 +2992,11 @@ def test_a_name_that_is_already_listed_is_not_saved_as_a_new_supplier(tmp_path, 
         result = save_supplier(page, NEW_SUPPLIER, name=typed, email="new@s07.example.org")
         assert result["note"] == STRINGS["nl"]["settings_supplier_listed"] and path.read_bytes() == before
         assert result["choice"]["value"] == NEW_SUPPLIER and ("S07", "S07") in result["choice"]["choices"]
+    # the settings redesign (Task 4): the dropdown "Leverancier" is hidden, the supplier is chosen in the table
     assert STRINGS["nl"]["settings_supplier_listed"] == ("Niet opgeslagen: er staat al een leverancier met deze naam in de lijst. Kies die "
-                                                         "leverancier bij \"Leverancier\" om hem te wijzigen.")
-    assert STRINGS["en"]["settings_supplier_listed"] == ("Not saved: a supplier with this name is already listed. Choose that supplier under "
-                                                         "\"Supplier\" to change it.")
+                                                         "leverancier in de tabel om hem te wijzigen.")
+    assert STRINGS["en"]["settings_supplier_listed"] == ("Not saved: a supplier with this name is already listed. Choose that supplier in "
+                                                         "the table to change it.")
     by_hand(path, supplier_lead_times={"S07": 10, "S01": 10, "Later BV": 3})                 # listed in the file after the tab was filled
     before = path.read_bytes()
     result = save_supplier(page, NEW_SUPPLIER, name="Later BV", email="later@example.org")
@@ -3045,15 +3054,21 @@ def test_the_note_of_a_supplier_save_is_cleared_by_the_buyers_own_choice_only(tm
     # of an export (Tasks 39 and 42), nor the supplier of the tab Prijslijst
     [note] = [block for block in page.blocks.values() if getattr(block, "elem_id", None) == "settings-supplier-note"]
     bound = {(getattr(f.fn, "__name__", ""), event): f for f in page.fns.values() for block, event in f.targets if block == dropdown._id}
-    assert sorted(bound) == [("supplier_chosen", "change"), ("supplier_picked", "input")]
+    # the settings redesign (Task 4) adds two listeners on the change: the table of HTML drawn again, and the question before a
+    # removal closed; neither writes the note
+    assert sorted(bound) == [("supplier_chosen", "change"), ("supplier_picked", "input"), ("supplier_remove_closed", "change"),
+                             ("suppliers_filtered", "change")]
+    assert not [f for (name, event), f in bound.items() if event == "change" and note in f.outputs]
     assert note not in bound[("supplier_chosen", "change")].outputs and bound[("supplier_picked", "input")].outputs == [note]
     assert handler(page, "supplier_picked")() == "" and bound[("supplier_picked", "input")].inputs == []
     for name in ("save_supplier", "remove_supplier"):
         [f] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == name]
         assert f.outputs[0] is note and dropdown in f.outputs
-    # nothing else writes the note: not the fill of the tab, not the main save, not the switch of the page's language
-    assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs) == ["remove_supplier", "save_supplier",
-                                                                                                    "supplier_picked"]
+    # nothing else writes the note: not the fill of the tab, not the main save, not the switch of the page's language; of the settings
+    # redesign (Task 4) the buyer's own presses only: a row of the table (the buyer's own choice, as the input), "Leverancier
+    # toevoegen" and "Leverancier verwijderen", which asks
+    assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs) == [
+        "remove_supplier", "save_supplier", "supplier_added", "supplier_picked", "supplier_remove_asked", "supplier_row_picked"]
     # and in the handlers themselves: the dropdown's change gives the form and its fill, nothing for a note
     assert len(handler(page, "supplier_chosen")("S07", "nl")) == len(bound[("supplier_chosen", "change")].outputs) == 6
 
@@ -3370,13 +3385,15 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("supplier_picked") == ([(choice, "input")], [], [supplier_note])
     assert bound("save_supplier") == ([(f"button {nl['settings_supplier_save']}", "click")], [choice, *supplier_form, "supplier filled", page_language],
                                       [supplier_note, line, "table", choice, *supplier_form, "supplier filled"])
-    assert bound("remove_supplier") == ([(f"button {nl['settings_supplier_remove']}", "click")], [choice, page_language],
+    # the settings redesign (Task 4): the removal of today is bound, unchanged, to the button of the question, "Verwijderen"
+    assert bound("remove_supplier") == ([(f"button {nl['suppliers_remove_yes']}", "click")], [choice, page_language],
                                         [supplier_note, line, "table", choice, *supplier_form, "supplier filled"])
     relabel = bound("buyer_relabel")
     assert relabel[0] == [(page_language, "change")] and line in relabel[2] and set(fields) <= set(relabel[2])
-    # what the page shows when it is built: each field with its help, the headings in their order, the table read-only
+    # what the page shows when it is built: each field with its short help (its full help folded under it since the settings redesign
+    # of 3 December 2026, aid/tests/test_rules_section.py), the headings in their order, the table read-only
     shown = {block.label: block for block in buyers if getattr(block, "label", None)}
-    assert [shown[label].info for label in fields] == [nl[f"settings_help:{field}"] for field in BUYER_FIELDS]
+    assert [shown[label].info for label in fields] == [nl[f"settings_short:{field}"] for field in BUYER_FIELDS]
     assert [type(shown[label]).__name__ for label in fields] == ["Textbox"] * 6 + ["Radio", "Textbox", "Textbox", "Radio", "Textbox", "Textbox"]
     assert shown[nl["settings_field:digest"]].choices == [(nl["settings_digest:daily"], "daily"), (nl["settings_digest:per_case"], "per_case")]
     assert shown[nl["settings_field:language"]].choices == [("Nederlands", "nl"), ("English", "en")]
@@ -3385,11 +3402,15 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                         "### Leveranciers"]
     order = [block for block in buyers if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown, gr.Checkbox))]
     labels = [name(block) if not isinstance(block, gr.Markdown) or block.elem_id else block.value for block in order]
-    assert labels == [line, headings[0], *fields[:4], headings[1], *fields[4:6], headings[2], *fields[6:9], fields[11], fields[9], headings[3],
+    assert labels == [line, nl["look_choice"], headings[0], *fields[:4], headings[1], *fields[4:6], headings[2], *fields[6:9], fields[11], fields[9], headings[3],
                       fields[10], nl["settings_limit"],
-                      f"button {nl['settings_buyer_save']}", note, headings[4], nl["settings_suppliers_help"], "table",
-                      "settings-suppliers-empty", choice, *supplier_form,
-                      f"button {nl['settings_supplier_save']}", f"button {nl['settings_supplier_remove']}", supplier_note]
+                      note, f"button {nl['rules_undo']}", f"button {nl['settings_buyer_save']}", headings[4], nl["settings_suppliers_help"],
+                      f"button {nl['settings_supplier_new']}", nl["suppliers_search"], "table", "settings-suppliers-empty", choice, *supplier_form,
+                      f"button {nl['settings_supplier_save']}", supplier_note, f"button {nl['settings_supplier_remove']}",
+                      f"button {nl['suppliers_remove_yes']}", f"button {nl['suppliers_keep']}"]
+    # the settings redesign: the save bar of "Uw regels" (Task 3) holds the note, "Ongedaan maken" and "Regels opslaan"; "Leverancier
+    # toevoegen" and the search stand above the table (Task 4), the first "Leverancier verwijderen" only asks (supplier_remove_asked),
+    # and the removal of today is bound to "Verwijderen", in the question, beside "Laten staan"
     [table] = [block for block in buyers if isinstance(block, gr.Dataframe)]
     assert table.interactive is False and settings.children[-1] is sections and settings.children[0].elem_id == line
     [suppliers_title] = [block for block in buyers if isinstance(block, gr.Markdown) and block.value == headings[4]]
@@ -3400,7 +3421,7 @@ def test_switching_the_language_relabels_the_buyers_part_and_keeps_what_is_chose
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     shown_en = handler(page, "buyer_relabel")("en", "per_case", "nl", "S07")
     flat = json.dumps(shown_en, default=str)
-    assert STRINGS["en"]["settings_field:price_pct"] in flat and STRINGS["en"]["settings_help:price_pct"] in flat
+    assert STRINGS["en"]["settings_field:price_pct"] in flat and STRINGS["en"]["settings_short:price_pct"] in flat     # the full help: rules_relabelled
     assert STRINGS["en"]["settings_group:handled"] in flat and STRINGS["en"]["settings_supplier_save"] in flat
     assert STRINGS["nl"]["settings_field:price_pct"] not in flat
     updates = [update for update in shown_en if isinstance(update, dict)]
@@ -4177,12 +4198,18 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     order = [block for block in inside(exact) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown,
                                                                      gr.Checkbox, gr.File))]
     names = [name(block) for block in order]
+    # the settings redesign (plan of 3 December 2026, Task 6): the overview first, with the switch of the test mode in its last row; then
+    # part 1 as a view of its own (its way back, its title, the sample and its line in step 1, the fields in step 2, the reading in
+    # step 3, the first page of the sample beside the steps, and the save bar), the number recognition as the next view, and the way
+    # back of part 2's view
+    back = f"button {nl['exact_title']}"
     assert names[:names.index(f"### {nl['exact_part_export']}")] == [                # part 1, up to part 2 (Task 39)
-        nl["exact_intro"], f"### {nl['exact_state_title']}", "exact-state", f"button {nl['exact_refresh']}", f"### {nl['exact_part_po']}", sample,
-        "exact-page", "exact-sample-note", *fields, word, f"button {nl['exact_find']}", "exact-title-note", *slots, nl["exact_field:table_end"],
-        nl["exact_field:numbers"], nl["exact_field:per_piece"], senders, f"button {nl['exact_test']}", f"button {nl['exact_save']}", "exact-note",
-        f"### {nl['exact_reading']}", *reading, f"### {nl['exact_numbers_title']}", nl["exact_field:po_words"], nl["exact_field:po_digits_least"],
-        nl["exact_field:po_digits_most"], f"button {nl['exact_po_number_save']}", "exact-number-note"]
+        nl["exact_intro"], f"### {nl['exact_state_title']}", "exact-state", f"button {nl['exact_refresh']}", nl["tryout_switch"],
+        "exact-switch-note", back, f"### {nl['exact_part_po']}", sample, "exact-sample-note", *fields, word, f"button {nl['exact_find']}", "exact-title-note", *slots,
+        nl["exact_field:table_end"], nl["exact_field:numbers"], nl["exact_field:per_piece"], senders, f"### {nl['exact_reading']}", *reading,
+        "exact-page", f"button {nl['exact_test']}", f"button {nl['exact_save']}", "exact-note",
+        back, f"### {nl['exact_numbers_title']}", nl["exact_field:po_words"], nl["exact_field:po_digits_least"],
+        nl["exact_field:po_digits_most"], f"button {nl['exact_po_number_save']}", "exact-number-note", back]
     # the fill at the load and at each select of the settings tab, as the buyer's part (ruling L6)
     assert bound("exact_opened") == ([(nl["settings_tab"], "select"), ("page", "load")], [page_language],
                                      ["exact-state", *form, word, "title row", *slots, senders, "filled", "exact-title-note"])
@@ -4197,9 +4224,10 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     [lines] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "exact-lines"]          # ruling L10: a width for each column
     assert len(lines.column_widths) == len(line_headers("nl")) and sum(float(width.rstrip("%")) for width in lines.column_widths) == 100
     shown = {block.label: block for block in inside(exact) if getattr(block, "label", None)}
-    assert shown[nl["exact_field:po_label"]].info == nl["exact_help:po_label"] and shown[nl["exact_field:supplier_line"]].info is None
-    assert [shown[label].info for label in fields[1:3] + fields[4:]] == [nl["exact_help:label"]] * 5
-    assert (shown[nl["exact_field:table_end"]].info, shown[senders].info) == (nl["exact_help:table_end"], nl["exact_help:senders"])
+    # the settings redesign (Task 6, design 7.2): the labels share one short help line above them, table_end and senders have a
+    # short help beside the label; today's whole helps folded (aid/tests/test_exact_overview.py)
+    assert [shown[label].info for label in fields] == [None] * 7
+    assert (shown[nl["exact_field:table_end"]].info, shown[senders].info) == (nl["exactview:short:table_end"], nl["exactview:short:senders"])
     assert shown[nl["exact_field:numbers"]].choices == [(nl["exact_numbers:comma"], "comma"), (nl["exact_numbers:point"], "point")]
     assert shown[sample].file_types is None and shown[nl["exact_page"]].elem_id == "exact-page"      # any file reaches the handler (M3)
     assert all(block.interactive is False for block in inside(exact) if isinstance(block, gr.Dataframe))
@@ -4216,11 +4244,11 @@ def test_switching_the_language_relabels_the_exact_block_and_keeps_what_is_chose
     nl, en = STRINGS["nl"], STRINGS["en"]
     shown = named(RELABELLED, handler(page, "exact_relabel")("en", str(ANDERS_PO), "point", ANDERS_LAYOUT.title_row, *ANDERS_MEANINGS, *[None] * 12))
     flat = json.dumps(shown, default=str, ensure_ascii=False)
-    for key in ("exact_title", "exact_intro", "exact_field:po_label", "exact_help:senders", "exact_test", "exact_state_unset", "exact_reading"):
+    for key in ("exact_title", "exact_intro", "exact_field:po_label", "exactview:short:senders", "exact_test", "exact_state_unset", "exact_reading"):
         assert en[key] in flat, key
-    assert nl["exact_field:po_label"] not in flat and nl["exact_help:label"] not in flat
+    assert nl["exact_field:po_label"] not in flat and nl["exactview:short:senders"] not in flat
     assert (shown["block"]["label"], shown["po_label"]["label"], shown["po_label"]["info"]) == (en["exact_title"], en["exact_field:po_label"],
-                                                                                                en["exact_help:po_label"])
+                                                                                                None)
     assert shown["numbers"]["value"] == "point" and shown["numbers"]["choices"] == [(en["exact_numbers:comma"], "comma"),
                                                                                     (en["exact_numbers:point"], "point")]
     choices = [(en[f"exact_meaning:{meaning}"], meaning) for meaning in MEANINGS]
@@ -4875,8 +4903,11 @@ def test_the_export_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     labels = [field_label(field, "nl") for field in EXPORT_FORM]
     sample, row, numbers, tick, page_language = (nl["exact_export_sample"], nl["exact_export_header_row"], nl["exact_export_field:numbers"],
                                                  nl["exact_export_field:fill_down"], nl["language"])
-    assert part == [f"### {nl['exact_part_export']}", nl["exact_export_intro"], sample, "export-head", "export-sample-note", row, *labels, numbers,
-                    tick, f"button {nl['exact_test']}", f"button {nl['exact_export_save']}", "export-note", "export-read", "export-lines"]
+    # the settings redesign (Task 6): the sample, its line and the row of the titles in step 1, the dropdowns in step 2, the first rows
+    # of the sample below them, the reading in step 3 and the save bar at the foot; then the way back of part 3's view
+    assert part == [f"### {nl['exact_part_export']}", nl["exact_export_intro"], sample, "export-sample-note", row, *labels, numbers, tick,
+                    "export-head", "export-read", "export-lines", f"button {nl['exact_test']}", f"button {nl['exact_export_save']}", "export-note",
+                    f"button {nl['exact_title']}"]
     assert bound("export_opened") == ([(nl["settings_tab"], "select"), ("page", "load")], [sample, row, page_language],
                                       [*labels, numbers, tick, "offered", "export filled"])
     assert bound("export_sample_shown") == ([(sample, "change")], [sample, *labels, page_language],
@@ -5428,9 +5459,11 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     # finding T1 of the rehearsal of 16 November: the answer of the two buttons of the try-out stands right under them, where it stood
     # under the cart's part, out of view; outside the column tryout-controls, which is hidden while the test mode is off and the note
     # still says what a toggle of the switch did, and the cart's part in a second column after it (tryout-cart), shown with the first
-    assert part == [f"### {nl['tryout_title']}", nl["tryout_intro"], nl["tryout_switch"], "tryout-why", nl["tryout_po"], nl["tryout_change"],
+    # the settings redesign (Task 6): the switch of the test mode stands in the last row of the block's overview, before the part
+    assert part == [f"### {nl['tryout_title']}", nl["tryout_intro"], "tryout-why", nl["tryout_po"], nl["tryout_change"],
                     f"button {nl['tryout_make']}", f"button {nl['tryout_give']}", "tryout-note", "tryout-download", "tryout-cart-change",
                     f"button {nl['tryout_cart_make']}"]
+    assert [name(block) for block in shown].index(nl["tryout_switch"]) < [name(block) for block in shown].index(f"### {nl['exact_part_po']}")
     [controls] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "tryout-controls"]
     assert controls.visible is False and [name(block) for block in inside(controls) if block in shown] == [
         nl["tryout_po"], nl["tryout_change"], f"button {nl['tryout_make']}", f"button {nl['tryout_give']}"]
@@ -5964,8 +5997,11 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     part = names[names.index(f"### {nl['exact_part_articles']}"):names.index(f"### {nl['tryout_title']}")]
     fields = [f"articles-field-{field}" for field in ARTICLE_FORM]
     test, save = f"button {nl['exact_test']}", f"button {nl['exact_articles_save']}"
-    assert part == [f"### {nl['exact_part_articles']}", nl["exact_articles_intro"], "articles-sample", "articles-head", "articles-sample-note",
-                    "articles-row", *fields, "articles-numbers", test, save, "articles-note", "articles-read", "articles-rows"]
+    # the settings redesign (Task 6): the steps of part 2 (the sample, its line and the row of the titles; the dropdowns; the first rows
+    # of the sample below them; the reading) and the save bar at the foot; then the way back of the try-out's view
+    assert part == [f"### {nl['exact_part_articles']}", nl["exact_articles_intro"], "articles-sample", "articles-sample-note", "articles-row",
+                    *fields, "articles-numbers", "articles-head", "articles-read", "articles-rows", test, save, "articles-note",
+                    f"button {nl['exact_title']}"]
     page_language = nl["language"]
     assert bound("articles_opened") == ([(nl["settings_tab"], "select"), ("page", "load")], ["articles-sample", "articles-row", page_language],
                                         [*fields, "articles-numbers", "offered", "articles filled"])
@@ -6114,7 +6150,7 @@ def test_the_own_addresses_are_on_the_tab_in_the_test_mode_only(tmp_path, madeup
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
     [field] = [block for block in inside(part) if isinstance(block, gr.Textbox)]
-    assert (field.label, field.info, part.visible) == (nl["settings_field:own_addresses"], nl["settings_help:own_addresses"], False)
+    assert (field.label, field.info, part.visible) == (nl["settings_field:own_addresses"], nl["settings_short:own_addresses"], False)
     assert handler(page, "buyer_opened")("nl")[-1] == {"__type__": "update", "visible": True}
     by_hand(path, test_mode=False)
     assert handler(page, "own_part_shown")("nl") == {"__type__": "update", "visible": False}
@@ -6486,8 +6522,11 @@ def test_item5_suppliers_and_assistant_primary_empty_state_and_answer(tmp_path, 
     sup_tab = section(page, "leveranciers")
     sup_blocks = inside(sup_tab)
     [save_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_save"]]
-    [rem_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_remove"]]
-    assert save_btn.variant == "primary" and rem_btn.variant == "stop"
+    # the settings redesign (Task 4): "Leverancier verwijderen" asks first; the stop button that removes, "Verwijderen", stands in the question
+    [ask_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_remove"]]
+    [rem_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["suppliers_remove_yes"]]
+    assert save_btn.variant == "primary" and rem_btn.variant == "stop" and ask_btn.variant == "secondary"
+    assert ask_btn.elem_id == "supplier-remove-ask" and rem_btn.parent.elem_id == "supplier-remove-confirm"
     [sup_table] = [b for b in sup_blocks if isinstance(b, gr.Dataframe)]
     [sup_empty] = [b for b in sup_blocks if getattr(b, "elem_id", None) == "settings-suppliers-empty"]
     assert sup_table.visible is False and sup_empty.visible is True and sup_empty.value == nl["settings_suppliers_empty"]

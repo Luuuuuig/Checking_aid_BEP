@@ -3854,7 +3854,7 @@ def test_the_clear_of_the_answer_of_a_close_is_the_first_request_of_a_language_s
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     language = handler_of(page, "review_texts").inputs[0]
     unqueued = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (language._id, "change") in f.targets and not f.queue]
-    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 24
+    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 31          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign
 
 
 def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, madeup_out):
@@ -4738,9 +4738,18 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     and so does the read of the copy buttons of "In Exact invoeren" (copies_opened), which shares the switch since 16 November.
     Known limit 2 of the redesign's build record, the slow switch: since 16 November seventeen listeners that the switch had before
     skip the queue as well, each a relabel or a read of the aid's own files that asks Microsoft nothing and is no generator. Seven
-    of the switch's thirty-one stay on the queue: the rendering of the decision rows, which the page library binds itself, and the six
+    of the switch's thirty-two stay on the queue: the rendering of the decision rows, which the page library binds itself, and the six
     of the settings tab itself and of its section "Postvak en AI". Every listener is bound once, with the triggers it had. The clear
-    of the answer of a close (close_answer_cleared, finding R5 of the rehearsal of 16 November) skips the queue as well."""
+    of the answer of a close (close_answer_cleared, finding R5 of the rehearsal of 16 November) skips the queue as well, and so does
+    the relabel of the control of the looks (looks_relabelled, Task 1 of the settings redesign of 3 December), and so does the one
+    listener that the frame and the rail of the settings redesign add to the switch (rail_filled, plan of 3 December 2026, Task 2),
+    which fills the rail's words and the chip of the test mode, and so does the one listener of the section "Uw regels" (rules_relabelled,
+    Task 3), which gives its folds of the full help, the count of its changes and "Ongedaan maken" in the other language, and so does the
+    one listener of the section "Leveranciers" (suppliers_relabelled, Task 4), which relabels its new words, and so does the one listener
+    of the section "Postvak en AI" (mailbox_relabelled, Task 5), which gives its heading, its status rows and the labels of its folds in
+    the other language, and so does the one listener of the section "Koppeling met Exact" (exact_overview_relabelled, Task 6), which
+    gives its overview, ways back and steppers in the other language, and so does the one listener of the section "Stand van de
+    assistent" (assistant_status_shown, Task 7), which gives its lead and its status rows in the other language."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)                  # the page of this PC, with its settings file: every tab
     language = handler_of(page, "review_texts").inputs[0]
     on_switch = [(getattr(f.fn, "__name__", ""), f) for f in page.fns.values() if (language._id, "change") in f.targets]
@@ -4748,11 +4757,13 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     since = ["articles_relabel", "buyer_relabel", "done_opened", "exact_numbers_relabel", "exact_relabel", "export_relabel", "failed_relabel",
              "files_relabel", "hand_relabel", "pricelist_relabel", "pricelists_opened", "queue_ticked", "relabel", "strip_ticked",
              "tryout_cart_relabel", "tryout_relabel", "<lambda>"]            # the last: the relabel of the tabs Beoordelen and Instellingen
-    assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since])
+    redesign = ["looks_relabelled", "rail_filled", "rules_relabelled", "suppliers_relabelled",
+                "mailbox_relabelled", "exact_overview_relabelled", "assistant_status_shown"]     # the settings redesign of 3 December 2026, one per lane
+    assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign])
     queued = [(name, f) for name, f in on_switch if f.queue]
     assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "reader_shown",
                                                   "sections_relabelled", "settings_relabel"]
-    assert len(queued) == 7 and len(on_switch) == 31 and [name for name, f in queued if f.renderable is not None] == ["apply"]
+    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) and [name for name, f in queued if f.renderable is not None] == ["apply"]
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.label == STRINGS["nl"]["review_tab"]]
     assert [f.outputs[0] is review_tab for name, f in on_switch if name == "<lambda>"] == [False, True]      # the settings tab's own stays queued
     assert [f.queue for name, f in on_switch if name == "<lambda>"] == [True, False]

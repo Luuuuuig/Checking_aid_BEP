@@ -387,6 +387,464 @@ button.secondary:disabled {{ background: {SURFACE_2}; border-color: {LINE_STRONG
 }}
 """
 
+# The settings redesign of 3 December 2026 (docs/superpowers/plans/2026-12-03-settings-redesign-build.md). Its new rules name
+# colours, corners and the shadow only as the style variables below (var(--ia-...)), never as a value, so that a look of
+# aid/review/looks.py restyles them by setting the variables on <html data-look="...">. Here they take today's tokens, which is the
+# look "standaard": the rail of the settings tab is today's surface with today's ink, its chosen item in the accent tint with the
+# accent as its mark. The tones are those of TONES: the colour of the words and the tint of the ground.
+IA_TOKENS_CSS = f"""
+:root {{
+  --ia-ground: {GROUND};
+  --ia-surface: {SURFACE};
+  --ia-surface-2: {SURFACE_2};
+  --ia-tint: {TINT};
+  --ia-ink: {INK};
+  --ia-muted: {MUTED};
+  --ia-control: {CONTROL};
+  --ia-line: {LINE};
+  --ia-line-strong: {LINE_STRONG};
+  --ia-accent: {ACCENT};
+  --ia-accent-hover: {ACCENT_HOVER};
+  --ia-accent-tint: {ACCENT_TINT};
+  --ia-on-accent: {SURFACE};
+  --ia-rail: {SURFACE};
+  --ia-rail-ink: {INK};
+  --ia-rail-muted: {MUTED};
+  --ia-rail-active: {ACCENT_TINT};
+  --ia-rail-mark: {ACCENT};
+  --ia-ring: {ACCENT};
+  --ia-done: {_DONE.text};
+  --ia-done-tint: {_DONE.tint};
+  --ia-attention: {_ATTENTION.text};
+  --ia-attention-tint: {_ATTENTION.tint};
+  --ia-problem: {_PROBLEM.text};
+  --ia-problem-tint: {_PROBLEM.tint};
+  --ia-waiting: {TONES["waiting"].text};
+  --ia-waiting-tint: {TONES["waiting"].tint};
+  --ia-radius-s: 6px;
+  --ia-radius-m: 8px;
+  --ia-radius-l: 12px;
+  --ia-shadow: {CARD_SHADOW};
+}}
+"""
+
+# The style rules of each lane of the build, one constant per lane, each written by that lane only and joined into PAGE_CSS below
+# in this order. Five blank lines stand between two of them, so that two lanes at work at the same time change different lines.
+
+# The bar: the tool's name, the page tabs as pills, the chip of the test mode and the language switch on one line of 56 px. The page
+# tabs are the page library's own list, pulled up into the line of the head (#page-head) after the name, as wide as its tabs and at
+# most the room between the name and the right end that the chip and the switch take (--ia-bar-right); below a window of 1280 px,
+# where the page library holds the page to 1024 px and that room is too small, the list keeps a row of its own under the bar, as
+# before. The rail: the settings tab's own gr.Tabs (settings-sections) as a grid of
+# a column of 264 px (240 px under 1366 px) and the content, its tab list as that column, sticky while the section scrolls, its words
+# (the title, the group headings, the count and the state words with their icons) generated content whose values the hidden style
+# element of the head gives (settings-rail-style, aid/review/rail.py); under 1100 px, and so at a zoom of 200 percent, the rail is
+# one row of tabs above the content, in a box of little padding, that scrolls sideways when the tabs do not fit, and the page tabs
+# are narrower pills with less room under them; below 1280 px the page tabs stay one row too, scrolling sideways when they do not
+# fit (with 3 px inside the list for the focus ring), so that at 200 percent the first screen of a section shows its content. The fields of a section stand at most 760 px wide. Every colour, corner and shadow is a style
+# variable; a look may set --ia-rail-<tone> for the state words on a dark rail. The rules of the page library that the rail undoes
+# (the tab list as a row, the underline of the chosen tab, the measuring copies of the list) name class names of gradio 6.31.0.
+# lane of Task 2, the frame and the rail: the bar, the page tabs as pills, the settings tab as a rail beside its content
+RAIL_CSS = """
+#page-head { height: 56px; padding: 0; gap: 12px; flex-wrap: nowrap; border-image: linear-gradient(var(--ia-surface), var(--ia-surface)) fill 0 // 100vmax 100vmax 0; box-shadow: 0 1px 0 0 var(--ia-line), -50vmax 1px 0 0 var(--ia-line), 50vmax 1px 0 0 var(--ia-line); }
+#page-head > .block.page-title { flex: 1 1 auto; width: auto; min-width: 176px; }
+#page-head > .form { margin-left: 0; }
+#test-mode-chip { flex: 0 0 auto; width: auto; align-self: center; }
+.ia-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.ia-chip.tone-attention { color: var(--ia-attention); background: var(--ia-attention-tint); box-shadow: inset 0 0 0 1px var(--ia-attention); }
+.page-tabs { --ia-bar-name: 192px; --ia-bar-right: 396px; }
+.page-tabs > .tab-wrapper { position: relative; z-index: 2; height: 56px; width: max-content; max-width: calc(100% - var(--ia-bar-name) - var(--ia-bar-right)); margin: calc(-56px - var(--layout-gap)) 0 0 var(--ia-bar-name); padding: 0; border-bottom: 0; border-image: none; box-shadow: none; }
+.page-tabs > .tab-wrapper > .tab-container { height: 56px; align-items: center; flex-wrap: nowrap; background: none; }
+@media (max-width: 1279.98px) {
+  .page-tabs > .tab-wrapper { height: auto; width: auto; max-width: none; margin: 0; padding: 0 0 8px; }
+  .page-tabs > .tab-wrapper > .tab-container { height: auto; flex-wrap: nowrap; overflow-x: auto; margin: -3px; padding: 3px; scrollbar-width: thin; }
+  .page-tabs > .tab-wrapper > .tab-container [role="tab"] { flex: none; }
+}
+
+#settings-sections { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 0 32px; align-items: start; }
+#settings-sections > .tab-wrapper { grid-column: 1; grid-row: 1; position: sticky; top: 16px; height: auto; max-height: calc(100vh - 32px); overflow-y: auto; padding: 16px 12px; background: var(--ia-rail); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-l); box-shadow: var(--ia-shadow); }
+#settings-sections > .tabitem { grid-column: 2; grid-row: 1; min-width: 0; }
+#settings-sections > .tabitem .form { max-width: 760px; }
+#settings-sections > .tab-wrapper > .tab-container { flex-direction: column; flex-wrap: nowrap; align-items: stretch; height: auto; gap: 2px; overflow: visible; background: none; }
+#settings-sections > .tab-wrapper > .tab-container::after { display: none; }
+#settings-sections > .tab-wrapper > .tab-container.visually-hidden { display: none; }
+#settings-sections > .tab-wrapper > [role="tablist"]::before { content: var(--ia-rail-title) / ""; display: block; padding: 0 12px 8px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ia-rail-ink); }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"] { position: relative; display: block; width: 100%; height: auto; min-height: 40px; margin: 0; padding: 9px 12px; text-align: left; white-space: normal; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--ia-rail-ink); background: transparent; border: 0; border-radius: var(--ia-radius-m); overflow: visible; }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]:hover:not([aria-selected="true"]) { background: color-mix(in srgb, var(--ia-rail-ink) 7%, transparent); }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"][aria-selected="true"] { font-weight: 600; color: var(--ia-rail-ink); background: linear-gradient(var(--ia-rail-mark), var(--ia-rail-mark)) 0 50% / 3px 20px no-repeat, var(--ia-rail-active); }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 0; }
+#settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="regels"], #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="koppelingen"], #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="assistent"] { margin-top: 30px; }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]::before { content: var(--ia-rail-group) / ""; position: absolute; left: 12px; bottom: calc(100% + 4px); font-size: 13px; line-height: 18px; font-weight: 500; color: var(--ia-rail-muted); pointer-events: none; }
+#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]::after { content: var(--ia-rail-state); display: block; position: static; width: auto; height: auto; margin: 2px 0 0; padding: 0 0 0 22px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-rail-tone); background: linear-gradient(currentColor, currentColor) 0 50% / 16px 16px no-repeat; mask: var(--ia-rail-icon) 0 50% / 16px 16px no-repeat, linear-gradient(currentColor, currentColor) 20px 0 / 100% 100% no-repeat; animation: none; transform: none; }
+#settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="leveranciers"]::after { content: var(--ia-rail-count); position: absolute; top: 9px; right: 12px; bottom: auto; left: auto; margin: 0; padding: 0; font-size: 14px; line-height: 22px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ia-rail-muted); background: none; mask: none; }
+@media (max-width: 1365.98px) {
+  #settings-sections { grid-template-columns: 240px minmax(0, 1fr); gap: 0 24px; }
+}
+@media (max-width: 1099.98px) {
+  #settings-sections { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #settings-sections > .tab-wrapper { position: static; max-height: none; margin: 0; padding: 4px; overflow-x: auto; scrollbar-width: thin; }
+  #settings-sections > .tabitem { grid-column: 1; grid-row: 2; }
+  #settings-sections > .tab-wrapper > [role="tablist"] { flex-direction: row; flex-wrap: nowrap; }
+  #settings-sections > .tab-wrapper > [role="tablist"]::before { display: none; }
+  #settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"] { flex: none; width: auto; min-height: 0; padding: 6px 12px; white-space: nowrap; }
+  #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="regels"], #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="koppelingen"], #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="assistent"] { margin-top: 0; }
+  #settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]::before { display: none; }
+  #settings-sections > .tab-wrapper > [role="tablist"] > [data-tab-id="leveranciers"]::after { position: static; display: inline; padding-left: 8px; }
+  .page-tabs > .tab-wrapper > .tab-container [role="tab"] { padding: 0 10px; }
+  .page-tabs > .tabitem { padding-top: 12px; }
+}
+"""
+
+
+
+
+
+# The section "Uw regels" (Task 3): each field a form row (ia-row), its label and its short help line at the left (the page library's
+# help of a field, styled as ia-help, the class of a short help line that later sections write themselves) and the field at the
+# right, a number or a time in a narrow field (ia-row-narrow) with its unit after it (ia-unit, its word by ia-unit-<unit>), and
+# today's full help folded under it in a <details> (ia-more, in its own block ia-more-block) that holds both languages, of which the
+# root's is shown; a changed field marked "Gewijzigd, nog niet opgeslagen" with a dot, a refused one "Niet opgeslagen" with its edge
+# in the colour of a problem and the words of its problem (ia-problem-<kind>) under it, both in the field's own column right under
+# its box; the save bar (ia-savebar) at the foot of the section, in view while the section scrolls, with the count of the changes,
+# the answer of the save with the icon of its tone (a long answer scrolls within a height of its own), "Ongedaan maken" and the save.
+# While the section is shown, the page keeps room above the bar when it scrolls the focus into view (scroll-padding-bottom of the
+# root, of the bar's tallest height but at most 30 percent of the window), so that the bar never hides what the Tab key reaches; in
+# a narrow or low window, and so at 200 percent zoom, the bar stays at the foot of the window, lower: less padding, smaller buttons,
+# the save button at its own width, and the old and the new value of one change left out. The root's rule is not in an @media rule, since the page library puts its own
+# prefix before the rules inside one. The words of the marks, the problems and the units are strings of the root in the page's
+# language, which the load script names on <html>: Dutch unless English is chosen.
+# The page library draws a text field as a label holding its name, its help and its box (in an input-container), and a choice as a
+# fieldset holding the same; both are laid out as a grid, which names class names of gradio 6.31.0.
+_RULE_UNIT_NAMES = ("percent", "euro", "days", "cases", "working-days")
+_RULE_PROBLEMS = ("percent", "amount", "decimals", "days", "cases", "wait", "digest", "time", "address", "addresses", "name", "language")
+
+
+def _rules_words(language: str) -> str:
+    from aid.review.rail import css_string          # the escaping of the rail's words; it imports nothing of this module
+    words = STRINGS[language]
+    names = ({"changed": "rules_changed", "refused": "rules_refused"} | {f"unit-{unit}": f"rules_unit:{unit}" for unit in _RULE_UNIT_NAMES}
+             | {f"problem-{kind}": f"settings_problem:{kind}" for kind in _RULE_PROBLEMS})
+    return " ".join(f"--ia-rules-{name}: {css_string(words[key])};" for name, key in names.items())
+
+
+_RULES_UNITS_CSS = "\n".join(f".block.ia-unit-{unit} {{ --ia-unit: var(--ia-rules-unit-{unit}); }}" for unit in _RULE_UNIT_NAMES)
+_RULES_PROBLEMS_CSS = "\n".join(f".block.ia-problem-{kind} {{ --ia-problem-words: var(--ia-rules-problem-{kind}); }}" for kind in _RULE_PROBLEMS)
+_RULES_MARK = ("order: 2; flex: 0 0 auto; width: max-content; max-width: var(--ia-under); margin-top: 6px; padding: 1px 8px 1px 22px; "
+               "border-radius: var(--ia-radius-s); font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ia-ink);")
+
+
+# lane of Task 3, Uw regels: the form rows, the short help lines, the save bar and the marks of a changed or refused field
+RULES_CSS = f"""
+:root {{ --ia-savebar-room: 208px; {_rules_words("nl")} }}
+:root[lang="en"] {{ {_rules_words("en")} }}
+{_RULES_UNITS_CSS}
+{_RULES_PROBLEMS_CSS}
+.block.ia-row {{ max-width: 760px; padding: 12px 0 2px; background: none; border: 0; border-radius: 0; box-shadow: none; }}
+.block.ia-row > label.container {{ --ia-under: 312px; display: grid; grid-template-columns: minmax(0, 1fr) 312px; grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }}
+.block.ia-row.ia-row-narrow > label.container {{ --ia-under: 244px; grid-template-columns: minmax(0, 1fr) 96px 136px; column-gap: 12px; }}
+.block.ia-row > label.container > [data-testid="block-info"] {{ grid-column: 1; grid-row: 1; margin: 0; }}
+.block.ia-row > label.container > .info-text {{ grid-column: 1; grid-row: 2; }}
+.block.ia-row .info-text, .ia-help {{ margin: 2px 0 0; color: var(--ia-muted); }}
+.block.ia-row > label.container > .input-container {{ grid-column: 2; grid-row: 1 / span 2; flex-wrap: wrap; align-content: flex-start; }}
+.block.ia-row > label.container > .input-container > textarea {{ flex: 1 0 100%; }}
+.block.ia-row.ia-row-narrow textarea {{ text-align: right; }}
+.block.ia-row.ia-unit > label.container::after {{ content: var(--ia-unit, none); grid-column: 3; grid-row: 1 / span 2; align-self: start; padding-top: 10px; font-size: 15px; line-height: 22px; color: var(--ia-muted); }}
+fieldset.block.ia-row {{ --ia-under: 312px; display: grid; grid-template-columns: minmax(0, 1fr) 312px; grid-template-rows: auto auto 1fr; column-gap: 24px; align-items: start; }}
+fieldset.block.ia-row > [data-testid="block-info"] {{ grid-column: 1; grid-row: 1; margin: 0; }}
+fieldset.block.ia-row > .info-text {{ grid-column: 1; grid-row: 2 / span 2; }}
+fieldset.block.ia-row > .wrap {{ grid-column: 2; grid-row: 1 / span 2; }}
+.block.ia-row.ia-changed {{ --input-border-color: var(--ia-attention); }}
+.block.ia-row.ia-refused {{ --input-border-color: var(--ia-problem); --input-border-color-hover: var(--ia-problem); }}
+.block.ia-row.ia-refused textarea {{ box-shadow: 0 0 0 1px var(--ia-problem); }}
+.block.ia-row.ia-changed > label.container > .input-container::before {{ content: var(--ia-rules-changed); {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-attention) 0 4px, transparent 4.5px), var(--ia-attention-tint); }}
+.block.ia-row.ia-refused > label.container > .input-container::before {{ content: var(--ia-rules-refused); {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-problem) 0 4px, transparent 4.5px), var(--ia-problem-tint); }}
+.block.ia-row.ia-refused > label.container > .input-container::after {{ content: var(--ia-problem-words, none); order: 3; flex: 0 0 var(--ia-under); width: var(--ia-under); margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ia-problem); }}
+fieldset.block.ia-row.ia-changed::before {{ content: var(--ia-rules-changed); grid-column: 2; grid-row: 3; justify-self: start; {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-attention) 0 4px, transparent 4.5px), var(--ia-attention-tint); }}
+fieldset.block.ia-row.ia-refused::before {{ content: var(--ia-rules-refused); grid-column: 2; grid-row: 3; justify-self: start; {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-problem) 0 4px, transparent 4.5px), var(--ia-problem-tint); }}
+.block.ia-more-block {{ max-width: 760px; margin-top: calc(-1 * var(--layout-gap)); padding: 2px 0 12px; border: 0; border-bottom: 1px solid var(--ia-line); border-radius: 0; }}
+.block.ia-more-block .html-container, #rules-savebar .html-container {{ padding: 0; }}
+:root[lang="en"] .ia-more [lang="nl"], :root:not([lang="en"]) .ia-more [lang="en"] {{ display: none; }}
+.ia-more summary {{ display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 0; list-style: none; cursor: pointer; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ia-ring); border-radius: var(--ia-radius-s); }}
+.ia-more summary::-webkit-details-marker {{ display: none; }}
+.ia-more summary:focus-visible {{ outline: 2px solid var(--ia-ring); outline-offset: 2px; }}
+.ia-more summary .ia-icon {{ flex: none; transition: transform 120ms {EASE}; }}
+.ia-more[open] summary .ia-icon {{ transform: rotate(90deg); }}
+.ia-more p {{ max-width: 60ch; margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }}
+:root:has(#rules-savebar):not(:has([style*="display: none"] #rules-savebar)) {{ scroll-padding-bottom: min(var(--ia-savebar-room), 30vh); }}
+.ia-savebar {{ position: sticky; bottom: 0; z-index: var(--layer-5); flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px -28px -28px; padding: 12px 28px; width: auto; background: var(--ia-surface); border-top: 1px solid var(--ia-line); border-radius: 0 0 var(--ia-radius-l) var(--ia-radius-l); }}
+#settings-sections .ia-savebar > button {{ flex: 0 0 auto; align-self: center; min-width: 0; }}
+#settings-sections .ia-savebar > button.primary {{ min-width: 200px; }}
+.ia-changes {{ display: flex; flex-direction: column; gap: 2px; }}
+.ia-changes-count {{ display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ia-ink); }}
+.ia-changes-count::before {{ content: ""; flex: none; width: 10px; height: 10px; border-radius: 999px; background: var(--ia-attention); }}
+.ia-changes-detail {{ padding-left: 18px; font-size: 14px; line-height: 20px; color: var(--ia-muted); overflow-wrap: break-word; }}
+.block.ia-answer {{ max-height: 76px; overflow-y: auto; }}
+.block.ia-answer .prose p {{ display: flex; align-items: flex-start; gap: 8px; margin: 0; }}
+.block.ia-answer.tone-done .prose p::before, .block.ia-answer.tone-info .prose p::before, .block.ia-answer.tone-problem .prose p::before {{ flex: none; width: 18px; height: 18px; margin-top: 3px; border-radius: 999px; font-size: 12px; line-height: 18px; font-weight: 700; text-align: center; color: var(--ia-surface); }}
+.block.ia-answer.tone-done .prose p::before {{ content: "\\2713"; background: var(--ia-done); }}
+.block.ia-answer.tone-info .prose p::before {{ content: "i"; background: var(--ia-muted); }}
+.block.ia-answer.tone-problem .prose p::before {{ content: "!"; background: var(--ia-problem); }}
+@media (max-height: 719.98px) {{
+  .block.ia-answer {{ max-height: 50px; }}
+}}
+@media (max-width: 1099.98px), (max-height: 599.98px) {{
+  .ia-savebar {{ gap: 4px 8px; padding: 8px 28px; }}
+  #settings-sections .ia-savebar > button {{ min-height: 36px; padding: 6px 12px; }}
+  #settings-sections .ia-savebar > button.primary {{ min-width: 0; }}
+  .ia-changes-detail {{ display: none; }}
+}}
+"""
+
+
+
+
+
+# The head of the section "Leveranciers" holds the help line and "Leverancier toevoegen" at its right; below it the search with its
+# count and the table (suppliers-list) stand beside the form of one supplier (supplier-form), one column that stays in view while a
+# long table scrolls, and that goes below the table where the window has no room for both (at 200 percent). The table of today and
+# the page's dropdown are kept as the carriers of what the handlers of today show, and hidden (ia-hidden-carrier). The table of HTML
+# (aid/review/page.py, suppliers_table_html): hairlines, a tinted head, rows of 36 px, the chosen row in the accent tint, a muted
+# word for what is missing; the question before a removal in the tint of the problem tone with its edge. The table keeps the width
+# of its column (its columns are laid out by its head: the lead time and the two ticks at widths that hold their heads on two lines,
+# the name a share of the rest, the address the remainder), so that a long name or address wraps in its own column, a word wrapped
+# before it is broken, and no column goes behind a scroll bar. Colours, corners and shadows are style variables only.
+# lane of Task 4, Leveranciers: the table of the suppliers, its search and the question before a removal
+SUPPLIERS_CSS = """
+#suppliers-head { align-items: flex-start; gap: 16px; flex-wrap: nowrap; }
+#suppliers-head > .column { min-width: 0; }
+#suppliers-add { flex: 0 0 auto; width: auto; min-width: 0; align-self: flex-start; white-space: nowrap; }
+#suppliers-body { gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+#suppliers-list { flex: 1 1 480px; min-width: 0; gap: 12px; }
+#supplier-form { flex: 0 1 288px; min-width: 260px; gap: 12px; position: sticky; top: 16px; }
+#supplier-form > .form { max-width: none; }
+#suppliers-tools { justify-content: flex-start; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+#suppliers-search { flex: 0 1 272px; min-width: 200px; }
+#suppliers-count { flex: 1 1 200px; width: auto; min-width: 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+#settings-sections .ia-hidden-carrier { display: none; }
+#suppliers-table .html-container, #suppliers-count .html-container, #supplier-form-title .html-container, #supplier-remove-question .html-container { padding: 0; }
+.ia-suppliers-scroll { overflow-x: auto; }
+.ia-suppliers { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--ia-ink); }
+.ia-suppliers th { text-align: left; vertical-align: bottom; padding: 6px 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-muted); background: var(--ia-tint); border-top: 1px solid var(--ia-line-strong); border-bottom: 1px solid var(--ia-line-strong); }
+.ia-suppliers td { height: 36px; padding: 8px; vertical-align: middle; border-bottom: 1px solid var(--ia-line); }
+.ia-suppliers th, .ia-suppliers td { overflow-wrap: break-word; }
+.ia-suppliers th.ia-col-name { width: 22%; }
+.ia-suppliers th.ia-col-lead { width: 88px; }
+.ia-suppliers th.ia-col-review { width: 64px; }
+.ia-suppliers th.ia-col-off { width: 108px; }
+.ia-suppliers .ia-num { text-align: right; }
+.ia-suppliers tbody tr { cursor: pointer; }
+.ia-suppliers tbody tr:hover { background: color-mix(in srgb, var(--ia-ink) 5%, transparent); }
+.ia-suppliers tbody tr.is-chosen { background: var(--ia-accent-tint); }
+.ia-suppliers-name button { all: unset; max-width: 100%; cursor: pointer; font-weight: 500; color: var(--ia-ink); border-radius: var(--ia-radius-s); }
+.ia-suppliers-name button:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+.ia-suppliers tr.is-chosen .ia-suppliers-name button { font-weight: 600; }
+.ia-suppliers .ia-icon { display: inline-block; flex: none; vertical-align: -3px; }
+.ia-suppliers .ia-icon-chevron { margin-left: 4px; color: var(--ia-muted); }
+.ia-suppliers .ia-unit { color: var(--ia-muted); }
+.ia-suppliers .ia-days { white-space: nowrap; }
+.ia-suppliers-none .ia-icon { display: inline-block; flex: none; margin-top: 2px; }
+.ia-suppliers-none { display: inline-flex; align-items: flex-start; gap: 6px; vertical-align: top; color: var(--ia-muted); }
+.ia-suppliers .ia-num .ia-suppliers-none { justify-content: flex-end; }
+.ia-suppliers-yes { display: inline-flex; align-items: center; gap: 4px; vertical-align: top; color: var(--ia-ink); }
+.ia-suppliers-yes .ia-icon { color: var(--ia-done); }
+.ia-suppliers-none-found { margin: 8px 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+#supplier-form-title .ia-supplier-title { margin: 0; padding: 0 0 8px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ia-ink); border-bottom: 1px solid var(--ia-line); overflow-wrap: break-word; }
+#supplier-form .ia-supplier-lead input, #supplier-form .ia-supplier-lead textarea { max-width: 96px; }
+#supplier-remove-ask { flex: 0 0 auto; width: auto; min-width: 0; align-self: flex-start; padding-left: 0; padding-right: 0; color: var(--ia-problem); background: transparent; border-color: transparent; box-shadow: none; }
+#supplier-remove-ask:hover { text-decoration: underline; }
+#supplier-remove-ask:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#supplier-remove-confirm { flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; background: var(--ia-problem-tint); border: 1px solid var(--ia-problem); border-radius: var(--ia-radius-m); }
+#supplier-remove-question { flex: 1 1 100%; overflow-wrap: break-word; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+#supplier-remove-question p { margin: 0; }
+#supplier-remove-confirm > button, #supplier-remove-confirm > button.stop { flex: 0 0 auto; width: auto; min-width: 0; }
+"""
+
+
+
+
+
+# The section "Postvak en AI" (aid/review/page.py, plan of 3 December 2026, Task 5): the three status rows on top (mailbox-status) as
+# ruled rows of a label, the state's icon and word with its detail under it, and the action at the right; the five steps as folds
+# between hairlines, no card boxes, each label led by the mark of its class beside its words: a check (ia-step-done), "!" (ia-step-
+# attention), a cross (ia-step-problem, as the circle with a cross of a status row of a problem) or "i" (ia-step-info, a step that the
+# watched folder does not need); "Postvak opslaan" in a save bar under step 4 that stays in view while steps 1 to 4 scroll, with room
+# kept above it for the focus as under the bar of "Uw regels" (the root's rule stands outside any @media rule, for the reason given
+# there); the tick box of template_first and the code of the browser extension as form rows. In a window below 900 px (a narrow
+# window, or 200 percent zoom) a status row stands as one column. Colours, corners and shadows are style variables only.
+# lane of Task 5, Postvak en AI: the status rows and the folded steps
+MAILBOX_CSS = """
+#mailbox-status { max-width: 760px; margin-top: 4px; }
+#mailbox-status .html-container { padding: 0; }
+#mailbox-status .ia-status-rows { border-top: 1px solid var(--ia-line-strong); }
+#mailbox-status .ia-status-row { display: grid; grid-template-columns: 168px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ia-line); font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+#mailbox-status .ia-status-label { grid-column: 1; grid-row: 1 / span 2; font-weight: 600; }
+#mailbox-status .ia-status-state { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+#mailbox-status .ia-status-state .ia-icon { flex: none; }
+#mailbox-status .ia-status-detail { grid-column: 2; grid-row: 2; font-size: 14px; line-height: 20px; color: var(--ia-muted); overflow-wrap: break-word; }
+#mailbox-status .ia-status-action { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
+#mailbox-status .tone-done .ia-status-state { color: var(--ia-done); }
+#mailbox-status .tone-attention .ia-status-state { color: var(--ia-attention); }
+#mailbox-status .tone-problem .ia-status-state { color: var(--ia-problem); }
+#mailbox-status .tone-waiting .ia-status-state { color: var(--ia-waiting); }
+#mailbox-status .tone-info .ia-status-state { color: var(--ia-muted); }
+#mailbox-status .ia-status-go { padding: 4px 2px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ia-ring); background: none; border: 0; border-radius: var(--ia-radius-s); cursor: pointer; white-space: nowrap; }
+#mailbox-status .ia-status-go:hover { text-decoration: underline; }
+#mailbox-status .ia-status-go:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#mailbox-setup { max-width: 760px; margin-top: 16px; background: none; border: 0; border-radius: 0; }
+#mail-step-1 { border-top: 1px solid var(--ia-line-strong); }
+#settings-sections .ia-step { max-width: 760px; margin: 0; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--ia-line); border-radius: 0; box-shadow: none; }
+#settings-sections .ia-step > button.label-wrap { align-items: center; gap: 12px; margin: 0; padding: 12px 0; text-align: left; border-radius: var(--ia-radius-s); }
+#settings-sections .ia-step > button.label-wrap:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#settings-sections .ia-step > button.label-wrap > span:first-child { display: inline-flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ia-ink); }
+#settings-sections .ia-step > button.label-wrap > span:first-child::before { content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: 2px; border-radius: 999px; font-size: 11px; line-height: 15px; font-weight: 700; text-align: center; border: 1.5px solid var(--ia-muted); }
+#settings-sections .ia-step.ia-step-done > button.label-wrap > span:first-child::before { content: "\\2713"; color: var(--ia-done); border-color: var(--ia-done); }
+#settings-sections .ia-step.ia-step-attention > button.label-wrap > span:first-child::before { content: "!"; color: var(--ia-attention); border-color: var(--ia-attention); }
+#settings-sections .ia-step.ia-step-problem > button.label-wrap > span:first-child::before { content: "\\00D7"; font-size: 13px; color: var(--ia-problem); border-color: var(--ia-problem); }
+#settings-sections .ia-step.ia-step-info > button.label-wrap > span:first-child::before { content: "i"; color: var(--ia-muted); border-color: var(--ia-muted); }
+#settings-sections .ia-step > button.label-wrap > .icon { flex: none; font-size: 12px; color: var(--ia-muted); }
+#settings-sections .ia-step > [data-testid="accordion-content"] { padding: 0 0 16px 28px; }
+#settings-sections .ia-mailbox-savebar { max-width: none; margin: 0 -28px 8px; border-radius: 0; border-bottom: 1px solid var(--ia-line); }
+:root:has(#mailbox-savebar):not(:has([style*="display: none"] #mailbox-savebar)) { scroll-padding-bottom: min(var(--ia-savebar-room), 30vh); }
+#settings-sections .ia-mailbox-savebar > .block { flex: 1 1 240px; min-width: 0; }
+#settings-template-first { padding: 12px 0; border-top: 1px solid var(--ia-line); border-bottom: 1px solid var(--ia-line); }
+#settings-template-first > .info-text { margin: 2px 0 0; padding-left: 28px; max-width: 60ch; color: var(--ia-muted); }
+#settings-sections .ia-mailbox-code { margin-top: 16px; }
+@media (max-width: 899.98px) {
+  #mailbox-status .ia-status-row { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  #mailbox-status .ia-status-label { grid-column: 1; grid-row: 1; }
+  #mailbox-status .ia-status-state { grid-column: 1; grid-row: 2; }
+  #mailbox-status .ia-status-detail { grid-column: 1; grid-row: 3; }
+  #mailbox-status .ia-status-action { grid-column: 1; grid-row: 4; justify-self: start; margin-top: 2px; }
+  #mailbox-status .ia-status-go { white-space: normal; text-align: left; }
+}
+"""
+
+
+
+
+
+# The section "Koppeling met Exact" (Task 6): the overview's heading "Stand van de koppeling" with "Stand vernieuwen" at its right, the
+# state lines as rows under a strong rule, each with hairlines between them (its label at the left, its value or the icon and word of
+# its state, a muted detail), and under the heading "Inrichting" one row per part with its state and a button in the style of a link
+# that opens it; the switch of the test mode under the last row. A part's view: the way back in the style of a link with a chevron,
+# the title, the stepper (three steps, the one shown filled in the accent tint with its number on the accent), the steps, the
+# sample of part 1 in a column beside the fields that goes below them where the window has no room for both (a row that wraps), the
+# buttons "Vorige stap" and "Volgende stap", and the save bar of Task 3 (ia-savebar) with "Testen", the save and its answer. The
+# state words carry the colour of their tone beside their icon; a value that is no state has no icon. Colours, corners and shadows
+# are style variables only; the selectors begin at the section (exact-block), so that the page library's own button rules give way.
+# lane of Task 6, Koppeling met Exact: the overview, the part views and their steps
+EXACT_CSS = """
+#exact-block .html-container { padding: 0; }
+#exact-state-head { align-items: center; flex-wrap: nowrap; gap: 16px; max-width: 760px; }
+#exact-state-head > .block { flex: 1 1 auto; min-width: 0; }
+#exact-state-head > button { flex: 0 0 auto; width: auto; min-width: 0; }
+#exact-overview-state, #exact-overview-parts, #exact-overview-switch { max-width: 760px; }
+#exact-block .ia-exact-rows { border-top: 1px solid var(--ia-line-strong); }
+#exact-block #exact-state-head .prose h3, #exact-block .ia-exact-subhead { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ia-ink); }
+#exact-block .ia-exact-subhead { margin: 20px 0 8px; }
+#exact-block #exact-state-head .prose h3 { border-bottom: 0; padding-bottom: 0; }
+#exact-block .ia-exact-title h3 { margin: 4px 0 0; font-size: 22px; line-height: 28px; font-weight: 600; color: var(--ia-ink); }
+#exact-po-main .block.ia-row:not(.ia-row-narrow) > label.container, #exact-po-main fieldset.block.ia-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 16px; }
+#exact-labels-help { margin-top: 0; }
+#exact-labels-help .ia-help { margin: 0 0 2px; font-size: 14px; line-height: 20px; }
+:root[lang="en"] #exact-labels-help .ia-help[lang="nl"], :root:not([lang="en"]) #exact-labels-help .ia-help[lang="en"] { display: none; }
+#exact-block .ia-status-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--ia-line); font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+#exact-block .ia-status-label { flex: 0 0 min(42%, 300px); min-width: 0; overflow-wrap: break-word; }
+#exact-block #exact-overview-parts .ia-status-label { font-weight: 600; }
+#exact-block .ia-status-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+#exact-block .ia-status-state .ia-icon { flex: none; align-self: center; }
+#exact-block .ia-status-value { font-variant-numeric: tabular-nums; }
+#exact-block .ia-status-detail { flex: 1 1 180px; min-width: 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); overflow-wrap: break-word; }
+#exact-block .ia-status-action { margin-left: auto; }
+#exact-block .ia-status-row.tone-done .ia-status-state { color: var(--ia-done); }
+#exact-block .ia-status-row.tone-attention .ia-status-state { color: var(--ia-attention); }
+#exact-block .ia-status-row.tone-problem .ia-status-state { color: var(--ia-problem); }
+#exact-block .ia-status-row.tone-waiting .ia-status-state { color: var(--ia-waiting); }
+#exact-block .ia-status-row.tone-info .ia-status-state { color: var(--ia-muted); }
+#exact-block .ia-exact-open { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--ia-radius-s); background: none; font: inherit; font-weight: 600; color: var(--ia-ring); cursor: pointer; white-space: nowrap; }
+#exact-block .ia-exact-open:hover { text-decoration: underline; }
+#exact-block .ia-exact-open:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#exact-overview-switch { padding-bottom: 8px; border-bottom: 1px solid var(--ia-line); }
+#exact-block .ia-exact-back { position: relative; flex: 0 0 auto; align-self: flex-start; width: auto; min-width: 0; padding: 2px 6px 2px 20px; font-size: 14px; font-weight: 500; color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+#exact-block .ia-exact-back::before { content: ""; position: absolute; left: 8px; top: 50%; width: 6px; height: 6px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-50%) rotate(45deg); }
+#exact-block .ia-exact-back:hover { text-decoration: underline; background: none; }
+#exact-block .ia-exact-back:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#exact-block .ia-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 4px 0 12px; padding: 0; list-style: none; }
+#exact-block .ia-stepper-step { display: flex; align-items: center; margin: 0; }
+#exact-block .ia-stepper-step + .ia-stepper-step::before { content: ""; flex: none; width: 24px; height: 1px; margin: 0 8px; background: var(--ia-line-strong); }
+#exact-block .ia-stepper button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px 4px 6px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--ia-muted); cursor: pointer; }
+#exact-block .ia-stepper button:hover:not([aria-current="step"]) { background: color-mix(in srgb, var(--ia-ink) 6%, transparent); }
+#exact-block .ia-stepper button:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#exact-block .ia-stepper-number { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1.5px solid var(--ia-control); border-radius: 999px; font-size: 13px; line-height: 1; font-weight: 600; color: var(--ia-ink); }
+#exact-block .ia-stepper button[aria-current="step"] { font-weight: 600; color: var(--ia-ink); background: var(--ia-accent-tint); }
+#exact-block .ia-stepper button[aria-current="step"] .ia-stepper-number { color: var(--ia-on-accent); background: var(--ia-accent); border-color: var(--ia-accent); }
+#exact-po-work { flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
+#exact-po-main, #exact-po-sample { gap: 12px; }
+#exact-po-sample { position: sticky; top: 16px; }
+#exact-block .ia-step-nav { display: flex; flex-wrap: wrap; gap: 8px 12px; max-width: 760px; margin: 8px 0 0; }
+#exact-block .ia-step-nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--ia-control); border-radius: var(--ia-radius-m); background: var(--ia-surface); font: inherit; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--ia-ink); cursor: pointer; }
+#exact-block .ia-step-nav button:hover { background: color-mix(in srgb, var(--ia-ink) 6%, var(--ia-surface)); }
+#exact-block .ia-step-nav button:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+#exact-block .ia-step-nav .ia-step-next { margin-left: auto; }
+#exact-block .ia-exact-savebar { flex-wrap: wrap; }
+#exact-block .ia-exact-savebar > .column { min-width: min(200px, 100%); }
+@media (max-width: 1099.98px) {
+  #exact-block .ia-stepper { gap: 6px 8px; }
+  #exact-block .ia-stepper-step + .ia-stepper-step::before { display: none; }
+}
+"""
+
+
+
+
+
+# The section "Stand van de assistent" (Task 7): its lead in muted words; the state as status rows under a strong rule, hairlines
+# between them, each its label at the left and at the right the icon and word of its state in the colour of its tone over its detail
+# in muted words (a row that tells a problem says what to do there); "Stand van de assistent vernieuwen" with its answer beside it,
+# the answer in ink with the mark of information, as it tells only when the button was pressed; and the log as a quiet box (the
+# second surface, a hairline edge, the lines in a monospace font of the PC) with its label as the heading of the box and its note in
+# muted words right under it. In a window below 900 px (a narrow window, or 200 percent zoom) a row stands as one column. Colours,
+# corners and shadows are style variables only.
+# lane of Task 7, Stand van de assistent: its status rows and the log
+STATE_CSS = """
+#assistant-status { max-width: 760px; }
+#assistant-status .html-container { padding: 0; }
+#assistant-status .ia-state-lead { margin: 0 0 16px; max-width: 60ch; font-size: 15px; line-height: 22px; color: var(--ia-muted); }
+#assistant-status .ia-status-rows { border-top: 1px solid var(--ia-line-strong); }
+#assistant-status .ia-status-row { display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: 16px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--ia-line); font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+#assistant-status .ia-status-label { grid-column: 1; grid-row: 1 / span 2; font-weight: 600; overflow-wrap: break-word; }
+#assistant-status .ia-status-state { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+#assistant-status .ia-status-state .ia-icon { flex: none; }
+#assistant-status .ia-status-detail { grid-column: 2; grid-row: 2; font-size: 14px; line-height: 20px; color: var(--ia-muted); overflow-wrap: break-word; }
+#assistant-status .tone-problem .ia-status-detail { color: var(--ia-ink); }
+#assistant-status .tone-done .ia-status-state { color: var(--ia-done); }
+#assistant-status .tone-attention .ia-status-state { color: var(--ia-attention); }
+#assistant-status .tone-problem .ia-status-state { color: var(--ia-problem); }
+#assistant-status .tone-waiting .ia-status-state { color: var(--ia-waiting); }
+#assistant-status .tone-info .ia-status-state { color: var(--ia-muted); }
+#assistant-refresh-row { max-width: 760px; margin-top: 16px; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+#assistant-refresh-row > button { flex: 0 0 auto; width: auto; min-width: 0; }
+#assistant-refresh-row > .block { flex: 1 1 200px; min-width: 0; }
+#assistant-note .prose p { font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+#assistant-log-box { max-width: 760px; margin-top: 24px; gap: 8px; }
+#assistant-log { padding: 0; background: none; border: 0; box-shadow: none; }
+#assistant-log span[data-testid="block-info"] { margin-bottom: 8px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ia-ink); }
+#assistant-log textarea { padding: 12px 16px; font-family: "Cascadia Mono", Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 13px; line-height: 20px; color: var(--ia-ink); background: var(--ia-surface-2); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); box-shadow: none; }
+#assistant-log-help .prose p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+@media (max-width: 899.98px) {
+  #assistant-status .ia-status-row { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  #assistant-status .ia-status-label { grid-row: 1; }
+  #assistant-status .ia-status-state { grid-column: 1; grid-row: 2; }
+  #assistant-status .ia-status-detail { grid-column: 1; grid-row: 3; }
+}
+"""
+
+
+
+
+
+PAGE_CSS += IA_TOKENS_CSS + RAIL_CSS + RULES_CSS + SUPPLIERS_CSS + MAILBOX_CSS + EXACT_CSS + STATE_CSS
+
 # Run once by gradio when the page has loaded. It names the page's language on <html> (nl, and en while English is chosen; gradio's
 # own page says en), so that a screen reader and the browser read the page in its language; and it marks each answer line
 # (.block.answer, and the note of a decision row, .block.row-note) once as a polite live region (role status), so that a screen
@@ -412,6 +870,15 @@ button.secondary:disabled {{ background: {SURFACE_2}; border-color: {LINE_STRONG
 # column of the two buttons (hand-copy-said), or that copying did not work; and the pressed button itself reads "Gekopieerd" or
 # "Niet gekopieerd" for a moment, at the width it had, with its name for a screen reader unchanged. A text of a document is set
 # as text, never read as markup, and never as a pattern of a replacement.
+#
+# It gives the two tab lists of the page, the page tabs and the rail of the settings tab (settings redesign, Task 2), the keyboard
+# that the page library's tabs lack (tablists): one stop of the Tab key per list, on the chosen tab (or the tab that has the focus),
+# the arrows move the focus to the next or the previous tab, round the end, and Home and End to the first and the last; Enter or
+# space opens the tab as before, so that an arrow never runs the select of a section, which reads files. It names the rail by the
+# name of the tab "Instellingen" in the page's language, and each list as vertical or horizontal by the direction in which it is
+# drawn (the rail is a row of tabs in a narrow window). It does so at the load, whenever the page renders anew or a tab is chosen,
+# at the language switch and when the window changes size; the focus stays where it is, also when the page's timer fills the rail's
+# words.
 PAGE_JS = """
 () => {
   const language = () => {
@@ -501,6 +968,35 @@ PAGE_JS = """
     button.focus({ preventScroll: true });
     return done;
   };
+  const railNames = __RAIL__;
+  const lists = [['.page-tabs > .tab-wrapper > [role="tablist"]', false],
+                 ['#settings-sections > .tab-wrapper > [role="tablist"]', true]];
+  const tabsOf = (list) => Array.from(list.children).filter((tab) => tab.getAttribute('role') === 'tab' && !tab.disabled);
+  const tablists = () => {
+    const chosen = document.querySelector('.language-switch input:checked');
+    lists.forEach(([selector, isRail]) => document.querySelectorAll(selector).forEach((list) => {
+      const orientation = getComputedStyle(list).flexDirection.startsWith('column') ? 'vertical' : 'horizontal';
+      if (list.getAttribute('aria-orientation') !== orientation) list.setAttribute('aria-orientation', orientation);
+      const name = isRail ? railNames[chosen && chosen.value === 'en' ? 'en' : 'nl'] : null;
+      if (name && list.getAttribute('aria-label') !== name) list.setAttribute('aria-label', name);
+      const tabs = tabsOf(list);
+      const stop = tabs.find((tab) => tab === document.activeElement) || tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0];
+      tabs.forEach((tab) => { const index = tab === stop ? 0 : -1; if (tab.tabIndex !== index) tab.tabIndex = index; });
+    }));
+  };
+  const moved = (event) => {
+    const tab = event.target instanceof Element ? event.target.closest('[role="tab"]') : null;
+    const list = tab && tab.parentElement;
+    if (!list || !lists.some(([selector]) => list.matches(selector))) return;
+    const tabs = tabsOf(list);
+    const at = tabs.indexOf(tab);
+    const steps = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 };
+    if (at < 0 || !(event.key in steps) || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = tabs[(steps[event.key] + tabs.length) % tabs.length];
+    tabs.forEach((one) => { one.tabIndex = one === next ? 0 : -1; });
+    next.focus();
+  };
   language();
   answers();
   copies();
@@ -509,6 +1005,11 @@ PAGE_JS = """
   new MutationObserver(() => { language(); answers(); copies(); keys(); named(); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['name', 'data-rows'] });
   document.addEventListener('change', () => { language(); named(); }, true);
+  tablists();
+  new MutationObserver(tablists).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+  document.addEventListener('change', tablists, true);
+  window.addEventListener('resize', tablists);
+  document.addEventListener('keydown', moved);
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest('.hand-copy button') : null;
     if (!button) return;
@@ -544,3 +1045,4 @@ def screen_reader_names() -> dict[str, dict[str, str]]:
 
 
 PAGE_JS = PAGE_JS.replace("__NAMES__", json.dumps(screen_reader_names(), ensure_ascii=False))
+PAGE_JS = PAGE_JS.replace("__RAIL__", json.dumps({language: words["settings_tab"] for language, words in STRINGS.items()}, ensure_ascii=False))

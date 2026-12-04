@@ -131,15 +131,17 @@ def launch_options(page, share: bool) -> dict:
     and with OwnHost as a middleware of the application gradio makes (app_kwargs). With share the host of the page's public link
     passes too, read from the page once gradio has made the link. The page has the look of aid/review/look.py: its theme, its
     style rules and its load script, which gradio takes at the launch and not in gr.Blocks(), and no footer, whose links lead off
-    the PC (footer_links empty)."""
+    the PC (footer_links empty). After today's style rules come those of the looks of aid/review/looks.py, and the head of the page
+    holds the script that sets the look chosen in this browser before the page's components are drawn (LOOK_HEAD)."""
     from starlette.middleware import Middleware             # with gradio, which the page was built with
 
     from aid.review.look import PAGE_CSS, PAGE_JS, page_theme
+    from aid.review.looks import LOOK_CSS, LOOK_HEAD
     from aid.review.page import import_gradio
 
     link = (lambda: urlsplit(getattr(page, "share_url", None) or "").hostname) if share else None
     return {"server_name": "127.0.0.1", "share": share, "ssr_mode": False, "app_kwargs": {"middleware": [Middleware(OwnHost, share_host=link)]},
-            "theme": page_theme(import_gradio()), "css": PAGE_CSS, "js": PAGE_JS, "footer_links": []}
+            "theme": page_theme(import_gradio()), "css": PAGE_CSS + LOOK_CSS, "js": PAGE_JS, "head": LOOK_HEAD, "footer_links": []}
 
 
 def company_values(settings: Settings) -> list[str]:

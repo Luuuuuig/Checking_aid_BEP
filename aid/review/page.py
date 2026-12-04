@@ -177,7 +177,10 @@ seconds after.
 Above the tabs, the head of the page (the Row page-head) names the tool, "Inkoopassistent" in both languages, as the page's one h1
 (its class page-title) and as the title of the browser's tab, and holds the language switch (its class language-switch), which the
 style rules of aid/review/look.py show on the right as the pair "Nederlands" and "English". The switch keeps its label "Taal" for a
-screen reader, which reads it, but the page does not show it.
+screen reader, which reads it, but the page does not show it. Since the settings redesign of 3 December 2026 the head is one bar of
+56 px into whose line the style rules draw the page's tabs, and it holds two more blocks before the switch: the chip "Proefstand
+aan" (test-mode-chip), shown while the test mode is on, and a hidden style element (settings-rail-style) that holds the words of
+the rail of the settings tab; both are filled by rail_filled of _settings_tab (aid/review/rail.py), bound in build_app.
 
 The page has five tabs in one gr.Tabs (its class page-tabs), each with an id: "Beoordelen" (REVIEW_TAB, "beoordelen"), "In Exact
 invoeren" (hand_list.TAB, "invoeren"), "Prijslijst" (pricelist_page.TAB, "prijslijst"), "Bestanden" (FILES_TAB, "bestanden") and
@@ -370,7 +373,13 @@ of its own (settings-sections), the buyer's things first and the installer's aft
 id "regels"), chosen when the page opens, "Leveranciers" ("leveranciers"), "Postvak en AI" ("koppelingen"), "Koppeling met Exact"
 ("exact", with the block's id exact-block) and "Stand van de assistent" ("assistent"). A click on a section's name opens it, and so
 does the button beside the strip of the tab "Beoordelen" for the section that handles the problem it names (strip_acted, _SECTIONS);
-the language switch relabels the five. Each save of the tab names what it saves: "Regels opslaan", "Leverancier opslaan", "Postvak
+the language switch relabels the five. Since the settings redesign of 3 December 2026 the style rules draw the list of the five as a
+rail beside the open section (RAIL_CSS of aid/review/look.py), in three groups, "Dagelijks", "Inrichting" and "Stand", with the
+number of suppliers beside "Leveranciers" and under "Postvak en AI", "Koppeling met Exact" and "Stand van de assistent" an icon and
+a word of their state ("Verbonden", "1 van 3 ingesteld", "Loopt"); these words are generated content of the hidden style element of
+the head (rail_filled, rail_facts and aid/review/rail.py), read again at the load, at the tab's select, at the language switch, at
+the page's timer and after each save that changes them, and the load script gives both tab lists one stop of the Tab key and the
+arrow keys. Each save of the tab names what it saves: "Regels opslaan", "Leverancier opslaan", "Postvak
 opslaan", "Opmaak opslaan", "Nummerherkenning opslaan", "Exportkolommen opslaan" and "Artikelkolommen opslaan". "Uw regels" shows the
 buyer's settings as a form (aid/review/buyer_settings.py has what it shows and writes): in four groups, each field with its label and
 a help text that says what the rule does, without a rule code or a setting's name: "Wat de assistent zelf mag afhandelen" (the two
@@ -381,10 +390,17 @@ approver's address, and a line that the limit itself is set at the installation)
 addresses stands in a part of its own (settings-own-addresses) that shows only while the file's test mode is on: the fill gives its
 visibility (buyer_opened), and so does choosing the section "Uw regels" (own_part_shown), since the switch of the test mode stands
 in the section "Koppeling met Exact"; a hidden field keeps what was typed into it, and a save while the file's test mode is off
-neither reads nor writes it (save_buyer).
+neither reads nor writes it (save_buyer). Above the four groups stands the control "Uiterlijk", which chooses the look of the page in
+this browser (aid/review/looks.py) and writes nothing into the settings file.
 "Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the four supplier
 settings name, and a form for one supplier, chosen from a dropdown, which fills the form, or added with its choice "Leverancier
-toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen".
+toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen". Since the settings redesign of 3 December 2026 (Task 4) the
+buyer sees the table as a small piece of HTML (suppliers-table, suppliers_table_html), with a search on name and address above it
+and a count, and the form of one supplier beside it as one column under its title; a click on a row, or Enter on its name, puts
+the supplier into the dropdown, whose change fills the form as before. The dropdown and the table of today stay in the page, hidden
+by a class, as the carriers of what the handlers of today show (_suppliers_wired). "Leverancier toevoegen" stands at the top right
+and empties the form. "Leverancier verwijderen", shown while a supplier is chosen, asks first, in place ("S02 verwijderen? ..."):
+only the button of the question, "Verwijderen", removes, and "Laten staan" closes the question.
 
 The form shows the file, and a save writes only what the buyer changed. The twelve fields, the table and the dropdown are filled
 from the settings file when the page loads and each time the settings tab is selected (buyer_opened), so that a change made in the
@@ -533,7 +549,8 @@ store first and takes the order filed last. The language switch keeps the note t
 moment of making, which gives it its date, its title and the time in its file's name, is the clock's of the page's Deps. The note
 that answers the two buttons stands right under them (tryout-note), outside the column of the controls (tryout-controls), which is
 hidden while the test mode is off, as the note also answers the switch; the download and the cart follow in a second column
-(tryout-cart), shown and hidden with the first.
+(tryout-cart), shown and hidden with the first. The settings redesign puts the switch in the overview of the block and repeats the
+note's answer to a toggle right under it there (exact-switch-note), since the part's own view is hidden while the overview shows.
 
 Under the download the part offers a try-out cart for the pre-check in the browser, with a choice of its own under a question of
 its own, "Wat wijkt af in de proefwinkelwagen?": "Niets" or the price of the first line 1 percent higher (aid/tryout.py's
@@ -589,6 +606,21 @@ reader, then point to that line ("Aanmelden kan niet: onder stap 2, Aanmelden bi
 relabels the five steps and empties the new answer lines, but for that refusal, which it gives in the language (sections_relabelled).
 On a page opened on a public share link the tab says only "Niet beschikbaar op een openbare link" and offers nothing, no folder
 included, and on a page built without its settings file (the Colab notebook) it offers nothing either.
+
+In the settings redesign (plan of 3 December 2026, Task 5) the part reads as its introduction, three status rows (mailbox-status:
+"Postvak" in the words and tone of the rail with the signed-in account and the sentence of the state above as its detail,
+"Verzenden" and "Documenten lezen", mailbox_status_html), the heading "Inrichting", and the five steps as folds (mail-step-1 to
+mail-step-5) whose label is the step's title with its result in one line and the mark of its class (mail_step_marks): done,
+attention, a problem (a lapsed sign-in, as the rail tells it) or info (a step the watched folder does not need). The account line
+stands in step 2 above its buttons; the line of the state and the steps' headings stay as the carriers of their handlers, hidden.
+"Postvak opslaan" and its answer stand in a save bar under step 4 (mailbox-savebar), the answer in the look of what it says
+(mailbox_answer_toned). A row's action runs in the browser only (MAILBOX_STATUS_JS): it opens its step, and either presses today's
+button there ("Aanmelden bij Microsoft", or "Copilot testen" while Copilot reads), whose answer stands right under it, or puts the
+focus on the step's choice. The rows and the labels are read when the page loads (by the IDs of the file) and, by the IDs typed in
+step 1 as the account line reads them, when the section is chosen, after each save and sign-in of the part (mailbox_status_shown,
+mail_steps_labelled) and at the language switch (mailbox_relabelled, the one listener of its words); at the page's timer, when the
+settings tab is chosen and when a field of step 1 is left they are given again only where they changed (mailbox_followed). The load
+alone opens the step that needs the buyer (mail_steps_opened), so that no later read closes a fold the buyer opened.
 
 The AI section of the settings tab, step 5 of "Postvak en AI", is first the line of what reads the documents now (reader_shown): the
 parser, Copilot, or one of the two exploration services for the made-up documents, and Copilot failing as a whole since when, with
@@ -651,7 +683,12 @@ bold. Under them the last status.LOG_LINES lines of <cases_root>/runner.log stan
 that cannot be edited (a box and no Markdown, so that an underscore of a case id stays as it is), with a line that says that they are
 for the researcher and stay on this PC: the runner's own words, the one place of the page that shows them, on the page of this PC
 only. A file that cannot be read leaves the section as it is, and the language switch gives it in the language, its lines and its log
-read again (sections_relabelled).
+read again (sections_relabelled). In the settings redesign (plan of 3 December 2026, Task 7) the section shows these facts as status
+rows under a lead ("Wat de assistent nu doet en of alles nog werkt. Hier stelt u niets in."), each with the icon and word of its
+state, a problem of status.problems always in the tone of a problem (assistant_status_html, filled by assistant_status_shown on the
+same triggers, after the strip's button and, skipping the queue, at the language switch; and read again at the page's timer, as the
+rail is, by assistant_status_followed); the lines stay in the page, hidden, as what the handlers of today write. The refresh button
+has its answer beside it, and the log stands in a quiet box with its note under it.
 """
 import asyncio
 import hashlib
@@ -712,6 +749,7 @@ from aid.review.exact_settings import (ARTICLE_FORM, EXPORT_FORM, MEANINGS, NO_C
                                        title_words, trial, typed_words)
 from aid.review.i18n import STRINGS, reason_label
 from aid.review.look import TONES
+from aid.review.rail import chip_html, rail_marks, rail_style
 from aid.settings import Settings, SettingsInvalid, WriteRouteSet, is_client_id, is_tenant_id, load_settings, read_settings, update_settings_file
 from aid.sources.dropin import drop
 from aid.sources.mailbox import PROCESSED_FOLDER, attachment_of
@@ -1607,6 +1645,8 @@ class _Sections(NamedTuple):
     """The sections of the settings tab, as an action of another tab opens them (_settings_tab; the strip's button of "Beoordelen")."""
     tabs: object                                 # the gr.Tabs settings-sections, whose `selected` names the section open
     read_after: Callable                         # reads "Stand van de assistent" again once a given event has run (_assistant_section)
+    rail_filled: Callable | None = None          # the words of the rail and the chip of the test mode, in a language (_settings_tab)
+    saves: tuple = ()                            # the events of the saves that change a state of the rail or the test mode
 
 
 class _Tab(NamedTuple):
@@ -2218,9 +2258,16 @@ def _page(gr, deps: Deps, tab: _Tab):
         ticker = gr.Timer(TICK_SECONDS)              # the strip, the count and the case list read again (see the module docstring)
         with gr.Row(elem_id="page-head"):            # the tool's name, and the language switch on its right (see the module docstring)
             title = gr.Markdown(f"# {first['title']}", elem_classes=["page-title"])
+            # the chip of the test mode, shown while it is on, and the hidden style element of the rail of the settings tab (its
+            # words, filled by rail_filled of _settings_tab and bound below), which stays in the page whichever tab is open
+            test_chip = gr.HTML("", visible=False, apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                elem_id="test-mode-chip")
+            rail_style_element = gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                         elem_id="settings-rail-style")
             language = gr.Radio(choices=[("Nederlands", "nl"), ("English", "en")], value="nl", label=first["language"], show_label=False,
                                 scale=0, elem_classes=["language-switch"])
-        with gr.Tabs(elem_classes=["page-tabs"]) as tabs:            # the page's five tabs; the settings tab has a gr.Tabs of its own
+        # the page's five tabs, in the bar (RAIL_CSS of aid/review/look.py); the settings tab has a gr.Tabs of its own
+        with gr.Tabs(elem_classes=["page-tabs"], overflow_behavior="wrap") as tabs:
             with gr.Tab(first["review_tab"], id=REVIEW_TAB) as review_tab:
                 with gr.Row(elem_id="review-strip-row"):
                     strip = gr.HTML(first_strip.html, apply_default_css=False, container=False, padding=False, js_on_load=None,
@@ -2328,7 +2375,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                 _files_tab(gr, app, language, files_tab, live, tab, cases_root, ticker)
             with gr.Tab(first["settings_tab"], id=SETTINGS_TAB) as settings_tab:
                 # its five sections (None on a public link and without a settings file), which an action on another tab can select
-                sections = _settings_tab(gr, app, language, settings_tab, live, tab, accounts)
+                sections = _settings_tab(gr, app, language, settings_tab, live, tab, accounts, ticker=ticker)
 
         view = [banner, doc_gallery, po_gallery, flags_table, matches_table, uncompared_table, undo_choice, state, hint, entered_line]
         app.load(opened, inputs=language, outputs=[case_choice, wanted, tabs])
@@ -2385,6 +2432,12 @@ def _page(gr, deps: Deps, tab: _Tab):
               outputs=[record_part, flags_table, flags_empty, uncompared_table, uncompared_empty, matches_table, matches_empty, undo_part],
               show_progress="hidden", queue=False)
         language.change(review_texts, inputs=language, outputs=[documents_title, record_title, undo_title], show_progress="hidden", queue=False)
+        if sections is not None:      # the rail and the chip: at the load, the tab chosen, the switch, the timer and after a save
+            framed = [rail_style_element, test_chip]
+            gr.on(triggers=[app.load, settings_tab.select, language.change, ticker.tick], fn=sections.rail_filled, inputs=language,
+                  outputs=framed, show_progress="hidden", queue=False)
+            for saved in sections.saves:
+                saved.then(sections.rail_filled, inputs=language, outputs=framed, show_progress="hidden", queue=False)
         if acting:              # bound once all tabs are made, as its outputs are the page's Tabs and the sections of Instellingen
             sections.read_after(strip_action.click(strip_acted, inputs=language, outputs=[tabs, sections.tabs], show_progress="hidden"))
     return app
@@ -3530,7 +3583,28 @@ def _literal(name: str) -> str:
 
 # --- the settings tab ---
 
-def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accounts: dict[tuple[str, str], MicrosoftAccount]):
+def rail_facts(settings: Settings, state: aid_status.Assistant | None) -> dict:
+    """The facts behind the words of the rail of the settings tab (rail_marks of aid/review/rail.py), from what the page shows today:
+    the state of the work mailbox as aid/review/status.py reads it for "Postvak en AI" ("no_mailbox" while the assistant reads no
+    mailbox and works from the watched folder, "lapsed" while its sign-in has lapsed, "not_connected" before the first connection,
+    else "connected"); how many of the three parts of "Koppeling met Exact" are set (the layout of the PO PDF, the export columns and
+    the article columns); whether the assistant runs (a pass of the runner that is not late, no STOP file and a launcher that has not
+    given up the runner, as "Stand van de assistent" tells them); the number of suppliers, as "Leveranciers" lists them; and the test
+    mode. state is the assistant as aid/review/status.py reads it, or None when its files could not be read: the mailbox and the
+    assistant are then "unknown"."""
+    if state is None:
+        mailbox, running = "unknown", "unknown"
+    else:
+        mailbox = ("no_mailbox" if state.mailbox.state == "off" else "lapsed" if state.mailbox.lapsed is not None
+                   else "not_connected" if state.mailbox.state == "pending" else "connected")
+        running = "stopped" if state.stopped or state.launcher.given_up or state.late else "running"
+    parts = (settings.po_layout is not None, bool(settings.export_columns), bool(settings.article_columns))
+    return {"mailbox": mailbox, "exact_set": sum(parts), "exact_total": len(parts), "assistant": running,
+            "supplier_count": len(supplier_names(settings)), "test_mode": settings.test_mode}
+
+
+def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accounts: dict[tuple[str, str], MicrosoftAccount],
+                  ticker=None):
     """The content of the settings tab and its events, inside the tab (see the module docstring): the line of a settings file that
     cannot be read, then the tab's five sections in a gr.Tabs of their own (settings-sections, see the module docstring): the buyer's
     rules and the suppliers (_buyer_section), the part "Postvak en AI", the block of the connection to Exact (_exact_section) and the
@@ -3541,8 +3615,11 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
     sends through (_sending_account). The folders listed are kept as {"mailbox": the mailbox they were listed for, "folders": id ->
     display name}, so that a folder is never saved with another mailbox's address. Returns the sections as an action of another tab
     opens them (_Sections: the gr.Tabs of the sections, whose selected section such an action sets, and what reads the section
-    "Stand van de assistent" again after it); None on a public share link and without a settings file, where the tab shows one line
-    and nothing else."""
+    "Stand van de assistent" again after it), with rail_filled, the words of the rail and the chip of the test mode in the head, and
+    the saves after which build_app runs it (the save and the removal of a supplier, the mailbox's save, sign-in and sign-out, the
+    saves of the parts of Exact and the switch of the test mode); None on a public share link and without a settings file, where the
+    tab shows one line and nothing else. ticker is the page's gr.Timer, at whose tick the status rows and the steps' labels of
+    "Postvak en AI" are read again (mailbox_followed), as the rail is."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -3676,6 +3753,21 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
         return (*[f"## {strings[f'mail_step:{step}']}" for step in MAIL_STEPS], store_line(strings) or "", "", "",
                 *[gr.update(label=strings[f"settings_section:{key}"]) for key in ("rules", "suppliers", "assistant")],
                 lines, gr.update(value=strings["assistant_refresh"]), "", log, strings["assistant_log_help"])
+
+    def rail_filled(language_now: str) -> tuple:
+        """The words of the rail (rail_style of aid/review/rail.py) and the chip of the test mode, shown while it is on, from the
+        settings in the file (or those in use while the file cannot be read) and the files of the assistant (rail_facts), in the
+        language. Files of the assistant that cannot be read make its state and that of the mailbox "unknown"."""
+        strings, settings = STRINGS[language_now], current()
+        try:
+            state = aid_status.assistant(tab.file, settings.cases_root, settings, local_now())
+        except (OSError, ValueError):
+            state = None
+        facts = rail_facts(settings, state)
+        marks = rail_marks(mailbox=facts["mailbox"], exact_set=facts["exact_set"], exact_total=facts["exact_total"],
+                           assistant=facts["assistant"])
+        return (rail_style(marks, facts["supplier_count"], strings),
+                gr.update(value=chip_html(strings), visible=facts["test_mode"]))
 
     def local_now() -> datetime:
         """The time of the page's clock in the local time of this PC, without a zone, as aid/review/status.py reads the times of the
@@ -3875,42 +3967,156 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
                 gr.update(label=strings["settings_order_folder"], info=strings["settings_order_folder_help"],
                           choices=_order_choices(strings, folders), value=order_now if order_now in folders else ""), "")
 
+    def mailbox_now(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> tuple:
+        """What the status rows and the labels of the steps of "Postvak en AI" tell, read now from the settings file (or the settings
+        in use), the token cache of this PC and the files of the assistant (aid/review/status.py), never from Microsoft: (the
+        settings, the signed-in account or None, the state of the assistant or None when its files cannot be read, its case lines,
+        the time, whether the reader is a service whose key the secrets store lacks, the tenant and the client the account is read
+        for). The account is that of the tenant and the client typed in step 1 when they are given, as today's line of the account
+        reads it (connections_selected, settings_relabel), else that of the IDs of the settings file (the page's load, which fills the
+        fields with them at the same time)."""
+        settings, now = current(), local_now()
+        ids = ((settings.ms_tenant_id, settings.ms_client_id) if tenant_now is None and client_now is None
+               else (tenant_now or "", client_now or ""))
+        account = known(*ids)
+        try:
+            name = account.account() if account is not None else None
+        except Exception:
+            name = None
+        try:
+            state = aid_status.assistant(tab.file, settings.cases_root, settings, now)
+            lines = aid_status.case_lines(settings.cases_root, now) if settings.reader != "parser" else []
+        except (OSError, ValueError):
+            state, lines = None, []
+        key_missing = settings.reader in exploration.SERVICES and not _key_known(settings.reader)
+        return settings, name, state, lines, now, key_missing, ids
+
+    def mailbox_status_shown(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> str:
+        """The three status rows on top of "Postvak en AI" (mailbox_status_html), in the language: the mailbox as the rail tells it
+        (rail_facts) with the account of the tenant and the client typed in step 1 (or of the settings file, at the load) and today's
+        sentence of the mailbox, the way of sending, and what reads the documents, in the tone of a problem while its line of step 5
+        tells one (_reader_text) and of attention while a service lacks its key."""
+        strings = STRINGS[language_now]
+        settings, name, state, lines, now, key_missing, _ = mailbox_now(language_now, tenant_now, client_now)
+        if key_missing:
+            tone, detail = "attention", strings["settings_ai_key:none"]
+        elif state is None:
+            tone, detail = "info", ""
+        else:
+            text = _reader_text(state, lines, now, strings)
+            tone, detail = ("done", "") if text == strings[f"reader_state:{state.reader}"] else ("problem", text)
+        return mailbox_status_html(mailbox=rail_facts(settings, state)["mailbox"], account=name, trigger=_trigger_text(settings, strings),
+                                   send_via=settings.send_via, reader=settings.reader, reader_tone=tone, reader_detail=detail,
+                                   strings=strings)
+
+    def step_marks(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> list[tuple[str, str]]:
+        settings, name, state, _, _, key_missing, ids = mailbox_now(language_now, tenant_now, client_now)
+        lapsed = state is not None and state.mailbox.state != "off" and state.mailbox.lapsed is not None
+        return mail_step_marks(settings, name, key_missing, STRINGS[language_now], lapsed=lapsed, ids=ids)
+
+    def labels_of(marks: list[tuple[str, str]], opened: int | None | bool = False) -> tuple:
+        """The updates of the five folds for marks, each with the class of its mark (ia-step-<tone>), and last the labels seen, as the
+        gr.State of the section keeps them for mailbox_followed. With `opened` an index or None (not False), the fold of that index
+        is opened and every other closed."""
+        given = (lambda at: {}) if opened is False else (lambda at: {"open": at == opened})
+        return (*[gr.update(label=label, elem_classes=["ia-step", f"ia-step-{tone}"], **given(at)) for at, (label, tone) in
+                  enumerate(marks)], [[label, tone] for label, tone in marks])
+
+    def mail_steps_labelled(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> tuple:
+        """The labels of the five folds of "Postvak en AI": each step's title and its result in one line, with the class of its mark
+        (ia-step-done, ia-step-attention, ia-step-problem, ia-step-info), judged by the tenant and the client typed in step 1, and the
+        labels seen. A fold the buyer opened stays open."""
+        return labels_of(step_marks(language_now, tenant_now, client_now))
+
+    def mail_steps_opened(language_now: str) -> tuple:
+        """The page loaded: the folds labelled as mail_steps_labelled labels them (by the IDs of the settings file, which the same
+        load puts in the fields), the first step that needs the buyer (attention or a problem) open and the others closed; with
+        nothing missing every fold is closed. Last the labels seen."""
+        marks = step_marks(language_now)
+        tones = [tone for _, tone in marks]
+        wanted = next((at for at, tone in enumerate(tones) if tone in ("attention", "problem")), None)
+        return labels_of(marks, opened=wanted)
+
+    def mailbox_relabelled(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> tuple:
+        """The language switch, the one listener of the redesign's words of "Postvak en AI": the heading "Inrichting", the status rows
+        and the labels of the five folds in the language, each fold left open or closed as it is, and the labels seen."""
+        return (f"## {STRINGS[language_now]['mailbox_setup']}", mailbox_status_shown(language_now, tenant_now, client_now),
+                *mail_steps_labelled(language_now, tenant_now, client_now))
+
+    def mailbox_followed(language_now: str, tenant_now: str | None, client_now: str | None, rows_now: str | None, seen_now) -> tuple:
+        """The page's timer, the settings tab chosen, or a field of step 1 left: the status rows and the labels of the five folds read
+        again, so that they never stay behind the rail, which follows the same timer. Each is given only when it differs from what the
+        page shows (the rows' HTML, the labels seen), else an update that changes nothing, so that a button of the rows that holds the
+        focus is not drawn again; no fold is opened or closed."""
+        rows = mailbox_status_shown(language_now, tenant_now, client_now)
+        *labels, seen = mail_steps_labelled(language_now, tenant_now, client_now)
+        same = seen == [list(mark) for mark in (seen_now or [])]
+        return (gr.update() if rows == rows_now else rows, *([gr.update()] * len(labels) if same else labels),
+                gr.update() if same else seen)
+
+    def mailbox_answer_toned(answer: str | None, language_now: str):
+        """After "Postvak opslaan": its answer in the look of what it says, with an icon and its words (ia-answer, as the answer of
+        "Uw regels"): "Opgeslagen" done, anything else the save answers a refusal; an empty answer plain."""
+        text = (answer or "").strip()
+        if not text:
+            return gr.update(elem_classes=["answer"])
+        tone = "done" if text == STRINGS[language_now]["settings_buyer_saved"] else "problem"
+        return gr.update(elem_classes=["answer", "ia-answer", f"tone-{tone}"])
+
     # The line of a settings file that cannot be read stands above the sections, as the tab's first block; the sections follow in the
     # order of the work, the buyer's things first and the installer's after.
     file_line = gr.Markdown("", elem_id="settings-file-line")
-    with gr.Tabs(elem_id="settings-sections", selected="regels") as sections:
-        rules_section, suppliers_section = _buyer_section(gr, app, language, settings_tab, file_line, read, write)
+    with gr.Tabs(elem_id="settings-sections", selected="regels", overflow_behavior="wrap") as sections:     # drawn as the rail
+        rules_section, suppliers_section, supplier_saves = _buyer_section(gr, app, language, settings_tab, file_line, read, write)
         with gr.Tab(first["settings_connections"], id="koppelingen") as connections:
-            account_shown = gr.Markdown(first["settings_not_signed_in"])          # the state first: the account and the mailbox
-            trigger_title = gr.Markdown(f"## {first['settings_trigger']}")
-            trigger_shown = gr.Markdown("")
+            # The settings redesign (Task 5): the introduction, three status rows, then the five steps of today as folds, the step that
+            # needs the buyer open when the page loads. Today's line of the state of the mailbox and the steps' headings stay as the
+            # carriers of their handlers, hidden: the first status row tells that line and the folds' labels carry the titles.
             intro = gr.Markdown(first["settings_intro"])
-            steps = [gr.Markdown(f"## {first['mail_step:ids']}")]
-            with gr.Row():
-                tenant = gr.Textbox(label=first["settings_tenant"])
-                client = gr.Textbox(label=first["settings_client"])
-            steps.append(gr.Markdown(f"## {first['mail_step:sign_in']}"))
-            browser_note = gr.Markdown(first["settings_browser_note"])
-            with gr.Row():
-                sign_in_button = gr.Button(first["settings_sign_in"])
-                code_button = gr.Button(first["settings_sign_in_code"])
-                sign_out_button = gr.Button(first["settings_sign_out"])
-            sign_note = gr.Markdown("", elem_id="settings-sign-note", elem_classes=["answer"])          # the answer of the three buttons
-            steps.append(gr.Markdown(f"## {first['mail_step:mailbox']}"))
-            mailbox = gr.Textbox(label=first["settings_mailbox"])
-            with gr.Row():
-                folder = gr.Dropdown(choices=[], value=None, label=first["settings_folder"], scale=4)
-                folders_button = gr.Button(first["settings_folders"], scale=1)
-            order_folder = gr.Dropdown(choices=_order_choices(first, {}), value="", label=first["settings_order_folder"],
-                                       info=first["settings_order_folder_help"])    # the second folder, read for purchase orders only
-            test_button = gr.Button(first["settings_test"])
-            folder_note = gr.Markdown("", elem_id="settings-folder-note", elem_classes=["answer"])      # the answer of the two buttons above
-            steps.append(gr.Markdown(f"## {first['mail_step:send']}"))
-            send_via = gr.Radio(choices=_via_choices(first), value="auto", label=first["settings_send_via"])
-            save_button = gr.Button(first["settings_save"], variant="primary")
-            note = gr.Markdown("", elem_classes=["answer"])                       # the answer of "Postvak opslaan"
+            mailbox_status = gr.HTML("", elem_id="mailbox-status", apply_default_css=False, container=False, padding=False,
+                                     js_on_load=MAILBOX_STATUS_JS)
+            trigger_title = gr.Markdown(f"## {first['settings_trigger']}", visible=False)
+            trigger_shown = gr.Markdown("", visible=False)
+            setup_heading = gr.Markdown(f"## {first['mailbox_setup']}", elem_id="mailbox-setup")
+            with gr.Accordion(first["mail_step:ids"], open=False, elem_id="mail-step-1", elem_classes=["ia-step"]) as step_ids:
+                steps = [gr.Markdown(f"## {first['mail_step:ids']}")]
+                with gr.Row():
+                    tenant = gr.Textbox(label=first["settings_tenant"])
+                    client = gr.Textbox(label=first["settings_client"])
+            with gr.Accordion(first["mail_step:sign_in"], open=False, elem_id="mail-step-2", elem_classes=["ia-step"]) as step_sign_in:
+                steps.append(gr.Markdown(f"## {first['mail_step:sign_in']}"))
+                account_shown = gr.Markdown(first["settings_not_signed_in"])          # the signed-in account, above its buttons
+                browser_note = gr.Markdown(first["settings_browser_note"])
+                with gr.Row():
+                    sign_in_button = gr.Button(first["settings_sign_in"], elem_classes=["ia-mail-press-sign-in"])   # pressed by its row too
+                    code_button = gr.Button(first["settings_sign_in_code"])
+                    sign_out_button = gr.Button(first["settings_sign_out"])
+                sign_note = gr.Markdown("", elem_id="settings-sign-note", elem_classes=["answer"])          # the answer of the three buttons
+            with gr.Accordion(first["mail_step:mailbox"], open=False, elem_id="mail-step-3", elem_classes=["ia-step"]) as step_mailbox:
+                steps.append(gr.Markdown(f"## {first['mail_step:mailbox']}"))
+                mailbox = gr.Textbox(label=first["settings_mailbox"])
+                with gr.Row():
+                    folder = gr.Dropdown(choices=[], value=None, label=first["settings_folder"], scale=4)
+                    folders_button = gr.Button(first["settings_folders"], scale=1)
+                order_folder = gr.Dropdown(choices=_order_choices(first, {}), value="", label=first["settings_order_folder"],
+                                           info=first["settings_order_folder_help"])    # the second folder, read for purchase orders only
+                test_button = gr.Button(first["settings_test"])
+                folder_note = gr.Markdown("", elem_id="settings-folder-note", elem_classes=["answer"])      # the answer of the two buttons above
+            with gr.Accordion(first["mail_step:send"], open=False, elem_id="mail-step-4", elem_classes=["ia-step"]) as step_send:
+                steps.append(gr.Markdown(f"## {first['mail_step:send']}"))
+                send_via = gr.Radio(choices=_via_choices(first), value="auto", label=first["settings_send_via"])
+            # "Postvak opslaan" saves steps 1 to 4: with its answer in a save bar under step 4, in reach whichever of them is open
+            with gr.Row(elem_id="mailbox-savebar", elem_classes=["ia-savebar", "ia-mailbox-savebar"]):
+                save_button = gr.Button(first["settings_save"], variant="primary")
+                note = gr.Markdown("", elem_classes=["answer"])                       # the answer of "Postvak opslaan"
             listed = gr.State({})                        # the folders listed and the mailbox they were listed for
-            steps.append(gr.Markdown(f"## {first['mail_step:read']}"))
+            with gr.Accordion(first["mail_step:read"], open=False, elem_id="mail-step-5", elem_classes=["ia-step"]) as step_read:
+                steps.append(gr.Markdown(f"## {first['mail_step:read']}"))
+                ai = _ai_section(gr, app, language, tab, tenant, client, mailbox, account_shown, begin, read, write, connections.select,
+                                 local_now)
+            step_folds = [step_ids, step_sign_in, step_mailbox, step_send, step_read]
+            for carrier in steps:                        # the steps' headings of today, kept for their relabel and hidden
+                carrier.visible = False
 
             signed = [account_shown, folder, listed, sign_note, order_folder]
             app.load(settings_opened, inputs=language, outputs=[tenant, client, mailbox, folder, send_via, account_shown, trigger_shown, listed,
@@ -3918,29 +4124,156 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
             gr.on(triggers=[app.load, connections.select], fn=store_checked, inputs=language, outputs=sign_note, show_progress="hidden")
             connections.select(connections_selected, inputs=[language, tenant, client], outputs=[account_shown, trigger_shown],
                                show_progress="hidden")
-            sign_in_button.click(sign_in_browser, inputs=[tenant, client, mailbox, language], outputs=signed)
-            code_button.click(sign_in_code, inputs=[tenant, client, mailbox, language], outputs=signed)
-            sign_out_button.click(sign_out, inputs=[tenant, client, language], outputs=signed)
+            saves = [*supplier_saves, sign_in_button.click(sign_in_browser, inputs=[tenant, client, mailbox, language], outputs=signed),
+                     code_button.click(sign_in_code, inputs=[tenant, client, mailbox, language], outputs=signed),
+                     sign_out_button.click(sign_out, inputs=[tenant, client, language], outputs=signed)]
             folders_button.click(load_folders, inputs=[tenant, client, mailbox, language], outputs=[folder, listed, folder_note, order_folder])
             test_button.click(check_connection, inputs=[tenant, client, mailbox, folder, language, order_folder], outputs=folder_note)
-            save_button.click(save_settings, inputs=[tenant, client, mailbox, folder, send_via, listed, language, order_folder],
-                              outputs=[note, trigger_shown])
+            mailbox_saved = save_button.click(save_settings, inputs=[tenant, client, mailbox, folder, send_via, listed, language, order_folder],
+                                              outputs=[note, trigger_shown])
+            saves.append(mailbox_saved)
             language.change(settings_relabel, inputs=[language, tenant, client, mailbox, send_via, listed, order_folder],
                             outputs=[intro, tenant, client, sign_in_button, code_button, sign_out_button, browser_note, account_shown, mailbox,
                                      folder, folders_button, test_button, send_via, save_button, trigger_title, trigger_shown, order_folder,
                                      note])
-            ai = _ai_section(gr, app, language, tab, tenant, client, mailbox, account_shown, begin, read, write, connections.select,
-                             local_now)
             reader_note = ai.note
             _extension_code(gr, app, language, current)
-        _exact_section(gr, app, language, settings_tab, read, write, lambda: live.now().clock(), ai)
-        assistant_section, assistant_parts, assistant_texts, read_after = _assistant_section(gr, language, tab, read, local_now)
+            # the redesign's rows and folds: read when the page loads (by the IDs of the settings file, which the same load puts in
+            # the fields), and by the IDs typed in step 1 when the section is chosen, after each save and sign-in that changes what
+            # they tell, at the language switch, and, only where they changed, at the page's timer, when the settings tab is chosen
+            # and when a field of step 1 is left; the load alone opens the step that needs the buyer. mail_seen holds the labels as
+            # the folds show them, for that comparison.
+            mail_seen = gr.State([])
+            folds_seen = [*step_folds, mail_seen]
+            typed = [language, tenant, client]
+            app.load(mail_steps_opened, inputs=language, outputs=folds_seen, show_progress="hidden")
+            app.load(mailbox_status_shown, inputs=language, outputs=mailbox_status, show_progress="hidden")
+            connections.select(mailbox_status_shown, inputs=typed, outputs=mailbox_status, show_progress="hidden")
+            connections.select(mail_steps_labelled, inputs=typed, outputs=folds_seen, show_progress="hidden")
+            for changed in (*saves[len(supplier_saves):], *ai.changes):
+                changed.then(mailbox_status_shown, inputs=typed, outputs=mailbox_status, show_progress="hidden")
+                changed.then(mail_steps_labelled, inputs=typed, outputs=folds_seen, show_progress="hidden")
+            mailbox_saved.then(mailbox_answer_toned, inputs=[note, language], outputs=note, show_progress="hidden")
+            language.change(mailbox_relabelled, inputs=typed, outputs=[setup_heading, mailbox_status, *folds_seen],
+                            show_progress="hidden", queue=False)
+            gr.on(triggers=[*([ticker.tick] if ticker is not None else []), settings_tab.select, tenant.blur, client.blur],
+                  fn=mailbox_followed, inputs=[*typed, mailbox_status, mail_seen], outputs=[mailbox_status, *folds_seen],
+                  show_progress="hidden", queue=False)
+        saves += _exact_section(gr, app, language, settings_tab, read, write, lambda: live.now().clock(), ai)
+        assistant_section, assistant_parts, assistant_texts, read_after = _assistant_section(gr, language, tab, read, local_now,
+                                                                                             ticker=ticker)
     language.change(sections_relabelled, inputs=language,
                     outputs=[*steps, sign_note, folder_note, reader_note, rules_section, suppliers_section, assistant_section, *assistant_parts],
                     show_progress="hidden")
     language.change(lambda language_now: gr.update(label=STRINGS[language_now]["settings_connections"]), inputs=language,
                     outputs=connections)
-    return _Sections(sections, read_after)
+    return _Sections(sections, read_after, rail_filled, tuple(saves))
+
+
+# The section "Postvak en AI" in the settings redesign (plan of 3 December 2026, Task 5): three status rows on top, the five steps of
+# today as folds (mail-step-1 to mail-step-5) and "Postvak opslaan" in a save bar under step 4. A row's action is a plain button of the
+# rows' HTML, run in the browser only: it opens the fold of its step when it is closed (the page library draws a fold's label as a
+# button of the class label-wrap, with the class open while it is open). An action that is today's button (data-mail-press) presses
+# that button of the step, found by its class (ia-mail-press-<name>), so that today's handler runs and answers right under it, and
+# puts the focus on it; the other actions put the focus on the step's first control, the checked choice.
+MAILBOX_STATUS_JS = """
+element.addEventListener('click', (event) => {
+  const go = event.target.closest('button[data-mail-step]');
+  if (!go) return;
+  const step = document.getElementById('mail-step-' + go.dataset.mailStep);
+  const head = step && step.querySelector('button.label-wrap');
+  if (!head) return;
+  if (!head.classList.contains('open')) head.click();
+  const press = go.dataset.mailPress;
+  let tries = 0;
+  const settle = () => {                         // the page library draws a fold's content some frames after it opens
+    const content = step.querySelector('[data-testid="accordion-content"]');
+    const found = !content ? [] : press
+      ? [...content.querySelectorAll('.ia-mail-press-' + press)].map((block) => block.matches('button') ? block : block.querySelector('button'))
+      : [...content.querySelectorAll('input:not([type="hidden"]), textarea, button')];
+    const shown = found.filter((control) => control && !control.disabled && control.offsetParent !== null);
+    if (!shown.length && ++tries < 60) { requestAnimationFrame(settle); return; }
+    const first = shown.find((control) => control.type === 'radio' && control.checked) || shown[0];
+    if (press && first) {
+      first.click();                             // today's button, with today's handler and its answer right under it
+      first.scrollIntoView({ block: 'center' });
+    } else {
+      head.scrollIntoView({ block: 'start' });
+    }
+    (first || head).focus({ preventScroll: true });
+  };
+  requestAnimationFrame(settle);
+});
+"""
+
+
+def _mail_press(step: int, press: str, word: str) -> str:
+    """The action of a row that is today's button of a step: its words, and the step and the class (ia-mail-press-<press>) by which
+    MAILBOX_STATUS_JS finds and presses that button."""
+    return f'<button type="button" class="ia-status-go" data-mail-step="{step}" data-mail-press="{press}">{escape(word)}</button>'
+
+
+def _mail_go(step: int, word: str, name: str) -> str:
+    """The action of a row that leads to the choice of a step, named after its row for a screen reader (`name`)."""
+    return (f'<button type="button" class="ia-status-go" data-mail-step="{step}" aria-label="{escape(name, quote=True)}">'
+            f'{escape(word)}</button>')
+
+
+def mailbox_status_html(*, mailbox: str, account: str | None, trigger: str, send_via: str, reader: str, reader_tone: str = "done",
+                        reader_detail: str = "", strings: dict[str, str]) -> str:
+    """The three status rows on top of "Postvak en AI" as HTML (status_row of aid/review/rows.py), in the language of `strings`:
+    "Postvak", the state of the work mailbox (one of MAILBOX_STATES of aid/review/rail.py) in the words and tone of the rail, with the
+    signed-in account (while the sign-in has lapsed, today's words of a lapse in its place) and today's sentence of the state of the
+    mailbox (_trigger_text) as its detail, and as its action today's button "Aanmelden bij Microsoft" of step 2; "Verzenden", the way
+    of sending (send_via) in the tone info, since it is a choice and not a state, leading to its choice in step 4; "Documenten lezen",
+    what reads the documents (reader) in reader_tone with reader_detail, the line that tells a problem, when there is one, and as its
+    action today's button "Copilot testen" of step 5 while Copilot reads, else leading to the choice of step 5 (MAILBOX_STATUS_JS).
+    Every text is escaped."""
+    from aid.review.rail import mark_word
+    from aid.review.rows import status_row
+    mark = rail_marks(mailbox=mailbox, exact_set=0, exact_total=1, assistant="unknown")["koppelingen"]
+    signed = (strings["settings_not_signed_in"] if not account else strings["settings_lapsed"].format(account=account)
+              if mailbox == "lapsed" else strings["settings_signed_in"].format(account=account))
+    read_action = (_mail_press(5, "copilot-test", strings["settings_ai_test"]) if reader == "llm"
+                   else _mail_go(5, strings["mailbox_go:change"], strings["mailbox_go:change_read"]))
+    rows = [status_row(strings["mailbox_row:mailbox"], mark.tone, mark_word(mark, strings), " · ".join(part for part in (signed, trigger) if part),
+                       _mail_press(2, "sign-in", strings["settings_sign_in"])),
+            status_row(strings["mailbox_row:send"], "info", strings[f"mailbox_send:{send_via}"], "",
+                       _mail_go(4, strings["mailbox_go:change"], strings["mailbox_go:change_send"])),
+            status_row(strings["mailbox_row:read"], reader_tone, strings[f"mailbox_read:{reader}"], reader_detail, read_action)]
+    return f'<div class="ia-status-rows">{"".join(rows)}</div>'
+
+
+def mail_step_marks(settings: Settings, account: str | None, key_missing: bool, strings: dict[str, str],
+                    lapsed: bool = False, ids: tuple[str | None, str | None] | None = None) -> list[tuple[str, str]]:
+    """The label and the tone of each of the five steps of "Postvak en AI" (MAIL_STEPS), in the language of `strings`: the step's title
+    of today and its result in one line ("1. Gegevens van de app-registratie: ingevuld"), and "done", "attention" (what the step still
+    needs from the buyer), "problem" or "info". Step 1 by the tenant and the client typed in its fields (`ids`; those of the settings
+    when None): valid IDs as saved are done, valid IDs not saved yet need "Postvak opslaan"; step 2 by the account signed in and
+    whether its sign-in has lapsed (lapsed, as the runner notes it in its digest state: a problem, as the rail tells it); step 3 by the
+    folder chosen, with the mailbox, the folder and the folder for orders as its result; step 4 by the way of sending, always set;
+    step 5 by the reader, which a service without its key in the secrets store of this PC (key_missing) cannot read with. While no
+    folder is chosen and no tenant, client or account is given, the assistant works from the watched folder, a complete way of working:
+    steps 1 to 3 then say that it does not need them, in the tone info."""
+    saved = ((settings.ms_tenant_id or "").strip(), (settings.ms_client_id or "").strip())
+    typed = saved if ids is None else tuple((value or "").strip() for value in ids)
+    valid = is_tenant_id(typed[0]) and is_client_id(typed[1])
+    watched = not settings.mail_folder and not any(typed) and not account
+    folder = " · ".join(part for part in (
+        settings.mailbox, settings.mail_folder_name or settings.mail_folder,
+        strings["mail_result:orders"].format(folder=settings.order_folder_name or settings.order_folder) if settings.order_folder else None)
+        if part)
+    reader = strings[f"settings_reader:{settings.reader}"]
+    found = [("ids", "done") if valid and typed == saved else ("ids_unsaved", "attention") if valid
+             else ("ids_optional", "info") if watched else ("ids_missing", "attention"),
+             ("lapsed", "problem") if lapsed and account else ("signed_in", "done") if account
+             else ("sign_in_optional", "info") if watched else ("not_signed_in", "attention"),
+             (None, "done") if settings.mail_folder else ("folder_optional", "info") if watched else ("no_folder", "attention"),
+             (f"send_{settings.send_via}", "done")]
+    results = [(strings[f"mail_result:{key}"].format(account=account) if key else folder, tone) for key, tone in found]
+    results.append((f"{reader}, {strings['mail_result:no_key']}", "attention") if key_missing else (reader, "done"))
+    return [(strings["mail_step_label"].format(step=strings[f"mail_step:{step}"], result=result), tone)
+            for step, (result, tone) in zip(MAIL_STEPS, results)]
 
 
 def _extension_code(gr, app, language, current: Callable[[], Settings]) -> None:
@@ -3957,9 +4290,197 @@ def _extension_code(gr, app, language, current: Callable[[], Settings]) -> None:
         return gr.update(label=strings["settings_extension_code"], info=strings["settings_extension_code_help"])
 
     code = gr.Textbox(label=first["settings_extension_code"], info=first["settings_extension_code_help"], interactive=False, max_lines=1,
-                      buttons=["copy"])
+                      buttons=["copy"], elem_classes=["ia-row", "ia-mailbox-code"])                                    # a form row with its copy button
     app.load(extension_code_opened, outputs=code)
     language.change(extension_code_relabel, inputs=language, outputs=code)
+
+
+# The section "Uw regels" in the settings redesign (plan of 3 December 2026, Task 3): the unit after each field that has one, by the name
+# of its class (ia-unit-<unit>) and of its word in aid/review/i18n.py (rules_unit:<unit>), which RULES_CSS of aid/review/look.py draws.
+_RULE_UNITS = {"price_pct": "percent", "price_abs": "euro", "lead_time_tolerance_days": "days", "first_cases_review": "cases",
+               "ask_wait_working_days": "working-days"}
+
+# The kind of a refused field's problem (settings_problem:<kind> of aid/review/i18n.py) by its words in each language; the class
+# ia-problem-<kind> on the field makes RULES_CSS draw those words under it in the page's language.
+_PROBLEM_KINDS = {code: {text: key.split(":", 1)[1] for key, text in words.items() if key.startswith("settings_problem:")}
+                  for code, words in STRINGS.items()}
+
+# Run in the browser when "Ongedaan maken" is pressed, before the press hides the button: the focus goes to "Regels opslaan" beside
+# it, so that it does not fall to the page and a screen reader keeps its place.
+_RULES_UNDO_FOCUS_JS = "() => { const save = document.querySelector('#rules-savebar button.primary'); if (save) save.focus(); }"
+
+
+def _rule_classes(field: str, *marks: str) -> list[str]:
+    """The classes of a field of "Uw regels": a form row (ia-row: the label and its short help at the left, the field at the right),
+    short (short-field, ia-row-narrow) where it holds a number or a time, its unit where it has one (ia-unit, and ia-unit-<unit>
+    for its word), and the marks given (ia-changed, ia-refused, ia-problem-<kind>)."""
+    classes = ["ia-row"]
+    if field in _SHORT_FIELDS:
+        classes += ["short-field", "ia-row-narrow"]
+    if field in _RULE_UNITS:
+        classes += ["ia-unit", f"ia-unit-{_RULE_UNITS[field]}"]
+    return [*classes, *marks]
+
+
+def _rule_fold_html(field: str) -> str:
+    """Today's full help of a field of "Uw regels", folded under "Meer uitleg" (a <details> of the browser, which needs no handler),
+    in both languages: the style rules show the one of the page's root, so that the language switch sends the fold nothing and an
+    open fold stays open."""
+    from aid.review.rows import ICONS
+    words = "".join(f'<span lang="{code}">{escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
+    helps = "".join(f'<p lang="{code}">{escape(strings[f"settings_help:{field}"])}</p>' for code, strings in STRINGS.items())
+    return f'<details class="ia-more"><summary>{ICONS["chevron"]}{words}</summary>{helps}</details>'
+
+
+def _rule_fold(gr, field: str):
+    """The fold of the full help right after its field (ia-more-block), a piece of HTML without a listener of its own."""
+    return gr.HTML(_rule_fold_html(field), elem_classes=["ia-more-block"], apply_default_css=False, container=False, padding=False,
+                   js_on_load=None)
+
+
+def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, str | None]], form: list, filled, refused, changes,
+                 undo, note, saved, opened) -> None:
+    """The handlers that the redesign adds to "Uw regels" (plan of 3 December 2026, Task 3), beside those of today, whose triggers,
+    inputs and outputs stay as they were. form holds the twelve fields in the order of BUYER_FIELDS; filled is what the form was
+    filled with; refused holds the refused fields of the last save ({field: [the refused text, the kind of its problem]}); changes
+    is the count of the changes in the save bar, undo its button "Ongedaan maken" and note the answer line of "Regels opslaan";
+    saved is the event of today's save (save_buyer) and opened that of today's fill (buyer_opened). None of them writes the settings
+    file.
+
+    - rules_typed: each key typed into a field (trigger mode always_last, so that of quick keys only the last counts) compares the form
+      with what it was filled with, as the save does (changed_fields): a changed field carries the mark ia-changed, which the style
+      rules draw as "Gewijzigd, nog niet opgeslagen", and the bar says how many fields changed, with the old and the new value when one
+      did, and shows "Ongedaan maken". A refused field keeps its mark of a refusal while it holds the text that was refused. An answer
+      that says saved ("Opgeslagen", "niets gewijzigd") goes once a field is changed, so that the bar never says saved beside a change
+      it has not saved; an answer of a refusal stays. It never sends a value to a field, so that nothing typed is lost.
+    - rules_settled: the same as rules_typed on the change of a field, which also comes for a value pasted with Ctrl+V or the mouse;
+      such a paste sends no key, so the input event of the page library does not come for it (found at the gate of Task 8). A change
+      the page makes itself (a fill, a save, "Ongedaan maken") is compared too and leaves the form unmarked.
+    - rules_undone ("Ongedaan maken"): the form filled again with the file's values, and what it is filled with, without the marks,
+      the refusals, the count and the answer of an earlier save. A script bound to the same press first puts the focus on "Regels
+      opslaan", since the press hides the button that has it.
+    - rules_checked, after today's save: the marks as the form now stands, each refused field marked ia-refused and ia-problem-<kind>
+      (the style rules draw the words of its problem under it, in the words of the answer line and in the page's language), the
+      refusals kept for rules_typed, and the answer line given the tone of what it says (tone-done "Opgeslagen", tone-info "niets
+      gewijzigd", tone-problem otherwise), each drawn with its icon. Only the changed fields are read, and the own addresses only in
+      the test mode, as the save reads them. The page library's validator is not used for the words at a field: it clears them
+      whenever another event that reads the field starts (a key typed elsewhere, the language switch).
+    - rules_after_fill, after today's fill when the page loads and when the tab is chosen: the marks, the refusals and the count
+      taken away.
+    - rules_relabelled, the one listener of the section on the language switch: the count and "Ongedaan maken" in the other
+      language; the answer loses its tone, as today's relabel empties it. The short help lines are the fields' own help, which
+      today's relabel (buyer_relabel) gives; the folds hold both languages, and the words of the marks, the refusals and the units
+      are strings of the style rules in the language of the page's root."""
+    saved_texts = {STRINGS[code]["settings_buyer_saved"] for code in STRINGS}
+    unchanged_texts = {STRINGS[code]["settings_buyer_unchanged"] for code in STRINGS}
+
+    def value_text(field: str, text, strings: dict[str, str]) -> str:
+        """A value as the bar shows it: a choice by its label, an empty text as "leeg"."""
+        text = "" if text is None else str(text).strip()
+        choices = {"digest": _digest_choices, "language": _language_choices}.get(field)
+        if choices is not None:
+            text = {value: label for label, value in choices(strings)}.get(text, text)
+        return text or strings["rules_empty"]
+
+    def changed_of(values, filled_now) -> tuple[dict, list[str]]:
+        typed = dict(zip(BUYER_FIELDS, values))
+        return typed, changed_fields(typed, filled_now) if isinstance(filled_now, dict) else []
+
+    def bar(typed: dict, filled_now, changed: list[str], strings: dict[str, str]) -> tuple:
+        """The count of the changes in the save bar and "Ongedaan maken": both hidden while nothing is changed."""
+        if not changed:
+            return gr.update(value="", visible=False), gr.update(visible=False)
+        count = strings["rules_count:one"] if len(changed) == 1 else strings["rules_count:many"].format(count=len(changed))
+        parts = [f'<span class="ia-changes-count">{escape(count)}</span>']
+        if len(changed) == 1:
+            field = changed[0]
+            detail = strings["rules_one_change"].format(field=strings[f"settings_field:{field}"], old=value_text(field, filled_now.get(field), strings),
+                                                        new=value_text(field, typed.get(field), strings))
+            parts.append(f'<span class="ia-changes-detail">{escape(detail)}</span>')
+        return gr.update(value=f'<div class="ia-changes">{"".join(parts)}</div>', visible=True), gr.update(visible=True)
+
+    def still_refused(typed: dict, held) -> dict[str, str]:
+        """The refused fields of the last save that still hold the text that was refused, with the kind of their problem."""
+        if not isinstance(held, dict):
+            return {}
+        return {field: pair[1] for field, pair in held.items()
+                if field in typed and isinstance(pair, (list, tuple)) and len(pair) == 2 and str(typed[field] or "").strip() == pair[0]}
+
+    def marked(values, filled_now, language_now: str, held=None) -> tuple:
+        typed, changed = changed_of(values, filled_now)
+        kinds = still_refused(typed, held)
+        marks = [gr.update(elem_classes=_rule_classes(field, *(["ia-changed"] if field in changed else []),
+                                                      *(["ia-refused", f"ia-problem-{kinds[field]}"] if kinds.get(field) else
+                                                        ["ia-refused"] if field in kinds else [])))
+                 for field in BUYER_FIELDS]
+        return (*marks, *bar(typed, filled_now, changed, STRINGS[language_now])), changed
+
+    def refusals_of(values, filled_now, language_now: str) -> dict[str, list[str]]:
+        """Each changed field that a save refuses, with the text refused and the kind of its problem, as the save reads the form:
+        none for a form whose fill the page no longer knows or a settings file that cannot be read; the own addresses only in the
+        test mode."""
+        typed, changed = changed_of(values, filled_now)
+        if not changed:
+            return {}
+        settings, line = read(STRINGS[language_now])
+        if line is not None:
+            return {}
+        if not settings.test_mode:
+            changed = [field for field in changed if field != "own_addresses"]
+        problems = parse(typed, language_now, only=changed)[1]
+        return {field: [str(typed[field] or "").strip(), _PROBLEM_KINDS[language_now].get(text, "")] for field, text in problems.items()}
+
+    def rules_typed(*given) -> tuple:
+        """A key typed into a field: the marks of the changed and the still refused fields, the count, "Ongedaan maken", and the
+        answer of a save emptied once a field is changed after it."""
+        values, filled_now, held, answer, language_now = given[:len(BUYER_FIELDS)], *given[len(BUYER_FIELDS):]
+        shown_now, changed = marked(values, filled_now, language_now, held)
+        said_saved = (answer or "").strip() in saved_texts | unchanged_texts
+        return (*shown_now, gr.update(value="", elem_classes=["answer"]) if changed and said_saved else gr.update())
+
+    def rules_settled(*given) -> tuple:
+        """A field's value changed by any way, a paste with Ctrl+V or the mouse included, which sends no key and so no input event:
+        the same marks, count and answer as rules_typed gives."""
+        return rules_typed(*given)
+
+    def rules_after_fill(*given) -> tuple:
+        """The form filled with the file's values: no mark, no refusal and no count."""
+        return (*marked(given[:len(BUYER_FIELDS)], given[-2], given[-1])[0], {})
+
+    def rules_undone(language_now: str) -> tuple:
+        """"Ongedaan maken": the file's values in the form and as what it is filled with; no mark, no refusal, no count and no answer."""
+        settings, line = read(STRINGS[language_now])
+        values = shown(settings, language_now)
+        return (*[gr.update(value=values[field], elem_classes=_rule_classes(field)) for field in BUYER_FIELDS], values,
+                gr.update(value="", visible=False), gr.update(visible=False), gr.update(value="", elem_classes=["answer"]), {})
+
+    def rules_checked(*given) -> tuple:
+        """After a save: the marks as the form now stands, each refused field marked with the kind of its problem, the refusals
+        kept, and the answer's tone."""
+        values, filled_now, answer, language_now = given[:len(BUYER_FIELDS)], given[-3], given[-2], given[-1]
+        held = refusals_of(values, filled_now, language_now)
+        text = (answer or "").strip()
+        tone = "" if not text else "done" if text in saved_texts else "info" if text in unchanged_texts else "problem"
+        return (*marked(values, filled_now, language_now, held)[0],
+                gr.update(elem_classes=["answer", "ia-answer", f"tone-{tone}"] if tone else ["answer"]), held)
+
+    def rules_relabelled(language_now: str, *given) -> tuple:
+        """The page's language switched: the count and "Ongedaan maken" in the other language."""
+        strings = STRINGS[language_now]
+        typed, changed = changed_of(given[:len(BUYER_FIELDS)], given[-1])
+        changes_now, _ = bar(typed, given[-1], changed, strings)
+        return changes_now, gr.update(value=strings["rules_undo"], visible=bool(changed)), gr.update(elem_classes=["answer"])
+
+    quiet = {"show_progress": "hidden", "queue": False}
+    gr.on(triggers=[field.input for field in form], fn=rules_typed, inputs=[*form, filled, refused, note, language],
+          outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet)
+    gr.on(triggers=[field.change for field in form], fn=rules_settled, inputs=[*form, filled, refused, note, language],
+          outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet)
+    undo.click(None, js=_RULES_UNDO_FOCUS_JS, **quiet)
+    undo.click(rules_undone, inputs=language, outputs=[*form, filled, changes, undo, note, refused], **quiet)
+    saved.then(rules_checked, inputs=[*form, filled, note, language], outputs=[*form, changes, undo, note, refused], **quiet)
+    opened.then(rules_after_fill, inputs=[*form, filled, language], outputs=[*form, changes, undo, refused], **quiet)
+    language.change(rules_relabelled, inputs=[language, *form, filled], outputs=[changes, undo, note], **quiet)
 
 
 def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
@@ -3973,7 +4494,19 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     time settings_tab is selected, and choosing "Uw regels" shows or hides the part of the own addresses by the file's test mode
     (own_part_shown). Two states of the page hold what the forms were filled with: the twelve texts, and the supplier form with the
     supplier it was filled for, so that a save writes what the buyer changed and nothing else. Returns the two sections, which the
-    language switch of _settings_tab relabels."""
+    language switch of _settings_tab relabels, and the events of the save and the removal of a supplier, after which the count of the
+    suppliers on the rail of the settings tab is read again.
+
+    Since the settings redesign of 3 December 2026 each rule is a form row with a short help line, its full help folded under it, and
+    "Regels opslaan" with its answer stands in a save bar at the foot of "Uw regels", with the count of the changes and "Ongedaan
+    maken"; the handlers that mark and count the changes are those of _rules_wired.
+
+    Above the rules, in a column of its own (look-part), stands the control "Uiterlijk" (look-choice), the look of the page in this browser
+    (aid/review/looks.py). It saves nothing and no handler of the server reads it: the page's load gives it the look stored in the
+    browser, and its change sets the look and stores it, both by a script in the browser; only its words come from the server, by its
+    own listener on the language switch (looks_relabelled), which sends no value, so that the look chosen stays."""
+    from aid.review.looks import DEFAULT as DEFAULT_LOOK      # here, in the one function of the page that shows the control
+    from aid.review.looks import LOOK_CHOSEN_JS, LOOK_READ_JS, look_choices
     first = STRINGS["nl"]
 
     def headers(strings: dict[str, str]) -> list[str]:
@@ -4152,7 +4685,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         settings, line = read(strings)
         fields = []
         for field in BUYER_FIELDS:
-            update = {"label": strings[f"settings_field:{field}"], "info": strings[f"settings_help:{field}"]}
+            update = {"label": strings[f"settings_field:{field}"], "info": strings[f"settings_short:{field}"]}
             if field == "digest":
                 update |= {"choices": _digest_choices(strings), "value": digest_now}
             elif field == "language":
@@ -4170,6 +4703,11 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 gr.update(label=strings["settings_supplier_messages_off"]), gr.update(value=strings["settings_supplier_save"]),
                 gr.update(value=strings["settings_supplier_remove"]))
 
+    def looks_relabelled(language_now: str) -> dict:
+        """The page's language switched: the control "Uiterlijk" in the other language, its look as the browser has it."""
+        strings = STRINGS[language_now]
+        return gr.update(label=strings["look_choice"], info=strings["look_choice_help"], choices=look_choices(strings))
+
     def suppliers_table_shown(data, language_now: str) -> tuple:
         """The suppliers table changed or opened: show the table while it holds suppliers, or the empty-state line in its place."""
         has_rows = _table_has_rows(data)
@@ -4177,72 +4715,480 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 gr.update(value=STRINGS[language_now]["settings_suppliers_empty"], visible=not has_rows))
 
     with gr.Tab(first["settings_section:rules"], id="regels") as rules_section:
+        with gr.Column(elem_id="look-part"):
+            look_choice = gr.Radio(choices=look_choices(first), value=DEFAULT_LOOK, label=first["look_choice"], info=first["look_choice_help"],
+                                   elem_id="look-choice")
         headings, fields = [], {}
         for group, names in BUYER_GROUPS:
             headings.append(gr.Markdown(f"## {first[f'settings_group:{group}']}"))
             for field in names:
-                label, info = first[f"settings_field:{field}"], first[f"settings_help:{field}"]
+                label, info, row = first[f"settings_field:{field}"], first[f"settings_short:{field}"], _rule_classes(field)
                 if field == "digest":
-                    fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info)
+                    fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info, elem_classes=row)
                 elif field == "language":
-                    fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info)
+                    fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info, elem_classes=row)
                 elif field == "own_addresses":           # in the test mode only (buyer_opened, own_part_shown)
                     with gr.Column(visible=False, elem_id="settings-own-addresses") as own_part:
-                        fields[field] = gr.Textbox(label=label, info=info)
+                        fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
+                        _rule_fold(gr, field)
                 else:
-                    fields[field] = gr.Textbox(label=label, info=info, elem_classes=["short-field"] if field in _SHORT_FIELDS else None)
+                    fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
+                if field != "own_addresses":             # today's full help, folded under the field
+                    _rule_fold(gr, field)
         limit = gr.Markdown(first["settings_limit"])
-        save_button = gr.Button(first["settings_buyer_save"], variant="primary")
-        note = gr.Markdown("", elem_id="settings-buyer-note", elem_classes=["answer"])
         filled = gr.State(None)                      # the twelve texts the form was filled with
+        refusals = gr.State({})                      # the refused fields of the last save (_rules_wired)
+        with gr.Row(elem_id="rules-savebar", elem_classes=["ia-savebar"]):        # the save bar, at the foot of the section
+            with gr.Column(scale=1, min_width=200):
+                changes = gr.HTML("", visible=False, elem_id="rules-changes", apply_default_css=False, container=False, padding=False,
+                                  js_on_load=None)
+                note = gr.Markdown("", elem_id="settings-buyer-note", elem_classes=["answer"])
+            undo = gr.Button(first["rules_undo"], visible=False, elem_id="rules-undo", variant="secondary")
+            save_button = gr.Button(first["settings_buyer_save"], variant="primary")
     with gr.Tab(first["settings_section:suppliers"], id="leveranciers") as suppliers_section:
-        suppliers_title = gr.Markdown(f"### {first['settings_suppliers']}", visible=False)       # the section's label names it
-        suppliers_help = gr.Markdown(first["settings_suppliers_help"])
-        suppliers = gr.Dataframe(value={"headers": headers(first), "data": []}, visible=False, interactive=False, wrap=True)
-        suppliers_empty = gr.Markdown(first["settings_suppliers_empty"], visible=True, elem_id="settings-suppliers-empty",
-                                      elem_classes=["empty-line"])
-        supplier = gr.Dropdown(choices=[(first["settings_supplier_new"], NEW_SUPPLIER)], value=NEW_SUPPLIER,
-                               label=first["settings_supplier_choice"])
-        with gr.Row():
-            name = gr.Textbox(label=first["settings_supplier_name"])
-            email = gr.Textbox(label=first["settings_supplier_email"])
-            lead_time = gr.Textbox(label=first["settings_supplier_lead_time"])
-        with gr.Row():
-            review = gr.Checkbox(value=False, label=first["settings_supplier_review"])
-            off = gr.Checkbox(value=False, label=first["settings_supplier_messages_off"])
-        with gr.Row():
-            supplier_save = gr.Button(first["settings_supplier_save"], variant="primary")
-            supplier_remove = gr.Button(first["settings_supplier_remove"], variant="stop")
-        supplier_note = gr.Markdown("", elem_id="settings-supplier-note", elem_classes=["answer"])
-        supplier_filled = gr.State(None)             # the supplier form as it was filled, with the supplier it was filled for
+        # The settings redesign (Task 4): the help line with "Leverancier toevoegen" at its right; below it the search and the table
+        # at the left and the form of one supplier at the right, one column, so that more rules per supplier are more rows of it.
+        # The table and the dropdown of today stay, hidden by a class: the handlers of today fill them, the new ones (_suppliers_wired)
+        # draw the table of HTML from the file and put a row's supplier into the dropdown.
+        with gr.Row(elem_id="suppliers-head"):
+            with gr.Column(scale=1, min_width=0):
+                suppliers_title = gr.Markdown(f"### {first['settings_suppliers']}", visible=False)       # the section's label names it
+                suppliers_help = gr.Markdown(first["settings_suppliers_help"])
+            suppliers_add = gr.Button(first["settings_supplier_new"], elem_id="suppliers-add", scale=0)
+        with gr.Row(elem_id="suppliers-body"):
+            with gr.Column(elem_id="suppliers-list", scale=1, min_width=0):
+                with gr.Row(elem_id="suppliers-tools") as suppliers_tools:
+                    suppliers_search = gr.Textbox(label=first["suppliers_search"], placeholder=first["suppliers_search_placeholder"],
+                                                  show_label=False, container=False, lines=1, max_lines=1, elem_id="suppliers-search")
+                    suppliers_count = gr.HTML("", elem_id="suppliers-count", apply_default_css=False, container=False, padding=False,
+                                              js_on_load=SUPPLIERS_COUNT_JS)
+                suppliers = gr.Dataframe(value={"headers": headers(first), "data": []}, visible=False, interactive=False, wrap=True,
+                                         elem_classes=["ia-hidden-carrier"])
+                suppliers_empty = gr.Markdown(first["settings_suppliers_empty"], visible=True, elem_id="settings-suppliers-empty",
+                                              elem_classes=["empty-line"])
+                suppliers_table = gr.HTML("", elem_id="suppliers-table", apply_default_css=False, container=False, padding=False,
+                                          js_on_load=SUPPLIERS_TABLE_JS)
+            with gr.Column(elem_id="supplier-form", scale=0, min_width=280):
+                supplier_title = gr.HTML(f'<h3 class="ia-supplier-title">{escape(first["suppliers_new_title"])}</h3>',
+                                         elem_id="supplier-form-title", apply_default_css=False, container=False, padding=False,
+                                         js_on_load=None)
+                supplier = gr.Dropdown(choices=[(first["settings_supplier_new"], NEW_SUPPLIER)], value=NEW_SUPPLIER,
+                                       label=first["settings_supplier_choice"], elem_classes=["ia-hidden-carrier"])
+                name = gr.Textbox(label=first["settings_supplier_name"], elem_classes=["ia-supplier-name"])
+                email = gr.Textbox(label=first["settings_supplier_email"])
+                lead_time = gr.Textbox(label=first["settings_supplier_lead_time"], elem_classes=["ia-supplier-lead"])
+                review = gr.Checkbox(value=False, label=first["settings_supplier_review"])
+                off = gr.Checkbox(value=False, label=first["settings_supplier_messages_off"])
+                supplier_save = gr.Button(first["settings_supplier_save"], variant="primary")
+                supplier_note = gr.Markdown("", elem_id="settings-supplier-note", elem_classes=["answer"])
+                supplier_remove_ask = gr.Button(first["settings_supplier_remove"], elem_id="supplier-remove-ask", visible=False)
+                with gr.Row(visible=False, elem_id="supplier-remove-confirm") as supplier_confirm:      # the question, in place
+                    supplier_question = gr.HTML("", elem_id="supplier-remove-question", apply_default_css=False, container=False,
+                                                padding=False, js_on_load=None)
+                    supplier_remove = gr.Button(first["suppliers_remove_yes"], variant="stop")
+                    supplier_keep = gr.Button(first["suppliers_keep"], elem_id="supplier-keep")
+                supplier_filled = gr.State(None)             # the supplier form as it was filled, with the supplier it was filled for
 
     form = [fields[field] for field in BUYER_FIELDS]
     supplier_form_fields = [name, email, lead_time, review, off]
     supplier_shown_again = [supplier_note, file_line, suppliers, supplier, *supplier_form_fields, supplier_filled]
-    gr.on(triggers=[app.load, settings_tab.select], fn=buyer_opened, inputs=language,
-          outputs=[file_line, *form, filled, suppliers, supplier, *supplier_form_fields, supplier_filled, own_part])
+    opened = gr.on(triggers=[app.load, settings_tab.select], fn=buyer_opened, inputs=language,
+                   outputs=[file_line, *form, filled, suppliers, supplier, *supplier_form_fields, supplier_filled, own_part])
     gr.on(triggers=[app.load, settings_tab.select, suppliers_section.select, suppliers.change], fn=suppliers_table_shown,
           inputs=[suppliers, language], outputs=[suppliers, suppliers_empty], show_progress="hidden", queue=False)
     rules_section.select(own_part_shown, inputs=language, outputs=own_part)        # the switch of the test mode stands in another section
-    save_button.click(save_buyer, inputs=[*form, filled, language], outputs=[note, file_line, *form, filled])
+    saved = save_button.click(save_buyer, inputs=[*form, filled, language], outputs=[note, file_line, *form, filled])
+    _rules_wired(gr, language, read, form, filled, refusals, changes, undo, note, saved, opened)
     # The dropdown's change (the buyer's choice, or the value a save or a removal gave it) fills the form and leaves the note of a
     # save alone; the buyer's own choice (input) clears that note.
     supplier.change(supplier_chosen, inputs=[supplier, language], outputs=[*supplier_form_fields, supplier_filled])
     supplier.input(supplier_picked, outputs=supplier_note)
-    supplier_save.click(save_supplier, inputs=[supplier, *supplier_form_fields, supplier_filled, language], outputs=supplier_shown_again)
-    supplier_remove.click(remove_supplier, inputs=[supplier, language], outputs=supplier_shown_again)
-    language.change(buyer_relabel, inputs=[language, fields["digest"], fields["language"], supplier],
-                    outputs=[file_line, *headings, *form, limit, save_button, note, suppliers_title, suppliers_help, suppliers, suppliers_empty,
-                             supplier, *supplier_form_fields, supplier_save, supplier_remove], queue=False)
-    return rules_section, suppliers_section
+    saves = (supplier_save.click(save_supplier, inputs=[supplier, *supplier_form_fields, supplier_filled, language], outputs=supplier_shown_again),
+             supplier_remove.click(remove_supplier, inputs=[supplier, language], outputs=supplier_shown_again))
+    relabelled = language.change(buyer_relabel, inputs=[language, fields["digest"], fields["language"], supplier],
+                                 outputs=[file_line, *headings, *form, limit, save_button, note, suppliers_title, suppliers_help, suppliers,
+                                          suppliers_empty, supplier, *supplier_form_fields, supplier_save, supplier_remove], queue=False)
+    _suppliers_wired(gr, app, language, read, choices, supplier_form, {
+        "section": suppliers_section, "supplier": supplier, "carrier": suppliers, "search": suppliers_search, "table": suppliers_table,
+        "count": suppliers_count, "title": supplier_title, "add": suppliers_add, "opener": supplier_remove_ask, "confirm": supplier_confirm,
+        "question": supplier_question, "remove": supplier_remove, "keep": supplier_keep, "form": [*supplier_form_fields, supplier_filled],
+        "note": supplier_note, "tools": suppliers_tools, "removed": saves[1], "relabelled": relabelled})
+    app.load(None, outputs=look_choice, js=LOOK_READ_JS, show_progress="hidden", queue=False)
+    look_choice.change(None, inputs=look_choice, js=LOOK_CHOSEN_JS, show_progress="hidden", queue=False)
+    language.change(looks_relabelled, inputs=language, outputs=look_choice, show_progress="hidden", queue=False)
+    return rules_section, suppliers_section, saves
+
+
+# The section "Leveranciers" of the settings redesign (plan of 3 December 2026, Task 4). The table of the suppliers is a small piece
+# of HTML (suppliers_table_html), drawn from the settings file, whose row chooses the supplier in the page's own dropdown; that
+# dropdown and the table of today stay in the page, hidden by a class (ia-hidden-carrier), so that every handler of today keeps its
+# triggers, inputs and outputs. A click on a row sends the row's name (SUPPLIERS_TABLE_JS); the name stands in an attribute and as
+# the text of the row's button, escaped, so that a name with any sign stays text.
+SUPPLIERS_TABLE_JS = """
+element.addEventListener('click', (event) => {
+  const row = event.target.closest('tr[data-supplier]');
+  if (row) trigger('click', { supplier: row.dataset.supplier });
+});
+"""
+# The count beside the search is a polite live region, so that a screen reader says "3 van 22 leveranciers" while the buyer types.
+SUPPLIERS_COUNT_JS = "element.setAttribute('role', 'status'); element.setAttribute('aria-live', 'polite');"
+# After "Leverancier toevoegen" the focus goes to the field of the name, which the press has emptied and opened; after "Leverancier
+# verwijderen", which hides itself while the question stands in its place, to "Laten staan", the safe answer, which the question's
+# sentence describes (and the row of the question is a group named by it), so that a screen reader reads the sentence; from "Laten
+# staan" back to "Leverancier verwijderen", once the server has shown it again; and after the removal, which hides the question and its buttons, to the search, or to
+# "Leverancier toevoegen" when no supplier is left and the search is not shown.
+_SUPPLIER_KEEP_FOCUS_JS = """() => { setTimeout(() => {
+  const row = document.querySelector('#supplier-remove-confirm');
+  if (row) { row.setAttribute('role', 'group'); row.setAttribute('aria-labelledby', 'supplier-remove-sentence'); }
+  const press = document.querySelector('#supplier-keep');
+  if (press) { press.setAttribute('aria-describedby', 'supplier-remove-sentence'); press.focus(); }
+}, 80); }"""
+_SUPPLIER_REMOVED_FOCUS_JS = """() => { setTimeout(() => {
+  const search = document.querySelector('#suppliers-search textarea, #suppliers-search input');
+  const press = search && search.offsetParent !== null ? search : document.querySelector('#suppliers-add');
+  if (press) press.focus();
+}, 300); }"""
+# In a narrow or zoomed window the form stands below the table: after a row has chosen its supplier, the form is scrolled into view
+# when it stands below the table and out of sight, so that the buyer sees what the row filled; beside the table nothing moves.
+_SUPPLIER_FORM_INTO_VIEW_JS = """() => { setTimeout(() => {
+  const form = document.querySelector('#supplier-form'), list = document.querySelector('#suppliers-list');
+  if (!form || !list) return;
+  const top = form.getBoundingClientRect().top;
+  if (top >= list.getBoundingClientRect().bottom - 1 && (top < 0 || top > window.innerHeight - 64)) form.scrollIntoView({ block: 'start' });
+}, 80); }"""
+_SUPPLIER_ASK_FOCUS_JS = """() => { let tries = 0; const go = () => {
+  const press = document.querySelector('#supplier-remove-ask');
+  if (press && press.offsetParent !== null) press.focus(); else if (tries++ < 30) setTimeout(go, 50);
+}; setTimeout(go, 80); }"""
+_SUPPLIER_NAME_FOCUS_JS = """() => { setTimeout(() => {
+  const field = document.querySelector('#supplier-form .ia-supplier-name textarea, #supplier-form .ia-supplier-name input');
+  if (field) field.focus();
+}, 80); }"""
+
+
+def _supplier_found(row: Sequence, wanted: str) -> bool:
+    """Whether a row of supplier_rows holds the search text (casefolded and trimmed) in its name or its address; no text finds all."""
+    return not wanted or wanted in str(row[0]).casefold() or wanted in str(row[1] or "").casefold()
+
+
+def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None, strings: dict[str, str]) -> str:
+    """The table of the suppliers as HTML, for the rows of buyer_settings.supplier_rows (name, address or "", lead time in days or
+    "", always to the buyer, no questions by itself): those whose name or address holds the search text, without regard to case.
+    Each row carries its name in data-supplier and has one button, its name; the chosen supplier's row is marked (is-chosen, with a
+    chevron) and its button is aria-current. A tick is the word for yes with a check icon; a missing address is a muted "geen
+    e-mailadres" with an icon, a missing lead time a muted "geen levertijd"; a lead time carries its unit. Every text is escaped; an
+    address may wrap after its "@" and its dots (<wbr>), and each head carries the class of its column's width.
+    No rows give "" (the page's line for no suppliers says so); a search that keeps none gives the line that says so."""
+    from aid.review.rows import ICONS
+    if not rows:
+        return ""
+    wanted = (query or "").strip().casefold()
+    found = [row for row in rows if _supplier_found(row, wanted)]
+    if not found:
+        return f'<p class="ia-suppliers-none-found">{escape(strings["suppliers_none_found"].format(query=(query or "").strip()))}</p>'
+    yes = f'<span class="ia-suppliers-yes">{ICONS["check"]}<span>{escape(strings["settings_tick"])}</span></span>'
+
+    def lead(days) -> str:
+        if days is None or days == "":
+            return f'<span class="ia-suppliers-none"><span>{escape(strings["suppliers_no_lead_time"])}</span></span>'
+        unit = strings["suppliers_day"] if str(days) == "1" else strings["suppliers_days"]
+        return f'<span class="ia-days">{escape(str(days))} <span class="ia-unit">{escape(unit)}</span></span>'
+
+    lines = []
+    for name, email, days, review, off in found:
+        named, mine = escape(str(name)), name == chosen
+        address = (escape(str(email)).replace("@", "@<wbr>").replace(".", ".<wbr>") if email else
+                   f'<span class="ia-suppliers-none">{ICONS["info"]}<span>{escape(strings["suppliers_no_email"])}</span></span>')
+        row_mark, button_mark = (' class="is-chosen"', ' aria-current="true"') if mine else ("", "")
+        lines.append(f'<tr data-supplier="{named}"{row_mark}>'
+                     f'<td class="ia-suppliers-name"><button type="button" data-supplier="{named}"{button_mark}>'
+                     f'{named}</button>{ICONS["chevron"] if mine else ""}</td><td>{address}</td><td class="ia-num">{lead(days)}</td>'
+                     f'<td>{yes if review else ""}</td><td>{yes if off else ""}</td></tr>')
+    heads = [strings["settings_supplier_column:name"], strings["settings_supplier_column:email"], strings["suppliers_column:lead_time"],
+             strings["settings_supplier_column:review"], strings["settings_supplier_column:messages_off"]]
+    columns = ("ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off")        # widths in SUPPLIERS_CSS
+    head = "".join(f'<th scope="col" class="{column}">{escape(text)}</th>' for column, text in zip(columns, heads))
+    return (f'<div class="ia-suppliers-scroll"><table class="ia-suppliers" aria-label="{escape(strings["settings_suppliers"])}">'
+            f'<thead><tr>{head}</tr></thead><tbody>{"".join(lines)}</tbody></table></div>')
+
+
+def suppliers_count_line(rows: list[list], query: str | None, strings: dict[str, str]) -> str:
+    """The line beside the search: how many suppliers there are and how many have no address ("22 leveranciers · 1 zonder
+    e-mailadres"), or, while a search is typed, how many of them it shows ("3 van 22 leveranciers"); "" without suppliers."""
+    if not rows:
+        return ""
+    wanted, total = (query or "").strip().casefold(), len(rows)
+    if wanted:
+        return strings["suppliers_found"].format(shown=sum(1 for row in rows if _supplier_found(row, wanted)), total=total)
+    line = strings["suppliers_count_one"] if total == 1 else strings["suppliers_count"].format(n=total)
+    missing = sum(1 for row in rows if not row[1])
+    return f"{line} · {strings['suppliers_without_email'].format(n=missing)}" if missing else line
+
+
+def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[Settings, str | None]], choices: Callable,
+                     form_for: Callable, parts: dict) -> None:
+    """The new handlers of the section "Leveranciers" (plan of 3 December 2026, Task 4), bound beside those of _buyer_section, which
+    stay as they are. parts names the section's blocks; choices gives the dropdown's choices for the settings and form_for the
+    supplier form for a value of the dropdown (both of _buyer_section). The table (suppliers-table), its count and the form's title
+    are drawn again at the page's load, at the section's select, at each key of the search (the last one counts), at each change of
+    the dropdown and at each change of the hidden table of today, which every save, removal and fill of today gives
+    (suppliers_filtered). A row's click puts its supplier into the dropdown, whose change of today fills the form
+    (supplier_row_picked). "Leverancier toevoegen" puts the dropdown on its first choice and empties the form, which the change of
+    the dropdown does not when it is on that choice already (supplier_added). "Leverancier verwijderen" only asks, in place
+    (supplier_remove_asked): the removal of today is bound to the button of the question, "Verwijderen", and "Laten staan", another
+    supplier chosen and the removal itself close the question (supplier_remove_closed). "Leverancier verwijderen" shows only while a
+    supplier is chosen, and the search with its count only while there are suppliers. One listener relabels the new words on the
+    language switch (suppliers_relabelled) without sending a value to the search or a visibility to the question, so that what is
+    typed and an open question stay; since buyer_relabel of today gives the button of the question the words "Leverancier
+    verwijderen" at every switch, a handler bound after it gives it its own word again (supplier_remove_worded). Scripts in the
+    browser move the focus (see above) and, where the form stands below the table, bring the form into view after a row is chosen.
+    The page's timer touches nothing of this section."""
+    supplier, carrier, search, table, count, title = (parts[key] for key in ("supplier", "carrier", "search", "table", "count", "title"))
+    add, opener, confirm, question, remove, keep = (parts[key] for key in ("add", "opener", "confirm", "question", "remove", "keep"))
+    form, note, section, tools = parts["form"], parts["note"], parts["section"], parts["tools"]
+
+    def listed(language_now: str) -> tuple[Settings, list[list], dict[str, str]]:
+        strings = STRINGS[language_now]
+        settings = read(strings)[0]
+        return settings, supplier_rows(settings), strings
+
+    def form_title(settings: Settings, choice: str | None, strings: dict[str, str]) -> str:
+        named = choice if choice and choice != NEW_SUPPLIER and choice in supplier_names(settings) else None
+        return f'<h3 class="ia-supplier-title">{escape(named if named else strings["suppliers_new_title"])}</h3>'
+
+    def asked_text(choice: str | None, strings: dict[str, str]) -> str:
+        return f'<p id="supplier-remove-sentence">{escape(strings["suppliers_remove_question"].format(name=choice))}</p>'
+
+    def suppliers_filtered(query: str | None, choice: str | None, language_now: str) -> tuple:
+        """The table drawn again for the search and the supplier chosen, with its count line, the title of the form, and the row of
+        the search shown only while there are suppliers to search."""
+        settings, rows, strings = listed(language_now)
+        return (suppliers_table_html(rows, choice, query, strings), suppliers_count_line(rows, query, strings), form_title(settings, choice, strings),
+                gr.update(visible=bool(rows)))
+
+    def supplier_row_picked(event: gr.EventData, language_now: str) -> tuple:
+        """A row of the table clicked: (the dropdown on its supplier, with the choices of the file; the note of a save cleared, as
+        the buyer's own choice in the dropdown clears it). A name the file does not hold changes nothing."""
+        data = getattr(event, "_data", None)
+        name = data.get("supplier") if isinstance(data, dict) else None
+        settings, rows, strings = listed(language_now)
+        if not isinstance(name, str) or name == NEW_SUPPLIER or name not in supplier_names(settings):
+            return gr.update(), gr.update()
+        return gr.update(choices=choices(settings, strings), value=name), ""
+
+    def supplier_added(language_now: str) -> tuple:
+        """"Leverancier toevoegen": (the dropdown on that choice, the form emptied with the name open and what it is filled with,
+        the note cleared, the question closed, and its press hidden, since a new supplier has nothing to remove). Nothing is written."""
+        settings, rows, strings = listed(language_now)
+        return (gr.update(choices=choices(settings, strings), value=NEW_SUPPLIER), *form_for(settings, NEW_SUPPLIER), "",
+                gr.update(visible=False), gr.update(visible=False))
+
+    def supplier_remove_asked(choice: str | None, language_now: str) -> tuple:
+        """"Leverancier verwijderen": (the row of the question shown, its sentence for the supplier chosen, the press hidden while it
+        asks, the note cleared); without a supplier chosen the row stays closed and the note says to choose one first."""
+        strings = STRINGS[language_now]
+        if not choice or choice == NEW_SUPPLIER:
+            return gr.update(visible=False), "", gr.update(visible=True), strings["settings_supplier_choose"]
+        return gr.update(visible=True), asked_text(choice, strings), gr.update(visible=False), ""
+
+    def supplier_remove_closed(choice: str | None) -> tuple:
+        """"Laten staan", another supplier chosen, or the removal pressed: the question closed, and its press shown again while a
+        supplier is chosen (a new supplier, as after a removal, has nothing to remove)."""
+        return gr.update(visible=False), gr.update(visible=bool(choice) and choice != NEW_SUPPLIER)
+
+    def supplier_remove_worded(language_now: str) -> dict:
+        """After buyer_relabel of today, which words the button of the question as "Leverancier verwijderen": its own word again."""
+        return gr.update(value=STRINGS[language_now]["suppliers_remove_yes"])
+
+    def suppliers_relabelled(language_now: str, query: str | None, choice: str | None) -> tuple:
+        """The page's language switched: the new words of the section in that language, the question for the supplier chosen
+        (shown or not, as it was), the table, its count and the form's title."""
+        settings, rows, strings = listed(language_now)
+        asked = "" if not choice or choice == NEW_SUPPLIER else asked_text(choice, strings)
+        return (gr.update(label=strings["suppliers_search"], placeholder=strings["suppliers_search_placeholder"]),
+                gr.update(value=strings["settings_supplier_new"]), gr.update(value=strings["settings_supplier_remove"]), asked,
+                gr.update(value=strings["suppliers_keep"]), suppliers_table_html(rows, choice, query, strings),
+                suppliers_count_line(rows, query, strings), form_title(settings, choice, strings))
+
+    quiet = {"show_progress": "hidden", "queue": False}
+    gr.on(triggers=[app.load, section.select, search.input, supplier.change, carrier.change], fn=suppliers_filtered,
+          inputs=[search, supplier, language], outputs=[table, count, title, tools], trigger_mode="always_last", **quiet)
+    table.click(supplier_row_picked, inputs=language, outputs=[supplier, note], **quiet).then(None, js=_SUPPLIER_FORM_INTO_VIEW_JS, **quiet)
+    add.click(supplier_added, inputs=language, outputs=[supplier, *form, note, confirm, opener], **quiet).then(
+        None, js=_SUPPLIER_NAME_FOCUS_JS, **quiet)
+    opener.click(supplier_remove_asked, inputs=[supplier, language], outputs=[confirm, question, opener, note], **quiet).then(
+        None, js=_SUPPLIER_KEEP_FOCUS_JS, **quiet)
+    keep.click(None, js=_SUPPLIER_ASK_FOCUS_JS, **quiet)
+    gr.on(triggers=[keep.click, supplier.change, remove.click], fn=supplier_remove_closed, inputs=supplier, outputs=[confirm, opener], **quiet)
+    parts["removed"].then(None, js=_SUPPLIER_REMOVED_FOCUS_JS, **quiet)
+    language.change(suppliers_relabelled, inputs=[language, search, supplier],
+                    outputs=[search, add, opener, question, keep, table, count, title], **quiet)
+    parts["relabelled"].then(supplier_remove_worded, inputs=language, outputs=remove, **quiet)
 
 
 # The fields of the block "Koppeling met Exact" above the title row, in the order of the page: the six labels and the supplier's line.
 _EXACT_FIELDS = ("po_label", "date_label", "supplier_label", "supplier_line", "version_label", "currency_label", "incoterm_label")
+# The settings redesign (Task 6, design 7.2): each field of part 1 is a form row. The six labels and the supplier's line share one
+# short help line above them (exact-labels-help, as the target picture of part 1 shows it), with today's two helps of the labels
+# folded under it; table_end and senders show a short line of their help beside their label, and today's whole help folded right
+# after the field: the key of that whole help for each of them.
+_EXACT_FULL_HELP = {"table_end": "exact_help:table_end", "senders": "exact_help:senders"}
+_EXACT_LABELS_HELP = ("exact_help:po_label", "exact_help:label")
+
+
+def _exact_fold_html(*keys: str) -> str:
+    """Today's whole help of a field of "Koppeling met Exact" (the strings `keys`, a paragraph each), folded under "Meer uitleg" in both
+    languages, as the folds of "Uw regels" are (_rule_fold_html): the style rules show the one of the page's language, so that the
+    language switch sends the fold nothing and an open fold stays open."""
+    from aid.review.rows import ICONS
+    words = "".join(f'<span lang="{code}">{escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
+    helps = "".join(f'<p lang="{code}">{escape(strings[key])}</p>' for key in keys for code, strings in STRINGS.items())
+    return f'<details class="ia-more"><summary>{ICONS["chevron"]}{words}</summary>{helps}</details>'
+
+
+def _exact_labels_help_html() -> str:
+    """The short help line shared by the labels of part 1, in both languages (the style rules show the one of the page's language),
+    and today's helps of the labels folded under it."""
+    lines = "".join(f'<p class="ia-help" lang="{code}">{escape(strings["exactview:short:label"])}</p>' for code, strings in STRINGS.items())
+    return lines + _exact_fold_html(*_EXACT_LABELS_HELP)
+
+# The section "Koppeling met Exact" of the settings redesign (plan of 3 December 2026, Task 6). It opens on an overview
+# (exact-overview): the state lines of today as rows (exact_state_html), then one row per part with its state and a button that
+# opens it (exact_parts_html), the switch of the test mode under the last. Each part is a view of its own (exact-view-<part>) with a
+# way back to the overview; parts 1, 2 and 3 are guided in three steps, one shown at a time (exact_stepper_html above the steps and
+# exact_step_nav_html under them), the sample of part 1 beside its fields. The components of today stand in the views unchanged,
+# so that every handler of today keeps its triggers, inputs and outputs; the state lines of today stay in the overview, hidden by a
+# class, as the carrier of what their handlers show. The new handlers are bound in _exact_views_wired.
+EXACT_PARTS = ("po", "numbers", "export", "articles", "tryout")      # the parts, each a view of its own, in the order of the overview
+EXACT_STEPPED = ("po", "export", "articles")                         # the parts guided in three steps
+_EXACT_STEPS = (1, 2, 3)
+# A press in the overview's rows sends the part it opens; a press of a step, in the stepper or under the steps, sends its part and
+# its step. The part and the step stand in attributes of the button that the page itself writes.
+EXACT_PARTS_JS = """
+element.addEventListener('click', (event) => {
+  const press = event.target.closest('button[data-part]');
+  if (press) trigger('click', { part: press.dataset.part });
+});
+"""
+EXACT_STEPS_JS = """
+element.addEventListener('click', (event) => {
+  const press = event.target.closest('button[data-step]');
+  if (press) trigger('click', { part: press.dataset.part, step: Number(press.dataset.step) });
+});
+"""
+# After a part opens, the focus goes to its way back and the top of the view into sight (the part it opened is kept on the
+# section, for the way back); after the way back, to the button of that part's row; after a step is shown, to that step in the
+# stepper. Each waits until the server has shown what it looks for.
+_EXACT_VIEW_FOCUS_JS = """() => { let tries = 0; const go = () => {
+  const press = [...document.querySelectorAll('[id^="exact-back-"]')].find((found) => found.offsetParent !== null);
+  if (!press) { if (tries++ < 30) setTimeout(go, 50); return; }
+  const block = document.querySelector('#exact-block');
+  if (block) block.dataset.iaPart = press.id.slice('exact-back-'.length);
+  press.focus({ preventScroll: true });
+  const view = press.closest('[id^="exact-view-"]');
+  if (view && view.getBoundingClientRect().top < 0) view.scrollIntoView({ block: 'start' });
+}; setTimeout(go, 50); }"""
+_EXACT_BACK_FOCUS_JS = """() => { let tries = 0; const go = () => {
+  const block = document.querySelector('#exact-block');
+  const part = block ? block.dataset.iaPart : '';
+  const press = part ? document.querySelector('#exact-overview-parts button[data-part="' + part + '"]') : null;
+  if (press && press.offsetParent !== null) press.focus(); else if (tries++ < 30) setTimeout(go, 50);
+}; setTimeout(go, 50); }"""
+_EXACT_STEP_FOCUS_JS = """() => { setTimeout(() => {
+  const press = [...document.querySelectorAll('.ia-stepper button[aria-current="step"]')].find((found) => found.offsetParent !== null);
+  if (press) press.focus();
+}, 120); }"""
+
+
+def _exact_fact_row(label: str, value: str = "", detail: str = "") -> str:
+    """A row of a value that is no state (a count, a moment): its label, its value and a detail, each escaped; no icon, since a
+    count is not a state."""
+    parts = [f'<span class="ia-status-label">{escape(label)}</span>']
+    if value:
+        parts.append(f'<span class="ia-status-value">{escape(value)}</span>')
+    if detail:
+        parts.append(f'<span class="ia-status-detail">{escape(detail)}</span>')
+    return f'<div class="ia-status-row ia-exact-fact">{"".join(parts)}</div>'
+
+
+def exact_state_html(settings: Settings, lines: list[str], strings: dict[str, str]) -> str:
+    """The state lines of today (state_lines of aid/review/exact_settings.py, in their order) as rows: the words before a line's
+    first colon are its label and the words after it its value, of which a second sentence is the detail; a line without a colon
+    stands whole. The first line (the layout of the PO) and the third (the columns of the export) are a state: the icon and the word
+    of their tone, done while the setting is set and attention while it is not, the word their own value with a capital. Every text
+    is escaped."""
+    from aid.review.rows import status_row
+    states = {0: settings.po_layout is not None, 2: bool(settings.export_columns)}
+    rows = []
+    for index, line in enumerate(lines):
+        label, colon, value = line.partition(": ")
+        if not colon:
+            rows.append(_exact_fact_row(line))
+            continue
+        head, _, detail = value.partition(". ")
+        head = head.removesuffix(".")
+        if index in states:
+            rows.append(status_row(label, "done" if states[index] else "attention", head[:1].upper() + head[1:], detail))
+        else:
+            rows.append(_exact_fact_row(label, head, detail))
+    return f'<div class="ia-exact-rows">{"".join(rows)}</div>'
+
+
+def _exact_part_row(part: str, label: str, tone: str, word: str, detail: str, action: str) -> str:
+    """The row of a part in the overview (exact-part-<part>): its name, the icon and word of its state, a detail, and the button
+    that opens it, which sends the part (data-part) and is named with the part for a screen reader."""
+    from aid.review.rows import ICONS, status_row
+    press = (f'<button type="button" class="ia-exact-open" data-part="{part}" aria-label="{escape(f"{action}: {label}")}">'
+             f'{escape(action)}{ICONS["chevron"]}</button>')
+    return status_row(label, tone, word, detail, press).replace('">', f'" id="exact-part-{part}">', 1)
+
+
+def exact_parts_html(settings: Settings, strings: dict[str, str]) -> str:
+    """The rows of the parts in the overview, under the heading "Inrichting", in the order of EXACT_PARTS: part 1 (the layout of the
+    PO), the number recognition, part 2 (the columns of the export) and part 3 (the columns of the articles), each "Ingesteld" with
+    "Wijzigen" while set and "Nog niet ingesteld" with "Instellen" while not; the number recognition always has a pattern, and names
+    its words, or an own pattern; and the test mode, "Aan" or "Uit", with "Proefdraaien"."""
+    words = pattern_parts(settings.po_number_pattern)
+    rows = [("po", settings.po_layout is not None, ""), ("numbers", True, words[0] if words else strings["exact_po_number_own"]),
+            ("export", bool(settings.export_columns), ""), ("articles", bool(settings.article_columns), "")]
+    shown = []
+    for part, done, detail in rows:
+        tone, word = ("done", strings["rail_state:set"]) if done else ("attention", strings["rail_state:not_set"])
+        shown.append(_exact_part_row(part, strings[f"exactview:row:{part}"], tone, word, detail,
+                                     strings["exactview:open:change" if done else "exactview:open:set"]))
+    tone, word = ("attention", strings["exactview:mode:on"]) if settings.test_mode else ("info", strings["exactview:mode:off"])
+    shown.append(_exact_part_row("tryout", strings["exactview:row:tryout"], tone, word, "", strings["exactview:open:tryout"]))
+    return f'<h3 class="ia-exact-subhead">{escape(strings["exactview:setup"])}</h3><div class="ia-exact-rows">{"".join(shown)}</div>'
+
+
+def exact_stepper_html(part: str, step: int, strings: dict[str, str]) -> str:
+    """The stepper of a part guided in three steps: a list of the three steps, each a button with its number and its name that
+    sends its part and its step; the step shown is marked (is-current) and is the current step for a screen reader."""
+    items = []
+    for n in _EXACT_STEPS:
+        chosen, mark = (" is-current", ' aria-current="step"') if n == step else ("", "")
+        items.append(f'<li class="ia-stepper-step{chosen}"><button type="button" data-part="{part}" data-step="{n}"{mark}>'
+                     f'<span class="ia-stepper-number" aria-hidden="true">{n}</span>'
+                     f'<span class="ia-stepper-word">{escape(strings[f"exactview:step:{n}"])}</span></button></li>')
+    return f'<ol class="ia-stepper" aria-label="{escape(strings["exactview:steps"])}">{"".join(items)}</ol>'
+
+
+def exact_step_nav_html(part: str, step: int, strings: dict[str, str]) -> str:
+    """The buttons under the steps of a part: "Vorige stap" after the first step, and "Volgende stap" with the next step's name
+    before the last; each sends its part and the step it shows."""
+    from aid.review.rows import ICONS
+    buttons = []
+    if step > 1:
+        buttons.append(f'<button type="button" class="ia-step-previous" data-part="{part}" data-step="{step - 1}">{ICONS["back"]}'
+                       f'<span>{escape(strings["exactview:previous"])}</span></button>')
+    if step < len(_EXACT_STEPS):
+        buttons.append(f'<button type="button" class="ia-step-next" data-part="{part}" data-step="{step + 1}"><span>'
+                       f'{escape(strings["exactview:next"])}: {escape(strings[f"exactview:step:{step + 1}"])}</span>{ICONS["chevron"]}</button>')
+    return f'<div class="ia-step-nav">{"".join(buttons)}</div>'
 
 
 def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable,
-                   clock: Callable[[], datetime], reader: "_Reader | None" = None) -> None:
+                   clock: Callable[[], datetime], reader: "_Reader | None" = None) -> list:
     """The block "Koppeling met Exact" of the settings tab and its events, the tab's section of that name, after "Postvak en AI" (see
     the module docstring; aid/review/exact_settings.py has what it shows and writes). read gives the settings in the file (or those in
     use, with the line of a file that cannot be read) and write saves into it (both of _settings_tab); clock is the time of the page's
@@ -4250,7 +5196,8 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
     dropdowns of the title row among them, so that every handler is one of the page's functions. Two states of the page keep the title
     row found and what the form was filled with (saved_values: the two settings as the file held them at the load, at the select of
     the settings tab or after a save), by which a save from a form that another browser tab overtook is refused. Part 2, the export of
-    order lines, stands in the block below part 1 (_export_part), and part 3, the export of articles, below part 2 (_articles_part)."""
+    order lines, stands in the block below part 1 (_export_part), and part 3, the export of articles, below part 2 (_articles_part).
+    Returns the events of its saves and of the switch of the test mode, after which the rail of the settings tab is read again."""
     first = STRINGS["nl"]
 
     def state_text(settings: Settings, language_now: str) -> str:
@@ -4313,8 +5260,9 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
         return [(strings[f"exact_numbers:{value}"], value) for value in ("comma", "point")]
 
     def help_of(field: str, strings: dict[str, str]) -> str | None:
-        """The help of a field above the title row: the PO label's own, the labels' shared one, none for the supplier's line."""
-        return None if field == "supplier_line" else strings["exact_help:po_label" if field == "po_label" else "exact_help:label"]
+        """The help of a field above the title row beside its label: none, since the settings redesign; the labels share one short
+        line above them, with today's helps folded under it (exact-labels-help)."""
+        return None
 
     def slot_updates(words: list[str], meanings: list, strings: dict[str, str]) -> list:
         """The SLOTS dropdowns for a title row of at most SLOTS words: one for each word, labelled with it and on its meaning, the
@@ -4448,10 +5396,10 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                 *[gr.update(label=strings[f"exact_field:{field}"], info=help_of(field, strings)) for field in _EXACT_FIELDS],
                 gr.update(label=strings["exact_field:title_word"]), gr.update(value=strings["exact_find"]), "",
                 *[gr.update(choices=meaning_choices(strings), value=meaning) for meaning in meanings],
-                gr.update(label=strings["exact_field:table_end"], info=strings["exact_help:table_end"]),
+                gr.update(label=strings["exact_field:table_end"], info=strings["exactview:short:table_end"]),
                 gr.update(label=strings["exact_field:numbers"], choices=number_choices(strings), value=numbers_now),
                 gr.update(label=strings["exact_field:per_piece"]),
-                gr.update(label=strings["exact_field:senders"], info=strings["exact_help:senders"]), gr.update(value=strings["exact_test"]),
+                gr.update(label=strings["exact_field:senders"], info=strings["exactview:short:senders"]), gr.update(value=strings["exact_test"]),
                 gr.update(value=strings["exact_save"]), "", f"### {strings['exact_reading']}", *cleared(language_now))
 
     def number_fields(pattern: str, strings: dict[str, str]) -> tuple:
@@ -4515,59 +5463,112 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                 gr.update(label=strings["exact_field:po_digits_least"]), gr.update(label=strings["exact_field:po_digits_most"]),
                 gr.update(value=strings["exact_po_number_save"]), "")
 
+    def quiet_html(value: str, elem_id: str, js: str | None = None):
+        return gr.HTML(value, elem_id=elem_id, apply_default_css=False, container=False, padding=False, js_on_load=js)
+
+    def way_back(part: str):
+        return gr.Button(first["exact_title"], elem_id=f"exact-back-{part}", elem_classes=["ia-exact-back"], size="sm")
+
+    def fold(field: str):
+        """Today's whole help of a field, folded right after it (ia-more-block), a piece of HTML without a listener of its own."""
+        return gr.HTML(_exact_fold_html(_EXACT_FULL_HELP[field]), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
+                       padding=False, js_on_load=None)
+
+    # The overview first; then each part as a view of its own, hidden until its row's button opens it (_exact_views_wired).
     with gr.Tab(first["exact_title"], id="exact", elem_id="exact-block") as block:
-        intro = gr.Markdown(first["exact_intro"])
-        state_title = gr.Markdown(f"### {first['exact_state_title']}")
-        state = gr.Markdown("", elem_id="exact-state")
-        refresh = gr.Button(first["exact_refresh"])
-        part = gr.Markdown(f"### {first['exact_part_po']}")
-        sample = gr.File(label=first["exact_sample"], type="filepath")      # any file: the block names another type by its sentence
-        page_shown = gr.Dataframe(value=page_table([], first), label=first["exact_page"], interactive=False, wrap=True, elem_id="exact-page")
-        sample_note = gr.Markdown("", elem_id="exact-sample-note", elem_classes=["answer"])
-        fields = {}
-        for names in (("po_label", "date_label"), ("supplier_label", "supplier_line"), ("version_label",), ("currency_label", "incoterm_label")):
-            with gr.Row():
-                for field in names:
-                    fields[field] = gr.Textbox(label=first[f"exact_field:{field}"], info=help_of(field, first))
-        with gr.Row():
-            title_word = gr.Textbox(label=first["exact_field:title_word"], scale=4)
-            find = gr.Button(first["exact_find"], scale=1)
-        title_note = gr.Markdown("", elem_id="exact-title-note", elem_classes=["answer"])
-        slots = []
-        for start in range(0, SLOTS, 4):
-            with gr.Row():
-                slots += [gr.Dropdown(choices=meaning_choices(first), value=None, label=str(n), visible=False) for n in range(start + 1, start + 5)]
-        fields["table_end"] = gr.Textbox(label=first["exact_field:table_end"], info=first["exact_help:table_end"])
-        fields["numbers"] = gr.Radio(choices=number_choices(first), value="comma", label=first["exact_field:numbers"])
-        fields["per_piece"] = gr.Checkbox(value=False, label=first["exact_field:per_piece"])
-        senders = gr.Textbox(label=first["exact_field:senders"], info=first["exact_help:senders"])
-        with gr.Row():
-            test_button = gr.Button(first["exact_test"])
-            save_button = gr.Button(first["exact_save"], variant="primary")
-        note = gr.Markdown("", elem_id="exact-note", elem_classes=["answer"])
-        reading_title = gr.Markdown(f"### {first['exact_reading']}")
-        summary = gr.Markdown("", elem_id="exact-summary")
-        header = gr.Dataframe(value=header_table([], first), interactive=False, wrap=True, elem_id="exact-header")
-        lines = gr.Dataframe(value={"headers": line_headers("nl"), "data": []}, column_widths=line_widths(), interactive=False, wrap=True,
-                             elem_id="exact-lines")
-        problems = gr.Markdown("", elem_id="exact-problems")
-        numbers_title = gr.Markdown(f"### {first['exact_numbers_title']}")
-        po_words = gr.Textbox(label=first["exact_field:po_words"], info=first["exact_help:po_words"])
-        with gr.Row():
-            po_least = gr.Textbox(label=first["exact_field:po_digits_least"])
-            po_most = gr.Textbox(label=first["exact_field:po_digits_most"])
-        number_save = gr.Button(first["exact_po_number_save"])
-        number_note = gr.Markdown("", elem_id="exact-number-note", elem_classes=["answer"])
-        title_row = gr.State([])                     # the words of the title row found, whose dropdowns are shown
-        filled = gr.State(None)                      # what the form was filled with: saved_values of the file at that moment
-        number_filled = gr.State(None)               # the PO number pattern of the file that the two fields were filled with
-        _export_part(gr, app, language, settings_tab, read, write, state, state_text)
-        _articles_part(gr, app, language, settings_tab, read, write)                       # part 3, the export of articles
-        _tryout_section(gr, app, language, settings_tab, refresh, read, write, clock, reader)      # the part "Proefdraaien", last
+        with gr.Column(elem_id="exact-overview") as overview:
+            intro = gr.Markdown(first["exact_intro"])
+            with gr.Row(elem_id="exact-state-head"):
+                state_title = gr.Markdown(f"### {first['exact_state_title']}")
+                state = gr.Markdown("", elem_id="exact-state", elem_classes=["ia-hidden-carrier"])     # its lines stand as the rows below
+                refresh = gr.Button(first["exact_refresh"], scale=0)
+            overview_state = quiet_html("", "exact-overview-state")
+            overview_parts = quiet_html("", "exact-overview-parts", EXACT_PARTS_JS)
+            switch_place = gr.Column(elem_id="exact-overview-switch")       # the switch of the test mode, made by _tryout_section
+            title_row = gr.State([])                     # the words of the title row found, whose dropdowns are shown
+            filled = gr.State(None)                      # what the form was filled with: saved_values of the file at that moment
+            number_filled = gr.State(None)               # the PO number pattern of the file that the two fields were filled with
+            exact_view = gr.State("overview")            # the view shown: "overview" or the part open (_exact_views_wired)
+            exact_steps = gr.State({})                   # the step shown of each part guided in steps that was moved off its first step
+        with gr.Column(visible=False, elem_id="exact-view-po") as view_po:
+            back_po = way_back("po")
+            part = gr.Markdown(f"### {first['exact_part_po']}", elem_classes=["ia-exact-title"])
+            stepper_po = quiet_html(exact_stepper_html("po", 1, first), "exact-stepper-po", EXACT_STEPS_JS)
+            with gr.Row(elem_id="exact-po-work"):
+                with gr.Column(elem_id="exact-po-main", scale=1, min_width=380):
+                    with gr.Column(elem_id="exact-po-step-1") as po_step_1:
+                        sample = gr.File(label=first["exact_sample"], type="filepath")      # any file: the block names another type by its sentence
+                        sample_note = gr.Markdown("", elem_id="exact-sample-note", elem_classes=["answer"])
+                    with gr.Column(visible=False, elem_id="exact-po-step-2") as po_step_2:
+                        fields = {}
+                        gr.HTML(_exact_labels_help_html(), elem_id="exact-labels-help", elem_classes=["ia-more-block"], apply_default_css=False,
+                                container=False, padding=False, js_on_load=None)
+                        for field in _EXACT_FIELDS:              # form rows; a number in a narrow one
+                            row = ["ia-row", "ia-row-narrow"] if field == "supplier_line" else ["ia-row"]
+                            fields[field] = gr.Textbox(label=first[f"exact_field:{field}"], info=help_of(field, first), elem_classes=row)
+                        with gr.Row():
+                            title_word = gr.Textbox(label=first["exact_field:title_word"], scale=4)
+                            find = gr.Button(first["exact_find"], scale=1)
+                        title_note = gr.Markdown("", elem_id="exact-title-note", elem_classes=["answer"])
+                        slots = []
+                        for start in range(0, SLOTS, 2):                 # two to a row: the column beside the sample is narrow
+                            with gr.Row():
+                                slots += [gr.Dropdown(choices=meaning_choices(first), value=None, label=str(n), visible=False)
+                                          for n in range(start + 1, start + 3)]
+                        fields["table_end"] = gr.Textbox(label=first["exact_field:table_end"], info=first["exactview:short:table_end"],
+                                                         elem_classes=["ia-row"])
+                        fold("table_end")
+                        fields["numbers"] = gr.Radio(choices=number_choices(first), value="comma", label=first["exact_field:numbers"],
+                                                     elem_classes=["ia-row"])
+                        fields["per_piece"] = gr.Checkbox(value=False, label=first["exact_field:per_piece"])
+                        senders = gr.Textbox(label=first["exact_field:senders"], info=first["exactview:short:senders"], elem_classes=["ia-row"])
+                        fold("senders")
+                    with gr.Column(visible=False, elem_id="exact-po-step-3") as po_step_3:
+                        reading_title = gr.Markdown(f"### {first['exact_reading']}")
+                        summary = gr.Markdown("", elem_id="exact-summary")
+                        header = gr.Dataframe(value=header_table([], first), interactive=False, wrap=True, elem_id="exact-header")
+                        lines = gr.Dataframe(value={"headers": line_headers("nl"), "data": []}, column_widths=line_widths(), interactive=False,
+                                             wrap=True, elem_id="exact-lines")
+                        problems = gr.Markdown("", elem_id="exact-problems")
+                    # the buttons under the steps, at the foot of the fields and not under the sample
+                    nav_po = quiet_html(exact_step_nav_html("po", 1, first), "exact-step-nav-po", EXACT_STEPS_JS)
+                with gr.Column(elem_id="exact-po-sample", scale=1, min_width=380) as po_sample:      # the text wraps in its column
+                    page_shown = gr.Dataframe(value=page_table([], first), label=first["exact_page"], interactive=False, wrap=True,
+                                              column_widths=["16%", "84%"], elem_id="exact-page")
+            with gr.Row(elem_id="exact-po-savebar", elem_classes=["ia-savebar", "ia-exact-savebar"]):
+                test_button = gr.Button(first["exact_test"], scale=0)
+                save_button = gr.Button(first["exact_save"], variant="primary", scale=0)
+                with gr.Column(scale=1, min_width=200):
+                    note = gr.Markdown("", elem_id="exact-note", elem_classes=["answer"])
+        with gr.Column(visible=False, elem_id="exact-view-numbers") as view_numbers:
+            back_numbers = way_back("numbers")
+            numbers_title = gr.Markdown(f"### {first['exact_numbers_title']}", elem_classes=["ia-exact-title"])
+            po_words = gr.Textbox(label=first["exact_field:po_words"], info=first["exact_help:po_words"], elem_classes=["ia-row"])
+            po_least = gr.Textbox(label=first["exact_field:po_digits_least"], elem_classes=["ia-row", "ia-row-narrow"])
+            po_most = gr.Textbox(label=first["exact_field:po_digits_most"], elem_classes=["ia-row", "ia-row-narrow"])
+            with gr.Row(elem_id="exact-numbers-savebar", elem_classes=["ia-savebar", "ia-exact-savebar"]):
+                number_save = gr.Button(first["exact_po_number_save"], scale=0)
+                with gr.Column(scale=1, min_width=200):
+                    number_note = gr.Markdown("", elem_id="exact-number-note", elem_classes=["answer"])
+        with gr.Column(visible=False, elem_id="exact-view-export") as view_export:
+            back_export = way_back("export")
+            export_saved, export_view = _export_part(gr, app, language, settings_tab, read, write, state, state_text)
+        with gr.Column(visible=False, elem_id="exact-view-articles") as view_articles:
+            back_articles = way_back("articles")
+            articles_saved, articles_view = _articles_part(gr, app, language, settings_tab, read, write)    # part 3, the export of articles
+        with gr.Column(visible=False, elem_id="exact-view-tryout") as view_tryout:
+            back_tryout = way_back("tryout")
+            toggled, tryout_note = _tryout_section(gr, app, language, settings_tab, refresh, read, write, clock, reader,
+                                                   switch_place)                     # "Proefdraaien"
+        place_parent = switch_place.parent           # under the switch, its answer (exact_switch_answered); the place keeps its parent
+        with switch_place:
+            switch_note = gr.Markdown("", elem_id="exact-switch-note", elem_classes=["answer"])
+        switch_place.parent = place_parent
+        saves = [export_saved, articles_saved, toggled]
 
     numbers = [po_words, po_least, po_most, number_filled]
     gr.on(triggers=[app.load, settings_tab.select], fn=exact_numbers_opened, inputs=language, outputs=numbers)
-    number_save.click(exact_numbers_saved, inputs=[*numbers, language], outputs=[number_note, *numbers])
+    saves.append(number_save.click(exact_numbers_saved, inputs=[*numbers, language], outputs=[number_note, *numbers]))
     language.change(exact_numbers_relabel, inputs=[language, number_filled],
                     outputs=[numbers_title, po_words, po_least, po_most, number_save, number_note], queue=False)
     form = [fields[field] for field in EXACT_FORM]
@@ -4577,18 +5578,140 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
     sample.change(exact_sample_shown, inputs=[sample, language], outputs=[page_shown, sample_note, *read_out, note])
     find.click(exact_title_found, inputs=[sample, title_word, title_row, *slots, language], outputs=[title_row, *slots, title_note])
     tried_with = [sample, *form, title_row, *slots, senders, filled, language]
-    test_button.click(exact_tested, inputs=tried_with, outputs=[*read_out, note])
-    save_button.click(exact_saved, inputs=tried_with, outputs=[note, state, filled, *read_out])
+    tested = test_button.click(exact_tested, inputs=tried_with, outputs=[*read_out, note])
+    saves.append(save_button.click(exact_saved, inputs=tried_with, outputs=[note, state, filled, *read_out]))
     refresh.click(exact_state_shown, inputs=language, outputs=state)
     language.change(exact_relabel, inputs=[language, sample, fields["numbers"], title_row, *slots],
                     outputs=[block, intro, state_title, state, refresh, part, sample, page_shown, sample_note,
                              *[fields[field] for field in _EXACT_FIELDS], title_word, find, title_note, *slots, fields["table_end"],
                              fields["numbers"], fields["per_piece"], senders, test_button, save_button, note, reading_title, *read_out],
                     queue=False)
+    _exact_views_wired(gr, app, language, settings_tab, read, clock, {
+        "overview": overview, "view": exact_view, "steps": exact_steps, "state": overview_state, "parts": overview_parts, "refresh": refresh, "saves": saves,
+        "toggled": toggled, "tryout_note": tryout_note, "switch_note": switch_note,
+        "views": [view_po, view_numbers, view_export, view_articles, view_tryout],
+        "backs": [back_po, back_numbers, back_export, back_articles, back_tryout],
+        "stepped": {"po": {"steps": [po_step_1, po_step_2, po_step_3], "sample": po_sample, "stepper": stepper_po, "nav": nav_po,
+                           "tested": tested, "readings": [summary, problems]},
+                    "export": export_view, "articles": articles_view}})
+    return saves
+
+
+def _exact_views_wired(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
+                       clock: Callable[[], datetime], parts: dict) -> None:
+    """The new handlers of the section "Koppeling met Exact" (plan of 3 December 2026, Task 6), bound beside those of _exact_section
+    and its parts, which stay as they are. parts names the section's blocks: the overview with its rows of the state and of the
+    parts, "Stand vernieuwen", the events after which the rows are read again, the five views and their ways back in the order of
+    EXACT_PARTS, and for each part guided in steps its three steps, the column of its sample, its stepper, the buttons under its
+    steps, the event of its "Testen" and what shows its reading; the switch of the test mode's event, the try-out's answer line and
+    the answer line under the switch. The rows are drawn at the page's load, at each select of the settings tab, by "Stand
+    vernieuwen" and after each save of a part and the switch of the test mode (exact_overview_shown). A row's button opens its part
+    (exact_view_opened) and the way back shows the overview again (exact_view_back); which view is open is kept in a state of the
+    page. A step of the stepper, or a button under the steps, shows that step alone (exact_step_shown), and a "Testen" that gave a
+    reading shows the step of the reading (exact_reading_shown); a refused one leaves the step where it was, with the field the
+    refusal names; the step of each part is kept in a state of the page. After each toggle of the switch of the test mode, its answer
+    stands under it (exact_switch_answered: the answer of the part Proefdraaien, whose view is hidden while the overview shows). One
+    listener relabels the new words on the language switch (exact_overview_relabelled), each stepper on the step of its part, and
+    empties the switch's answer; no listener of the switch and none of the page's timer shows or hides a view or a step, so that what
+    is open stays open. Scripts in the browser move the focus after a view or a step is shown. Nothing here writes into the settings
+    file."""
+    overview, views, backs, stepped = parts["overview"], parts["views"], parts["backs"], parts["stepped"]
+    view, steps = parts["view"], parts["steps"]
+    shown_steps = [block for part in EXACT_STEPPED for block in (*stepped[part]["steps"], stepped[part]["sample"], stepped[part]["stepper"],
+                                                                 stepped[part]["nav"])]
+    nothing = gr.update()
+
+    def exact_overview_shown(language_now: str) -> tuple:
+        """The rows of the overview as the settings file and the folders hold them now: the state lines and the parts."""
+        strings = STRINGS[language_now]
+        settings = read(strings)[0]
+        lines = state_lines(settings, PoStore(settings.po_store_root), clock(), language_now)
+        return exact_state_html(settings, lines, strings), exact_parts_html(settings, strings)
+
+    def views_for(open_part: str) -> list:
+        return [gr.update(visible=open_part == "overview"), *[gr.update(visible=part == open_part) for part in EXACT_PARTS]]
+
+    def exact_view_opened(event: gr.EventData) -> tuple:
+        """A row's button pressed: (the overview hidden, the view of its part shown and the others hidden, the state of the view on
+        the part). A part the page does not know changes nothing."""
+        data = getattr(event, "_data", None)
+        part = data.get("part") if isinstance(data, dict) else None
+        if part not in EXACT_PARTS:
+            return tuple([nothing] * (len(EXACT_PARTS) + 2))
+        return (*views_for(part), part)
+
+    def exact_view_back() -> tuple:
+        """The way back of a view pressed: (the overview shown, every view hidden, the state of the view on the overview)."""
+        return (*views_for("overview"), "overview")
+
+    def step_of(part: str, kept) -> int:
+        step = kept.get(part, 1) if isinstance(kept, dict) else 1
+        return step if step in _EXACT_STEPS else 1
+
+    def moved(part: str, step: int, kept, language_now: str) -> tuple:
+        """For each part guided in steps (its three steps, the column of its sample, its stepper, the buttons under its steps), that
+        part on that step and the others as they are; and the steps kept, with this one."""
+        strings, shown = STRINGS[language_now], []
+        for name in EXACT_STEPPED:
+            if name != part:
+                shown += [nothing] * 6
+                continue
+            shown += [*[gr.update(visible=n == step) for n in _EXACT_STEPS], gr.update(visible=step < len(_EXACT_STEPS)),
+                      exact_stepper_html(part, step, strings), exact_step_nav_html(part, step, strings)]
+        return (*shown, {**(kept if isinstance(kept, dict) else {}), part: step})
+
+    def exact_step_shown(event: gr.EventData, kept, language_now: str) -> tuple:
+        """A step pressed, in the stepper or under the steps: that step of its part shown alone, the sample beside or below the
+        fields in the first two steps only, the stepper and the buttons under the steps on it. A part or a step the page does not
+        know changes nothing."""
+        data = getattr(event, "_data", None)
+        part, step = (data.get("part"), data.get("step")) if isinstance(data, dict) else (None, None)
+        if part not in EXACT_STEPPED or isinstance(step, bool) or step not in _EXACT_STEPS:
+            return tuple([nothing] * (len(shown_steps) + 1))
+        return moved(part, step, kept, language_now)
+
+    def exact_reading_shown(open_part: str, kept, language_now: str, *readings) -> tuple:
+        """After "Testen": the open part on its third step, where the reading stands, when the press gave a reading (readings: what
+        the part shows of a reading, which "Testen" filled: part 1's summary and the problems of its reading, the text of a trial
+        read of part 2 or 3). A refused press empties the reading and gives its answer in the save bar: the part stays on its step."""
+        if open_part not in EXACT_STEPPED or not any(isinstance(text, str) and text.strip() for text in readings):
+            return tuple([nothing] * (len(shown_steps) + 1))
+        return moved(open_part, len(_EXACT_STEPS), kept, language_now)
+
+    def exact_switch_answered(answer: str | None) -> str:
+        """After a toggle of the switch of the test mode: its answer, as the part Proefdraaien gives it, under the switch."""
+        return answer if isinstance(answer, str) else ""
+
+    def exact_overview_relabelled(language_now: str, kept) -> tuple:
+        """The page's language switched: the overview's rows, the ways back, and each stepper with the buttons under its steps on the
+        step of its part, in that language; and the answer under the switch emptied, as the part's own answer line is."""
+        strings = STRINGS[language_now]
+        return (*exact_overview_shown(language_now), *[gr.update(value=strings["exact_title"]) for _ in EXACT_PARTS],
+                *[exact_stepper_html(part, step_of(part, kept), strings) for part in EXACT_STEPPED],
+                *[exact_step_nav_html(part, step_of(part, kept), strings) for part in EXACT_STEPPED], "")
+
+    quiet = {"show_progress": "hidden", "queue": False}
+    rows = [parts["state"], parts["parts"]]
+    gr.on(triggers=[app.load, settings_tab.select, parts["refresh"].click], fn=exact_overview_shown, inputs=language, outputs=rows,
+          show_progress="hidden")
+    for saved in parts["saves"]:
+        saved.then(exact_overview_shown, inputs=language, outputs=rows, show_progress="hidden")
+    parts["parts"].click(exact_view_opened, inputs=None, outputs=[overview, *views, view], **quiet).then(None, js=_EXACT_VIEW_FOCUS_JS, **quiet)
+    gr.on(triggers=[back.click for back in backs], fn=exact_view_back, inputs=None, outputs=[overview, *views, view], **quiet).then(
+        None, js=_EXACT_BACK_FOCUS_JS, **quiet)
+    gr.on(triggers=[stepped[part][kind].click for part in EXACT_STEPPED for kind in ("stepper", "nav")], fn=exact_step_shown,
+          inputs=[steps, language], outputs=[*shown_steps, steps], **quiet).then(None, js=_EXACT_STEP_FOCUS_JS, **quiet)
+    for part in EXACT_STEPPED:
+        stepped[part]["tested"].then(exact_reading_shown, inputs=[view, steps, language, *stepped[part]["readings"]],
+                                     outputs=[*shown_steps, steps], **quiet)
+    parts["toggled"].then(exact_switch_answered, inputs=parts["tryout_note"], outputs=parts["switch_note"], **quiet)
+    language.change(exact_overview_relabelled, inputs=[language, steps],
+                    outputs=[*rows, *backs, *[stepped[part]["stepper"] for part in EXACT_STEPPED],
+                             *[stepped[part]["nav"] for part in EXACT_STEPPED], parts["switch_note"]], **quiet)
 
 
 def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable, state,
-                 state_text: Callable[[Settings, str], str]) -> None:
+                 state_text: Callable[[Settings, str], str]):
     """Part 2 of the block "Koppeling met Exact", inside the block below part 1, and its events (see the module docstring;
     aid/review/exact_settings.py has what it shows and writes): the columns of an export of order lines, the number convention and the
     tick that the PO number stands on the first line of each PO only, set from one sample with a trial read. read and write are those
@@ -4596,7 +5719,9 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
     twelve dropdowns among them, so that every handler is one of the page's functions. Two states of the page keep the titles the
     dropdowns offer and what the part was filled with (saved_export: the three settings as the file held them at the load, at the select
     of the settings tab or after a save), by which a save from a form that another browser tab, or a change of the file, overtook is
-    refused."""
+    refused. Returns the event of its save, after which the rail of the settings tab is read again, and the parts of its view that
+    _exact_views_wired shows step by step: its three steps, the column of its sample, its stepper, the buttons under its steps, the
+    event of its "Testen" and what shows its reading (readings), by which a refused "Testen" leaves the step as it is."""
     first = STRINGS["nl"]
     seen: dict[tuple, tuple[list[list[str]], int, list[str]]] = {}      # the samples read: (file, row) -> (first rows, row, titles)
 
@@ -4784,27 +5909,38 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
                 gr.update(label=strings["exact_export_field:fill_down"]), gr.update(value=strings["exact_test"]),
                 gr.update(value=strings["exact_export_save"]), "", "", lines_table([], None, language_now))
 
+    # The settings redesign (Task 6): the part is a view of its own, guided in three steps shown one at a time (_exact_views_wired);
+    # the first rows of the sample, a wide table, stand below the fields in the first two steps.
     with gr.Column(elem_id="export-part"):
-        part = gr.Markdown(f"### {first['exact_part_export']}")
+        part = gr.Markdown(f"### {first['exact_part_export']}", elem_classes=["ia-exact-title"])
         intro = gr.Markdown(first["exact_export_intro"])
-        sample = gr.File(label=first["exact_export_sample"], type="filepath", elem_id="export-sample")      # any file, as part 1's
-        head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="export-head")
-        sample_note = gr.Markdown("", elem_id="export-sample-note", elem_classes=["answer"])
-        row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="export-row")   # empty or below 1: found
-        fields = {}
-        for start in range(0, len(EXPORT_FORM), 4):
-            with gr.Row():
-                for field in EXPORT_FORM[start:start + 4]:
-                    fields[field] = gr.Dropdown(choices=choices([], first), value=NO_COLUMN, label=field_label(field, "nl"),
-                                                info=help_of(field, first), elem_id=f"export-field-{field}")
-        numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="export-numbers")
-        fill_down = gr.Checkbox(value=False, label=first["exact_export_field:fill_down"], elem_id="export-fill-down")
-        with gr.Row():
-            test_button = gr.Button(first["exact_test"], elem_id="export-test")
-            save_button = gr.Button(first["exact_export_save"], variant="primary", elem_id="export-save")
-        note = gr.Markdown("", elem_id="export-note", elem_classes=["answer"])
-        read_text = gr.Markdown("", elem_id="export-read")
-        lines = gr.Dataframe(value={"headers": export_headers(None, "nl"), "data": []}, interactive=False, wrap=True, elem_id="export-lines")
+        stepper = gr.HTML(exact_stepper_html("export", 1, first), elem_id="exact-stepper-export", apply_default_css=False, container=False,
+                          padding=False, js_on_load=EXACT_STEPS_JS)
+        with gr.Column(elem_id="exact-export-step-1") as step_1:
+            sample = gr.File(label=first["exact_export_sample"], type="filepath", elem_id="export-sample")      # any file, as part 1's
+            sample_note = gr.Markdown("", elem_id="export-sample-note", elem_classes=["answer"])
+            row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="export-row")   # empty or below 1: found
+        with gr.Column(visible=False, elem_id="exact-export-step-2") as step_2:
+            fields = {}
+            for start in range(0, len(EXPORT_FORM), 3):          # three to a row, so that "(staat niet in het bestand)" stays whole
+                with gr.Row():
+                    for field in EXPORT_FORM[start:start + 3]:
+                        fields[field] = gr.Dropdown(choices=choices([], first), value=NO_COLUMN, label=field_label(field, "nl"),
+                                                    info=help_of(field, first), elem_id=f"export-field-{field}")
+            numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="export-numbers")
+            fill_down = gr.Checkbox(value=False, label=first["exact_export_field:fill_down"], elem_id="export-fill-down")
+        with gr.Column(elem_id="exact-export-sample") as sample_part:
+            head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="export-head")
+        with gr.Column(visible=False, elem_id="exact-export-step-3") as step_3:
+            read_text = gr.Markdown("", elem_id="export-read")
+            lines = gr.Dataframe(value={"headers": export_headers(None, "nl"), "data": []}, interactive=False, wrap=True, elem_id="export-lines")
+        nav = gr.HTML(exact_step_nav_html("export", 1, first), elem_id="exact-step-nav-export", apply_default_css=False, container=False,
+                      padding=False, js_on_load=EXACT_STEPS_JS)
+        with gr.Row(elem_id="export-savebar", elem_classes=["ia-savebar", "ia-exact-savebar"]):
+            test_button = gr.Button(first["exact_test"], elem_id="export-test", scale=0)
+            save_button = gr.Button(first["exact_export_save"], variant="primary", elem_id="export-save", scale=0)
+            with gr.Column(scale=1, min_width=200):
+                note = gr.Markdown("", elem_id="export-note", elem_classes=["answer"])
         offered = gr.State([])                       # the titles the twelve dropdowns offer
         filled = gr.State(None)                      # what the part was filled with: saved_export of the file at that moment
         gr.HTML("", head=f"<style>{_WHOLE_TITLES}</style>", container=False, padding=False, js_on_load=None)   # last: its space shows nowhere
@@ -4815,21 +5951,25 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
     sample.change(export_sample_shown, inputs=[sample, *chosen, language], outputs=[head, sample_note, row, *chosen, offered, read_text, lines, note])
     row.input(export_header_shown, inputs=[sample, row, *chosen, language], outputs=[*chosen, offered, sample_note])
     tried_with = [sample, *chosen, numbers, fill_down, filled, language]
-    test_button.click(export_tested, inputs=tried_with, outputs=[read_text, lines, note])
-    save_button.click(export_saved, inputs=tried_with, outputs=[note, state, filled, read_text, lines])
+    tested = test_button.click(export_tested, inputs=tried_with, outputs=[read_text, lines, note])
+    saved = save_button.click(export_saved, inputs=tried_with, outputs=[note, state, filled, read_text, lines])
     language.change(export_relabel, inputs=[language, sample, row, *chosen, offered, numbers],
                     outputs=[part, intro, sample, head, sample_note, row, *chosen, numbers, fill_down, test_button, save_button, note, read_text,
                              lines], queue=False)
+    return saved, {"steps": [step_1, step_2, step_3], "sample": sample_part, "stepper": stepper, "nav": nav, "tested": tested,
+                   "readings": [read_text]}
 
 
-def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable) -> None:
+def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable):
     """Part 3 of the block "Koppeling met Exact", inside the block below part 2, and its events (see the module docstring;
     aid/review/exact_settings.py has what it shows and writes): the columns of an export of articles with their purchase prices and the
     convention of its numbers, set from one sample with a trial read, as part 2 sets the export of order lines. It stores no price:
     the export itself is given on the tab "Prijslijst". read and write are those of _settings_tab. Every control is made once, so
     that every handler is one of the page's functions. Two states of the page keep the titles the dropdowns offer and what the part
     was filled with (saved_articles: the two settings as the file held them at the load, at the select of the settings tab or after a
-    save), by which a save from a form that another browser tab, or a change of the file, overtook is refused."""
+    save), by which a save from a form that another browser tab, or a change of the file, overtook is refused. Returns the event of
+    its save, after which the rail of the settings tab is read again, and the parts of its view that _exact_views_wired shows step
+    by step, as _export_part returns them."""
     first = STRINGS["nl"]
     seen: dict[tuple, tuple[list[list[str]], int, list[str]]] = {}      # the samples read: (file, row) -> (first rows, row, titles)
 
@@ -4999,23 +6139,33 @@ def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, st
                 gr.update(value=strings["exact_test"]), gr.update(value=strings["exact_articles_save"]), "", "",
                 rows_table([], None, language_now))
 
+    # The settings redesign (Task 6): the part is a view of its own, guided in three steps as part 2 is (_exact_views_wired).
     with gr.Column(elem_id="articles-part"):
-        part = gr.Markdown(f"### {first['exact_part_articles']}")
+        part = gr.Markdown(f"### {first['exact_part_articles']}", elem_classes=["ia-exact-title"])
         intro = gr.Markdown(first["exact_articles_intro"])
-        sample = gr.File(label=first["exact_articles_sample"], type="filepath", elem_id="articles-sample")      # any file, as part 2's
-        head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="articles-head")
-        sample_note = gr.Markdown("", elem_id="articles-sample-note", elem_classes=["answer"])
-        row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="articles-row")   # empty or below 1: found
-        with gr.Row():
-            fields = {field: gr.Dropdown(choices=choices([], first), value=NO_COLUMN, label=article_label(field, "nl"),
-                                         elem_id=f"articles-field-{field}") for field in ARTICLE_FORM}
-        numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="articles-numbers")
-        with gr.Row():
-            test_button = gr.Button(first["exact_test"], elem_id="articles-test")
-            save_button = gr.Button(first["exact_articles_save"], variant="primary", elem_id="articles-save")
-        note = gr.Markdown("", elem_id="articles-note", elem_classes=["answer"])
-        read_text = gr.Markdown("", elem_id="articles-read")
-        rows = gr.Dataframe(value={"headers": articles_headers(None, "nl"), "data": []}, interactive=False, wrap=True, elem_id="articles-rows")
+        stepper = gr.HTML(exact_stepper_html("articles", 1, first), elem_id="exact-stepper-articles", apply_default_css=False,
+                          container=False, padding=False, js_on_load=EXACT_STEPS_JS)
+        with gr.Column(elem_id="exact-articles-step-1") as step_1:
+            sample = gr.File(label=first["exact_articles_sample"], type="filepath", elem_id="articles-sample")      # any file, as part 2's
+            sample_note = gr.Markdown("", elem_id="articles-sample-note", elem_classes=["answer"])
+            row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="articles-row")   # empty or below 1: found
+        with gr.Column(visible=False, elem_id="exact-articles-step-2") as step_2:
+            with gr.Row():
+                fields = {field: gr.Dropdown(choices=choices([], first), value=NO_COLUMN, label=article_label(field, "nl"),
+                                             elem_id=f"articles-field-{field}") for field in ARTICLE_FORM}
+            numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="articles-numbers")
+        with gr.Column(elem_id="exact-articles-sample") as sample_part:
+            head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="articles-head")
+        with gr.Column(visible=False, elem_id="exact-articles-step-3") as step_3:
+            read_text = gr.Markdown("", elem_id="articles-read")
+            rows = gr.Dataframe(value={"headers": articles_headers(None, "nl"), "data": []}, interactive=False, wrap=True, elem_id="articles-rows")
+        nav = gr.HTML(exact_step_nav_html("articles", 1, first), elem_id="exact-step-nav-articles", apply_default_css=False, container=False,
+                      padding=False, js_on_load=EXACT_STEPS_JS)
+        with gr.Row(elem_id="articles-savebar", elem_classes=["ia-savebar", "ia-exact-savebar"]):
+            test_button = gr.Button(first["exact_test"], elem_id="articles-test", scale=0)
+            save_button = gr.Button(first["exact_articles_save"], variant="primary", elem_id="articles-save", scale=0)
+            with gr.Column(scale=1, min_width=200):
+                note = gr.Markdown("", elem_id="articles-note", elem_classes=["answer"])
         offered = gr.State([])                       # the titles the three dropdowns offer
         filled = gr.State(None)                      # what the part was filled with: saved_articles of the file at that moment
 
@@ -5024,15 +6174,17 @@ def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, st
     sample.change(articles_sample_shown, inputs=[sample, *chosen, language], outputs=[head, sample_note, row, *chosen, offered, read_text, rows, note])
     row.input(articles_header_shown, inputs=[sample, row, *chosen, language], outputs=[*chosen, offered, sample_note])
     tried_with = [sample, *chosen, numbers, filled, language]
-    test_button.click(articles_tested, inputs=tried_with, outputs=[read_text, rows, note])
-    save_button.click(articles_saved, inputs=tried_with, outputs=[note, filled, read_text, rows])
+    tested = test_button.click(articles_tested, inputs=tried_with, outputs=[read_text, rows, note])
+    saved = save_button.click(articles_saved, inputs=tried_with, outputs=[note, filled, read_text, rows])
     language.change(articles_relabel, inputs=[language, sample, row, *chosen, offered, numbers],
                     outputs=[part, intro, sample, head, sample_note, row, *chosen, numbers, test_button, save_button, note, read_text, rows],
                     queue=False)
+    return saved, {"steps": [step_1, step_2, step_3], "sample": sample_part, "stepper": stepper, "nav": nav, "tested": tested,
+                   "readings": [read_text]}
 
 
 def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable,
-                    clock: Callable[[], datetime], reader: "_Reader | None" = None) -> None:
+                    clock: Callable[[], datetime], reader: "_Reader | None" = None, switch_place=None):
     """The part "Proefdraaien met een inkooporder uit Exact" at the end of the block "Koppeling met Exact", with the switch of the test
     mode, and their events (see the module docstring; aid/tryout.py makes the try-out and reads it back, aid/sources/dropin.py puts
     it into the watched folder). refresh is the block's button "Stand vernieuwen", which fills the part again; read and write are
@@ -5040,7 +6192,10 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
     title and the time in its file's name. Every control is made once. A state of the page keeps what the switch was filled with,
     test_mode as the file held it, by which a toggle of a switch that another browser tab overtook is refused, as the block's form is
     (ruling L6). `reader` is the AI section's choice of the reader with its line, which follow a save of the switch that put the
-    parser in the place of Azure OpenAI or Foundry."""
+    parser in the place of Azure OpenAI or Foundry. switch_place, when given, is the container the switch stands in, apart from
+    the part (the settings redesign puts it in the last row of the overview of "Koppeling met Exact"). Returns the event of the
+    switch, after which the rail of the settings tab and the chip of the test mode are read again, and the part's answer line
+    (tryout-note), which the overview repeats under the switch."""
     first = STRINGS["nl"]
 
     def change_choices(strings: dict[str, str]) -> list[tuple[str, str]]:
@@ -5242,9 +6397,15 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
                 gr.update(label=strings["tryout_change"], choices=change_choices(strings), value=change_now),
                 gr.update(value=strings["tryout_make"]), gr.update(value=strings["tryout_give"]), strings["tryout_none_known"] if none_known else "")
 
-    title = gr.Markdown(f"### {first['tryout_title']}")
+    title = gr.Markdown(f"### {first['tryout_title']}", elem_classes=["ia-exact-title"])
     intro = gr.Markdown(first["tryout_intro"])
-    switch = gr.Checkbox(value=False, label=first["tryout_switch"], info=first["tryout_switch_help"])     # it says what switching off lifts
+    if switch_place is None:
+        switch = gr.Checkbox(value=False, label=first["tryout_switch"], info=first["tryout_switch_help"])     # it says what switching off lifts
+    else:                                        # made in its own place; the place keeps its parent, which entering it again sets
+        place_parent = switch_place.parent
+        with switch_place:
+            switch = gr.Checkbox(value=False, label=first["tryout_switch"], info=first["tryout_switch_help"])
+        switch_place.parent = place_parent
     why = gr.Markdown("", elem_id="tryout-why")
     with gr.Column(visible=False, elem_id="tryout-controls") as controls:
         po_choice = gr.Dropdown(choices=[], value=None, label=first["tryout_po"])
@@ -5274,6 +6435,7 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
                     queue=False)
     cart_make.click(tryout_cart_made, inputs=[po_choice, cart_change, language], outputs=[po_choice, note])
     language.change(tryout_cart_relabel, inputs=[language, cart_change], outputs=[cart_change, cart_make], queue=False)
+    return toggled, note
 
 
 def _open_from_tryouts(cases_root: Path) -> int:
@@ -5619,12 +6781,12 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     reader = gr.Radio(choices=_reader_choices(first), value=None, label=first["settings_ai_reader"])
     reader_note = gr.Markdown("", elem_id="settings-reader-note", elem_classes=["answer"])       # the answer of the choice
     known_first = gr.Checkbox(value=False, label=first["settings_template_first"], info=first["settings_template_first_help"],
-                              elem_id="settings-template-first")                                   # the setting template_first
+                              elem_id="settings-template-first", elem_classes=["ia-row", "ia-check-row"])     # template_first, a form row
     title = gr.Markdown(f"### {first['settings_ai']}")
     needs = gr.Markdown(first["settings_ai_needs"])
     with gr.Row():
         copilot_button = gr.Button(first["settings_ai_sign_in"])
-        copilot_test_button = gr.Button(first["settings_ai_test"])
+        copilot_test_button = gr.Button(first["settings_ai_test"], elem_classes=["ia-mail-press-copilot-test"])   # pressed by its row too
     note = gr.Markdown("", elem_classes=["answer"])                           # the answer of the two buttons above
     blocks = [_service_block(gr, value, first) for value in exploration.SERVICES]      # Azure OpenAI, then Foundry
 
@@ -5633,23 +6795,24 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     known_first.input(save_template_first, inputs=[known_first, language], outputs=[known_first, reader_note], show_progress="hidden",
                       api_visibility="private")
     app.load(services_opened, inputs=language, outputs=[*(box for block in blocks for box in block.fields), *(block.line for block in blocks)])
+    changes = []                                 # the events after which the redesign's rows and folds are read again
     for value, block in zip(exploration.SERVICES, blocks):
         # not in the page's API (the gate's K2): only the page's own buttons call them
-        block.save.click(service_save(value), inputs=[*block.fields, block.key, language], outputs=[block.key, block.line, block.answer],
-                         api_visibility="private")
-        block.remove.click(key_remove(value), inputs=language, outputs=[block.line, block.answer, reader, reader_state, reader_note],
-                           api_visibility="private")
-    copilot_button.click(sign_in_copilot, inputs=[tenant, client, mailbox, language], outputs=[account_shown, note])
+        changes.append(block.save.click(service_save(value), inputs=[*block.fields, block.key, language], outputs=[block.key, block.line, block.answer],
+                                        api_visibility="private"))
+        changes.append(block.remove.click(key_remove(value), inputs=language, outputs=[block.line, block.answer, reader, reader_state, reader_note],
+                                          api_visibility="private"))
+    changes.append(copilot_button.click(sign_in_copilot, inputs=[tenant, client, mailbox, language], outputs=[account_shown, note]))
     copilot_test_button.click(test_copilot, inputs=[tenant, client, language], outputs=note)
     gr.on(triggers=[app.load, opened, language.change], fn=reader_shown, inputs=language, outputs=reader_state, show_progress="hidden")
     # a choice of the user, not the value the tab loads; its test of Copilot takes a few seconds, the line follows the choice
-    reader.input(save_reader, inputs=[reader, language], outputs=[reader, reader_note], show_progress="minimal",
-                 api_visibility="private").then(
-        reader_shown, inputs=language, outputs=reader_state, show_progress="hidden")
+    changes.append(reader.input(save_reader, inputs=[reader, language], outputs=[reader, reader_note], show_progress="minimal",
+                                api_visibility="private").then(
+        reader_shown, inputs=language, outputs=reader_state, show_progress="hidden"))
     language.change(ai_relabel, inputs=[language, reader], outputs=[title, needs, copilot_button, copilot_test_button, reader, note, *(
         shown for block in blocks for shown in (block.heading, block.help, *block.fields, block.key, block.line, block.save, block.remove,
                                                  block.answer)), known_first])
-    return _Reader(reader_note, reader, reader_state, reader_refreshed)
+    return _Reader(reader_note, reader, reader_state, reader_refreshed, tuple(changes))
 
 
 class _Reader(NamedTuple):
@@ -5659,6 +6822,9 @@ class _Reader(NamedTuple):
     line: object                                 # the line of what reads now
     refreshed: Callable[[str], tuple]            # (the reader of the file, the line, the answer emptied) for the choice, the
                                                  # line and the note, after a save elsewhere (reader_refreshed)
+    changes: tuple = ()                          # the saves of the two services' blocks, the removals of their keys, the sign-in
+                                                 # for Copilot and the choice of the reader with its line: the events after which
+                                                 # the status rows and the steps' labels of the settings redesign are read again
 
 
 class _ServiceBlock(NamedTuple):
@@ -5698,13 +6864,14 @@ def _service_block(gr, value: str, strings: dict[str, str]) -> _ServiceBlock:
 
 
 def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
-                       clock: Callable[[], datetime]) -> tuple:
+                       clock: Callable[[], datetime], ticker=None) -> tuple:
     """The section "Stand van de assistent" of the settings tab and its events, its last (see the module docstring): the lines of the
     assistant's state (_assistant_lines), "Stand van de assistent vernieuwen", the last status.LOG_LINES lines of runner.log, the
     newest first, in a box that cannot be edited, and the line that says whom they are for. They are read from the files of this PC
     by aid/review/status.py when the section is selected, at a press of its button and after the strip's button of the tab
     "Beoordelen" (assistant_shown), never from Microsoft. tab is what the settings tab is built with (its settings file), read gives
-    the settings in the file (or those in use), and clock the time of the page's Deps in the local time of this PC. Returns (the
+    the settings in the file (or those in use), and clock the time of the page's Deps in the local time of this PC; ticker is the
+    page's gr.Timer, at whose tick the status rows of the redesign are read again (assistant_status_followed), as the rail is. Returns (the
     section, its four blocks, the function that gives its lines and its log in a language), for the language switch of
     _settings_tab, and the function that reads the section again once an event of another tab has run (read_after), for build_app."""
     first = STRINGS["nl"]
@@ -5733,24 +6900,122 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
         """The refresh button pressed: a visible answer naming the time of the refresh."""
         return STRINGS[language_now]["assistant_refreshed"].format(time=clock().strftime("%H:%M"))
 
+    def assistant_status_shown(language_now: str):
+        """The status rows of the section (assistant_status_html), in the language, read from the files of this PC as today's lines
+        are read: when the section is selected, at a press of its button, after the strip's button of "Beoordelen" and at the
+        language switch. A file that cannot be read leaves the rows as they are."""
+        strings = STRINGS[language_now]
+        try:
+            settings, now = read(strings)[0], clock()
+            state = aid_status.assistant(tab.file, settings.cases_root, settings, now)
+            lines_now = aid_status.case_lines(settings.cases_root, now)
+        except (OSError, ValueError):
+            return gr.update()
+        return assistant_status_html(settings, state, lines_now, now, strings)
+
+    def assistant_status_followed(language_now: str, rows_now: str | None):
+        """The page's timer: the status rows read again (assistant_status_shown), so that they never stay behind the rail's word
+        under the section, which follows the same timer. They are given only when they differ from what the page shows, else an
+        update that changes nothing; a file that cannot be read leaves them as they are."""
+        rows = assistant_status_shown(language_now)
+        return gr.update() if isinstance(rows, dict) or rows == rows_now else rows
+
     with gr.Tab(first["settings_section:assistant"], id="assistent") as section:
-        lines = gr.Markdown("", elem_id="assistant-lines")
-        refresh = gr.Button(first["assistant_refresh"], variant="primary", elem_id="assistant-refresh")
-        refresh_note = gr.Markdown("", elem_id="assistant-note", elem_classes=["answer"])
-        # a box, not a Markdown: the runner's lines are shown as they stand, an underscore of a case id included
-        log = gr.Textbox(label=first["assistant_log"], elem_id="assistant-log", interactive=False, lines=12, max_lines=20)
-        help_line = gr.Markdown(first["assistant_log_help"], elem_id="assistant-log-help")
+        # the settings redesign (Task 7): the state as status rows under a lead; today's lines stay, hidden, as what today's
+        # handlers write
+        status = gr.HTML(f'<p class="ia-state-lead">{escape(first["assistant_lead"])}</p>', elem_id="assistant-status",
+                         apply_default_css=False, container=False, padding=False)
+        lines = gr.Markdown("", elem_id="assistant-lines", elem_classes=["ia-hidden-carrier"])
+        with gr.Row(elem_id="assistant-refresh-row", elem_classes=["ia-state-refresh"]):
+            refresh = gr.Button(first["assistant_refresh"], variant="primary", elem_id="assistant-refresh")
+            # in the tone of information: the answer tells that the button was pressed and when, not that every file could be read
+            refresh_note = gr.Markdown("", elem_id="assistant-note", elem_classes=["answer", "ia-answer", "tone-info"])
+        with gr.Column(elem_id="assistant-log-box", elem_classes=["ia-state-log"]):
+            # a box, not a Markdown: the runner's lines are shown as they stand, an underscore of a case id included
+            log = gr.Textbox(label=first["assistant_log"], elem_id="assistant-log", interactive=False, lines=12, max_lines=20)
+            help_line = gr.Markdown(first["assistant_log_help"], elem_id="assistant-log-help")
     gr.on(triggers=[section.select, refresh.click], fn=assistant_shown, inputs=language, outputs=[lines, log, help_line],
           show_progress="hidden")
     refresh.click(assistant_refreshed, inputs=language, outputs=refresh_note, show_progress="hidden", queue=False)
     section.select(lambda: "", outputs=refresh_note, show_progress="hidden", queue=False)
+    gr.on(triggers=[section.select, refresh.click], fn=assistant_status_shown, inputs=language, outputs=status, show_progress="hidden")
+    language.change(assistant_status_shown, inputs=language, outputs=status, show_progress="hidden", queue=False)
+    if ticker is not None:
+        ticker.tick(assistant_status_followed, inputs=[language, status], outputs=status, show_progress="hidden", queue=False)
 
     def read_after(event) -> None:
         """assistant_shown chained after `event`, an event of another tab that opens the section (the strip's button), so that the
-        section shows the state at that moment, also when it was open already and its select does not fire again."""
-        event.then(assistant_shown, inputs=language, outputs=[lines, log, help_line], show_progress="hidden")
+        section shows the state at that moment, also when it was open already and its select does not fire again; and the status
+        rows after it (assistant_status_shown), so that the event keeps its one follower."""
+        event.then(assistant_shown, inputs=language, outputs=[lines, log, help_line], show_progress="hidden").then(
+            assistant_status_shown, inputs=language, outputs=status, show_progress="hidden")
 
     return section, [lines, refresh, refresh_note, log, help_line], texts, read_after
+
+
+def assistant_status_html(settings: Settings, state: aid_status.Assistant, lines: list[aid_status.CaseLine], now: datetime,
+                          strings: dict[str, str]) -> str:
+    """The section "Stand van de assistent" in the settings redesign (Task 7) as HTML: its lead, then the facts of today's lines
+    (_assistant_lines) as status rows (status_row of aid/review/rows.py), in the language of `strings`, every text escaped:
+    - "Laatste ronde": "Loopt" with the time of the runner's last pass; "Staat stil" or "Nog geen ronde" as a problem, with today's
+      sentence of what to do;
+    - "De starter": "Draait" with since when and how often it started the assistant; "Draait niet" as information (the assistant may
+      have been started by hand); "Gestopt na fouten" as a problem, with today's sentence, when it gave the runner up;
+    - "STOP-bestand", only while one stands next to the settings file: "Aanwezig", a problem, with today's sentence;
+    - "Postvak": the state of the work mailbox in the word and the tone of the rail (rail_facts, rail_marks of aid/review/rail.py) with
+      today's sentence of the mailbox (_trigger_text in DAY_FORM), after today's sentence of a lapse while the sign-in has lapsed;
+    - "Documenten lezen": what reads the documents, done; a problem with today's line (_reader_text) while status.problems holds a
+      problem of reading (copilot_down, copilot_refused, service_wait); information with that line while it tells something else,
+      such as cases that failed for Copilot in the last days while the runner counts no refusal now;
+    - "Wachten op Copilot" (or on the exploration service that reads), only while purchase orders wait for it: how many, and which,
+      oldest first, each once;
+    - "Beveiligde opslag", only while the PC refuses the store of the sign-in: "Geweigerd", a problem, with today's sentence.
+    So every problem that today's lines set in bold (status.problems) is a row in the tone of a problem, never told by colour alone."""
+    from aid.review.look import SERVICE_NAMES
+    from aid.review.rail import mark_word
+    from aid.review.rows import status_row
+    rows = []
+    if state.last_pass is None:
+        rows.append(status_row(strings["assistant_row:pass"], "problem", strings["assistant_word:no_pass"], strings["assistant_pass_none"]))
+    elif state.late:
+        rows.append(status_row(strings["assistant_row:pass"], "problem", strings["rail_state:stopped"],
+                               strings["assistant_pass_old"].format(time=_day_time(state.last_pass))))
+    else:
+        rows.append(status_row(strings["assistant_row:pass"], "done", strings["rail_state:running"], _day_time(state.last_pass)))
+    launcher = state.launcher
+    if launcher.running:
+        key = "assistant_detail:launcher_one" if launcher.starts == 1 else "assistant_detail:launcher_many"
+        detail = strings[key].format(since=_day_time(launcher.since) if launcher.since else "?", n=launcher.starts)
+        rows.append(status_row(strings["assistant_row:launcher"], "problem", strings["assistant_word:given_up"],
+                               f"{detail}. {strings['assistant_given_up']}") if launcher.given_up
+                    else status_row(strings["assistant_row:launcher"], "done", strings["assistant_word:launcher_on"], detail))
+    else:
+        rows.append(status_row(strings["assistant_row:launcher"], "info", strings["assistant_word:launcher_off"],
+                               strings["assistant_detail:launcher_off"]))
+    if state.stopped:
+        rows.append(status_row(strings["assistant_row:stop"], "problem", strings["assistant_word:stop"], strings["assistant_stop"]))
+    mark = rail_marks(mailbox=rail_facts(settings, state)["mailbox"], exact_set=0, exact_total=1, assistant="unknown")["koppelingen"]
+    trigger = _trigger_text(settings, strings, DAY_FORM)
+    lapse = (strings["assistant_lapsed"].format(since=_day_time(state.mailbox.lapsed)) if state.mailbox.lapsed is not None
+             and state.mailbox.state != "off" else "")
+    rows.append(status_row(strings["mailbox_row:mailbox"], mark.tone, mark_word(mark, strings), " ".join(filter(None, (lapse, trigger)))))
+    text = _reader_text(state, lines, now, strings)
+    plain = text == strings[f"reader_state:{state.reader}"]
+    reading = {"copilot_down", "copilot_refused", "service_wait"} & {problem.kind for problem in aid_status.problems(state, lines)}
+    tone = "problem" if reading else "done" if plain else "info"
+    rows.append(status_row(strings["mailbox_row:read"], tone, strings[f"mailbox_read:{state.reader}"],
+                           "" if plain and not reading else text))
+    waiting = sorted((line for line in lines if line.state == "copilot_wait"), key=lambda line: (line.opened_at, line.case_id))
+    if waiting:
+        orders = list(dict.fromkeys(line.po_number or strings["unknown_po"] for line in waiting))
+        service = aid_status.waits_for(state.reader, strings)
+        name = SERVICE_NAMES.get(state.reader, service) if service is not None else "Copilot"
+        word = (strings["assistant_word:orders_one"] if len(orders) == 1 else strings["assistant_word:orders_many"].format(n=len(orders)))
+        rows.append(status_row(strings["assistant_row:waiting"].format(service=name), "waiting", word,
+                               strings["assistant_detail:orders"].format(orders=", ".join(orders))))
+    if state.store_refused:
+        rows.append(status_row(strings["assistant_row:store"], "problem", strings["assistant_word:store"], strings["assistant_store"]))
+    return f'<p class="ia-state-lead">{escape(strings["assistant_lead"])}</p><div class="ia-status-rows">{"".join(rows)}</div>'
 
 
 def _account(tenant: str, client: str) -> MicrosoftAccount:

@@ -992,7 +992,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_suppliers": "Leveranciers",
         "settings_suppliers_help": ("Stel per leverancier (naam zoals op de inkooporder, bijvoorbeeld S01) het e-mailadres, de levertijd en "
                                     "de beoordelingskeuzes in."),
-        "settings_suppliers_empty": ("Nog geen leveranciers ingesteld. Kies \"Leverancier toevoegen\" hieronder en vul het e-mailadres of de "
+        "settings_suppliers_empty": ("Nog geen leveranciers ingesteld. Kies rechtsboven \"Leverancier toevoegen\" en vul het e-mailadres of de "
                                      "levertijd in."),
         "settings_supplier_column:name": "Leverancier",
         "settings_supplier_column:email": "E-mailadres",
@@ -1010,8 +1010,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_supplier_save": "Leverancier opslaan",
         "settings_supplier_remove": "Leverancier verwijderen",
         "settings_supplier_choose": "Kies eerst een leverancier.",
-        "settings_supplier_listed": ("Niet opgeslagen: er staat al een leverancier met deze naam in de lijst. Kies die leverancier bij "
-                                     "\"Leverancier\" om hem te wijzigen."),
+        "settings_supplier_listed": ("Niet opgeslagen: er staat al een leverancier met deze naam in de lijst. Kies die leverancier in de "
+                                     "tabel om hem te wijzigen."),
         "settings_supplier_empty": "Niet opgeslagen: een leverancier heeft een e-mailadres, een levertijd of een vinkje nodig.",
         "settings_problem:percent": "een getal van 0 tot 100",
         "settings_problem:amount": "een getal van 0 of meer",
@@ -1429,6 +1429,176 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:supplier answered: read the reply": "De leverancier heeft geantwoord: lees het antwoord",
         "reason:no question is open": "Er staat geen vraag meer open: besluit over deze zaak",
         "reason:other": "Andere reden",
+
+        # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
+        # settings redesign: looks
+        "look_choice": "Uiterlijk",
+        "look_choice_help": "Hoe deze pagina eruitziet. De keuze blijft in deze browser op deze pc en verandert geen instelling.",
+        "look:standaard": "Standaard",
+        "look:grootboek": "Grootboek",
+        "look:glas": "Liquid Glass licht",
+        "look:glas-donker": "Liquid Glass donker",
+
+
+
+
+
+        # settings redesign: rail
+        "rail_state:connected": "Verbonden",
+        "rail_state:not_connected": "Niet verbonden",
+        "rail_state:lapsed": "Aanmelding verlopen",
+        "rail_state:watched_folder": "Bewaakte map",
+        "rail_state:set": "Ingesteld",
+        "rail_state:partly": "{set} van {total} ingesteld",
+        "rail_state:not_set": "Nog niet ingesteld",
+        "rail_state:running": "Loopt",
+        "rail_state:stopped": "Staat stil",
+        "rail_state:unknown": "Onbekend",
+        "rail_group:daily": "Dagelijks",
+        "rail_group:setup": "Inrichting",
+        "rail_group:state": "Stand",
+        "test_mode_chip": "Proefstand aan",
+
+
+
+
+
+        # settings redesign: rules
+        "settings_short:price_pct": "De assistent wijzigt de prijs binnen dit percentage en het bedrag hieronder.",
+        "settings_short:price_abs": "Het verschil per stuk maal het aantal. Daarboven komt het naar u.",
+        "settings_short:lead_time_tolerance_days": "Een latere leverdatum binnen deze marge neemt de assistent over.",
+        "settings_short:first_cases_review": "Tot zoveel zaken zijn afgesloten, komt elke zaak naar u (0: uit).",
+        "settings_short:ask_wait_working_days": "Zonder antwoord binnen deze tijd komt de zaak naar u.",
+        "settings_short:buyer_name": "Staat onder \"Inkoop\" in vragen en fiatteringsverzoeken; leeg: alleen \"Inkoop\".",
+        "settings_short:digest": "Eén overzicht per dag, of een overzicht na elke zaak.",
+        "settings_short:digest_time": "Het dagoverzicht komt bij de eerste ronde vanaf deze tijd.",
+        "settings_short:buyer_email": "Voor het dagoverzicht en de kopie van vragen en fiatteringsverzoeken.",
+        "settings_short:own_addresses": "In de proefstand stuurt de assistent berichten alleen hierheen.",
+        "settings_short:language": "Taal van het dagoverzicht, de berichten en de balk in de webshop.",
+        "settings_short:approver_email": "Wie de inkooporder opnieuw fiatteert na een wijziging boven de fiatteringsgrens.",
+        "rules_more": "Meer uitleg",
+        "rules_undo": "Ongedaan maken",
+        "rules_changed": "Gewijzigd, nog niet opgeslagen",
+        "rules_refused": "Niet opgeslagen",
+        "rules_count:one": "1 wijziging in Uw regels",
+        "rules_count:many": "{count} wijzigingen in Uw regels",
+        "rules_one_change": "{field}: {old} \u2192 {new}",
+        "rules_empty": "leeg",
+        "rules_unit:percent": "%",
+        "rules_unit:euro": "euro",
+        "rules_unit:days": "dagen",
+        "rules_unit:cases": "zaken",
+        "rules_unit:working-days": "werkdagen",
+
+
+
+
+
+        # settings redesign: suppliers
+        "suppliers_search": "Zoek leverancier",
+        "suppliers_search_placeholder": "Naam of e-mailadres",
+        "suppliers_count": "{n} leveranciers",
+        "suppliers_count_one": "1 leverancier",
+        "suppliers_found": "{shown} van {total} leveranciers",
+        "suppliers_without_email": "{n} zonder e-mailadres",
+        "suppliers_none_found": "Geen leverancier gevonden voor \"{query}\".",
+        "suppliers_no_email": "geen e-mailadres",
+        "suppliers_no_lead_time": "geen levertijd",
+        "suppliers_day": "dag",
+        "suppliers_days": "dagen",
+        "suppliers_column:lead_time": "Levertijd",
+        "suppliers_new_title": "Nieuwe leverancier",
+        "suppliers_remove_question": "{name} verwijderen? Alles wat voor deze leverancier is ingesteld, vervalt. Dit kan niet ongedaan worden gemaakt.",
+        "suppliers_remove_yes": "Verwijderen",
+        "suppliers_keep": "Laten staan",
+
+
+
+
+
+        # settings redesign: mailbox
+        "mailbox_setup": "Inrichting",
+        "mailbox_row:mailbox": "Postvak",
+        "mailbox_row:send": "Verzenden",
+        "mailbox_row:read": "Documenten lezen",
+        "mailbox_send:auto": "Automatisch",
+        "mailbox_send:file": "Niets verzenden",
+        "mailbox_send:smtp": "Via de SMTP-server",
+        "mailbox_send:microsoft": "Via het postvak van de aanmelding",
+        "mailbox_read:parser": "Zonder AI",
+        "mailbox_read:llm": "Met Copilot",
+        "mailbox_read:azure_openai": "Met Azure OpenAI",
+        "mailbox_read:foundry": "Met Foundry",
+        "mailbox_go:change": "Wijzigen",
+        "mailbox_go:change_send": "Verzenden wijzigen",
+        "mailbox_go:change_read": "Documenten lezen wijzigen",
+        "mail_step_label": "{step}: {result}",
+        "mail_result:ids": "ingevuld",
+        "mail_result:ids_missing": "nog niet ingevuld",
+        "mail_result:ids_unsaved": "ingevuld, nog niet opgeslagen",
+        "mail_result:ids_optional": "niet ingevuld, niet nodig voor de bewaakte map",
+        "mail_result:sign_in_optional": "niet aangemeld, niet nodig voor de bewaakte map",
+        "mail_result:folder_optional": "geen map, de assistent werkt met de bewaakte map",
+        "mail_result:send_auto": "automatisch",
+        "mail_result:send_file": "niets verzenden",
+        "mail_result:send_smtp": "via de SMTP-server",
+        "mail_result:send_microsoft": "via het postvak van de aanmelding",
+        "mail_result:signed_in": "aangemeld als {account}",
+        "mail_result:not_signed_in": "niet aangemeld",
+        "mail_result:lapsed": "aanmelding van {account} verlopen",
+        "mail_result:no_folder": "nog geen map gekozen",
+        "mail_result:orders": "inkooporders uit {folder}",
+        "mail_result:no_key": "geen sleutel opgeslagen",
+
+
+
+
+
+        # settings redesign: exact
+        "exactview:setup": "Inrichting",
+        "exactview:row:po": "1. Inkooporders per e-mail (pdf)",
+        "exactview:row:numbers": "Nummerherkenning",
+        "exactview:row:export": "2. Export van orderregels",
+        "exactview:row:articles": "3. Export van artikelen",
+        "exactview:row:tryout": "Proefstand",
+        "exactview:open:set": "Instellen",
+        "exactview:open:change": "Wijzigen",
+        "exactview:open:tryout": "Proefdraaien",
+        "exactview:mode:on": "Aan",
+        "exactview:mode:off": "Uit",
+        "exactview:steps": "Stappen van dit deel",
+        "exactview:step:1": "Voorbeeld kiezen",
+        "exactview:step:2": "Kolommen aanwijzen",
+        "exactview:step:3": "Testen en opslaan",
+        "exactview:next": "Volgende stap",
+        "exactview:previous": "Vorige stap",
+        "exactview:short:label": "De tekst die op de pdf direct voor de waarde staat.",
+        "exactview:short:table_end": "De hele tekst van de regel direct onder de laatste orderregel.",
+        "exactview:short:senders": "Adressen of domeinen met een komma ertussen; andere afzenders gelden als orderbevestiging.",
+
+
+
+
+
+        # settings redesign: state
+        "assistant_lead": "Wat de assistent nu doet en of alles nog werkt. Hier stelt u niets in.",
+        "assistant_row:pass": "Laatste ronde",
+        "assistant_row:launcher": "De starter",
+        "assistant_row:stop": "STOP-bestand",
+        "assistant_row:waiting": "Wachten op {service}",
+        "assistant_row:store": "Beveiligde opslag",
+        "assistant_word:no_pass": "Nog geen ronde",
+        "assistant_word:launcher_on": "Draait",
+        "assistant_word:launcher_off": "Draait niet",
+        "assistant_word:given_up": "Gestopt na fouten",
+        "assistant_word:stop": "Aanwezig",
+        "assistant_word:orders_one": "1 inkooporder",
+        "assistant_word:orders_many": "{n} inkooporders",
+        "assistant_word:store": "Geweigerd",
+        "assistant_detail:launcher_one": "sinds {since} · de assistent is 1 keer gestart",
+        "assistant_detail:launcher_many": "sinds {since} · de assistent is {n} keer gestart",
+        "assistant_detail:launcher_off": "De assistent is met de hand gestart, of staat stil.",
+        "assistant_detail:orders": "inkooporder {orders}",
     },
     "en": {
         "title": "Inkoopassistent",
@@ -2209,7 +2379,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_suppliers": "Suppliers",
         "settings_suppliers_help": ("Set per supplier (name as on the purchase order, for example S01) the e-mail address, lead time and "
                                     "review choices."),
-        "settings_suppliers_empty": ("No suppliers set yet. Choose \"Add a supplier\" below and enter the e-mail address or lead time."),
+        "settings_suppliers_empty": ("No suppliers set yet. Choose \"Add a supplier\" at the top right and enter the e-mail address or lead time."),
         "settings_supplier_column:name": "Supplier",
         "settings_supplier_column:email": "E-mail address",
         "settings_supplier_column:lead_time": "Lead time (days)",
@@ -2226,7 +2396,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_supplier_save": "Save the supplier",
         "settings_supplier_remove": "Remove the supplier",
         "settings_supplier_choose": "Choose a supplier first.",
-        "settings_supplier_listed": ("Not saved: a supplier with this name is already listed. Choose that supplier under \"Supplier\" to "
+        "settings_supplier_listed": ("Not saved: a supplier with this name is already listed. Choose that supplier in the table to "
                                      "change it."),
         "settings_supplier_empty": "Not saved: a supplier needs an e-mail address, a lead time or a tick.",
         "settings_problem:percent": "a number from 0 to 100",
@@ -2634,6 +2804,176 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:supplier answered: read the reply": "The supplier answered: read the reply",
         "reason:no question is open": "No question is open any more: decide on this case",
         "reason:other": "Another reason",
+
+        # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
+        # settings redesign: looks
+        "look_choice": "Look",
+        "look_choice_help": "How this page looks. The choice stays in this browser on this PC and changes no setting.",
+        "look:standaard": "Standard",
+        "look:grootboek": "Ledger",
+        "look:glas": "Liquid Glass light",
+        "look:glas-donker": "Liquid Glass dark",
+
+
+
+
+
+        # settings redesign: rail
+        "rail_state:connected": "Connected",
+        "rail_state:not_connected": "Not connected",
+        "rail_state:lapsed": "Sign-in lapsed",
+        "rail_state:watched_folder": "Watched folder",
+        "rail_state:set": "Set",
+        "rail_state:partly": "{set} of {total} set",
+        "rail_state:not_set": "Not set yet",
+        "rail_state:running": "Running",
+        "rail_state:stopped": "Stopped",
+        "rail_state:unknown": "Unknown",
+        "rail_group:daily": "Daily",
+        "rail_group:setup": "Set-up",
+        "rail_group:state": "State",
+        "test_mode_chip": "Test mode on",
+
+
+
+
+
+        # settings redesign: rules
+        "settings_short:price_pct": "The assistant changes the price within this percentage and the amount below.",
+        "settings_short:price_abs": "Difference per piece times quantity; above this amount it comes to you.",
+        "settings_short:lead_time_tolerance_days": "The assistant takes over a later delivery date within this margin.",
+        "settings_short:first_cases_review": "Until this many are closed, each case comes to you (0: off).",
+        "settings_short:ask_wait_working_days": "Without an answer within this time, the case comes to you.",
+        "settings_short:buyer_name": "Stands under \"Purchasing\" in questions and approval requests; empty: \"Purchasing\" alone.",
+        "settings_short:digest": "One digest a day, or a digest after every case.",
+        "settings_short:digest_time": "The digest comes at the first pass from this time.",
+        "settings_short:buyer_email": "For the digest and the copy of questions and approval requests.",
+        "settings_short:own_addresses": "In the test mode the assistant sends messages here only.",
+        "settings_short:language": "Language of the digest, the messages and the banner in the webshop.",
+        "settings_short:approver_email": "Who approves the order again after a change above the authorization limit.",
+        "rules_more": "More explanation",
+        "rules_undo": "Undo",
+        "rules_changed": "Changed, not saved yet",
+        "rules_refused": "Not saved",
+        "rules_count:one": "1 change in Your rules",
+        "rules_count:many": "{count} changes in Your rules",
+        "rules_one_change": "{field}: {old} \u2192 {new}",
+        "rules_empty": "empty",
+        "rules_unit:percent": "%",
+        "rules_unit:euro": "euro",
+        "rules_unit:days": "days",
+        "rules_unit:cases": "cases",
+        "rules_unit:working-days": "working days",
+
+
+
+
+
+        # settings redesign: suppliers
+        "suppliers_search": "Search suppliers",
+        "suppliers_search_placeholder": "Name or e-mail address",
+        "suppliers_count": "{n} suppliers",
+        "suppliers_count_one": "1 supplier",
+        "suppliers_found": "{shown} of {total} suppliers",
+        "suppliers_without_email": "{n} without an e-mail address",
+        "suppliers_none_found": "No supplier found for \"{query}\".",
+        "suppliers_no_email": "no e-mail address",
+        "suppliers_no_lead_time": "no lead time",
+        "suppliers_day": "day",
+        "suppliers_days": "days",
+        "suppliers_column:lead_time": "Lead time",
+        "suppliers_new_title": "New supplier",
+        "suppliers_remove_question": "Remove {name}? Everything set for this supplier is removed. This cannot be undone.",
+        "suppliers_remove_yes": "Remove",
+        "suppliers_keep": "Keep it",
+
+
+
+
+
+        # settings redesign: mailbox
+        "mailbox_setup": "Set-up",
+        "mailbox_row:mailbox": "Mailbox",
+        "mailbox_row:send": "Sending",
+        "mailbox_row:read": "Reading documents",
+        "mailbox_send:auto": "Automatic",
+        "mailbox_send:file": "Send nothing",
+        "mailbox_send:smtp": "Through the SMTP server",
+        "mailbox_send:microsoft": "Through the mailbox of the sign-in",
+        "mailbox_read:parser": "Without AI",
+        "mailbox_read:llm": "With Copilot",
+        "mailbox_read:azure_openai": "With Azure OpenAI",
+        "mailbox_read:foundry": "With Foundry",
+        "mailbox_go:change": "Change",
+        "mailbox_go:change_send": "Change sending",
+        "mailbox_go:change_read": "Change reading documents",
+        "mail_step_label": "{step}: {result}",
+        "mail_result:ids": "filled in",
+        "mail_result:ids_missing": "not filled in yet",
+        "mail_result:ids_unsaved": "filled in, not saved yet",
+        "mail_result:ids_optional": "not filled in, not needed for the watched folder",
+        "mail_result:sign_in_optional": "not signed in, not needed for the watched folder",
+        "mail_result:folder_optional": "no folder, the assistant works from the watched folder",
+        "mail_result:send_auto": "automatic",
+        "mail_result:send_file": "send nothing",
+        "mail_result:send_smtp": "through the SMTP server",
+        "mail_result:send_microsoft": "through the mailbox of the sign-in",
+        "mail_result:signed_in": "signed in as {account}",
+        "mail_result:not_signed_in": "not signed in",
+        "mail_result:lapsed": "sign-in of {account} lapsed",
+        "mail_result:no_folder": "no folder chosen yet",
+        "mail_result:orders": "purchase orders from {folder}",
+        "mail_result:no_key": "no key stored",
+
+
+
+
+
+        # settings redesign: exact
+        "exactview:setup": "Set-up",
+        "exactview:row:po": "1. Purchase orders by e-mail (PDF)",
+        "exactview:row:numbers": "Number recognition",
+        "exactview:row:export": "2. Export of order lines",
+        "exactview:row:articles": "3. Export of articles",
+        "exactview:row:tryout": "Test mode",
+        "exactview:open:set": "Set up",
+        "exactview:open:change": "Change",
+        "exactview:open:tryout": "Try out",
+        "exactview:mode:on": "On",
+        "exactview:mode:off": "Off",
+        "exactview:steps": "Steps of this part",
+        "exactview:step:1": "Choose a sample",
+        "exactview:step:2": "Point out the columns",
+        "exactview:step:3": "Test and save",
+        "exactview:next": "Next step",
+        "exactview:previous": "Previous step",
+        "exactview:short:label": "The text that stands right before the value on the PDF.",
+        "exactview:short:table_end": "The whole text of the row right under the last order line.",
+        "exactview:short:senders": "Addresses or domains separated by commas; other senders count as order confirmations.",
+
+
+
+
+
+        # settings redesign: state
+        "assistant_lead": "What the assistant is doing now and whether everything still works. Nothing is set here.",
+        "assistant_row:pass": "Last pass",
+        "assistant_row:launcher": "The launcher",
+        "assistant_row:stop": "STOP file",
+        "assistant_row:waiting": "Waiting for {service}",
+        "assistant_row:store": "Protected store",
+        "assistant_word:no_pass": "No pass yet",
+        "assistant_word:launcher_on": "Running",
+        "assistant_word:launcher_off": "Not running",
+        "assistant_word:given_up": "Stopped after errors",
+        "assistant_word:stop": "Present",
+        "assistant_word:orders_one": "1 purchase order",
+        "assistant_word:orders_many": "{n} purchase orders",
+        "assistant_word:store": "Refused",
+        "assistant_detail:launcher_one": "since {since} · the assistant was started once",
+        "assistant_detail:launcher_many": "since {since} · the assistant was started {n} times",
+        "assistant_detail:launcher_off": "The assistant was started by hand, or is stopped.",
+        "assistant_detail:orders": "purchase order {orders}",
     },
 }
 
