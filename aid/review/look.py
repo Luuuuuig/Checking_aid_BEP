@@ -514,7 +514,9 @@ RAIL_CSS = """
 # prefix before the rules inside one. The words of the marks, the problems and the units are strings of the root in the page's
 # language, which the load script names on <html>: Dutch unless English is chosen.
 # The page library draws a text field as a label holding its name, its help and its box (in an input-container), and a choice as a
-# fieldset holding the same; both are laid out as a grid, which names class names of gradio 6.31.0.
+# fieldset holding the same; both are laid out as a grid, which names class names of gradio 6.31.0. A tick (the two switches of P26)
+# is a checkbox-container with its name in a label-text, and its help under it: its name is set in the weight of the other rules'
+# names, and a changed tick carries the mark "Gewijzigd, nog niet opgeslagen" after its name.
 _RULE_UNIT_NAMES = ("percent", "euro", "days", "cases", "working-days")
 _RULE_PROBLEMS = ("percent", "amount", "decimals", "days", "cases", "wait", "digest", "time", "address", "addresses", "name", "language")
 
@@ -560,6 +562,9 @@ fieldset.block.ia-row > .wrap {{ grid-column: 2; grid-row: 1 / span 2; }}
 .block.ia-row.ia-refused > label.container > .input-container::before {{ content: var(--ia-rules-refused); {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-problem) 0 4px, transparent 4.5px), var(--ia-problem-tint); }}
 .block.ia-row.ia-refused > label.container > .input-container::after {{ content: var(--ia-problem-words, none); order: 3; flex: 0 0 var(--ia-under); width: var(--ia-under); margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ia-problem); }}
 fieldset.block.ia-row.ia-changed::before {{ content: var(--ia-rules-changed); grid-column: 2; grid-row: 3; justify-self: start; {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-attention) 0 4px, transparent 4.5px), var(--ia-attention-tint); }}
+.block.ia-row > label.checkbox-container {{ align-items: flex-start; }}
+.block.ia-row > label.checkbox-container > .label-text {{ font-weight: 600; color: var(--ia-ink); }}
+.block.ia-row.ia-changed > label.checkbox-container::after {{ content: var(--ia-rules-changed); display: inline-block; margin-left: 12px; {_RULES_MARK} margin-top: 0; background: radial-gradient(circle at 11px 50%, var(--ia-attention) 0 4px, transparent 4.5px), var(--ia-attention-tint); }}
 fieldset.block.ia-row.ia-refused::before {{ content: var(--ia-rules-refused); grid-column: 2; grid-row: 3; justify-self: start; {_RULES_MARK} background: radial-gradient(circle at 11px 50%, var(--ia-problem) 0 4px, transparent 4.5px), var(--ia-problem-tint); }}
 .block.ia-more-block {{ max-width: 760px; margin-top: calc(-1 * var(--layout-gap)); padding: 2px 0 12px; border: 0; border-bottom: 1px solid var(--ia-line); border-radius: 0; }}
 .block.ia-more-block .html-container, #rules-savebar .html-container {{ padding: 0; }}
@@ -631,6 +636,8 @@ SUPPLIERS_CSS = """
 .ia-suppliers th.ia-col-lead { width: 88px; }
 .ia-suppliers th.ia-col-review { width: 64px; }
 .ia-suppliers th.ia-col-off { width: 108px; }
+.ia-suppliers-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+.ia-suppliers-rules .ia-suppliers-yes { color: var(--ia-muted); }
 .ia-suppliers .ia-num { text-align: right; }
 .ia-suppliers tbody tr { cursor: pointer; }
 .ia-suppliers tbody tr:hover { background: color-mix(in srgb, var(--ia-ink) 5%, transparent); }

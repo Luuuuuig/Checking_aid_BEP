@@ -383,8 +383,9 @@ arrow keys. Each save of the tab names what it saves: "Regels opslaan", "Leveran
 opslaan", "Opmaak opslaan", "Nummerherkenning opslaan", "Exportkolommen opslaan" and "Artikelkolommen opslaan". "Uw regels" shows the
 buyer's settings as a form (aid/review/buyer_settings.py has what it shows and writes): in four groups, each field with its label and
 a help text that says what the rule does, without a rule code or a setting's name: "Wat de assistent zelf mag afhandelen" (the two
-price thresholds, the days a delivery date may pass the supplier's lead time, the first cases of a supplier that always come to the
-buyer), "Vragen aan leveranciers" (the wait for an answer, the name under the messages), "Dagoverzicht en taal" (daily at a time or
+price thresholds, the days a delivery date may pass the supplier's lead time, the tick that always takes the delivery date over (P26),
+the first cases of a supplier that always come to the buyer), "Vragen aan leveranciers" (the wait for an answer, the tick that sends a
+question without an address to the sender of the e-mail (P26), the name under the messages), "Dagoverzicht en taal" (daily at a time or
 after every case, the time, the buyer's address, in the test mode the owner's own addresses, the language) and "Fiattering" (the
 approver's address, and a line that the limit itself is set at the installation), under "Regels opslaan". The field of the own
 addresses stands in a part of its own (settings-own-addresses) that shows only while the file's test mode is on: the fill gives its
@@ -392,7 +393,7 @@ visibility (buyer_opened), and so does choosing the section "Uw regels" (own_par
 in the section "Koppeling met Exact"; a hidden field keeps what was typed into it, and a save while the file's test mode is off
 neither reads nor writes it (save_buyer). Above the four groups stands the control "Uiterlijk", which chooses the look of the page in
 this browser (aid/review/looks.py) and writes nothing into the settings file.
-"Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the four supplier
+"Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the six supplier
 settings name, and a form for one supplier, chosen from a dropdown, which fills the form, or added with its choice "Leverancier
 toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen". Since the settings redesign of 3 December 2026 (Task 4) the
 buyer sees the table as a small piece of HTML (suppliers-table, suppliers_table_html), with a search on name and address above it
@@ -402,15 +403,15 @@ by a class, as the carriers of what the handlers of today show (_suppliers_wired
 and empties the form. "Leverancier verwijderen", shown while a supplier is chosen, asks first, in place ("S02 verwijderen? ..."):
 only the button of the question, "Verwijderen", removes, and "Laten staan" closes the question.
 
-The form shows the file, and a save writes only what the buyer changed. The twelve fields, the table and the dropdown are filled
+The form shows the file, and a save writes only what the buyer changed. The fourteen fields, the table and the dropdown are filled
 from the settings file when the page loads and each time the settings tab is selected (buyer_opened), so that a change made in the
-file by hand or from another browser tab shows. Two states of the page keep what the forms were filled with: the twelve texts,
+file by hand or from another browser tab shows. Two states of the page keep what the forms were filled with: the fourteen texts,
 and the supplier form with the supplier it was filled for. "Regels opslaan" writes the fields whose text differs from the text the form
 was filled with, and no other: a field the buyer changed wins over a change made in the file meanwhile, a field he did not touch
 is never written and not checked, and with no field changed nothing is written and the file keeps its modification time. A
 refused field writes nothing and is named by its label with its problem ("1.000" for a thousand is refused: a percentage and an
 amount take two decimals at most). After a save the fields show the values as the file now holds them. A supplier save builds
-the four supplier settings from the file as update_settings_file reads it inside its lock (aid/settings.py), so that two saves
+the six supplier settings from the file as update_settings_file reads it inside its lock (aid/settings.py), so that two saves
 pressed at the same moment both land, and changes of a listed supplier only the values the buyer changed; a listed supplier's name
 is used as the file has it (also when another browser tab took the supplier out of the file meanwhile, so that the save adds it
 again under that name), a typed name trimmed. Three saves of a supplier write nothing and say why: a typed name that is
@@ -724,7 +725,7 @@ from aid.execution.writer import WriteLog, WriteLogEntry, WriterError, read_befo
 from aid.messaging import TEST_MODE, FileMailer, Mailer, NoRoute
 from aid.messaging import _append_line           # a line appended in one write, a line a crash cut off ended first
 from aid.messaging.microsoft_mailer import MicrosoftMailer, mailer_of
-from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, UNSENT, CaseResult, Deps, asked_by_the_run
+from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, UNSENT, CaseResult, Deps, asked_by_the_run, supplier_address
 from aid.po_store import PoStore
 from aid.pricelist import (NameRefused, NoArticle, also_held, current_prices, is_supplier_name, keep_columns, kept_columns, list_of,
                            others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
@@ -736,7 +737,7 @@ from aid.review import hand_list, intake, pricelist_page
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
                             _pages, _saved_result, _summary, decide, load_case_view, marked_replaced)
-from aid.review.buyer_settings import (BUYER_FIELDS, SUPPLIER_FIELDS, changed_fields, parse, shown, supplier_changes, supplier_names,
+from aid.review.buyer_settings import (BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_FIELDS, changed_fields, parse, shown, supplier_changes, supplier_names,
                                        supplier_rows, supplier_shown, supplier_update, without_supplier)
 from aid.review.close import _records, close_case, standing_decisions, undo, waiting_for_po
 from aid.review.exact_settings import FORM as EXACT_FORM
@@ -787,7 +788,7 @@ MAIL_STEPS = ("ids", "sign_in", "mailbox", "send", "read")             # the fiv
 _STATUS_CODE = re.compile(r"^[A-Za-z]+ refused: ([1-5][0-9]{2})\b")
 _LOG = logging.getLogger(__name__)
 # The label on the tab of each setting the tab writes, by which a refused field is named, never by its value: the eight of the mailbox,
-# the reader and the five of its two exploration services, the twelve of the buyer's form, the four supplier settings by the heading of the suppliers, the three fields of the
+# the reader and the five of its two exploration services, the fourteen of the buyer's form, the six supplier settings by the heading of the suppliers, the three fields of the
 # supplier form (the keys of with_supplier's problems), the layout of the purchase order and its senders of the block "Koppeling met
 # Exact", the three settings of the export of its part 2, the two of the export of articles of its part 3, and the test mode by its
 # switch at the end of that block.
@@ -805,10 +806,10 @@ FIELD_LABELS = {"ms_tenant_id": "settings_tenant", "ms_client_id": "settings_cli
                                                                "foundry_base_url", "foundry_deployment")}
 NEW_SUPPLIER = "(new supplier)"                  # the value of "Leverancier toevoegen" in the dropdown of suppliers
 # The supplier form as "Leverancier toevoegen" fills it: what a new supplier's values are compared with.
-NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False}
+NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False, "price": False}
 # The groups of the buyer's form, top to bottom, each with its fields in the order of the page.
-BUYER_GROUPS = (("handled", ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_review")),
-                ("questions", ("ask_wait_working_days", "buyer_name")),
+BUYER_GROUPS = (("handled", ("price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review")),
+                ("questions", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name")),
                 ("digest", ("digest", "digest_time", "buyer_email", "own_addresses", "language")),
                 ("approval", ("approver_email",)))
 _COLUMNS = ("item", "field", "line", "po_value", "doc_value", "reason", "po_source", "doc_source")
@@ -1453,20 +1454,22 @@ def _asked_text(case: Case, result: CaseResult, deps: Deps, strings: dict[str, s
     mode, an address of the question that the guard would keep back, the supplier's or the buyer's in copy, that the question would
     not go and what to do (_held_back); the work mailbox with nobody signed in or its store refused, that the question would not go
     and what to do (_signed_out); a mailer that writes files by the settings' choice (_files_folder), that the question is kept as a
-    file; and else that it goes to the supplier, named and never by its address."""
+    file; and else that it goes to the supplier, named and never by its address, and, when the address is the sender the case kept
+    (supplier_address of aid/pipeline.py, P26), to the sender of the e-mail with the confirmation ("row_asks_sender")."""
     supplier = _context(case, result).supplier
     named = _literal(supplier) if supplier else strings["unknown_po"]
     if (cause := _unrouted(deps)) is not None:
         return strings[f"row_asks_unrouted:{cause}"]
-    if not deps.settings.supplier_emails.get(supplier):
+    address, from_sender = supplier_address(deps.settings, supplier, case)
+    if address is None:
         return strings["row_asks_no_address"].format(supplier=named)
-    if (cause := _held_back(deps, deps.settings.supplier_emails[supplier])) is not None:
+    if (cause := _held_back(deps, address)) is not None:
         return strings[f"row_asks_unrouted:{cause}"]
     if (cause := _signed_out(deps)) is not None:
         return strings[f"row_asks_unrouted:{cause}"]
     if _files_folder(deps) is not None:
         return strings["row_asks_as_file"]
-    return strings["row_asks"].format(supplier=named)
+    return strings["row_asks_sender" if from_sender else "row_asks"].format(supplier=named)
 
 
 def decision_text(case: Case, item_id: str, decision: str, article_update: bool, language: str) -> tuple[str, bool]:
@@ -4341,7 +4344,7 @@ def _rule_fold(gr, field: str):
 def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, str | None]], form: list, filled, refused, changes,
                  undo, note, saved, opened) -> None:
     """The handlers that the redesign adds to "Uw regels" (plan of 3 December 2026, Task 3), beside those of today, whose triggers,
-    inputs and outputs stay as they were. form holds the twelve fields in the order of BUYER_FIELDS; filled is what the form was
+    inputs and outputs stay as they were. form holds the fourteen fields in the order of BUYER_FIELDS; filled is what the form was
     filled with; refused holds the refused fields of the last save ({field: [the refused text, the kind of its problem]}); changes
     is the count of the changes in the save bar, undo its button "Ongedaan maken" and note the answer line of "Regels opslaan";
     saved is the event of today's save (save_buyer) and opened that of today's fill (buyer_opened). None of them writes the settings
@@ -4375,7 +4378,9 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
     unchanged_texts = {STRINGS[code]["settings_buyer_unchanged"] for code in STRINGS}
 
     def value_text(field: str, text, strings: dict[str, str]) -> str:
-        """A value as the bar shows it: a choice by its label, an empty text as "leeg"."""
+        """A value as the bar shows it: a choice by its label, a switch as "aan" or "uit", an empty text as "leeg"."""
+        if field in BUYER_SWITCHES:
+            return strings["rules_on" if text is True or str(text).strip().lower() == "true" else "rules_off"]
         text = "" if text is None else str(text).strip()
         choices = {"digest": _digest_choices, "language": _language_choices}.get(field)
         if choices is not None:
@@ -4486,13 +4491,13 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
 def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
                    write: Callable) -> tuple:
     """The buyer's two sections of the settings tab and their events, its first two (see the module docstring): "Uw regels", the
-    twelve settings of buyer_settings.BUYER_FIELDS in the groups of BUYER_GROUPS, each field with its label and its help, under
+    fourteen settings of buyer_settings.BUYER_FIELDS in the groups of BUYER_GROUPS, each field with its label and its help, under
     "Regels opslaan", the own addresses of the test mode in a part of their own that shows in the test mode only; and
     "Leveranciers", a table of the suppliers and a form for one supplier. file_line is the line of a settings file that cannot be
     read, which _settings_tab puts above the sections and the handlers here write. read gives the settings in the file (or those in
     use, with the line), and write saves into it (both of _settings_tab). The fill (buyer_opened) runs when the page loads and each
     time settings_tab is selected, and choosing "Uw regels" shows or hides the part of the own addresses by the file's test mode
-    (own_part_shown). Two states of the page hold what the forms were filled with: the twelve texts, and the supplier form with the
+    (own_part_shown). Two states of the page hold what the forms were filled with: the fourteen texts, and the supplier form with the
     supplier it was filled for, so that a save writes what the buyer changed and nothing else. Returns the two sections, which the
     language switch of _settings_tab relabels, and the events of the save and the removal of a supplier, after which the count of the
     suppliers on the rail of the settings tab is read again.
@@ -4510,12 +4515,13 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     first = STRINGS["nl"]
 
     def headers(strings: dict[str, str]) -> list[str]:
-        return [strings[f"settings_supplier_column:{name}"] for name in ("name", "email", "lead_time", "review", "messages_off")]
+        return [strings[f"settings_supplier_column:{name}"] for name in ("name", "email", "lead_time", "review", "messages_off", "rules")]
 
     def table(settings: Settings, strings: dict[str, str]) -> dict:
-        """The table of the suppliers: their values as text, a tick as the word for yes."""
-        data = [[name, email, str(lead), strings["settings_tick"] if review else "", strings["settings_tick"] if off else ""]
-                for name, email, lead, review, off in supplier_rows(settings)]
+        """The table of the suppliers: their values as text, a tick as the word for yes, the rules of P26 by their words."""
+        data = [[name, email, str(lead), strings["settings_tick"] if review else "", strings["settings_tick"] if off else "",
+                 ", ".join(strings[f"suppliers_rule:{rule}"] for rule, on in (("incoterm", incoterm), ("price", price)) if on)]
+                for name, email, lead, review, off, incoterm, price in supplier_rows(settings)]
         return {"headers": headers(strings), "data": data}
 
     def choices(settings: Settings, strings: dict[str, str]) -> list[tuple[str, str]]:
@@ -4528,14 +4534,14 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         return gr.update(choices=choices(settings, strings), value=value), value
 
     def supplier_form(settings: Settings, choice: str) -> tuple:
-        """The supplier form for a value of the dropdown: (the name, the address, the lead time, the two ticks, what the form is
+        """The supplier form for a value of the dropdown: (the name, the address, the lead time, the four ticks, what the form is
         filled with). A listed supplier with its values as the settings hold them and its name fixed; "Leverancier toevoegen", or
         a name the settings do not hold: the empty form with the name open."""
         if choice == NEW_SUPPLIER or choice not in supplier_names(settings):
-            return gr.update(value="", interactive=True), "", "", False, False, dict(NEW_FORM)
+            return gr.update(value="", interactive=True), "", "", False, False, False, False, dict(NEW_FORM)
         parts = supplier_shown(settings, choice)
         return (gr.update(value=choice, interactive=False), parts["email"], parts["lead_time"], parts["review"], parts["off"],
-                {"name": choice} | parts)
+                parts["incoterm"], parts["price"], {"name": choice} | parts)
 
     def refused(problems: dict[str, str], strings: dict[str, str]) -> str:
         """The refused fields of a save, each by its label with its problem, never the value given."""
@@ -4547,7 +4553,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         return f"**{line}**" if line else ""
 
     def buyer_opened(language_now: str) -> tuple:
-        """The page loaded, or the settings tab selected: the line of a file that cannot be read, the twelve settings of the file
+        """The page loaded, or the settings tab selected: the line of a file that cannot be read, the fourteen settings of the file
         and what the form is filled with, the table of the suppliers, their dropdown on "Leverancier toevoegen", the supplier form
         emptied, and the part of the own addresses shown while the test mode is on and hidden otherwise. With a file that cannot be
         read, the settings in use."""
@@ -4564,16 +4570,17 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         return gr.update(visible=read(STRINGS[language_now])[0].test_mode)
 
     def save_buyer(price_pct, price_abs, lead_time_tolerance_days, first_cases_review, ask_wait_working_days, buyer_name, digest,
-                   digest_time, buyer_email, language_setting, approver_email, own_addresses, filled: dict | None, language_now: str) -> tuple:
+                   digest_time, buyer_email, language_setting, approver_email, own_addresses, always_take_delivery_date,
+                   sender_as_supplier_address, filled: dict | None, language_now: str) -> tuple:
         """Write the fields whose text differs from the text the form was filled with, and no other: (a note, the line of a file
-        that cannot be read, the twelve fields, what they are filled with). A refused field writes nothing and is named by its
+        that cannot be read, the fourteen fields, what they are filled with). A refused field writes nothing and is named by its
         label, and the form keeps what was typed; nothing changed writes nothing; a file that cannot be read refuses with its
         line. While the file's test mode is off the own addresses are neither read nor written, whatever their hidden field
         holds. After a save, and when nothing was changed, the fields show the values as the file now holds them. A form whose
         fill the page no longer knows (the page was started again while the browser tab stayed open) is filled again from the
         file, and nothing is written."""
         strings = STRINGS[language_now]
-        same = [gr.update()] * (len(BUYER_FIELDS) + 1)       # the twelve fields and what they were filled with, left as they are
+        same = [gr.update()] * (len(BUYER_FIELDS) + 1)       # the fourteen fields and what they were filled with, left as they are
         settings, line = read(strings)
         if line is not None:
             return (line, top(line), *same)
@@ -4581,7 +4588,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
             values = shown(settings, language_now)
             return (strings["settings_buyer_refilled"], "", *[values[field] for field in BUYER_FIELDS], values)
         form = dict(zip(BUYER_FIELDS, (price_pct, price_abs, lead_time_tolerance_days, first_cases_review, ask_wait_working_days, buyer_name,
-                                       digest, digest_time, buyer_email, language_setting, approver_email, own_addresses)))
+                                       digest, digest_time, buyer_email, language_setting, approver_email, own_addresses,
+                                       always_take_delivery_date, sender_as_supplier_address)))
         changed = changed_fields(form, filled)
         if not settings.test_mode:                           # the own addresses' field is hidden then: never read or written
             changed = [field for field in changed if field != "own_addresses"]
@@ -4606,9 +4614,9 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         """The buyer's own choice in the dropdown: the note of the save before it is cleared."""
         return ""
 
-    def save_supplier(choice: str | None, name: str, email: str, lead_time: str, review: bool, off: bool, filled: dict | None,
-                      language_now: str) -> tuple:
-        """Write the supplier of the form into the four supplier settings, built from the file as it is read inside the lock of the
+    def save_supplier(choice: str | None, name: str, email: str, lead_time: str, review: bool, off: bool, incoterm: bool, price: bool,
+                      filled: dict | None, language_now: str) -> tuple:
+        """Write the supplier of the form into the six supplier settings, built from the file as it is read inside the lock of the
         save: (a note, the line of a file that cannot be read, the table, the dropdown, the supplier form and what it is filled
         with). Of a listed supplier only the parts the buyer changed are written, its name as the file has it; with
         "Leverancier toevoegen" the typed name, trimmed, with every value typed. Nothing is written for a typed name that is
@@ -4616,12 +4624,12 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         whose fill the page no longer knows (or that was filled for another supplier than the one chosen), which is filled
         again."""
         strings = STRINGS[language_now]
-        same = [gr.update()] * 8                             # the table, the dropdown, the five of the form and what it was filled with
+        same = [gr.update()] * 10                            # the table, the dropdown, the seven of the form and what it was filled with
         settings, line = read(strings)
         if line is not None:
             return (line, top(line), *same)
         new = not choice or choice == NEW_SUPPLIER
-        form = {"email": email, "lead_time": lead_time, "review": review, "off": off}
+        form = {"email": email, "lead_time": lead_time, "review": review, "off": off, "incoterm": incoterm, "price": price}
         if new:
             supplier, changes = (name or "").strip(), supplier_changes(form, NEW_FORM)
             if supplier == NEW_SUPPLIER:                     # the dropdown's own value for "Leverancier toevoegen" names no supplier
@@ -4648,17 +4656,17 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
 
         saved, note, line = write(build, strings)
         if saved is None and note == strings["settings_supplier_listed"]:      # the list as the file has it, to choose the supplier in
-            return (note, "", table(read_inside[-1], strings), dropdown(read_inside[-1], strings, NEW_SUPPLIER)[0], *[gr.update()] * 6)
+            return (note, "", table(read_inside[-1], strings), dropdown(read_inside[-1], strings, NEW_SUPPLIER)[0], *[gr.update()] * 8)
         if saved is None:
             return (note, top(line), *same)
         shown_choice, kept = dropdown(saved, strings, supplier)
         return (strings["settings_buyer_saved"], "", table(saved, strings), shown_choice, *supplier_form(saved, kept))
 
     def remove_supplier(choice: str | None, language_now: str) -> tuple:
-        """Take the supplier chosen out of the four settings, its name as the file has it: (a note, the line of a file that cannot
+        """Take the supplier chosen out of the six settings, its name as the file has it: (a note, the line of a file that cannot
         be read, the table, the dropdown on "Leverancier toevoegen", the supplier form emptied and what it is filled with)."""
         strings = STRINGS[language_now]
-        same = [gr.update()] * 8
+        same = [gr.update()] * 10
         if not choice or choice == NEW_SUPPLIER:
             return (strings["settings_supplier_choose"], gr.update(), *same)
         settings, line = read(strings)
@@ -4700,7 +4708,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 gr.update(value=strings["settings_suppliers_empty"], visible=not has_suppliers), relabelled,
                 gr.update(label=strings["settings_supplier_name"]), gr.update(label=strings["settings_supplier_email"]),
                 gr.update(label=strings["settings_supplier_lead_time"]), gr.update(label=strings["settings_supplier_review"]),
-                gr.update(label=strings["settings_supplier_messages_off"]), gr.update(value=strings["settings_supplier_save"]),
+                gr.update(label=strings["settings_supplier_messages_off"]), gr.update(label=strings["settings_supplier_incoterm"]),
+                gr.update(label=strings["settings_supplier_price"]), gr.update(value=strings["settings_supplier_save"]),
                 gr.update(value=strings["settings_supplier_remove"]))
 
     def looks_relabelled(language_now: str) -> dict:
@@ -4727,6 +4736,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                     fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info, elem_classes=row)
                 elif field == "language":
                     fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info, elem_classes=row)
+                elif field in BUYER_SWITCHES:            # the two switches of P26, ticks
+                    fields[field] = gr.Checkbox(value=False, label=label, info=info, elem_classes=row)
                 elif field == "own_addresses":           # in the test mode only (buyer_opened, own_part_shown)
                     with gr.Column(visible=False, elem_id="settings-own-addresses") as own_part:
                         fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
@@ -4736,7 +4747,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 if field != "own_addresses":             # today's full help, folded under the field
                     _rule_fold(gr, field)
         limit = gr.Markdown(first["settings_limit"])
-        filled = gr.State(None)                      # the twelve texts the form was filled with
+        filled = gr.State(None)                      # the fourteen texts the form was filled with
         refusals = gr.State({})                      # the refused fields of the last save (_rules_wired)
         with gr.Row(elem_id="rules-savebar", elem_classes=["ia-savebar"]):        # the save bar, at the foot of the section
             with gr.Column(scale=1, min_width=200):
@@ -4779,6 +4790,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 lead_time = gr.Textbox(label=first["settings_supplier_lead_time"], elem_classes=["ia-supplier-lead"])
                 review = gr.Checkbox(value=False, label=first["settings_supplier_review"])
                 off = gr.Checkbox(value=False, label=first["settings_supplier_messages_off"])
+                incoterm = gr.Checkbox(value=False, label=first["settings_supplier_incoterm"])      # the two rules of P26
+                price = gr.Checkbox(value=False, label=first["settings_supplier_price"])
                 supplier_save = gr.Button(first["settings_supplier_save"], variant="primary")
                 supplier_note = gr.Markdown("", elem_id="settings-supplier-note", elem_classes=["answer"])
                 supplier_remove_ask = gr.Button(first["settings_supplier_remove"], elem_id="supplier-remove-ask", visible=False)
@@ -4790,7 +4803,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 supplier_filled = gr.State(None)             # the supplier form as it was filled, with the supplier it was filled for
 
     form = [fields[field] for field in BUYER_FIELDS]
-    supplier_form_fields = [name, email, lead_time, review, off]
+    supplier_form_fields = [name, email, lead_time, review, off, incoterm, price]
     supplier_shown_again = [supplier_note, file_line, suppliers, supplier, *supplier_form_fields, supplier_filled]
     opened = gr.on(triggers=[app.load, settings_tab.select], fn=buyer_opened, inputs=language,
                    outputs=[file_line, *form, filled, suppliers, supplier, *supplier_form_fields, supplier_filled, own_part])
@@ -4894,16 +4907,25 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
         unit = strings["suppliers_day"] if str(days) == "1" else strings["suppliers_days"]
         return f'<span class="ia-days">{escape(str(days))} <span class="ia-unit">{escape(unit)}</span></span>'
 
+    def rules(incoterm: bool, price: bool) -> str:
+        """The rules of P26 of a supplier, as a line under its name: "Niet naar u:" and each rule its word with a check icon; ""
+        without one. A column of their own would leave the address too little room at 1366 pixels."""
+        words = "".join(f'<span class="ia-suppliers-yes">{ICONS["check"]}<span>{escape(strings[f"suppliers_rule:{rule}"])}</span></span>'
+                        for rule, on in (("incoterm", incoterm), ("price", price)) if on)
+        head = f'<span class="ia-suppliers-rules-head">{escape(strings["settings_supplier_column:rules"])}:</span>'
+        return f'<span class="ia-suppliers-rules">{head}{words}</span>' if words else ""
+
     lines = []
-    for name, email, days, review, off in found:
+    for name, email, days, review, off, *ruled in found:
+        incoterm, price = (list(ruled) + [False, False])[:2]          # a row of five, as before P26, has no rules
         named, mine = escape(str(name)), name == chosen
         address = (escape(str(email)).replace("@", "@<wbr>").replace(".", ".<wbr>") if email else
                    f'<span class="ia-suppliers-none">{ICONS["info"]}<span>{escape(strings["suppliers_no_email"])}</span></span>')
         row_mark, button_mark = (' class="is-chosen"', ' aria-current="true"') if mine else ("", "")
         lines.append(f'<tr data-supplier="{named}"{row_mark}>'
                      f'<td class="ia-suppliers-name"><button type="button" data-supplier="{named}"{button_mark}>'
-                     f'{named}</button>{ICONS["chevron"] if mine else ""}</td><td>{address}</td><td class="ia-num">{lead(days)}</td>'
-                     f'<td>{yes if review else ""}</td><td>{yes if off else ""}</td></tr>')
+                     f'{named}</button>{ICONS["chevron"] if mine else ""}{rules(incoterm, price)}</td><td>{address}</td>'
+                     f'<td class="ia-num">{lead(days)}</td><td>{yes if review else ""}</td><td>{yes if off else ""}</td></tr>')
     heads = [strings["settings_supplier_column:name"], strings["settings_supplier_column:email"], strings["suppliers_column:lead_time"],
              strings["settings_supplier_column:review"], strings["settings_supplier_column:messages_off"]]
     columns = ("ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off")        # widths in SUPPLIERS_CSS

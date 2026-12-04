@@ -401,7 +401,9 @@ def test_the_settings_are_dumped_as_json_with_paths_as_strings(tmp_path):
     dumped = saved(make_audit(tmp_path, settings))["settings"]
     assert [dumped[name] for name in ("cases_root", "po_store_root", "watched_folder")] == [str(tmp_path / n) for n in ("cases", "store", "inbox")]
     assert dumped == settings.model_dump(mode="json") | {"authorization_limit": "set"}          # nothing else is changed
-    assert list(dumped) == [name for name in Settings.model_fields if name != "template_first"]     # left out while false
+    left_out = {"template_first", "always_take_delivery_date", "incoterm_not_needed_suppliers", "price_taken_over_suppliers",
+                "sender_as_supplier_address"}                                               # left out while at their default (P26)
+    assert list(dumped) == [name for name in Settings.model_fields if name not in left_out]
     assert (dumped["price_pct"], dumped["price_abs"]) == ("2.0", "25.00")                      # decimals as strings
     assert dumped["model"] == SETTINGS.model                                                    # kept as it is
 

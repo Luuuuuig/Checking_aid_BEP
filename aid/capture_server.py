@@ -203,7 +203,7 @@ from aid.readers.llm_client import ReaderError
 from aid.review.app import DECISIONS_FILE, _decisions as _review_decisions, _selected_version
 from aid.review.close import BUYER_RULE, REPLACED, _made, _records as _close_records, _target, _written, finish_replaced, replaced
 from aid.review.i18n import STRINGS, reason_label
-from aid.routing import NO_VERSION, findings_by_id
+from aid.routing import DATE_TAKEN_OVER, NO_VERSION, PRICE_TAKEN_OVER, findings_by_id
 from aid.runner import RUNNING_FILE, build_deps
 from aid.schema import DocValue, Document
 from aid.settings import Settings, load_settings
@@ -763,10 +763,14 @@ _TRYOUT_OUTSIDE = {"nl": "Dit is een proefwinkelwagen: de assistent controleert 
 _AUTO_REASONS = {
     "nl": {"price within threshold": "prijs binnen de drempel",
            "delivery date within the lead time plus the tolerance": "leverdatum binnen de levertijd plus de marge",
-           "delivery date earlier than the PO date": "leverdatum eerder dan op de inkooporder"},
+           "delivery date earlier than the PO date": "leverdatum eerder dan op de inkooporder",
+           PRICE_TAKEN_OVER: "prijsverschil altijd overgenomen voor deze leverancier",          # the rules of P26
+           DATE_TAKEN_OVER: "leverdatum altijd overgenomen"},
     "en": {"price within threshold": "price within the threshold",
            "delivery date within the lead time plus the tolerance": "delivery date within the lead time plus the tolerance",
-           "delivery date earlier than the PO date": "delivery date earlier than on the purchase order"},
+           "delivery date earlier than the PO date": "delivery date earlier than on the purchase order",
+           PRICE_TAKEN_OVER: "price difference always taken over for this supplier",
+           DATE_TAKEN_OVER: "delivery date always taken over"},
 }
 _REAPPROVAL = re.compile(r"re-approval requested; R\d+ ")
 _LINE_WRITES = {"price": "po_line_price", "delivery_date": "po_line_date", "quantity": "po_line_quantity"}   # a flag's write by field

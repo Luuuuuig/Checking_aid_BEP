@@ -14,7 +14,7 @@ import pytest
 
 from aid import demo, pipeline, versioning
 from aid.batch import main as batch_main
-from aid.case import load_case, sha256_file
+from aid.case import load_case, open_case, sha256_file
 from aid.decider import PROMPT as DECISION_PROMPT
 from aid.decider import LlmDecider
 from aid.execution.by_hand import MARKS_FILE, changes, mark, open_changes, reconcile, reopen
@@ -24,6 +24,7 @@ from aid.execution.writer import (PREPARED_FILE, PreparedWriter, RetryingWriter,
 from aid.madeup.generate import BOLD, GAP, TABLE_NL_COLUMNS, MadeUpSpec, Row, Text, export_csv, pdf_bytes, po_pages
 from aid.messaging import FileMailer, HandOverUnconfirmed, MailerError, SentRecord, file_reply, pending_asks, record_sent
 from aid.pipeline import (DISPOSITION_COLUMNS, GUESSED_PO, UNREAD_LIST, CaseResult, ReviewItem, end_empty_waits, escalate_pending, file_answer,
+                          supplier_address,
                           read_with_parser, record_dispositions, run_case)
 from aid.po_store import PoStore, PoVersion
 from aid.readers.llm_client import LlmResponse, ReaderError, RecordedClient
@@ -814,6 +815,50 @@ def test_a_question_to_a_supplier_without_an_address_goes_to_the_buyer(tmp_path,
     assert r.status == "review" and r.error is None
 
 
+SENDER = "verkoop@s17.example.com"                   # P26: the made-up address of the e-mail MU17's confirmation came in
+
+
+def sender_case(d, madeup_out, case="MU17", po_number="250117", sender=SENDER):
+    """A made-up confirmation opened as the scan opens one from an e-mail whose sender it kept (P26)."""
+    return open_case(d.settings.cases_root, "confirmation", [madeup_out / f"{case}_conf.pdf"], po_number, NOW, sender=sender)
+
+
+def test_with_the_switch_on_a_question_to_a_supplier_without_an_address_goes_to_the_sender(tmp_path, madeup_out):
+    """P26, point 4: MU17 with no address for S17, the sender kept with the case and sender_as_supplier_address on: the question
+    goes to the sender, with the buyer in copy, and its record says where the address came from; the case waits for the answer and
+    has no review item. supplier_address gives the address and whether it is the sender."""
+    out = tmp_path / "outbox"
+    d = mailing(deps(tmp_path, madeup_out), out, supplier_emails={}, sender_as_supplier_address=True)
+    c = sender_case(d, madeup_out)
+    assert supplier_address(d.settings, "S17", c) == (SENDER, True)
+    r = run_case(c, d)
+    [message] = r.messages
+    assert (message["template"], message["status"], message["to"], message["address_from"]) == ("line_missing_extra", "sent", [SENDER], "sender")
+    assert audit(c)["messages"] == r.messages and r.review_items == [] and r.status == "waiting"
+    [written] = out.glob("*.eml")
+    assert read_eml(written)["To"] == SENDER and read_eml(written)["Cc"] == d.settings.buyer_email
+
+
+def test_the_suppliers_own_address_comes_before_the_sender(tmp_path, madeup_out):
+    out = tmp_path / "outbox"
+    d = mailing(deps(tmp_path, madeup_out), out, sender_as_supplier_address=True)                  # S17's made-up address is set
+    c = sender_case(d, madeup_out)
+    assert supplier_address(d.settings, "S17", c) == (SUPPLIER, False)
+    [message] = run_case(c, d).messages
+    assert (message["status"], message["to"]) == ("sent", [SUPPLIER]) and "address_from" not in message
+
+
+def test_with_the_switch_off_a_sender_kept_before_is_not_used(tmp_path, madeup_out):
+    """The switch turned off after the scan kept a sender: the question is not sent, for want of an address, as today."""
+    out = tmp_path / "outbox"
+    d = mailing(deps(tmp_path, madeup_out), out, supplier_emails={})
+    c = sender_case(d, madeup_out)
+    assert supplier_address(d.settings, "S17", c) == (None, False)
+    r = run_case(c, d)
+    assert [(m["template"], m["status"]) for m in r.messages] == [("line_missing_extra", "not sent (no address for the supplier)")]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [("F1", "no address for the supplier")] and not out.exists()
+
+
 def test_a_message_the_mailer_cannot_send_goes_to_the_buyer_and_the_run_goes_on(tmp_path, madeup_out):
     """A mailer that fails: the message is recorded as not sent with the class of the error, the audit keeps the error's text, each
     finding of the message is a review item, and the run goes on: for MU08 above the limit, R01 still attaches and confirms."""
@@ -1260,6 +1305,20 @@ def test_the_thresholds_of_each_rule(tmp_path, madeup_out):
                           "R06": asked, "R07": asked, "R08": asked, "R09": {}, "R11": {"first_cases_review": 1, "review_suppliers": ["S99"]}}
     c, _ = run(with_settings(d, supplier_lead_times={}), madeup_out, "MU15", "250115", now=LATER)
     assert [(x["rule_id"], x["threshold"]) for x in audit(c)["decisions"]] == [("R03", {"lead_time_tolerance_days": 7, "supplier_lead_times": {}})]
+
+
+def test_a_decision_cites_the_setting_of_p26_that_decided_it(tmp_path, madeup_out):
+    """P26: an action that a rule of P26 decided cites that setting beside the settings its rule reads, and step 06 names it; at the
+    default the same case cites what it cited before and its step 06 has no key "setting"."""
+    d = deps(tmp_path, madeup_out)
+    c, _ = run(d, madeup_out, "MU15", "250115")
+    assert [(x["rule_id"], x["threshold"]) for x in audit(c)["decisions"]] == [
+        ("R03", {"lead_time_tolerance_days": 7, "supplier_lead_times": {"S15": 10}})]
+    assert all("setting" not in action for action in c.read_step("route")["actions"])
+    c, _ = run(with_settings(d, always_take_delivery_date=True), madeup_out, "MU15", "250115", now=LATER)
+    decisions = [(x["rule_id"], x["threshold"]) for x in audit(c)["decisions"]]
+    assert decisions[0] == ("R02", {"lead_time_tolerance_days": 7, "supplier_lead_times": {"S15": 10}, "always_take_delivery_date": True})
+    assert c.read_step("route")["actions"][0]["setting"] == "always_take_delivery_date"
 
 
 def test_reapproval_is_recorded_with_the_limit_as_set_and_never_its_amount(tmp_path, madeup_out):

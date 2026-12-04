@@ -1,11 +1,11 @@
-"""Tests of what the settings tab shows and writes for the buyer (aid/review/buyer_settings.py), without a page: the twelve settings
-as the form shows them and as a save reads them, which of them the buyer changed, and the suppliers across the four settings that
+"""Tests of what the settings tab shows and writes for the buyer (aid/review/buyer_settings.py), without a page: the fourteen settings
+as the form shows them and as a save reads them, which of them the buyer changed, and the suppliers across the six settings that
 name them."""
 from decimal import Decimal
 
 import pytest
 
-from aid.review.buyer_settings import (BUYER_FIELDS, SUPPLIER_FIELDS, SUPPLIER_PARTS, changed_fields, parse, shown, supplier_changes,
+from aid.review.buyer_settings import (BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_FIELDS, SUPPLIER_PARTS, changed_fields, parse, shown, supplier_changes,
                                        supplier_rows, supplier_shown, supplier_update, with_supplier, without_supplier)
 from aid.review.i18n import STRINGS
 from aid.settings import Settings
@@ -26,13 +26,17 @@ def problem(language: str, kind: str) -> str:
 
 # --- shown ---
 
-def test_the_form_shows_the_twelve_settings_as_text_with_a_decimal_comma_in_dutch():
+def test_the_form_shows_the_fourteen_settings_as_text_with_a_decimal_comma_in_dutch_and_the_two_switches_as_ticks():
     s = settings(price_pct=Decimal("2.0"), price_abs=Decimal("25.00"), buyer_name="A. Buyer", digest="per_case", digest_time="07:05")
     nl = shown(s, "nl")
-    assert list(nl) == list(BUYER_FIELDS) and len(BUYER_FIELDS) == 12
+    assert list(nl) == list(BUYER_FIELDS) and len(BUYER_FIELDS) == 14
+    assert BUYER_SWITCHES == ("always_take_delivery_date", "sender_as_supplier_address") and BUYER_FIELDS[-2:] == BUYER_SWITCHES
     assert nl == {"price_pct": "2", "price_abs": "25,00", "lead_time_tolerance_days": "7", "first_cases_review": "0",
                   "ask_wait_working_days": "3", "buyer_name": "A. Buyer", "digest": "per_case", "digest_time": "07:05",
-                  "buyer_email": "buyer@example.com", "language": "nl", "approver_email": "approver@example.com", "own_addresses": ""}
+                  "buyer_email": "buyer@example.com", "language": "nl", "approver_email": "approver@example.com", "own_addresses": "",
+                  "always_take_delivery_date": False, "sender_as_supplier_address": False}
+    on = shown(settings(always_take_delivery_date=True, sender_as_supplier_address=True), "en")
+    assert (on["always_take_delivery_date"], on["sender_as_supplier_address"]) == (True, True)
     en = shown(s, "en")
     assert (en["price_pct"], en["price_abs"]) == ("2", "25.00") and en["language"] == "nl"      # the setting, not the page's language
 
@@ -57,7 +61,8 @@ def test_a_form_as_shown_parses_to_the_values_to_write():
     assert problems == {} and list(values) == list(BUYER_FIELDS)
     assert values == {"price_pct": "2", "price_abs": "25.00", "lead_time_tolerance_days": 7, "first_cases_review": 0,
                       "ask_wait_working_days": 3, "buyer_name": "", "digest": "daily", "digest_time": "16:30",
-                      "buyer_email": "buyer@example.com", "language": "nl", "approver_email": "approver@example.com", "own_addresses": []}
+                      "buyer_email": "buyer@example.com", "language": "nl", "approver_email": "approver@example.com", "own_addresses": [],
+                      "always_take_delivery_date": False, "sender_as_supplier_address": False}
     assert Settings.model_validate(SETTINGS.model_dump() | values).price_pct == Decimal("2")
 
 
@@ -154,7 +159,8 @@ def test_every_refused_field_has_its_problem_and_a_missing_field_counts_as_empty
     del form["buyer_email"]
     values, problems = parse(form, "en")
     assert problems == {"price_pct": problem("en", "percent"), "digest_time": problem("en", "time"), "buyer_email": problem("en", "address")}
-    assert parse({key: None for key in BUYER_FIELDS} | {"buyer_name": None}, "nl")[1].keys() == set(BUYER_FIELDS) - {"buyer_name", "own_addresses"}
+    assert parse({key: None for key in BUYER_FIELDS} | {"buyer_name": None}, "nl")[1].keys() == (
+        set(BUYER_FIELDS) - {"buyer_name", "own_addresses", *BUYER_SWITCHES})
 
 
 def test_the_changed_fields_are_those_whose_text_differs_from_what_the_form_was_filled_with():
@@ -168,6 +174,20 @@ def test_the_changed_fields_are_those_whose_text_differs_from_what_the_form_was_
     assert changed_fields({"buyer_name": "x"}, {}) == ["buyer_name"]                             # a field never filled counts as empty
 
 
+def test_the_two_switches_are_read_as_ticks_and_never_refused():
+    """P26: the switches "Leverdatum altijd overnemen" and "Afzender van de e-mail gebruiken" are ticks: True or False, never a
+    problem; a field the form lacks is off. A tick only differs from what the form was filled with when it was set or taken off."""
+    for field in BUYER_SWITCHES:
+        assert parse(FORM | {field: True}, "nl", only=[field]) == ({field: True}, {})
+        assert parse(FORM | {field: False}, "en", only=[field]) == ({field: False}, {})
+        assert parse(FORM, "nl", only=[field]) == ({field: False}, {})
+    filled = shown(SETTINGS, "nl")
+    assert changed_fields(filled | {"always_take_delivery_date": True}, filled) == ["always_take_delivery_date"]
+    assert changed_fields(filled | {"sender_as_supplier_address": None}, filled) == []           # no tick is the tick off
+    on = shown(settings(sender_as_supplier_address=True), "nl")
+    assert changed_fields(on | {"sender_as_supplier_address": False}, on) == ["sender_as_supplier_address"]
+
+
 def test_every_problem_is_in_both_languages():
     kinds = {key for key in STRINGS["nl"] if key.startswith("settings_problem:")}
     assert kinds == {key for key in STRINGS["en"] if key.startswith("settings_problem:")} and len(kinds) >= 10
@@ -179,11 +199,15 @@ SUPPLIERS = settings(supplier_emails={"S02": "sales@s02.example.com", "acme": "o
                      supplier_lead_times={"S02": 10, "Zeta": 0}, review_suppliers=["Beta", "S02"], messages_off_suppliers=["acme", "Delta"])
 
 
-def test_the_suppliers_are_every_name_of_the_four_settings_sorted_without_regard_to_case():
-    assert SUPPLIER_FIELDS == ("supplier_emails", "supplier_lead_times", "review_suppliers", "messages_off_suppliers")
-    assert supplier_rows(SUPPLIERS) == [["acme", "orders@acme.example.org", "", False, True], ["Beta", "", "", True, False],
-                                        ["Delta", "", "", False, True], ["Gamma", "info@gamma.example.com", "", False, False],
-                                        ["S02", "sales@s02.example.com", 10, True, False], ["Zeta", "", 0, False, False]]
+def test_the_suppliers_are_every_name_of_the_six_settings_sorted_without_regard_to_case():
+    assert SUPPLIER_FIELDS == ("supplier_emails", "supplier_lead_times", "review_suppliers", "messages_off_suppliers",
+                               "incoterm_not_needed_suppliers", "price_taken_over_suppliers")
+    assert supplier_rows(SUPPLIERS) == [["acme", "orders@acme.example.org", "", False, True, False, False], ["Beta", "", "", True, False, False, False],
+                                        ["Delta", "", "", False, True, False, False], ["Gamma", "info@gamma.example.com", "", False, False, False, False],
+                                        ["S02", "sales@s02.example.com", 10, True, False, False, False], ["Zeta", "", 0, False, False, False, False]]
+    ruled = settings(supplier_emails={}, supplier_lead_times={}, review_suppliers=[], messages_off_suppliers=[],
+                     incoterm_not_needed_suppliers=["B"], price_taken_over_suppliers=["A", "B"])
+    assert supplier_rows(ruled) == [["A", "", "", False, False, False, True], ["B", "", "", False, False, True, True]]
     for field in SUPPLIER_FIELDS:                              # a supplier named in one setting only is listed, whichever setting it is
         empty = {other: type(getattr(SUPPLIERS, other))() for other in SUPPLIER_FIELDS}
         only = {"supplier_emails": {"Only": "only@example.com"}, "supplier_lead_times": {"Only": 0}}.get(field, ["Only"])
@@ -191,9 +215,29 @@ def test_the_suppliers_are_every_name_of_the_four_settings_sorted_without_regard
     assert supplier_rows(settings(supplier_emails={}, supplier_lead_times={}, review_suppliers=[], messages_off_suppliers=[])) == []
 
 
+def test_the_two_rules_of_a_supplier_are_shown_saved_and_taken_out_with_it():
+    """P26: the supplier form holds two more ticks, "Leveringsconditie (Incoterm) mag ontbreken" and "Prijsverschil altijd
+    overnemen"; a save sets or takes off the one changed, keeping its place; a supplier with one of them and nothing else is listed,
+    and a removal takes it out of both."""
+    assert supplier_shown(SUPPLIERS, "S02") | {"incoterm": True} != supplier_shown(SUPPLIERS, "S02")
+    values, problems = supplier_update(SUPPLIERS, "S02", {"incoterm": True})
+    assert problems == {} and values["incoterm_not_needed_suppliers"] == ["S02"] and values["price_taken_over_suppliers"] == []
+    marked = SUPPLIERS.model_copy(update=values)
+    assert supplier_shown(marked, "S02")["incoterm"] is True and supplier_shown(marked, "S02")["price"] is False
+    values, problems = supplier_update(marked, "Service BV", {"price": True})
+    assert problems == {} and values["price_taken_over_suppliers"] == ["Service BV"]
+    both = marked.model_copy(update=values)
+    assert ["Service BV", "", "", False, False, False, True] in supplier_rows(both)
+    assert supplier_changes(supplier_shown(both, "S02") | {"incoterm": False}, supplier_shown(both, "S02")) == {"incoterm": False}
+    assert supplier_update(both, "S02", {"incoterm": False})[0]["incoterm_not_needed_suppliers"] == []
+    gone = without_supplier(both, "Service BV")
+    assert gone["price_taken_over_suppliers"] == [] and "Service BV" not in [row[0] for row in supplier_rows(both.model_copy(update=gone))]
+
+
 def test_a_new_supplier_is_added_to_the_settings_its_values_name():
     values, problems = with_supplier(SUPPLIERS, " New Supplier BV ", " info@new.example.com ", "14", True, False)
     assert problems == {} and list(values) == list(SUPPLIER_FIELDS)
+    assert values["incoterm_not_needed_suppliers"] == values["price_taken_over_suppliers"] == []
     assert values["supplier_emails"] == SUPPLIERS.supplier_emails | {"New Supplier BV": "info@new.example.com"}
     assert list(values["supplier_emails"])[-1] == "New Supplier BV"                            # a new one at the end
     assert values["supplier_lead_times"] == {"S02": 10, "Zeta": 0, "New Supplier BV": 14}
@@ -205,7 +249,7 @@ def test_a_supplier_is_changed_in_its_place_and_an_empty_value_or_a_tick_off_tak
     values, problems = with_supplier(SUPPLIERS, "S02", "", "", False, True)
     assert problems == {}
     assert values == {"supplier_emails": {"acme": "orders@acme.example.org", "Gamma": "info@gamma.example.com"}, "supplier_lead_times": {"Zeta": 0},
-                      "review_suppliers": ["Beta"], "messages_off_suppliers": ["acme", "Delta", "S02"]}
+                      "review_suppliers": ["Beta"], "messages_off_suppliers": ["acme", "Delta", "S02"], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}
     values, problems = with_supplier(SUPPLIERS, "acme", "new@acme.example.org", 3, False, True)
     assert list(values["supplier_emails"].items()) == [("S02", "sales@s02.example.com"), ("acme", "new@acme.example.org"),
                                                        ("Gamma", "info@gamma.example.com")]
@@ -219,7 +263,7 @@ def test_a_supplier_is_changed_in_its_place_and_an_empty_value_or_a_tick_off_tak
 def test_a_lead_time_of_0_days_and_a_name_of_80_characters_are_taken():
     values, problems = with_supplier(SUPPLIERS, "S09", "", "0", False, False)
     assert problems == {} and values["supplier_lead_times"]["S09"] == 0
-    assert ["S09", "", 0, False, False] in supplier_rows(SUPPLIERS.model_copy(update=values))            # listed, its lead time 0 and not empty
+    assert ["S09", "", 0, False, False, False, False] in supplier_rows(SUPPLIERS.model_copy(update=values))     # listed, its lead time 0 and not empty
     assert supplier_shown(SUPPLIERS.model_copy(update=values), "S09")["lead_time"] == "0"
     name = "N" * 80
     values, problems = with_supplier(SUPPLIERS, f" {name} ", "", "1", False, False)
@@ -247,9 +291,9 @@ def test_a_listed_name_is_used_as_the_settings_have_it_and_only_a_typed_name_is_
     odd = settings(supplier_emails={}, supplier_lead_times={" Spaced ": 5, "Tab\t": 3}, review_suppliers=[" Spaced "], messages_off_suppliers=[])
     values, problems = with_supplier(odd, " Spaced ", "a@spaced.example.com", "6", False, False)
     assert problems == {} and values == {"supplier_emails": {" Spaced ": "a@spaced.example.com"}, "supplier_lead_times": {" Spaced ": 6, "Tab\t": 3},
-                                         "review_suppliers": [], "messages_off_suppliers": []}
+                                         "review_suppliers": [], "messages_off_suppliers": [], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}
     assert without_supplier(odd, " Spaced ") == {"supplier_emails": {}, "supplier_lead_times": {"Tab\t": 3}, "review_suppliers": [],
-                                                 "messages_off_suppliers": []}
+                                                 "messages_off_suppliers": [], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}
     assert without_supplier(odd, "Tab\t")["supplier_lead_times"] == {" Spaced ": 5}
     values, problems = with_supplier(odd, " Typed BV ", "", "2", False, False)                 # not listed: a typed name, trimmed
     assert problems == {} and list(values["supplier_lead_times"]) == [" Spaced ", "Tab\t", "Typed BV"]
@@ -257,14 +301,16 @@ def test_a_listed_name_is_used_as_the_settings_have_it_and_only_a_typed_name_is_
     assert problems == {} and values["supplier_lead_times"] == {" Spaced ": 5, "Tab\t": 3, "Spaced": 2}
     long_listed = settings(supplier_emails={}, supplier_lead_times={"L" * 90: 5}, review_suppliers=[], messages_off_suppliers=[])
     assert with_supplier(long_listed, "L" * 90, "", "6", False, False) == ({"supplier_emails": {}, "supplier_lead_times": {"L" * 90: 6},
-                                                                            "review_suppliers": [], "messages_off_suppliers": []}, {})
+                                                                            "review_suppliers": [], "messages_off_suppliers": [], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}, {})
 
 
 def test_the_supplier_form_shows_a_supplier_and_a_save_changes_the_parts_the_buyer_changed():
-    assert SUPPLIER_PARTS == ("email", "lead_time", "review", "off")
-    assert supplier_shown(SUPPLIERS, "S02") == {"email": "sales@s02.example.com", "lead_time": "10", "review": True, "off": False}
-    assert supplier_shown(SUPPLIERS, "Delta") == {"email": "", "lead_time": "", "review": False, "off": True}
-    assert supplier_shown(SUPPLIERS, "not listed") == {"email": "", "lead_time": "", "review": False, "off": False}
+    assert SUPPLIER_PARTS == ("email", "lead_time", "review", "off", "incoterm", "price")
+    assert supplier_shown(SUPPLIERS, "S02") == {"email": "sales@s02.example.com", "lead_time": "10", "review": True, "off": False,
+                                                "incoterm": False, "price": False}
+    assert supplier_shown(SUPPLIERS, "Delta") == {"email": "", "lead_time": "", "review": False, "off": True, "incoterm": False, "price": False}
+    assert supplier_shown(SUPPLIERS, "not listed") == {"email": "", "lead_time": "", "review": False, "off": False, "incoterm": False,
+                                                       "price": False}
     filled = supplier_shown(SUPPLIERS, "S02")
     assert supplier_changes(dict(filled), filled) == {}
     assert supplier_changes(filled | {"email": " sales@s02.example.com ", "lead_time": "12", "off": True}, filled) == {"lead_time": "12", "off": True}
@@ -278,7 +324,7 @@ def test_the_supplier_form_shows_a_supplier_and_a_save_changes_the_parts_the_buy
     # a part the buyer did not change is not read: an address the file holds stays, whatever it looks like
     kept = SUPPLIERS.model_copy(update={"supplier_emails": {"S02": "no address"}})
     assert supplier_update(kept, "S02", {"lead_time": "11"}) == ({"supplier_emails": {"S02": "no address"}, "supplier_lead_times": {"S02": 11, "Zeta": 0},
-                                                                 "review_suppliers": ["Beta", "S02"], "messages_off_suppliers": ["acme", "Delta"]}, {})
+                                                                 "review_suppliers": ["Beta", "S02"], "messages_off_suppliers": ["acme", "Delta"], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}, {})
     assert supplier_update(kept, "S02", {"email": "still no address", "lead_time": "x"}, "en")[1] == {
         "supplier_email": problem("en", "address"), "supplier_lead_time": problem("en", "days")}
     assert supplier_update(SUPPLIERS, "S02", {}) == ({field: getattr(SUPPLIERS, field) for field in SUPPLIER_FIELDS}, {})
@@ -304,10 +350,10 @@ def test_the_problems_of_a_supplier_follow_the_language():
     assert with_supplier(SUPPLIERS, "", "", "", False, False, language="en")[1] == {"supplier_name": problem("en", "supplier_name")}
 
 
-def test_a_supplier_is_removed_from_all_four():
+def test_a_supplier_is_removed_from_all_six():
     values = without_supplier(SUPPLIERS, " S02 ")
     assert values == {"supplier_emails": {"acme": "orders@acme.example.org", "Gamma": "info@gamma.example.com"}, "supplier_lead_times": {"Zeta": 0},
-                      "review_suppliers": ["Beta"], "messages_off_suppliers": ["acme", "Delta"]}
+                      "review_suppliers": ["Beta"], "messages_off_suppliers": ["acme", "Delta"], "incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": []}
     assert without_supplier(SUPPLIERS, "Delta")["messages_off_suppliers"] == ["acme"]
     assert without_supplier(SUPPLIERS, "unknown") == {field: getattr(SUPPLIERS, field) for field in SUPPLIER_FIELDS}
 

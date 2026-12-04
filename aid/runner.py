@@ -80,7 +80,7 @@ clock:
   has a live successor, a case opened after it from input files of the same sha256 and of the same kind that was not itself
   finished as replaced (the newest of them, whatever its PO number and whether or not it waits: a check again cut off before it
   finished the old case opened it), the old case is finished as replaced by it and no case is opened; else a new case is opened
-  from the same input files with that PO number, at the pass's time but no earlier than one second after the old case was opened, or
+  from the same input files with that PO number and the old case's sender (P26), at the pass's time but no earlier than one second after the old case was opened, or
   the first free second after that (open_free), so that a replacement is always opened after the case it replaces, and runs in this
   pass like any case. The old case leaves the digest's list of cases to report, and the state is saved, before it is finished as
   replaced (finish_replaced of aid/review/close.py: closed, no supplier, the new case's id in its record), so that no end of the
@@ -936,7 +936,7 @@ def _recheck_waiting(deps: Deps, root: Path, state: dict, now: datetime, filed: 
             return False
         po_number, how = found
         renewed = _successor(root, case) or open_free(root, case.kind, case.input_files, po_number, _not_before(case.root, now),
-                                                      case.po_found_by or how)
+                                                      case.po_found_by or how, case.sender)
 
         def left_alone() -> bool:
             """The old case is left alone, and the new case removed when it has not run (_not_run); one that has run stays."""

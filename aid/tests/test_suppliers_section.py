@@ -178,10 +178,11 @@ def test_add_empties_the_form(tmp_path, madeup_out):
     assert added.outputs == [choice, *fn_of(page, "supplier_chosen").outputs, by_id(page, "settings-supplier-note"),
                              by_id(page, "supplier-remove-confirm"), by_id(page, "supplier-remove-ask")]
     before = held(path)
-    dropdown, name, email, lead_time, review, off, filled, note, confirm, opener = added.fn("nl")
+    dropdown, name, email, lead_time, review, off, incoterm, price, filled, note, confirm, opener = added.fn("nl")
     assert dropdown["value"] == NEW_SUPPLIER and dropdown["choices"][0] == (STRINGS["nl"]["settings_supplier_new"], NEW_SUPPLIER)
-    assert (name["value"], name["interactive"], email, lead_time, review, off) == ("", True, "", "", False, False)
-    assert filled == {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False} and note == ""
+    assert (name["value"], name["interactive"], email, lead_time, review, off, incoterm, price) == ("", True, "", "", False, False, False, False)
+    assert filled == {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False,
+                      "price": False} and note == ""
     assert confirm == {"__type__": "update", "visible": False} and opener == {"__type__": "update", "visible": False}   # a new one: nothing to remove
     assert held(path) == before
     focus = [f for f in page.fns.values() if f.targets == [(None, "then")] and f.fn is None and f.js and "supplier-form" in f.js]
@@ -304,7 +305,8 @@ def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
         assert by_id(page, elem_id) in inside(listing)
     labels = [getattr(block, "label", None) for block in inside(form) if isinstance(block, (gr.Textbox, gr.Checkbox))]
     assert labels == [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["settings_supplier_lead_time"],
-                      nl["settings_supplier_review"], nl["settings_supplier_messages_off"]]
+                      nl["settings_supplier_review"], nl["settings_supplier_messages_off"], nl["settings_supplier_incoterm"],
+                      nl["settings_supplier_price"]]
     assert not [block for block in inside(form) if isinstance(block, gr.Row) and block.elem_id != "supplier-remove-confirm"]
     assert inside(form)[1] is by_id(page, "supplier-form-title")
     search = by_id(page, "suppliers-search")
@@ -463,3 +465,35 @@ def test_the_question_and_the_count_are_told_to_a_screen_reader(tmp_path, madeup
     assert 'id="supplier-remove-sentence"' in asked.fn("S07", "nl")[1]
     count = by_id(page, "suppliers-count")
     assert count.js_on_load and "aria-live" in count.js_on_load and "polite" in count.js_on_load
+
+
+# --- P26: the two rules of a supplier ---
+
+def test_the_table_names_the_rules_of_p26_under_the_suppliers_name():
+    """A row of seven columns (supplier_rows since P26) shows the supplier's rules in a line under its name, "Niet naar u:" with
+    "Incoterm" and "Prijs", each a word with a check icon; a row without them has no such line, and a row of five, as before, neither.
+    The table keeps its five columns, so that the address keeps its room at 1366 pixels."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    rows = [["S08", "", 3, False, False, True, False], ["S09", "", 3, False, False, True, True], ["S10", "", 3, False, False, False, False]]
+    table = suppliers_table_html(rows, None, "", nl)
+    s08, s09, s10 = body_rows(table)
+    assert table.count("<th ") == 5 and "ia-col-rules" not in table
+    name_cell = re.search(r'<td class="ia-suppliers-name">.*?</td>', s09, re.S)[0]
+    assert f'<span class="ia-suppliers-rules-head">{nl["settings_supplier_column:rules"]}:</span>' in name_cell
+    assert nl["suppliers_rule:incoterm"] in name_cell and nl["suppliers_rule:price"] in name_cell and name_cell.count("ia-icon-check") == 2
+    assert nl["suppliers_rule:incoterm"] in s08 and nl["suppliers_rule:price"] not in s08 and s08.count("ia-icon-check") == 1
+    assert "ia-icon-check" not in s10 and "ia-suppliers-rules" not in s10
+    assert (nl["settings_supplier_column:rules"], en["settings_supplier_column:rules"]) == ("Niet naar u", "Not to you")
+    assert (nl["suppliers_rule:incoterm"], nl["suppliers_rule:price"], en["suppliers_rule:incoterm"], en["suppliers_rule:price"]) == (
+        "Incoterm", "Prijs", "Incoterm", "Price")
+    assert len(body_rows(suppliers_table_html(ROWS, None, "", nl))) == 4                          # rows of five as before
+    assert (nl["settings_supplier_incoterm"], en["settings_supplier_incoterm"]) == (
+        "Leveringsconditie (Incoterm) mag ontbreken: geen vraag", "The Incoterm may be missing: no question")
+    assert (nl["settings_supplier_price"], en["settings_supplier_price"]) == (
+        "Prijsverschil altijd overnemen (bijvoorbeeld een dienstverlener)", "Always take over a price difference (a service supplier, for example)")
+
+
+def test_the_rules_line_under_a_name_is_muted_and_wraps_in_its_cell():
+    css = look.SUPPLIERS_CSS
+    assert ".ia-suppliers-rules { display: flex; flex-wrap: wrap;" in css and "color: var(--ia-muted); }" in css
+    assert "ia-col-rules" not in css

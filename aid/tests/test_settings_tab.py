@@ -2587,13 +2587,15 @@ BUYER = {"price_pct": "2.0", "price_abs": "25.00", "lead_time_tolerance_days": 7
          "buyer_name": "", "digest": "daily", "digest_time": "16:30", "language": "nl",
          "supplier_emails": {"S07": "sales@s07.example.com"}, "supplier_lead_times": {"S07": 10, "S01": 10},
          "review_suppliers": ["Acme"], "messages_off_suppliers": []}
-SHOWN = ["2", "25,00", "7", "0", "3", "", "daily", "16:30", "buyer@example.com", "nl", "approver@example.com", ""]    # BUYER, in the Dutch form
+SHOWN = ["2", "25,00", "7", "0", "3", "", "daily", "16:30", "buyer@example.com", "nl", "approver@example.com", "",
+         False, False]                                                                                     # BUYER, in the Dutch form
 CODE = re.compile(r"\b[RB]\d\d\b|_")                 # a rule code, or a setting's name such as price_pct
-SUPPLIER_FORM = ("name", "email", "lead_time", "review", "off")
+SUPPLIER_FORM = ("name", "email", "lead_time", "review", "off", "incoterm", "price")
 OPENED = ("line", *BUYER_FIELDS, "filled", "table", "choice", *SUPPLIER_FORM, "supplier_filled", "own_part")   # the fill, in its order
 SAVED = ("note", "line", *BUYER_FIELDS, "filled")                                                       # what the main save gives
 SUPPLIER_SAVED = ("note", "line", "table", "choice", *SUPPLIER_FORM, "supplier_filled")               # what a supplier save or removal gives
-NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False}        # the supplier form as "Leverancier toevoegen" fills it
+NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False,
+            "price": False}                                                                         # the supplier form as "Leverancier toevoegen" fills it
 SAME = {"__type__": "update"}                         # gr.update(): the component is left as it is
 
 
@@ -2635,7 +2637,8 @@ def save_supplier(page, choice: str, language="nl", filled=None, **typed) -> dic
     shown = chosen["supplier_filled"] | {"name": "" if choice == NEW_SUPPLIER else choice}
     given = shown | typed
     return named(SUPPLIER_SAVED, handler(page, "save_supplier")(choice, given["name"], given["email"], given["lead_time"], given["review"],
-                                                                 given["off"], chosen["supplier_filled"] if filled is None else filled, language))
+                                                                 given["off"], given["incoterm"], given["price"],
+                                                                 chosen["supplier_filled"] if filled is None else filled, language))
 
 
 def remove_supplier(page, choice: str, language="nl") -> dict:
@@ -2668,9 +2671,10 @@ def test_the_form_shows_the_file_when_the_page_loads_and_each_time_the_settings_
     first = opened(page)
     assert first["line"] == "" and [first[field] for field in BUYER_FIELDS] == SHOWN
     assert first["filled"] == dict(zip(BUYER_FIELDS, SHOWN))                                # what a save compares the form with
-    assert first["table"]["headers"] == [STRINGS["nl"][f"settings_supplier_column:{n}"] for n in ("name", "email", "lead_time", "review", "messages_off")]
-    assert first["table"]["data"] == [["Acme", "", "", STRINGS["nl"]["settings_tick"], ""], ["S01", "", "10", "", ""],
-                                      ["S07", "sales@s07.example.com", "10", "", ""]]
+    assert first["table"]["headers"] == [STRINGS["nl"][f"settings_supplier_column:{n}"] for n in ("name", "email", "lead_time", "review", "messages_off",
+                                                                                                    "rules")]
+    assert first["table"]["data"] == [["Acme", "", "", STRINGS["nl"]["settings_tick"], "", ""], ["S01", "", "10", "", "", ""],
+                                      ["S07", "sales@s07.example.com", "10", "", "", ""]]
     assert first["choice"]["choices"] == [(STRINGS["nl"]["settings_supplier_new"], NEW_SUPPLIER), ("Acme", "Acme"), ("S01", "S01"), ("S07", "S07")]
     assert first["choice"]["value"] == NEW_SUPPLIER and first["supplier_filled"] == NEW_FORM
     assert (first["name"]["value"], first["name"]["interactive"], first["email"], first["lead_time"], first["review"], first["off"]) == (
@@ -2678,7 +2682,7 @@ def test_the_form_shows_the_file_when_the_page_loads_and_each_time_the_settings_
     by_hand(path, price_pct="3.5", buyer_name="A. Buyer", supplier_lead_times={"S07": 10, "S01": 99, "S30": 4})
     again = opened(page, "en")                                                              # the tab selected again
     assert (again["price_pct"], again["price_abs"], again["buyer_name"]) == ("3.5", "25.00", "A. Buyer") and again["filled"]["price_pct"] == "3.5"
-    assert ["S01", "", "99", "", ""] in again["table"]["data"] and ("S30", "S30") in again["choice"]["choices"]
+    assert ["S01", "", "99", "", "", ""] in again["table"]["data"] and ("S30", "S30") in again["choice"]["choices"]
     assert form(page)[0] == "3,5"
 
 
@@ -2687,11 +2691,13 @@ def test_a_save_writes_each_of_the_twelve_fields_where_it_belongs_and_keeps_ever
     writes the own addresses."""
     path, page, made = tab(tmp_path, madeup_out, price_abs="25.00", supplier_emails={"S07": "sales@s07.example.com"}, test_mode=True)
     before = held(path)
-    lacking = ["lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "buyer_name", "digest", "digest_time", "own_addresses"]
+    lacking = ["lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "buyer_name", "digest", "digest_time", "own_addresses",
+               "always_take_delivery_date", "sender_as_supplier_address"]
     assert [key for key in BUYER_FIELDS if key not in before] == lacking
     typed = {"price_pct": "3,5", "price_abs": "40", "lead_time_tolerance_days": "9", "first_cases_review": "4", "ask_wait_working_days": "6",
              "buyer_name": " A. Buyer ", "digest": "per_case", "digest_time": "7:05", "buyer_email": "new.buyer@example.com", "language": "en",
-             "approver_email": "new.approver@example.com", "own_addresses": "owner@example.org"}
+             "approver_email": "new.approver@example.com", "own_addresses": "owner@example.org", "always_take_delivery_date": True,
+             "sender_as_supplier_address": True}
     result = changed(page, **typed)
     assert result["note"] == STRINGS["nl"]["settings_buyer_saved"] == "Opgeslagen. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut."
     assert STRINGS["en"]["settings_buyer_saved"] == "Saved. The aid uses this from its next pass, within a minute."
@@ -2699,13 +2705,14 @@ def test_a_save_writes_each_of_the_twelve_fields_where_it_belongs_and_keeps_ever
     assert {key: after[key] for key in BUYER_FIELDS} == {
         "price_pct": "3.5", "price_abs": "40", "lead_time_tolerance_days": 9, "first_cases_review": 4, "ask_wait_working_days": 6,
         "buyer_name": "A. Buyer", "digest": "per_case", "digest_time": "07:05", "buyer_email": "new.buyer@example.com", "language": "en",
-        "approver_email": "new.approver@example.com", "own_addresses": ["owner@example.org"]}
+        "approver_email": "new.approver@example.com", "own_addresses": ["owner@example.org"], "always_take_delivery_date": True,
+        "sender_as_supplier_address": True}
     assert list(after) == list(before) + lacking                                             # a key the file lacked at its end, in the form's order
     assert {key: after[key] for key in after if key not in BUYER_FIELDS} == {key: before[key] for key in before if key not in BUYER_FIELDS}
     assert path.read_text(encoding="utf-8").startswith('{\n    "language"')
     # the form shows the values as the file now holds them, and they are what the next save compares with
     as_held = ["3,5", "40,00", "9", "4", "6", "A. Buyer", "per_case", "07:05", "new.buyer@example.com", "en", "new.approver@example.com",
-               "owner@example.org"]
+               "owner@example.org", True, True]
     assert [result[field] for field in BUYER_FIELDS] == as_held and result["filled"] == dict(zip(BUYER_FIELDS, as_held)) and result["line"] == ""
     assert load_settings(path).price_pct == Decimal("3.5") and form(page) == as_held
 
@@ -2752,7 +2759,7 @@ def test_a_refused_field_writes_nothing_also_not_a_valid_field_changed_with_it_a
     assert result["note"] == en["settings_buyer_refused"].format(fields="; ".join(
         [f"{en['settings_field:price_pct']}: {en['settings_problem:percent']}", f"{en['settings_field:digest_time']}: {en['settings_problem:time']}"]))
     assert path.read_bytes() == before and "150-xyz" not in result["note"]
-    assert [result[field] for field in BUYER_FIELDS] == [SAME] * 12 and result["filled"] == SAME      # what he typed stays in the form
+    assert [result[field] for field in BUYER_FIELDS] == [SAME] * len(BUYER_FIELDS) and result["filled"] == SAME      # what he typed stays in the form
     # a field that is not valid but that he did not change is not read and holds nothing back
     by_hand(path, digest_time="half past four")
     assert changed(page, buyer_name="A. Buyer")["note"] == STRINGS["nl"]["settings_buyer_saved"]
@@ -2785,10 +2792,11 @@ def test_a_form_whose_fill_the_page_no_longer_knows_is_filled_again_and_nothing_
     assert result["note"] == STRINGS["nl"]["settings_buyer_refilled"] and path.read_bytes() == before
     assert result["price_pct"] == "4,5" and result["buyer_name"] == "" and result["filled"]["price_pct"] == "4,5"
     chosen = choose(page, "S07")
-    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", "sales@s07.example.com", "99", False, False, None, "nl"))
+    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", "sales@s07.example.com", "99", False, False, False, False, None, "nl"))
     assert result["note"] == STRINGS["nl"]["settings_buyer_refilled"] and path.read_bytes() == before
     assert (result["lead_time"], result["supplier_filled"]) == ("10", chosen["supplier_filled"])
-    other = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", "", "99", True, True, choose(page, "S01")["supplier_filled"], "nl"))
+    other = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", "", "99", True, True, False, False,
+                                                                 choose(page, "S01")["supplier_filled"], "nl"))
     assert other["note"] == STRINGS["nl"]["settings_buyer_refilled"] and path.read_bytes() == before      # filled for another supplier
 
 
@@ -2817,7 +2825,7 @@ def test_a_file_that_cannot_be_read_shows_one_line_and_the_settings_in_use_and_e
         assert shown["line"] == f"**{line}**" and "secret-xyz" not in line and "tien" not in line, how
         assert (shown["price_pct"], shown["buyer_name"]) == ("5", "A. Buyer"), how                # the settings in use, not those of the start
         assert shown["first_cases_review"] == "4", how                                             # also a value the tab only read, never saved
-        assert ["A BV", "a@a.example.org", "5", nl["settings_tick"], ""] in shown["table"]["data"], how
+        assert ["A BV", "a@a.example.org", "5", nl["settings_tick"], "", ""] in shown["table"]["data"], how
         values = [shown[field] for field in BUYER_FIELDS]
         values[BUYER_FIELDS.index("digest_time")] = "08:00"
         refused = save(page, values, shown["filled"])
@@ -2923,11 +2931,12 @@ def test_a_supplier_is_added_changed_and_removed_across_the_four_settings(tmp_pa
     data = held(path)
     assert (data["supplier_emails"]["New BV"], data["supplier_lead_times"]["New BV"]) == ("info@new.example.org", 14)
     assert "New BV" in data["review_suppliers"] and data["messages_off_suppliers"] == ["New BV"]
-    assert ["New BV", "info@new.example.org", "14", nl["settings_tick"], nl["settings_tick"]] in added["table"]["data"]
+    assert ["New BV", "info@new.example.org", "14", nl["settings_tick"], nl["settings_tick"], ""] in added["table"]["data"]
     assert ("New BV", "New BV") in added["choice"]["choices"] and added["choice"]["value"] == "New BV"
     assert (added["name"]["value"], added["name"]["interactive"], added["email"], added["lead_time"], added["review"], added["off"]) == (
         "New BV", False, "info@new.example.org", "14", True, True)                           # the form shows the supplier as the file holds it
-    assert added["supplier_filled"] == {"name": "New BV", "email": "info@new.example.org", "lead_time": "14", "review": True, "off": True}
+    assert added["supplier_filled"] == {"name": "New BV", "email": "info@new.example.org", "lead_time": "14", "review": True, "off": True,
+                                        "incoterm": False, "price": False}
     changed_ = save_supplier(page, "S07", name="ignored", email="", lead_time="021")         # an existing one keeps its name
     data = held(path)
     assert changed_["note"] == nl["settings_buyer_saved"] and "S07" not in data["supplier_emails"] and data["supplier_lead_times"]["S07"] == 21
@@ -2936,7 +2945,7 @@ def test_a_supplier_is_added_changed_and_removed_across_the_four_settings(tmp_pa
     off = save_supplier(page, "New BV", off=False)                                           # the tick "no e-mails" taken off again
     assert off["note"] == nl["settings_buyer_saved"] and held(path)["messages_off_suppliers"] == [] and "New BV" in held(path)["review_suppliers"]
     zero = save_supplier(page, "S01", lead_time="0")                                         # a lead time of 0 days is a lead time
-    assert held(path)["supplier_lead_times"]["S01"] == 0 and ["S01", "", "0", "", ""] in zero["table"]["data"] and zero["lead_time"] == "0"
+    assert held(path)["supplier_lead_times"]["S01"] == 0 and ["S01", "", "0", "", "", ""] in zero["table"]["data"] and zero["lead_time"] == "0"
     assert choose(page, "S01")["lead_time"] == "0"
     data = held(path)
     refused = save_supplier(page, NEW_SUPPLIER, "en", name="", email="no-address-xyz", lead_time="400")
@@ -2974,13 +2983,13 @@ def test_a_supplier_save_changes_the_parts_the_buyer_changed_and_a_listed_one_un
     assert path.stat().st_mtime_ns == 1_700_000_000_000_000_000 and untouched["table"] == SAME
     chosen = choose(page, "S07")                                                             # the form of S07 stays open while the file changes
     by_hand(path, supplier_lead_times={"S07": 99, "S01": 10}, supplier_emails={"S07": "hand@s07.example.org", "S09": "s09@example.org"})
-    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", chosen["email"], chosen["lead_time"], True, False,
+    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")("S07", "S07", chosen["email"], chosen["lead_time"], True, False, False, False,
                                                                   chosen["supplier_filled"], "nl"))           # only the tick is set
     data = held(path)
     assert result["note"] == nl["settings_buyer_saved"] and data["review_suppliers"] == ["Acme", "S07"]
     assert data["supplier_lead_times"] == {"S07": 99, "S01": 10} and data["supplier_emails"] == {"S07": "hand@s07.example.org", "S09": "s09@example.org"}
     assert (result["email"], result["lead_time"], result["review"]) == ("hand@s07.example.org", "99", True)       # the form shows the file
-    assert ["S09", "s09@example.org", "", "", ""] in result["table"]["data"]
+    assert ["S09", "s09@example.org", "", "", "", ""] in result["table"]["data"]
     text = path.read_text(encoding="utf-8")                                                  # only the one setting was written
     assert text.count('"S07"') == 3 and '"supplier_emails": {\n        "S07": "hand@s07.example.org",\n        "S09": "s09@example.org"\n    }' in text
 
@@ -3001,7 +3010,7 @@ def test_a_name_that_is_already_listed_is_not_saved_as_a_new_supplier(tmp_path, 
     before = path.read_bytes()
     result = save_supplier(page, NEW_SUPPLIER, name="Later BV", email="later@example.org")
     assert result["note"] == STRINGS["nl"]["settings_supplier_listed"] and path.read_bytes() == before
-    assert ("Later BV", "Later BV") in result["choice"]["choices"] and ["Later BV", "", "3", "", ""] in result["table"]["data"]
+    assert ("Later BV", "Later BV") in result["choice"]["choices"] and ["Later BV", "", "3", "", "", ""] in result["table"]["data"]
     assert save_supplier(page, NEW_SUPPLIER, name="s07", lead_time="3")["note"] == STRINGS["nl"]["settings_buyer_saved"]      # another name
 
 
@@ -3039,7 +3048,8 @@ def test_a_supplier_chosen_in_the_dropdown_keeps_its_name_as_the_file_had_it_whe
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | {"supplier_lead_times": {" Spaced ": 5, "S01": 10}, "supplier_emails": {}}))
     chosen = choose(page, " Spaced ")
     assert remove_supplier(page, " Spaced ")["note"] == STRINGS["nl"]["settings_buyer_saved"]                 # in the other browser tab
-    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")(" Spaced ", " Spaced ", "", "6", False, False, chosen["supplier_filled"], "nl"))
+    result = named(SUPPLIER_SAVED, handler(page, "save_supplier")(" Spaced ", " Spaced ", "", "6", False, False, False, False,
+                                                                  chosen["supplier_filled"], "nl"))
     assert result["note"] == STRINGS["nl"]["settings_buyer_saved"] and held(path)["supplier_lead_times"] == {"S01": 10, " Spaced ": 6}
     assert result["choice"]["value"] == " Spaced " and result["lead_time"] == "6"
 
@@ -3070,7 +3080,7 @@ def test_the_note_of_a_supplier_save_is_cleared_by_the_buyers_own_choice_only(tm
     assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs) == [
         "remove_supplier", "save_supplier", "supplier_added", "supplier_picked", "supplier_remove_asked", "supplier_row_picked"]
     # and in the handlers themselves: the dropdown's change gives the form and its fill, nothing for a note
-    assert len(handler(page, "supplier_chosen")("S07", "nl")) == len(bound[("supplier_chosen", "change")].outputs) == 6
+    assert len(handler(page, "supplier_chosen")("S07", "nl")) == len(bound[("supplier_chosen", "change")].outputs) == 8
 
 
 def test_choosing_a_supplier_fills_the_form_with_its_values(tmp_path, madeup_out):
@@ -3078,7 +3088,8 @@ def test_choosing_a_supplier_fills_the_form_with_its_values(tmp_path, madeup_out
     chosen = choose(page, "S07")
     assert (chosen["name"]["value"], chosen["name"]["interactive"], chosen["email"], chosen["lead_time"], chosen["review"], chosen["off"]) == (
         "S07", False, "sales@s07.example.com", "10", False, False)
-    assert chosen["supplier_filled"] == {"name": "S07", "email": "sales@s07.example.com", "lead_time": "10", "review": False, "off": False}
+    assert chosen["supplier_filled"] == {"name": "S07", "email": "sales@s07.example.com", "lead_time": "10", "review": False, "off": False,
+                                         "incoterm": False, "price": False}
     acme = choose(page, "Acme")
     assert (acme["email"], acme["lead_time"], acme["review"], acme["off"]) == ("", "", True, False)
     new = choose(page, NEW_SUPPLIER)
@@ -3103,7 +3114,7 @@ def test_two_saves_pressed_at_the_same_moment_both_land(tmp_path, madeup_out):
 
         def supplier_save():
             gate.wait()
-            notes["supplier"] = handler(page, "save_supplier")(NEW_SUPPLIER, f"R{round_} BV", "", "4", False, False, None, "nl")[0]
+            notes["supplier"] = handler(page, "save_supplier")(NEW_SUPPLIER, f"R{round_} BV", "", "4", False, False, False, False, None, "nl")[0]
 
         def supplier_removal():
             gate.wait()
@@ -3375,7 +3386,7 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
 
     fields = [nl[f"settings_field:{field}"] for field in BUYER_FIELDS]
     supplier_form = [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["settings_supplier_lead_time"], nl["settings_supplier_review"],
-                     nl["settings_supplier_messages_off"]]
+                     nl["settings_supplier_messages_off"], nl["settings_supplier_incoterm"], nl["settings_supplier_price"]]
     page_language, choice = STRINGS["nl"]["language"], nl["settings_supplier_choice"]
     line, note, supplier_note = "settings-file-line", "settings-buyer-note", "settings-supplier-note"
     assert bound("buyer_opened") == ([(nl["settings_tab"], "select"), ("page", "load")], [page_language],
@@ -3394,7 +3405,8 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     # of 3 December 2026, aid/tests/test_rules_section.py), the headings in their order, the table read-only
     shown = {block.label: block for block in buyers if getattr(block, "label", None)}
     assert [shown[label].info for label in fields] == [nl[f"settings_short:{field}"] for field in BUYER_FIELDS]
-    assert [type(shown[label]).__name__ for label in fields] == ["Textbox"] * 6 + ["Radio", "Textbox", "Textbox", "Radio", "Textbox", "Textbox"]
+    assert [type(shown[label]).__name__ for label in fields] == ["Textbox"] * 6 + ["Radio", "Textbox", "Textbox", "Radio", "Textbox", "Textbox",
+                                                                                 "Checkbox", "Checkbox"]
     assert shown[nl["settings_field:digest"]].choices == [(nl["settings_digest:daily"], "daily"), (nl["settings_digest:per_case"], "per_case")]
     assert shown[nl["settings_field:language"]].choices == [("Nederlands", "nl"), ("English", "en")]
     headings = [block.value for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("#")]
@@ -3402,7 +3414,8 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                         "### Leveranciers"]
     order = [block for block in buyers if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown, gr.Checkbox))]
     labels = [name(block) if not isinstance(block, gr.Markdown) or block.elem_id else block.value for block in order]
-    assert labels == [line, nl["look_choice"], headings[0], *fields[:4], headings[1], *fields[4:6], headings[2], *fields[6:9], fields[11], fields[9], headings[3],
+    assert labels == [line, nl["look_choice"], headings[0], *fields[:3], fields[12], fields[3], headings[1], fields[4], fields[13], fields[5], headings[2],
+                      *fields[6:9], fields[11], fields[9], headings[3],
                       fields[10], nl["settings_limit"],
                       note, f"button {nl['rules_undo']}", f"button {nl['settings_buyer_save']}", headings[4], nl["settings_suppliers_help"],
                       f"button {nl['settings_supplier_new']}", nl["suppliers_search"], "table", "settings-suppliers-empty", choice, *supplier_form,
@@ -6735,3 +6748,34 @@ def test_the_records_for_the_thesis_and_for_it_say_what_the_tab_now_offers():
     technical = Path("Remy/Technische_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
     assert "Een scan wordt geweigerd door de parser en door Copilot; de testlezers lezen hem wel." in technical
     assert "<br>Een scan wordt geweigerd. |" not in technical
+
+
+# --- P26: the two switches of "Uw regels" and the two rules of a supplier (design of 4 December 2026) ---
+
+def test_the_two_switches_of_p26_are_filled_off_and_a_save_writes_the_one_set(tmp_path, madeup_out):
+    """The fill shows both switches off for a file that holds neither; a save with one ticked writes that one and nothing else, and
+    the form then shows it on; taken off again, the file holds it false."""
+    path, page, _ = tab(tmp_path, madeup_out, **BUYER)
+    shown = opened(page)
+    assert (shown["always_take_delivery_date"], shown["sender_as_supplier_address"]) == (False, False)
+    before = held(path)
+    saved = changed(page, always_take_delivery_date=True)
+    assert saved["note"] == STRINGS["nl"]["settings_buyer_saved"] and saved["always_take_delivery_date"] is True
+    assert held(path) == before | {"always_take_delivery_date": True}
+    saved = changed(page, sender_as_supplier_address=True, always_take_delivery_date=False)
+    assert held(path) == before | {"always_take_delivery_date": False, "sender_as_supplier_address": True}
+    assert changed(page)["note"] == STRINGS["nl"]["settings_buyer_unchanged"]
+
+
+def test_the_two_rules_of_a_supplier_are_saved_from_its_form(tmp_path, madeup_out):
+    """The supplier form fills the two ticks of P26 and a save writes the one changed; a new supplier with one of them and nothing
+    else is saved, and a removal takes it out of both lists."""
+    path, page, _ = tab(tmp_path, madeup_out, **BUYER)
+    assert {part: choose(page, "S07")[part] for part in ("incoterm", "price")} == {"incoterm": False, "price": False}
+    saved = save_supplier(page, "S07", incoterm=True)
+    assert saved["note"] == STRINGS["nl"]["settings_buyer_saved"] and saved["incoterm"] is True
+    assert held(path)["incoterm_not_needed_suppliers"] == ["S07"] and held(path)["supplier_emails"] == {"S07": "sales@s07.example.com"}
+    save_supplier(page, NEW_SUPPLIER, name="Dienst BV", price=True)
+    assert held(path)["price_taken_over_suppliers"] == ["Dienst BV"]
+    named(SUPPLIER_SAVED, handler(page, "remove_supplier")("Dienst BV", "nl"))
+    assert held(path)["price_taken_over_suppliers"] == [] and held(path)["incoterm_not_needed_suppliers"] == ["S07"]

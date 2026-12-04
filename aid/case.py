@@ -4,7 +4,9 @@ messages, the writes and the audit record.
     <cases_root>/<case_id>/
         case.json         case id, kind, PO number, time of opening, and the input files with their sha256 (this module); and
                           po_found_by, only when the PO number was found otherwise than as the one number of the PO number
-                          pattern (aid/sources/mailbox.py), so that the case goes to the buyer (aid/pipeline.py)
+                          pattern (aid/sources/mailbox.py), so that the case goes to the buyer (aid/pipeline.py); and sender,
+                          only when the scan kept the address of the e-mail the confirmation came in (P26, the setting
+                          sender_as_supplier_address of aid/settings.py)
         input/            copies of the input files (this module)
         steps/            the JSON output of each step: 01_<name>.json to 08_result.json (aid/pipeline.py)
         messages/         the messages of the case (aid/messaging):
@@ -55,6 +57,7 @@ class Case:
     po_number: str | None
     input_files: list[Path]      # the copies in input/, in the order they were given
     po_found_by: str | None = None   # how the PO number was found when not as the pattern's one number (case.json); else None
+    sender: str | None = None        # the address of the e-mail the confirmation came in, when the scan kept it (case.json); else None
 
     def write_step(self, n: int, name: str, payload: BaseModel | dict) -> Path:
         """Write the output of a step to steps/{n:02d}_{name}.json and return the path.
@@ -83,9 +86,12 @@ def sha256_file(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None) -> Case:
+def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None,
+              sender: str | None = None) -> Case:
     """Create the folder of a new case, copy the input files into it and write case.json. found_by says how the PO number was found
     when not as the one number of the PO number pattern (aid/sources/mailbox.py); case.json holds it as po_found_by, and only then.
+    sender is the address of the e-mail the confirmation came in, which the scan keeps for a question to the supplier (P26);
+    case.json holds it as sender, and only then.
 
     Nothing is created when the call is refused. It raises ValueError for a kind that does not exist,
     a PO number that cannot be part of a folder name, or two files with the same name; FileNotFoundError
@@ -118,7 +124,8 @@ def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | N
             shutil.copy2(f, copy)                  # copy2 keeps the modification time, the capture date of a saved cart page
             entries.append({"name": copy.name, "sha256": sha256_file(copy), "bytes": copy.stat().st_size})
         meta = {"case_id": case_id, "kind": kind, "po_number": po_number,
-                "opened_at": now.isoformat(), "files": entries} | ({"po_found_by": found_by} if found_by is not None else {})
+                "opened_at": now.isoformat(), "files": entries} | ({"po_found_by": found_by} if found_by is not None else {}) | (
+                    {"sender": sender} if sender is not None else {})
         _write_json(root / "case.json", meta)     # last: a folder without a case.json is not a case
     except BaseException:
         # Refused halfway (a path longer than Windows takes, a full disk, a file that went in between): the folder this call made
@@ -200,7 +207,8 @@ def _case_from_meta(root: Path, meta: dict) -> Case:
     load_case return the same shape. The case id is the folder name, so a link built from it always resolves."""
     return Case(case_id=root.name, root=root, kind=meta["kind"], po_number=meta["po_number"],
                 input_files=[root / "input" / f["name"] for f in meta["files"]],
-                po_found_by=found if isinstance(found := meta.get("po_found_by"), str) else None)
+                po_found_by=found if isinstance(found := meta.get("po_found_by"), str) else None,
+                sender=sender if isinstance(sender := meta.get("sender"), str) else None)
 
 
 def _write_json(path: Path, data) -> None:

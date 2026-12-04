@@ -4608,3 +4608,14 @@ def test_a_cart_whose_look_the_buyer_confirmed_reads_as_settled(capture_server, 
         assert price["text"].endswith("besluit van de inkoper: waarde van de inkooporder gehouden")
     else:
         assert "verschil" not in again["message"] and "terugzetten" not in price["text"]
+
+
+def test_the_bar_words_the_reasons_of_p26_of_a_change_the_rules_made():
+    """Found by the second reader of P26: a price that price_taken_over_suppliers takes over on a cart has a reason of its own, which
+    the bar words as it words today's reasons, in both languages, and so does a delivery date always taken over."""
+    from aid.capture_server import _AUTO_REASONS
+    from aid.routing import DATE_TAKEN_OVER, PRICE_TAKEN_OVER
+    assert _AUTO_REASONS["nl"][PRICE_TAKEN_OVER] == "prijsverschil altijd overgenomen voor deze leverancier"
+    assert _AUTO_REASONS["en"][PRICE_TAKEN_OVER] == "price difference always taken over for this supplier"
+    assert _AUTO_REASONS["nl"][DATE_TAKEN_OVER] == "leverdatum altijd overgenomen"
+    assert _AUTO_REASONS["en"][DATE_TAKEN_OVER] == "delivery date always taken over"

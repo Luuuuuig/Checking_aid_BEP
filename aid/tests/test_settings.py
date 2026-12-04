@@ -351,3 +351,41 @@ def test_the_reader_takes_the_two_services_and_their_five_settings(tmp_path):
         with pytest.raises(SettingsInvalid) as raised:
             read_settings(path)
         assert raised.value.fields == [field] and "made-up-key-0001" not in str(raised.value)
+
+
+# --- P26: the rules per supplier, the delivery date and the supplier's address (design of 4 December 2026) ---
+
+P26 = {"incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": [], "always_take_delivery_date": False,
+       "sender_as_supplier_address": False}
+
+
+def test_the_four_settings_of_p26_are_off_by_default_and_the_example_shows_them():
+    """Each of the four settings of P26 is off by default (today's behaviour), and the example shows it with that default."""
+    defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
+                        cases_root=".", po_store_root=".", watched_folder=".")
+    assert {name: getattr(defaults, name) for name in P26} == P26
+    example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
+    assert {name: example[name] for name in P26} == P26
+
+
+def test_the_four_settings_of_p26_are_left_out_of_a_dump_at_their_default_and_in_it_when_set():
+    """At its default a setting of P26 is left out of a dump, so that the audit record and the freeze record of a case stay as they
+    were before the settings existed; set, it is in the dump with its value."""
+    defaults = load_settings(Path("aid/settings.example.json"))
+    assert not P26.keys() & defaults.model_dump(mode="json").keys()
+    changed = defaults.model_copy(update={"incoterm_not_needed_suppliers": ["S02"], "price_taken_over_suppliers": ["S03"],
+                                          "always_take_delivery_date": True, "sender_as_supplier_address": True})
+    dumped = changed.model_dump(mode="json")
+    assert {name: dumped[name] for name in P26} == {"incoterm_not_needed_suppliers": ["S02"], "price_taken_over_suppliers": ["S03"],
+                                                    "always_take_delivery_date": True, "sender_as_supplier_address": True}
+
+
+@pytest.mark.parametrize("field, value", [("incoterm_not_needed_suppliers", "S02"), ("price_taken_over_suppliers", {"S03": True}),
+                                          ("always_take_delivery_date", "sometimes"), ("sender_as_supplier_address", [True])])
+def test_a_setting_of_p26_of_the_wrong_kind_is_refused_by_its_name(tmp_path, field, value):
+    data = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8")) | {field: value}
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(SettingsInvalid) as refused:
+        read_settings(path)
+    assert refused.value.fields == [field]

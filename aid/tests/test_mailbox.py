@@ -28,8 +28,8 @@ from aid.readers.supplier_parser import load_templates
 from aid.sources import mailbox
 from aid.sources.mailbox import (CASE_ID_TRIES, CONTEXT_CHARS, FOUND_HELD_NUMBER, KEYWORDS, NO_ORDER_LINES, NOT_AN_EXPORT, TITLE_CLASSES,
                                  TITLE_LINES,
-                                 ScanResult, classify_attachment, extract_eml, find_po_numbers, held_numbers, scan_folder, sender_of,
-                                 titled_confirmation)
+                                 ScanResult, classify_attachment, extract_eml, find_po_numbers, held_numbers, open_free, reply_address,
+                                 scan_folder, sender_of, titled_confirmation)
 from aid.tests.conftest import REPO_ROOT, SETTINGS
 from aid.tests.fakes import FakeDecider
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, MADEUP_LAYOUT, first_page
@@ -39,8 +39,9 @@ SPECS = {spec.case_id: spec for spec in load_specs(Path(__file__).resolve().pare
 
 
 def write_eml(path: Path, subject: str | None = "", body: str | None = "", html: str | None = None, attachments: list = (),
-              sender: str | None = "supplier@example.com") -> Path:
-    """An e-mail at path, built with made-up addresses. None leaves out the subject, plain-text body, HTML body or From header.
+              sender: str | None = "supplier@example.com", reply_to: str | None = None) -> Path:
+    """An e-mail at path, built with made-up addresses. None leaves out the subject, plain-text body, HTML body or From header, and
+    reply_to, when given, is its Reply-To header.
     An attachment is a file, attached under its own name, or a pair (name, bytes), where the name None attaches the bytes without a
     name, or a triple (name, bytes, content type). Without a type, the type is the one the name suggests, else PDF. A pair
     (name, EmailMessage) attaches the message itself, as a mail client does when it forwards a message as an attachment."""
@@ -48,6 +49,8 @@ def write_eml(path: Path, subject: str | None = "", body: str | None = "", html:
     if sender is not None:
         message["From"] = sender
     message["To"] = "aid@example.com"
+    if reply_to is not None:
+        message["Reply-To"] = reply_to
     if subject is not None:
         message["Subject"] = subject
     if body is not None:
@@ -1296,7 +1299,7 @@ def test_a_case_that_exists_is_not_touched_by_a_later_scan_at_the_same_time(tmp_
 
 def test_when_no_id_is_free_the_file_stays_as_an_error(tmp_path, monkeypatch):
     tried = []
-    def taken(cases_root, kind, files, po_number, now, found_by=None):
+    def taken(cases_root, kind, files, po_number, now, found_by=None, sender=None):
         tried.append(now)
         raise FileExistsError("the case exists")
     monkeypatch.setattr("aid.sources.mailbox.open_case", taken)
@@ -2626,3 +2629,83 @@ def test_is_po_pdf_keeps_the_pdf_readers_lines_to_itself(tmp_path, caplog):
             assert mailbox.is_po_pdf(data, settings) is False
     assert [record.getMessage() for record in caplog.records if MARKER in record.getMessage()] == []
     assert {name: (list(logging.getLogger(name).handlers), logging.getLogger(name).propagate) for name in loggers} == loggers
+
+
+# --- P26: the sender of the e-mail as the supplier's address (design of 4 December 2026) ---
+
+SENDING = SETTINGS.model_copy(update={"sender_as_supplier_address": True})
+
+
+def test_reply_address_gives_the_reply_to_address_else_the_from_address_in_lower_case(tmp_path):
+    assert reply_address(write_eml(tmp_path / "a.eml", sender="Noreply <NoReply@S01.example.com>",
+                                   reply_to="Verkoop S01 <Verkoop@S01.Example.com>")) == "verkoop@s01.example.com"
+    assert reply_address(write_eml(tmp_path / "b.eml", sender="Sales <Sales@S02.example.com>")) == "sales@s02.example.com"
+    assert reply_address(write_eml(tmp_path / "c.eml", sender=None)) is None
+    (tmp_path / "d.eml").write_bytes(b"From: sales@s03.example.com\r\nReply-To: not an address\r\nSubject: S\r\n\r\ntekst\r\n")
+    assert reply_address(tmp_path / "d.eml") == "sales@s03.example.com"
+
+
+def test_with_the_switch_on_a_confirmation_in_an_e_mail_keeps_its_sender_with_its_case(tmp_path, madeup_out):
+    """P26, point 4: with sender_as_supplier_address the case of a confirmation that came in an e-mail keeps the address a reply
+    goes to: the Reply-To address, else the From address. Off, no case keeps one, as today."""
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "a.eml", attachments=[madeup_out / "MU01_conf.pdf"], sender="Verkoop <Verkoop@S01.example.com>")
+    write_eml(inbox / "b.eml", attachments=[madeup_out / "MU02_conf.pdf"], sender="noreply@s02.example.com",
+              reply_to="orders@s02.example.com")
+    r = scan(tmp_path, inbox, settings=SENDING)
+    assert [load_case(tmp_path / "cases", case_id).sender for case_id in r.new_cases] == ["verkoop@s01.example.com", "orders@s02.example.com"]
+    write_eml(inbox / "c.eml", attachments=[madeup_out / "MU03_conf.pdf"], sender="sales@s03.example.com")
+    [off] = scan(tmp_path, inbox, now=NOW + timedelta(hours=1)).new_cases
+    assert load_case(tmp_path / "cases", off).sender is None
+    assert "sender" not in json.loads((tmp_path / "cases" / off / "case.json").read_text(encoding="utf-8"))
+
+
+def test_no_sender_is_kept_of_an_e_mail_of_the_aids_own_side_or_of_the_erp_or_of_a_bare_file(tmp_path, madeup_out):
+    """A confirmation the buyer forwards comes from the buyer: no sender is kept, whatever its Reply-To says, and none from the aid's
+    own address, the mailbox, the signed-in account (scan's `own`), a sender of po_senders, or a Reply-To on the aid's own side. A
+    file that lies in the folder by itself has no sender."""
+    settings = SENDING.model_copy(update={"mailbox": "inkoop@example.com", "po_senders": ["example.org"]})
+    inbox = inbox_of(tmp_path)
+    for number, (sender, reply_to) in enumerate([("Inkoop <Buyer@Example.com>", "sales@s01.example.com"), ("aid@example.com", None),
+                                                 ("inkoop@example.com", None), ("signed.in@example.com", None), ("erp@example.org", None),
+                                                 ("sales@s06.example.com", "buyer@example.com")], 1):
+        case = ("MU01", "MU02", "MU03", "MU04", "MU06", "MU08")[number - 1]                   # MU05 is a scan without a text layer
+        write_eml(inbox / f"m{number}.eml", attachments=[madeup_out / f"{case}_conf.pdf"], sender=sender, reply_to=reply_to)
+    put(inbox, madeup_out / "MU07_conf.pdf", "z_loose.pdf")
+    r = scan_folder(inbox, PoStore(tmp_path / "store"), tmp_path / "cases", settings, NOW, None, own=["Signed.In@example.com"])
+    assert len(r.new_cases) == 7 and [load_case(tmp_path / "cases", case_id).sender for case_id in r.new_cases] == [None] * 7
+
+
+def test_open_free_passes_the_sender_on(tmp_path, madeup_out):
+    first = open_free(tmp_path / "cases", "confirmation", [madeup_out / "MU01_conf.pdf"], "250101", NOW, sender="sales@s01.example.com")
+    second = open_free(tmp_path / "cases", "confirmation", [madeup_out / "MU01_conf.pdf"], "250101", NOW, None, "sales@s01.example.com")
+    assert (first.sender, second.sender) == ("sales@s01.example.com", "sales@s01.example.com") and first.case_id != second.case_id
+
+
+def test_a_sender_that_cannot_be_written_or_is_no_single_address_is_not_kept_and_the_case_still_opens(tmp_path, madeup_out):
+    """Found by the second reader of P26: a From address in raw 8-bit bytes is read with escape characters that case.json cannot hold,
+    and a quoted Reply-To may hold a comma or a colon. No sender is kept then, not even the From address, since the supplier asked
+    for the answer elsewhere, and the case opens as it does with the switch off."""
+    inbox = inbox_of(tmp_path)
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = "placeholder@example.com", "aid@example.com", "Orderbevestiging"
+    message.set_content("Bijgaand.")
+    message.add_attachment((madeup_out / "MU01_conf.pdf").read_bytes(), maintype="application", subtype="pdf", filename="MU01_conf.pdf")
+    raw = message.as_bytes().replace(b"From: placeholder@example.com", "From: Jürgen <jürgen@s01.example.com>".encode("utf-8"), 1)
+    (inbox / "a.eml").write_bytes(raw)
+    write_eml(inbox / "b.eml", attachments=[madeup_out / "MU02_conf.pdf"], sender="sales@s02.example.com",
+              reply_to='"verkoop,inkoop"@s02.example.com')
+    write_eml(inbox / "c.eml", attachments=[madeup_out / "MU03_conf.pdf"], sender="sales@s03.example.com", reply_to='"g:x"@s03.example.com')
+    r = scan(tmp_path, inbox, settings=SENDING)
+    assert len(r.new_cases) == 3 and r.skipped == []
+    assert [load_case(tmp_path / "cases", case_id).sender for case_id in r.new_cases] == [None, None, None]
+
+
+def test_sender_of_still_raises_on_a_from_header_the_parser_cannot_read(tmp_path):
+    """sender_of reads the From header as it did before P26, also where the standard library's parser raises on a malformed header,
+    so that the check of po_senders keeps such an e-mail in the folder as an error, as before."""
+    raw = b"From: ([.):)\xff\xffB\xc3<b[[\txQ:\r\nSubject: s\r\n\r\nb"
+    (tmp_path / "m.eml").write_bytes(raw)
+    with pytest.raises(IndexError):
+        sender_of(tmp_path / "m.eml")
+    assert reply_address(tmp_path / "m.eml") is None

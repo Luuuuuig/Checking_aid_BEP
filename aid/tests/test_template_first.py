@@ -110,8 +110,10 @@ def test_the_option_is_off_by_default_and_then_a_fitting_confirmation_still_goes
     assert c.read_step("read_document")["reader"].startswith("llm:")
     assert steps_of(c) == STEP_FILES and audit_steps(c) == AUDIT_STEPS
     record = audit(c)
+    left_out = {"template_first", "always_take_delivery_date", "incoterm_not_needed_suppliers", "price_taken_over_suppliers",
+                "sender_as_supplier_address"}                                   # left out while at their default (P26 too)
     assert "template_first" not in record["settings"] and list(record["settings"]) == [
-        name for name in Settings.model_fields if name != "template_first"]
+        name for name in Settings.model_fields if name not in left_out]
     assert [(call["kind"], call["output_tokens"]) for call in record["calls"]] == [("reader", 900)]
     assert r.status == "closed"
 

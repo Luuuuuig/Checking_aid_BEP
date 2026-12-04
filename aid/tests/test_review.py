@@ -2182,6 +2182,34 @@ def test_a_question_without_an_address_leaves_the_item_of_the_run(tmp_path, made
     assert c.read_step("close")["records"][-1]["settled"] == ["RI2"]
 
 
+S07_SENDER = "verkoop@s07.example.com"               # P26: the made-up address of the e-mail MU07's confirmation came in
+
+
+def sender_case(d, madeup_out, sender=S07_SENDER):
+    """MU07 opened as the scan opens a confirmation from an e-mail whose sender it kept (P26), and run: the case."""
+    from aid.case import open_case
+    c = open_case(d.settings.cases_root, "confirmation", [madeup_out / "MU07_conf.pdf"], "250107", NOW, sender=sender)
+    run_case(c, d)
+    return c
+
+
+def test_with_the_switch_on_the_close_sends_a_question_without_an_address_to_the_sender(tmp_path, madeup_out):
+    """P26, point 4: no address for S07, the sender kept with the case and sender_as_supplier_address on: the close sends the question
+    to the sender, says so in its record, and the case waits for the answer. With the switch off it is not sent, as today."""
+    path, d, page, _ = sending_page(tmp_path, madeup_out, send_via="file", supplier_emails={}, sender_as_supplier_address=True)
+    c = sender_case(d, madeup_out)
+    decide(c, "RI1", "ask")
+    assert after_the_press(page, c) == (f"{WAITING['nl']} {written('nl')}", None)
+    assert [line["to"] for line in sent_lines(c)] == [[S07_SENDER]]
+    assert [m.get("address_from") for m in c.read_step("result")["messages"]] == ["sender"]
+    (tmp_path / "off").mkdir()
+    path, d, page, _ = sending_page(tmp_path / "off", madeup_out, send_via="file", supplier_emails={})
+    c = sender_case(d, madeup_out)
+    decide(c, "RI1", "ask")
+    assert after_the_press(page, c) == (f"{not_sent('nl')} {NO_ADDRESS['nl']}", c.case_id)
+    assert items(c)[-1] == ("RI2", "no address for the supplier") and sent_lines(c) == []
+
+
 def spoiled(path, how: str) -> None:
     """The settings file as an edit by hand leaves it when it goes wrong: a value that does not validate, a file cut in the
     middle, or the file moved away."""
@@ -5139,6 +5167,40 @@ def test_a_decision_answers_in_its_own_row_with_what_is_left(tmp_path, madeup_ou
     assert row.radio_save.fn("ask", False, "nl", shown_state(tryout_page, tried)) == (noted(nl["tryout_nothing_sent"], refused=True),
                                                                                       {"__type__": "update"}, {"__type__": "update"})
     assert not (tried.root / "decisions.jsonl").exists()
+
+
+def test_a_question_to_the_sender_held_back_in_the_test_mode_says_where_its_address_came_from(tmp_path, madeup_out):
+    """Found by the second reader of P26: in the test mode the guard holds back a question to a sender that is none of the owner's own
+    addresses; the close's record of it says, as the run's does, that the address was the sender's."""
+    path, d, page, _ = sending_page(tmp_path, madeup_out, send_via="file", supplier_emails={}, sender_as_supplier_address=True,
+                                    test_mode=True, own_addresses=["buyer@example.com"])
+    c = sender_case(d, madeup_out)
+    decide(c, "RI1", "ask")
+    after_the_press(page, c)
+    [message] = c.read_step("result")["messages"]
+    assert (message["status"], message["cause"], message["address_from"]) == ("not sent (test mode: not your own address)", "test_mode", "sender")
+    assert sent_lines(c) == []
+
+
+def test_a_decision_to_ask_says_when_the_question_goes_to_the_sender_of_the_e_mail(tmp_path, madeup_out):
+    """P26, point 4: with no address for S07, the sender kept with the case and sender_as_supplier_address on, "Leverancier vragen"
+    saved says that the question goes to the supplier, to the sender of the e-mail its confirmation came in, by name and never by
+    the address; S07's own address set, the row says what it says today."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    smtp = {"send_via": "smtp", "smtp_host": "smtp.example.com", "smtp_user": "aid@example.com"}
+    path, d, page, _ = sending_page(tmp_path, madeup_out, environ={PASSWORD_ENV: "made-up"}, supplier_emails={},
+                                    sender_as_supplier_address=True, **smtp)
+    c = sender_case(d, madeup_out)
+    [row] = decision_rows(page, shown_state(page, c)).values()
+    note = row.radio_save.fn("ask", False, "nl", shown_state(page, c))[0]
+    assert note == noted(nl["row_saved"], nl["row_asks_sender"].format(supplier="S07"), nl["row_all_decided"]) and S07_SENDER not in str(note)
+    assert nl["row_asks_sender"].format(supplier="S07") == "Bij afsluiten gaat er een vraag naar S07, aan de afzender van de e-mail met de bevestiging."
+    assert en["row_asks_sender"].format(supplier="S07") == "When you close, a question goes to S07, to the sender of the e-mail with the confirmation."
+    assert row.radio_save.fn("ask", False, "en", shown_state(page, c))[0] == noted(en["row_saved"], en["row_asks_sender"].format(supplier="S07"),
+                                                                                  en["row_all_decided"])
+    changed_on_disk(path, supplier_emails={"S07": SUPPLIER})
+    assert row.radio_save.fn("ask", False, "nl", shown_state(page, c))[0] == noted(
+        "Opgeslagen.", "Bij afsluiten gaat er een vraag naar S07.", "Alles is besloten: u kunt de zaak afsluiten.")
 
 
 def test_a_decision_to_ask_says_where_the_question_goes(tmp_path, madeup_out):

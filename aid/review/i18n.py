@@ -43,7 +43,7 @@ and the press of "handled_go" says "item_handled_done"; "item_gone" is the line 
 A case chosen on that tab has the headings "documents" and "record" above its documents and its lists, "undo_title" above the part
 to undo a write, and "empty:<list>" in the place of a list without a row. A decision row of it says where its values were read,
 "source_po" and "source_doc" with "source_place", and its note says "row_saved" once the decision is saved, then for "Leverancier
-vragen" where the question goes ("row_asks", "row_asks_no_address" or "row_asks_as_file"), or why it would not go, when the close
+vragen" where the question goes ("row_asks", "row_asks_sender", "row_asks_no_address" or "row_asks_as_file"), or why it would not go, when the close
 would have no way to send it ("row_asks_unrouted:<cause>", by the cause of a mailer without a route: "no_mailbox", "no_password" or
 "settings"; or, after the supplier's address, "test_mode" for an address of the question that the guard of the test mode would
 keep back, and after that "sign_in" for the work mailbox with nobody signed in and "store" for a refused store of the sign-in), and
@@ -543,6 +543,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "row_all_decided": "Alles is besloten: u kunt de zaak afsluiten.",
         "row_open": "Dit punt blijft open: bij afsluiten blijft de zaak ter beoordeling.",
         "row_asks": "Bij afsluiten gaat er een vraag naar {supplier}.",
+        "row_asks_sender": "Bij afsluiten gaat er een vraag naar {supplier}, aan de afzender van de e-mail met de bevestiging.",
         "row_asks_no_address": ("Van {supplier} is geen e-mailadres bekend: vul het in onder Instellingen, Leveranciers, anders gaat de "
                                 "vraag niet weg."),
         "row_asks_as_file": "Verzenden staat op Bestanden: de vraag wordt als bestand bewaard en niet verzonden.",
@@ -1484,6 +1485,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "rules_count:many": "{count} wijzigingen in Uw regels",
         "rules_one_change": "{field}: {old} \u2192 {new}",
         "rules_empty": "leeg",
+        "settings_field:always_take_delivery_date": "Leverdatum van de leverancier altijd overnemen",
+        "settings_help:always_take_delivery_date": "Aan: een latere leverdatum neemt de assistent altijd over, ook voorbij de levertijd plus de marge en ook van een leverancier zonder bekende levertijd. Een bevestiging zonder leverdatum en een regel die in delen wordt geleverd komen nog naar u, en een order boven de fiatteringsgrens gaat nog naar de fiatteur. Uit: zoals hierboven.",
+        "settings_short:always_take_delivery_date": "Aan: ook een latere datum buiten de marge neemt de assistent over.",
+        "settings_field:sender_as_supplier_address": "Geen e-mailadres bij de leverancier? Vraag de afzender van de e-mail",
+        "settings_help:sender_as_supplier_address": "Aan: heeft een leverancier geen e-mailadres onder Leveranciers, dan gaat een vraag naar het adres waar de e-mail met de bevestiging vandaan kwam (het antwoordadres van die e-mail, anders de afzender). Een adres onder Leveranciers gaat altijd voor. Een e-mail die u zelf hebt doorgestuurd telt niet, en een bevestiging die niet per e-mail kwam heeft geen afzender: dan komt de zaak naar u, zoals nu. Het adres geldt alleen voor die ene zaak.",
+        "settings_short:sender_as_supplier_address": "Aan: zonder adres gaat de vraag naar de afzender van de e-mail.",
+        "settings_supplier_incoterm": "Leveringsconditie (Incoterm) mag ontbreken: geen vraag",
+        "settings_supplier_price": "Prijsverschil altijd overnemen (bijvoorbeeld een dienstverlener)",
+        "settings_supplier_column:rules": "Niet naar u",
+        "suppliers_rule:incoterm": "Incoterm",
+        "suppliers_rule:price": "Prijs",
+        "rules_on": "aan",
+        "rules_off": "uit",
         "rules_unit:percent": "%",
         "rules_unit:euro": "euro",
         "rules_unit:days": "dagen",
@@ -1946,6 +1960,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "row_all_decided": "Everything is decided: you can close the case.",
         "row_open": "This item stays open: when you close, the case stays for review.",
         "row_asks": "When you close, a question goes to {supplier}.",
+        "row_asks_sender": "When you close, a question goes to {supplier}, to the sender of the e-mail with the confirmation.",
         "row_asks_no_address": "There is no e-mail address for {supplier}: fill it in under Settings, Suppliers, or the question will not go.",
         "row_asks_as_file": "Sending is set to Files: the question is kept as a file and not sent.",
         "row_asks_unrouted:no_mailbox": ("No mailbox is connected: connect a mailbox under Settings, Mailbox and AI, or the question will "
@@ -2859,6 +2874,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "rules_count:many": "{count} changes in Your rules",
         "rules_one_change": "{field}: {old} \u2192 {new}",
         "rules_empty": "empty",
+        "settings_field:always_take_delivery_date": "Always take over the supplier's delivery date",
+        "settings_help:always_take_delivery_date": "On: the aid always takes over a later delivery date, also beyond the lead time plus the margin and also of a supplier without a known lead time. A confirmation without a delivery date and a line delivered in parts still come to you, and an order above the authorization limit still goes to the approver. Off: as above.",
+        "settings_short:always_take_delivery_date": "On: the assistant also takes over a later date beyond the margin.",
+        "settings_field:sender_as_supplier_address": "No address for the supplier? Ask the sender of the e-mail",
+        "settings_help:sender_as_supplier_address": "On: when a supplier has no e-mail address under Suppliers, a question goes to the address the e-mail with the confirmation came from (the reply address of that e-mail, else its sender). An address under Suppliers always comes first. An e-mail you forwarded yourself does not count, and a confirmation that did not come by e-mail has no sender: then the case comes to you, as now. The address counts for that one case only.",
+        "settings_short:sender_as_supplier_address": "On: without an address, the question goes to the e-mail's sender.",
+        "settings_supplier_incoterm": "The Incoterm may be missing: no question",
+        "settings_supplier_price": "Always take over a price difference (a service supplier, for example)",
+        "settings_supplier_column:rules": "Not to you",
+        "suppliers_rule:incoterm": "Incoterm",
+        "suppliers_rule:price": "Price",
+        "rules_on": "on",
+        "rules_off": "off",
         "rules_unit:percent": "%",
         "rules_unit:euro": "euro",
         "rules_unit:days": "days",

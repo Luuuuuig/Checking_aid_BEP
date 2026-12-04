@@ -603,3 +603,131 @@ def test_findings_by_id_gives_the_finding_each_action_names():
     by_id = findings_by_id(f)
     assert sorted(i for a in route(f, ctx(), SETTINGS) for i in a.finding_ids) == sorted(by_id) == ["F1", "U1", "U2", "U3"]
     assert (by_id["F1"], by_id["U1"], by_id["U2"], by_id["U3"]) == (f.flags[0], *f.uncompared)
+
+
+# --- P26: the rules per supplier and the delivery date (design of 4 December 2026) ---
+
+NOT_NEEDED = "required information not needed for this supplier"
+TAKEN_OVER = "price taken over: no threshold for this supplier"
+KEPT = "article price not changed for this supplier"             # Yijie, 4 December: a service supplier's article price stays
+ALWAYS = "delivery date taken over: always take over the supplier's date"
+
+
+def acted(*items, settings=SETTINGS, **context) -> list[tuple]:
+    """The actions as (route, rule_id, finding_ids, reason, setting, the kinds of their operations)."""
+    return [(a.route, a.rule_id, a.finding_ids, a.reason, a.setting, [op.kind for op in a.ops])
+            for a in route(findings(*items), ctx(**context), settings)]
+
+
+def with_rules(**values) -> Settings:
+    return SETTINGS.model_copy(update=values)
+
+
+def test_a_missing_incoterm_of_a_supplier_marked_not_needed_is_settled_without_a_question():
+    """Point 1: for a supplier on incoterm_not_needed_suppliers a confirmation without an Incoterm is no question: R08 settles it as
+    AUTO without a write, citing the setting, and with nothing else open the case is attached and confirmed (R01). At the default it
+    is asked, as today, without a setting."""
+    assert acted(incoterm_flag()) == [("ASK", "R08", ["F1"], "ask the supplier about the required information", None, [])]
+    marked = with_rules(incoterm_not_needed_suppliers=["S1"])
+    assert acted(incoterm_flag(), settings=marked) == [("AUTO", "R08", ["F1"], NOT_NEEDED, "incoterm_not_needed_suppliers", []),
+                                                       ("AUTO", "R01", [], "attach and confirm", None, ["attach_document", "set_status"])]
+    assert acted(incoterm_flag(), settings=marked, supplier="S2")[0][:2] == ("ASK", "R08")             # another supplier: asked
+    off = with_rules(incoterm_not_needed_suppliers=["S1"], messages_off_suppliers=["S1"])
+    assert acted(incoterm_flag(), settings=off)[0][:5] == ("AUTO", "R08", ["F1"], NOT_NEEDED, "incoterm_not_needed_suppliers")
+
+
+def test_a_different_incoterm_is_still_asked_for_a_supplier_marked_not_needed():
+    different = flag("required_info", None, "DAP Rotterdam", "EXW Venlo", "different")
+    assert acted(different, settings=with_rules(incoterm_not_needed_suppliers=["S1"])) == [
+        ("ASK", "R08", ["F1"], "ask the supplier about the required information", None, [])]
+
+
+def test_a_price_above_the_threshold_of_a_supplier_marked_taken_over_is_taken_over_on_the_po_line_only():
+    """Point 2: for a supplier on price_taken_over_suppliers (a service supplier) a price above the threshold is R04, citing the
+    setting; so is a price whose line's quantity is unknown, which only the threshold needs. Its article's price is not changed
+    (Yijie, 4 December 2026: "Don't change the article price for a service supplier"): the one write is the PO line's price."""
+    above = price_flag("1", po="12.50", doc="14.00", qty="3")
+    assert acted(above)[0][:5] == ("REVIEW", "R05", ["F1"], "price above threshold", None)
+    marked = with_rules(price_taken_over_suppliers=["S1"])
+    assert acted(above, settings=marked) == [("AUTO", "R04", ["F1"], f"{TAKEN_OVER}; {KEPT}", "price_taken_over_suppliers", ["po_line_price"]),
+                                             ("AUTO", "R01", [], "attach and confirm", None, ["attach_document", "set_status"])]
+    [taken, _] = route(findings(above), ctx(), marked)
+    assert [(op.line_id, op.old_value, op.new_value) for op in taken.ops] == [("1", "12.50", "14.00")]
+    assert acted(price_flag("1", po="12.50", doc="14.00", qty=None), settings=marked)[0][:6] == (
+        "AUTO", "R04", ["F1"], f"{TAKEN_OVER}; {KEPT}", "price_taken_over_suppliers", ["po_line_price"])
+    assert acted(above, settings=marked, po_item_code={})[0][3] == f"{TAKEN_OVER}; {KEPT}"
+    assert acted(above, settings=marked, supplier="S2")[0][:2] == ("REVIEW", "R05")
+
+
+def test_a_price_within_the_threshold_of_a_marked_supplier_leaves_the_article_price_too():
+    """Within the threshold a marked supplier's price is taken over on the PO line as today, and its article's price is not changed
+    either, which the reason says and the setting decided; another supplier's article price changes as today."""
+    within = price_flag("1", po="12.50", doc="12.70", qty="3")
+    assert acted(within, settings=with_rules(price_taken_over_suppliers=["S1"]))[0] == (
+        "AUTO", "R04", ["F1"], f"price within threshold; {KEPT}", "price_taken_over_suppliers", ["po_line_price"])
+    assert acted(within, settings=with_rules(price_taken_over_suppliers=["S2"]))[0] == (
+        "AUTO", "R04", ["F1"], "price within threshold", None, ["po_line_price", "article_price"])
+
+
+def test_a_missing_price_and_a_split_line_stay_with_the_buyer_for_a_marked_supplier():
+    marked = with_rules(price_taken_over_suppliers=["S1"])
+    assert acted(price_flag("1", po="12.50", doc=None, qty="3"), settings=marked)[0][:5] == (
+        "REVIEW", "R05", ["F1"], "no price on the document", None)
+    quantity = Match(field="quantity", po_line_ids=["1"], doc_line_ids=["1", "2"], value="10")
+    parts = (flag("price", "1", "12.50", "14.70", "different", doc_line_id="1"), flag("price", "1", "12.50", "14.60", "different", doc_line_id="2"))
+    assert [a[:2] for a in acted(*parts, quantity, settings=marked)] == [("REVIEW", "R05"), ("REVIEW", "R05")]
+
+
+def test_always_take_delivery_date_takes_a_date_beyond_the_lead_time_and_without_one():
+    """Point 3: with always_take_delivery_date a later date is R02 also beyond the lead time plus the tolerance and for a supplier
+    without a known lead time, citing the setting; a date within keeps today's reason and cites nothing."""
+    beyond = date_flag("1", po="2026-11-16", doc="2026-12-04")
+    always = with_rules(always_take_delivery_date=True)
+    assert acted(beyond)[0][:5] == ("REVIEW", "R03", ["F1"], "delivery date beyond the lead time plus the tolerance", None)
+    assert acted(beyond, settings=always) == [("AUTO", "R02", ["F1"], ALWAYS, "always_take_delivery_date", ["po_line_date"]),
+                                              ("AUTO", "R01", [], "attach and confirm", None, ["attach_document", "set_status"])]
+    [taken, _] = route(findings(beyond), ctx(), always)
+    assert [(op.line_id, op.old_value, op.new_value) for op in taken.ops] == [("1", "2026-11-16", "2026-12-04")]
+    unknown = date_flag("1", po="2026-11-16", doc="2026-11-17")
+    assert acted(unknown, settings=always, supplier_lead_time_days=None)[0][:5] == ("AUTO", "R02", ["F1"], ALWAYS, "always_take_delivery_date")
+    within = date_flag("1", po="2026-11-16", doc="2026-12-03")
+    assert acted(within, settings=always)[0][:5] == ("AUTO", "R02", ["F1"], "delivery date within the lead time plus the tolerance", None)
+    earlier = date_flag("1", po="2026-11-16", doc="2026-11-10")
+    assert acted(earlier, settings=always)[0][:5] == ("AUTO", "R02", ["F1"], "delivery date earlier than the PO date", None)
+
+
+def test_always_take_delivery_date_leaves_a_missing_date_and_a_split_line_with_the_buyer():
+    always = with_rules(always_take_delivery_date=True)
+    assert acted(date_flag("1", po="2026-11-16", doc=None), settings=always)[0][:5] == (
+        "REVIEW", "R03", ["F1"], "no delivery date on the document", None)
+    parts = (flag("delivery_date", "1", "2026-11-16", "2026-11-20", "later", doc_line_id="1"),
+             flag("delivery_date", "1", "2026-11-16", "2026-11-30", "later", doc_line_id="2"))
+    assert [a[:2] for a in acted(*parts, settings=always)] == [("REVIEW", "R03"), ("REVIEW", "R03")]
+
+
+def test_a_rule_of_p26_on_a_po_above_the_authorization_asks_for_reapproval():
+    """The approver is still asked for a PO above the authorization: an action of rule 2 or 3 becomes R10 with its writes, keeping
+    the setting that decided it; with the PO's total unknown it goes to the buyer under R10, without its writes."""
+    rules = with_rules(price_taken_over_suppliers=["S1"], always_take_delivery_date=True)
+    items = (price_flag("1", po="12.50", doc="14.00", qty="3"), date_flag("2", po="2026-11-16", doc="2026-12-30"))
+    above = route(findings(*items), ctx(po_above_authorization=True, po_date={"2": "2026-11-16"}), rules)
+    assert [(a.route, a.rule_id, a.base_rule_id, a.setting) for a in above] == [
+        ("AUTO", "R10", "R04", "price_taken_over_suppliers"), ("AUTO", "R10", "R02", "always_take_delivery_date"), ("AUTO", "R01", None, None)]
+    assert above[0].reason == f"re-approval requested; R04 {TAKEN_OVER}; {KEPT}" and [op.kind for op in above[0].ops] == ["po_line_price"]
+    unknown = route(findings(*items), ctx(po_above_authorization=None, po_date={"2": "2026-11-16"}), rules)
+    assert [(a.route, a.rule_id, a.base_rule_id, a.ops) for a in unknown] == [("REVIEW", "R10", "R04", []), ("REVIEW", "R10", "R02", [])]
+
+
+def test_the_supplier_lists_of_p26_compare_names_exactly():
+    """The names are the PO's, compared exactly, as those of review_suppliers and messages_off_suppliers are."""
+    lists = with_rules(incoterm_not_needed_suppliers=["s1", " S1"], price_taken_over_suppliers=["s1", "S1 "])
+    assert acted(incoterm_flag(), settings=lists)[0][:2] == ("ASK", "R08")
+    assert acted(price_flag("1", po="12.50", doc="14.00", qty="3"), settings=lists)[0][:2] == ("REVIEW", "R05")
+
+
+def test_an_action_without_a_setting_dumps_as_before():
+    """An action that no rule of P26 decided has no key "setting" in its dump, so that step 06 of a case is what it was before."""
+    for action in route(findings(price_flag("1", po="12.50", doc="12.70", qty="3"), qty_flag("2")), ctx(), SETTINGS):
+        assert "setting" not in action.model_dump(mode="json")
+    [settled, _] = route(findings(incoterm_flag()), ctx(), with_rules(incoterm_not_needed_suppliers=["S1"]))
+    assert settled.model_dump(mode="json")["setting"] == "incoterm_not_needed_suppliers"

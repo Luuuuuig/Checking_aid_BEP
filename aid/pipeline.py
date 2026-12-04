@@ -34,8 +34,8 @@ is not "no difference") and the routing hands the case to the buyer. The decider
 answers as a call in the audit, for the version and for the lines alike, and a model decider (LlmDecider) is named as the decider's
 model of the audit. A reader that returns its model's response with the Document has the call recorded, and a reading by the LLM
 reader names the reader's model, with the version and the hash of its prompt. Each decision of the audit cites the settings its rule
-read (RULE_SETTINGS of aid/routing.py; for R10 also those of the rule it took its writes from) and the findings the action covers,
-by the ids the routing gives them.
+read (RULE_SETTINGS of aid/routing.py; for R10 also those of the rule it took its writes from; and the setting of package P26 that
+decided the action, when one did) and the findings the action covers, by the ids the routing gives them.
 
 A case whose PO number was found otherwise than as the one number of the PO number pattern (case.json's po_found_by: a held number
 chosen among the pattern's numbers, a held number when the pattern found none, the quick read by lines, or the runner's check again of
@@ -126,7 +126,8 @@ Execution carries out the actions in their order, so that R01, the routing's las
   was not made. An R10 action then sends its request to the approver to approve the PO again (template "reapproval",
   render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none.
 - An ASK action sends its question to the supplier (render of aid/messaging), to the address settings.supplier_emails gives the PO's
-  supplier, the buyer in copy; its table shows each item's PO lines as the routing joins them ("1, 2"), with the item code and the
+  supplier, or, with sender_as_supplier_address and none there, to the sender the case kept (supplier_address; its record then
+  holds "address_from": "sender"), the buyer in copy; its table shows each item's PO lines as the routing joins them ("1, 2"), with the item code and the
   description of the first of them in the selected version.
 - Each finding of a REVIEW action is a review item, and an action about the whole case (no version, a new supplier without findings)
   is one item without a finding. Review items are numbered RI1, RI2, ... in the order they arise.
@@ -247,6 +248,7 @@ UNROUTED_WORDS = {"no_mailbox": "no mailbox connected", "no_password": "mail ser
                   TEST_MODE: "test mode: not your own address"}
 SENT = "sent"                                    # the status of a message the mailer sent
 UNADDRESSED = "no address for the supplier"      # why a question was not sent; with UNSENT, the reasons of their review items
+SENDER_ADDRESS = "sender"                        # address_from of a message sent to the sender a case kept (P26, supplier_address)
 UNSENT = "message not sent"
 BOUNCED = "message bounced"                      # the reason of the review item of a question that bounced
 UNREADABLE = "unreadable"                        # escalate_pending's reason for a case whose files it cannot read
@@ -280,6 +282,18 @@ TEMPLATE_FAILED = "the template reader failed: "
 NO_LINES = "the template reading has no lines"
 DISPOSITION_FILE = "dispositions.csv"
 DISPOSITION_COLUMNS = ("case_id", "version_selected", "line_id", "field", "decision", "source", "note")   # evaluation/templates/dispositions.csv
+
+
+def supplier_address(settings: Settings, supplier: str, case: Case) -> tuple[str | None, bool]:
+    """The address a question to the supplier goes to, and whether it is the sender of the e-mail the case's confirmation came in
+    (package P26): the supplier's address in supplier_emails first; else, with sender_as_supplier_address, the sender the case
+    kept (Case.sender, aid/sources/mailbox.py); else none (None, False), and the question is not sent for want of an address. The
+    pipeline, the close (aid/review/close.py) and the review page's line on "Leverancier vragen" take the address from here."""
+    if address := settings.supplier_emails.get(supplier):
+        return address, False
+    if settings.sender_as_supplier_address and case.sender:
+        return case.sender, True
+    return None, False
 
 
 def incomplete_reason(count: int) -> str:
@@ -713,30 +727,31 @@ class _Run:
             self.record(action, template, items, f"not sent ({UNROUTED_WORDS.get(cause, cause)})", cause=cause)
             self.review_findings(UNSENT, action.finding_ids)
             return
+        address, from_sender = supplier_address(self.settings, self.ctx.supplier, self.case) if made is None else (None, False)
         if made is not None:
             message = render_reapproval(made, self.ctx, self.settings).model_copy(update={"case_id": self.case.case_id})
-        elif address := self.settings.supplier_emails.get(self.ctx.supplier):
+        elif address is not None:
             spec = MessageSpec(template=template, items=[self.with_po_line(item) for item in items])
             message = render(spec, self.case, self.ctx, self.settings, address)
         else:
             self.record(action, template, items, f"not sent ({UNADDRESSED})")
             self.review_findings(UNADDRESSED, action.finding_ids)
             return
-        unconfirmed = {}
+        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
         try:
             sent = route.send(message)
         except NotOwnAddress:                        # the test mode: an address of the message is none of the owner's own
-            self.record(action, template, items, f"not sent ({UNROUTED_WORDS[TEST_MODE]})", cause=TEST_MODE)
+            self.record(action, template, items, f"not sent ({UNROUTED_WORDS[TEST_MODE]})", cause=TEST_MODE, **whence)
             self.review_findings(UNSENT, action.finding_ids)
             return
         except HandOverUnconfirmed as doubt:         # it may have left: recorded as sent, so that a reply finds its case, and not sent again
             sent, unconfirmed = doubt.record, {"unconfirmed": True}
         except Exception as error:                   # whatever stops the mailer, the run goes on and the buyer sends the message
-            self.record(action, template, items, f"not sent ({type(error).__name__})", error=f"{type(error).__name__}: {error}")
+            self.record(action, template, items, f"not sent ({type(error).__name__})", error=f"{type(error).__name__}: {error}", **whence)
             self.review_findings(UNSENT, action.finding_ids)
             return
         self.record(action, template, items, SENT, message_id=sent.message_id, to=sent.to, subject=sent.subject, sent_at=sent.sent_at,
-                    refused_cc=sent.refused_cc, **unconfirmed)
+                    refused_cc=sent.refused_cc, **unconfirmed, **whence)
         record_sent(self.case, sent)                 # after the result and the audit, so that a message sent is never without a record
 
     def record(self, action: Action, template: str, items: list[dict], status: str, error: str | None = None,
@@ -929,11 +944,12 @@ def _closed_cases(cases_root: Path, supplier: str, this_case: str) -> int:
 
 def _thresholds(action: Action, ctx: CaseContext, settings: Settings) -> dict:
     """The settings the action's rule read (RULE_SETTINGS), and for an R10 action those of the rule it took its writes from, by name,
-    as JSON values. The authorization limit is "set" or "unset", never its amount, and supplier_lead_times holds the entry of the
-    case's supplier alone."""
+    as JSON values, and the setting of P26 that decided the action, when one did (Action.setting of aid/routing.py). The
+    authorization limit is "set" or "unset", never its amount, and supplier_lead_times holds the entry of the case's supplier
+    alone."""
     values = settings.model_dump(mode="json", exclude={"authorization_limit"})
     thresholds = {}
-    for name in (*RULE_SETTINGS.get(action.rule_id, ()), *RULE_SETTINGS.get(action.base_rule_id, ())):
+    for name in (*RULE_SETTINGS.get(action.rule_id, ()), *RULE_SETTINGS.get(action.base_rule_id, ()), *filter(None, [action.setting])):
         if name == "authorization_limit":
             thresholds[name] = "unset" if settings.authorization_limit is None else "set"
         elif name == "supplier_lead_times":

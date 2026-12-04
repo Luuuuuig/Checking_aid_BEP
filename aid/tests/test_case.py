@@ -178,3 +178,19 @@ def test_a_case_json_that_cannot_be_read_is_skipped_by_the_search_and_refused_by
     assert find_case_by_hash(cases, sha256_file(c.input_files[0])) == c
     with pytest.raises(ValueError, match=damaged.name):
         load_case(cases, damaged.name)
+
+
+def test_case_json_holds_the_sender_only_when_one_is_given(tmp_path):
+    """P26: the address taken from the e-mail a confirmation came in stands in case.json as `sender`, and only when one is given,
+    so that every other case.json is what it was; load_case and the search read it, and a sender that is no text reads as none."""
+    f = put(tmp_path, "conf.pdf", b"%PDF-1.4 made up")
+    c = open_case(tmp_path / "cases", "confirmation", [f], "250123", NOW, sender="verkoop@s01.example.com")
+    assert json.loads((c.root / "case.json").read_text(encoding="utf-8"))["sender"] == "verkoop@s01.example.com"
+    assert c.sender == load_case(tmp_path / "cases", c.case_id).sender == "verkoop@s01.example.com"
+    assert find_case_by_hash(tmp_path / "cases", sha256_file(f)).sender == "verkoop@s01.example.com"
+    plain = open_case(tmp_path / "cases", "confirmation", [f], "250124", NOW)
+    assert "sender" not in json.loads((plain.root / "case.json").read_text(encoding="utf-8"))
+    assert plain.sender is None and load_case(tmp_path / "cases", plain.case_id).sender is None
+    meta = json.loads((plain.root / "case.json").read_text(encoding="utf-8")) | {"sender": ["not", "text"]}
+    (plain.root / "case.json").write_text(json.dumps(meta), encoding="utf-8")
+    assert load_case(tmp_path / "cases", plain.case_id).sender is None

@@ -10,7 +10,7 @@ import re
 import pytest
 
 from aid.review import look
-from aid.review.buyer_settings import BUYER_FIELDS
+from aid.review.buyer_settings import BUYER_FIELDS, BUYER_SWITCHES
 from aid.review.i18n import STRINGS
 from aid.review.page import build_app, import_gradio
 from aid.tests.conftest import deps
@@ -20,6 +20,7 @@ SHORT = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_revi
 UNITS = {"price_pct": "percent", "price_abs": "euro", "lead_time_tolerance_days": "days", "first_cases_review": "cases",
          "ask_wait_working_days": "working-days"}
 FILLED = dict(zip(BUYER_FIELDS, SHOWN))
+N = len(BUYER_FIELDS)                                  # the fields of the form: fourteen since P26
 SAME = {"__type__": "update"}
 NEW = ("rules_typed", "rules_undone", "rules_checked", "rules_after_fill", "rules_relabelled", "rules_settled")
 SAVED, UNCHANGED = STRINGS["nl"]["settings_buyer_saved"], STRINGS["nl"]["settings_buyer_unchanged"]
@@ -76,7 +77,9 @@ def test_each_rule_field_has_a_short_help_and_its_full_help_folded(tmp_path, mad
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     fields = fields_of(page)
-    assert list(fields) == [*BUYER_FIELDS[:9], "own_addresses", "language", "approver_email"]
+    assert list(fields) == ["price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review",
+                            "ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "digest", "digest_time", "buyer_email",
+                            "own_addresses", "language", "approver_email"]
     order = inside(section(page, "regels"))
     for field, block in fields.items():
         assert block.label == nl[f"settings_field:{field}"] and block.info == nl[f"settings_short:{field}"], field
@@ -127,10 +130,10 @@ def test_a_typed_change_marks_the_field_and_counts_it(tmp_path, madeup_out):
     save = bound(page, "save_buyer")
     language = fns_named(page, "review_texts")[0].inputs[0]
     assert sorted(f.targets) == sorted((fields[field]._id, "input") for field in BUYER_FIELDS)
-    assert f.inputs[:12] == [fields[field] for field in BUYER_FIELDS] and f.inputs[12] is save.inputs[12]
-    assert f.inputs[13] is bound(page, "rules_checked").outputs[-1] and f.inputs[14] is save.outputs[0] and f.inputs[15:] == [language]
-    assert f.outputs[:12] == [fields[field] for field in BUYER_FIELDS]
-    assert [block.elem_id for block in f.outputs[12:]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
+    assert f.inputs[:N] == [fields[field] for field in BUYER_FIELDS] and f.inputs[N] is save.inputs[N]
+    assert f.inputs[N + 1] is bound(page, "rules_checked").outputs[-1] and f.inputs[N + 2] is save.outputs[0] and f.inputs[N + 3:] == [language]
+    assert f.outputs[:N] == [fields[field] for field in BUYER_FIELDS]
+    assert [block.elem_id for block in f.outputs[N:]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
     assert (f.queue, f.trigger_mode, f.show_progress) == (False, "always_last", "hidden")
     *marks, changes, undo, note = f.fn(*typed(ask_wait_working_days="4"), FILLED, {}, "", "nl")
     assert all("value" not in mark for mark in marks) and note == SAME
@@ -142,8 +145,8 @@ def test_a_typed_change_marks_the_field_and_counts_it(tmp_path, madeup_out):
     assert [i for i, mark in enumerate(marks) if "ia-changed" in mark["elem_classes"]] == [0, 5, 6]
     assert "3 changes in Your rules" in changes["value"] and "<b>" not in changes["value"] and "→" not in changes["value"]
     assert html.escape(f"{nl['settings_field:digest']}: {nl['settings_digest:daily']} → {nl['settings_digest:per_case']}") in (
-        f.fn(*typed(digest="per_case"), FILLED, {}, "", "nl")[12]["value"])
-    assert html.escape(f"{nl['settings_field:buyer_name']}: {nl['rules_empty']} → <b>") in f.fn(*typed(buyer_name="<b>"), FILLED, {}, "", "nl")[12]["value"]
+        f.fn(*typed(digest="per_case"), FILLED, {}, "", "nl")[N]["value"])
+    assert html.escape(f"{nl['settings_field:buyer_name']}: {nl['rules_empty']} → <b>") in f.fn(*typed(buyer_name="<b>"), FILLED, {}, "", "nl")[N]["value"]
     *marks, changes, undo, note = f.fn(*typed(price_pct=" 2 "), FILLED, {}, "", "nl")      # a space around a text is no change, as a save reads it
     assert not [mark for mark in marks if "ia-changed" in mark["elem_classes"]] and changes["visible"] is False and undo["visible"] is False
     *marks, changes, undo, note = f.fn(*typed(), None, None, None, "nl")                    # a form whose fill the page no longer knows: no marks
@@ -217,16 +220,16 @@ def test_undo_brings_back_the_file_values(tmp_path, madeup_out):
     [undo] = [block for block in inside(section(page, "regels")) if getattr(block, "elem_id", None) == "rules-undo"]
     save = bound(page, "save_buyer")
     assert f.targets == [(undo._id, "click")] and len(f.inputs) == 1 and f.inputs[0] is fns_named(page, "review_texts")[0].inputs[0]
-    assert f.outputs[:12] == [fields[field] for field in BUYER_FIELDS] and f.outputs[12] is save.inputs[12]          # what it was filled with
-    assert [block.elem_id for block in f.outputs[13:16]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
-    assert f.outputs[16] is bound(page, "rules_checked").outputs[-1]                                                 # the refusals held
+    assert f.outputs[:N] == [fields[field] for field in BUYER_FIELDS] and f.outputs[N] is save.inputs[N]          # what it was filled with
+    assert [block.elem_id for block in f.outputs[N + 1:N + 4]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
+    assert f.outputs[N + 4] is bound(page, "rules_checked").outputs[-1]                                              # the refusals held
     by_hand(path, price_pct="3.5", buyer_name="A. Buyer")
     shown = f.fn("nl")
-    assert [update["value"] for update in shown[:12]] == ["3,5", "25,00", "7", "0", "3", "A. Buyer", *SHOWN[6:]]
-    assert [update["elem_classes"] for update in shown[:12]] == [classes(field) for field in BUYER_FIELDS]
-    assert shown[12] == dict(zip(BUYER_FIELDS, ["3,5", "25,00", "7", "0", "3", "A. Buyer", *SHOWN[6:]]))
-    assert shown[13]["visible"] is False and shown[14]["visible"] is False
-    assert shown[15] == {"__type__": "update", "value": "", "elem_classes": ["answer"]} and shown[16] == {}
+    assert [update["value"] for update in shown[:N]] == ["3,5", "25,00", "7", "0", "3", "A. Buyer", *SHOWN[6:]]
+    assert [update["elem_classes"] for update in shown[:N]] == [classes(field) for field in BUYER_FIELDS]
+    assert shown[N] == dict(zip(BUYER_FIELDS, ["3,5", "25,00", "7", "0", "3", "A. Buyer", *SHOWN[6:]]))
+    assert shown[N + 1]["visible"] is False and shown[N + 2]["visible"] is False
+    assert shown[N + 3] == {"__type__": "update", "value": "", "elem_classes": ["answer"]} and shown[N + 4] == {}
     after = path.read_bytes()
     f.fn("en")
     assert path.read_bytes() == after                                            # nothing written
@@ -248,10 +251,10 @@ def test_a_refused_field_is_marked_and_the_answer_says_why(tmp_path, madeup_out)
     save = bound(page, "save_buyer")
     checked = bound(page, "rules_checked")
     assert checked.trigger_after == save._id and checked.validator is None and (checked.queue, checked.show_progress) == (False, "hidden")
-    assert checked.inputs == [*save.inputs[:13], save.outputs[0], save.inputs[13]]
-    assert checked.outputs[:12] == [fields[field] for field in BUYER_FIELDS]
-    assert [block.elem_id for block in checked.outputs[12:15]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
-    assert type(checked.outputs[15]).__name__ == "State" and len(checked.outputs) == 16
+    assert checked.inputs == [*save.inputs[:N + 1], save.outputs[0], save.inputs[N + 1]]
+    assert checked.outputs[:N] == [fields[field] for field in BUYER_FIELDS]
+    assert [block.elem_id for block in checked.outputs[N:N + 3]] == ["rules-changes", "rules-undo", "settings-buyer-note"]
+    assert type(checked.outputs[N + 3]).__name__ == "State" and len(checked.outputs) == N + 4
     assert not fns_named(page, "rules_after_save") and not fns_named(page, "rules_refused_fields")
     form = typed(price_pct="200", digest_time="25:00", buyer_name="A. Koper", own_addresses="not an address")
     answer = save.fn(*form, FILLED, "nl")[0]
@@ -286,7 +289,7 @@ def test_save_clears_the_marks(tmp_path, madeup_out):
     assert after.fn(*values, filled, "", "nl")[-2]["elem_classes"] == ["answer"]
     path.write_text("{ no json", encoding="utf-8")                              # a file that cannot be read refuses the save
     note, line, *kept, filled_kept = save.fn(*typed(ask_wait_working_days="5"), filled, "nl")
-    assert kept == [SAME] * 12 and filled_kept == SAME
+    assert kept == [SAME] * N and filled_kept == SAME
     *marks, changes, undo, answer, held = after.fn(*typed(ask_wait_working_days="5"), filled, note, "nl")
     assert "ia-changed" in marks[4]["elem_classes"] and changes["visible"] is True and answer["elem_classes"][-1] == "tone-problem"
     assert held == {} and "ia-refused" not in marks[4]["elem_classes"]
@@ -297,8 +300,8 @@ def test_the_marks_are_cleared_when_the_form_is_filled_again(tmp_path, madeup_ou
     rules_after_fill takes the marks, the refusals and the count away."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     fill, after, typed_fn = bound(page, "buyer_opened"), bound(page, "rules_after_fill"), bound(page, "rules_typed")
-    assert after.trigger_after == fill._id and after.inputs == [*fill.outputs[1:14], typed_fn.inputs[15]]
-    assert after.outputs == [*typed_fn.outputs[:14], typed_fn.inputs[13]] and (after.queue, after.show_progress) == (False, "hidden")
+    assert after.trigger_after == fill._id and after.inputs == [*fill.outputs[1:N + 2], typed_fn.inputs[N + 3]]
+    assert after.outputs == [*typed_fn.outputs[:N + 2], typed_fn.inputs[N + 1]] and (after.queue, after.show_progress) == (False, "hidden")
     *marks, changes, undo, held = after.fn(*SHOWN, FILLED, "nl")
     assert changes["visible"] is False and [mark["elem_classes"] for mark in marks] == [classes(field) for field in BUYER_FIELDS]
     assert held == {}
@@ -340,10 +343,10 @@ def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
     f = bound(page, "rules_relabelled")
     language = fns_named(page, "review_texts")[0].inputs[0]
     assert f.targets == [(language._id, "change")] and f.queue is False and f.show_progress == "hidden"
-    assert f.inputs == [language, *bound(page, "rules_typed").inputs[:13]]
+    assert f.inputs == [language, *bound(page, "rules_typed").inputs[:N + 1]]
     assert [block.elem_id for block in f.outputs] == ["rules-changes", "rules-undo", "settings-buyer-note"]
     folds = [block for block in inside(section(page, "regels")) if getattr(block, "elem_classes", None) == ["ia-more-block"]]
-    assert len(folds) == 12 and not [g for g in page.fns.values() for block in folds if block in g.outputs]
+    assert len(folds) == N and not [g for g in page.fns.values() for block in folds if block in g.outputs]
     changes, undo, note = f.fn("en", *typed(price_pct="3"), FILLED)
     assert en["rules_count:one"] in changes["value"] and changes["visible"] is True
     assert undo == {"__type__": "update", "value": en["rules_undo"], "visible": True} and note == {"__type__": "update", "elem_classes": ["answer"]}
@@ -486,3 +489,39 @@ def test_the_mark_and_the_words_stand_right_under_the_field():
     assert "content: var(--ia-problem-words, none);" in words and "order: 3;" in words and "color: var(--ia-problem);" in words
     assert "flex-wrap: wrap;" in re.search(r"^\.block\.ia-row > label\.container > \.input-container \{([^}]*)\}", css, re.M)[1]
     assert "validation-error" not in css
+
+
+# --- P26: the two switches ---
+
+def test_the_two_switches_of_p26_are_ticks_beside_the_rules_they_change(tmp_path, madeup_out):
+    """"Leverdatum van de leverancier altijd overnemen" is a tick right under the margin of the delivery date, and "Afzender van de
+    e-mail gebruiken" a tick right under the wait for an answer; each with its short help and its full help folded under it."""
+    gr = import_gradio()
+    path, page, _ = tab(tmp_path, madeup_out, **BUYER)
+    fields = fields_of(page)
+    assert all(isinstance(fields[field], gr.Checkbox) for field in BUYER_SWITCHES)
+    assert not any(isinstance(fields[field], gr.Checkbox) for field in BUYER_FIELDS if field not in BUYER_SWITCHES)
+    order = [name for block in inside(section(page, "regels")) for name, field in fields.items() if block is field]
+    assert order.index("always_take_delivery_date") == order.index("lead_time_tolerance_days") + 1
+    assert order.index("sender_as_supplier_address") == order.index("ask_wait_working_days") + 1
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    assert (nl["settings_field:always_take_delivery_date"], en["settings_field:always_take_delivery_date"]) == (
+        "Leverdatum van de leverancier altijd overnemen", "Always take over the supplier's delivery date")
+    assert (nl["settings_field:sender_as_supplier_address"], en["settings_field:sender_as_supplier_address"]) == (
+        "Geen e-mailadres bij de leverancier? Vraag de afzender van de e-mail", "No address for the supplier? Ask the sender of the e-mail")
+    for field in BUYER_SWITCHES:
+        for strings in (nl, en):
+            assert strings[f"settings_help:{field}"] and "—" not in strings[f"settings_help:{field}"]
+
+
+def test_a_switch_shows_on_and_off_in_the_save_bar():
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    assert (nl["rules_on"], nl["rules_off"], en["rules_on"], en["rules_off"]) == ("aan", "uit", "on", "off")
+
+
+def test_a_switch_is_set_as_a_rule_and_marked_when_changed():
+    """A tick of P26 has its name in the weight of the other rules' names, and a changed tick carries the mark "Gewijzigd, nog niet
+    opgeslagen" after its name, as a changed field carries it under its box (seen in a browser on 4 December 2026)."""
+    css = look.RULES_CSS
+    assert ".block.ia-row > label.checkbox-container > .label-text { font-weight: 600; color: var(--ia-ink); }" in css
+    assert ".block.ia-row.ia-changed > label.checkbox-container::after { content: var(--ia-rules-changed);" in css

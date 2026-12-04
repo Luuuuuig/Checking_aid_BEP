@@ -1,9 +1,12 @@
 """What the settings tab of the review page shows and writes for the buyer, without gradio, so that it is tested without a page.
 
-The twelve settings of the form (BUYER_FIELDS) are the buyer's rules: the two price thresholds, the days a delivery date may pass the
+The fourteen settings of the form (BUYER_FIELDS) are the buyer's rules: the two price thresholds, the days a delivery date may pass the
 supplier's lead time, the first cases of a supplier that always come to the buyer, the wait for a supplier's answer, the name under
-the messages, the digest and its time, the buyer's address, the language and the approver's address, and the owner's own addresses
-of the test mode, which the page shows in the test mode only. shown gives them as the form shows them: the two price values with a
+the messages, the digest and its time, the buyer's address, the language and the approver's address, the owner's own addresses
+of the test mode, which the page shows in the test mode only, and the two switches of package P26 (BUYER_SWITCHES): the delivery date
+always taken over, and a question to a supplier without an address sent to the sender of the e-mail its confirmation came in. A
+switch is a tick: shown as True or False, read back as True only for True (or the text "true"), never a problem, and changed only when
+it was set or taken off (a tick the form lacks is off). shown gives them as the form shows them: the two price values with a
 decimal comma in Dutch and a point in English, without trailing zeros beyond two decimals ("2", "2,5"; the euro amount with two
 decimals at least, "25,00"), the whole numbers as text, the own addresses with a comma between them and the rest as it is. parse
 reads the form's texts back, all of them or the fields named only: a number with a comma or a point as its decimal mark and at most
@@ -16,12 +19,13 @@ in the page's language from i18n.STRINGS
 ("settings_problem:<kind>"), never the value itself. changed_fields gives the fields whose text differs from the text the form
 was filled with: a save writes those and no other, so that a setting the buyer did not touch is never written.
 
-The suppliers are the four settings that name a supplier (SUPPLIER_FIELDS): the address for the aid's questions, the lead time in
-days, the suppliers whose every case goes to the buyer and those the aid asks nothing by itself. supplier_rows lists every supplier
-any of them names and supplier_shown gives one supplier as the supplier form shows it (SUPPLIER_PARTS: its address, its lead time
-and its two ticks). supplier_update gives the four settings with the parts given of one supplier changed and its other parts left
-as the settings hold them; supplier_changes gives the parts of the form that differ from what it was filled with, so that a save
-changes those only. with_supplier sets all four parts of a supplier (or adds it), and without_supplier takes it out of all four.
+The suppliers are the six settings that name a supplier (SUPPLIER_FIELDS): the address for the aid's questions, the lead time in
+days, the suppliers whose every case goes to the buyer, those the aid asks nothing by itself, and the two lists of package P26: those
+whose missing Incoterm is no question, and those whose price difference above the threshold is taken over. supplier_rows lists every
+supplier any of them names and supplier_shown gives one supplier as the supplier form shows it (SUPPLIER_PARTS: its address, its lead
+time and its four ticks). supplier_update gives the six settings with the parts given of one supplier changed and its other parts
+left as the settings hold them; supplier_changes gives the parts of the form that differ from what it was filled with, so that a save
+changes those only. with_supplier sets all six parts of a supplier (or adds it), and without_supplier takes it out of all six.
 A name the settings already hold is used exactly as they hold it, also with a space around it, since it is the supplier's name as
 the purchase order gives it; any other name is a typed one and is trimmed, and must have 1 to 80 characters on one line. A name
 chosen in the page's dropdown is used as the file had it, also when the file no longer holds it at the save (another browser tab
@@ -35,10 +39,15 @@ from decimal import Decimal, InvalidOperation
 from aid.review.i18n import STRINGS
 from aid.settings import Settings, is_address, is_own_address
 
+BUYER_SWITCHES = ("always_take_delivery_date", "sender_as_supplier_address")      # the ticks of the form (P26)
 BUYER_FIELDS = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "buyer_name",
-                "digest", "digest_time", "buyer_email", "language", "approver_email", "own_addresses")
-SUPPLIER_FIELDS = ("supplier_emails", "supplier_lead_times", "review_suppliers", "messages_off_suppliers")
-SUPPLIER_PARTS = ("email", "lead_time", "review", "off")       # what the supplier form holds of one supplier, beside its name
+                "digest", "digest_time", "buyer_email", "language", "approver_email", "own_addresses", *BUYER_SWITCHES)
+SUPPLIER_FIELDS = ("supplier_emails", "supplier_lead_times", "review_suppliers", "messages_off_suppliers", "incoterm_not_needed_suppliers",
+                   "price_taken_over_suppliers")
+SUPPLIER_PARTS = ("email", "lead_time", "review", "off", "incoterm", "price")       # what the supplier form holds of one supplier, beside its name
+# The ticks of the supplier form and the list of the settings each of them puts the supplier on.
+SUPPLIER_TICKS = {"review": "review_suppliers", "off": "messages_off_suppliers", "incoterm": "incoterm_not_needed_suppliers",
+                  "price": "price_taken_over_suppliers"}
 NAME_LENGTH = 80                                 # the longest buyer's name and supplier's name
 DECIMALS = 2                                     # the most decimals of a percentage and of an amount
 _NUMBER = re.compile(r"\d+(?:[.,](\d+))?")       # a number as the form takes one: digits, and a comma or a point with digits after it
@@ -50,7 +59,7 @@ _CHOICES = {"digest": (("daily", "per_case"), "digest"), "language": (("nl", "en
 
 
 def shown(settings: Settings, language: str) -> dict:
-    """The twelve settings as the form shows them in the page's language (see the module docstring), in the order of BUYER_FIELDS."""
+    """The fourteen settings as the form shows them in the page's language (see the module docstring), in the order of BUYER_FIELDS."""
     values = {field: getattr(settings, field) for field in BUYER_FIELDS}
     values["price_pct"] = _decimal_text(settings.price_pct, 0, language)
     values["price_abs"] = _decimal_text(settings.price_abs, 2, language)
@@ -76,7 +85,9 @@ def parse(form: dict, language: str, only: Iterable[str] | None = None) -> tuple
         if field not in wanted:
             continue
         text = _text(form.get(field))
-        if field in ("price_pct", "price_abs"):
+        if field in BUYER_SWITCHES:
+            values[field] = _ticked(form.get(field))
+        elif field in ("price_pct", "price_abs"):
             number = _number(text)
             if number is not None and len(_NUMBER.fullmatch(text)[1] or "") > DECIMALS:
                 refuse(field, "decimals")
@@ -127,45 +138,49 @@ def parse(form: dict, language: str, only: Iterable[str] | None = None) -> tuple
 
 def changed_fields(form: Mapping, filled: Mapping) -> list[str]:
     """The fields of BUYER_FIELDS, in their order, whose text in the form differs from the text the form was filled with. A space
-    around a text is no difference, and a field either of them lacks counts as empty."""
-    return [field for field in BUYER_FIELDS if _text(form.get(field)) != _text(filled.get(field))]
+    around a text is no difference, and a field either of them lacks counts as empty; a switch differs when it was set or taken
+    off, a switch either of them lacks counting as off."""
+    def held(values: Mapping, field: str):
+        return _ticked(values.get(field)) if field in BUYER_SWITCHES else _text(values.get(field))
+    return [field for field in BUYER_FIELDS if held(form, field) != held(filled, field)]
 
 
 def supplier_names(settings: Settings) -> list[str]:
-    """Every supplier named in any of the four supplier settings, sorted by name without regard to case."""
-    names = {*settings.supplier_emails, *settings.supplier_lead_times, *settings.review_suppliers, *settings.messages_off_suppliers}
+    """Every supplier named in any of the six supplier settings, sorted by name without regard to case."""
+    names = {*settings.supplier_emails, *settings.supplier_lead_times, *(name for field in SUPPLIER_TICKS.values() for name in getattr(settings, field))}
     return sorted(names, key=lambda name: (name.casefold(), name))
 
 
 def supplier_rows(settings: Settings) -> list[list]:
-    """Every supplier named in any of the four supplier settings, sorted by name without regard to case: [name, e-mail address or
-    "", lead time in days or "", always to the buyer, no questions by itself]."""
-    return [[name, settings.supplier_emails.get(name, ""), settings.supplier_lead_times.get(name, ""), name in settings.review_suppliers,
-             name in settings.messages_off_suppliers] for name in supplier_names(settings)]
+    """Every supplier named in any of the six supplier settings, sorted by name without regard to case: [name, e-mail address or
+    "", lead time in days or "", always to the buyer, no questions by itself, a missing Incoterm no question, a price difference
+    taken over]."""
+    return [[name, settings.supplier_emails.get(name, ""), settings.supplier_lead_times.get(name, ""),
+             *(name in getattr(settings, field) for field in SUPPLIER_TICKS.values())] for name in supplier_names(settings)]
 
 
 def supplier_shown(settings: Settings, name: str) -> dict:
     """One supplier as the supplier form shows it (SUPPLIER_PARTS): its address and its lead time as text ("" when the settings
-    hold none; a lead time of 0 days is "0") and its two ticks. A name the settings do not hold gives the empty form."""
+    hold none; a lead time of 0 days is "0") and its four ticks. A name the settings do not hold gives the empty form."""
     lead_time = settings.supplier_lead_times.get(name)
     return {"email": settings.supplier_emails.get(name, ""), "lead_time": "" if lead_time is None else str(lead_time),
-            "review": name in settings.review_suppliers, "off": name in settings.messages_off_suppliers}
+            **{part: name in getattr(settings, field) for part, field in SUPPLIER_TICKS.items()}}
 
 
 def supplier_changes(form: Mapping, filled: Mapping) -> dict:
     """The parts of the supplier form (SUPPLIER_PARTS) whose value differs from the one the form was filled with, with the value
     the form holds. A space around a text is no difference, and neither is a part either of them lacks beside an empty one."""
     def held(values: Mapping, part: str):
-        return bool(values.get(part)) if part in ("review", "off") else _text(values.get(part))
+        return bool(values.get(part)) if part in SUPPLIER_TICKS else _text(values.get(part))
     return {part: form.get(part) for part in SUPPLIER_PARTS if held(form, part) != held(filled, part)}
 
 
 def supplier_update(settings: Settings, name, parts: Mapping, language: str = "nl", chosen: bool = False) -> tuple[dict, dict[str, str]]:
-    """The four supplier settings with the parts given of one supplier changed (the keys of SUPPLIER_PARTS that `parts` holds), and
+    """The six supplier settings with the parts given of one supplier changed (the keys of SUPPLIER_PARTS that `parts` holds), and
     the problem of each refused value, keyed by "supplier_name", "supplier_email" or "supplier_lead_time", in the language. A part
     that is not given stays as the settings hold it and is not read. An empty address takes the supplier out of supplier_emails,
-    else it must be an address; an empty lead time takes it out of supplier_lead_times, else a whole number from 0 to 365; the two
-    ticks put it in or take it out of the two lists. A supplier already named keeps its place in each setting; a new one is added
+    else it must be an address; an empty lead time takes it out of supplier_lead_times, else a whole number from 0 to 365; the four
+    ticks put it in or take it out of their four lists (SUPPLIER_TICKS). A supplier already named keeps its place in each setting; a new one is added
     at the end. The name is used as the settings hold it, or trimmed and checked when they do not hold it (see the module
     docstring); a name chosen in the page's dropdown (chosen) is the name as the file had it and is used as it is, also when the
     settings no longer hold it."""
@@ -186,26 +201,27 @@ def supplier_update(settings: Settings, name, parts: Mapping, language: str = "n
         _put(values["supplier_emails"], name, email or None)
     if "lead_time" in parts:
         _put(values["supplier_lead_times"], name, days)
-    if "review" in parts:
-        _tick(values["review_suppliers"], name, bool(parts["review"]))
-    if "off" in parts:
-        _tick(values["messages_off_suppliers"], name, bool(parts["off"]))
+    for part, field in SUPPLIER_TICKS.items():
+        if part in parts:
+            _tick(values[field], name, bool(parts[part]))
     return values, {}
 
 
-def with_supplier(settings: Settings, name, email, lead_time, always_review, no_messages, language: str = "nl") -> tuple[dict, dict[str, str]]:
-    """The four supplier settings with all four values of the supplier set (supplier_update with every part), and the problem of
-    each refused value. A supplier left without an address, a lead time and both ticks is in none of the four."""
-    return supplier_update(settings, name, {"email": email, "lead_time": lead_time, "review": always_review, "off": no_messages}, language)
+def with_supplier(settings: Settings, name, email, lead_time, always_review, no_messages, language: str = "nl", *,
+                  incoterm_not_needed: bool = False, price_taken_over: bool = False) -> tuple[dict, dict[str, str]]:
+    """The six supplier settings with all six values of the supplier set (supplier_update with every part), and the problem of
+    each refused value. A supplier left without an address, a lead time and all four ticks is in none of the six."""
+    return supplier_update(settings, name, {"email": email, "lead_time": lead_time, "review": always_review, "off": no_messages,
+                                            "incoterm": incoterm_not_needed, "price": price_taken_over}, language)
 
 
 def without_supplier(settings: Settings, name: str) -> dict:
-    """The four supplier settings with the supplier taken out of all four: the name as the settings hold it, or else trimmed."""
+    """The six supplier settings with the supplier taken out of all six: the name as the settings hold it, or else trimmed."""
     name, values = _name(settings, name)[0], _copies(settings)
     _put(values["supplier_emails"], name, None)
     _put(values["supplier_lead_times"], name, None)
-    _tick(values["review_suppliers"], name, False)
-    _tick(values["messages_off_suppliers"], name, False)
+    for field in SUPPLIER_TICKS.values():
+        _tick(values[field], name, False)
     return values
 
 
@@ -218,13 +234,18 @@ def _name(settings: Settings, name) -> tuple[str, bool]:
     return name.strip(), name.strip() in supplier_names(settings)
 
 
+def _ticked(value) -> bool:
+    """A tick of the form as a switch: True for True or the text "true" (in any case, a space around it no matter), else False."""
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
+
+
 def _text(value) -> str:
     """A value of a form as text without the space around it; "" for None."""
     return value.strip() if isinstance(value, str) else "" if value is None else str(value).strip()
 
 
 def _copies(settings: Settings) -> dict:
-    """The four supplier settings as copies, in the order of SUPPLIER_FIELDS, so that the settings themselves are not changed."""
+    """The six supplier settings as copies, in the order of SUPPLIER_FIELDS, so that the settings themselves are not changed."""
     return {field: (dict if isinstance(getattr(settings, field), dict) else list)(getattr(settings, field)) for field in SUPPLIER_FIELDS}
 
 

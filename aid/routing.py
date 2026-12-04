@@ -20,8 +20,10 @@ The rules (design specification, section 5), in the order they are tried:
   PO date is R02 AUTO, "delivery date earlier than the PO date", whatever the lead time, because R02 is tried before R03.
   Otherwise an unknown lead time is R03 REVIEW, "no lead time known for the supplier"; a document date at most the supplier's
   lead time plus lead_time_tolerance_days after the PO date is R02 AUTO, "delivery date within the lead time plus the
-  tolerance"; a later one is R03 REVIEW, "delivery date beyond the lead time plus the tolerance". R02 writes the document's date
-  over the PO line's (po_line_date).
+  tolerance"; a later one is R03 REVIEW, "delivery date beyond the lead time plus the tolerance". With always_take_delivery_date
+  (P26) such a later date, beyond the lead time plus the tolerance or of a supplier without a known lead time, is R02 AUTO
+  instead, "delivery date taken over: always take over the supplier's date"; a missing date and a split line stay R03. R02 writes
+  the document's date over the PO line's (po_line_date).
 - R04 and R05, a price flag, whose two values are net prices at the PO line's price basis (po_basis in the context; "1" for a
   line not in it). A split line is R05 REVIEW, "split line: parts differ", and a price missing on the document R05 REVIEW, "no
   price on the document". The quantity is the value of the line's quantity Match, else the PO value of its quantity Flag; a line
@@ -29,13 +31,19 @@ The rules (design specification, section 5), in the order they are tried:
   at most price_pct percent of the PO price and the difference per piece (divided by the basis) times the quantity is at most
   price_abs. It writes the document's price over the PO line's (po_line_price) and over the article's (article_price, for the
   line's item code in po_item_code; with no item code there is no article_price, and the reason says so). Otherwise R05 REVIEW,
-  "price above threshold".
+  "price above threshold". For a supplier on price_taken_over_suppliers (P26, a service supplier) a price above the threshold,
+  and one whose quantity is unknown, which only the threshold needs, is R04 AUTO instead, "price taken over: no threshold for this
+  supplier"; a missing price and a split line stay R05. For such a supplier R04 writes the PO line's price only and never the
+  article's, also within the threshold, and its reason ends "; article price not changed for this supplier" (Yijie's word of
+  4 December 2026: "Don't change the article price for a service supplier").
 - R06, a quantity or unit flag: ASK with the template quantity_unit. R07, a missing or an extra line: ASK with the template
   line_missing_extra; a line not in the cart is R07 REVIEW, "could not be placed". R08, a flag on the required information: ASK
   with the template missing_info. On a cart each of these questions is REVIEW instead, "cart: for the buyer" (the buyer corrects
   the cart or the PO before ordering), and for a supplier in messages_off_suppliers REVIEW, "messages off for this supplier".
   The questions of one template are one ASK action per case, listing all their items and finding ids, so that the supplier gets
-  one e-mail per template.
+  one e-mail per template. For a supplier on incoterm_not_needed_suppliers (P26) a flag on the required information that is
+  "missing on the document" is no question: R08 AUTO without operations, "required information not needed for this supplier",
+  whatever the supplier's messages; an Incoterm that differs from the PO's is asked as before.
 - R09. The uncompared items: one REVIEW action per reason, with that reason, listing the items that have it. No version in the
   findings: one REVIEW action, "no version selected", the version item. When the context holds a version, the flags still route
   by their rules and their operations carry the context's version.
@@ -71,7 +79,9 @@ it is empty for the version item and for R01, and findings_by_id gives the findi
 plain strings: po_line_ids and doc_line_ids (the ids joined by ", "), field, po_value and doc_value (a value in normal form, else
 its text as printed, else "").
 
-RULE_SETTINGS names the settings each rule reads, so that a record of a decision can cite them with it.
+RULE_SETTINGS names the settings each rule reads, so that a record of a decision can cite them with it. The four settings of P26 are
+not in it: an action that one of them decided names it in its own field `setting` (left out of a dump while None), so that the
+record of a decision cites it only then, and every record of a case that no rule of P26 decided stays as it was before P26.
 
 The values are read in the normal forms of aid/schema.py, which the comparison gives: a date or a number in another form raises,
 because it is a reader's error.
@@ -83,7 +93,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from aid.comparison import Findings, Flag, Uncompared, date_span
 from aid.execution.ops import OpKind, WriteOp
@@ -106,6 +116,10 @@ ORDERED, CONFIRMED = "Besteld", "Bevestigd"      # the PO's status before and af
 NO_VERSION = "no version selected"
 TOTAL_UNKNOWN = "PO total unknown"
 SPLIT_LINE = "split line: parts differ"
+NOT_NEEDED = "required information not needed for this supplier"              # P26, point 1
+PRICE_TAKEN_OVER = "price taken over: no threshold for this supplier"           # P26, point 2
+ARTICLE_KEPT = "article price not changed for this supplier"                    # P26, point 2: a service supplier's article price stays
+DATE_TAKEN_OVER = "delivery date taken over: always take over the supplier's date"   # P26, point 3
 
 _PO_LINE_KINDS = ("po_line_price", "po_line_date", "po_line_quantity")
 _FLAG_ID = re.compile(r"F(\d+)")
@@ -138,6 +152,9 @@ class Action(BaseModel):
     message: MessageSpec | None = None           # the question of an ASK action
     reason: str
     base_rule_id: str | None = None              # the rule an R10 action took its operations or its findings from (R02 or R04); None for any other
+    # The setting of P26 that decided the action (always_take_delivery_date, price_taken_over_suppliers or
+    # incoterm_not_needed_suppliers); None, and left out of a dump, for any other.
+    setting: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def route(findings: Findings, ctx: CaseContext, settings: Settings) -> list[Action]:
@@ -193,16 +210,19 @@ class _Rules:
         if doc_date is None:
             return _review("R03", flag, "no delivery date on the document")
         po_day, doc_day, lead_time = _compared_day(po_date), _compared_day(doc_date), self.ctx.supplier_lead_time_days
+        setting = None
         if doc_day < po_day:
             reason = "delivery date earlier than the PO date"
+        elif lead_time is not None and doc_day <= po_day + timedelta(days=lead_time + self.settings.lead_time_tolerance_days):
+            reason = "delivery date within the lead time plus the tolerance"
+        elif self.settings.always_take_delivery_date:
+            reason, setting = DATE_TAKEN_OVER, "always_take_delivery_date"
         elif lead_time is None:
             return _review("R03", flag, "no lead time known for the supplier")
-        elif doc_day <= po_day + timedelta(days=lead_time + self.settings.lead_time_tolerance_days):
-            reason = "delivery date within the lead time plus the tolerance"
         else:
             return _review("R03", flag, "delivery date beyond the lead time plus the tolerance")
         op = self.op("po_line_date", line_id=line_id, old_value=po_date, new_value=doc_date)
-        return Action(route="AUTO", rule_id="R02", finding_ids=[flag.flag_id], ops=[op], reason=reason)
+        return Action(route="AUTO", rule_id="R02", finding_ids=[flag.flag_id], ops=[op], reason=reason, setting=setting)
 
     def price(self, flag: Flag) -> Action:
         """R04 or R05 for a price flag."""
@@ -213,17 +233,25 @@ class _Rules:
             return _review("R05", flag, SPLIT_LINE)
         if doc_price is None:
             return _review("R05", flag, "no price on the document")
-        quantity = self.quantity(line_id)
-        if quantity is None:
+        quantity, setting = self.quantity(line_id), None
+        basis = Decimal(self.ctx.po_basis.get(line_id, "1"))
+        marked = self.ctx.supplier in self.settings.price_taken_over_suppliers
+        if quantity is not None and self.within_threshold(Decimal(po_price), Decimal(doc_price), quantity, basis):
+            reason = "price within threshold"
+        elif marked:
+            reason = PRICE_TAKEN_OVER
+        elif quantity is None:
             return _review("R05", flag, "quantity unknown for the price rule")
-        if not self.within_threshold(Decimal(po_price), Decimal(doc_price), quantity, Decimal(self.ctx.po_basis.get(line_id, "1"))):
+        else:
             return _review("R05", flag, "price above threshold")
-        ops, reason = [self.op("po_line_price", line_id=line_id, old_value=po_price, new_value=doc_price)], "price within threshold"
-        if item_code := self.ctx.po_item_code.get(line_id):
+        ops = [self.op("po_line_price", line_id=line_id, old_value=po_price, new_value=doc_price)]
+        if marked:                                  # a service supplier: the article's price stays as Exact has it
+            reason, setting = f"{reason}; {ARTICLE_KEPT}", "price_taken_over_suppliers"
+        elif item_code := self.ctx.po_item_code.get(line_id):
             ops.append(self.op("article_price", article_code=item_code, new_value=doc_price))     # the old article price is the writer's to read
         else:
             reason += "; article price not updated: item code unknown"
-        return Action(route="AUTO", rule_id="R04", finding_ids=[flag.flag_id], ops=ops, reason=reason)
+        return Action(route="AUTO", rule_id="R04", finding_ids=[flag.flag_id], ops=ops, reason=reason, setting=setting)
 
     def within_threshold(self, po_price: Decimal, doc_price: Decimal, quantity: Decimal, basis: Decimal) -> bool:
         """Whether a price difference is within both thresholds: at most price_pct percent of the PO price, and per piece times
@@ -254,6 +282,10 @@ class _Rules:
         return _review("R07", flag, "could not be placed")
 
     def required_info(self, flag: Flag) -> Action:
+        """R08: a question about the required information; for a supplier on incoterm_not_needed_suppliers, a missing Incoterm is
+        settled without a question and without a write (P26)."""
+        if flag.detail == "missing on the document" and self.ctx.supplier in self.settings.incoterm_not_needed_suppliers:
+            return Action(route="AUTO", rule_id="R08", finding_ids=[flag.flag_id], reason=NOT_NEEDED, setting="incoterm_not_needed_suppliers")
         return self.ask(flag, "R08", "missing_info", "ask the supplier about the required information")
 
     def ask(self, flag: Flag, rule_id: str, template: Template, reason: str) -> Action:

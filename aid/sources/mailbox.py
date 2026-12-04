@@ -29,6 +29,14 @@ in ScanResult.replies as (file, case id), and its case in ScanResult.answered wh
 question of the aid is unpacked as any other. A case whose saved result cannot be read leaves the e-mail in the folder as an error,
 with no copy filed.
 
+The sender (package P26). With the setting sender_as_supplier_address, the case of a confirmation that came in an e-mail keeps the
+address a reply to that e-mail goes to (reply_address: the Reply-To address, else the From address, in lower case) as the sender
+in its case.json, so that a question to a supplier without an address in supplier_emails goes to it (supplier_address of
+aid/pipeline.py). No sender is kept with the setting off, for a file that lies in the folder by itself, for an e-mail whose From
+address or reply address is one of the aid's own side (the buyer's, the aid's, the mailbox's, the signed-in account's: the buyer
+forwarded it) or of po_senders, or whose reply address is not one address with nothing around it (is_own_address of
+aid/settings.py) or cannot be written as UTF-8 (a header in raw 8-bit bytes); the case then opens without a sender.
+
 Duplicates. A document whose sha256 is already an input file of a case is skipped as "duplicate", whatever it would have been. The
 cases are searched for it once for each file, before the classification, so that a file that is sent again costs no decision and is a
 duplicate also when the decider cannot be reached. A copy of a confirmation in the same scan, which has no case yet when it is
@@ -228,7 +236,7 @@ from aid.readers.po_layout import PoLayout
 from aid.readers.po_pdf import fits, header_lines, layout_first_page
 from aid.readers.supplier_parser import LayoutTemplate, detect_template, load_templates, read_with_template
 from aid.schema import Document
-from aid.settings import Settings
+from aid.settings import Settings, is_own_address
 from aid.tryout_mark import TRYOUT_OUTSIDE, is_tryout_text, offers_tryouts
 
 DocClass = Literal["po_pdf", "confirmation", "packing_slip", "invoice", "quotation", "other"]
@@ -558,13 +566,14 @@ def _store_numbers(store: PoStore) -> list[str]:
     return [path.name for path in sorted(store.root.iterdir(), key=lambda path: (len(path.name), path.name)) if path.is_dir()]
 
 
-def open_free(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None) -> Case:
+def open_free(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None,
+              sender: str | None = None) -> Case:
     """open_case (aid/case.py) at `now`, or at the first second after it that gives the case an id no case has, trying CASE_ID_TRIES
     seconds; the last FileExistsError when none is free. Cases of one PO opened in the same second would get one case id. found_by is
     how the PO number was found when not as the pattern's one number (case.json's po_found_by)."""
     for seconds in range(CASE_ID_TRIES):
         try:
-            return open_case(cases_root, kind, files, po_number, now + timedelta(seconds=seconds), found_by)
+            return open_case(cases_root, kind, files, po_number, now + timedelta(seconds=seconds), found_by, sender)
         except FileExistsError as error:
             taken = error
     raise taken
@@ -641,9 +650,35 @@ def sender_of(eml: Path) -> str | None:
     """The address of the From header of the e-mail file, in lower case: of several addresses the first. None for an e-mail without
     a From header, and for one whose From header holds no address with a name before the at sign and a domain after it."""
     message = BytesParser(policy=policy.default).parsebytes(Path(eml).read_bytes(), headersonly=True)
-    sender = message["From"]
-    addresses = sender.addresses if sender is not None else ()
+    return _address_in(message, "From")
+
+
+def reply_address(eml: Path) -> str | None:
+    """The address a reply to the e-mail file goes to, in lower case: that of its Reply-To header, read as sender_of reads the From
+    header, else that of its From header; None when neither holds one, and when the parser cannot read the headers (P26: the
+    sender as the supplier's address; sender_of itself raises then, as it did before)."""
+    try:
+        message = BytesParser(policy=policy.default).parsebytes(Path(eml).read_bytes(), headersonly=True)
+        return _address_in(message, "Reply-To") or _address_in(message, "From")
+    except (AttributeError, ValueError, IndexError, LookupError):
+        return None
+
+
+def _address_in(message: EmailMessage, header: str) -> str | None:
+    """The first address of the header with a name before the at sign and a domain after it, in lower case; None without one."""
+    found = message[header]
+    addresses = found.addresses if found is not None else ()
     return next((f"{address.username}@{address.domain}".lower() for address in addresses if address.username and address.domain), None)
+
+
+def _writable(text: str) -> bool:
+    """Whether the text can be written as UTF-8, as case.json is: a header in raw 8-bit bytes is read with escape characters that
+    cannot."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _sent_by(sender: str, senders: list[str]) -> bool:
@@ -1027,7 +1062,7 @@ class _Scan:
         else:
             po_number, found_by = po_without_number(document.path, "\n".join(part for part in (document.email_text, document.text) if part),
                                                     document.text, self.store, self._templates)
-        case_id = self._open_case(document.path, po_number, found_by).case_id
+        case_id = self._open_case(document.path, po_number, found_by, self._sender(document.origin)).case_id
         self.outcome.new_cases.append(case_id)
         self.opened.add(document.sha256)
         self.event(document, "guess" if found_by is not None else "case", case_id)
@@ -1038,10 +1073,32 @@ class _Scan:
             self.templates = load_templates()
         return self.templates
 
-    def _open_case(self, path: Path, po_number: str | None, found_by: str | None) -> Case:
+    def _open_case(self, path: Path, po_number: str | None, found_by: str | None, sender: str | None = None) -> Case:
         """open_case at the time of the scan, or at the first second after it that gives the case an id no case has (open_free), with
-        how its PO was found when not as the pattern's one number."""
-        return open_free(self.cases_root, "confirmation", [path], po_number, self.now, found_by)
+        how its PO was found when not as the pattern's one number, and the sender the case keeps (_sender)."""
+        return open_free(self.cases_root, "confirmation", [path], po_number, self.now, found_by, sender)
+
+    def _sender(self, origin: Path) -> str | None:
+        """The address a question about the confirmation may go to, which its case keeps (P26; see "The sender" in the module
+        docstring): with sender_as_supplier_address, of an e-mail, the address a reply goes to (reply_address). None with the setting
+        off, for a file that is no e-mail, and for an e-mail from the aid's own side (a forwarded one: its From address is one of
+        self.own), from a sender of po_senders, or whose reply address is one of those, or no one address with nothing around it
+        (is_own_address of aid/settings.py: no comma, colon or quote, which a quoted Reply-To may hold), or holds what case.json
+        cannot hold (raw 8-bit bytes in the header, read as escape characters)."""
+        if not self.settings.sender_as_supplier_address or origin.suffix.lower() != ".eml":
+            return None
+        try:
+            sender = sender_of(origin)
+        except (AttributeError, ValueError, IndexError, LookupError):
+            return None
+        address = reply_address(origin)
+        own = {entry.strip().lower() for entry in self.own if entry and entry.strip()}
+        senders = self.settings.po_senders
+        if sender is None or address is None or not _writable(address) or not is_own_address(address) or {sender, address} & own:
+            return None
+        if senders and (_sent_by(sender, senders) or _sent_by(address, senders)):
+            return None
+        return address
 
     def event(self, document: _Document, outcome: str, detail: str) -> None:
         """Note what became of the document (see "Events" in the module docstring)."""

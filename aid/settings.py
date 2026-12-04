@@ -68,6 +68,23 @@ and the service reads only when no template fits or the template's reading is no
 With reader "parser" it changes nothing. While it is false it is left out of a dump of the settings, so that the audit record of a
 case is what it was before the setting existed. The settings tab writes it with its tick box under the choice of the reader.
 
+The rules of package P26 (design of 4 December 2026) are off by default, and each is left out of a dump of the settings while it
+is, so that the audit record and the freeze record of a case are what they were before the settings existed:
+- always_take_delivery_date: a later delivery date is taken over, also beyond the supplier's lead time plus
+  lead_time_tolerance_days and for a supplier without a known lead time (R02 of aid/routing.py); a missing date and a split line
+  still go to the buyer (R03).
+- incoterm_not_needed_suppliers: for a supplier listed, a confirmation without an Incoterm is no question (R08 settles it
+  without a write); an Incoterm that differs from the PO's is still asked.
+- price_taken_over_suppliers: for a supplier listed (a service supplier), a price difference above the threshold is taken over
+  as one within it (R04), on the PO line only: the article's price is never changed for such a supplier, also within the
+  threshold; a missing price and a split line still go to the buyer (R05).
+- sender_as_supplier_address: the scan keeps the address of the sender of the e-mail a confirmation came in with its case (the
+  Reply-To address, else the From address; reply_address of aid/sources/mailbox.py), and a question to a supplier without an
+  address in supplier_emails goes to it (supplier_address of aid/pipeline.py). The supplier's address in supplier_emails comes
+  first. No sender is kept of an e-mail from the aid's own side (a forwarded one) or from a sender of po_senders.
+The suppliers of the two lists are named as the PO names them, and compared exactly, as those of review_suppliers are. The settings
+tab writes all four.
+
 own_addresses are the owner's own e-mail addresses for the test mode, one address to each entry, with no name around it, no second
 address, no comma and no colon (a mail program reads "x:y@example.org" as a group that holds y@example.org, and the SMTP mailer would
 send to that address); an entry that is no such address is refused by its place (own_addresses.1), never by what it holds, as the
@@ -132,6 +149,9 @@ class Settings(BaseModel):
     price_pct: Decimal = Decimal("2.0")          # percent of the PO unit price
     price_abs: Decimal = Decimal("25.00")        # euro per line
     lead_time_tolerance_days: int = 7
+    # P26: a later delivery date of any supplier is taken over, also beyond the lead time plus the tolerance and without a known
+    # lead time (rule R02 of aid/routing.py). Left out of a dump while false.
+    always_take_delivery_date: bool = Field(default=False, exclude_if=lambda value: not value)
     ask_wait_working_days: int = 3
     first_cases_review: int = 5
     # Reserved: no module reads it yet. The cart pre-check runs through the batch (python3 -m aid.batch, kind "cart"), which files
@@ -140,6 +160,10 @@ class Settings(BaseModel):
     precheck_suppliers: list[str] = []
     review_suppliers: list[str] = []
     messages_off_suppliers: list[str] = []
+    # P26, per supplier as the PO names it: a missing Incoterm is no question (R08), and a price difference above the threshold is
+    # taken over (R04). Each left out of a dump while empty.
+    incoterm_not_needed_suppliers: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    price_taken_over_suppliers: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     digest: Literal["daily", "per_case"] = "daily"
     digest_time: str = "16:30"
     authorization_limit: Decimal | None = None
@@ -148,6 +172,9 @@ class Settings(BaseModel):
     aid_email: str
     approver_email: str
     supplier_emails: dict[str, str] = {}         # supplier, as the PO names it -> the address the aid's questions go to
+    # P26: a question to a supplier without an address goes to the sender of the e-mail its confirmation came in (see the docstring).
+    # Left out of a dump while false.
+    sender_as_supplier_address: bool = Field(default=False, exclude_if=lambda value: not value)
     po_number_pattern: str = r"(?i:PO|Inkooporder|Bestelling|Bestellung|Order)[\s:#-]*(\d{6,8})"
     cases_root: Path
     po_store_root: Path

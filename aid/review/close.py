@@ -23,8 +23,9 @@ from aid.execution.writer import LOG_FILE, WriteLog, WriteLogEntry, WriterError,
 from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, SENT_FILE, TEST_MODE, HandOverUnconfirmed, NotOwnAddress, SentRecord, question_ends,
                            record_sent, render, render_reapproval)
 # BUYER_RULE: the rule id of the buyer's decisions, in the write log and the disposition log
-from aid.pipeline import (BUYER_RULE, DISPOSITION_COLUMNS, DISPOSITION_FILE, LOOKS, NOT_APPLIED_LOOK, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED,
-                          UNROUTED_WORDS, UNSENT, CaseResult, Deps, ReviewItem, Status, asked_by_the_run, record_dispositions, waits_for_po)
+from aid.pipeline import (BUYER_RULE, DISPOSITION_COLUMNS, DISPOSITION_FILE, LOOKS, NOT_APPLIED_LOOK, NOT_SENT, RESULT_FILE, SENDER_ADDRESS, SENT,
+                          UNADDRESSED, UNROUTED_WORDS, UNSENT, CaseResult, Deps, ReviewItem, Status, asked_by_the_run, record_dispositions,
+                          supplier_address, waits_for_po)
 from aid.review.app import CAPTURE_FILE, DECISIONS_FILE, _context, _decision_log, _line, _saved_result, _selected_version, marked_replaced
 from aid.routing import CONFIRMED, ORDERED, MessageSpec, findings_by_id
 from aid.schema import DocLine
@@ -110,7 +111,9 @@ def close_case(case: Case, deps: Deps) -> CaseResult:
     holds an address that is not one of the owner's own (NotOwnAddress of aid/messaging): it is recorded "not sent (test mode: not
     your own address)", with the cause "test_mode" and no error text, and nothing of it is sent or written; a request to the approver
     stopped so stays pending, and keeps the case in review at each close until its addresses are own addresses or the test mode is
-    off. A supplier without an address in the settings gives "not sent (no address for the supplier)", with the cause "no_address".
+    off. A question goes to the address supplier_address of aid/pipeline.py gives: the supplier's in the settings, else, with
+    sender_as_supplier_address, the sender the case kept (P26), its record then holding "address_from": "sender". A supplier
+    without either gives "not sent (no address for the supplier)", with the cause "no_address".
     In each case nothing is recorded as asked, the case stays in review, and it gets a review item without a finding, once: "message
     not sent", or "no address for the supplier"; a later failure of the same question gives that item the reason of the latest one
     (ruling C7 of the clean-up of Task 44). Step 09 keeps which item belongs to which message (the changes of a request under
@@ -575,34 +578,36 @@ class _Close:
         route = mailer.current() if hasattr(mailer, "current") else mailer     # the mailer of send_via "auto" judges once per message
         if (cause := NO_DOCUMENT if self.mark is None else getattr(route, "unrouted", None)) is not None:
             return self.unsent_for(template, items, finding_ids, item_ids, cause)
+        address, from_sender = supplier_address(self.settings, self.ctx.supplier, self.case) if made is None else (None, False)
         if made is not None:
             message = render_reapproval(made, self.ctx, self.settings).model_copy(update={"case_id": self.case.case_id})
-        elif address := self.settings.supplier_emails.get(self.ctx.supplier):
+        elif address is not None:
             spec = MessageSpec(template=template, items=[self.with_po_line(item) for item in items])
             message = render(spec, self.case, self.ctx, self.settings, address)
         else:
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({UNADDRESSED})", cause=NO_ADDRESS)
-        unconfirmed = {}
+        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
         try:
             sent = route.send(message)            # through the route judged: a second look might give the file mailer of no route
         except NotOwnAddress:                     # the test mode: an address of the message is none of the owner's own
-            return self.unsent_for(template, items, finding_ids, item_ids, TEST_MODE)
+            return self.unsent_for(template, items, finding_ids, item_ids, TEST_MODE, **whence)
         except HandOverUnconfirmed as doubt:      # it may have left: recorded as sent, so that a reply finds its case, and not sent again
             sent, unconfirmed = doubt.record, {"unconfirmed": True}
         except Exception as error:                # whatever stops the mailer: not sent, the case stays in review, the next close sends it
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({type(error).__name__})",
-                               error=f"{type(error).__name__}: {error}", cause=getattr(error, "kind", "refused"))
+                               error=f"{type(error).__name__}: {error}", cause=getattr(error, "kind", "refused"), **whence)
         status = self.record(template, items, finding_ids, item_ids, SENT, message_id=sent.message_id, to=sent.to, subject=sent.subject,
-                             sent_at=sent.sent_at, refused_cc=sent.refused_cc, **unconfirmed)
+                             sent_at=sent.sent_at, refused_cc=sent.refused_cc, **unconfirmed, **whence)
         record_sent(self.case, sent if made is not None else sent.model_copy(update={"item_ids": item_ids}))     # a question: its items
         return status
 
-    def unsent_for(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], cause: str) -> str:
-        """Record a message that the close did not give to the mailer, for this cause, and hold the case in review."""
+    def unsent_for(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], cause: str, **whence: str) -> str:
+        """Record a message that the close did not give to the mailer, for this cause, and hold the case in review; `whence` says
+        where its address came from, when it was the sender a case kept (P26)."""
         self.held = True
-        return self.record(template, items, finding_ids, item_ids, f"not sent ({_NOT_SENT_WORDS.get(cause, cause)})", cause=cause)
+        return self.record(template, items, finding_ids, item_ids, f"not sent ({_NOT_SENT_WORDS.get(cause, cause)})", cause=cause, **whence)
 
     def record(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], status: str, error: str | None = None,
                **sent) -> str:

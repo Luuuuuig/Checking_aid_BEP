@@ -1220,6 +1220,28 @@ def test_a_confirmation_before_its_po_is_checked_again_as_a_new_case_in_the_pass
     assert cases_waiting_for_po(d.settings.cases_root) == [] and not (d.settings.cases_root / "runner.log").exists()
 
 
+def test_a_case_checked_again_for_its_po_keeps_its_sender(tmp_path, madeup_out):
+    """P26: a confirmation that came in an e-mail before its PO keeps its sender with its case, and the case that the pass which files
+    the PO opens in its place keeps that sender too, so that a question of the new case can go to it."""
+    now = [NINE]
+    d = waiting_deps(tmp_path, madeup_out, now)
+    d = d.model_copy(update={"settings": d.settings.model_copy(update={"sender_as_supplier_address": True})})
+    loop = _Loop(d)
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = "Verkoop <Verkoop@S01.example.com>", "aid@example.com", "Orderbevestiging"
+    message.set_content("Bijgaand onze bevestiging.")
+    message.add_attachment((madeup_out / "MU01_conf.pdf").read_bytes(), maintype="application", subtype="pdf", filename="MU01_conf.pdf")
+    (d.settings.watched_folder / "m.eml").write_bytes(message.as_bytes())
+    _pass(loop)
+    [first] = cases_of(d, "250101")
+    assert load_case(first.parent, first.name).sender == "verkoop@s01.example.com"
+    shutil.copy(madeup_out / "MU01_po_v1.pdf", d.settings.watched_folder)
+    now[0] = datetime(2026, 11, 12, 9, 2)
+    _pass(loop)
+    [_, second] = cases_of(d, "250101")
+    assert replaced_by(first) == second.name and load_case(second.parent, second.name).sender == "verkoop@s01.example.com"
+
+
 def test_the_old_case_is_replaced_and_not_reported_again(tmp_path, madeup_out):
     """Rule 7: the old case leaves the digest's list of cases to report, and the digest names the new case only; its result is closed
     with no supplier and the digest line to match, and its record of the replacement is in step 09 and in the audit record. A second
