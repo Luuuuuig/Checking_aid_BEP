@@ -46,10 +46,13 @@ jobs:
 
       # The command of the README, with warnings as errors and nothing written into the checkout. The two tests that start the real
       # launcher are left out, as in the recorded runs on Linux: folder.yml starts the real folder on Windows.
+      # One warning is let through, by the start of its text: FastAPI, which Gradio brings in without a fixed version, imports a
+      # module of opentelemetry that is deprecated since its version 1.46.0. It is no fault of the aid, and with it as an error no
+      # test that imports Gradio can be collected.
       - name: Run the tests
         shell: pwsh
         run: |
           python --version
           $tmp = Join-Path $env:RUNNER_TEMP "pytest"
-          python -B -W error -m pytest aid/tests -q -p no:cacheprovider --basetemp $tmp -k "not real_launcher"
+          python -B -W error -W "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning" -m pytest aid/tests -q -p no:cacheprovider --basetemp $tmp -k "not real_launcher"
           if ($LASTEXITCODE -ne 0) { throw "pytest ended with exit code $LASTEXITCODE" }
