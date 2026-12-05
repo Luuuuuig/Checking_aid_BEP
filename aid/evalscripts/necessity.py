@@ -5,10 +5,12 @@
 For every *_conf.pdf of --cases, both readers read the confirmation: the parser (detect_template, then read_with_template; a PDF no
 template fits, or that its template does not fit after all, is a read failure) and the LLM reader (read_supplier_document through the
 client, kind "confirmation"). Each reading is scored with score_reading against the spec of the case (<--spec>/<case>.json) and the
-text lines of the PDF. A read failure scores every field wrong and its error is recorded; it never ends the run. The parser's failure
-is any exception of the text layer or the template; the LLM reader's is a ReaderError (its text), a recorded answer that is missing
-("no recorded answer") or any other exception ("<class>: <message>"). A case without a spec, with a spec that does not parse or with
-the spec of a cart ends the run with a message naming the file, before any row is written.
+text lines of the PDF. Both are the readers' own readings: the price basis is settled in neither (the LLM reader reads with
+settle=False, aid/readers/price_basis.py), so the check compares what each reader reads. A read failure scores every field wrong and
+its error is recorded; it never ends the run. The parser's failure is any exception of the text layer or the template; the LLM
+reader's is a ReaderError (its text), a recorded answer that is missing ("no recorded answer") or any other exception
+("<class>: <message>"). A case without a spec, with a spec that does not parse or with the spec of a cart ends the run with a message
+naming the file, before any row is written.
 
 The result file (default aid/evalscripts/results/necessity_<date of the run>.csv) has one row per case and reader with the columns
 of COLUMNS; `errors` is fields_total minus fields_correct. The rows go to a temporary file beside it (<name>.partial), flushed row by
@@ -166,7 +168,7 @@ def _parser_row(case: Case, templates: list[LayoutTemplate], lines: list[TextLin
 
 def _llm_row(case: Case, client: LlmClient, lines: list[TextLine]) -> Row:
     try:
-        doc, _ = read_supplier_document(case.pdf, client, kind="confirmation")
+        doc, _ = read_supplier_document(case.pdf, client, kind="confirmation", settle=False)
     except ReaderError as error:
         return _unread(case, "llm", str(error))
     except KeyError:                                # RecordedClient has no answer recorded for the request

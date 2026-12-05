@@ -12,7 +12,7 @@ import pytest
 from aid.review import look
 from aid.review.buyer_settings import BUYER_FIELDS, BUYER_SWITCHES
 from aid.review.i18n import STRINGS
-from aid.review.page import build_app, import_gradio
+from aid.review.page import COMPACT_GROUPS, build_app, import_gradio
 from aid.tests.conftest import deps
 from aid.tests.test_settings_tab import BUYER, SHOWN, by_hand, handler, section, tab
 
@@ -77,9 +77,12 @@ def test_each_rule_field_has_a_short_help_and_its_full_help_folded(tmp_path, mad
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     fields = fields_of(page)
+    # round 2, Task 4 (Instellingen compact): the rules stand in the order of the three headings of the design, with the two
+    # switches of P26 under the margin of the delivery date and under the wait for an answer
+    assert list(fields) == [field for group, grouped in COMPACT_GROUPS for field in grouped]
     assert list(fields) == ["price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review",
-                            "ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "digest", "digest_time", "buyer_email",
-                            "own_addresses", "language", "approver_email"]
+                            "ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "buyer_email", "approver_email",
+                            "own_addresses", "digest", "digest_time", "language"]
     order = inside(section(page, "regels"))
     for field, block in fields.items():
         assert block.label == nl[f"settings_field:{field}"] and block.info == nl[f"settings_short:{field}"], field
@@ -312,13 +315,14 @@ def test_the_marks_are_cleared_when_the_form_is_filled_again(tmp_path, madeup_ou
 def test_the_save_button_and_answer_stand_in_the_savebar(tmp_path, madeup_out):
     """The section's own save button and its answer line stand in a bar at the foot of the section (ia-savebar), the last part of
     the section, which stays in view while the section scrolls; beside them the count of the changes and "Ongedaan maken", hidden
-    while nothing is changed. The save keeps its name and its listener."""
+    while nothing is changed. The save keeps its name and its listener. Since round 2 (Task 4, Instellingen compact) the bar stands
+    beside the first heading (rules-first-head), shown only while a rule is changed (rules_bar_shown, test_round2_compact.py)."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     rules = section(page, "regels")
-    bar = rules.children[-1]
-    assert isinstance(bar, gr.Row) and bar.elem_id == "rules-savebar" and bar.elem_classes == ["ia-savebar"]
+    [bar] = [block for block in inside(rules) if getattr(block, "elem_id", None) == "rules-savebar"]
+    assert isinstance(bar, gr.Row) and bar.elem_classes == ["ia-savebar"] and bar.parent.elem_id == "rules-first-head"
     held = inside(bar)
     [save] = [block for block in held if isinstance(block, gr.Button) and block.value == nl["settings_buyer_save"]]
     [undo] = [block for block in held if isinstance(block, gr.Button) and block.elem_id == "rules-undo"]
@@ -346,7 +350,7 @@ def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
     assert f.inputs == [language, *bound(page, "rules_typed").inputs[:N + 1]]
     assert [block.elem_id for block in f.outputs] == ["rules-changes", "rules-undo", "settings-buyer-note"]
     folds = [block for block in inside(section(page, "regels")) if getattr(block, "elem_classes", None) == ["ia-more-block"]]
-    assert len(folds) == N and not [g for g in page.fns.values() for block in folds if block in g.outputs]
+    assert len(folds) == N + 1 and not [g for g in page.fns.values() for block in folds if block in g.outputs]     # round 2: and the look's
     changes, undo, note = f.fn("en", *typed(price_pct="3"), FILLED)
     assert en["rules_count:one"] in changes["value"] and changes["visible"] is True
     assert undo == {"__type__": "update", "value": en["rules_undo"], "visible": True} and note == {"__type__": "update", "elem_classes": ["answer"]}

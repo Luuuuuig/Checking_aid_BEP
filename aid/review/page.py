@@ -58,6 +58,24 @@ it, by the settings as they are then (_asked_text), for "Onopgelost laten" that 
 language switch, the case shown again), a decision that stands says "Opgeslagen." in its note. The status line answers the close,
 "Als afgehandeld noteren" and an undo, and no decision.
 
+A price whose basis the aid took from the title of the price column or from words, from the line's own amount, or assumed per one
+unit (DocValue.origin of aid/schema.py), or whose basis is in doubt (DocValue.doubt: the other basis, against the basis the reading
+gave, which need not be printed where the reading cites it; the line's own amount can put any basis in doubt, the title of the price
+column only a basis read in a title or in words, or one that the amount settled, never one stated on the line), says so with the
+price (basis_text): in the block of its point in the decision panel of layout B as a paragraph of its own under the values and
+the reason, above the fold "Bron" (_point_html, plain text escaped as HTML), and in the block of a line that could not be paired
+before its candidate lines (_group_html), each with the line that a basis of a title or of words, or the basis in doubt, was read
+on (none for a basis in doubt that the line amount settled, whose source is the line's own row), and in the column Reden of the
+lists after the reason, without that line. The decision row of before round 2 (_describe, Markdown) says the same between the values
+and where they were read; layout B no longer draws it, and only its tests call it. The prices compared under such a basis that
+have no point in the panel, said only in the column Reden of the closed fold "Vergelijking", are counted under the points
+(basis_note). On a difference or a match
+whose PO line has another basis it adds that the price was converted to that basis, and a row of several document lines names the
+line of each sentence. A basis stated on the line is not said, so such a row shows as it did before the basis was settled; nor is a
+basis that the reading gives where it is not printed (carried from another line, or on another row of a line printed over two rows)
+and that no title or amount confirms, which stays uncertain with no origin and no doubt when the line amount proves no basis: its
+price comes as "Bron onleesbaar of niet gecontroleerd" (when the amount proves another basis, it is in doubt, and said as such).
+
 The case list of that tab ("Zaak") names each case in one grammar, its order and supplier, what it holds and the time it was
 opened, "Inkooporder 250107 (S07): 1 punt, 12-11-2026 09:00" (_case_label), and offers, after the cases offered_cases gives, the
 cases that failed and that the buyer has not noted as handled, oldest first, each as "Inkooporder 250105 (S05): mislukt, zelf
@@ -114,16 +132,17 @@ the language switch and "Lijst vernieuwen" treat it as no case; a document on sc
 tab keeps its place in the list, "door u afgehandeld", and the line under the field says so, until another case is chosen.
 
 Above the case list, a strip shows the state of the aid, read from the aid's own files on this PC and never from Microsoft
-(aid/review/status.py): a chip for each state with its number of cases, "Ter beoordeling: 2" always and "Mislukt", "Wacht op Copilot",
-"Wacht op leverancier" and "Vanzelf afgesloten" (of the last 7 days) while their number is above 0; while the assistant has a problem,
-a chip for each, the most urgent first ("De assistent heeft nog geen ronde gemaakt", "Aanmelden kan niet: de beveiligde opslag is
-geweigerd", "Copilot werkt niet sinds 12-11-2026 15:57: 2 zaken wachten", ...), never with an error's text, and one button beside the
-strip that names the place that handles the first ("Stand van de assistent openen" for the runner and its launcher, "Postvak en AI
-openen" for the sign-in, the mailbox and Copilot) and opens the tab "Instellingen" on that section, by the problem the files tell at
-the press (strip_acted; "Stand van de assistent" when it went meanwhile), after which the section "Stand van de assistent" is read
-again (assistant_shown); and a last line with the runner's last pass, the mailbox as the settings tab tells it, the reader and the
-time the strip was read ("Laatste ronde: 18:19 · Postvak gelezen om 18:18 · Documenten lezen zonder AI · Bijgewerkt om 18:20"). On a
-public share link, and without a settings file, the strip holds the chips alone and has no button. Under it, the fold "Alle zaken van
+(aid/review/status.py): a status word for each state (the icon of its tone and its words, no filled pill) with its number of cases,
+"Ter beoordeling: 2" always and "Mislukt", "Wacht op Copilot", "Wacht op leverancier" and "Vanzelf afgesloten" (of the last 7 days)
+while their number is above 0; while the assistant has a problem, a status word on its tint for each, the most urgent first ("De
+assistent heeft nog geen ronde gemaakt", "Aanmelden kan niet: de beveiligde opslag is geweigerd", "Copilot werkt niet sinds 12-11-2026
+15:57: 2 zaken wachten", ...), never with an error's text, and one button beside the strip that names the place that handles the first
+("Stand van de assistent openen" for the runner and its launcher, "Postvak en AI openen" for the sign-in, the mailbox and Copilot) and
+opens the tab "Instellingen" on that section, by the problem the files tell at the press (strip_acted; "Stand van de assistent" when
+it went meanwhile), after which the section "Stand van de assistent" is read again (assistant_shown); and a last line (an element of
+its own, review-strip-meta) with the runner's last pass, the mailbox as the settings tab tells it, the reader and the time the strip
+was read ("Laatste ronde: 18:19 · Postvak gelezen om 18:18 · Documenten lezen zonder AI · Bijgewerkt om 18:20"). On a public share
+link, and without a settings file, the strip holds the counts alone and has no button. Under it, the fold "Alle zaken van
 de laatste 7 dagen (22)" holds a table of every case that is not done and of every case done in the last 7 days (case_lines), those
 that wait for the buyer first, each with the time it came in, its order, its state and what the buyer does: mostly "Niets te doen.",
 and for a closed case whose changes stand on the list "In Exact invoeren" to enter them there. Every name in the two goes through
@@ -180,7 +199,10 @@ style rules of aid/review/look.py show on the right as the pair "Nederlands" and
 screen reader, which reads it, but the page does not show it. Since the settings redesign of 3 December 2026 the head is one bar of
 56 px into whose line the style rules draw the page's tabs, and it holds two more blocks before the switch: the chip "Proefstand
 aan" (test-mode-chip), shown while the test mode is on, and a hidden style element (settings-rail-style) that holds the words of
-the rail of the settings tab; both are filled by rail_filled of _settings_tab (aid/review/rail.py), bound in build_app.
+the rail of the settings tab; both are filled by rail_filled of _settings_tab (aid/review/rail.py), bound in build_app. Round 2 of
+the redesign (plan of 4 December 2026, Task 5) adds a third, the hidden style element of the drop zones' words (files-words),
+filled by files_words_styled of _files_tab; it stands in the head, since the page library builds a tab's content only once the
+tab is opened, and it is not made on a public share link nor without a settings file, where no tab offers a drop zone.
 
 The page has five tabs in one gr.Tabs (its class page-tabs), each with an id: "Beoordelen" (REVIEW_TAB, "beoordelen"), "In Exact
 invoeren" (hand_list.TAB, "invoeren"), "Prijslijst" (pricelist_page.TAB, "prijslijst"), "Bestanden" (FILES_TAB, "bestanden") and
@@ -334,7 +356,7 @@ list leaves an older price of the same supplier's earlier list on the list, the 
 (pricelist_page.older_asked). Before that, both name the articles of the rows whose outcome is "artikel niet bekend in Exact",
 for the buyer to look them up in Exact and add a new one himself (pricelist_page.unknown_line). A change that the list holds as entered from before the supplier's newer export is asked again by
 the press (pricelist_page.ask_again). A supplier's name of more than 100 characters, or with a line
-break or a control character, is refused wherever the tab takes one. Both file fields, 140 px high, take any file, so that the page
+break or a control character, is refused wherever the tab takes one. Both file fields, 64 px high, take any file, so that the page
 library refuses none in its own words: a file of another type, an empty file, a workbook with more than one visible sheet with data (one
 sheet is read, the one the buyer sees), a CSV file with a row that holds more cells than its row of titles, a price list with a
 heading above its titles, an export whose columns are not those set, an export that gave no article and a file that cannot be
@@ -342,12 +364,22 @@ read are each named by a sentence, the file's name shown as it is (_literal), an
 "Bestanden" gives one file. A stored file
 of article prices that cannot be read is nothing stored, and the notice at the top says so. The tab is filled (pricelist_opened) when
 the page loads and each time it is selected, and the language switch relabels it (pricelist_relabel), emptying the notes, the table
-and the view. On a public share link and without a settings file the tab offers nothing, as the settings tab does.
+and the view. On a public share link and without a settings file the tab offers nothing, as the settings tab does. Under the
+introduction a block (pricelist_record_shown, pricelist_page.record_text) names the price lists whose prices still wait on the list
+"In Exact invoeren", the suppliers with purchase prices that have no price list put on the list this year, and the comparisons saved
+last; it is read when the page loads, when the tab is selected, when the language switches and after an export is filed, a
+supplier's prices are removed and a list is put on the list. The press saves and logs its comparison (note_compared of
+aid/pricelist.py), also one that puts no price on the list; when that fails, the note says so after the count. Under the hint of the
+column fields a line (pricelist_tier_shown, pricelist_page.tier_line) names the price column kept for the supplier, the choice of a
+list with several price columns; it is read when the page loads, the tab is selected, another supplier is chosen, the language
+switches and after a press. With round 2's two columns the introduction and the block stand together at the top of the right column
+(pricelist-aside), and from a window of 1100 px wide the line of the price column stands in that column too, above the comparison
+(OTHER_CSS), so that the steps at the left keep the height they had.
 
 The tab "Bestanden" (_files_tab; aid/review/intake.py has what it shows and writes) takes a file that does not come in by itself: the
 title "Een bestand aan de assistent geven", an intro that names the export from Exact only while the export's columns are set
 (export_columns, read as the settings file is now), the upload field "Kies een bestand", which takes any file, so that the page library
-refuses none in its own words (its drop zone 140 px high), and "Aan de assistent geven" (file_given), active only while a file is
+refuses none in its own words (its drop zone 120 px high), and "Aan de assistent geven" (file_given), active only while a file is
 chosen (file_chosen), which puts the file into the watched folder of the settings through intake.accept, the only file it writes, and
 says so ("... is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee gebeurt, komt dan vanzelf in
 Laatst verwerkt.") or why not, in a sentence of its own for a type the scan does not read, a spreadsheet while the export's columns
@@ -694,6 +726,7 @@ has its answer beside it, and the log stands in a quiet box with its note under 
 import asyncio
 import hashlib
 import io
+import itertools
 import json
 import logging
 import math
@@ -706,7 +739,7 @@ import warnings
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from typing import NamedTuple, get_args
 
@@ -728,7 +761,7 @@ from aid.messaging.microsoft_mailer import MicrosoftMailer, mailer_of
 from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, UNSENT, CaseResult, Deps, asked_by_the_run, supplier_address
 from aid.po_store import PoStore
 from aid.pricelist import (NameRefused, NoArticle, also_held, current_prices, is_supplier_name, keep_columns, kept_columns, list_of,
-                           others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
+                           note_compared, others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
 from aid.readers.copilot_client import UNREACHABLE, CopilotClient, CopilotError
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import ReaderError
@@ -737,6 +770,10 @@ from aid.review import hand_list, intake, pricelist_page
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
                             _pages, _saved_result, _summary, decide, load_case_view, marked_replaced)
+from aid.review.app import _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
+from aid.review.app import _cited                # where a value was read, as the view cites it
+from aid.routing import findings_by_id
+from aid.schema import DocLine, DocValue
 from aid.review.buyer_settings import (BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_FIELDS, changed_fields, parse, shown, supplier_changes, supplier_names,
                                        supplier_rows, supplier_shown, supplier_update, without_supplier)
 from aid.review.close import _records, close_case, standing_decisions, undo, waiting_for_po
@@ -812,6 +849,13 @@ BUYER_GROUPS = (("handled", ("price_pct", "price_abs", "lead_time_tolerance_days
                 ("questions", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name")),
                 ("digest", ("digest", "digest_time", "buyer_email", "own_addresses", "language")),
                 ("approval", ("approver_email",)))
+# Round 2 of the redesign (plan of 4 December 2026, Task 4): the three headings under which "Uw regels" shows its rules since then
+# (compact_group:<group> of aid/review/i18n.py), each with its fields in the order of the page; the digest and its time share a row,
+# and the control "Uiterlijk" follows the last group. BUYER_GROUPS stays as the order of today's four headings, kept hidden.
+COMPACT_GROUPS = (("handle", ("price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review")),
+                  ("messages", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "buyer_email", "approver_email",
+                                "own_addresses")),
+                  ("digest", ("digest", "digest_time", "language")))
 _COLUMNS = ("item", "field", "line", "po_value", "doc_value", "reason", "po_source", "doc_source")
 # The width of each column of the three lists, in whole percents that make 100 together, so that a list fits the page and its cells
 # wrap inside their columns: a long reason (the guess's) never pushes the two sources out of view.
@@ -840,6 +884,11 @@ TICK_SECONDS = 30                                # how often the page reads the 
 # A line of a document that a difference was read from, as the page marks it (_marked): its box this many pixels wider on every side,
 # and an edge this many pixels wide.
 MARK_PAD, MARK_EDGE = 3, 2
+# The number of a mark's point (P25): a disc this many pixels wide, drawn only where the page has this many pixels of left margin
+# (the disc and a gap of 4, _page_margin); and the dash and the gap of the dashed edge of a line that could not be paired.
+NUMBER_DISC, NUMBER_ROOM, MARK_DASH = 16, 20, (6, 4)
+INK_LEVEL = 160                                  # a pixel darker than this grey is ink of the page (_page_margin); a light fill is not
+GROUP_DECISIONS = ("keep", "ask", "unresolved")  # the choices on the point of a line that could not be paired (P25): no "confirm"
 WHEN_FORM = "%d-%m-%Y %H:%M"                     # a time of the mailbox on the tab "Postvak en AI" (_when), the day first as below
 DAY_FORM = "%d-%m-%Y %H:%M"                      # a time in the section "Stand van de assistent" (_day_time), the mailbox's too, and
                                                  # the time of a case or a document in the case list of "Beoordelen" (_day)
@@ -852,13 +901,15 @@ _OFFERED_LOCK = threading.Lock()                 # the page reads in threads of 
 
 
 def page_rows(rows: list[FlagRow], language: str) -> list[list[str]]:
-    """The rows of a list as the page shows them in the language: the item, the field, the line, the two values, the reason and the
-    two sources. Fields, reasons and the kinds of matched pairs are shown by their labels in i18n.STRINGS, never as their text, which
-    may carry a rule code; a reason without a label shows as "other reason". The values stand in the form of the language (_value),
-    a price as 12,50 in Dutch and a day as 16-11-2026, as on the tab "In Exact invoeren"; the sources as the line was read."""
+    """The rows of a list as the page shows them in the language: the item, the field, the line, the two values, the reason (with,
+    after it, what a price row says of its basis: basis_text, without the line it was read on) and the two sources. Fields, reasons
+    and the kinds of matched pairs are shown by their labels in i18n.STRINGS, never as their text, which may carry a rule code; a
+    reason without a label shows as "other reason". The values stand in the form of the language (_value), a price as 12,50 in
+    Dutch and a day as 16-11-2026, as on the tab "In Exact invoeren"; the sources as the line was read."""
     strings = STRINGS[language]
     return [[row.item_id, _field(strings, row.field), row.line, _value(row, row.po_value, language), _value(row, row.doc_value, language),
-             _reason(strings, row.reason), row.po_source, row.doc_source] for row in rows]
+             " · ".join(part for part in (_reason(strings, row.reason), *basis_text(row, language, place=False)) if part), row.po_source,
+             row.doc_source] for row in rows]
 
 
 def entered_text(entered: list[EnteredValue], unread: bool, language: str) -> str:
@@ -873,6 +924,42 @@ def entered_text(entered: list[EnteredValue], unread: bool, language: str) -> st
                                                     value=hand_list._value(one.value, _ENTERED[one.field], language))      # the tab's own form
              for one in entered if one.field in _ENTERED]
     return strings["entered_values"].format(changes="; ".join(named)) if named else ""
+
+
+def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) -> list[str]:
+    """What a price row says of its price basis in the language (see the module docstring): a sentence for each of its document
+    lines (FlagRow.bases) whose basis the aid took from a title or words, from the line amount or by assumption (it has an origin),
+    or is in doubt; none for a basis stated on the line, nor for one that the reading gives where it is not printed and that nothing
+    confirms or contradicts (uncertain, with no origin and no doubt). A basis read in a column title or in words, one that the line's own amount
+    proves and one assumed per one unit each say so, with "basis:converted" on a difference or a match whose PO line has another
+    basis, to which the price was converted; a basis in doubt says the other basis and the one the reading gave, which is true also
+    of a basis carried from another line or cited where it is not printed. With place, for the decision row of before round 2
+    (_describe, which layout B no longer draws), as Markdown, where a basis read in a title or in words, or the basis of a
+    doubt (by the amount or by the title), was read follows (_place), unless the line amount settled the basis in doubt: its source
+    is then the amount on the line's own row, which is not where a basis was read, so its doubt by the title names no place; without
+    place, for the column Reden of the lists, as plain text. The line is named only in a row of several document lines. With place
+    and without markdown, for the block of a point in the decision panel of layout B (_point_html, and _group_html for a line that
+    could not be paired), which escapes it as HTML, the
+    same sentences with the place as plain text (_place_plain) and the line id as it is."""
+    strings, said = STRINGS[language], []
+    for one in row.bases:
+        basis = one.basis
+        if basis.value is None or (basis.origin is None and basis.doubt is None):
+            continue
+        if basis.doubt is not None:
+            sentence = strings[f"basis:doubt_{basis.doubt.by}"].format(other=basis.doubt.basis, basis=basis.value)
+            placed = basis.origin != "amount"   # where the basis in doubt was read; one the amount settled stands on the line's row
+        else:
+            converted = strings["basis:converted"].format(po=one.po_basis) if one.po_basis not in (None, basis.value) else ""
+            sentence = strings[f"basis:{basis.origin}"].format(basis=basis.value, converted=converted)
+            placed = basis.origin == "title"
+        if place and placed and basis.source is not None:
+            sentence += _place(_cited(basis), strings) if markdown else _place_plain(_cited(basis), strings)
+        if len(row.bases) > 1:
+            line = hand_list._markdown(one.line_id) if place and markdown else one.line_id
+            sentence = f"{strings['line_word'][:1].upper()}{strings['line_word'][1:]} {line}: {sentence}"
+        said.append(sentence)
+    return said
 
 
 def _field(strings: dict[str, str], field: str) -> str:
@@ -904,7 +991,8 @@ def _write_words(op: WriteOp, strings: dict[str, str]) -> str:
 
 
 def _case_label(summary: CaseSummary, strings: dict[str, str]) -> str:
-    """A case in the dropdown, in one grammar (spec 4.6): its order and supplier, its number of items and the time it was opened
+    """A case in the dropdown, in one grammar (spec 4.6): its order and supplier, its number of points (_points_summary: a review item,
+    or the items of a line that could not be paired as one) and the time it was opened
     (_day), "Inkooporder 250107 (S07): 1 punt, 12-11-2026 09:00", then its status when it is not in review; a case made from a
     try-out has "(proefdocument)" behind it (hand_tryout, the mark of the list "In Exact invoeren"), so that it never looks like a
     supplier's confirmation of the same order opened in the same minute."""
@@ -942,7 +1030,7 @@ def _kept_label(cases_root: Path, case_id: str, strings: dict[str, str]) -> str:
     longer be read."""
     try:
         meta = json.loads((Path(cases_root) / case_id / "case.json").read_text(encoding="utf-8"))
-        summary = _summary(case_id, meta, _saved_result(load_case(cases_root, case_id)))
+        summary = _points_summary(case_id, meta, _saved_result(load_case(cases_root, case_id)))
         tryout = case_is_tryout(cases_root, case_id)
         if summary.status != "failed":
             return _case_label(summary.model_copy(update={"tryout": tryout}), strings)
@@ -1032,26 +1120,33 @@ def review_label(lines: list[aid_status.CaseLine], language: str, items: Sequenc
 
 def _strip_html(lines: list[aid_status.CaseLine], aid: aid_status.Assistant | None, problems: list[aid_status.Problem], now: datetime,
                 language: str, items: Sequence[aid_status.LookItem] = (), service: str | None = None) -> str:
-    """The strip of the tab "Beoordelen" (see the module docstring) as HTML: a chip for each state it counts, "Ter beoordeling" always
-    and any other only while its count is above 0, the documents the intake left to the buyer (`items`) that wait for him among them
-    ("Zelf bekijken"), the cases that wait for the AI service named by `service` while an exploration service reads (its label,
+    """The strip of the tab "Beoordelen" (see the module docstring) as HTML: a status word for each state it counts, "Ter beoordeling"
+    always and any other only while its count is above 0, the documents the intake left to the buyer (`items`) that wait for him among
+    them ("Zelf bekijken"), the cases that wait for the AI service named by `service` while an exploration service reads (its label,
     waits_for of aid/review/status.py) and else by Copilot; and when `aid` is given (the assistant as aid/review/status.py reads it, on
-    the PC's own page with its settings file), a chip for each problem, the most urgent first, and a last line with the runner's last
-    pass, the mailbox, the reader and the time of `now`. Every word goes through html.escape."""
+    the PC's own page with its settings file), a status word for each problem, the most urgent first, and a last line with the
+    runner's last pass, the mailbox, the reader and the time of `now`. Every word goes through html.escape. A status word (round 2
+    of the redesign, design section 6) is the icon of its tone (ICONS of aid/review/rows.py) and its words, without a filled pill; a
+    problem keeps its tint (ia-strip-problem). The last line is an element of its own, #review-strip-meta, which the style rules
+    place."""
     strings = STRINGS[language]
     counted = Counter(line.state for line in lines) + Counter(item.state for item in items)
-    parts = [_chips((_waits_text("chip", state, service, strings, n=counted[state]), tone) for state, tone in _CHIPS
+    words = [_chips((_waits_text("chip", state, service, strings, n=counted[state]), tone) for state, tone in _CHIPS
                     if counted[state] or state == "review")]
+    if aid is not None and problems:
+        words.append(_chips(((_problem_text(problem, strings, service), "problem") for problem in problems), problem=True))
+    parts = [f'<div class="ia-strip-words">{"".join(words)}</div>']
     if aid is not None:
-        if problems:
-            parts.append(_chips((_problem_text(problem, strings, service), "problem") for problem in problems))
-        parts.append(f'<div class="meta">{escape(" · ".join(_strip_meta(aid, now, strings)))}</div>')
+        parts.append(f'<div class="meta" id="review-strip-meta">{escape(" · ".join(_strip_meta(aid, now, strings)))}</div>')
     return f'<div class="strip">{"".join(parts)}</div>'
 
 
-def _chips(chips) -> str:
-    """A line of chips, each (its words, its tone)."""
-    return '<div class="chips">' + "".join(f'<span class="chip {tone}">{escape(words)}</span>' for words, tone in chips) + "</div>"
+def _chips(chips, problem: bool = False) -> str:
+    """Status words of the strip, each (its words, its tone): the icon of its tone and its words; a problem of the assistant
+    (`problem`) on its tint."""
+    from aid.review.rows import ICONS
+    kind = "ia-strip-word ia-strip-problem" if problem else "ia-strip-word"
+    return "".join(f'<span class="{kind} tone-{tone}">{ICONS[tone]}<span>{escape(words)}</span></span>' for words, tone in chips)
 
 
 def _problem_text(problem: aid_status.Problem, strings: dict[str, str], service: str | None = None) -> str:
@@ -1177,12 +1272,13 @@ def _place(source: str, strings: dict[str, str]) -> str:
 
 
 def _describe(row: FlagRow, language: str) -> str:
-    """The left of the decision row of a review item (spec 2.1.1), as Markdown in the language, each fact once: the field and the line
+    """The left of the decision row of a review item of before round 2 of the redesign (spec 2.1.1; layout B draws _point_html, and
+    only tests call this one), as Markdown in the language, each fact once: the field and the line
     in bold ("Prijs, regel 1"); the purchase order's value first and the supplier's after it, in the form of the language (_formed),
     with the reason by its label ("Inkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel"); and as meta, a paragraph
-    each, where each value was read (_place), the lines whose marks the documents show. A row without values has no line of values,
-    and one whose item names no field and no line (an item about the whole case) is headed by its reason, which is then not said
-    again. No item id: the column Punt of the lists has it."""
+    each, what a price row says of its basis (basis_text), then where each value was read (_place), the lines whose marks the
+    documents show. A row without values has no line of values, and one whose item names no field and no line (an item about the
+    whole case) is headed by its reason, which is then not said again. No item id: the column Punt of the lists has it."""
     strings = STRINGS[language]
     line = f"{strings['line_word']} {hand_list._markdown(row.line)}" if row.line else ""
     head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
@@ -1194,6 +1290,7 @@ def _describe(row: FlagRow, language: str) -> str:
         values = f"{supplier} {doc}" if doc else ""
     title = head or reason
     paragraphs = [f"**{title}**" if title else "", " · ".join(part for part in (values, reason if head else "") if part)]
+    paragraphs += basis_text(row, language, place=True)
     paragraphs += [f"{strings[key]}{_place(source, strings)}" for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source))
                    if source]
     return "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
@@ -1204,30 +1301,317 @@ def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: b
     the run asked itself (`again`: asked_by_the_run of aid/pipeline.py, the question is asked again), not on a cart, and not on an
     item that asks for a look in Exact after a write of the aid (see decide)."""
     asked = (bool(row.field) or again) and kind != "cart" and row.reason not in LOOKS
-    return [(strings[decision], decision) for decision in get_args(Decision) if decision != "ask" or asked]
+    # the short words of layout B (round 2 of the redesign, Task 2), each with today's full sentence as its title (PAGE_JS)
+    return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision != "ask" or asked]
+
+
+def _point_html(row: FlagRow, language: str, number: int) -> str:
+    """A point's block in the decision panel of layout B (round 2 of the redesign, Task 2; the picture beoordelen-b), as HTML in the
+    language, each fact once, as _describe says it: a head with the point's number, the field and the line ("Prijs, regel 1"), or
+    the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
+    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in one line, the purchase order's first and in bold ("Inkooporder 12,50 →
+    leverancier 14,00"), in the form of the language (_formed); the reason by its label when the head does not say it; what a price
+    row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, so that the buyer sees it beside the
+    price without opening a fold; and a fold "Bron" with where each value was read (_place), the lines whose marks the documents
+    show. Every text is escaped."""
+    from aid.review.rows import ICONS
+    strings = STRINGS[language]
+    line = f"{strings['line_word']} {row.line}" if row.line else ""
+    head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
+    po, doc = (_value(row, value, language) for value in (row.po_value, row.doc_value))
+    supplier = strings["doc_value"]
+    if po:
+        values = f"{escape(strings['po_value'])} <strong>{escape(po)}</strong>" + (
+            f" → {escape(supplier[:1].lower() + supplier[1:])} <strong>{escape(doc)}</strong>" if doc else "")
+    else:
+        values = f"{escape(supplier)} <strong>{escape(doc)}</strong>" if doc else ""
+    # the state word of a decided point is a word of its own (ia-point-word), "Besloten" until the page's script writes the short
+    # word of the chosen choice in it (the picture beoordelen-b shows the decision taken)
+    states = (f'<span class="ia-point-state ia-point-open">{ICONS["attention"]}{escape(strings["point_open"])}</span>'
+              f'<span class="ia-point-state ia-point-decided">{ICONS["done"]}<span class="ia-point-word">'
+              f'{escape(strings["point_decided"])}</span></span>')
+    parts = [f'<p class="ia-point-head"><span class="ia-point-no">{number}</span> <strong>{escape(head or reason)}</strong> {states}</p>']
+    parts += [f'<p class="ia-point-values">{values}</p>'] if values else []
+    parts += [f'<p class="ia-point-reason">{escape(reason)}</p>'] if head and reason else []
+    parts += [f'<p class="ia-point-basis">{escape(sentence)}</p>' for sentence in basis_text(row, language, place=True, markdown=False)]
+    sources = [f"<p>{escape(strings[key])}{escape(_place_plain(source, strings))}</p>"
+               for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source)) if source]
+    if sources:
+        parts.append(f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>')
+    return "".join(parts)
+
+
+def _place_plain(source: str, strings: dict[str, str]) -> str:
+    """Where a value was read, as _place says it, as plain text, for a block of HTML that escapes it (_point_html)."""
+    found = _SOURCE.match(source)
+    if found is None:
+        return f": {source}"
+    text = source[found.end():]
+    return f" ({strings['source_place'].format(page=found[1], line=found[2])})" + (f": {text}" if text else "")
+
+
+def _list_day(moment: datetime) -> str:
+    """The time a case came in as the case list of layout B shows it: dd-mm HH:MM."""
+    return moment.strftime("%d-%m %H:%M")
+
+
+def _list_case_label(summary: CaseSummary, strings: dict[str, str]) -> str:
+    """A case in the case list of layout B (round 2 of the redesign, Task 2): two short lines, its order, then its supplier, its number
+    of points and the time it came in, "Inkooporder 250106" and "S06 · 3 punten · 03-12 09:00", with its status when it is not in
+    review and the mark of a try-out, as _case_label says them. The supplier stands on the second line, so that the first fits the
+    list's width in both languages."""
+    supplier = f"{summary.supplier} · " if summary.supplier else ""
+    items = strings["item_one"] if summary.items == 1 else strings["items_many"].format(n=summary.items)
+    try:
+        day = _list_day(datetime.fromisoformat(summary.opened_at))
+    except ValueError:
+        day = summary.opened_at
+    status = "" if summary.status == "review" else f", {strings[f'status:{summary.status}']}"
+    mark = f" {strings['hand_tryout']}" if summary.tryout else ""
+    return (f"{strings['po_document']} {summary.po_number or strings['unknown_po']}\n"
+            f"{supplier}{strings['review_list_line'].format(items=items, time=day)}{status}{mark}")
+
+
+def _list_failed_label(line: aid_status.CaseLine, strings: dict[str, str], tryout: bool, handled: bool = False) -> str:
+    """A failed case in the case list of layout B: its order, then its supplier and "mislukt, zelf bekijken" ("mislukt, door u
+    afgehandeld" once the buyer noted it as handled, while it stays on screen), and the mark of a try-out."""
+    supplier = f"{line.supplier} · " if line.supplier else ""
+    mark = f" {strings['hand_tryout']}" if tryout else ""
+    state = strings["case_failed_handled" if handled else "case_failed_look"]
+    return f"{strings['po_document']} {line.po_number or strings['unknown_po']}\n{supplier}{state}{mark}"
+
+
+def _list_item_label(item: aid_status.LookItem, strings: dict[str, str]) -> str:
+    """A document the intake left to the buyer in the case list of layout B: "Document <its file>", then its state ("Zelf bekijken",
+    or "Door u afgehandeld" once the buyer noted it as handled, while it stays on screen) and its time."""
+    state = strings["state:look" if item.state == "look" else "state:looked"]
+    return f"{strings['item_name'].format(file=item.file)}\n{strings['review_list_line'].format(items=state, time=_list_day(item.time))}"
+
+
+def _list_kept_label(cases_root: Path, case_id: str, strings: dict[str, str]) -> str:
+    """A case on screen that left the list, in the case list of layout B (after the second reader): on two short lines as any case of
+    the list, its state on the second, as _kept_label says it: its status ("S07 · 1 punt · 12-11 09:00, afgesloten"), "mislukt,
+    door u afgehandeld" for a failed case noted as handled, "Door u afgehandeld" for a document; its id when it can no longer be
+    read."""
+    if aid_status.is_item(case_id):
+        item = aid_status.look_item(cases_root, case_id)
+        return _list_item_label(item, strings) if item is not None else case_id
+    try:
+        meta = json.loads((Path(cases_root) / case_id / "case.json").read_text(encoding="utf-8"))
+        summary = _points_summary(case_id, meta, _saved_result(load_case(cases_root, case_id)))
+        tryout = case_is_tryout(cases_root, case_id)
+        if summary.status != "failed":
+            return _list_case_label(summary.model_copy(update={"tryout": tryout}), strings)
+        opened = _local(datetime.fromisoformat(summary.opened_at))
+        line = aid_status.CaseLine(case_id, summary.po_number, summary.supplier, opened, "failed", None)
+        return _list_failed_label(line, strings, tryout, handled=(Path(cases_root) / case_id / aid_status.HANDLED_FILE).exists())
+    except (OSError, ValueError, KeyError):
+        return case_id
+
+
+# The group of each kind of case in the case list of layout B, one letter each, which the list's classes give the page's script
+# (list_classes in _page): a case for review, a failed case, a document left to the buyer, a case on screen that left the list.
+_LIST_GROUPS = {"review": "r", "failed": "f", "look": "l", "gone": "g"}
+
+
+def _list_classes(groups: str, language: str) -> list[str]:
+    """The classes of the case list of layout B: a frame that scrolls inside itself and fades out at its foot, the group of each case
+    in the list's order (ia-groups- and a letter of _LIST_GROUPS per case) and the language of its labels (ia-lang-), from which the
+    page's script draws the headings of the groups in the language of the labels they stand over."""
+    return ["ia-scroll", "ia-fade", f"ia-groups-{groups}", f"ia-lang-{language}"]
+
+
+class PointGroup(NamedTuple):
+    """A point of the case on the page (P25, point_groups): one review item, or the items "match uncertain" of one supplier's line."""
+    number: int                                  # 1, 2, ... in the order of the items, a group at its first item
+    item_ids: tuple[str, ...]
+    line: int | None                             # the supplier's line that could not be paired (Unpaired.line); None for one item
+    cause: str | None                            # "unsure", "missing" or "other" for such a line (Unpaired.cause); None for one item
+
+
+def point_groups(rows: list, case: dict) -> list[PointGroup]:
+    """The points of a case (P25 points 2 and 3): the rows of the review items among `rows` (as decision_rows shows them, by the
+    number of their item), each a point of its own, but the items "match uncertain" of one line of the supplier, which are one point
+    together: the items in case["unpaired"] (the view's Unpaired, by item id, which show keeps in the state of the case) with the same
+    supplier's lines. A point carries its line and the cause of the pairing that failed. The points are numbered 1, 2, ... in the
+    order of the items, a group at its first item; the marks on the documents carry these numbers (numbered_marks). A case without
+    "unpaired" has one point per item."""
+    unpaired = (case or {}).get("unpaired") or {}
+    points: list[tuple[list[str], int | None, str | None]] = []
+    lines: dict[tuple[str, ...], list[str]] = {}
+    for row in sorted((row for row in rows if _REVIEW_ITEM.fullmatch(row.item_id)), key=lambda row: int(row.item_id[2:])):
+        one = unpaired.get(row.item_id)
+        if one is None:
+            points.append(([row.item_id], None, None))
+        elif tuple(one.doc_lines) in lines:
+            lines[tuple(one.doc_lines)].append(row.item_id)
+        else:
+            lines[tuple(one.doc_lines)] = [row.item_id]
+            points.append((lines[tuple(one.doc_lines)], one.line, one.cause))
+    return [PointGroup(number, tuple(item_ids), line, cause) for number, (item_ids, line, cause) in enumerate(points, 1)]
+
+
+def group_words(group: PointGroup, language: str) -> tuple[str, str]:
+    """The heading of the point of a line that could not be paired, "Regel {n}: niet gekoppeld", and the one sentence of its cause
+    (design of round 2, section 6), in the language; ("", "") for a point that is one item."""
+    if group.cause is None:
+        return "", ""
+    strings, line = STRINGS[language], group.line if group.line is not None else "?"
+    return strings["p25_unpaired:heading"].format(n=line), strings[f"p25_unpaired:{group.cause}"].format(n=line)
+
+
+def _points_of(result: CaseResult) -> list[PointGroup]:
+    """The points of a case as its saved result gives them, as point_groups counts them on the page: each review item that is not
+    settled a point, but the items "match uncertain" of one supplier's line, which are one (the Unpaired of aid/review/app.py, whose
+    line and cause the count does not need, so that the reading is not read)."""
+    unpaired, _, _ = _unpaired(result, None)
+    items = [FlagRow(item_id=item.item_id, field="", line="", po_value="", doc_value="", po_source="", doc_source="", thumbnail=None)
+             for item in result.review_items if not item.settled]
+    return point_groups(items, {"unpaired": unpaired})
+
+
+def _points_summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary:
+    """A case as _summary of aid/review/app.py gives it, with its number of points in place of its number of review items (P25, round
+    2 of the redesign, Task 3): the items "match uncertain" of one supplier's line count as one point, as the decision panel shows
+    them (point_groups), so that the case list, the dropdown "Zaak" and the panel's title count as the panel does. A review item
+    whose id is no item id of the pipeline, which point_groups leaves out, still counts as one."""
+    summary = _summary(case_id, meta, result)
+    merged = sum(len(group.item_ids) - 1 for group in _points_of(result))
+    return summary.model_copy(update={"items": summary.items - merged})
+
+
+def _points_left(result: CaseResult, standing: dict) -> int:
+    """The points of a case left to decide (P25): those with an item that is not settled, is no message not sent, and has no decision
+    that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired is left while one
+    of its items is."""
+    left = {item.item_id for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)
+            and item.item_id not in standing}
+    groups = _points_of(result)
+    grouped = {item_id for group in groups for item_id in group.item_ids}
+    return sum(1 for group in groups if left.intersection(group.item_ids)) + len(left - grouped)
+
+
+def _candidates(case: Case) -> dict[str, tuple[list[DocLine], list[DocLine]]]:
+    """The two candidate lines of each review item "match uncertain" of a case (P25 point 3), by item id: the lines of the purchase
+    order's selected version and of the reading of the supplier's document that the uncertain pair names, as the case's records
+    hold them; none for a case whose records cannot be read, and a line a record lacks is left out."""
+    try:
+        result = _saved_result(case)
+        version = _selected_version(case, result)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    if result.findings is None:
+        return {}
+    reading = _reading(case)
+    by_id = findings_by_id(result.findings)
+    po_lines = {line.line_id: line for line in (version.document.lines if version is not None else [])}
+    doc_lines = {line.line_id: line for line in (reading.lines if reading is not None else [])}
+    found = {}
+    for item in result.review_items:
+        finding = by_id.get(item.finding_id)
+        if getattr(finding, "reason", None) == "match uncertain" and hasattr(finding, "doc_line_ids"):
+            found[item.item_id] = ([po_lines[one] for one in finding.po_line_ids if one in po_lines],
+                                   [doc_lines[one] for one in finding.doc_line_ids if one in doc_lines])
+    return found
+
+
+def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
+    """A candidate line as the picture beoordelen-b-mu10 draws it, in HTML: on its first line its number and description, "regel 1:
+    Terugslagklep DN20", on its second its values, "KM-0101 · 6 st · 20,00", its item code, quantity and unit, price and discount,
+    each as its text on the document and each in a span that does not break (ia-p25-value), so that a code never parts at its
+    hyphen; a value without a text is left out, and a line without a description has its values on its first line. Escaped."""
+    def text(value: DocValue) -> str:
+        return (value.text or value.value or "").strip()
+    amount = " ".join(part for part in (text(line.quantity), text(line.unit)) if part)
+    values = " · ".join(f'<span class="ia-p25-value">{escape(value)}</span>'
+                        for value in (text(line.item_code), amount, text(line.unit_price), text(line.discount_pct)) if value)
+    head = " ".join(part for part in (f"{strings['line_word']} {line.line_id}:", text(line.description)) if part)
+    return escape(head) + ("<br>" if text(line.description) and values else " " if values else "") + values
+
+
+def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = ()) -> str:
+    """The block of the point of a line that could not be paired in the decision panel of layout B (P25 points 2 and 3, design of
+    round 2, section 6), as HTML in the language, as _point_html draws a point: a head with the point's number, its heading "Regel 1:
+    niet gekoppeld" (group_words) and its state word; the one sentence of its cause, in the ink of a point's values; and the two
+    candidate lines, the purchase order's first, as the picture beoordelen-b-mu10 draws them: a list whose side names ("Inkooporder",
+    "Leverancier") stand quiet in a column of their own beside each line (ia-p25-lines, _candidate_html). Between the sentence and
+    the candidate lines, what the rows of the point's items (`rows`, as the lists hold them) say of a price basis (basis_text, P29),
+    a paragraph each as _point_html has them, so that a unit price read under a basis from a column title is not judged beside the
+    order's price per one without it. Every text is escaped; the list's rules are in REVIEW_CSS of aid/review/look.py."""
+    from aid.review.rows import ICONS
+    strings = STRINGS[language]
+    heading, sentence = group_words(group, language)
+    states = (f'<span class="ia-point-state ia-point-open">{ICONS["attention"]}{escape(strings["point_open"])}</span>'
+              f'<span class="ia-point-state ia-point-decided">{ICONS["done"]}<span class="ia-point-word">'
+              f'{escape(strings["point_decided"])}</span></span>')
+    parts = [f'<p class="ia-point-head"><span class="ia-point-no">{group.number}</span> <strong>{escape(heading)}</strong> {states}</p>',
+             f'<p class="ia-point-values">{escape(sentence)}</p>']
+    # what the price item of the line says of its basis (P29), as the block of a single point says it, before the candidate lines
+    by_item = {row.item_id: row for row in rows}
+    parts += [f'<p class="ia-point-basis">{escape(said)}</p>' for item_id in group.item_ids if item_id in by_item
+              for said in basis_text(by_item[item_id], language, place=True, markdown=False)]
+    po, doc = candidates.get(group.item_ids[0], ([], []))
+    lines = "".join(f'<dt>{escape(strings[side])}</dt><dd>{_candidate_html(line, strings)}</dd>'
+                    for side, found in (("po_value", po), ("doc_value", doc)) for line in found)
+    return "".join(parts) + (f'<dl class="ia-p25-lines">{lines}</dl>' if lines else "")
+
+
+def basis_note(lists: dict, shown: set, language: str) -> str:
+    """The line under the points of the decision panel of layout B on the prices that were compared under a price basis their line
+    did not state (read in a title or in words, worked out from the line amount, or assumed per 1: basis_text) and that have no
+    point in the panel: the rows of the lists "flags" and "matches" of a price whose item id is not in `shown` (the items the panel
+    draws), with such a basis and none in doubt. They are said with the reason in the column Reden of the lists only, which stand in
+    the closed fold "Vergelijking" in layout B, so the panel counts them and points there, as HTML in the language, escaped;
+    "" when there is none."""
+    def elsewhere(row: FlagRow) -> bool:
+        return (row.field == "price" and row.item_id not in shown and bool(row.bases)
+                and all(one.basis.doubt is None for one in row.bases) and bool(basis_text(row, language, place=False)))
+    count = sum(elsewhere(row) for name in ("flags", "matches") for row in lists.get(name, []))
+    if not count:
+        return ""
+    strings = STRINGS[language]
+    said = strings["basis:elsewhere_one"] if count == 1 else strings["basis:elsewhere_many"].format(n=count)
+    return f'<p class="ia-basis-note">{escape(said)}</p>'
+
+
+def numbered_marks(marks: list[LineMark], groups: list[PointGroup]) -> list[LineMark]:
+    """The marks, each with the number of the point its item is in (point_groups); a mark of an item in no point keeps none."""
+    numbers = {item_id: group.number for group in groups for item_id in group.item_ids}
+    return [mark.model_copy(update={"number": numbers.get(mark.item_id)}) for mark in marks]
 
 
 def _marked(images: list, marks: list[LineMark]) -> list:
     """The page images of a document with the marks of the view drawn on them (see the module docstring): the box of each mark,
     MARK_PAD pixels wider on every side, keeps the line's ink and takes the tint of attention as its ground, multiplied in as a marker
-    does, inside an edge of MARK_EDGE pixels in the mark colour of attention (TONES of aid/review/look.py); nothing else of an image
-    changes. A line that two rows cite is marked once, and a page without a mark is its image as it was. A box that does not lie on
+    does, inside an edge of MARK_EDGE pixels in the mark colour of attention (TONES of aid/review/look.py), dashed (MARK_DASH) for a
+    line of a line that could not be paired (LineMark.dashed). A mark with a number (numbered_marks) has it in white in a disc of
+    NUMBER_DISC pixels in that mark colour, at the height of the mark in the page's left margin (_page_margin): left of the page's
+    ink and of every mark on the page, so that a mark whose line starts in the middle of the page never has its disc on the ink of
+    the page; a page whose margin is narrower than NUMBER_ROOM pixels has no discs. A line that two rows cite is marked once, as the
+    first of them, with a disc for each point among them, side by side from the left in the order of their numbers (as many as the
+    margin holds, the first numbers first), so that every point can be found on the page. Nothing else of an image changes, and a
+    page without a mark is its image as it was. A box that does not lie on
     its image, which the view never gives (aid/review/app.py), is not drawn, nor is one that is no box of numbers, so that drawing a
     mark never raises into the page."""
     from PIL import Image, ImageChops, ImageDraw
 
     tone = TONES["attention"]
     boxes: dict[int, dict] = {}
+    numbers: dict[tuple, list[int]] = {}             # the points of each line, each once, in the order of their numbers
     for found in marks:
-        boxes.setdefault(found.page, {})[found.box] = None        # each line once, in the order of the rows
+        boxes.setdefault(found.page, {}).setdefault(found.box, found)     # each line once, in the order of the rows
+        if found.number is not None and found.number not in numbers.setdefault((found.page, found.box), []):
+            numbers[(found.page, found.box)].append(found.number)
     shown = []
     for number, image in enumerate(images, 1):
         if number not in boxes:
             shown.append(image)
             continue
         image = image.convert("RGB")
+        numbered = any(mark.number is not None for mark in boxes[number].values())
+        margin = _page_margin(image, boxes[number].values()) if numbered else 0      # measured before a mark is drawn
         draw = ImageDraw.Draw(image)
-        for box in boxes[number]:
+        for box, mark in boxes[number].items():
             if not (all(math.isfinite(value) for value in box) and box[0] < box[2] and box[1] < box[3]
                     and box[0] < image.width and box[2] > 0 and box[1] < image.height and box[3] > 0):
                 continue                         # not on the image: nothing of it to draw
@@ -1235,9 +1619,61 @@ def _marked(images: list, marks: list[LineMark]) -> list:
             right, bottom = min(image.width - 1, math.ceil(box[2]) + MARK_PAD), min(image.height - 1, math.ceil(box[3]) + MARK_PAD)
             area = (left, top, right + 1, bottom + 1)
             image.paste(ImageChops.multiply(image.crop(area), Image.new("RGB", (right + 1 - left, bottom + 1 - top), tone.tint)), area[:2])
-            draw.rectangle((left, top, right, bottom), outline=tone.mark, width=MARK_EDGE)
+            if mark.dashed:
+                _dashed_edge(draw, (left, top, right, bottom), tone.mark)
+            else:
+                draw.rectangle((left, top, right, bottom), outline=tone.mark, width=MARK_EDGE)
+            if margin >= NUMBER_ROOM:
+                points = sorted(numbers.get((number, box), []))
+                room = 1 + (margin - NUMBER_ROOM) // (NUMBER_DISC + 2)            # the discs the margin holds side by side
+                drawn = points[:room]
+                for place, point in enumerate(drawn):
+                    _number_disc(draw, point, margin, (top + bottom) // 2, tone.mark, len(drawn) - 1 - place)
         shown.append(image)
     return shown
+
+
+def _page_margin(image, marks) -> int:
+    """The width of the left margin of a page image before its marks are drawn: the least left edge of its ink (a pixel darker than
+    INK_LEVEL in grey) and of the boxes of its marks, each MARK_PAD pixels wider as _marked draws them; 0 when that lies off the
+    image. One x for every disc of the page, so that the numbers stand in a column in the margin."""
+    ink = image.convert("L").point(lambda value: 255 if value < INK_LEVEL else 0).getbbox()
+    edges = [math.floor(mark.box[0]) - MARK_PAD for mark in marks if math.isfinite(mark.box[0])]
+    edges += [ink[0] - MARK_PAD] if ink else []
+    return max(0, min(edges, default=0))
+
+
+def _dashed_edge(draw, box: tuple[int, int, int, int], colour: str) -> None:
+    """The edge of a mark, MARK_EDGE pixels wide inside `box`, as dashes of MARK_DASH: a dash, a gap, from each corner on."""
+    left, top, right, bottom = box
+    dash, gap = MARK_DASH
+    for start in range(left, right + 1, dash + gap):
+        end = min(start + dash - 1, right)
+        draw.rectangle((start, top, end, top + MARK_EDGE - 1), fill=colour)
+        draw.rectangle((start, bottom - MARK_EDGE + 1, end, bottom), fill=colour)
+    for start in range(top, bottom + 1, dash + gap):
+        end = min(start + dash - 1, bottom)
+        draw.rectangle((left, start, left + MARK_EDGE - 1, end), fill=colour)
+        draw.rectangle((right - MARK_EDGE + 1, start, right, end), fill=colour)
+
+
+def _number_disc(draw, number: int, left: int, middle: int, colour: str, step: int = 0) -> None:
+    """The number of a mark's point in white in a disc of NUMBER_DISC pixels in `colour`, its right side 4 pixels left of the page's
+    margin at `left` (_page_margin), or `step` discs and their gaps of 2 pixels further left (the points of one line side by side),
+    its middle at the height `middle` of the mark; the number in Pillow's own font, 11 pixels high, 9 for a number of two digits. A
+    Pillow without FreeType, whose bitmap font cannot be centred, draws the disc without the number."""
+    from PIL import ImageFont
+
+    right = left - (NUMBER_ROOM - NUMBER_DISC) - step * (NUMBER_DISC + 2)
+    disc = (right - NUMBER_DISC, middle - NUMBER_DISC // 2, right - 1, middle + NUMBER_DISC // 2 - 1)
+    draw.ellipse(disc, fill=colour)
+    try:
+        font = ImageFont.load_default(size=11 if number < 10 else 9)
+        for shift in (0, 1):                     # drawn twice, a pixel apart, so that its strokes read at this size
+            draw.text(((disc[0] + disc[2] + 1) / 2 + shift - 0.5, (disc[1] + disc[3] + 1) / 2), str(number), fill=(255, 255, 255),
+                      font=font, anchor="mm")
+    except (OSError, ImportError, TypeError, ValueError):
+        return
 
 
 def _undoable(case: Case) -> list[WriteLogEntry]:
@@ -1290,7 +1726,7 @@ def _offer(cases_root: Path, folder: Path) -> CaseSummary | None:
     try:
         meta = json.loads((folder / "case.json").read_text(encoding="utf-8"))
         result = CaseResult.model_validate_json((folder / "steps" / RESULT_FILE).read_text(encoding="utf-8"))
-        summary = _summary(folder.name, meta, result)
+        summary = _points_summary(folder.name, meta, result)
     except (ValueError, KeyError):
         return None
     if result.status != "review":
@@ -1873,7 +2309,10 @@ def _page(gr, deps: Deps, tab: _Tab):
         lists = {"flags": view.flags, "matches": view.matches, "uncompared": view.uncompared}
         state = {"case_id": case_id, "kind": case.kind, "lists": lists, "decisions": standing, "articles": _article_items(case),
                  "entered": (view.entered, view.entered_unread), "again": _asked_again(case), "compared": view.compared}
-        document, order = [_marked([Image.open(io.BytesIO(page)) for page in pages], marks)
+        state["unpaired"] = view.unpaired             # P25: the items of the lines that could not be paired, for point_groups
+        state["candidates"] = _candidates(case) if view.unpaired else {}     # and their two lines, for the block of each (_group_html)
+        points = point_groups(view.flags + view.uncompared, state)
+        document, order = [_marked([Image.open(io.BytesIO(page)) for page in pages], numbered_marks(marks, points))
                            for pages, marks in ((view.doc_pages, view.doc_marks), (view.po_pages, view.po_marks))]
         undo_choices = _undo_choices(case, STRINGS[language])
         selected = wanted if wanted in [entry_id for _, entry_id in undo_choices] else None
@@ -1934,6 +2373,31 @@ def _page(gr, deps: Deps, tab: _Tab):
             return noted(row_note(case, decision, language)), hint_of(case, language), *tick_update
         return save
 
+    def group_saver(case_id: str, item_ids: tuple[str, ...]) -> Callable:
+        """The saver of the choice on the point of a line that could not be paired (P25, point_groups): the choice saved at once on
+        every item of the group, in their order, as saver saves one (decision_text), so that the close sees each item decided as
+        today. Only the choices of GROUP_DECISIONS are taken; any other is refused and saves nothing. Its answer is the group's note
+        (row_note) and the hint of the case as it is now; a refusal says why in the note and stops at the item refused, the items
+        before it keeping the choice."""
+        def group_saved(decision: str | None, language: str, current: dict | None) -> tuple:
+            if not decision:
+                return gr.update(), gr.update()
+            refused = noted(STRINGS[language]["refused"], refused=True), gr.update()
+            if decision not in GROUP_DECISIONS or not item_ids or aid_status.is_item(case_id):
+                return refused
+            try:
+                case = load_case(cases_root, case_id)
+            except ValueError:
+                return refused
+            for item_id in item_ids:
+                text, saved = decision_text(case, item_id, decision, False, language)
+                if not saved:
+                    return noted(text, refused=True), gr.update()
+                if current and current["case_id"] == case_id:      # the state the rows are shown from follows the decision
+                    current["decisions"][item_id] = {"item_id": item_id, "decision": decision, "article_update": False}
+            return noted(row_note(case, decision, language)), hint_of(case, language)
+        return group_saved
+
     def noted(text: str, refused: bool = False) -> dict:
         """The note of a decision row with the text, in the colour of done, or of a problem for a refusal (the class refused)."""
         return gr.update(value=text, elem_classes=["row-note", "refused"] if refused else ["row-note"])
@@ -1941,10 +2405,10 @@ def _page(gr, deps: Deps, tab: _Tab):
     def row_note(case: Case, decision: str, language: str) -> str:
         """The note of a decision row once decision_text saved its decision (spec 2.1.1): "Opgeslagen."; for "Leverancier vragen"
         where the question goes when the case is closed, or why it would not go, judged with the Deps of a close as they would be
-        now (_asked_text); for "Onopgelost laten" that the item stays open; and last what is left to decide on the case: its review
-        items without a decision that stands (standing_decisions), but the item of a message not sent, which needs no choice of its
-        own, since the next close sends that message again. A case whose files cannot be read at that moment leaves out what is
-        left."""
+        now (_asked_text); for "Onopgelost laten" that the item stays open; and last what is left to decide on the case: its points
+        with a review item without a decision that stands (standing_decisions; _points_left, the items of a line that could not be
+        paired one point, P25), but the item of a message not sent, which needs no choice of its own, since the next close sends
+        that message again. A case whose files cannot be read at that moment leaves out what is left."""
         strings = STRINGS[language]
         now = live.sending() if decision == "ask" else live.now()     # for a question, the mailer a close would have now
         parts = [strings["row_saved"], *([strings["row_open"]] if decision == "unresolved" else [])]
@@ -1955,8 +2419,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             standing = standing_decisions(case, now.settings.ask_wait_working_days)
         except (OSError, ValueError, KeyError):  # files that cannot be read at this moment: the note leaves out what it cannot tell
             return " ".join(parts)
-        left = sum(1 for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)
-                   and item.item_id not in standing)
+        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
         return " ".join([*parts, strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1
                          else strings["row_left_many"].format(n=left)])
 
@@ -2245,6 +2708,132 @@ def _page(gr, deps: Deps, tab: _Tab):
             found = []
         return gr.update(selected=SETTINGS_TAB), gr.update(selected=_SECTIONS[_PLACES[found[0].kind] if found else "assistant"])
 
+    # Beoordelen in layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): the case list, the case title, the fold of the
+    # comparison, the line of what is left and the foot of the case list, each by a handler of its own, bound beside today's or
+    # chained after them, so that no handler of today changes. A file that cannot be read leaves on the screen what it showed.
+
+    def list_choices(language: str, keep: str | None = None) -> tuple[list[tuple[str, str]], str]:
+        """The case list of layout B: the choices of "Zaak" as choices gives them, in their order and with their values, so that the
+        list and the dropdown never disagree, each named on two short lines (_list_case_label, _list_failed_label, _list_item_label,
+        and _list_kept_label for a case on screen that left the list, kept); with the group of each, one letter of _LIST_GROUPS per
+        choice in their order, for the headings of the list (_list_classes)."""
+        strings = STRINGS[language]
+        lines, items = lines_now(), items_now()
+        offered = choices(language, lines, items, keep=keep)
+        summaries = {summary.case_id: summary for summary in offered_cases(cases_root)}
+        failed = {line.case_id: line for line in lines if line.state == "failed"}
+        looked = {item.item_id: item for item in items if item.state == "look"}
+        named, groups = [], ""
+        for _, value in offered:
+            if value in summaries:
+                label, group = _list_case_label(summaries[value], strings), "review"
+            elif value in failed:
+                label, group = _list_failed_label(failed[value], strings, case_is_tryout(cases_root, value)), "failed"
+            elif value in looked:
+                label, group = _list_item_label(looked[value], strings), "look"
+            else:
+                label, group = _list_kept_label(cases_root, value, strings), "gone"
+            named.append((label, value))
+            groups += _LIST_GROUPS[group]
+        return named, groups
+
+    def case_list_picked(choice: str | None) -> str | None:
+        """A case picked in the case list of layout B (its input, which the page's own updates do not fire): "Zaak" set to it, whose
+        listeners show the case as they do today."""
+        return choice
+
+    def case_list_followed(choice: str | None, language_now: str) -> dict:
+        """The case list of layout B follows "Zaak": the choices as list_choices names them and the case chosen, kept in the list when
+        it left it, at the change of "Zaak" and after every listener whose output is "Zaak" (bound in build_app); with them the list's
+        classes, which tell the page's script the group of each case and the language of the labels (_list_classes), in the same
+        answer. The case comes as the browser sent it (as_sent), as the timer takes it."""
+        case_id = as_sent(choice)
+        try:
+            named, groups = list_choices(language_now, keep=case_id)
+        except (OSError, ValueError):
+            return gr.update()
+        return gr.update(choices=named, value=case_id, elem_classes=_list_classes(groups, language_now))
+
+    def all_cases_opened() -> dict:
+        """"Alle zaken van de laatste 7 dagen" at the foot of the case list: no case chosen, so that the view without a case shows the
+        table of every case of the last 7 days; the listeners of "Zaak" do the rest, as after a close."""
+        return gr.update(value=None)
+
+    def cases_foot_shown(language_now: str, strip_html: str | None) -> tuple:
+        """The foot of the case list, after the strip was read: its button "Alle zaken van de laatste 7 dagen (22)", counted as
+        strip_read counts the strip's fold, and the strip's last line (#review-strip-meta, which the strip holds on the page of this
+        PC with its settings file only) in small type; no line where the strip has none."""
+        try:
+            label = gr.update(value=STRINGS[language_now]["review_all"].format(n=len(lines_now()) + len(items_now())))
+        except (OSError, ValueError):
+            label = gr.update()
+        found = re.search(r'<div class="meta" id="review-strip-meta">(.*?)</div>', strip_html or "", re.S)
+        return label, f'<p class="meta">{escape(unescape(found.group(1)))}</p>' if found else ""
+
+    def case_titled(case_id: str | None, current: dict | None, language_now: str) -> str:
+        """The title of the decision panel: the order and the supplier of the case chosen, "Inkooporder 250106 · S06", and under it its
+        points and when it came in, "3 punten · binnengekomen 03-12-2026 09:00" ("mislukt, zelf bekijken" for a failed case, "mislukt,
+        door u afgehandeld" once it is noted as handled); for a
+        document left to the buyer its file and the time of the scan; nothing without a case, or for one that cannot be read. The
+        case comes as the browser sent it (as_sent)."""
+        strings, case_id = STRINGS[language_now], as_sent(case_id)
+        if not case_id:
+            return ""
+        if aid_status.is_item(case_id):
+            item = aid_status.look_item(cases_root, case_id)
+            return "" if item is None else (f"## {_literal(strings['item_name'].format(file=item.file))}\n\n"
+                                            f"{strings['review_case_line'].format(items=strings['state:look'], time=item.time.strftime(DAY_FORM))}")
+        try:
+            meta = json.loads((Path(cases_root) / case_id / "case.json").read_text(encoding="utf-8"))
+            summary = _points_summary(case_id, meta, _saved_result(load_case(cases_root, case_id)))
+        except (OSError, ValueError, KeyError):
+            return ""
+        supplier = f" · {_literal(summary.supplier)}" if summary.supplier else ""
+        handled = summary.status == "failed" and (Path(cases_root) / case_id / aid_status.HANDLED_FILE).exists()
+        items = (strings["case_failed_handled"] if handled else strings["case_failed_look"] if summary.status == "failed"
+                 else strings["item_one"] if summary.items == 1 else strings["items_many"].format(n=summary.items))
+        number = _literal(summary.po_number) if summary.po_number else strings["unknown_po"]
+        return (f"## {strings['po_document']} {number}{supplier}\n\n"
+                f"{strings['review_case_line'].format(items=items, time=_day(summary.opened_at))}")
+
+    def comparison_counted(current: dict | None, language_now: str) -> dict:
+        """The label of the fold of the comparison under the documents, which counts its three lists: "Vergelijking · Afwijkingen 3 ·
+        Niet te vergelijken 0 · Overeenkomsten 13"; the fold shows only for a case that was compared, as record_shown shows its
+        lists."""
+        strings = STRINGS[language_now]
+        compared = bool(current) and current.get("compared", True)
+        lists = current["lists"] if compared else empty
+        label = " · ".join([strings["record"], *(f"{strings[name]} {len(lists[name])}" for name in ("flags", "uncompared", "matches"))])
+        return gr.update(label=label, visible=compared)
+
+    def left_counted(case_id: str | None, current: dict | None, language_now: str) -> str:
+        """The line under "Zaak afsluiten": what is left to decide on the case chosen, as the note of a decision row says it (row_note):
+        its points with a review item without a decision that stands, but the item of a message not sent (_points_left: the items of
+        a line that could not be paired are one point, P25); "Alles is besloten: u kunt de zaak
+        afsluiten." once none is left; nothing without a case, on a document left to the buyer, on a case that is not in review or
+        waiting for its PO (the cases "Zaak afsluiten" shows on, case_framed), or when its files cannot be read. The case comes as the
+        browser sent it (as_sent)."""
+        strings, case_id = STRINGS[language_now], as_sent(case_id)
+        if not case_id or aid_status.is_item(case_id):
+            return ""
+        try:
+            if aid_status.case_states(cases_root, [case_id]).get(case_id) not in ("review", "waiting_po"):
+                return ""
+            case = load_case(cases_root, case_id)
+            result = _saved_result(case)
+            standing = standing_decisions(case, live.now().settings.ask_wait_working_days)
+        except (OSError, ValueError, KeyError):
+            return ""
+        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
+        return strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1 else strings["row_left_many"].format(n=left)
+
+    def review_b_relabelled(language_now: str, case_id: str | None, current: dict | None) -> tuple:
+        """The language switched: the words of layout B in the language, in one answer, as the switch has many listeners already: the
+        heading of the case list, the case title (case_titled), the label of the fold of the comparison (comparison_counted) and the
+        line of what is left (left_counted). The case comes as the browser sent it (as_sent)."""
+        return (f"## {STRINGS[language_now]['review_cases']}", case_titled(case_id, current, language_now),
+                comparison_counted(current, language_now), left_counted(case_id, current, language_now))
+
     try:                                         # what the page shows before its load reads it again
         first_lines, first_items, first_strip = lines_now(), items_now(), strip_read("nl")
     except (OSError, ValueError):
@@ -2256,6 +2845,7 @@ def _page(gr, deps: Deps, tab: _Tab):
     # empties <cases_root>/tmp, where they lie (aid/review/__main__.py).
     with gr.Blocks(analytics_enabled=False, title=first["title"], delete_cache=(3600, 3600)) as app:
         state = gr.State(None)
+        app.group_saver = group_saver                # the saver of a point of an unpaired line (P25), for its block and the tests
         wanted = gr.State(None)                      # the write of the query to undo, selected when its case is shown
         listed = gr.State(None)                      # the case list as queue_ticked sent it last
         ticker = gr.Timer(TICK_SECONDS)              # the strip, the count and the case list read again (see the module docstring)
@@ -2267,6 +2857,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 elem_id="test-mode-chip")
             rail_style_element = gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
                                          elem_id="settings-rail-style")
+            # round 2: the style element of the drop zones' words, here as the rail's is, since the page library builds a tab's
+            # content only once it is opened (files_words_styled of _files_tab fills it); none where the tabs offer no drop zone
+            files_words = (None if tab.share or tab.file is None else
+                           gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                   elem_id="files-words"))
             language = gr.Radio(choices=[("Nederlands", "nl"), ("English", "en")], value="nl", label=first["language"], show_label=False,
                                 scale=0, elem_classes=["language-switch"])
         # the page's five tabs, in the bar (RAIL_CSS of aid/review/look.py); the settings tab has a gr.Tabs of its own
@@ -2278,115 +2873,205 @@ def _page(gr, deps: Deps, tab: _Tab):
                     if acting:
                         strip_action = gr.Button(first_strip.action or "", visible=first_strip.action is not None, size="sm", scale=0,
                                                  min_width=240, elem_id="review-strip-action")
-                with gr.Accordion(first_strip.fold, open=False, elem_id="review-all") as fold:
-                    fold_table = gr.HTML(first_strip.table, apply_default_css=False, js_on_load=None, elem_id="review-all-table")
-                with gr.Row(elem_id="review-picker-row"):
-                    case_choice = gr.Dropdown(choices=choices("nl", first_lines, first_items), value=None, label=first["case"], scale=4)
-                    refresh = gr.Button(first["refresh"], scale=0, min_width=160)
-                gone = gr.Markdown("", visible=False, elem_id="review-gone")
-                with gr.Row(elem_id="review-pick-row") as pick_row:
-                    pick = gr.Markdown(pick_text(first_lines, first_items, first), elem_id="review-pick", elem_classes=["notice"])
-                    oldest = gr.Button(first["review_open_oldest"], variant="primary", visible=waits(first_lines, first_items), scale=0,
-                                       min_width=200, elem_id="review-oldest")
-                # A case in three parts, in the order of the work (see the module docstring): what the buyer decides, the close with
-                # its answer, and what the decisions rest on. The first and the last show while a case is chosen (case_framed); the
-                # close's part always stands, so that the answer of a close stays on the screen once the case's parts have closed.
-                with gr.Column(visible=False, elem_id="review-case") as case_part:
-                    banner = gr.Markdown(f"**{first['banner']}**", visible=False, elem_classes=["notice", "attention"])
-                    hint = gr.Markdown("", visible=False, elem_id="review-hint", elem_classes=["notice"])
-                    entered_line = gr.Markdown("", visible=False, elem_id="review-entered", elem_classes=["notice"])
-                    failed_notice = gr.Markdown("", visible=False, elem_id="review-failed", elem_classes=["notice", "attention"])
-                    decisions_title = gr.Markdown(f"## {first['decisions']}")
+                # Layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): one row of three columns under the strip, the case
+                # list, the documents and the decision panel; while no case is chosen the view without a case stands where the
+                # documents and the panel stand (REVIEW_CSS of aid/review/look.py shows each by what the page holds). Each part keeps
+                # the components of today, moved, so that every handler keeps its wiring.
+                with gr.Row(elem_id="review-work", equal_height=False):
+                    with gr.Column(scale=0, min_width=0, elem_id="review-cases"):
+                        with gr.Row(elem_id="review-cases-head"):
+                            cases_title = gr.Markdown(f"## {first['review_cases']}", elem_id="review-cases-title")
+                            refresh = gr.Button(first["refresh"], size="sm", scale=0, min_width=0)
+                        # the case list, fed with the choices of "Zaak", which stays as the carrier of today's listeners, hidden
+                        first_named, first_groups = list_choices("nl")
+                        case_list = gr.Radio(choices=first_named, value=None, label=first["review_cases"], show_label=False,
+                                             container=False, elem_id="review-case-list", elem_classes=_list_classes(first_groups, "nl"))
+                        case_choice = gr.Dropdown(choices=choices("nl", first_lines, first_items), value=None, label=first["case"],
+                                                  elem_classes=["ia-hidden-carrier"])
+                        with gr.Column(scale=0, min_width=0, elem_id="review-cases-foot"):
+                            all_open = gr.Button(first_strip.fold, size="sm", elem_id="review-all-open")
+                            cases_meta = gr.HTML("", apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                                 elem_id="review-cases-meta")
+                    with gr.Column(scale=1, min_width=0, elem_id="review-none"):
+                        with gr.Row(elem_id="review-pick-row") as pick_row:
+                            pick = gr.Markdown(pick_text(first_lines, first_items, first), elem_id="review-pick", elem_classes=["notice"])
+                            oldest = gr.Button(first["review_open_oldest"], variant="primary", visible=waits(first_lines, first_items),
+                                               scale=0, min_width=200, elem_id="review-oldest")
+                        with gr.Accordion(first_strip.fold, open=True, elem_id="review-all") as fold:
+                            fold_table = gr.HTML(first_strip.table, apply_default_css=False, js_on_load=None, elem_id="review-all-table",
+                                                 elem_classes=["ia-scroll", "ia-fade"])
+                    with gr.Column(scale=1, min_width=0, elem_id="review-docs"):
+                        with gr.Column(visible=False, elem_id="review-evidence") as evidence_part:
+                            documents_title = gr.Markdown(f"## {first['documents']}")
+                            with gr.Column(elem_id="review-documents"):           # the purchase order above, the supplier's document below
+                                po_gallery = gr.Gallery(label=first["po_document"], columns=1, height="100%", object_fit="contain",
+                                                        elem_classes=["doc-view"])
+                                doc_gallery = gr.Gallery(label=first["document"], columns=1, height="100%", object_fit="contain",
+                                                         elem_classes=["doc-view"])
+                            # the three lists in one closed fold under the documents, its label counting them (comparison_counted)
+                            with gr.Accordion(first["record"], open=False, elem_id="review-comparison") as comparison:
+                                with gr.Column(elem_id="review-record") as record_part:          # each list, or one sentence in its place
+                                    record_title = gr.Markdown(f"## {first['record']}")
+                                    flags_title = gr.Markdown(f"### {first['flags']}")
+                                    flags_empty = gr.Markdown("", visible=False, elem_id="review-flags-empty", elem_classes=["empty-line"])
+                                    flags_table = gr.Dataframe(value=tables(empty, "nl")[0], interactive=False, wrap=True,
+                                                               column_widths=COLUMN_WIDTHS)
+                                    uncompared_title = gr.Markdown(f"### {first['uncompared']}")
+                                    uncompared_empty = gr.Markdown("", visible=False, elem_id="review-uncompared-empty",
+                                                                   elem_classes=["empty-line"])
+                                    uncompared_table = gr.Dataframe(value=tables(empty, "nl")[2], interactive=False, wrap=True,
+                                                                    column_widths=COLUMN_WIDTHS)
+                                    matches_title = gr.Markdown(f"### {first['matches']}")
+                                    matches_empty = gr.Markdown("", visible=False, elem_id="review-matches-empty", elem_classes=["empty-line"])
+                                    matches_table = gr.Dataframe(value=tables(empty, "nl")[1], interactive=False, wrap=True,
+                                                                 column_widths=COLUMN_WIDTHS, max_height=360)
+                    # The decision panel, a frame that scrolls inside itself: the line of a case that left the list, the case title,
+                    # what the buyer decides, and at its foot the close with its answer, which stays in view (REVIEW_CSS). The case's
+                    # part shows while a case is chosen (case_framed); the close's part always stands, so that the answer of a close
+                    # stays on the screen once the case's parts have closed.
+                    with gr.Column(scale=0, min_width=0, elem_id="review-panel", elem_classes=["ia-scroll"]):
+                        gone = gr.Markdown("", visible=False, elem_id="review-gone")
+                        case_title = gr.Markdown("", elem_id="review-case-title")
+                        # the case's part and the close's part neither grow nor claim a width of their own (scale and min_width 0),
+                        # so that the panel stacks them and the close stands at its foot (REVIEW_CSS)
+                        with gr.Column(visible=False, scale=0, min_width=0, elem_id="review-case") as case_part:
+                            banner = gr.Markdown(f"**{first['banner']}**", visible=False, elem_classes=["notice", "attention"])
+                            hint = gr.Markdown("", visible=False, elem_id="review-hint", elem_classes=["notice"])
+                            entered_line = gr.Markdown("", visible=False, elem_id="review-entered", elem_classes=["notice"])
+                            failed_notice = gr.Markdown("", visible=False, elem_id="review-failed", elem_classes=["notice", "attention"])
+                            decisions_title = gr.Markdown(f"## {first['decisions']}")
 
-                    @gr.render(inputs=[state, language])
-                    def decision_rows(current: dict | None, language_now: str):
-                        if not current:
-                            return
-                        strings = STRINGS[language_now]
-                        rows = [row for name in ("flags", "uncompared") for row in current["lists"][name] if _REVIEW_ITEM.fullmatch(row.item_id)]
-                        for row in sorted(rows, key=lambda row: int(row.item_id[2:])):
-                            chosen = current["decisions"].get(row.item_id, {})
-                            # one row per item (spec 2.1.1): what is decided on the left, the choice on the right, and under the
-                            # choice the tick of the article price beside the row's note, which answers the choice in the row; the
-                            # left is a column of its own, as the browser widens a column by its scale and a Markdown by none
-                            with gr.Row(elem_classes=["decision-row"]):
-                                with gr.Column(scale=2):
-                                    gr.Markdown(_describe(row, language_now), elem_classes=["decision-what"])
-                                again = row.item_id in current.get("again", ())
-                                with gr.Column(scale=3):
-                                    # interactive given: the browser takes a rendered component that holds a value, and whose listener
-                                    # it does not know yet, for a display only, and greys out a row on which a choice stands
-                                    radio = gr.Radio(choices=_decision_choices(row, current["kind"], strings, again), value=chosen.get("decision"),
-                                                     label=strings["decision"], key=f"decision-{current['case_id']}-{row.item_id}", interactive=True)
-                                    is_price = row.field == "price"
-                                    with gr.Row(elem_classes=["decision-foot"]):
-                                        tick = gr.Checkbox(value=chosen.get("article_update", row.item_id in current["articles"]),
-                                                           label=strings["article_update"],
-                                                           visible=is_price and chosen.get("decision") == "confirm",
-                                                           key=f"article-{current['case_id']}-{row.item_id}", interactive=True)
-                                        # its key begins with "note-", and it keeps none of its last answer when the rows are
-                                        # rendered again (the language switch, the case shown again): a decision that stands says
-                                        # "Opgeslagen." in the language of the page
-                                        note = gr.Markdown(strings["row_saved"] if chosen.get("decision") else "", elem_classes=["row-note"],
-                                                           key=f"note-{current['case_id']}-{row.item_id}", preserved_by_key=None)
-                            radio.input(saver(current["case_id"], row.item_id, is_price=is_price, with_tick=True),
-                                        inputs=[radio, tick, language, state], outputs=[note, hint, tick], show_progress="hidden")
-                            tick.input(saver(current["case_id"], row.item_id),
-                                       inputs=[radio, tick, language, state], outputs=[note, hint], show_progress="hidden")
-                with gr.Column(elem_id="review-close"):
-                    with gr.Row():                   # a failed case has the second in place of the first
-                        close_button = gr.Button(first["close"], variant="primary", visible=False)
-                        handled = gr.Button(first["handled_go"], variant="primary", visible=False, elem_id="review-handled")
-                    with gr.Row(elem_id="review-answer-row"):
-                        with gr.Column(elem_id="review-answer-text"):
-                            status = gr.Markdown("", elem_classes=["answer"])
-                            next_preview = gr.Markdown("", visible=False, elem_id="review-next-preview")
-                        next_case = gr.Button(first["review_open_next"], variant="primary", visible=False, scale=0, min_width=200,
-                                              elem_id="review-next")
-                    # the clear of its answer on a switch, bound here, before every other listener of the switch that skips the
-                    # queue: the browser sends a switch's requests in the order of their binding, a few at a time, and a close
-                    # pressed during the switch must not have its fresh answer wiped by a clear answered after it
-                    language.change(close_answer_cleared, inputs=language, outputs=[status, next_preview, next_case],
-                                    show_progress="hidden", queue=False)
-                    with gr.Column(visible=False, elem_id="review-undo") as undo_part:     # its answer is the status line, above it
-                        undo_title = gr.Markdown(f"### {first['undo_title']}")
-                        with gr.Row():
-                            undo_choice = gr.Dropdown(choices=[], value=None, label=first["undo_choice"], scale=4)
-                            undo_button = gr.Button(first["undo"], scale=1)
-                with gr.Column(visible=False, elem_id="review-evidence") as evidence_part:
-                    documents_title = gr.Markdown(f"## {first['documents']}")
-                    with gr.Row(elem_id="review-documents"):           # the purchase order on the left, the supplier's document right
-                        po_gallery = gr.Gallery(label=first["po_document"], columns=1, height=560, object_fit="contain", elem_classes=["doc-view"])
-                        doc_gallery = gr.Gallery(label=first["document"], columns=1, height=560, object_fit="contain", elem_classes=["doc-view"])
-                    with gr.Column(elem_id="review-record") as record_part:          # each list, or one sentence in its place
-                        record_title = gr.Markdown(f"## {first['record']}")
-                        flags_title = gr.Markdown(f"### {first['flags']}")
-                        flags_empty = gr.Markdown("", visible=False, elem_id="review-flags-empty", elem_classes=["empty-line"])
-                        flags_table = gr.Dataframe(value=tables(empty, "nl")[0], interactive=False, wrap=True, column_widths=COLUMN_WIDTHS)
-                        uncompared_title = gr.Markdown(f"### {first['uncompared']}")
-                        uncompared_empty = gr.Markdown("", visible=False, elem_id="review-uncompared-empty", elem_classes=["empty-line"])
-                        uncompared_table = gr.Dataframe(value=tables(empty, "nl")[2], interactive=False, wrap=True, column_widths=COLUMN_WIDTHS)
-                        matches_title = gr.Markdown(f"### {first['matches']}")
-                        matches_empty = gr.Markdown("", visible=False, elem_id="review-matches-empty", elem_classes=["empty-line"])
-                        matches_table = gr.Dataframe(value=tables(empty, "nl")[1], interactive=False, wrap=True, column_widths=COLUMN_WIDTHS,
-                                                     max_height=360)
+                            @gr.render(inputs=[state, language])
+                            def decision_rows(current: dict | None, language_now: str):
+                                if not current:
+                                    return
+                                strings = STRINGS[language_now]
+                                rows = [row for name in ("flags", "uncompared") for row in current["lists"][name] if _REVIEW_ITEM.fullmatch(row.item_id)]
+                                by_item = {row.item_id: row for row in rows}
+                                # one block per point (P25, point_groups), numbered as the marks on the documents are: the items of
+                                # a line that could not be paired as one block (group_rows), every other item as its own row
+                                for group in point_groups(rows, current):
+                                    if group.cause is not None:
+                                        group_rows(current, language_now, group)
+                                        continue
+                                    number, row = group.number, by_item[group.item_ids[0]]
+                                    chosen = current["decisions"].get(row.item_id, {})
+                                    # one block per point (layout B, the picture beoordelen-b): what is decided on top (its number,
+                                    # heading, state word, values, reason and sources, _point_html), under it the choice in short
+                                    # words, and under the choice the tick of the article price beside the row's note, which answers
+                                    # the choice in the row; the style rules stack the two columns of the row
+                                    with gr.Row(elem_classes=["decision-row"]):
+                                        with gr.Column(scale=2, min_width=0):
+                                            gr.HTML(_point_html(row, language_now, number), apply_default_css=False, container=False,
+                                                    padding=False, js_on_load=None, elem_classes=["decision-what"])
+                                        again = row.item_id in current.get("again", ())
+                                        with gr.Column(scale=3, min_width=0):
+                                            # interactive given: the browser takes a rendered component that holds a value, and whose
+                                            # listener it does not know yet, for a display only, and greys out a row on which a choice
+                                            # stands
+                                            radio = gr.Radio(choices=_decision_choices(row, current["kind"], strings, again),
+                                                             value=chosen.get("decision"), label=strings["decision"], show_label=False,
+                                                             key=f"decision-{current['case_id']}-{row.item_id}", interactive=True)
+                                            is_price = row.field == "price"
+                                            with gr.Row(elem_classes=["decision-foot"]):
+                                                tick = gr.Checkbox(value=chosen.get("article_update", row.item_id in current["articles"]),
+                                                                   label=strings["article_update"],
+                                                                   visible=is_price and chosen.get("decision") == "confirm",
+                                                                   key=f"article-{current['case_id']}-{row.item_id}", interactive=True)
+                                                # its key begins with "note-", and it keeps none of its last answer when the rows are
+                                                # rendered again (the language switch, the case shown again): a decision that stands
+                                                # says "Opgeslagen." in the language of the page
+                                                note = gr.Markdown(strings["row_saved"] if chosen.get("decision") else "", elem_classes=["row-note"],
+                                                                   key=f"note-{current['case_id']}-{row.item_id}", preserved_by_key=None)
+                                    # the line of what is left under "Zaak afsluiten" follows each saved choice (left_counted)
+                                    radio.input(saver(current["case_id"], row.item_id, is_price=is_price, with_tick=True),
+                                                inputs=[radio, tick, language, state], outputs=[note, hint, tick], show_progress="hidden").then(
+                                        left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden",
+                                        preprocess=False, queue=False)
+                                    tick.input(saver(current["case_id"], row.item_id),
+                                               inputs=[radio, tick, language, state], outputs=[note, hint], show_progress="hidden")
+                                # under the points, the prices compared under a basis their line did not state that have no point
+                                # here (P29), which only the column Reden in the closed fold "Vergelijking" names (basis_note)
+                                noted = basis_note(current["lists"], set(by_item), language_now)
+                                if noted:
+                                    gr.HTML(noted, apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                            elem_classes=["ia-basis-note"])
+
+                            def group_rows(current: dict, language_now: str, group: PointGroup) -> None:
+                                """The block of the point of a line that could not be paired (P25 points 2 and 3, design of round 2,
+                                section 6), inside decision_rows: what is decided on top (_group_html: its number, its heading, its
+                                state word, the sentence of its cause and the two candidate lines), under it the choice in the short
+                                words of GROUP_DECISIONS only ("Houden", "Vragen", "Onopgelost"), and the block's note. Its choice is
+                                saved on every item of the point (group_saver), and the line of what is left follows the save. The
+                                choice shown is the one that stands on every item of the point, none while they differ. Items that
+                                each have a decision that stands but not one choice of the block for all (decided one by one by an
+                                older page, "Overnemen" too) leave the point decided, as the line of what is left and the close see
+                                it: the block then shows no choice, its state word "Besloten" (the class decision-settled) and the
+                                note "Opgeslagen." with the sentence that its items were decided one by one."""
+                                strings, first = STRINGS[language_now], group.item_ids[0]
+                                standing = {current["decisions"].get(item_id, {}).get("decision") for item_id in group.item_ids}
+                                chosen = next(iter(standing)) if len(standing) == 1 else None
+                                chosen = chosen if chosen in GROUP_DECISIONS else None
+                                settled = chosen is None and all(item_id in current["decisions"] for item_id in group.item_ids)
+                                with gr.Row(elem_classes=["decision-row", "decision-group", *(["decision-settled"] if settled else [])]):
+                                    with gr.Column(scale=2, min_width=0):
+                                        rows = [row for name in ("flags", "uncompared") for row in current["lists"][name]
+                                                if row.item_id in group.item_ids]
+                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows), apply_default_css=False,
+                                                container=False, padding=False, js_on_load=None, elem_classes=["decision-what"])
+                                    with gr.Column(scale=3, min_width=0):
+                                        radio = gr.Radio(choices=[(strings[f"short:{decision}"], decision) for decision in GROUP_DECISIONS],
+                                                         value=chosen, label=strings["decision"], show_label=False,
+                                                         key=f"decision-{current['case_id']}-{first}", interactive=True)
+                                        with gr.Row(elem_classes=["decision-foot"]):
+                                            said = (strings["row_saved"] if chosen else f"{strings['row_saved']} {strings['p25_unpaired:apart']}"
+                                                    if settled else "")
+                                            note = gr.Markdown(said, elem_classes=["row-note"],
+                                                               key=f"note-{current['case_id']}-{first}", preserved_by_key=None)
+                                radio.input(group_saver(current["case_id"], group.item_ids), inputs=[radio, language, state],
+                                            outputs=[note, hint], show_progress="hidden").then(
+                                    left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden",
+                                    preprocess=False, queue=False)
+                        with gr.Column(scale=0, min_width=0, elem_id="review-close"):
+                            with gr.Row():                   # a failed case has the second in place of the first
+                                close_button = gr.Button(first["close"], variant="primary", visible=False)
+                                handled = gr.Button(first["handled_go"], variant="primary", visible=False, elem_id="review-handled")
+                            left_line = gr.Markdown("", elem_id="review-left")
+                            with gr.Row(elem_id="review-answer-row"):
+                                with gr.Column(elem_id="review-answer-text"):
+                                    status = gr.Markdown("", elem_classes=["answer"])
+                                    next_preview = gr.Markdown("", visible=False, elem_id="review-next-preview")
+                                next_case = gr.Button(first["review_open_next"], variant="primary", visible=False, scale=0, min_width=200,
+                                                      elem_id="review-next")
+                            # the clear of its answer on a switch, bound here, before every other listener of the switch that skips
+                            # the queue: the browser sends a switch's requests in the order of their binding, a few at a time, and a
+                            # close pressed during the switch must not have its fresh answer wiped by a clear answered after it
+                            language.change(close_answer_cleared, inputs=language, outputs=[status, next_preview, next_case],
+                                            show_progress="hidden", queue=False)
+                            with gr.Column(visible=False, elem_id="review-undo") as undo_part:     # its answer is the status line, above it
+                                undo_title = gr.Markdown(f"### {first['undo_title']}")
+                                with gr.Row():
+                                    undo_choice = gr.Dropdown(choices=[], value=None, label=first["undo_choice"], scale=4)
+                                    undo_button = gr.Button(first["undo"], scale=1)
             with gr.Tab(first["hand_tab"], id=hand_list.TAB) as hand_tab:
                 hand_label_read = _hand_tab(gr, app, language, hand_tab, live, tab, cases_root, ticker)
             with gr.Tab(first["pricelist_tab"], id=pricelist_page.TAB) as pricelist_tab:
-                _pricelist_tab(gr, app, language, pricelist_tab, live, tab, cases_root, hand_tab, hand_label_read)
+                pricelist_setup = _pricelist_tab(gr, app, language, pricelist_tab, live, tab, cases_root, hand_tab, hand_label_read)
             with gr.Tab(first["files_tab"], id=FILES_TAB) as files_tab:
-                _files_tab(gr, app, language, files_tab, live, tab, cases_root, ticker)
+                _files_tab(gr, app, language, files_tab, live, tab, cases_root, ticker, files_words)
             with gr.Tab(first["settings_tab"], id=SETTINGS_TAB) as settings_tab:
                 # its five sections (None on a public link and without a settings file), which an action on another tab can select
                 sections = _settings_tab(gr, app, language, settings_tab, live, tab, accounts, ticker=ticker)
 
         view = [banner, doc_gallery, po_gallery, flags_table, matches_table, uncompared_table, undo_choice, state, hint, entered_line]
-        app.load(opened, inputs=language, outputs=[case_choice, wanted, tabs])
-        refresh.click(refreshed, inputs=[language, case_choice], outputs=[case_choice, hint])
-        case_choice.change(show, inputs=[case_choice, language, wanted], outputs=[*view, status])
+        follow = dict(fn=case_list_followed, inputs=[case_choice, language], outputs=case_list, show_progress="hidden", preprocess=False,
+                      queue=False)
+        loaded = app.load(opened, inputs=language, outputs=[case_choice, wanted, tabs])
+        refreshed_list = refresh.click(refreshed, inputs=[language, case_choice], outputs=[case_choice, hint])
+        shown = case_choice.change(show, inputs=[case_choice, language, wanted], outputs=[*view, status])
         # relabel, queue_ticked and failed_relabel take the case as the browser sent it (preprocess=False): the page library would
         # refuse, in a red box, a request that still carries a case a close has just taken out of the list (see the module docstring)
-        language.change(relabel, inputs=[language, case_choice, state],
+        relabelled = language.change(relabel, inputs=[language, case_choice, state],
                         outputs=[title, language, case_choice, refresh, banner, doc_gallery, po_gallery, flags_title, flags_table, decisions_title,
                                  matches_title, matches_table, uncompared_title, uncompared_table, close_button, undo_choice, undo_button,
                                  hint, entered_line], preprocess=False, queue=False)
@@ -2398,9 +3083,9 @@ def _page(gr, deps: Deps, tab: _Tab):
                         inputs=language, outputs=[review_tab, settings_tab], queue=False)
         # the strip, the fold, the count and the case list, read again with the timer, and a failed case (see the module docstring)
         every = [app.load, ticker.tick, refresh.click, language.change, review_tab.select]
-        gr.on(triggers=every, fn=strip_ticked, inputs=language, outputs=[strip, *([strip_action] if acting else []), fold, fold_table],
-              show_progress="hidden", queue=False)
-        gr.on(triggers=every, fn=queue_ticked, inputs=[language, case_choice, listed],
+        strip_read_again = gr.on(triggers=every, fn=strip_ticked, inputs=language,
+                                 outputs=[strip, *([strip_action] if acting else []), fold, fold_table], show_progress="hidden", queue=False)
+        ticked = gr.on(triggers=every, fn=queue_ticked, inputs=[language, case_choice, listed],
               outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden", preprocess=False,
               queue=False)
         case_choice.change(case_framed, inputs=[case_choice, language],
@@ -2409,7 +3094,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                            show_progress="hidden", queue=False)
         language.change(failed_relabel, inputs=[language, case_choice], outputs=[failed_notice, handled], show_progress="hidden",
                         preprocess=False, queue=False)
-        gr.on(triggers=[oldest.click, next_case.click], fn=oldest_opened, inputs=language, outputs=case_choice, show_progress="hidden")
+        opened_oldest = gr.on(triggers=[oldest.click, next_case.click], fn=oldest_opened, inputs=language, outputs=case_choice,
+                              show_progress="hidden")
         marked = handled.click(handled_marked, inputs=[case_choice, language], outputs=[status, case_choice], show_progress="hidden")
         # a close, or a failed case noted as handled, clears the closed case's parts and changes the counts: frame_after_close hides
         # the closed case's block at once without waiting for the queue or the view, and the strip, the fold, the case list, the
@@ -2420,10 +3106,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                   next_preview, next_case, undo_part, state],
                          show_progress="hidden", queue=False)
             pressed.then(strip_after_close, inputs=language, outputs=[strip, *([strip_action] if acting else []), fold, fold_table],
-                         show_progress="hidden", queue=False)
+                         show_progress="hidden", queue=False).then(cases_foot_shown, inputs=[language, strip], outputs=[all_open, cases_meta],
+                                                                   show_progress="hidden", queue=False)
             pressed.then(queue_after_close, inputs=[language, case_choice, listed],
                          outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden", preprocess=False,
-                         queue=False)
+                         queue=False).then(**follow)
             if hand_label_read is not None:
                 pressed.then(hand_label_read, inputs=language, outputs=hand_tab, show_progress="hidden", queue=False)
             pressed.then(next_offered, inputs=[case_choice, language], outputs=[next_preview, next_case], show_progress="hidden", queue=False)
@@ -2435,12 +3122,38 @@ def _page(gr, deps: Deps, tab: _Tab):
               outputs=[record_part, flags_table, flags_empty, uncompared_table, uncompared_empty, matches_table, matches_empty, undo_part],
               show_progress="hidden", queue=False)
         language.change(review_texts, inputs=language, outputs=[documents_title, record_title, undo_title], show_progress="hidden", queue=False)
+        # Layout B (round 2 of the redesign, Task 2): the case list feeds "Zaak" and follows it, after every listener whose output is
+        # "Zaak" and at its change; the case title, the comparison's fold and the line of what is left follow show and the language
+        # switch (one new listener of the switch, review_b_relabelled, the others chained after it); the foot of the case list
+        # follows the strip. Each takes the case as the browser sent it, as the timer does, and skips the queue.
+        case_list.input(case_list_picked, inputs=case_list, outputs=case_choice, show_progress="hidden", queue=False)
+        case_choice.change(**follow)
+        for feeding in (loaded, refreshed_list, relabelled, ticked, closed, opened_oldest, marked):
+            feeding.then(**follow)
+        all_open.click(all_cases_opened, inputs=None, outputs=case_choice, show_progress="hidden", queue=False)
+        titled = dict(fn=case_titled, inputs=[case_choice, state, language], outputs=case_title, show_progress="hidden", preprocess=False,
+                      queue=False)
+        counted = dict(fn=comparison_counted, inputs=[state, language], outputs=comparison, show_progress="hidden",
+                       queue=False)
+        left = dict(fn=left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden", preprocess=False,
+                    queue=False)
+        for after in (titled, counted, left):
+            shown.then(**after)
+        # the title of a case on screen that left the list (a failed case noted as handled in another browser tab) says so after the
+        # timer and "Lijst vernieuwen", as the case list does
+        ticked.then(**titled)
+        language.change(review_b_relabelled, inputs=[language, case_choice, state], outputs=[cases_title, case_title, comparison, left_line],
+                        show_progress="hidden", preprocess=False, queue=False)
+        strip_read_again.then(cases_foot_shown, inputs=[language, strip], outputs=[all_open, cases_meta], show_progress="hidden", queue=False)
         if sections is not None:      # the rail and the chip: at the load, the tab chosen, the switch, the timer and after a save
             framed = [rail_style_element, test_chip]
             gr.on(triggers=[app.load, settings_tab.select, language.change, ticker.tick], fn=sections.rail_filled, inputs=language,
                   outputs=framed, show_progress="hidden", queue=False)
             for saved in sections.saves:
                 saved.then(sections.rail_filled, inputs=language, outputs=framed, show_progress="hidden", queue=False)
+        if pricelist_setup is not None and sections is not None:     # round 2: "Instellen" of Prijslijst opens part 3 of Exact
+            pricelist_setup.click(pricelist_setup_opened, outputs=[tabs, sections.tabs], show_progress="hidden", queue=False).then(
+                None, js=_PRICELIST_PART3_JS, show_progress="hidden")
         if acting:              # bound once all tabs are made, as its outputs are the page's Tabs and the sections of Instellingen
             sections.read_after(strip_action.click(strip_acted, inputs=language, outputs=[tabs, sections.tabs], show_progress="hidden"))
     return app
@@ -2459,6 +3172,94 @@ def _copy_data(buttons: dict[str, list[tuple[str, str, str]]], strings: dict[str
             "done": strings["hand_copy_done"], "not-done": strings["hand_copy_not_done"]}
     attributes = " ".join(f'data-{name}="{escape(text, quote=True)}"' for name, text in held.items())
     return f'<div id="hand-copy-data" hidden {attributes}></div><p id="hand-copy-said" role="status" aria-live="polite"></p>'
+
+
+# Round 2 of the redesign (plan of 4 December 2026, Task 5): the open changes of "In Exact invoeren" as one table, drawn as HTML
+# (_hand_table, by hand_table_drawn of _hand_tab); each drawing carries a number of its own (data-read), by which the page's script
+# knows that the list was read again. Above the table's head stands the tick-all with its line "{n} van {m} aangevinkt", which the
+# page's script fills from the table's words (data-ticked, data-all), so that it needs no handler of its own.
+_HAND_READS = itertools.count(1)
+_HAND_TICK_ALL = ('<div class="ia-hand-tools"><label class="ia-tick-all"><input type="checkbox" id="hand-tick-all-box">'
+                  '<span id="hand-ticked-count" aria-hidden="true"></span></label></div>')
+
+
+def _hand_table(rows: list[dict], ticked: list[str], strings: dict[str, str]) -> str:
+    """The table of the open changes of "In Exact invoeren" (round 2, Task 5), as hand_list.table_rows gives its rows, in the language
+    of `strings`: a head (tick, Inkooporder, Leverancier, Regel, Artikel, Veld, Oud, the arrow, Nieuw) and a row per change that
+    carries the value of its tick box in today's group (data-value), with a tick box of its own named as that box is (its label in
+    the group) and ticked while its value is among `ticked`; the order number, the item code and the new value are copy buttons, each
+    the value itself with a small copy icon and today's name for a screen reader (hand_copy:<part>), where a copy button of today is
+    offered; a row's note is one muted line under it. Every text from a document or a file is escaped. "" for no row."""
+    if not rows:
+        return ""
+    from aid.review.rows import ICONS
+
+    def copy(part: str, text: str | None, copies: dict[str, str]) -> str:
+        """The value as its copy button, where the row offers that part to copy; else the value as text."""
+        if text is None or part not in copies:
+            return escape(text or "")
+        name = strings[f"hand_copy:{part}"].format(text=copies[part])
+        return (f'<button type="button" class="ia-copy" data-copy="{escape(copies[part], quote=True)}" aria-label="{escape(name, quote=True)}">'
+                f'<span>{escape(text)}</span>{ICONS["copy"]}</button>')
+
+    heads = [("ia-hand-tick", f'<span class="ia-sr">{escape(strings["other_column:tick"])}</span>'),
+             *[("", escape(strings[f"other_column:{column}"])) for column in ("order", "supplier")],
+             ("ia-r", escape(strings["other_column:line"])), ("", escape(strings["other_column:item"])),
+             ("", escape(strings["other_column:field"])), ("ia-r", escape(strings["other_column:old"])), ("ia-hand-arrow", ""),
+             ("", escape(strings["other_column:new"]))]
+    body = []
+    for row in rows:
+        value = escape(row["value"], quote=True)
+        on = row["value"] in ticked
+        order = (copy("order", row["order"], row["copies"]) if row["order"] is not None
+                 else f'<span class="ia-muted">{escape(strings["other_article"])}</span>')
+        field = (f'<span class="ia-hand-back">{escape(strings["other_back"])}</span> ' if row["back"] else "") + escape(row["field"])
+        new = copy("value", row["new"], row["copies"]) + (f' <span class="ia-muted">{escape(strings["hand_tryout"])}</span>' if row["tryout"] else "")
+        cells = [f'<td class="ia-hand-tick"><input type="checkbox" class="ia-hand-tick" data-value="{value}" '
+                 f'aria-label="{escape(row["label"], quote=True)}"{" checked" if on else ""}></td>',
+                 f"<td>{order}</td>", f'<td>{escape(row["supplier"])}</td>', f'<td class="ia-r">{escape(row["line"])}</td>',
+                 f'<td>{copy("article", row["item"], row["copies"])}</td>', f"<td>{field}</td>",
+                 f'<td class="ia-r ia-old">{escape(row["old"])}</td>', '<td class="ia-hand-arrow"><span aria-hidden="true">→</span></td>',
+                 f"<td>{new}</td>"]
+        body.append(f'<tr class="ia-hand-row{" ia-ticked" if on else ""}" data-value="{value}">{"".join(cells)}</tr>')
+        if row["note"]:
+            body.append(f'<tr class="ia-hand-note" data-for="{value}"><td></td><td colspan="8">{ICONS["attention"]}'
+                        f'<span>{escape(row["note"])}</span></td></tr>')
+    head = "".join(f'<th class="{kind}">{text}</th>' if kind else f"<th>{text}</th>" for kind, text in heads)
+    words = (f'data-read="{next(_HAND_READS)}" data-ticked="{escape(strings["other_ticked"], quote=True)}" '
+             f'data-all="{escape(strings["other_tick_all"], quote=True)}"')
+    return (f'<div class="ia-hand-frame" {words}>{_HAND_TICK_ALL}<div class="ia-hand-scroll"><table class="ia-hand-table"><thead>'
+            f'<tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div></div>')
+
+
+def _css_string(text: str) -> str:
+    """A text as a string of the style rules: in double quotes, a quote and a backslash in it escaped, so that it cannot end the
+    string it stands in."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def pricelist_setup_opened() -> tuple:
+    """"Instellen" beside the notice of "Prijslijst" that the columns of the export of articles are not set (round 2, Task 5): the tab
+    Instellingen, on its section Koppeling met Exact; the browser then opens part 3's view by its own button (_PRICELIST_PART3_JS),
+    so that round 1's handler of that button runs as on a click."""
+    gr = import_gradio()
+    return gr.update(selected=SETTINGS_TAB), gr.update(selected="exact")
+
+
+# After "Instellen" of "Prijslijst": once the section Koppeling met Exact shows, open part 3 (the export of the articles) as the
+# buyer would. Is its view open already, the focus goes to its way back, as opening it does; is another part's view open, its own
+# way back is pressed, once, and then part 3's button in the overview, whose handler of round 1 opens the view and puts the focus
+# on its way back. It waits at most five seconds.
+_PRICELIST_PART3_JS = """() => { let tries = 0; let backed = false; const go = () => {
+  const shown = (found) => Boolean(found) && found.offsetParent !== null;
+  const back = document.querySelector('#exact-back-articles');
+  if (shown(back)) { back.focus({ preventScroll: true }); return; }
+  const other = [...document.querySelectorAll('[id^="exact-back-"]')].find(shown);
+  if (other && !backed) { backed = true; other.click(); }
+  const press = document.querySelector('#exact-part-articles button.ia-exact-open');
+  if (!other && shown(press)) { press.click(); return; }
+  if (tries++ < 100) setTimeout(go, 50);
+}; setTimeout(go, 50); }"""
 
 
 def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: Path, ticker) -> Callable[[str], dict] | None:
@@ -2480,7 +3281,13 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     label alone (hand_label_read), which a close on the tab "Beoordelen" and a carry-out of the tab "Prijslijst" bind after their
     press, so that the label follows at once; None on a public share link and without a settings file. With a route into Exact (the
     route of tab, which build_app was given) the row of buttons above the list begins with the button that puts the ticked changes
-    into Exact (changes_written; see "The button into Exact" in the module docstring); without one, nothing of it is made or bound."""
+    into Exact (changes_written; see "The button into Exact" in the module docstring); without one, nothing of it is made or bound.
+    Round 2 of the redesign (plan of 4 December 2026, Task 5): the group of tick boxes stays in the page, hidden, as the carrier of
+    every handler above; the rows show as one table under it (hand-table, hand_table_drawn after every listener whose output is the
+    group), whose ticks the page's script writes into the group (PAGE_JS of aid/review/look.py); the two choose-and-confirm pairs
+    stand on one line, and the confirmations and the handled changes side by side, the handled changes as one list to pick from
+    (hand-done-list: hand_done_picked sets the dropdown, which stays as the hidden carrier of its two buttons, and
+    hand_done_followed follows the dropdown after every listener that fills it)."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -2929,7 +3736,41 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         the changes that came in hidden, as the list now holds them."""
         return gr.update(value="", visible=False)
 
-    with gr.Row():                                   # in columns, whose scale a row keeps, as it does not keep a Markdown's
+    def hand_table_drawn(seen_now: dict | None, ticked: list[str] | None, language_now: str) -> str:
+        """Round 2 (plan of 4 December 2026, Task 5): the table of the open changes (_hand_table), a row for each value of the group
+        of tick boxes as the last read of the list showed them (seen_now, the rows of each block, in their order), each ticked while
+        it is among `ticked`; the list read now gives each row's cells, and a value no longer open is left out. Drawn after every
+        listener whose output is the group, never on the timer; it writes nothing. A list that cannot be read leaves the table."""
+        values = [value for block_values in (seen_now or {}).values() for value in block_values]
+        if not values:
+            return ""
+        try:
+            found = changes(prepared)[0]
+            open_ = [change for change in found if change.state == "open"]
+            store = live.now().store
+            doubted = exact_route.doubts(prepared, found) if route is not None else None
+            listed_now = hand_list.blocks(open_, store, cases_root, language_now, doubted)
+            drawn = {row["value"]: row for row in hand_list.table_rows(listed_now, open_, store, cases_root, language_now)}
+        except Exception:
+            return gr.update()
+        return _hand_table([drawn[value] for value in values if value in drawn], list(ticked or []), STRINGS[language_now])
+
+    def hand_done_picked(choice: str | None) -> str | None:
+        """Round 2: a handled change picked in the list: the same change chosen in the dropdown of today, the carrier of its buttons."""
+        return choice
+
+    def hand_done_followed(language_now: str, chosen: str | None) -> dict:
+        """Round 2: after every listener that fills the dropdown of the handled changes, the list to pick from with the same choices, in
+        the language, the change chosen kept while it is listed, hidden while none was handled (the section's sentence says so). A
+        list that cannot be read leaves it as it is."""
+        try:
+            deps = live.now()
+            found = hand_list.done_rows(changes(prepared)[0], deps.clock(), language_now, store=deps.store, cases_root=cases_root)
+        except Exception:
+            return gr.update()
+        return gr.update(choices=found, value=chosen if chosen in {value for _, value in found} else None, visible=bool(found))
+
+    with gr.Row(elem_id="hand-head"):                # in columns, whose scale a row keeps, as it does not keep a Markdown's
         with gr.Column(scale=4):
             intro = gr.Markdown(first["hand_intro_route" if route is not None else "hand_intro"], elem_id="hand-intro")
         with gr.Column(scale=1, min_width=160):
@@ -2947,32 +3788,55 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         # column, so that the line is in view wherever in a long list the press was
         copies = gr.HTML(_copy_data({}, first), elem_id="hand-copy", container=False, padding=False, apply_default_css=False,
                          js_on_load=None)
+    # the group of today, kept as the hidden carrier of every handler of today (round 2): the table under it shows the rows
     rows = gr.CheckboxGroup(choices=[], value=[], show_label=False, elem_id="hand-rows", elem_classes=["hand-rows"])
-    with gr.Row():
-        block = gr.Dropdown(choices=[], value=None, label=first["hand_block"], scale=4)
-        block_button = gr.Button(first["hand_block_entered"], scale=1)
-    with gr.Row(visible=False, elem_id="hand-pricelists") as pricelist_row:       # shown while a price list has article prices to enter
-        pricelist = gr.Dropdown(choices=[], value=None, label=first["hand_pricelist"], scale=4)
-        pricelist_button = gr.Button(first["hand_pricelist_entered"], scale=1)
-    confirmations = gr.Markdown("", elem_id="hand-confirmations")         # a task of every day, before the handled changes
-    done = gr.Markdown(f"**{first['hand_done']}**", elem_id="hand-done")
-    with gr.Row():
-        done_choice = gr.Dropdown(choices=[], value=None, label=first["hand_done_choice"], scale=4)
-        reopen_button = gr.Button(first["hand_reopen"], scale=1)
-        put_back_button = gr.Button(first["hand_put_back"], scale=1)
-    done_note = gr.Markdown("", elem_id="hand-done-note", elem_classes=["answer"])
+    hand_table = gr.HTML("", elem_id="hand-table", elem_classes=["ia-scroll"], container=False, padding=False, apply_default_css=False,
+                         js_on_load=None)
+    with gr.Row(elem_id="hand-pairs"):               # the two choose-and-confirm pairs of today on one line
+        with gr.Row():
+            block = gr.Dropdown(choices=[], value=None, label=first["hand_block"], scale=4)
+            block_button = gr.Button(first["hand_block_entered"], scale=1)
+        with gr.Row(visible=False, elem_id="hand-pricelists") as pricelist_row:       # shown while a price list has article prices to enter
+            pricelist = gr.Dropdown(choices=[], value=None, label=first["hand_pricelist"], scale=4)
+            pricelist_button = gr.Button(first["hand_pricelist_entered"], scale=1)
+    with gr.Row(elem_id="hand-lower"):               # round 2: the confirmations and the handled changes side by side
+        with gr.Column(elem_id="hand-confirm-part"):
+            confirmations = gr.Markdown("", elem_id="hand-confirmations")         # a task of every day, before the handled changes
+            # the gate of round 2: the confirmations as a table under the heading and the count of today's Markdown, drawn from the
+            # same files whenever that Markdown changes (confirmations_drawn), the Markdown's own list left out by OTHER_CSS
+            confirmations_table = gr.HTML("", apply_default_css=False, js_on_load=None, elem_id="hand-confirmations-table")
+        with gr.Column(elem_id="hand-done-part"):
+            done = gr.Markdown(f"**{first['hand_done']}**", elem_id="hand-done")
+            # round 2: the handled changes as one list to pick from; the dropdown of today stays as the hidden carrier of its buttons
+            done_list = gr.Radio(choices=[], value=None, show_label=False, visible=False, elem_id="hand-done-list")
+            with gr.Row(elem_id="hand-done-row"):
+                done_choice = gr.Dropdown(choices=[], value=None, label=first["hand_done_choice"], scale=4,
+                                          elem_classes=["ia-hidden-carrier"])
+                reopen_button = gr.Button(first["hand_reopen"], scale=1)
+                put_back_button = gr.Button(first["hand_put_back"], scale=1)
+            done_note = gr.Markdown("", elem_id="hand-done-note", elem_classes=["answer"])
     gr.HTML("", head=f"<style>{_ONE_PER_LINE}</style>", container=False, padding=False, js_on_load=None)   # last, so its space shows nowhere
     seen = gr.State({})                              # {block id: [the values of its rows]} as the last read of the list showed them
     listed_prices = gr.State({})                     # {the case id of a price list: [the values of its rows]} as last read
 
     listed = [hand_tab, intro, rows, block, note, seen]
     under = [done, done_choice, reopen_button, put_back_button, done_note, confirmations]
+
+    def confirmations_drawn(language_now: str) -> str:
+        """The confirmations to attach as a table (hand_list.confirmations_table), read from the files as the section's Markdown
+        that just changed was; "" when there is none, or when the files cannot be read (the Markdown says so)."""
+        try:
+            return hand_list.confirmations_table(hand_list.confirmations(prepared, live.now().clock()), cases_root, language_now)
+        except (OSError, ValueError):
+            return ""
+
+    confirmations.change(confirmations_drawn, inputs=language, outputs=confirmations_table, show_progress="hidden", queue=False)
     # the copy buttons belong to the rows shown: read with the list, without the queue as the other reads the language switch shares
     # (see the module docstring), and again after any press that can change the list; bound before the read of the list, as the
     # client runs the listeners of one event in the order they were bound, so that the buttons are there when the rows arrive
     gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=copies_opened, inputs=language, outputs=copies,
           show_progress="hidden", queue=False)
-    gr.on(triggers=[app.load, hand_tab.select, refresh.click], fn=list_opened, inputs=language, outputs=listed)
+    read_list = gr.on(triggers=[app.load, hand_tab.select, refresh.click], fn=list_opened, inputs=language, outputs=listed)
     rows.change(tick_buttons, inputs=[rows, language], outputs=[entered_above, dropped_above], show_progress="hidden", queue=False)
     presses = [entered_above.click(changes_entered, inputs=[rows, language], outputs=listed),
                dropped_above.click(changes_dropped, inputs=[rows, language], outputs=listed),
@@ -2982,18 +3846,27 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         presses.append(written_above.click(changes_written, inputs=[rows, language], outputs=listed))
     # the reads and the relabel that the language switch shares skip the queue (see the module docstring); a read after a press keeps it;
     # the button into Exact is relabelled last, so that the outputs before it keep their places and the switch has no listener more
-    language.change(hand_relabel, inputs=[language, rows, block],
-                    outputs=[*listed, refresh, entered_above, dropped_above, block_button, *([written_above] if route is not None else [])],
-                    queue=False)
-    gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=done_opened, inputs=[language, done_choice], outputs=under,
-          queue=False)
+    relabelled = language.change(hand_relabel, inputs=[language, rows, block],
+                                 outputs=[*listed, refresh, entered_above, dropped_above, block_button,
+                                          *([written_above] if route is not None else [])],
+                                 queue=False)
+    read_done = [gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=done_opened, inputs=[language, done_choice],
+                       outputs=under, queue=False)]
     for press in presses:                            # a tick or a drop moves a change into the handled ones: read them after it
-        press.then(done_opened, inputs=[language, done_choice], outputs=under)
+        read_done.append(press.then(done_opened, inputs=[language, done_choice], outputs=under))
     lists = [pricelist_row, pricelist, pricelist_button, listed_prices]
     gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=pricelists_opened, inputs=[language, pricelist], outputs=lists,
           queue=False)
     presses += [reopen_button.click(change_reopened, inputs=[done_choice, language], outputs=[*listed, *under]),
                 put_back_button.click(change_put_back, inputs=[done_choice, language], outputs=[*listed, *under])]
+    read_done += presses[-2:]
+    # round 2 (plan of 4 December 2026, Task 5): the table drawn after every listener whose output is the group of tick boxes, and the
+    # list of the handled changes after every listener that fills their dropdown; a pick in that list sets the dropdown
+    for drawn in (read_list, relabelled, *presses):
+        drawn.then(hand_table_drawn, inputs=[seen, rows, language], outputs=hand_table, show_progress="hidden", queue=False)
+    for filled in read_done:
+        filled.then(hand_done_followed, inputs=[language, done_choice], outputs=done_list, show_progress="hidden", queue=False)
+    done_list.input(hand_done_picked, inputs=done_list, outputs=done_choice, show_progress="hidden", queue=False)
     for press in presses:                            # any press may take a price list's last row off the list, or put one back
         press.then(pricelists_opened, inputs=[language, pricelist], outputs=lists)
     for press in presses:
@@ -3023,7 +3896,7 @@ def _table_has_rows(data) -> bool:
 
 
 def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cases_root: Path, hand_tab=None,
-                   hand_label_read: Callable[[str], dict] | None = None) -> None:
+                   hand_label_read: Callable[[str], dict] | None = None):
     """The content of the tab "Prijslijst" and its events, inside the tab (see the module docstring; aid/review/pricelist_page.py has
     what it shows and writes, aid/pricelist.py the stored article prices): a notice, and under it, shown only while the columns of the
     export of articles are set, the introduction, the supplier with the small press that asks to take its stored prices away, the row
@@ -3031,19 +3904,21 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     supplier's stored prices, the export of articles with "Inkoopprijzen opnemen" and a note, and, shown only for a supplier with
     stored prices, the price list with its five column fields, "Bekijken", the table, a note and "Op de lijst In Exact invoeren
     zetten"; after "Bekijken" the browser brings that note, the count line, into view (_COUNT_INTO_VIEW). The two file fields are
-    140 px high and the table at most 320 px, so that a view and its press fit the window. pricelist_tab is the tab itself. The
-    settings are those of the page's own actions as they are now (live), and a time is the clock's of its Deps. Two states of the
+    64 px high and the table at most 320 px, so that a view and its press fit the window (round 2: the export's button beside its
+    field, the comparison in a column of its own, pricelist-result, which OTHER_CSS puts at the right). pricelist_tab is the tab
+    itself. The settings are those of the page's own actions as they are now (live), and a time is the clock's of its Deps. Two states of the
     page keep the upload of the export stored last (so that one press stores one export) and what the last view showed (so that the
     press carries out that view, or nothing). hand_tab is the tab "In Exact invoeren" and hand_label_read the read of its label that
     _hand_tab returns, which follows the press. On a public share link and without a settings file the tab says only that it is not
-    available, as the settings tab does, and offers nothing."""
+    available, as the settings tab does, and offers nothing. Returns "Instellen" beside the notice (round 2, Task 5), whose press
+    build_app binds once the settings tab is made (pricelist_setup_opened); None on a public share link and without a settings file."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
         notice = gr.Markdown(first[key])
         language.change(lambda language_now: (STRINGS[language_now][key], gr.update(label=STRINGS[language_now]["pricelist_tab"])),
                         inputs=language, outputs=[notice, pricelist_tab])
-        return
+        return None
     columns_of = pricelist_page.LIST_COLUMNS
 
     def stored_now() -> tuple[dict, bool]:
@@ -3322,13 +4197,15 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         found, _ = judged(list_now, supplier_now, tuple(chosen), language_now)
         if found is None or view_of(list_now, found) != viewed:
             return gr.update(), strings["pricelist_changed"], gr.update(interactive=False), None
+        now = live.now().clock()                         # the moment of the press: the case id of its changes and its record
         try:
             try:
                 done, logged = pricelist_page.carry_out(Path(list_now), found.name, found.current, found.columns, cases_root,
-                                                        live.now().clock(), found.shared, found.stored_at, found.after), True
+                                                        now, found.shared, found.stored_at, found.after), True
             except pricelist_page.LogNotWritten as lost:     # the changes are on the list; only the list's own log is not written
                 done, logged = lost.result, False
-            notes = [pricelist_page.carried_line(pricelist_page.on_list(done, cases_root), language_now)]
+            on_the_list = pricelist_page.on_list(done, cases_root)
+            notes = [pricelist_page.carried_line(on_the_list, language_now)]
             notes += [line for line in [pricelist_page.not_prepared_line(done, language_now, _literal)] if line]
             notes += [] if logged else [strings["pricelist_log_lost"]]
         except Exception as error:
@@ -3337,16 +4214,45 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             keep_columns(cases_root, found.name, found.columns)
         except Exception:                                # the changes are on the list; only the columns were not kept
             notes.append(strings["pricelist_columns_lost"])
+        table = table_of(pricelist_page.shown(done, found.current, language_now, found.shared), language_now)
+        try:                                             # the comparison saved and logged, also one that put nothing on the list
+            note_compared(cases_root, found.name, Path(list_now), found.columns, done, on_the_list, table["headers"], table["data"], now)
+        except Exception:                                # the changes are on the list; only the record was not written
+            notes.append(strings["pricelist_record_lost"])
         notes += [line for line in [pricelist_page.unknown_line(done, language_now, _literal),
                                     pricelist_page.older_line(found.older, language_now, _literal)] if line]
-        return (table_of(pricelist_page.shown(done, found.current, language_now, found.shared), language_now), " ".join(notes),
-                gr.update(interactive=False), None)
+        return table, " ".join(notes), gr.update(interactive=False), None
 
     def pricelist_table_shown(data, language_now: str) -> tuple:
         """The comparison table changed or opened: show the table while it holds rows, or the empty-state line in its place."""
         has_rows = _table_has_rows(data)
         return (gr.update(visible=has_rows),
                 gr.update(value=STRINGS[language_now]["pricelist_table_empty"], visible=not has_rows))
+
+    def pricelist_record_shown(language_now: str) -> dict:
+        """The block above the supplier (pricelist_page.record_text): the price lists whose prices still wait on the list "In Exact
+        invoeren", the suppliers with purchase prices that have no price list put on the list this year, and the comparisons saved
+        last; hidden when it has nothing to say, and when its files cannot be read."""
+        try:
+            text = pricelist_page.record_text(cases_root, live.now().clock(), language_now, _literal)
+        except Exception:
+            text = ""
+        return gr.update(value=text, visible=bool(text))
+
+    def pricelist_tier_shown(supplier_now: str | None, language_now: str) -> str:
+        """The line under the column fields (pricelist_page.tier_line): the price column kept for the supplier chosen, by its name as
+        the columns are kept for it, else as its purchase prices are stored; "" for no supplier and for a name that is none."""
+        typed = (supplier_now or "").strip()
+        if not typed or not is_supplier_name(typed):
+            return ""
+        try:
+            kept = kept_columns(cases_root)
+        except OSError:                                  # the kept columns are a help: without them none is kept
+            kept = {}
+        name = supplier_named(typed, kept)
+        if name not in kept:
+            name = supplier_named(typed, stored_now()[0])
+        return pricelist_page.tier_line(name, (kept.get(name) or {}).get("price"), language_now, _literal)
 
     def pricelist_relabel(language_now: str, supplier_now: str | None, list_now: str | None) -> tuple:
         """The page's language switched: the tab in that language, with the supplier and the files kept; the notes and the table are
@@ -3372,9 +4278,24 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 table_of([], language_now), "",
                 gr.update(value=strings["pricelist_carry_out"], interactive=False), None)
 
-    notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
+    def pricelist_setup_shown(language_now: str) -> dict:
+        """Round 2 (plan of 4 December 2026, Task 5): "Instellen" beside the notice, shown while the columns of the export of articles
+        are not set in the settings as they are now, which is when the notice says so; in the language."""
+        try:
+            unset = not live.settings().article_columns
+        except Exception:
+            unset = False
+        return gr.update(visible=unset, value=STRINGS[language_now]["other_setup"])
+
+    with gr.Row(elem_id="pricelist-empty"):           # round 2: the notice with "Instellen" beside it (pricelist_setup_shown)
+        notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
+        setup = gr.Button(first["other_setup"], visible=False, variant="primary", scale=0, min_width=120, elem_id="pricelist-setup")
     with gr.Column(visible=False, elem_id="pricelist-body") as body:
-        intro = gr.Markdown(first["pricelist_intro"], elem_id="pricelist-intro")
+        # the merge of P27 into round 2: the introduction and P27's block of what waits under it stand together at the top of the right
+        # column (pricelist-aside, OTHER_CSS), above the comparison, so that the steps at the left keep their place
+        with gr.Column(elem_id="pricelist-aside"):
+            intro = gr.Markdown(first["pricelist_intro"], elem_id="pricelist-intro")
+            record = gr.Markdown("", visible=False, elem_id="pricelist-record", latex_delimiters=[])      # a name as it is
         with gr.Row():                               # the press that asks to take a supplier's stored prices away, beside its field
             supplier = gr.Dropdown(choices=[], value=None, label=first["pricelist_supplier"], info=first["pricelist_supplier_help"],
                                    allow_custom_value=True, elem_id="pricelist-supplier", scale=4)
@@ -3387,35 +4308,39 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             no_button = gr.Button(first["pricelist_remove_no"], elem_id="pricelist-remove-no", scale=1)
         remove_note = gr.Markdown("", elem_id="pricelist-remove-note", elem_classes=["answer"], latex_delimiters=[])   # what a removal did
         state = gr.Markdown(first["pricelist_choose_supplier"], elem_id="pricelist-state", latex_delimiters=[])   # a name as it is
-        export = gr.File(label=first["pricelist_export"], type="filepath", elem_id="pricelist-export", height=140)  # any file: the tab names another type
-        file_button = gr.Button(first["pricelist_file_prices"], interactive=False, elem_id="pricelist-file-prices")
+        with gr.Row(elem_id="pricelist-export-row"):     # round 2: the export's field with its button beside it, both low
+            export = gr.File(label=first["pricelist_export"], type="filepath", elem_id="pricelist-export", height=64)  # any file: the tab names another type
+            file_button = gr.Button(first["pricelist_file_prices"], interactive=False, elem_id="pricelist-file-prices")
         export_note = gr.Markdown("", elem_id="pricelist-export-note", elem_classes=["answer"], latex_delimiters=[])
         with gr.Column(visible=False, elem_id="pricelist-list-part") as list_part:
-            list_file = gr.File(label=first["pricelist_list"], type="filepath", elem_id="pricelist-list", height=140)   # any file, as the export's
+            list_file = gr.File(label=first["pricelist_list"], type="filepath", elem_id="pricelist-list", height=64)    # any file, as the export's
             with gr.Row(elem_id="pricelist-columns-row"):
                 chosen = [gr.Dropdown(choices=offered([], first), value="", label=first[f"pricelist_column:{column}"],
                                       elem_id=f"pricelist-column-{column}") for column in columns_of]
             hint = gr.Markdown(first["pricelist_columns_hint"], elem_id="pricelist-columns-hint")
+            tier = gr.Markdown("", elem_id="pricelist-tier", latex_delimiters=[])                    # a name as it is
             view = gr.Button(first["pricelist_view"], elem_id="pricelist-view")
-            table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
-            table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table", max_height=320)
-            note = gr.Markdown("", elem_id="pricelist-note", elem_classes=["answer"], latex_delimiters=[])
-            carry = gr.Button(first["pricelist_carry_out"], variant="primary", interactive=False, elem_id="pricelist-carry-out")
+            with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
+                table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
+                table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table",
+                                     max_height=320)
+                note = gr.Markdown("", elem_id="pricelist-note", elem_classes=["answer"], latex_delimiters=[])
+                carry = gr.Button(first["pricelist_carry_out"], variant="primary", interactive=False, elem_id="pricelist-carry-out")
     given = gr.State(None)                           # the upload of the export stored last: one press stores one export
     viewed = gr.State(None)                          # what the last view showed; None: there is no view to carry out
     asked_remove = gr.State(None)                    # the stored supplier named in the open removal question, or None
 
-    gr.on(triggers=[app.load, pricelist_tab.select], fn=pricelist_opened, inputs=[supplier, language],
-          outputs=[notice, body, supplier, state, list_part])
+    opened = gr.on(triggers=[app.load, pricelist_tab.select], fn=pricelist_opened, inputs=[supplier, language],
+                   outputs=[notice, body, supplier, state, list_part])
     supplier.change(pricelist_supplier_chosen, inputs=[supplier, list_file, language],
                     outputs=[state, list_part, *chosen, table, note, carry, viewed])
     export.change(pricelist_export_chosen, inputs=export, outputs=file_button)
-    file_button.click(prices_filed, inputs=[export, supplier, language, given],
-                      outputs=[export_note, export, supplier, state, list_part, given, notice])
+    filed = file_button.click(prices_filed, inputs=[export, supplier, language, given],
+                              outputs=[export_note, export, supplier, state, list_part, given, notice])
     # the press beside the supplier's field asks only; "Ja, weghalen" takes the prices away, and its sentence stands under the row
     remove.click(remove_asked, inputs=[supplier, language], outputs=[confirm, ask, remove_note, asked_remove], show_progress="hidden")
-    yes_button.click(prices_removed, inputs=[supplier, language, asked_remove],
-                     outputs=[export_note, supplier, state, list_part, table, note, carry, viewed, notice]).then(
+    removed = yes_button.click(prices_removed, inputs=[supplier, language, asked_remove],
+                               outputs=[export_note, supplier, state, list_part, table, note, carry, viewed, notice]).then(
         removal_shown, inputs=export_note, outputs=[confirm, remove_note, export_note, asked_remove], show_progress="hidden")
     gr.on(triggers=[no_button.click, supplier.change], fn=remove_kept, outputs=[confirm, asked_remove], show_progress="hidden")
     list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language], outputs=[*chosen, table, note, carry, viewed])
@@ -3427,23 +4352,40 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         carried.then(hand_label_read, inputs=language, outputs=hand_tab, show_progress="hidden", queue=False)
     gr.on(triggers=[table.change, pricelist_tab.select], fn=pricelist_table_shown, inputs=[table, language],
           outputs=[table, table_empty], show_progress="hidden", queue=False)
-    language.change(pricelist_relabel, inputs=[language, supplier, list_file],
-                    outputs=[pricelist_tab, notice, intro, supplier, remove, state, export, file_button, export_note, list_file, *chosen, hint, view,
-                             table_empty, table, note, carry, viewed], queue=False)
+    relabelled = language.change(pricelist_relabel, inputs=[language, supplier, list_file],
+                                 outputs=[pricelist_tab, notice, intro, supplier, remove, state, export, file_button, export_note, list_file,
+                                          *chosen, hint, view, table_empty, table, note, carry, viewed], queue=False)
+    for shown_notice in (opened, relabelled):        # round 2: "Instellen" follows the notice of columns not set
+        shown_notice.then(pricelist_setup_shown, inputs=language, outputs=setup, show_progress="hidden", queue=False)
     language.change(removal_relabelled, inputs=language, outputs=[confirm, ask, yes_button, no_button, remove_note, asked_remove],
                     show_progress="hidden", queue=False)
+    # the record above the supplier, and the price column kept for the supplier, each read again after what can change it; each a
+    # read of the aid's own files, so it skips the queue on the language switch, as the page's other reads there do, while a read
+    # after a press of the tab keeps the queue
+    gr.on(triggers=[app.load, pricelist_tab.select, language.change], fn=pricelist_record_shown, inputs=language, outputs=record,
+          show_progress="hidden", queue=False)
+    for done in (filed, removed, carried):
+        done.then(pricelist_record_shown, inputs=language, outputs=record, show_progress="hidden")
+    gr.on(triggers=[app.load, pricelist_tab.select, supplier.change, language.change], fn=pricelist_tier_shown, inputs=[supplier, language],
+          outputs=tier, show_progress="hidden", queue=False)
+    carried.then(pricelist_tier_shown, inputs=[supplier, language], outputs=tier, show_progress="hidden")
+    return setup
 
 
 # --- the tab "Bestanden" ---
 
-def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root: Path, ticker) -> None:
+def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root: Path, ticker, words=None) -> None:
     """The content of the tab "Bestanden" and its events, inside the tab (see the module docstring): the title, the intro, the upload
     field with "Aan de assistent geven" and a note, then the heading "Laatst verwerkt" with "Lijst vernieuwen" and the table of what the
     runner did with the last files (aid/review/intake.py), with a sentence in its place while it has no line (files-empty). files_tab
     is the tab itself; ticker is the page's gr.Timer, whose tick reads the table again (files_ticked) and gives nothing else. A file
     given goes into the watched folder of the settings as the page's own actions have them now (live), through intake.accept; nothing
     else is written. On a public share link and without a settings file the tab says only that it is not available, as the settings
-    tab does, and offers nothing, nor is anything of it on the timer."""
+    tab does, and offers nothing, nor is anything of it on the timer. Round 2 of the redesign (plan of 4 December 2026, Task 5): no
+    card; the title and the intro on one line, the drop zone (120 px) with "Aan de assistent geven" beside it, its words in the
+    page's language (files_words_styled, into `words`, the style element that build_app puts in the page's head, outside the tabs,
+    so that the drop zones of "Prijslijst" have their words also before this tab is opened), and the table of at most 380 px,
+    whose rows scroll inside it."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -3535,11 +4477,30 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
                 gr.update(label=strings["files_choose"]), gr.update(value=strings["files_give"]), note, f"## {strings['files_done']}",
                 gr.update(value=strings["refresh"]), listed, {**kept, "failed": failed})
 
-    title = gr.Markdown(f"## {first['files_title']}", elem_id="files-title")
-    intro_text = gr.Markdown(first["files_intro"], elem_id="files-intro")
-    # any file: the tab names another type itself
-    upload = gr.File(label=first["files_choose"], type="filepath", height=140, elem_id="files-upload")
-    give = gr.Button(first["files_give"], variant="primary", elem_id="files-give", interactive=False)
+    def files_words_styled(language_now: str) -> str:
+        """Round 2 (plan of 4 December 2026, Task 5): the words of the drop zone in the page's language, as a style element that the
+        page's style rules draw over the page library's own words (OTHER_CSS of aid/review/look.py), which follow the browser's
+        language: what to do, on this drop zone and on the price list's of "Prijslijst" (the export's there, beside its button, has
+        room for its label only), and on this one the types it takes, naming the export
+        only while its columns are set in the settings as they are now, as the intro does."""
+        strings = STRINGS[language_now]
+        try:
+            exports = bool(live.settings().export_columns)
+        except Exception:
+            exports = False
+        types = strings["other_drop_types_export" if exports else "other_drop_types"]
+        return (f'<style>#files-upload, #pricelist-list {{ --ia-files-drop: {_css_string(strings["other_drop"])}; }} '
+                f'#files-upload {{ --ia-files-types: {_css_string(types)}; }}</style>')
+
+    with gr.Row(elem_id="files-head"):               # round 2: the title and the introduction on one line
+        title = gr.Markdown(f"## {first['files_title']}", elem_id="files-title")
+        intro_text = gr.Markdown(first["files_intro"], elem_id="files-intro")
+    with gr.Row(elem_id="files-give-row"):           # round 2: the drop zone with "Aan de assistent geven" beside it
+        with gr.Column(scale=4, elem_id="files-drop-part"):
+            # any file: the tab names another type itself
+            upload = gr.File(label=first["files_choose"], type="filepath", height=120, elem_id="files-upload")
+        with gr.Column(scale=1, min_width=232, elem_id="files-give-part"):
+            give = gr.Button(first["files_give"], variant="primary", elem_id="files-give", interactive=False)
     note = gr.Markdown("", elem_id="files-note", elem_classes=["answer"], latex_delimiters=[])    # a name shown as it is: no formula either
     with gr.Row():                                   # in columns, whose scale a row keeps, as it does not keep a Markdown's
         with gr.Column(scale=4):
@@ -3547,7 +4508,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"], elem_id="files-refresh")
     listed = gr.Dataframe(value={"headers": headers("nl"), "data": []}, interactive=False, wrap=True, elem_id="files-table",
-                          column_widths=["18%", "32%", "50%"])
+                          column_widths=["18%", "32%", "50%"], max_height=380)     # round 2: its rows scroll inside the window
     # in the table's place while it has no line; files_ticked shows the one or the other from the page's load on
     empty = gr.Markdown(first["files_empty"], visible=False, elem_id="files-empty", elem_classes=["empty-line"])
     kept = gr.State({"last": None, "failed": False})      # for the session: the upload given last, and whether the note says the list failed
@@ -3561,6 +4522,9 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
     # the table on the page's timer, and with every other read of it, never the field, the note or what the tab keeps
     gr.on(triggers=[app.load, ticker.tick, files_tab.select, refresh.click, give.click, language.change], fn=files_ticked, inputs=language,
           outputs=[listed, empty], show_progress="hidden", queue=False)
+    if words is not None:                            # round 2: the words of the drop zones, in the page's head (build_app)
+        gr.on(triggers=[app.load, language.change, files_tab.select], fn=files_words_styled, inputs=language, outputs=words,
+              show_progress="hidden", queue=False)
 
 
 def _upload_key(upload: str) -> tuple | None:
@@ -4075,7 +5039,9 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
             # The settings redesign (Task 5): the introduction, three status rows, then the five steps of today as folds, the step that
             # needs the buyer open when the page loads. Today's line of the state of the mailbox and the steps' headings stay as the
             # carriers of their handlers, hidden: the first status row tells that line and the folds' labels carry the titles.
-            intro = gr.Markdown(first["settings_intro"])
+            intro = gr.Markdown(first["settings_intro"], visible=False)       # round 2: the hidden carrier of its relabel
+            gr.HTML(_both_fold_html("settings_intro", "compact_mail_intro"), elem_id="mailbox-intro", apply_default_css=False,
+                    container=False, padding=False, js_on_load=None)          # round 2 (Task 4): one line, the whole behind "Meer uitleg"
             mailbox_status = gr.HTML("", elem_id="mailbox-status", apply_default_css=False, container=False, padding=False,
                                      js_on_load=MAILBOX_STATUS_JS)
             trigger_title = gr.Markdown(f"## {first['settings_trigger']}", visible=False)
@@ -4311,6 +5277,14 @@ _PROBLEM_KINDS = {code: {text: key.split(":", 1)[1] for key, text in words.items
 # Run in the browser when "Ongedaan maken" is pressed, before the press hides the button: the focus goes to "Regels opslaan" beside
 # it, so that it does not fall to the page and a screen reader keeps its place.
 _RULES_UNDO_FOCUS_JS = "() => { const save = document.querySelector('#rules-savebar button.primary'); if (save) save.focus(); }"
+# Round 2 (Task 4): after "Ongedaan maken" has hidden the save bar, with the button that had the focus, the focus goes to the rule field
+# typed in last (noted by PAGE_JS as window.iaRuleTyped), or else to the first rule field, so that a keyboard keeps its place.
+_RULES_UNDO_BACK_JS = """() => { setTimeout(() => {
+  if (document.activeElement && document.activeElement !== document.body && document.activeElement.offsetParent !== null) return;
+  const last = window.iaRuleTyped;
+  const field = last && last.isConnected && last.offsetParent !== null ? last : document.querySelector('#rules-compact textarea');
+  if (field) field.focus();
+}, 60); }"""
 
 
 def _rule_classes(field: str, *marks: str) -> list[str]:
@@ -4333,6 +5307,24 @@ def _rule_fold_html(field: str) -> str:
     words = "".join(f'<span lang="{code}">{escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
     helps = "".join(f'<p lang="{code}">{escape(strings[f"settings_help:{field}"])}</p>' for code, strings in STRINGS.items())
     return f'<details class="ia-more"><summary>{ICONS["chevron"]}{words}</summary>{helps}</details>'
+
+
+def _both_fold_html(full_key: str, short_key: str | None = None, question: bool = False) -> str:
+    """Round 2 of the redesign (Task 4): a line that stands in the page in both languages (ia-both: the style rules show the one of
+    the page's root, so that the language switch sends it nothing and an open fold stays open): the short line of `short_key`, if
+    given, and today's whole text of `full_key` folded behind "Meer uitleg", or, with `question`, behind a small "?" whose name for a
+    screen reader is "Meer uitleg"."""
+    from aid.review.rows import ICONS
+    if question:
+        words = '<span class="ia-q" aria-hidden="true">?</span>' + "".join(
+            f'<span class="ia-sr" lang="{code}">{escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
+    else:
+        words = ICONS["chevron"] + "".join(f'<span lang="{code}">{escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
+    short = "".join(f'<span class="ia-compact-line" lang="{code}">{escape(strings[short_key])}</span>'
+                    for code, strings in STRINGS.items()) if short_key else ""
+    full = "".join(f'<p lang="{code}">{escape(strings[full_key])}</p>' for code, strings in STRINGS.items())
+    kind = "ia-more ia-question" if question else "ia-more"
+    return f'<div class="ia-both">{short}<details class="{kind}"><summary>{words}</summary>{full}</details></div>'
 
 
 def _rule_fold(gr, field: str):
@@ -4373,7 +5365,11 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
     - rules_relabelled, the one listener of the section on the language switch: the count and "Ongedaan maken" in the other
       language; the answer loses its tone, as today's relabel empties it. The short help lines are the fields' own help, which
       today's relabel (buyer_relabel) gives; the folds hold both languages, and the words of the marks, the refusals and the units
-      are strings of the style rules in the language of the page's root."""
+      are strings of the style rules in the language of the page's root.
+
+    Returns the events of the four handlers that give the count of the changes (rules_typed, rules_settled, rules_undone and
+    rules_checked, in that order) and of rules_after_fill, after which round 2 of the redesign shows or hides the save bar
+    (rules_bar_shown of _buyer_section)."""
     saved_texts = {STRINGS[code]["settings_buyer_saved"] for code in STRINGS}
     unchanged_texts = {STRINGS[code]["settings_buyer_unchanged"] for code in STRINGS}
 
@@ -4477,15 +5473,16 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
         return changes_now, gr.update(value=strings["rules_undo"], visible=bool(changed)), gr.update(elem_classes=["answer"])
 
     quiet = {"show_progress": "hidden", "queue": False}
-    gr.on(triggers=[field.input for field in form], fn=rules_typed, inputs=[*form, filled, refused, note, language],
-          outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet)
-    gr.on(triggers=[field.change for field in form], fn=rules_settled, inputs=[*form, filled, refused, note, language],
-          outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet)
+    counted = [gr.on(triggers=[field.input for field in form], fn=rules_typed, inputs=[*form, filled, refused, note, language],
+                     outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet),
+               gr.on(triggers=[field.change for field in form], fn=rules_settled, inputs=[*form, filled, refused, note, language],
+                     outputs=[*form, changes, undo, note], trigger_mode="always_last", **quiet)]
     undo.click(None, js=_RULES_UNDO_FOCUS_JS, **quiet)
-    undo.click(rules_undone, inputs=language, outputs=[*form, filled, changes, undo, note, refused], **quiet)
-    saved.then(rules_checked, inputs=[*form, filled, note, language], outputs=[*form, changes, undo, note, refused], **quiet)
-    opened.then(rules_after_fill, inputs=[*form, filled, language], outputs=[*form, changes, undo, refused], **quiet)
+    counted.append(undo.click(rules_undone, inputs=language, outputs=[*form, filled, changes, undo, note, refused], **quiet))
+    counted.append(saved.then(rules_checked, inputs=[*form, filled, note, language], outputs=[*form, changes, undo, note, refused], **quiet))
+    counted.append(opened.then(rules_after_fill, inputs=[*form, filled, language], outputs=[*form, changes, undo, refused], **quiet))
     language.change(rules_relabelled, inputs=[language, *form, filled], outputs=[changes, undo, note], **quiet)
+    return counted
 
 
 def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
@@ -4724,65 +5721,99 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 gr.update(value=STRINGS[language_now]["settings_suppliers_empty"], visible=not has_rows))
 
     with gr.Tab(first["settings_section:rules"], id="regels") as rules_section:
-        with gr.Column(elem_id="look-part"):
-            look_choice = gr.Radio(choices=look_choices(first), value=DEFAULT_LOOK, label=first["look_choice"], info=first["look_choice_help"],
-                                   elem_id="look-choice")
         headings, fields = [], {}
-        for group, names in BUYER_GROUPS:
+        for group, names in BUYER_GROUPS:            # today's four headings: the hidden carriers of their relabel (round 2, Task 4)
             headings.append(gr.Markdown(f"## {first[f'settings_group:{group}']}"))
-            for field in names:
-                label, info, row = first[f"settings_field:{field}"], first[f"settings_short:{field}"], _rule_classes(field)
-                if field == "digest":
-                    fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info, elem_classes=row)
-                elif field == "language":
-                    fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info, elem_classes=row)
-                elif field in BUYER_SWITCHES:            # the two switches of P26, ticks
-                    fields[field] = gr.Checkbox(value=False, label=label, info=info, elem_classes=row)
-                elif field == "own_addresses":           # in the test mode only (buyer_opened, own_part_shown)
-                    with gr.Column(visible=False, elem_id="settings-own-addresses") as own_part:
-                        fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
-                        _rule_fold(gr, field)
+        for heading in headings:
+            heading.visible = False
+
+        def rule(field: str) -> None:
+            """One rule of the form: its field, and today's full help folded right after it (behind the "?" of PAGE_JS)."""
+            label, info, row = first[f"settings_field:{field}"], first[f"settings_short:{field}"], _rule_classes(field)
+            if field == "digest":
+                fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info, elem_classes=row)
+            elif field == "language":
+                fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info, elem_classes=row)
+            elif field in BUYER_SWITCHES:                # the two switches of P26, ticks
+                fields[field] = gr.Checkbox(value=False, label=label, info=info, elem_classes=row)
+            else:
+                fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
+            _rule_fold(gr, field)
+
+        # Round 2 (Task 4): the rules under three headings of their own (COMPACT_GROUPS), the save bar of round 1 at the right of the
+        # first heading, shown only while something is changed (rules_bar_shown), the digest and its time on one row, the own
+        # addresses of the test mode among the messages, and the control "Uiterlijk" last.
+        compact_heads = []
+        with gr.Column(elem_id="rules-compact"):
+            for group, names in COMPACT_GROUPS:
+                heading = f"## {first[f'compact_group:{group}']}"
+                if group == "handle":
+                    with gr.Row(elem_id="rules-first-head"):
+                        compact_heads.append(gr.Markdown(heading, elem_id=f"rules-head-{group}", elem_classes=["ia-compact-head"]))
+                        with gr.Row(elem_id="rules-savebar", elem_classes=["ia-savebar"], visible=False) as savebar:
+                            with gr.Column(scale=1, min_width=0):
+                                changes = gr.HTML("", visible=False, elem_id="rules-changes", apply_default_css=False, container=False,
+                                                  padding=False, js_on_load=None)
+                                note = gr.Markdown("", elem_id="settings-buyer-note", elem_classes=["answer"])
+                            undo = gr.Button(first["rules_undo"], visible=False, elem_id="rules-undo", variant="secondary")
+                            save_button = gr.Button(first["settings_buyer_save"], variant="primary")
                 else:
-                    fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
-                if field != "own_addresses":             # today's full help, folded under the field
-                    _rule_fold(gr, field)
-        limit = gr.Markdown(first["settings_limit"])
+                    compact_heads.append(gr.Markdown(heading, elem_id=f"rules-head-{group}", elem_classes=["ia-compact-head"]))
+                for field in names:
+                    if field == "own_addresses":         # in the test mode only (buyer_opened, own_part_shown)
+                        with gr.Column(visible=False, elem_id="settings-own-addresses") as own_part:
+                            rule(field)
+                    elif field == "digest":
+                        with gr.Row(elem_id="rules-digest-row"):
+                            rule("digest")
+                            rule("digest_time")
+                    elif field != "digest_time":
+                        rule(field)
+                if group == "messages":
+                    limit = gr.Markdown(first["settings_limit"], elem_classes=["ia-rules-limit"])
+            with gr.Column(elem_id="look-part"):
+                look_choice = gr.Radio(choices=look_choices(first), value=DEFAULT_LOOK, label=first["look_choice"],
+                                       info=first["look_choice_help"], elem_id="look-choice", elem_classes=["ia-row"])
+                # round 2 (Task 4): its help folded after it in both languages, behind the "?" of PAGE_JS; the line shows a short one
+                gr.HTML(_both_fold_html("look_choice_help"), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
+                        padding=False, js_on_load=None)
         filled = gr.State(None)                      # the fourteen texts the form was filled with
         refusals = gr.State({})                      # the refused fields of the last save (_rules_wired)
-        with gr.Row(elem_id="rules-savebar", elem_classes=["ia-savebar"]):        # the save bar, at the foot of the section
-            with gr.Column(scale=1, min_width=200):
-                changes = gr.HTML("", visible=False, elem_id="rules-changes", apply_default_css=False, container=False, padding=False,
-                                  js_on_load=None)
-                note = gr.Markdown("", elem_id="settings-buyer-note", elem_classes=["answer"])
-            undo = gr.Button(first["rules_undo"], visible=False, elem_id="rules-undo", variant="secondary")
-            save_button = gr.Button(first["settings_buyer_save"], variant="primary")
     with gr.Tab(first["settings_section:suppliers"], id="leveranciers") as suppliers_section:
         # The settings redesign (Task 4): the help line with "Leverancier toevoegen" at its right; below it the search and the table
         # at the left and the form of one supplier at the right, one column, so that more rules per supplier are more rows of it.
         # The table and the dropdown of today stay, hidden by a class: the handlers of today fill them, the new ones (_suppliers_wired)
         # draw the table of HTML from the file and put a row's supplier into the dropdown.
+        # Round 2 (Task 4): the search, its count, the "?" with the section's help and "Leverancier toevoegen" on one line; today's
+        # help line stays as the hidden carrier of its relabel. The form is hidden until a row is picked or "Leverancier toevoegen"
+        # is pressed (supplier_form_opened), and has a close button of its own (supplier_form_closed).
         with gr.Row(elem_id="suppliers-head"):
-            with gr.Column(scale=1, min_width=0):
+            with gr.Column(scale=1, min_width=0, visible=False):
                 suppliers_title = gr.Markdown(f"### {first['settings_suppliers']}", visible=False)       # the section's label names it
                 suppliers_help = gr.Markdown(first["settings_suppliers_help"])
+            suppliers_help.visible = False
+            with gr.Row(elem_id="suppliers-tools") as suppliers_tools:
+                suppliers_search = gr.Textbox(label=first["suppliers_search"], placeholder=first["suppliers_search_placeholder"],
+                                              show_label=False, container=False, lines=1, max_lines=1, elem_id="suppliers-search")
+                suppliers_count = gr.HTML("", elem_id="suppliers-count", apply_default_css=False, container=False, padding=False,
+                                          js_on_load=SUPPLIERS_COUNT_JS)
+            gr.HTML(_both_fold_html("settings_suppliers_help", question=True), elem_id="suppliers-help-q", apply_default_css=False,
+                    container=False, padding=False, js_on_load=None)
             suppliers_add = gr.Button(first["settings_supplier_new"], elem_id="suppliers-add", scale=0)
         with gr.Row(elem_id="suppliers-body"):
             with gr.Column(elem_id="suppliers-list", scale=1, min_width=0):
-                with gr.Row(elem_id="suppliers-tools") as suppliers_tools:
-                    suppliers_search = gr.Textbox(label=first["suppliers_search"], placeholder=first["suppliers_search_placeholder"],
-                                                  show_label=False, container=False, lines=1, max_lines=1, elem_id="suppliers-search")
-                    suppliers_count = gr.HTML("", elem_id="suppliers-count", apply_default_css=False, container=False, padding=False,
-                                              js_on_load=SUPPLIERS_COUNT_JS)
                 suppliers = gr.Dataframe(value={"headers": headers(first), "data": []}, visible=False, interactive=False, wrap=True,
                                          elem_classes=["ia-hidden-carrier"])
                 suppliers_empty = gr.Markdown(first["settings_suppliers_empty"], visible=True, elem_id="settings-suppliers-empty",
                                               elem_classes=["empty-line"])
                 suppliers_table = gr.HTML("", elem_id="suppliers-table", apply_default_css=False, container=False, padding=False,
                                           js_on_load=SUPPLIERS_TABLE_JS)
-            with gr.Column(elem_id="supplier-form", scale=0, min_width=280):
-                supplier_title = gr.HTML(f'<h3 class="ia-supplier-title">{escape(first["suppliers_new_title"])}</h3>',
-                                         elem_id="supplier-form-title", apply_default_css=False, container=False, padding=False,
-                                         js_on_load=None)
+            with gr.Column(elem_id="supplier-form", scale=0, min_width=280, visible=False) as supplier_form_part:
+                with gr.Row(elem_id="supplier-form-head"):
+                    supplier_title = gr.HTML(f'<h3 class="ia-supplier-title">{escape(first["suppliers_new_title"])}</h3>',
+                                             elem_id="supplier-form-title", apply_default_css=False, container=False, padding=False,
+                                             js_on_load=None)
+                    supplier_close = gr.Button(first["compact_close"], elem_id="supplier-form-close", size="sm", scale=0)
                 supplier = gr.Dropdown(choices=[(first["settings_supplier_new"], NEW_SUPPLIER)], value=NEW_SUPPLIER,
                                        label=first["settings_supplier_choice"], elem_classes=["ia-hidden-carrier"])
                 name = gr.Textbox(label=first["settings_supplier_name"], elem_classes=["ia-supplier-name"])
@@ -4811,7 +5842,20 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
           inputs=[suppliers, language], outputs=[suppliers, suppliers_empty], show_progress="hidden", queue=False)
     rules_section.select(own_part_shown, inputs=language, outputs=own_part)        # the switch of the test mode stands in another section
     saved = save_button.click(save_buyer, inputs=[*form, filled, language], outputs=[note, file_line, *form, filled])
-    _rules_wired(gr, language, read, form, filled, refusals, changes, undo, note, saved, opened)
+    counted = _rules_wired(gr, language, read, form, filled, refusals, changes, undo, note, saved, opened)
+
+    def rules_bar_shown(count_html: str | None, answer: str | None) -> dict:
+        """Round 2 (Task 4): the save bar of "Uw regels" shown while its count of the changes says something or its answer line
+        holds an answer (a save's "Opgeslagen", which the next change empties, or a refusal), and hidden while nothing is changed
+        and nothing is answered; after each handler of round 1 that gives that count, after the form is filled anew and after
+        today's relabel, which clears the answer."""
+        return gr.update(visible=bool((count_html or "").strip() or (answer or "").strip()))
+
+    typed_event, settled_event, undone_event, checked_event, filled_event = counted
+    for counting in counted:
+        shown_bar = counting.then(rules_bar_shown, inputs=[changes, note], outputs=savebar, show_progress="hidden", queue=False)
+        if counting is undone_event:          # the press hid the bar with its button: the focus back on the field (in the browser)
+            shown_bar.then(None, js=_RULES_UNDO_BACK_JS, show_progress="hidden", queue=False)
     # The dropdown's change (the buyer's choice, or the value a save or a removal gave it) fills the form and leaves the note of a
     # save alone; the buyer's own choice (input) clears that note.
     supplier.change(supplier_chosen, inputs=[supplier, language], outputs=[*supplier_form_fields, supplier_filled])
@@ -4821,11 +5865,34 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     relabelled = language.change(buyer_relabel, inputs=[language, fields["digest"], fields["language"], supplier],
                                  outputs=[file_line, *headings, *form, limit, save_button, note, suppliers_title, suppliers_help, suppliers,
                                           suppliers_empty, supplier, *supplier_form_fields, supplier_save, supplier_remove], queue=False)
-    _suppliers_wired(gr, app, language, read, choices, supplier_form, {
+    relabelled.then(rules_bar_shown, inputs=[changes, note], outputs=savebar, show_progress="hidden", queue=False)
+    picked, added = _suppliers_wired(gr, app, language, read, choices, supplier_form, {
         "section": suppliers_section, "supplier": supplier, "carrier": suppliers, "search": suppliers_search, "table": suppliers_table,
         "count": suppliers_count, "title": supplier_title, "add": suppliers_add, "opener": supplier_remove_ask, "confirm": supplier_confirm,
         "question": supplier_question, "remove": supplier_remove, "keep": supplier_keep, "form": [*supplier_form_fields, supplier_filled],
         "note": supplier_note, "tools": suppliers_tools, "removed": saves[1], "relabelled": relabelled})
+
+    def supplier_form_opened() -> dict:
+        """Round 2 (Task 4): a row of the table picked, or "Leverancier toevoegen" pressed: the form of one supplier shown."""
+        return gr.update(visible=True)
+
+    def supplier_form_closed() -> dict:
+        """Round 2 (Task 4): the form's close button: the form hidden, and the table at the full width of the section; the supplier
+        chosen stays chosen, and nothing is read or written."""
+        return gr.update(visible=False)
+
+    def compact_relabelled(language_now: str) -> tuple:
+        """Round 2 (Task 4), the one listener of the lane on the language switch: the three headings of "Uw regels" and the close
+        button of the supplier form in the other language. The other words of the lane are strings of the style rules in the
+        language of the page's root, or stand in the page in both languages."""
+        strings = STRINGS[language_now]
+        return (*[f"## {strings[f'compact_group:{group}']}" for group, _ in COMPACT_GROUPS], gr.update(value=strings["compact_close"]))
+
+    quiet = {"show_progress": "hidden", "queue": False}
+    picked.then(supplier_form_opened, outputs=supplier_form_part, **quiet).then(None, js=_SUPPLIER_FORM_INTO_VIEW_JS, **quiet)
+    added.then(supplier_form_opened, outputs=supplier_form_part, **quiet).then(None, js=_SUPPLIER_NAME_FOCUS_JS, **quiet)
+    supplier_close.click(supplier_form_closed, outputs=supplier_form_part, **quiet).then(None, js=_SUPPLIER_CLOSED_FOCUS_JS, **quiet)
+    language.change(compact_relabelled, inputs=language, outputs=[*compact_heads, supplier_close], **quiet)
     app.load(None, outputs=look_choice, js=LOOK_READ_JS, show_progress="hidden", queue=False)
     look_choice.change(None, inputs=look_choice, js=LOOK_CHOSEN_JS, show_progress="hidden", queue=False)
     language.change(looks_relabelled, inputs=language, outputs=look_choice, show_progress="hidden", queue=False)
@@ -4869,6 +5936,12 @@ _SUPPLIER_FORM_INTO_VIEW_JS = """() => { setTimeout(() => {
   const top = form.getBoundingClientRect().top;
   if (top >= list.getBoundingClientRect().bottom - 1 && (top < 0 || top > window.innerHeight - 64)) form.scrollIntoView({ block: 'start' });
 }, 80); }"""
+# Round 2 (Task 4): after the form's close button, which the press hides with the form, the focus goes to the chosen supplier's row
+# in the table, or to "Leverancier toevoegen" when no row is chosen.
+_SUPPLIER_CLOSED_FOCUS_JS = """() => { setTimeout(() => {
+  const press = document.querySelector('#suppliers-table tr.is-chosen button') || document.querySelector('#suppliers-add');
+  if (press) press.focus();
+}, 120); }"""
 _SUPPLIER_ASK_FOCUS_JS = """() => { let tries = 0; const go = () => {
   const press = document.querySelector('#supplier-remove-ask');
   if (press && press.offsetParent !== null) press.focus(); else if (tries++ < 30) setTimeout(go, 50);
@@ -4930,7 +6003,7 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
              strings["settings_supplier_column:review"], strings["settings_supplier_column:messages_off"]]
     columns = ("ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off")        # widths in SUPPLIERS_CSS
     head = "".join(f'<th scope="col" class="{column}">{escape(text)}</th>' for column, text in zip(columns, heads))
-    return (f'<div class="ia-suppliers-scroll"><table class="ia-suppliers" aria-label="{escape(strings["settings_suppliers"])}">'
+    return (f'<div class="ia-suppliers-scroll ia-scroll"><table class="ia-suppliers" aria-label="{escape(strings["settings_suppliers"])}">'
             f'<thead><tr>{head}</tr></thead><tbody>{"".join(lines)}</tbody></table></div>')
 
 
@@ -4964,7 +6037,8 @@ def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[S
     typed and an open question stay; since buyer_relabel of today gives the button of the question the words "Leverancier
     verwijderen" at every switch, a handler bound after it gives it its own word again (supplier_remove_worded). Scripts in the
     browser move the focus (see above) and, where the form stands below the table, bring the form into view after a row is chosen.
-    The page's timer touches nothing of this section."""
+    The page's timer touches nothing of this section. Returns the events of a row's click and of "Leverancier toevoegen", after
+    which round 2 of the redesign opens the form (supplier_form_opened of _buyer_section)."""
     supplier, carrier, search, table, count, title = (parts[key] for key in ("supplier", "carrier", "search", "table", "count", "title"))
     add, opener, confirm, question, remove, keep = (parts[key] for key in ("add", "opener", "confirm", "question", "remove", "keep"))
     form, note, section, tools = parts["form"], parts["note"], parts["section"], parts["tools"]
@@ -5035,9 +6109,10 @@ def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[S
     quiet = {"show_progress": "hidden", "queue": False}
     gr.on(triggers=[app.load, section.select, search.input, supplier.change, carrier.change], fn=suppliers_filtered,
           inputs=[search, supplier, language], outputs=[table, count, title, tools], trigger_mode="always_last", **quiet)
-    table.click(supplier_row_picked, inputs=language, outputs=[supplier, note], **quiet).then(None, js=_SUPPLIER_FORM_INTO_VIEW_JS, **quiet)
-    add.click(supplier_added, inputs=language, outputs=[supplier, *form, note, confirm, opener], **quiet).then(
-        None, js=_SUPPLIER_NAME_FOCUS_JS, **quiet)
+    picked = table.click(supplier_row_picked, inputs=language, outputs=[supplier, note], **quiet)
+    picked.then(None, js=_SUPPLIER_FORM_INTO_VIEW_JS, **quiet)
+    added = add.click(supplier_added, inputs=language, outputs=[supplier, *form, note, confirm, opener], **quiet)
+    added.then(None, js=_SUPPLIER_NAME_FOCUS_JS, **quiet)
     opener.click(supplier_remove_asked, inputs=[supplier, language], outputs=[confirm, question, opener, note], **quiet).then(
         None, js=_SUPPLIER_KEEP_FOCUS_JS, **quiet)
     keep.click(None, js=_SUPPLIER_ASK_FOCUS_JS, **quiet)
@@ -5046,6 +6121,7 @@ def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[S
     language.change(suppliers_relabelled, inputs=[language, search, supplier],
                     outputs=[search, add, opener, question, keep, table, count, title], **quiet)
     parts["relabelled"].then(supplier_remove_worded, inputs=language, outputs=remove, **quiet)
+    return picked, added
 
 
 # The fields of the block "Koppeling met Exact" above the title row, in the order of the page: the six labels and the supplier's line.
@@ -5499,7 +6575,9 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
     # The overview first; then each part as a view of its own, hidden until its row's button opens it (_exact_views_wired).
     with gr.Tab(first["exact_title"], id="exact", elem_id="exact-block") as block:
         with gr.Column(elem_id="exact-overview") as overview:
-            intro = gr.Markdown(first["exact_intro"])
+            intro = gr.Markdown(first["exact_intro"], visible=False)          # round 2: the hidden carrier of its relabel
+            gr.HTML(_both_fold_html("exact_intro", "compact_exact_intro"), elem_id="exact-intro-line", apply_default_css=False,
+                    container=False, padding=False, js_on_load=None)          # round 2 (Task 4): one line, the whole behind "Meer uitleg"
             with gr.Row(elem_id="exact-state-head"):
                 state_title = gr.Markdown(f"### {first['exact_state_title']}")
                 state = gr.Markdown("", elem_id="exact-state", elem_classes=["ia-hidden-carrier"])     # its lines stand as the rows below
@@ -5521,7 +6599,8 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                     with gr.Column(elem_id="exact-po-step-1") as po_step_1:
                         sample = gr.File(label=first["exact_sample"], type="filepath")      # any file: the block names another type by its sentence
                         sample_note = gr.Markdown("", elem_id="exact-sample-note", elem_classes=["answer"])
-                    with gr.Column(visible=False, elem_id="exact-po-step-2") as po_step_2:
+                    # round 2 (Task 4): the fields of step 2 in a frame that scrolls inside and fades at its foot (FRAME_CSS)
+                    with gr.Column(visible=False, elem_id="exact-po-step-2", elem_classes=["ia-scroll", "ia-fade"]) as po_step_2:
                         fields = {}
                         gr.HTML(_exact_labels_help_html(), elem_id="exact-labels-help", elem_classes=["ia-more-block"], apply_default_css=False,
                                 container=False, padding=False, js_on_load=None)
@@ -5554,7 +6633,7 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                         problems = gr.Markdown("", elem_id="exact-problems")
                     # the buttons under the steps, at the foot of the fields and not under the sample
                     nav_po = quiet_html(exact_step_nav_html("po", 1, first), "exact-step-nav-po", EXACT_STEPS_JS)
-                with gr.Column(elem_id="exact-po-sample", scale=1, min_width=380) as po_sample:      # the text wraps in its column
+                with gr.Column(elem_id="exact-po-sample", scale=1, min_width=380, elem_classes=["ia-scroll", "ia-fade"]) as po_sample:      # the text wraps in its column
                     page_shown = gr.Dataframe(value=page_table([], first), label=first["exact_page"], interactive=False, wrap=True,
                                               column_widths=["16%", "84%"], elem_id="exact-page")
             with gr.Row(elem_id="exact-po-savebar", elem_classes=["ia-savebar", "ia-exact-savebar"]):
@@ -5584,6 +6663,9 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                                                    switch_place)                     # "Proefdraaien"
         place_parent = switch_place.parent           # under the switch, its answer (exact_switch_answered); the place keeps its parent
         with switch_place:
+            # round 2 (Task 4): the switch's help folded right after it, in both languages, behind the "?" of PAGE_JS
+            gr.HTML(_both_fold_html("tryout_switch_help"), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
+                    padding=False, js_on_load=None)
             switch_note = gr.Markdown("", elem_id="exact-switch-note", elem_classes=["answer"])
         switch_place.parent = place_parent
         saves = [export_saved, articles_saved, toggled]
@@ -5942,7 +7024,7 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
             sample = gr.File(label=first["exact_export_sample"], type="filepath", elem_id="export-sample")      # any file, as part 1's
             sample_note = gr.Markdown("", elem_id="export-sample-note", elem_classes=["answer"])
             row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="export-row")   # empty or below 1: found
-        with gr.Column(visible=False, elem_id="exact-export-step-2") as step_2:
+        with gr.Column(visible=False, elem_id="exact-export-step-2", elem_classes=["ia-scroll", "ia-fade"]) as step_2:
             fields = {}
             for start in range(0, len(EXPORT_FORM), 3):          # three to a row, so that "(staat niet in het bestand)" stays whole
                 with gr.Row():
@@ -5951,7 +7033,7 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
                                                     info=help_of(field, first), elem_id=f"export-field-{field}")
             numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="export-numbers")
             fill_down = gr.Checkbox(value=False, label=first["exact_export_field:fill_down"], elem_id="export-fill-down")
-        with gr.Column(elem_id="exact-export-sample") as sample_part:
+        with gr.Column(elem_id="exact-export-sample", elem_classes=["ia-scroll", "ia-fade"]) as sample_part:
             head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="export-head")
         with gr.Column(visible=False, elem_id="exact-export-step-3") as step_3:
             read_text = gr.Markdown("", elem_id="export-read")
@@ -6171,12 +7253,12 @@ def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, st
             sample = gr.File(label=first["exact_articles_sample"], type="filepath", elem_id="articles-sample")      # any file, as part 2's
             sample_note = gr.Markdown("", elem_id="articles-sample-note", elem_classes=["answer"])
             row = gr.Number(value=None, label=first["exact_export_header_row"], precision=0, elem_id="articles-row")   # empty or below 1: found
-        with gr.Column(visible=False, elem_id="exact-articles-step-2") as step_2:
+        with gr.Column(visible=False, elem_id="exact-articles-step-2", elem_classes=["ia-scroll", "ia-fade"]) as step_2:
             with gr.Row():
                 fields = {field: gr.Dropdown(choices=choices([], first), value=NO_COLUMN, label=article_label(field, "nl"),
                                              elem_id=f"articles-field-{field}") for field in ARTICLE_FORM}
             numbers = gr.Radio(choices=number_choices(first), value="point", label=first["exact_export_field:numbers"], elem_id="articles-numbers")
-        with gr.Column(elem_id="exact-articles-sample") as sample_part:
+        with gr.Column(elem_id="exact-articles-sample", elem_classes=["ia-scroll", "ia-fade"]) as sample_part:
             head = gr.Dataframe(value=head_table([], "nl"), label=first["exact_export_head"], interactive=False, wrap=True, elem_id="articles-head")
         with gr.Column(visible=False, elem_id="exact-articles-step-3") as step_3:
             read_text = gr.Markdown("", elem_id="articles-read")
@@ -6954,7 +8036,7 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
             refresh_note = gr.Markdown("", elem_id="assistant-note", elem_classes=["answer", "ia-answer", "tone-info"])
         with gr.Column(elem_id="assistant-log-box", elem_classes=["ia-state-log"]):
             # a box, not a Markdown: the runner's lines are shown as they stand, an underscore of a case id included
-            log = gr.Textbox(label=first["assistant_log"], elem_id="assistant-log", interactive=False, lines=12, max_lines=20)
+            log = gr.Textbox(label=first["assistant_log"], elem_id="assistant-log", interactive=False, lines=15, max_lines=15)
             help_line = gr.Markdown(first["assistant_log_help"], elem_id="assistant-log-help")
     gr.on(triggers=[section.select, refresh.click], fn=assistant_shown, inputs=language, outputs=[lines, log, help_line],
           show_progress="hidden")

@@ -30,7 +30,7 @@ from aid.review.exact_settings import FORM as EXACT_FORM
 from aid.review.exact_settings import (EXPORT_FORM, MEANINGS, NO_COLUMN, SLOTS, export_headers, field_label, line_headers, page_lines,
                                        table_head)
 from aid.review.i18n import STRINGS
-from aid.review.page import NEW_SUPPLIER, build_app, import_gradio
+from aid.review.page import COMPACT_GROUPS, NEW_SUPPLIER, build_app, import_gradio
 from aid.settings import Settings, SettingsInvalid, is_address, load_settings, read_settings, update_settings_file
 from aid.sources.mailbox import NOT_AN_EXPORT, scan_folder
 from aid.tests.conftest import SETTINGS, ReachedMicrosoft, deps, preprocess_file
@@ -877,7 +877,8 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     [sections] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and block.elem_id == "settings-sections"]
     assert [child.id for child in sections.children] == ["regels", "leveranciers", "koppelingen", "exact", "assistent"]
     shown = {child.id: shown_headings(child) for child in sections.children}
-    assert shown["regels"] == [f"## {nl[f'settings_group:{group}']}" for group in ("handled", "questions", "digest", "approval")]
+    # round 2, Task 4 (Instellingen compact): the rules stand under three headings; the four of today stay as hidden carriers
+    assert shown["regels"] == [f"## {nl[f'compact_group:{group}']}" for group in ("handle", "messages", "digest")]
     assert shown["leveranciers"] == shown["assistent"] == []
     # the settings redesign (Task 5): the five steps are folds whose labels carry their titles, and the first status row tells the
     # state of the mailbox; their headings of today stay as hidden carriers, under the one heading "Inrichting"
@@ -1246,7 +1247,7 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
         "assistant-lines", "assistant-refresh", "assistant-note", "assistant-log", "assistant-log-help"]
     assert (lines.value, refresh.value, refresh.variant) == ("", nl["assistant_refresh"], "primary")
     assert refresh_note.value == "" and refresh_note.elem_classes == ["answer", "ia-answer", "tone-info"]     # as information (Task 7)
-    assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 12, 20)
+    assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 15, 15)          # round 2, Task 4: fifteen lines, the log fits the window
     assert help_line.value == nl["assistant_log_help"] == "Deze regels zijn voor de onderzoeker. Ze staan alleen op deze pc."
     assert (nl["assistant_refresh"], nl["assistant_log"]) == ("Stand van de assistent vernieuwen",
                                                               "Laatste meldingen van de assistent (runner.log), de nieuwste bovenaan")
@@ -3410,23 +3411,29 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert shown[nl["settings_field:digest"]].choices == [(nl["settings_digest:daily"], "daily"), (nl["settings_digest:per_case"], "per_case")]
     assert shown[nl["settings_field:language"]].choices == [("Nederlands", "nl"), ("English", "en")]
     headings = [block.value for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("#")]
+    # round 2, Task 4 (Instellingen compact): the four headings of today stay as hidden carriers, and the rules stand under three
+    # headings of their own in the order of the design, the save bar beside the first, "Uiterlijk" the last row; in "Leveranciers"
+    # the search stands in the head and the form of one supplier opens with "Sluiten"
     assert headings == ["## Wat de assistent zelf mag afhandelen", "## Vragen aan leveranciers", "## Dagoverzicht en taal", "## Fiattering",
+                        "## Wat de assistent zelf mag afhandelen", "## Vragen, berichten en fiattering", "## Dagoverzicht, taal en uiterlijk",
                         "### Leveranciers"]
+    assert [block.visible for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("## ")] == [False] * 4 + [True] * 3
+    rules = {group: [nl[f"settings_field:{field}"] for field in grouped] for group, grouped in COMPACT_GROUPS}
     order = [block for block in buyers if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown, gr.Checkbox))]
     labels = [name(block) if not isinstance(block, gr.Markdown) or block.elem_id else block.value for block in order]
-    assert labels == [line, nl["look_choice"], headings[0], *fields[:3], fields[12], fields[3], headings[1], fields[4], fields[13], fields[5], headings[2],
-                      *fields[6:9], fields[11], fields[9], headings[3],
-                      fields[10], nl["settings_limit"],
-                      note, f"button {nl['rules_undo']}", f"button {nl['settings_buyer_save']}", headings[4], nl["settings_suppliers_help"],
-                      f"button {nl['settings_supplier_new']}", nl["suppliers_search"], "table", "settings-suppliers-empty", choice, *supplier_form,
+    assert labels == [line, *headings[:4], "rules-head-handle", note, f"button {nl['rules_undo']}", f"button {nl['settings_buyer_save']}", *rules["handle"],
+                      "rules-head-messages", *rules["messages"], nl["settings_limit"], "rules-head-digest", *rules["digest"], nl["look_choice"],
+                      headings[7], nl["settings_suppliers_help"], nl["suppliers_search"], f"button {nl['settings_supplier_new']}", "table",
+                      "settings-suppliers-empty", f"button {nl['compact_close']}", choice, *supplier_form,
                       f"button {nl['settings_supplier_save']}", supplier_note, f"button {nl['settings_supplier_remove']}",
                       f"button {nl['suppliers_remove_yes']}", f"button {nl['suppliers_keep']}"]
+    assert set(fields) == {label for grouped in rules.values() for label in grouped}
     # the settings redesign: the save bar of "Uw regels" (Task 3) holds the note, "Ongedaan maken" and "Regels opslaan"; "Leverancier
     # toevoegen" and the search stand above the table (Task 4), the first "Leverancier verwijderen" only asks (supplier_remove_asked),
     # and the removal of today is bound to "Verwijderen", in the question, beside "Laten staan"
     [table] = [block for block in buyers if isinstance(block, gr.Dataframe)]
     assert table.interactive is False and settings.children[-1] is sections and settings.children[0].elem_id == line
-    [suppliers_title] = [block for block in buyers if isinstance(block, gr.Markdown) and block.value == headings[4]]
+    [suppliers_title] = [block for block in buyers if isinstance(block, gr.Markdown) and block.value == headings[7]]
     assert suppliers_title.visible is False
 
 

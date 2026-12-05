@@ -4,10 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from aid.basis_practice.generate import load_specs as load_practice_specs
+from aid.basis_practice.generate import perfect_reading
 from aid.evalscripts.score_reading import (HEADER_FIELDS, LINE_FIELDS, ReadingScore, choose, expected_fields, score_reading,
                                         score_unread)
 from aid.madeup.generate import load_specs
 from aid.readers.pdf_text import TextLine, extract_lines
+from aid.readers.supplier_llm import DECIMAL_COMMA, _document
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template
 from aid.schema import DocLine, DocValue, Document, SourceRef
 from aid.tests.helpers import document_from_spec
@@ -91,6 +94,67 @@ def test_the_perfect_reading_of_every_case_scores_one(madeup_out, case, kind):
         assert (score.sources_correct, score.source_accuracy) == (score.sources_total, 1.0)
     else:           # a scan, an image or a web page has no text lines to check a citation against
         assert (score.sources_total, score.sources_correct, score.source_accuracy) == (0, 0, None)
+
+
+# --- expected_fields of the practice set of the price basis (aid/basis_practice) ---
+
+PRACTICE_SPEC_DIR = REPO_ROOT / "aid" / "basis_practice" / "spec"
+PRACTICE_OUT = REPO_ROOT / "aid" / "basis_practice" / "out"
+
+
+def practice_reading(case: str) -> tuple[Document, dict, list[TextLine]]:
+    """The reading of a perfect reader under prompt version 2 of the practice case, as the LLM reader makes a Document of an answer,
+    with the values it should have and the text lines of its PDF."""
+    spec = next(spec for spec in load_practice_specs(PRACTICE_SPEC_DIR) if spec.case_id == case)
+    lines = extract_lines(PRACTICE_OUT / f"{case}_conf.pdf")
+    doc = _document(perfect_reading(spec), "confirmation", DECIMAL_COMMA[spec.confirmation.language], lines)
+    return doc, expected_fields(PRACTICE_SPEC_DIR / f"{case}.json"), lines
+
+
+def test_a_practice_spec_expects_its_expected_reading_with_the_basis_of_the_title_on_every_line():
+    """A spec of the practice set holds its expected reading itself: the reading of a perfect reader under prompt version 2, which
+    gives the basis that the title of the price column states ("Prijs/eenh.", per one unit) on every line it covers."""
+    expected = expected_fields(PRACTICE_SPEC_DIR / "PB01.json")
+    assert header_of(expected) == {"po_reference": "250401", "version_hint": None, "supplier": "Oefenleverancier 01 B.V.",
+                                   "document_date": "2026-12-03", "currency": "EUR", "incoterm": "DAP Rotterdam", "capture_date": None}
+    assert len(expected) == len(HEADER_FIELDS) + 3 * len(LINE_FIELDS) and {line_id for line_id, _ in expected} == {"doc", "10", "20", "30"}
+    assert {name: expected["20", name] for name in LINE_FIELDS} == {
+        "item_code": "PB-0102", "description": "Slangpilaar 1/2 inch", "quantity": "150", "unit": "pc", "unit_price": "1.25", "price_basis": "1",
+        "discount_pct": None, "net_price": None, "delivery_date": "2026-12-15"}
+    per_hundred = expected_fields(PRACTICE_SPEC_DIR / "PB02.json")                                  # "Preis je 100 Stück"
+    assert [per_hundred[line_id, "price_basis"] for line_id in ("0010", "0020", "0030")] == ["100"] * 3
+    words = expected_fields(PRACTICE_SPEC_DIR / "PB04.json")                                        # "Alle prijzen zijn per 10 stuks."
+    assert {value for (line_id, name), value in words.items() if name == "price_basis"} == {"10"}
+    assert header_of(expected_fields(PRACTICE_SPEC_DIR / "PB09.json"))["version_hint"] == "1"       # "Ihre Bestellung 250409, Version 1"
+
+
+def test_a_practice_spec_expects_no_basis_where_the_document_prints_none():
+    """The bake-off scores the reading before the aid settles the basis: where the document prints no basis anywhere (PB06, PB07 and
+    PB10) the expected basis is None, not the basis the settlement gives later (assumed, or proven by the line amounts)."""
+    for case in ("PB06", "PB07", "PB10"):
+        expected = expected_fields(PRACTICE_SPEC_DIR / f"{case}.json")
+        assert {value for (line_id, name), value in expected.items() if name == "price_basis"} == {None}
+
+
+def test_a_basis_read_from_the_title_of_the_price_column_has_a_right_source_where_it_cites_that_title():
+    """PB02's title "Preis je 100 Stück" given on every line, citing the title's line: every field and every source is right. Cited on
+    the line's own row, where the title's words do not stand, the basis is still the right value but its source is wrong."""
+    doc, expected, lines = practice_reading("PB02")
+    score = score_reading(doc, expected, lines)
+    assert (score.errors, score.sources_correct, score.source_accuracy) == ([], score.sources_total, 1.0)
+    row = doc.lines[0].item_code.source
+    doc.lines[0].price_basis.source = SourceRef(page=row.page, line=row.line, text=row.text)
+    moved = score_reading(doc, expected, lines)
+    assert (moved.errors, moved.fields_correct, moved.sources_correct) == ([], score.fields_correct, score.sources_total - 1)
+
+
+def test_a_reading_is_scored_as_given_and_a_basis_filled_in_where_none_is_printed_is_wrong():
+    """The scorer settles nothing: a basis that a reading or a later step filled in where PB06 prints none, here "1" without a text
+    and without a source, as an assumed basis is, counts as a wrong field."""
+    doc, expected, lines = practice_reading("PB06")
+    assert score_reading(doc, expected, lines).errors == []
+    doc.lines[0].price_basis = DocValue(value="1")
+    assert score_reading(doc, expected, lines).errors == [{"line_id": "1", "field": "price_basis", "expected": None, "got": "1"}]
 
 
 # --- score_reading: the fields ---

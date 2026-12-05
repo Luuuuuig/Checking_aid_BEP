@@ -2,7 +2,7 @@
 whose accuracy is close enough to the best is chosen.
 
     python3 -m aid.evalscripts.bakeoff --models M1 M2 ... [--set aid/madeup/out] [--spec aid/madeup/spec] [--out FILE] [--price M=IN,OUT ...]
-                                       [--estimate-only] [--record DIR]
+                                       [--estimate-only] [--record DIR] [--errors FILE]
 
 A model is an Anthropic model id, or azure_openai:<deployment> or foundry:<deployment>, the exploration readers of aid/readers/exploration.py
 (the made-up files of the package only, never a document of the unseen cases of the evaluation, which nobody may see scored before the
@@ -13,7 +13,9 @@ For each model, in the order given, the command reads each *_conf.pdf of --set a
 page with read_supplier_document, scores the reading with score_reading against the spec of the case in --spec (aid/madeup/spec/<case>.json)
 and the text lines of the PDF (a screenshot has none, so its sources are not scored), and writes one CSV row per model and document to --out
 (default aid/evalscripts/results/bakeoff_<date>.csv, the date of the run). A read that raises ReaderError is a row with the error and no
-field right, not the end of the run. The columns, and how the result is read, are in aid/evalscripts/results/README.md.
+field right, not the end of the run. The columns, and how the result is read, are in aid/evalscripts/results/README.md. The reading is
+the model's own: the price basis of a confirmation is not settled (settle=False, aid/readers/price_basis.py), so a basis the model leaves
+out is a field wrong, as in the bake-off of 30 November, and not the basis that the settlement would find or assume.
 
 The summary that follows has, per model, the mean field accuracy over all documents, the mean source accuracy over the documents where it
 can be measured, the mean cost per case and the total cost, and then the decision of choose: the cheapest model whose field accuracy and
@@ -35,6 +37,13 @@ is for an exploration service that offers no count.
 --record DIR wraps each model's client in RecordedClient(DIR/<model>, with a colon of a service name made an underscore, live=client): every
 answer is kept, and a second run with the same DIR replays them without a call. Recorded answers are answers on made-up documents.
 
+--errors FILE writes, beside the result, one CSV row per wrong field of each model and document, from the score that score_reading
+gives (its errors): model, case, line_id, field, expected, got, note. A value the document does not print, or the reading does not
+give, is blank. The note is "line missing" for each field of a line the reading lacks and "document not read" for every field of a
+document that could not be read; a line the document does not have is the field extra_line, with its item code as got. So a model
+and document have as many rows as fields_total minus fields_correct in the result, and a run with nothing wrong writes the header
+alone. The rows are written as they are made, as those of the result are.
+
 main takes the client factory as its second argument (model, price -> client), so that the tests run it with fake clients; the default,
 client_for_model, builds AnthropicClient(model, price_per_mtok=price), which reads its key from ANTHROPIC_API_KEY, or for a service name its
 guarded exploration reader. A document the service cannot be sent, or a failure of the service, is a row with the error, as a ReaderError is.
@@ -43,6 +52,7 @@ import argparse
 import csv
 import os
 from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -61,6 +71,7 @@ Price = tuple[Decimal, Decimal]                    # euro per million input toke
 RESULTS = Path("aid") / "evalscripts" / "results"
 COLUMNS = ["model", "case", "kind", "fields_total", "fields_correct", "field_accuracy", "sources_total", "sources_correct", "source_accuracy",
            "input_tokens", "output_tokens", "cost", "seconds", "attempts", "error"]
+ERROR_COLUMNS = ["model", "case", "line_id", "field", "expected", "got", "note"]     # the file of --errors: one row per wrong field
 EPILOG = """\
 Examples (the prices come from the provider's price page on the day of the run, euro per million tokens):
 
@@ -156,6 +167,12 @@ class ResultRow:
                 self.score.sources_total, self.score.sources_correct, "" if source is None else f"{source:.4f}", self.input_tokens,
                 self.output_tokens, "" if self.cost is None else format(self.cost, "f"), f"{self.seconds:.2f}", self.attempts, self.error]
 
+    def wrong_fields(self) -> list[list[str]]:
+        """The lines of the file of --errors: one per wrong field of the score, with a value that is None (not printed, or not
+        read) and a missing note blank."""
+        return [[self.model, self.case, *("" if error.get(name) is None else error[name] for name in ERROR_COLUMNS[2:])]
+                for error in self.score.errors]
+
     def progress(self) -> str:
         line = (f"{self.model} {self.case}: {self.score.fields_correct} of {self.score.fields_total} fields right, "
                 f"{self.input_tokens} + {self.output_tokens} tokens, {self.seconds:.1f} s")
@@ -195,6 +212,9 @@ def main(argv: list[str] | None = None, client_factory: ClientFactory | None = N
     parser.add_argument("--estimate-only", action="store_true", help="print the token count of one request per model and stop")
     parser.add_argument("--record", type=Path, metavar="DIR",
                         help="keep every answer in DIR/<model>, and replay what is there instead of asking again")
+    parser.add_argument("--errors", type=Path, metavar="FILE",
+                        help="write one row per wrong field of each model and document to FILE: the model, the case, the line, the "
+                             "field, what was expected, what was read and a note")
     args = parser.parse_args(argv)
     factory, prices = client_factory or client_for_model, dict(args.price)
     unknown = [model for model in prices if model not in args.models]
@@ -214,13 +234,15 @@ def main(argv: list[str] | None = None, client_factory: ClientFactory | None = N
         return _estimate(args.models, prices, factory, documents, parser)
     targets = _targets(documents, args.spec, parser)
     out = args.out or RESULTS / f"bakeoff_{today().isoformat()}.csv"
-    rows = _run(args.models, prices, factory, args.record, targets, out, parser)
+    rows = _run(args.models, prices, factory, args.record, targets, out, args.errors, parser)
     summaries = [_summarise(model, [row for row in rows if row.model == model]) for model in args.models]
     print(f"\nSummary over {len(targets)} documents per model:")
     for summary in summaries:
         print(_describe(summary))
     print(_decide(summaries))
     print(f"Results written to {out}")
+    if args.errors is not None:
+        print(f"Wrong fields written to {args.errors}")
     return 0
 
 
@@ -274,13 +296,13 @@ def _targets(documents: list[tuple[Path, Kind]], spec_dir: Path, parser: argpars
 
 
 def _run(models: list[str], prices: dict[str, Price], factory: ClientFactory, record: Path | None, targets: list[Target],
-         out: Path, parser: argparse.ArgumentParser) -> list[ResultRow]:
-    """Read every document with every model and write each row to `out` as it is made, so that a run that stops half way leaves its rows."""
+         out: Path, errors: Path | None, parser: argparse.ArgumentParser) -> list[ResultRow]:
+    """Read every document with every model and write each row to `out` as it is made, and with `errors` its wrong fields to that
+    file, so that a run that stops half way leaves its rows."""
     rows = []
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(COLUMNS)
+    with ExitStack() as files:
+        write_row = _csv_file(files, out, COLUMNS)
+        write_wrong = None if errors is None else _csv_file(files, errors, ERROR_COLUMNS)
         for model in models:
             client = _build(factory, model, prices.get(model), parser)
             if record is not None:
@@ -288,10 +310,25 @@ def _run(models: list[str], prices: dict[str, Price], factory: ClientFactory, re
             for target in targets:
                 row = _read(model, client, target, prices.get(model))
                 rows.append(row)
-                writer.writerow(row.cells())
-                handle.flush()
+                write_row([row.cells()])
+                if write_wrong is not None:
+                    write_wrong(row.wrong_fields())
                 print(row.progress(), flush=True)
     return rows
+
+
+def _csv_file(files: ExitStack, path: Path, columns: list[str]) -> Callable[[list[list]], None]:
+    """Open `path` for writing as one of `files` and write the header `columns`; gives the function that adds rows and flushes them,
+    so that each row is in the file as soon as it is made."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = files.enter_context(open(path, "w", newline="", encoding="utf-8"))
+    writer = csv.writer(handle, lineterminator="\n")
+    writer.writerow(columns)
+
+    def write(rows: list[list]) -> None:
+        writer.writerows(rows)
+        handle.flush()
+    return write
 
 
 def _read(model: str, client: LlmClient, target: Target, price: Price | None) -> ResultRow:
@@ -299,7 +336,7 @@ def _read(model: str, client: LlmClient, target: Target, price: Price | None) ->
     the failed requests used; so is a CopilotError, the failure of a service, which used nothing we know of. For an exploration
     reader, a CopilotError and a ReaderError without an answer (the guard's refusal) mark the row not_read."""
     try:
-        doc, response = read_supplier_document(target.path, client, kind=target.kind)
+        doc, response = read_supplier_document(target.path, client, kind=target.kind, settle=False)
         score, error, attempts, unread = score_reading(doc, target.expected, target.lines), "", response.attempts, False
     except ReaderError as failure:
         response, score, error, attempts = failure.response, score_unread(target.expected), str(failure), failure.attempts

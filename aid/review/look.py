@@ -852,6 +852,806 @@ STATE_CSS = """
 
 PAGE_CSS += IA_TOKENS_CSS + RAIL_CSS + RULES_CSS + SUPPLIERS_CSS + MAILBOX_CSS + EXACT_CSS + STATE_CSS
 
+# The style rules of each lane of round 2 of the redesign (plan of 4 December 2026), one constant per lane, each written by that lane
+# only and joined into PAGE_CSS below, after those of round 1, in this order. Five blank lines stand between two of them, so that two
+# lanes at work at the same time change different lines.
+
+# lane of round 2, Task 1, the frame: the page in the window's height, the frames that scroll inside, the strip, the narrow window
+FRAME_CSS = """
+/* The frame (design sections 5 and 9). The page is one frame of the window's height: the page library's room above and under the
+   page and its width of at most 1280 px are taken off (the one rule that names its container, besides the container's own), so
+   that the bar of 56 px stands at the top of the window and the content of a tab is the window's height less the bar's, which
+   the tab's column fills. No part of a tab is squeezed to fit (a fold or a block that cuts off what overflows it would be cut):
+   a tab whose content is still higher runs on under the window, and the page scrolls as before, as the container keeps cutting
+   off what overflows sideways only. A part that fills the rest of the frame says so itself (flex: 1 1 0; min-height: 0). Below 1280 px the page tabs take a row of their own under the bar
+   (RAIL_CSS), and the content takes what the bar and that row leave; below 1100 px, and so at 200 percent zoom, the page may
+   scroll, and the content is as high as it is. ia-scroll is a frame that scrolls inside itself, the head of a table in it at
+   its top; ia-fade a frame that runs on, faded out over its last 28 px, with as much room under its last line. The strip of
+   Beoordelen is one line of 44 px: its counts and the assistant's problems as status words, each the icon of its tone and its
+   words, no filled pill (a problem keeps its tint), "Stand van de assistent openen" a quiet button at its right, and its last
+   line an element of its own (#review-strip-meta), which the lane of Beoordelen places at the foot of the case list. The strip
+   is a plain band with one hairline under it, no card, in every look: round 1 drew its row as a card, which each new look
+   repaints under its root, so the band's rule names the row by two ids, which outrank a look's root and one id. Below 1366 px,
+   and so at 1280 x 720, the decision panel is 360 px (the settings' rail is 240 px there by round 1's rules, which stand);
+   below 1100 px Beoordelen is one column in the order of the page (the case list as one row that scrolls sideways, the
+   documents, the decisions), with "Zaak afsluiten" at the window's foot, and a control that takes the keyboard's focus is
+   scrolled into view with room for that bar under it. A rule inside @media names no root, as the page library keeps only its
+   own prefixed copy there, and it splits a selector list at every comma, so no comma stands inside brackets there. */
+.gradio-container { overflow-x: clip; overflow-y: visible; }
+.gradio-container > .main.app { max-width: none; padding: 0 24px; }
+.page-tabs > .tabitem { box-sizing: border-box; height: calc(100vh - 56px); min-height: 0; padding: 12px 0; }
+.page-tabs > .tabitem > .column { flex: 1 1 auto; min-height: 0; }
+.page-tabs > .tabitem > .column > * { flex-shrink: 0; }
+.ia-scroll { overflow: auto; min-height: 0; scrollbar-width: thin; }
+.ia-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--ia-surface); }
+.ia-fade { -webkit-mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 28px), transparent); padding-bottom: 28px; }
+#review-strip-row { min-height: 44px; padding: 4px 8px 4px 16px; gap: 12px; }
+#review-strip-row:has(#review-strip) { background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--ia-line); }
+#review-strip .strip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+#review-strip .ia-strip-words { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; }
+#review-strip .ia-strip-word { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ia-ink); background: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#review-strip .ia-strip-word .ia-icon { flex: none; }
+#review-strip .ia-strip-word.tone-attention .ia-icon { color: var(--ia-attention); }
+#review-strip .ia-strip-word.tone-problem .ia-icon { color: var(--ia-problem); }
+#review-strip .ia-strip-word.tone-waiting .ia-icon { color: var(--ia-waiting); }
+#review-strip .ia-strip-word.tone-done .ia-icon { color: var(--ia-done); }
+#review-strip .ia-strip-word.ia-strip-problem { padding: 2px 10px; font-weight: 600; color: var(--ia-problem); background: var(--ia-problem-tint); border-radius: var(--ia-radius-s); white-space: normal; }
+#review-strip #review-strip-meta { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-strip-action { min-height: 32px; padding: 4px 10px; font-size: 14px; font-weight: 500; color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+#review-strip-action:hover { color: var(--ia-ring); background: var(--ia-accent-tint); border-color: transparent; }
+@media (max-width: 1279.98px) {
+  .column:has(> #page-head) { height: 100vh; }
+  .page-tabs { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  .page-tabs > .tabitem { height: auto; flex: 1 1 0; }
+}
+@media (max-width: 1365.98px) {
+  #review-panel { flex: 0 0 360px; width: 360px; max-width: 360px; }
+}
+@media (max-width: 1099.98px) {
+  .column:has(> #page-head) { height: auto; }
+  .page-tabs > .tabitem { height: auto; flex: none; }
+  #review-work { flex-direction: column; flex-wrap: nowrap; }
+  #review-cases, #review-docs, #review-panel { flex: none; width: 100%; max-width: none; min-width: 0; }
+  #review-case-list .wrap { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  #review-case-list .wrap > label { flex: none; }
+  #review-panel { overflow: visible; height: auto; max-height: none; }
+  #review-close { position: sticky; bottom: 0; z-index: var(--layer-5); background: var(--ia-surface); box-shadow: 0 -1px 0 var(--ia-line); }
+  .tabitem:has(#review-close) input, .tabitem:has(#review-close) button, .tabitem:has(#review-close) textarea,
+  .tabitem:has(#review-close) select, .tabitem:has(#review-close) a, .tabitem:has(#review-close) [tabindex] { scroll-margin-bottom: 80px; }
+  #review-strip-row { flex-wrap: nowrap; min-height: 0; padding: 2px 4px 2px 8px; }
+  #review-strip { flex: 1 1 0; min-width: 0; }
+  #review-strip > .html-container { overflow-x: auto; scrollbar-width: thin; }
+  #review-strip .strip { flex-wrap: nowrap; }
+  #review-strip .ia-strip-words { flex-wrap: nowrap; }
+  #review-strip .ia-strip-word.ia-strip-problem { white-space: nowrap; }
+}
+"""
+
+
+
+
+
+# lane of round 2, Task 2, Beoordelen in layout B: the case list, the documents and the decision panel
+REVIEW_CSS = """
+/* Layout B of Beoordelen (design section 6, the pictures beoordelen-b). Under the strip one row (#review-work) fills the rest of
+   the tab: the case list (#review-cases, 220 px, on the ground of the rail of each look), the documents (#review-docs) and the
+   decision panel (#review-panel, 388 px, 360 px under 1366 px by the frame's rule); while no case is chosen the view without a case
+   (#review-none) stands where the documents and the panel stand. Which shows is read from what the page holds: the page library
+   leaves a hidden part out of the page, so a case is chosen while #review-case is in it. The panel stands without a case while it
+   holds the answer of a close. Only the list, the document frames, the table of all cases and the panel scroll, inside themselves.
+   The case list is a radio list drawn as a list of two short lines per case, the radio's dot kept for the keyboard but not drawn,
+   the chosen case on the rail's mark; today's dropdown "Zaak" stays as a hidden carrier. A point in the panel is a block of its
+   own with no line under it: its number, heading and state word, its values, its reason and the fold of its sources over the
+   choice in short words as one segmented control, the tick and the note under it. The state word shows "Te besluiten" until a
+   choice stands and the decision taken after (the page's script writes it). Two ids outrank the cards of round 1 and their repaint
+   in each look. After the second reader: the page library's columns wrap and grow by their scale, so the panel says it does not
+   wrap and its two parts do not grow (scale 0 in page.py), and so stack, the close at the panel's foot; the case list and the table
+   of all cases fade out at their foot (ia-fade, the list's own padding giving the room under its last line), a long name wraps
+   inside the list, and the tables of the comparison keep the width they had under the documents, the fold scrolling sideways. The
+   page library keeps a block from scrolling by a style of its own and holds an open fold's content as a plain block, so the table
+   of all cases scrolls in its inner box (which carries ia-scroll and ia-fade too), its frame filling the fold. */
+#review-work { flex: 1 1 0; min-height: 0; flex-wrap: nowrap; gap: 0; align-items: stretch; }
+#review-cases { flex: 0 0 220px; width: 220px; max-width: 220px; min-width: 0; min-height: 0; gap: 0; padding: 8px 8px 10px; color: var(--ia-rail-ink); background: var(--ia-rail); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
+#review-cases-head { flex: none; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 6px 8px; }
+#review-cases-head > .block { flex: 1 1 auto; width: auto; min-width: 0; }
+#review-cases-head > button { flex: none; width: auto; min-width: 0; min-height: 28px; padding: 2px 8px; font-size: 13px; font-weight: 500; color: var(--ia-rail-ink); background: none; border-color: var(--ia-rail-muted); box-shadow: none; }
+#review-cases-title .prose h2 { margin: 0; padding: 0; font-size: 18px; line-height: 24px; color: var(--ia-rail-ink); border: 0; box-shadow: none; }
+#review-cases .ia-hidden-carrier, #review-cases > .form { display: none; }
+#review-case-list { flex: 1 1 0; min-height: 0; background: none; border: 0; box-shadow: none; padding: 0 0 28px; }
+#review-case-list > .wrap:not(.hide) { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+#review-case-list .wrap > label { position: relative; display: block; width: 100%; margin: 0; padding: 4px 8px 4px 10px; font-size: 13px; line-height: 17px; white-space: pre-line; overflow-wrap: break-word; color: var(--ia-rail-muted); background: none; border: 0; border-radius: var(--ia-radius-s); box-shadow: none; cursor: pointer; }
+#review-case-list .wrap > label > input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#review-case-list .wrap > label > span { display: block; margin: 0; }
+#review-case-list .wrap > label > span::first-line { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ia-rail-ink); }
+#review-case-list .wrap > label:hover { background: var(--ia-rail-active); }
+#review-case-list .wrap > label.selected { color: var(--ia-rail-ink); background: var(--ia-rail-active); box-shadow: inset 3px 0 0 var(--ia-rail-mark); }
+#review-case-list .wrap > label:has(input:focus-visible) { outline: 2px solid var(--ia-ring); outline-offset: -2px; }
+#review-case-list .ia-case-group { display: flex; justify-content: space-between; padding: 8px 8px 2px; font-size: 13px; line-height: 18px; color: var(--ia-rail-muted); }
+#review-cases-foot { flex: none; gap: 4px; padding: 6px 0 0; box-shadow: 0 -1px 0 var(--ia-line); }
+#review-all-open { justify-content: flex-start; width: 100%; min-height: 32px; padding: 4px 8px; font-size: 14px; font-weight: 500; text-align: left; color: var(--ia-rail-ink); background: none; border-color: transparent; box-shadow: none; }
+#review-all-open:hover { background: var(--ia-rail-active); }
+#review-cases-meta .meta { margin: 0; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--ia-rail-muted); }
+#review-strip-row #review-strip-meta { display: none; }
+#review-none { flex: 1 1 0; min-width: 0; min-height: 0; gap: 12px; padding: 0 0 0 20px; }
+#review-work:has(#review-case) #review-none { display: none; }
+#review-work #review-pick-row { flex: none; flex-direction: row; justify-content: space-between; align-items: center; text-align: left; gap: 16px; padding: 4px 0 14px; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--ia-line); }
+#review-work #review-pick-row > #review-pick .prose p { font-size: 18px; line-height: 24px; color: var(--ia-ink); }
+#review-work:has(#review-next:not(.hidden)) #review-pick-row { display: none; }
+#review-none #review-all { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#review-none #review-all > button { flex: none; padding: 0 0 8px; font-size: 18px; color: var(--ia-ink); }
+#review-none #review-all > div:has(#review-all-table) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+#review-none #review-all > div:has(#review-all-table) > .column { height: 100%; min-height: 0; }
+#review-none #review-all-table { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; -webkit-mask-image: none; mask-image: none; background: var(--ia-surface); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
+#review-all-table > .html-container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+#review-all-table .html-container > div { flex: 1 1 0; min-height: 0; }
+#review-docs { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0 16px 0 20px; }
+#review-docs:not(:has(#review-evidence)) { display: none; }
+#review-docs #review-evidence { flex: 1 1 0; min-height: 0; gap: 8px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#review-evidence > .block:not(.gr-accordion):has(.prose h2) { display: none; }
+#review-documents { flex: 1 1 0; min-height: 0; gap: 10px; }
+#review-documents .doc-view { flex: 1 1 0; min-height: 0; }
+#review-documents .doc-view > label[data-pages]::after { content: " · " attr(data-pages); padding-left: 4px; font-weight: 400; color: var(--ia-muted); }
+#review-documents .doc-view .grid-wrap[data-runs-on="1"] { -webkit-mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 28px), transparent); }
+#review-docs #review-comparison { flex: none; max-height: 45%; overflow: auto; padding: 4px 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#review-comparison .table-container { min-width: 1240px; }
+#review-docs:has(#review-comparison > button.open) #review-documents { display: none; }
+#review-docs #review-comparison:has(> button.open) { flex: 1 1 0; max-height: none; min-height: 0; }
+#review-comparison .table-container { position: relative; }
+#review-comparison .table-container > .header-row { position: absolute; top: 0; right: 0; z-index: 2; }
+#review-docs #review-comparison > button { padding: 4px 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ia-ink); }
+#review-record > .block:has(.prose h2) { display: none; }
+#review-docs #review-record { margin: 0; padding: 0; border: 0; }
+#review-panel { flex: 0 0 388px; flex-wrap: nowrap; width: 388px; max-width: 388px; min-width: 0; min-height: 0; align-self: stretch; gap: 0; background: var(--ia-surface); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
+#review-panel:not(:has(#review-case)):not(:has(#review-answer-text .prose p)) { display: none; }
+#review-panel #review-gone { flex: none; padding: 12px 16px 0; }
+#review-panel #review-gone .prose p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+#review-panel #review-case-title { flex: none; padding: 12px 16px 4px; }
+#review-panel #review-case-title .prose h2 { margin: 0; padding: 0; font-size: 18px; line-height: 24px; border: 0; box-shadow: none; }
+#review-panel #review-case-title .prose p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel #review-case { flex: none; gap: 8px; padding: 0 16px 8px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#review-panel #review-case > .block:has(.prose h2) { display: none; }
+#review-panel #review-case > .column { gap: 2px; min-width: 0; }
+#review-panel .row.decision-row { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 10px 0; border: 0; }
+#review-panel .row.decision-row > .column { flex: none; width: 100%; min-width: 0; gap: 6px; }
+#review-panel .decision-what p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .decision-what .ia-point-head { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-head > strong { flex: 1 1 auto; font-weight: 600; }
+#review-panel .decision-what .ia-point-no { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; font-size: 11px; font-weight: 700; color: var(--ia-ink); background: var(--ia-attention-tint); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-attention); }
+#review-panel .decision-what .ia-point-state { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 13px; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-open .ia-icon { color: var(--ia-attention); }
+#review-panel .decision-what .ia-point-decided .ia-icon { color: var(--ia-done); }
+#review-panel .decision-what .ia-point-values { padding-left: 26px; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-reason { padding-left: 26px; }
+#review-panel .decision-what .ia-point-basis { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+#review-panel p.ia-basis-note { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 18px; overflow-wrap: break-word; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-source { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .decision-what .ia-point-source > summary { cursor: pointer; color: var(--ia-ring); width: max-content; }
+#review-panel .decision-what .ia-point-source > p { margin: 2px 0 0; overflow-wrap: break-word; }
+#review-panel .decision-row:has(input:checked) .ia-point-open { display: none; }
+#review-panel .decision-row:not(:has(input:checked)) .ia-point-decided { display: none; }
+/* The block of a line that could not be paired (P25, Task 3 part B): its two candidate lines as the picture beoordelen-b-mu10
+   draws them, the side's name quiet in a column of its own and each value whole; and a block whose items were decided one by one
+   (decision-settled) decided, though none of its choices is marked. */
+#review-panel .decision-what .ia-p25-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; margin: 2px 0 0; padding-left: 26px; font-size: 13px; line-height: 18px; }
+#review-panel .decision-what .ia-p25-lines > dt { color: var(--ia-muted); }
+#review-panel .decision-what .ia-p25-lines > dd { margin: 0; min-width: 0; color: var(--ia-ink); }
+#review-panel .decision-what .ia-p25-lines .ia-p25-value { white-space: nowrap; }
+#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-open { display: none; }
+#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-decided { display: inline-flex; }
+#review-panel .decision-row .form { padding: 0; background: none; border: 0; box-shadow: none; }
+#review-panel .decision-row fieldset.block { padding: 0; background: none; border: 0; box-shadow: none; }
+#review-panel .decision-row fieldset > .wrap:not(.hide) { display: flex; flex-wrap: nowrap; gap: 2px; padding: 2px; border-radius: var(--ia-radius-s); box-shadow: inset 0 0 0 1px var(--ia-control); }
+#review-panel .decision-row .wrap > label { position: relative; flex: 1 1 auto; justify-content: center; min-width: 0; min-height: 28px; margin: 0; padding: 2px 6px; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; background: none; border: 0; border-radius: var(--ia-radius-s); box-shadow: none; }
+#review-panel .decision-row .wrap > label > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#review-panel .decision-row .wrap > label > span { margin: 0; }
+#review-panel .decision-row .wrap > label.selected { color: var(--ia-on-accent); background: var(--ia-accent); }
+#review-panel .decision-row .wrap > label:has(input:focus-visible) { outline: 2px solid var(--ia-ring); outline-offset: 1px; }
+#review-panel .decision-row fieldset[data-full]:has(input:focus-visible)::after { content: attr(data-full); display: block; margin: 4px 2px 0; font-size: 13px; line-height: 18px; color: var(--ia-ink); }
+#review-panel .row.decision-foot:not(:has(input)):not(:has(.prose p)) { display: none; }
+#review-panel .row.decision-foot { margin: 0; padding-left: 0; gap: 4px 12px; flex-wrap: wrap; }
+#review-panel #review-close { position: sticky; bottom: 0; z-index: var(--layer-2); flex: none; gap: 6px; margin-top: auto; padding: 12px 16px; background: var(--ia-surface); box-shadow: 0 -1px 0 var(--ia-line); }
+#review-close { position: sticky; bottom: 0; background: var(--ia-surface); }
+#review-panel #review-close > .row > button { flex: 1 1 auto; width: 100%; min-width: 0; }
+#review-panel #review-left .prose p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-ink); }
+#review-panel #review-answer-row:has(.prose p) { padding: 8px 0 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#review-panel:has(#review-gone .prose p) .decision-row fieldset { display: none; }
+#review-panel:has(#review-gone .prose p) .decision-row .decision-foot { display: none; }
+#review-panel:has(#review-gone .prose p) .ia-point-state { display: none; }
+#review-panel:has(#review-gone .prose p) #review-close > .row:first-child { display: none; }
+#review-panel:has(#review-gone .prose p) #review-left { display: none; }
+@media (max-width: 1365.98px) {
+  #review-panel { flex: 0 0 360px; width: 360px; max-width: 360px; }
+}
+@media (max-width: 1099.98px) {
+  #review-cases { flex: none; width: 100%; max-width: none; height: auto; }
+  #review-none { flex: none; width: 100%; padding: 0; }
+  #review-docs { flex: none; width: 100%; padding: 0; }
+  #review-case-list { flex: none; overflow-x: auto; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  #review-case-list > .wrap:not(.hide) { flex-direction: row; align-items: stretch; }
+  #review-case-list .wrap > label { flex: none; width: auto; }
+  #review-case-list .ia-case-group { flex: none; flex-direction: column; justify-content: flex-start; }
+  #review-none #review-all { flex: none; }
+  #review-none #review-all > div:has(#review-all-table) { flex: none; }
+  #review-none #review-all > div:has(#review-all-table) > .column { height: auto; }
+  #review-none #review-all-table { flex: none; height: 60vh; }
+  #review-docs #review-evidence { flex: none; }
+  #review-documents { flex: none; }
+  #review-documents .doc-view { flex: none; min-height: 50vh; max-height: 75vh; }
+  #review-documents .doc-view .grid-wrap { max-height: 70vh; overflow: auto; }
+  #review-work { display: contents; }
+  #review-panel { display: contents; }
+  #review-panel #review-close { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 6px 12px; }
+  #review-panel #review-close > .row:first-child { flex: none; width: auto; }
+  #review-panel #review-close > .row > button { flex: none; width: auto; min-height: 36px; padding: 4px 16px; }
+  #review-panel #review-left { flex: 1 1 160px; min-width: 0; }
+  #review-panel #review-answer-row { flex-basis: 100%; }
+  #review-panel #review-undo { flex-basis: 100%; }
+}
+"""
+
+
+
+
+
+# The settings tab made compact (round 2, Task 4, design section 7), so that each section fits one window of 1366 x 768: no line
+# between rows and no box around a group, the full width of the section, the rows of "Uw regels" as a label (292 px; 236 px below
+# 1366 px), the field with its unit (316 px: a number's field of 84 px, then its unit) and the short help line with its "?"
+# (PAGE_JS), whose fold opens as a popover under the line; the digest, "vanaf" and its time on one row, the help of the time and
+# of "Uiterlijk" as a short line of these rules (the field's own help stays in the page for a screen reader, at a font size of 0,
+# and in full behind the "?"); the save bar a small pane at the right of the first heading, or a whole line under it while it
+# holds a refusal, which wraps there; the table of the suppliers in a frame that scrolls inside itself with its head fixed and
+# round 1's widths of its columns, the form at the right behind one hairline; the steps of "Postvak en AI" one line each with the
+# word of their state and "Openen" (strings of the root in both languages, from aid/review/i18n.py), the save bar of steps 1 to 4
+# right under the one that is open; the overview of Exact as a quiet list with the test mode as a switch, the parts' views with
+# their fields, column choices and samples in frames that scroll inside themselves and fade at their foot (ia-scroll and ia-fade
+# of FRAME_CSS); the log of the assistant fifteen lines of 20 px. A frame's height follows the window's only in a window of at
+# least 1100 x 600 px; below that, and so at 200 percent zoom, it is as high as its content and the page scrolls. Below 1200 px a
+# rule row stands as round 1 drew it, its help under its label, and the save bar takes a line of its own under the first heading
+# (rules on the window's width: the page library drops @container rules from the page's style). The rules begin with the id of
+# the sections twice (two ids), so that they weigh more than round 1's rules, which the new looks repeat inside the root of their
+# look (aid/review/looks.py); inside @media no comma stands inside brackets. Colours, corners and shadows are style variables only.
+# Merged with P26 (5 December 2026): in a window at least 1200 px wide and at most 800 px high the rule rows take 18 px lines and no
+# padding, the detail of one change in the save bar stays on one line (cut with an ellipsis; the changed row carries its own mark),
+# and with the test mode on (the row of the own addresses shown) the headings and the section's padding are trimmed as at 760 px.
+# The own addresses scroll inside a box of three lines (two in such a window). The form of a supplier, with P26's four ticks, is
+# tighter there too, and its save button steps aside while the question to remove the supplier stands.
+# lane of round 2, Task 4, Instellingen compact: the rule rows under three headings, the save bar, the supplier form, Exact's parts
+COMPACT_CSS = "".join(
+    f":root{root} {{ " + " ".join(f"--ia-compact-{name}: {json.dumps(STRINGS[code][key], ensure_ascii=False)};" for name, key in (
+        ("from", "compact_from"), ("open", "compact_open"), ("state-done", "compact_state:done"),
+        ("state-attention", "compact_state:attention"), ("state-problem", "compact_state:problem"),
+        ("state-info", "compact_state:info"), ("look", "compact_look"), ("time", "compact_time"))) + " }\n"
+    for code, root in (("nl", ""), ("en", '[lang="en"]'))) + """
+:root[lang="en"] .ia-both [lang="nl"], :root:not([lang="en"]) .ia-both [lang="en"] { display: none; }
+.ia-both .ia-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; white-space: nowrap; opacity: 0; pointer-events: none; }
+§ > .tabitem { padding: 4px 24px 8px; }
+§ > .tabitem .form { max-width: none; }
+§ .ia-help-q { display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0; vertical-align: -4px; font: inherit; font-size: 12px; line-height: 1; font-weight: 700; color: var(--ia-muted); background: none; border: 1.5px solid currentColor; border-radius: 999px; cursor: pointer; }
+§ .ia-help-q:hover, § .ia-help-q[aria-expanded="true"] { color: var(--ia-ring); }
+§ .ia-help-q:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+§ .form:has(.ia-help-q) + .block.ia-more-block { position: relative; z-index: 30; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; }
+§ .form:has(.ia-help-q) + .block.ia-more-block .ia-more > summary { display: none; }
+§ .form:has(.ia-help-q) + .block.ia-more-block .ia-more[open] { position: absolute; top: -6px; right: 0; width: min(420px, 100%); box-sizing: border-box; padding: 10px 14px; background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-radius: var(--ia-radius-m); box-shadow: var(--ia-shadow); }
+§ .form:has(.ia-help-q) + .block.ia-more-block .ia-more p { max-width: none; margin: 0; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+
+§ #rules-compact { gap: 0; --ia-cols: 292px 84px 212px minmax(0, 1fr); }
+§ #rules-compact .column, § #rules-compact .form { gap: 0; }
+§ #rules-compact .ia-compact-head h2 { margin: 0; padding: 8px 0 2px; font-size: 17px; line-height: 24px; font-weight: 600; border: 0; }
+§ #rules-first-head { align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 8px 16px; min-height: 44px; }
+§ #rules-first-head > .block { flex: 0 0 auto; width: auto; min-width: 0; white-space: nowrap; }
+§ #rules-first-head > #rules-savebar { white-space: normal; }
+§ #rules-first-head .ia-compact-head h2 { padding-top: 2px; }
+§ #rules-first-head:has(#settings-buyer-note.tone-problem) { flex-wrap: wrap; }
+§ #rules-first-head:has(#settings-buyer-note.tone-problem) > #rules-savebar { flex: 1 1 100%; flex-wrap: wrap; margin: 0 0 4px; }
+§ #rules-first-head:has(#settings-buyer-note.tone-problem) > #rules-savebar > .column { flex: 1 1 100%; }
+§ #rules-compact .block.ia-row { max-width: none; padding: 1px 0; }
+§ #rules-compact .block.ia-row > label.container { --ia-under: 316px; grid-template-columns: var(--ia-cols); grid-template-rows: auto auto; column-gap: 20px; align-items: center; }
+§ #rules-compact .block.ia-row > label.container > [data-testid="block-info"] { grid-column: 1; grid-row: 1; margin: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ia-ink); }
+§ #rules-compact .block.ia-row > label.container > .info-text { grid-column: 4; grid-row: 1; margin: 0; font-size: 14px; line-height: 20px; }
+§ #rules-compact .block.ia-row > label.container > .input-container { grid-column: 2 / span 2; grid-row: 1 / span 2; }
+§ #rules-compact .block.ia-row.ia-row-narrow > label.container > .input-container { grid-column: 2; }
+§ #rules-compact .block.ia-row.ia-unit > label.container::after { grid-column: 3; grid-row: 1; align-self: center; padding-top: 0; }
+§ #rules-compact .block.ia-row textarea { max-height: 34px; padding-top: 6px; padding-bottom: 6px; font-size: 15px; line-height: 20px; }
+§ #settings-own-addresses .block.ia-row textarea { max-height: 72px; overflow-y: auto; }
+§ #rules-compact .block.ia-row:has(> label.checkbox-container) { display: grid; grid-template-columns: var(--ia-cols); grid-template-rows: auto auto; column-gap: 20px; align-items: center; }
+§ #rules-compact .block.ia-row > label.checkbox-container { display: contents; }
+§ #rules-compact .block.ia-row > label.checkbox-container > .label-text { grid-column: 1; grid-row: 1; margin: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ia-ink); cursor: pointer; }
+§ #rules-compact .block.ia-row > label.checkbox-container > input { grid-column: 2; grid-row: 1; justify-self: start; margin: 0; }
+§ #rules-compact .block.ia-row:has(> label.checkbox-container) > .info-text { grid-column: 3 / span 2; grid-row: 1; margin: 0; font-size: 14px; line-height: 20px; }
+§ #rules-compact .block.ia-row.ia-changed > label.checkbox-container::after { grid-column: 2 / span 3; grid-row: 2; justify-self: start; margin: 2px 0 0; }
+§ #rules-compact fieldset.block.ia-row { --ia-under: 316px; grid-template-columns: var(--ia-cols); grid-template-rows: auto auto; column-gap: 20px; align-items: center; }
+§ #rules-compact fieldset.block.ia-row > [data-testid="block-info"] { grid-column: 1; grid-row: 1; font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ia-ink); }
+§ #rules-compact fieldset.block.ia-row > .info-text { grid-column: 4; grid-row: 1; margin: 0; font-size: 14px; line-height: 20px; }
+§ #rules-compact fieldset.block.ia-row > .wrap { grid-column: 2 / span 2; grid-row: 1; display: inline-flex; flex-wrap: wrap; gap: 0; width: max-content; max-width: 100%; padding: 2px; border: 1px solid var(--ia-control); border-radius: var(--ia-radius-m); }
+§ #rules-compact fieldset.block.ia-row > .wrap > label { margin: 0; padding: 3px 8px; min-height: 0; font-size: 14px; line-height: 22px; background: none; border: 1px solid transparent; border-radius: var(--ia-radius-s); box-shadow: none; }
+§ #rules-compact fieldset.block.ia-row > .wrap > label.selected { font-weight: 600; background: var(--ia-accent-tint); border-color: var(--ia-accent); }
+§ #rules-compact fieldset.block.ia-row > .wrap > label input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+§ #rules-compact fieldset.block.ia-row > .wrap > label:has(input:focus-visible) { outline: 2px solid var(--ia-ring); outline-offset: 1px; }
+§ #rules-compact fieldset.block.ia-row.ia-changed::before, § #rules-compact fieldset.block.ia-row.ia-refused::before { grid-column: 2 / span 3; grid-row: 2; }
+§ #rules-digest-row { position: relative; flex-wrap: nowrap; align-items: center; gap: 0 12px; }
+§ #rules-digest-row > .form:has(fieldset) { flex: 0 0 auto; width: auto; min-width: 0; max-width: max-content; }
+§ #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row { grid-template-columns: 292px max-content max-content; column-gap: 20px; }
+§ #rules-digest-row fieldset.block.ia-row > .wrap { grid-column: 2; }
+§ #rules-digest-row fieldset.block.ia-row > .info-text { grid-column: 3; max-width: none; margin-left: -8px; font-size: 0; line-height: 0; }
+§ #rules-digest-row > .form:has(.ia-row-narrow) { flex: 1 1 0; min-width: 0; }
+§ #rules-digest-row > .block.ia-more-block { position: static; flex: 0 0 0; width: 0; }
+§ #rules-digest-row > .block.ia-more-block .ia-more[open] { top: 100%; }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container { grid-template-columns: auto 72px minmax(0, 1fr); column-gap: 8px; }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container::before { content: var(--ia-compact-from); grid-column: 1; grid-row: 1; font-size: 15px; line-height: 20px; color: var(--ia-muted); }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container > [data-testid="block-info"] { position: absolute; width: 1px; height: 1px; margin: 0; white-space: nowrap; opacity: 0; pointer-events: none; }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .input-container { grid-column: 2; }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .info-text { grid-column: 3; max-width: none; font-size: 0; line-height: 0; }
+§ #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .info-text::before { content: var(--ia-compact-time) "\\00A0"; font-size: 14px; line-height: 20px; }
+§ #rules-compact .info-text > .ia-help-q { width: 18px; height: 18px; margin: 1px 0 0 6px; font-size: 11px; vertical-align: top; }
+§ #rules-compact .ia-rules-limit p { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+§ #look-part { margin: 0; }
+§ #rules-compact #look-part fieldset.block.ia-row { grid-template-columns: 292px max-content minmax(0, 1fr); }
+§ #rules-compact #look-part fieldset.block.ia-row > .wrap { grid-column: 2; flex-wrap: nowrap; }
+§ #rules-compact #look-part fieldset.block.ia-row > .info-text { grid-column: 3; grid-row: 1; max-width: none; font-size: 0; line-height: 0; }
+§ #rules-compact #look-part fieldset.block.ia-row > .info-text::before { content: var(--ia-compact-look) "\\00A0"; font-size: 14px; line-height: 20px; }
+§ #settings-own-addresses { gap: 0; }
+@media (min-width: 1200px) and (max-height: 800px) {
+  #settings-sections#settings-sections #rules-compact .block.ia-row { padding: 0; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.container > [data-testid="block-info"] { line-height: 18px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.container > .info-text { line-height: 18px; }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row > [data-testid="block-info"] { line-height: 18px; }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row > .info-text { line-height: 18px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.checkbox-container > .label-text { line-height: 18px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row:has(> label.checkbox-container) > .info-text { line-height: 18px; }
+  #settings-sections#settings-sections #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .info-text::before { line-height: 18px; }
+  #settings-sections#settings-sections #rules-savebar .ia-changes-count { line-height: 18px; }
+  #settings-sections#settings-sections #rules-savebar .ia-changes-detail { flex: 1 1 100%; min-width: 0; overflow-x: clip; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row.ia-changed > label.container > .input-container::before { margin-top: 2px; line-height: 16px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row.ia-changed > label.checkbox-container::after { margin-top: 2px; line-height: 16px; }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row.ia-changed::before { margin-top: 2px; line-height: 16px; }
+  #settings-sections#settings-sections #settings-own-addresses .block.ia-row textarea { max-height: 52px; }
+  #settings-sections#settings-sections:has(#settings-own-addresses) #rules-compact .ia-compact-head h2 { padding-top: 0; padding-bottom: 0; }
+  #settings-sections#settings-sections:has(#settings-own-addresses) #rules-first-head { min-height: 34px; }
+  #settings-sections#settings-sections:has(#settings-own-addresses) > .tabitem:has(#rules-compact) { padding-top: 0; padding-bottom: 4px; }
+}
+@media (min-width: 1200px) and (max-height: 760px) {
+  #settings-sections#settings-sections #rules-compact .ia-compact-head h2 { padding-top: 0; padding-bottom: 0; }
+  #settings-sections#settings-sections #rules-first-head { min-height: 34px; }
+  #settings-sections#settings-sections > .tabitem:has(#rules-compact) { padding-top: 0; padding-bottom: 4px; }
+}
+@media (max-width: 1365.98px) {
+  #settings-sections#settings-sections #rules-compact { --ia-cols: 236px 84px 156px minmax(0, 1fr); }
+  #settings-sections#settings-sections #rules-digest-row > .form > fieldset.block.ia-row { grid-template-columns: 236px max-content max-content; }
+  #settings-sections#settings-sections #rules-compact #look-part fieldset.block.ia-row { grid-template-columns: 236px max-content minmax(0, 1fr); }
+}
+@media (max-width: 1199.98px) {
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.container { grid-template-columns: minmax(0, 1fr) 244px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row.ia-row-narrow > label.container { grid-template-columns: minmax(0, 1fr) 96px 136px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.container > .info-text { grid-column: 1; grid-row: 2; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row:has(> label.checkbox-container) { grid-template-columns: minmax(0, 1fr) 244px; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row:has(> label.checkbox-container) > .info-text { grid-column: 1; grid-row: 2; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row > label.container > .input-container { grid-column: 2; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row.ia-unit > label.container::after { grid-column: 3; }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row { grid-template-columns: minmax(0, 1fr); }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row > .info-text { grid-column: 1; grid-row: 3; }
+  #settings-sections#settings-sections #rules-compact fieldset.block.ia-row > .wrap { grid-column: 1; grid-row: 2; }
+  #settings-sections#settings-sections #rules-compact .block.ia-row.ia-unit > label.container::after { grid-row: 1 / span 2; align-self: center; }
+  #settings-sections#settings-sections #rules-digest-row { flex-wrap: wrap; }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) { flex: 1 1 100%; max-width: none; }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(.ia-row-narrow) { flex: 1 1 100%; }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row { grid-template-columns: max-content minmax(0, 1fr); }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row > [data-testid="block-info"] { grid-column: 1 / span 2; }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row > .wrap { grid-column: 1; grid-row: 2; }
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row > .info-text { grid-column: 2; grid-row: 2; margin-left: 0; }
+  #settings-sections#settings-sections #rules-digest-row .block.ia-row.ia-row-narrow > label.container { grid-template-columns: auto 96px minmax(0, 1fr); }
+  #settings-sections#settings-sections #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .input-container { grid-column: 2; grid-row: 1; }
+  #settings-sections#settings-sections #rules-digest-row .block.ia-row.ia-row-narrow > label.container > .info-text { grid-column: 3; grid-row: 1; }
+  #settings-sections#settings-sections #rules-compact #look-part fieldset.block.ia-row { grid-template-columns: minmax(0, 1fr); }
+  #settings-sections#settings-sections #rules-compact #look-part fieldset.block.ia-row > .wrap { grid-column: 1; grid-row: 2; flex-wrap: wrap; }
+  #settings-sections#settings-sections #rules-compact #look-part fieldset.block.ia-row > .info-text { grid-column: 1; grid-row: 3; }
+}
+
+§ #rules-savebar { position: static; flex: 0 1 auto; width: auto; min-width: 0; margin: 0 0 0 auto; padding: 1px 2px 1px 12px; flex-wrap: nowrap; align-items: center; gap: 2px 8px; background: var(--ia-tint); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); box-shadow: none; }
+§ #rules-savebar > .column { flex: 1 1 auto; width: auto; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+§ #rules-savebar .ia-changes { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+§ #rules-savebar .ia-changes-count { font-size: 14px; line-height: 20px; white-space: nowrap; }
+§ #rules-savebar .ia-changes-detail { padding-left: 0; font-size: 13px; line-height: 18px; }
+§ #rules-savebar .ia-changes-detail::before { content: "\\00B7\\00A0"; }
+§ #rules-savebar .block.ia-answer .prose p { font-size: 14px; line-height: 20px; }
+§ #rules-savebar > button { flex: 0 0 auto; min-width: 0; min-height: 32px; padding: 4px 12px; }
+§ #rules-savebar > button.primary { min-width: 0; }
+§ #rules-savebar > #rules-undo { color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+§ #rules-savebar > #rules-undo:hover { text-decoration: underline; }
+@media (max-width: 1199.98px) {
+  #settings-sections#settings-sections #rules-first-head { flex-wrap: wrap; }
+  #settings-sections#settings-sections #rules-first-head > .block { flex: 1 1 100%; white-space: normal; }
+  #settings-sections#settings-sections #rules-savebar { flex: 1 1 100%; flex-wrap: wrap; margin: 0; }
+  #settings-sections#settings-sections #rules-savebar > .column { flex: 1 1 100%; }
+}
+
+§ #suppliers-head { align-items: center; flex-wrap: nowrap; gap: 8px 16px; }
+§ #suppliers-tools { flex: 0 1 auto; width: auto; flex-wrap: nowrap; gap: 8px 16px; }
+§ #suppliers-search { flex: 0 0 240px; min-width: 0; }
+§ #suppliers-count { flex: 0 1 auto; white-space: nowrap; }
+§ #suppliers-help-q { position: relative; flex: 0 0 auto; width: auto; }
+§ #suppliers-add { margin-left: auto; }
+§ #suppliers-body { flex-wrap: nowrap; align-items: stretch; gap: 0; margin-top: 8px; }
+§ #suppliers-list { flex: 1 1 0; min-width: 0; max-width: none; }
+§ #supplier-form { flex: 0 0 360px; min-width: 0; position: static; gap: 10px; margin-left: 24px; padding-left: 24px; border-left: 1px solid var(--ia-line); }
+§ #supplier-form-head { align-items: center; flex-wrap: nowrap; gap: 8px; }
+§ #supplier-form-head > .block { flex: 1 1 auto; min-width: 0; }
+§ #supplier-form-close { flex: 0 0 auto; width: auto; min-width: 0; color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+§ #supplier-form-close:hover { text-decoration: underline; }
+§ #supplier-form-title .ia-supplier-title { padding: 0; border-bottom: 0; }
+§ .ia-suppliers-scroll { overflow: auto; }
+§ .ia-suppliers thead th { position: sticky; top: 0; z-index: 1; background: var(--ia-surface); border-top: 0; border-bottom: 1px solid var(--ia-line-strong); }
+§ .ia-suppliers td { height: 32px; padding: 6px 8px; border-bottom: 0; }
+§ #supplier-form .block > label > span:first-child, § #supplier-form .block > label > [data-testid="block-info"] { margin-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 400; color: var(--ia-muted); }
+§ #supplier-form input:not([type=checkbox]), § #supplier-form textarea { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+§ #supplier-form .block:has(> label.checkbox-container) { padding-top: 0; padding-bottom: 0; }
+§ #supplier-form .block > label.checkbox-container { align-items: flex-start; }
+§ #supplier-form .block:has(> label.checkbox-container) + .block:has(> label.checkbox-container) { margin-top: -6px; }
+§ #supplier-form .block > label.checkbox-container > .label-text { font-size: 14px; line-height: 18px; }
+@media (min-width: 1200px) and (max-height: 800px) {
+  #settings-sections#settings-sections #supplier-form > .form { gap: 8px; }
+  #settings-sections#settings-sections #supplier-form .block:has(> label.checkbox-container) + .block:has(> label.checkbox-container) { margin-top: -4px; }
+  #settings-sections#settings-sections #supplier-form > button.primary { padding-top: 6px; padding-bottom: 6px; }
+  #settings-sections#settings-sections #supplier-form > #supplier-remove-ask { padding-top: 4px; padding-bottom: 4px; }
+  #settings-sections#settings-sections #supplier-remove-confirm { gap: 6px 12px; padding: 8px; }
+  #settings-sections#settings-sections #supplier-remove-confirm > button { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+  #settings-sections#settings-sections #supplier-form:has(#supplier-remove-confirm) > button.primary { display: none; }
+}
+§ .ia-question { display: inline-block; }
+§ .ia-question > summary { display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; font-size: 12px; line-height: 1; font-weight: 700; color: var(--ia-muted); border: 1.5px solid currentColor; border-radius: 999px; }
+§ .ia-question > summary .ia-icon { display: none; }
+§ .ia-question[open] > summary { color: var(--ia-ring); }
+§ .ia-question[open] > p { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 420px; max-width: calc(100vw - 48px); margin: 0; padding: 10px 14px; font-size: 14px; line-height: 20px; color: var(--ia-ink); background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-radius: var(--ia-radius-m); box-shadow: var(--ia-shadow); }
+
+§ #mailbox-intro .ia-both, § #exact-intro-line .ia-both { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; font-size: 15px; line-height: 22px; color: var(--ia-muted); }
+§ .ia-both > .ia-more > summary { padding: 0; }
+§ .ia-both > .ia-more[open] { flex: 1 1 100%; }
+§ .ia-both > .ia-more p { max-width: 80ch; margin: 2px 0 6px; }
+§ #mailbox-status { max-width: none; margin-top: 4px; }
+§ #mailbox-status .ia-status-rows { border-top: 0; }
+§ #mailbox-status .ia-status-row { grid-template-columns: 200px auto minmax(0, 1fr) auto; column-gap: 12px; padding: 7px 0; border-bottom: 0; }
+§ #mailbox-status .ia-status-label { grid-row: 1; font-weight: 400; }
+§ #mailbox-status .ia-status-detail { grid-column: 3; grid-row: 1; }
+§ #mailbox-status .ia-status-action { grid-column: 4; grid-row: 1; }
+§ #mailbox-setup { max-width: none; margin-top: 8px; }
+§ #mailbox-setup h2 { margin: 0; padding: 4px 0; font-size: 17px; line-height: 24px; border: 0; }
+§ #mail-step-1 { border-top: 0; }
+§ .ia-step { max-width: none; border-bottom: 0; }
+§ .ia-step > button.label-wrap { gap: 12px; padding: 7px 0; }
+§ .ia-step > button.label-wrap > span:first-child { flex: 1 1 auto; min-width: 0; font-weight: 400; }
+§ .ia-step > button.label-wrap::before { order: 1; flex: 0 0 120px; font-size: 15px; line-height: 22px; font-weight: 600; }
+§ .ia-step > button.label-wrap > .icon { display: none; }
+§ .ia-step > button.label-wrap::after { content: var(--ia-compact-open) "\\00A0\\203A"; order: 2; flex: 0 0 auto; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ia-ring); }
+§ .ia-step > button.label-wrap.open::after { content: "\\2039"; transform: rotate(90deg); }
+§ .ia-step.ia-step-done > button.label-wrap::before { content: var(--ia-compact-state-done); color: var(--ia-done); }
+§ .ia-step.ia-step-attention > button.label-wrap::before { content: var(--ia-compact-state-attention); color: var(--ia-attention); }
+§ .ia-step.ia-step-problem > button.label-wrap::before { content: var(--ia-compact-state-problem); color: var(--ia-problem); }
+§ .ia-step.ia-step-info > button.label-wrap::before { content: var(--ia-compact-state-info); color: var(--ia-muted); }
+§ #mailbox-savebar { position: static; margin: 0 0 4px 28px; padding: 8px 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+§:not(:has(#mail-step-1 > .label-wrap.open, #mail-step-2 > .label-wrap.open, #mail-step-3 > .label-wrap.open, #mail-step-4 > .label-wrap.open)) #mailbox-savebar { display: none; }
+§ .column:has(> #mail-step-1 > .label-wrap.open) > #mailbox-savebar { order: 1; }
+§ .column:has(> #mail-step-1 > .label-wrap.open) > #mail-step-2 { order: 2; }
+§ .column:has(> #mail-step-1 > .label-wrap.open) > #mail-step-3 { order: 2; }
+§ .column:has(> #mail-step-1 > .label-wrap.open) > #mail-step-4 { order: 2; }
+§ .column:has(> #mail-step-1 > .label-wrap.open) > #mailbox-savebar ~ * { order: 2; }
+§ .column:has(> #mail-step-2 > .label-wrap.open) > #mailbox-savebar { order: 1; }
+§ .column:has(> #mail-step-2 > .label-wrap.open) > #mail-step-3 { order: 2; }
+§ .column:has(> #mail-step-2 > .label-wrap.open) > #mail-step-4 { order: 2; }
+§ .column:has(> #mail-step-2 > .label-wrap.open) > #mailbox-savebar ~ * { order: 2; }
+§ .column:has(> #mail-step-3 > .label-wrap.open) > #mailbox-savebar { order: 1; }
+§ .column:has(> #mail-step-3 > .label-wrap.open) > #mail-step-4 { order: 2; }
+§ .column:has(> #mail-step-3 > .label-wrap.open) > #mailbox-savebar ~ * { order: 2; }
+§ .ia-mailbox-code { max-width: none; margin: 8px 0 0; padding: 4px 0; }
+§ .ia-mailbox-code > label.container { grid-template-columns: 244px minmax(0, 380px) minmax(0, 1fr); grid-template-rows: auto; column-gap: 16px; align-items: center; }
+§ .ia-mailbox-code > label.container > [data-testid="block-info"] { grid-column: 1; grid-row: 1; font-weight: 400; color: var(--ia-ink); }
+§ .ia-mailbox-code > label.container > .input-container { grid-column: 2; grid-row: 1; }
+§ .ia-mailbox-code > label.container > .icon-button-wrapper { position: relative; top: auto; right: auto; grid-column: 2; grid-row: 1; justify-self: end; align-self: center; z-index: 1; margin-right: 6px; }
+§ .ia-mailbox-code > label.container > .info-text { grid-column: 3; grid-row: 1; margin: 0; }
+§ #mailbox-intro .html-container, § #exact-intro-line .html-container { padding: 0; }
+
+§ #exact-state-head, § #exact-overview-state, § #exact-overview-parts, § #exact-overview-switch { max-width: none; }
+§ #exact-block .ia-exact-rows { border-top: 0; }
+§ #exact-block .ia-status-row { padding: 4px 0; border-bottom: 0; }
+§ #exact-overview-state .ia-status-label { flex: 0 0 min(46%, 464px); color: var(--ia-muted); }
+§ #exact-overview-parts .ia-status-row { display: grid; grid-template-columns: minmax(0, 232px) minmax(0, 1fr) 200px auto; column-gap: 16px; align-items: center; }
+§ #exact-overview-parts .ia-status-label { grid-column: 1; grid-row: 1; }
+§ #exact-overview-parts .ia-status-detail { grid-column: 2; grid-row: 1; }
+§ #exact-overview-parts .ia-status-state { grid-column: 3; grid-row: 1; }
+§ #exact-overview-parts .ia-status-action { grid-column: 4; grid-row: 1; }
+§ #exact-block .ia-exact-subhead { margin: 12px 0 4px; }
+§ #exact-overview-switch { padding-bottom: 0; border-bottom: 0; }
+§ #exact-state-head > button { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+§ #exact-overview-switch .form > .block { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; }
+§ #exact-overview-switch .form > .block > .info-text { max-width: none; margin: 0; font-size: 0; line-height: 0; }
+§ #exact-overview-switch .form:has(.ia-help-q) + .block.ia-more-block .ia-more[open] { top: auto; bottom: 36px; right: auto; left: 0; }
+§ #exact-overview-switch input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; background: var(--ia-control); border: 0; border-radius: 999px; box-shadow: none; cursor: pointer; }
+§ #exact-overview-switch input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: var(--ia-surface); border-radius: 999px; transition: left 0.15s; }
+§ #exact-overview-switch input[type="checkbox"]:checked { background: var(--ia-accent); }
+§ #exact-overview-switch input[type="checkbox"]:checked::before { left: 18px; }
+§ #exact-overview-switch input[type="checkbox"]:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+§ #exact-block .ia-scroll { overflow: auto; }
+§ #exact-block .ia-step-nav { max-width: none; }
+§ #exact-block .ia-exact-savebar { position: static; margin: 8px 0 0; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+§ #exact-po-main .block.ia-row { padding: 2px 0; }
+§ #exact-po-main .block.ia-row textarea { max-height: 34px; padding-top: 6px; padding-bottom: 6px; line-height: 20px; }
+§ #exact-block .ia-exact-title + .block p { max-width: none; font-size: 15px; line-height: 22px; }
+§ #exact-block .upload-container.boundedheight { height: auto; }
+§ #exact-block .upload-container > .wrap { min-height: 96px; padding: 8px; font-size: 15px; line-height: 20px; }
+§ #exact-block #exact-po-step-2, § #exact-export-step-2, § #exact-articles-step-2 { overflow: auto; padding-right: 8px; }
+§ #exact-view-po, § #exact-view-export, § #exact-view-articles, § #exact-view-numbers, § #export-part, § #articles-part { gap: 8px; }
+§ #exact-block [id^="exact-stepper-"] { padding-top: 0; padding-bottom: 0; }
+§ #exact-block [id^="exact-step-nav-"] { padding-top: 0; }
+§ #exact-block .ia-exact-savebar > button { min-height: 36px; padding: 6px 14px; }
+§ #exact-po-work > #exact-po-sample { max-width: 42%; }
+§ #exact-export-step-1, § #exact-articles-step-1 { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+§ #exact-export-step-1 > .block, § #exact-articles-step-1 > .block { flex: 2 1 360px; min-width: 0; }
+§ #exact-export-step-1 > .form, § #exact-articles-step-1 > .form { flex: 1 1 220px; min-width: 0; }
+§ #export-part, § #articles-part { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+§ #export-part > *, § #articles-part > * { flex: 1 1 100%; min-width: 0; }
+§ #export-part > [id^="exact-step-nav-"], § #articles-part > [id^="exact-step-nav-"] { flex: 1 1 0; min-width: 420px; }
+§ #export-part > .ia-exact-savebar, § #articles-part > .ia-exact-savebar { flex: 0 1 auto; margin: 0; }
+§ #exact-po-main .block.ia-row > label.container > [data-testid="block-info"], § #exact-export-step-2 .block > label > [data-testid="block-info"], § #exact-articles-step-2 .block > label > [data-testid="block-info"] { font-size: 14px; line-height: 20px; font-weight: 400; }
+
+§ > .tabitem:has(#assistant-refresh-row) { position: relative; }
+§ #assistant-status { max-width: none; }
+§ #assistant-status .ia-state-lead { max-width: calc(100% - 520px); min-height: 36px; margin: 0 0 8px; }
+§ #assistant-status .ia-status-rows { border-top: 0; }
+§ #assistant-status .ia-status-row { grid-template-columns: 224px auto minmax(0, 1fr); column-gap: 12px; padding: 7px 0; border-bottom: 0; }
+§ #assistant-status .ia-status-label { grid-row: 1; font-weight: 400; }
+§ #assistant-status .ia-status-detail { grid-column: 3; grid-row: 1; }
+§ #assistant-refresh-row { position: absolute; top: 6px; right: 24px; z-index: 1; max-width: 520px; margin: 0; flex-direction: row-reverse; flex-wrap: nowrap; align-items: center; gap: 12px; }
+§ #assistant-refresh-row > .block { flex: 0 1 auto; }
+§ #assistant-log-box { max-width: none; margin-top: 12px; gap: 4px; }
+§ #assistant-log textarea { line-height: 20px; padding: 10px 14px; }
+@media (min-width: 1100px) and (min-height: 600px) {
+  #settings-sections#settings-sections .ia-suppliers-scroll { max-height: calc(100vh - 230px); }
+  #settings-sections#settings-sections #exact-block .ia-scroll { max-height: calc(100vh - 300px); }
+  #settings-sections#settings-sections #exact-block #exact-po-sample { max-height: calc(100vh - 290px); }
+  #settings-sections#settings-sections #exact-block #exact-po-step-2 { max-height: calc(100vh - 380px); }
+  #settings-sections#settings-sections #exact-view-export:has(#exact-export-step-1) #exact-export-sample { max-height: calc(100vh - 510px); }
+  #settings-sections#settings-sections #exact-view-articles:has(#exact-articles-step-1) #exact-articles-sample { max-height: calc(100vh - 510px); }
+  #settings-sections#settings-sections #exact-block #exact-export-step-2 { max-height: calc((100vh - 360px) * 0.55); }
+  #settings-sections#settings-sections #exact-block #exact-articles-step-2 { max-height: calc((100vh - 360px) * 0.55); }
+  #settings-sections#settings-sections #exact-view-export:has(#exact-export-step-2) #exact-export-sample { max-height: calc((100vh - 360px) * 0.45); }
+  #settings-sections#settings-sections #exact-view-articles:has(#exact-articles-step-2) #exact-articles-sample { max-height: calc((100vh - 360px) * 0.45); }
+}
+@media (max-width: 1099.98px) {
+  #settings-sections#settings-sections #assistant-refresh-row { position: static; max-width: none; flex-direction: row; }
+  #settings-sections#settings-sections #assistant-status .ia-state-lead { max-width: none; }
+  #settings-sections#settings-sections #suppliers-body { flex-wrap: wrap; }
+  #settings-sections#settings-sections #supplier-form { flex: 1 1 100%; margin: 16px 0 0; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--ia-line); }
+  #settings-sections#settings-sections #suppliers-head, #settings-sections#settings-sections #suppliers-tools { flex-wrap: wrap; }
+}
+@media (max-width: 899.98px) {
+  #settings-sections#settings-sections #mailbox-status .ia-status-row, #settings-sections#settings-sections #assistant-status .ia-status-row { grid-template-columns: minmax(0, 1fr); }
+  #settings-sections#settings-sections #mailbox-status .ia-status-detail { grid-column: 1; grid-row: 3; }
+  #settings-sections#settings-sections #mailbox-status .ia-status-action { grid-column: 1; grid-row: 4; }
+  #settings-sections#settings-sections #assistant-status .ia-status-detail { grid-column: 1; grid-row: 3; }
+  #settings-sections#settings-sections .ia-mailbox-code > label.container { grid-template-columns: minmax(0, 1fr); }
+  #settings-sections#settings-sections .ia-mailbox-code > label.container > .info-text { grid-column: 1; grid-row: 2; }
+  #settings-sections#settings-sections .ia-mailbox-code > label.container > .input-container { grid-column: 1; grid-row: 3; }
+  #settings-sections#settings-sections .ia-mailbox-code > label.container > .icon-button-wrapper { grid-column: 1; grid-row: 3; }
+  #settings-sections#settings-sections #exact-overview-parts .ia-status-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  #settings-sections#settings-sections #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row { grid-template-columns: 236px max-content max-content; }
+  #settings-sections#settings-sections #exact-block .ia-status-row { padding: 2px 0; }
+  #settings-sections#settings-sections #exact-block .ia-exact-subhead { margin: 8px 0 2px; }
+}
+""".replace("§", "#settings-sections#settings-sections")
+
+
+
+
+
+# lane of round 2, Task 5, the other tabs: In Exact invoeren, Bestanden and Prijslijst
+OTHER_CSS = """
+/* The other tabs (design section 8), each one window high at 1366 x 768. In Exact invoeren: the note about Exact on one line with
+   "Lijst vernieuwen" a quiet button at its right; the tick-all with its count, the two actions and the line of a copy on one line;
+   the open changes as one table that fills the rest of the window and scrolls inside itself, its head fixed, one hairline under
+   the head and quiet rows, a ticked row tinted, a row's note one line with its icon; the group of tick boxes of today hidden (its
+   carrier); the two pairs of today under the table, each as wide as its label, its dropdown of 280 px and its button, side by side
+   where both fit and else one under the other, so that no chosen value is cut; the confirmations and the handled changes side by side under them, each scrolling inside its 216 px, the
+   handled changes as one list to pick from (the bullets of today's text hidden, its heading and its sentence kept). Bestanden: no
+   card, the title and the introduction on one line, a drop zone of 120 px with "Aan de assistent geven" beside it, the page's own
+   words drawn over the page library's (--ia-files-drop, --ia-files-types, from files-words, a style element in the page's
+   head), the table of what was handled
+   scrolling inside the rest of the window. Prijslijst: the notice of columns not set as a quiet line with "Instellen" beside it;
+   while set, the workflow in two columns, on the left (440 px) the supplier, the export (its drop zone of 64 px beside its button
+   shows its label only, which takes its height), the price list (its drop zone with its label and the page's words under it)
+   with its five column choices one under the other, each value whole in 13 px, and "Bekijken", on the right the comparison with its count line and "Op de lijst In Exact invoeren
+   zetten" under the rows, the introduction above them until a list is viewed, the left column kept to the top, the comparison's
+   rows quiet, without a line under each. Below 1366 px (1280 x 720) the left column is 480 px and its parts a little closer and
+   lower, so that a viewed list fits the window; below 1100 px the table of In Exact invoeren is as high as its rows up to 70
+   percent of the window, its head and sideways scrollbar in reach. A rule that must outweigh a look's repaint of
+   today's card names its element by two ids. The page library writes flex-grow on a column and a form block in their own style
+   attribute, which no rule of these outweighs: so the table of In Exact invoeren takes the free height by a weight
+   of 1000 against the columns' 1, and the two parts under it are grids, which leave flex-grow aside. */
+.tabitem > .column:has(> #hand-table) { gap: 10px; }
+#hand-rows { display: none; }
+.form:has(> #hand-rows) { display: none; }
+#hand-lower ~ .block { display: none; }
+#hand-table > .html-container, #hand-copy > .html-container { padding: 0; }
+#hand-head { align-items: center; flex-wrap: nowrap; gap: 12px; }
+#hand-head > .column { min-width: 0; }
+#hand-head > .column:last-child { flex: 0 0 auto; }
+#hand-intro .prose p { margin: 0; }
+#hand-intro .prose p, #files-intro .prose p { max-width: none; }
+.column:has(> #hand-intro) + .column > button.secondary { min-width: 0; min-height: 32px; padding: 4px 8px; font-weight: 500; color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+.column:has(> #hand-intro) + .column > button.secondary:hover { background: var(--ia-accent-tint); }
+#hand-actions#hand-actions { position: static; padding: 0; margin: 0; background: none; backdrop-filter: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+#hand-actions > .row { flex: 0 1 auto; flex-wrap: nowrap; width: auto; align-items: center; gap: 8px; }
+#hand-actions > .row > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 36px; padding: 6px 14px; }
+#hand-actions #hand-note, #hand-actions #hand-copy { flex: 1 1 200px; min-width: 0; }
+#hand-actions #hand-copy-said:not(:empty) { margin: 0; text-align: right; }
+#hand-table { display: flex; flex-direction: column; flex: 1000 1 0; min-height: 120px; }
+#hand-table > .html-container, #hand-table > .html-container > div { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+#hand-table .ia-hand-frame { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+#hand-table .ia-hand-tools { flex: 0 0 auto; padding: 0 0 4px 10px; }
+.ia-tick-all { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; font-size: 14px; color: var(--ia-muted); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+#hand-table .ia-hand-scroll { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; background: var(--ia-surface); border-radius: var(--ia-radius-m); }
+#hand-table:not(:has(table)) { flex: 0 0 auto; min-height: 0; }
+#hand-actions > .ia-hand-tools { flex: 0 0 auto; width: auto; padding: 0 0 0 10px; }
+.ia-hand-table { width: 100%; margin: 0; padding: 0; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ia-hand-table th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; text-align: left; font-size: 13px; font-weight: 600; color: var(--ia-muted); background: var(--ia-surface); box-shadow: inset 0 -1px 0 var(--ia-line-strong); white-space: nowrap; }
+.ia-hand-table td { padding: 3px 10px; vertical-align: middle; white-space: nowrap; color: var(--ia-ink); }
+.ia-hand-table .ia-r { text-align: right; }
+.ia-hand-table .ia-old, .ia-hand-table .ia-hand-arrow, .ia-hand-table .ia-muted { color: var(--ia-muted); }
+.ia-hand-table .ia-hand-arrow { width: 16px; padding-inline: 0; }
+.ia-hand-table .ia-hand-tick { width: 28px; padding-right: 0; }
+.ia-hand-table input.ia-hand-tick, #hand-tick-all-box { appearance: auto; width: 16px; height: 16px; margin: 0; accent-color: var(--ia-accent); background: none; border: 0; box-shadow: none; cursor: pointer; }
+.ia-hand-table tr.ia-ticked td { background: var(--ia-accent-tint); }
+.ia-hand-table tr.ia-hand-row:hover td { background: var(--ia-tint); }
+.ia-hand-table tr.ia-hand-row.ia-ticked:hover td { background: var(--ia-accent-tint); }
+.ia-hand-table tr.ia-hand-note td { padding-top: 0; padding-bottom: 6px; font-size: 13px; line-height: 18px; color: var(--ia-attention); white-space: normal; }
+.ia-hand-table tr.ia-hand-note .ia-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.ia-hand-table .ia-hand-back { font-weight: 600; color: var(--ia-attention); }
+.ia-hand-table .ia-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; white-space: nowrap; border: 0; opacity: 0; }
+.ia-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin: -3px 0 -3px -8px; padding: 0 6px 0 8px; font: inherit; color: var(--ia-ink); background: none; border: 1px solid transparent; border-radius: var(--ia-radius-s); cursor: pointer; }
+.ia-copy .ia-icon { width: 14px; height: 14px; color: var(--ia-muted); }
+.ia-copy:hover { background: var(--ia-surface); border-color: var(--ia-control); }
+.ia-copy:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 1px; }
+.ia-copy.copied { border-color: var(--ia-done); }
+.ia-copy.copied .ia-icon { color: var(--ia-done); }
+.ia-copy.refused { border-color: var(--ia-problem); }
+#hand-pairs { flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+#hand-pairs > .row { flex: 0 1 auto; width: auto; min-width: auto; flex-wrap: nowrap; align-items: flex-end; gap: 8px; }
+#hand-pairs > .row > .form { flex-basis: auto; flex-shrink: 0; }
+#hand-pairs > .row > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 36px; padding: 6px 14px; white-space: nowrap; }
+#hand-pairs .form, #hand-pairs .block { min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+#hand-pairs .container { display: flex; align-items: center; gap: 10px; }
+#hand-pairs .container > span { flex: 0 0 auto; margin: 0; font-weight: 400; color: var(--ia-muted); }
+#hand-pairs .container > .wrap { flex: 0 0 280px; width: 280px; }
+#hand-lower { flex: 0 0 216px; flex-wrap: nowrap; align-items: stretch; gap: 28px; min-height: 0; }
+#hand-lower > .column { min-height: 0; gap: 6px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--ia-line); }
+#hand-confirm-part { flex: 1.3 1 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+#hand-done-part { flex: 1 1 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+#hand-confirmations, .form:has(> #hand-done-list) { min-height: 0; overflow: auto; scrollbar-width: thin; }
+.form:has(> #hand-done-list), #hand-done-list { padding: 0; background: none; border: 0; box-shadow: none; }
+#hand-confirmations .prose h2, #hand-confirmations .prose h3 { margin: 0 0 4px; padding: 0; font-size: 14px; line-height: 20px; border: 0; }
+#hand-confirmations .prose, #hand-done .prose { font-size: 13px; line-height: 18px; }
+#hand-confirmations .prose p, #hand-done .prose p { margin: 0 0 4px; }
+#hand-confirmations .prose ul { margin: 0; padding-left: 18px; }
+#hand-confirm-part:has(#hand-confirmations-table table) { grid-template-rows: auto minmax(0, 1fr); }
+#hand-confirm-part:has(#hand-confirmations-table table) #hand-confirmations ul { display: none; }
+#hand-confirm-part:has(#hand-confirmations-table table) #hand-confirmations { overflow: visible; }
+#hand-confirmations-table { min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+#hand-confirmations-table > .html-container { height: 100%; overflow: auto; padding: 0; scrollbar-width: thin; }
+.ia-conf-table td { padding: 2px 10px; font-size: 13px; line-height: 18px; }
+.ia-conf-table th { padding: 4px 10px; }
+.ia-conf-table .ia-conf-note { white-space: normal; color: var(--ia-muted); }
+.ia-conf-table .ia-conf-note > .ia-icon { margin-right: 4px; vertical-align: -3px; color: var(--ia-attention); }
+#hand-done ul { display: none; }
+#hand-done-list .wrap { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+#hand-done-list .wrap label { align-items: flex-start; padding: 2px 4px; font-size: 13px; line-height: 18px; }
+.form:has(> #hand-done-list) { grid-row: 2; }
+#hand-done-row { grid-row: 3; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; }
+#hand-done-note { grid-row: 4; }
+#hand-done-row > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 36px; padding: 6px 14px; }
+#hand-done-row .ia-hidden-carrier, #hand-done-row .form:has(> .ia-hidden-carrier) { display: none; }
+#files-head { flex-wrap: nowrap; align-items: baseline; gap: 12px; }
+#files-head > .block { flex: 0 1 auto; width: auto; min-width: 0; }
+#files-title .prose h2 { margin: 0; padding: 0; font-size: 16px; line-height: 22px; white-space: nowrap; border: 0; }
+#files-intro .prose p { margin: 0; color: var(--ia-muted); }
+#files-give-row { flex-wrap: nowrap; align-items: flex-start; gap: 16px; }
+#files-give-part > button { width: 100%; min-width: 0; }
+#files-upload [data-testid="block-label"] { display: none; }
+#files-upload [data-testid="upload-text"] { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0; line-height: 0; color: transparent; }
+#files-upload [data-testid="upload-text"] .or { display: none; }
+#files-upload [data-testid="upload-text"]::before { content: var(--ia-files-drop); order: 1; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ia-ink); }
+#files-upload [data-testid="upload-text"]::after { content: var(--ia-files-types); order: 2; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#files-upload [data-testid="upload-icon"] { order: 0; color: var(--ia-muted); }
+.column:has(> #files-done) + .column > button, #files-refresh#files-refresh { min-width: 0; min-height: 32px; padding: 4px 8px; font-weight: 500; color: var(--ia-ring); background: none; border-color: transparent; box-shadow: none; }
+#files-done .prose h2 { margin: 0; padding: 0; font-size: 14px; line-height: 20px; border: 0; }
+.row:has(#files-done) { align-items: center; }
+#files-table [role="gridcell"], #files-table td { padding-top: 2px; padding-bottom: 2px; }
+#pricelist-empty { align-items: center; flex-wrap: nowrap; gap: 16px; }
+#pricelist-empty:not(:has(> *)) { display: none; }
+#pricelist-empty > .block { flex: 0 1 auto; width: auto; min-width: 0; }
+#pricelist-notice#pricelist-notice { padding: 0; background: none; border: 0; font-weight: 600; color: var(--ia-ink); }
+#pricelist-notice .prose p { margin: 0; }
+#pricelist-setup { flex: 0 0 auto; width: auto; }
+#pricelist-empty:has(> #pricelist-setup) { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 12px; width: 100%; max-width: 560px; margin: 120px auto 0; }
+#pricelist-empty:has(> #pricelist-setup) #pricelist-notice .prose { font-size: 16px; line-height: 24px; }
+#pricelist-body#pricelist-body { display: grid; grid-template-columns: 440px minmax(0, 1fr); column-gap: 24px; row-gap: 0; align-items: start; align-content: start; padding: 0; background: none; border: 0; box-shadow: none; }
+#pricelist-body > *, #pricelist-list-part > * { grid-column: 1; margin-bottom: 6px; min-width: 0; }
+#pricelist-list-part { display: contents; }
+#pricelist-body > #pricelist-aside { grid-column: 2; grid-row: 1; gap: 8px; }
+#pricelist-intro .prose p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#pricelist-result { grid-column: 2; grid-row: 2 / span 14; gap: 10px; min-width: 0; }
+#pricelist-body:has(#pricelist-table) #pricelist-intro { display: none; }
+#pricelist-body:has(#pricelist-table) #pricelist-result { grid-row: 1 / span 14; }
+#pricelist-table td, #pricelist-table th { padding-top: 0; padding-bottom: 0; }
+#pricelist-table .table-container .body-cell:not(.cell-selected) { box-shadow: none; }
+#pricelist-table .cell-wrap { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+#pricelist-note .prose { font-size: 14px; line-height: 20px; }
+#pricelist-result > #pricelist-table { flex: 1 1 0; min-height: 0; }
+#pricelist-result > #pricelist-note { flex: none; }
+#pricelist-body .block:not(#pricelist-record):has(> div > div.prose) { padding-left: 2px; margin-left: -2px; }
+#pricelist-record { max-height: 108px; overflow-y: auto; padding: 0 0 0 12px; border-left: 3px solid var(--ia-line); border-radius: 0; }
+#pricelist-record .prose p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-ink); }
+#pricelist-tier .prose p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#pricelist-body #pricelist-supplier { padding: 0; }
+#pricelist-body #pricelist-supplier [data-testid="block-info"] { font-size: 13px; line-height: 18px; }
+.row:has(> #pricelist-remove) > .form, #pricelist-body #pricelist-remove { flex-basis: 100%; }
+#pricelist-body #pricelist-remove { justify-content: flex-start; min-height: 24px; margin-top: -4px; padding: 0 2px; font-size: 13px; font-weight: 500; color: var(--ia-problem); background: none; border-color: transparent; box-shadow: none; }
+#pricelist-body #pricelist-remove:hover { text-decoration: underline; }
+#pricelist-state .prose p, #pricelist-columns-hint .prose p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#pricelist-export-row { flex-wrap: nowrap; align-items: flex-end; gap: 8px; }
+#pricelist-export-row > .block { flex: 1 1 0; min-width: 0; }
+#pricelist-export-row > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 40px; }
+#pricelist-export [data-testid="upload-text"] { display: none; }
+#pricelist-list [data-testid="upload-text"] { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 0; line-height: 0; color: transparent; }
+#pricelist-list [data-testid="upload-text"] .or { display: none; }
+#pricelist-list [data-testid="upload-text"]::after { content: var(--ia-files-drop); font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#pricelist-list [data-testid="upload-icon"] { width: 16px; height: 16px; color: var(--ia-muted); }
+#pricelist-body #pricelist-columns-row > .form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+#pricelist-body #pricelist-columns-row .container { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: center; column-gap: 10px; }
+#pricelist-body #pricelist-columns-row .container > span { margin: 0; font-size: 13px; font-weight: 400; color: var(--ia-ink); }
+#pricelist-body #pricelist-columns-row .wrap-inner { min-height: 32px; padding-block: 0; padding-left: 6px; padding-right: 6px; }
+#pricelist-body #pricelist-columns-row input { font-size: 13px; }
+#pricelist-body #pricelist-view { width: 100%; min-height: 36px; }
+#pricelist-body #pricelist-carry-out { align-self: flex-start; }
+#files-head > .block:first-child { flex: 0 0 auto; }
+/* Merged with P27: from 1100 px the price column line stands at the right; with a comparison shown it ends right above the table
+   (align-self: end over the rows beside the block of what waits), and the table, not the note under it, takes the shrink. */
+@media (min-width: 1100px) {
+  #pricelist-tier { grid-column: 2; grid-row: 2 / span 3; }
+  #pricelist-body #pricelist-result#pricelist-result { grid-row: 5 / span 14; align-self: stretch; contain: size; }
+  #pricelist-body:has(#pricelist-table) #pricelist-tier { grid-row: 1; align-self: end; margin-bottom: 8px; }
+  #pricelist-body:has(#pricelist-table) #pricelist-result#pricelist-result { grid-row: 2 / span 14; }
+  #pricelist-body:has(#pricelist-record) > #pricelist-aside { grid-row: 1 / span 3; }
+  #pricelist-body:has(#pricelist-record) #pricelist-tier { grid-row: 4 / span 2; }
+  #pricelist-body:has(#pricelist-record) #pricelist-result#pricelist-result { grid-row: 6 / span 14; }
+  #pricelist-body:has(#pricelist-table):has(#pricelist-record) > #pricelist-aside { grid-row: 1 / span 2; }
+  #pricelist-body:has(#pricelist-table):has(#pricelist-record) #pricelist-tier { grid-row: 1 / span 4; }
+  #pricelist-body:has(#pricelist-table):has(#pricelist-record) #pricelist-result#pricelist-result { grid-row: 5 / span 14; }
+}
+@media (max-width: 1365.98px) {
+  #pricelist-body#pricelist-body { grid-template-columns: 480px minmax(0, 1fr); }
+  #pricelist-body > *, #pricelist-list-part > * { margin-bottom: 3px; }
+  #pricelist-body #pricelist-columns-row .wrap-inner { min-height: 28px; }
+  #pricelist-body #pricelist-columns-row .secondary-wrap { padding-top: 0; padding-bottom: 0; min-height: 26px; }
+  #pricelist-body #pricelist-view { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+}
+@media (max-width: 1099.98px) {
+  #hand-table, #hand-table > .html-container, #hand-table > .html-container > div, #hand-table .ia-hand-frame, #hand-table .ia-hand-scroll { flex: none; min-height: 0; }
+  #hand-table .ia-hand-scroll { max-height: 70vh; }
+  #hand-lower { flex: none; flex-wrap: wrap; row-gap: 12px; }
+  #hand-lower > .column { flex: 1 1 100%; }
+  #hand-pairs > .row { flex-wrap: wrap; min-width: 0; }
+  #files-head { flex-wrap: wrap; }
+  #pricelist-body#pricelist-body { grid-template-columns: minmax(0, 1fr); }
+  #pricelist-body#pricelist-body > #pricelist-aside#pricelist-aside { grid-column: 1; grid-row: auto; }
+  #pricelist-body#pricelist-body #pricelist-result#pricelist-result { grid-column: 1; grid-row: auto; }
+}
+"""
+
+
+
+
+
+PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS
+
 # Run once by gradio when the page has loaded. It names the page's language on <html> (nl, and en while English is chosen; gradio's
 # own page says en), so that a screen reader and the browser read the page in its language; and it marks each answer line
 # (.block.answer, and the note of a decision row, .block.row-note) once as a polite live region (role status), so that a screen
@@ -1028,6 +1828,110 @@ PAGE_JS = """
       copied(button, throughAField(text, button));
     }
   });
+  // round 2, Task 4 (Instellingen compact): the "?" after the short help line of each form row of the settings tab whose field is
+  // followed by the fold of its full help (an ia-more-block after the field's form), and after the switch of the test mode. The "?"
+  // opens that fold as a popover under the line and closes it again; Escape, or a click elsewhere, closes an open one, Escape with
+  // the focus back on its "?", and so for the "?" of the suppliers' help (details.ia-question). Its name for a screen reader is the
+  // fold's own "Meer uitleg" in the page's language (summary span[lang=...]); the field itself is named by its label alone
+  // (aria-labelledby) and described by its short help line. The style rules hide the fold's head only where the "?" stands. It
+  // watches the settings' sections only, once per frame of the browser, and asks the server nothing. It also notes the rule field
+  // typed in last (window.iaRuleTyped), where the focus goes back after "Ongedaan maken" (_RULES_UNDO_BACK_JS of page.py).
+  const helpRows = '#settings-sections .block.ia-row, #exact-overview-switch .form > .block';
+  const helpFold = (row) => {
+    const holder = row.closest('.form') || row;
+    const fold = holder.nextElementSibling;
+    return fold && fold.classList.contains('ia-more-block') ? fold.querySelector('details.ia-more') : null;
+  };
+  const helpMark = () => Math.random().toString(36).slice(2, 8);
+  const helpQuestions = () => document.querySelectorAll(helpRows).forEach((row, at) => {
+    const details = helpFold(row);
+    if (!details) return;
+    const info = row.querySelector('.info-text');
+    const named = row.querySelector('[data-testid="block-info"]');
+    const field = row.querySelector('textarea, input:not([type=radio]):not([type=checkbox])');
+    if (named && field && !field.hasAttribute('aria-labelledby')) {
+      if (!named.id) named.id = 'ia-label-' + at + '-' + helpMark();
+      field.setAttribute('aria-labelledby', named.id);
+      if (info) {
+        if (!info.id) info.id = 'ia-short-' + at + '-' + helpMark();
+        field.setAttribute('aria-describedby', info.id);
+      }
+    }
+    const line = info && getComputedStyle(info).display !== 'none' ? info : named;
+    if (!line || line.querySelector(':scope > .ia-help-q')) return;
+    if (!details.id) details.id = 'ia-help-' + at + '-' + helpMark();
+    const lang = document.documentElement.lang === 'en' ? 'en' : 'nl';
+    const word = details.querySelector('summary span[lang="' + lang + '"]');
+    const press = document.createElement('button');
+    press.type = 'button';
+    press.className = 'ia-help-q';
+    press.textContent = '?';
+    press.setAttribute('aria-label', word ? word.textContent : '?');
+    press.setAttribute('aria-controls', details.id);
+    press.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+    line.appendChild(press);
+  });
+  const helpsClosed = (except) => document.querySelectorAll('#settings-sections .ia-help-q[aria-expanded="true"]').forEach((press) => {
+    if (press === except) return;
+    const details = document.getElementById(press.getAttribute('aria-controls'));
+    if (details) details.open = false;
+    press.setAttribute('aria-expanded', 'false');
+  });
+  const questionsClosed = () => document.querySelectorAll('#settings-sections details.ia-question[open]').forEach((details) => {
+    details.open = false;
+  });
+  let helpPending = false;
+  const helpSoon = () => {
+    if (helpPending) return;
+    helpPending = true;
+    requestAnimationFrame(() => { helpPending = false; helpQuestions(); });
+  };
+  const helpWatched = () => {
+    const root = document.getElementById('settings-sections');
+    if (!root) { setTimeout(helpWatched, 400); return; }
+    helpQuestions();
+    new MutationObserver(helpSoon).observe(root, { childList: true, subtree: true });
+  };
+  helpWatched();
+  document.addEventListener('input', (event) => {
+    const field = event.target instanceof Element ? event.target.closest('#rules-compact textarea, #rules-compact input[type=checkbox]') : null;
+    if (field) window.iaRuleTyped = field;
+  }, true);
+  document.addEventListener('change', () => document.querySelectorAll('#settings-sections .ia-help-q').forEach((press) => {
+    const details = document.getElementById(press.getAttribute('aria-controls'));
+    const word = details && details.querySelector('summary span[lang="' + (document.documentElement.lang === 'en' ? 'en' : 'nl') + '"]');
+    if (word) press.setAttribute('aria-label', word.textContent);
+  }));
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const press = target ? target.closest('.ia-help-q') : null;
+    if (!press) {
+      if (!(target && target.closest('.ia-more-block'))) helpsClosed(null);
+      if (!(target && target.closest('details.ia-question'))) questionsClosed();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const details = document.getElementById(press.getAttribute('aria-controls'));
+    if (!details) return;
+    helpsClosed(press);
+    details.open = !details.open;
+    press.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = document.querySelector('#settings-sections .ia-help-q[aria-expanded="true"]');
+    const question = document.querySelector('#settings-sections details.ia-question[open]');
+    if (open) {
+      helpsClosed(null);
+      open.focus();
+    }
+    if (question) {
+      questionsClosed();
+      const summary = question.querySelector('summary');
+      if (summary) summary.focus();
+    }
+  });
 }
 """
 
@@ -1053,3 +1957,261 @@ def screen_reader_names() -> dict[str, dict[str, str]]:
 
 PAGE_JS = PAGE_JS.replace("__NAMES__", json.dumps(screen_reader_names(), ensure_ascii=False))
 PAGE_JS = PAGE_JS.replace("__RAIL__", json.dumps({language: words["settings_tab"] for language, words in STRINGS.items()}, ensure_ascii=False))
+
+
+# lane of round 2, Task 2, Beoordelen in layout B: its block at the end of PAGE_JS. It gives each short word of a point's choice in the
+# decision panel ("Overnemen", "Houden", "Vragen", "Onopgelost") today's full sentence as its title, in the page's language, from the
+# words of i18n.py (decision values by language), and writes the short word of the chosen choice as a decided point's state word; it
+# marks the groups of the case list, a heading before the first case of each group ("Ter beoordeling", "Mislukt", "Zelf bekijken",
+# with their counts, and "Niet meer op de lijst" without one), read from the list's classes, which give the group of each case and
+# the language of the labels in the same answer as the labels (_list_classes of page.py; after the second reader, as the words of a
+# label's second line counted a failed case as one for review while a language switch was under way); it keeps the chosen case in
+# view in the list, and the list at its top once no case is chosen; and it makes the list one stop of the Tab key, as a radio
+# group of the browser is, the arrow keys moving to the case above or under and choosing it (the page library names each radio of
+# the list apart). It does so at the load, whenever the page renders anew, at a choice and at the language switch, and leaves what
+# is right as it is, so that its own change does not call it again without end. The headings are elements of the script, outside
+# the radio's own labels, which it never changes.
+_REVIEW_WORDS = {language: {"titles": {decision: words[decision] for decision in ("confirm", "keep", "ask", "unresolved")},
+                            "groups": {"review": words["state:review"], "failed": words["state:failed"], "look": words["state:look"],
+                                       "gone": words["review_list_gone"]},
+                            "pages": {"one": words["review_pages_one"], "many": words["review_pages"]}}
+                 for language, words in STRINGS.items()}
+_REVIEW_JS = """
+  // layout B of Beoordelen (round 2 of the redesign, Task 2)
+  const reviewTitles = __TITLES__;
+  const reviewWords = __REVIEW_WORDS__;
+  const reviewLanguage = () => { const chosen = document.querySelector('.language-switch input:checked'); return chosen && chosen.value === 'en' ? 'en' : 'nl'; };
+  let reviewShown = '';
+  const reviewLaidOut = () => {
+    const titles = reviewTitles[reviewLanguage()];
+    document.querySelectorAll('#review-panel .decision-row .wrap > label').forEach((label) => {
+      const input = label.querySelector('input');
+      const title = input ? titles[input.value] : null;
+      if (title && label.getAttribute('title') !== title) label.setAttribute('title', title);
+      if (title && input.getAttribute('aria-description') !== title) input.setAttribute('aria-description', title);
+    });
+    document.querySelectorAll('#review-panel .decision-row').forEach((row) => {
+      // the full sentence of the choice that has the keyboard's focus, as a line under the control (the style rules show it)
+      const control = row.querySelector('fieldset');
+      const focused = row.querySelector('.wrap > label > input:focus');
+      const full = focused ? focused.parentElement.getAttribute('title') || '' : '';
+      if (control && (control.dataset.full || '') !== full) { if (full) control.dataset.full = full; else delete control.dataset.full; }
+      const checked = row.querySelector('.wrap > label > input:checked');
+      const word = row.querySelector('.ia-point-word');
+      const short = checked && checked.parentElement.querySelector('span');
+      if (word && short && word.textContent !== short.textContent) word.textContent = short.textContent;
+    });
+    // each document frame names its pages after its label, and fades at its foot while its pages run on under it (gate of round 2)
+    const pageWords = reviewWords[reviewLanguage()].pages;
+    document.querySelectorAll('#review-documents .doc-view').forEach((frame) => {
+      const name = frame.querySelector(':scope > label');
+      const count = frame.querySelectorAll('.gallery-item').length;
+      const said = count ? (count === 1 ? pageWords.one : pageWords.many.replace('{n}', count)) : '';
+      if (name && (name.dataset.pages || '') !== said) { if (said) name.dataset.pages = said; else delete name.dataset.pages; }
+      const pages = frame.querySelector('.grid-wrap');
+      const runsOn = pages && pages.scrollHeight > pages.clientHeight + 1 ? '1' : '';
+      if (pages && (pages.dataset.runsOn || '') !== runsOn) { if (runsOn) pages.dataset.runsOn = runsOn; else delete pages.dataset.runsOn; }
+    });
+    const box = document.getElementById('review-case-list');
+    const first = box && box.querySelector('.wrap > label');
+    const wrap = first && first.parentElement;
+    if (!wrap) return;
+    const labels = Array.from(wrap.children).filter((child) => child.tagName === 'LABEL');
+    const inputs = labels.map((label) => label.querySelector('input')).filter(Boolean);
+    const stop = inputs.find((input) => input.checked) || inputs[0];
+    inputs.forEach((input) => { const want = input === stop ? 0 : -1; if (input.tabIndex !== want) input.tabIndex = want; });
+    const marks = Array.from(box.classList);
+    const letters = (marks.find((mark) => mark.startsWith('ia-groups-')) || 'ia-groups-').slice('ia-groups-'.length);
+    const lang = (marks.find((mark) => mark.startsWith('ia-lang-')) || '').slice('ia-lang-'.length);
+    const words = reviewWords[lang] || reviewWords[reviewLanguage()];
+    const named = { r: 'review', f: 'failed', l: 'look', g: 'gone' };
+    const groups = letters.length === labels.length ? letters.split('').map((letter) => named[letter] || 'review') : null;
+    const counts = {};
+    (groups || []).forEach((group) => { counts[group] = (counts[group] || 0) + 1; });
+    const wanted = (groups || []).map((group, at) => (at === 0 || groups[at - 1] !== group) ?
+      `${words.groups[group]}|${group === 'gone' ? '' : counts[group]}` : '');
+    const heads = Array.from(wrap.children).filter((child) => child.classList.contains('ia-case-group'));
+    const right = !groups || (heads.length === wanted.filter(Boolean).length && labels.every((label, at) => !wanted[at] ||
+      (label.previousElementSibling && label.previousElementSibling.dataset.group === wanted[at])));
+    if (!right) {
+      heads.forEach((head) => head.remove());
+      labels.forEach((label, at) => {
+        if (!wanted[at]) return;
+        const head = document.createElement('div');
+        head.className = 'ia-case-group';
+        head.dataset.group = wanted[at];
+        head.setAttribute('aria-hidden', 'true');
+        const [name, count] = wanted[at].split('|');
+        head.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: count }));
+        label.before(head);
+      });
+    }
+    // the chosen case is brought into view once for each place, top and height it takes in the list (a case that left the list
+    // moves to its foot, under a heading of its own that may come in a later answer, and takes a third line)
+    const chosen = wrap.querySelector('label.selected');
+    const place = chosen ? `${chosen.querySelector('input') ? chosen.querySelector('input').value : ''}|${labels.indexOf(chosen)}|${labels.length}|${chosen.offsetTop}|${chosen.offsetHeight}` : '';
+    if (!chosen && reviewShown) {
+      box.scrollTop = 0;
+      wrap.scrollLeft = 0;
+    }
+    const moved = place !== reviewShown;
+    reviewShown = place;
+    if (chosen && moved) {
+      const at = chosen.getBoundingClientRect();
+      const frame = box ? box.getBoundingClientRect() : at;
+      const foot = frame.bottom - (parseFloat(getComputedStyle(box).paddingBottom) || 0);       // above the fade at its foot
+      if (box && at.top < frame.top) box.scrollTop -= frame.top - at.top;
+      if (box && at.bottom > foot) box.scrollTop += at.bottom - foot;
+      const row = [wrap, box].find((one) => one && one.scrollWidth > one.clientWidth + 1);
+      const side = row ? row.getBoundingClientRect() : at;
+      if (row && at.left < side.left) row.scrollLeft -= side.left - at.left;
+      if (row && at.right > side.right) row.scrollLeft += at.right - side.right;
+    }
+  };
+  reviewLaidOut();
+  // the text of a label changes as data (a case that left the list takes its third line), so the script reads that too
+  new MutationObserver(reviewLaidOut).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('change', reviewLaidOut, true);
+  document.addEventListener('focusin', reviewLaidOut, true);
+  document.addEventListener('focusout', () => setTimeout(reviewLaidOut, 0), true);
+  document.addEventListener('load', reviewLaidOut, true);              // a page of a document drawn: its frame may run on now
+  // the arrow keys in the case list, as in a radio group of the browser: the case above or under (Home and End the first and the
+  // last) takes the focus and is chosen, by a click on its radio, which the list's input listener answers as a pick
+  document.addEventListener('keydown', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.closest('#review-case-list')) return;
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step && event.key !== 'Home' && event.key !== 'End') return;
+    const all = Array.from(document.querySelectorAll('#review-case-list .wrap > label > input'));
+    const at = all.indexOf(input);
+    const next = event.key === 'Home' ? all[0] : event.key === 'End' ? all[all.length - 1] : all[at + step];
+    event.preventDefault();
+    if (!next || next === input) return;
+    all.forEach((one) => { one.tabIndex = one === next ? 0 : -1; });
+    next.focus();
+    next.click();
+  }, true);
+"""
+_REVIEW_JS = _REVIEW_JS.replace("__TITLES__", json.dumps({language: words["titles"] for language, words in _REVIEW_WORDS.items()}, ensure_ascii=False))
+_REVIEW_JS = _REVIEW_JS.replace("__REVIEW_WORDS__", json.dumps(_REVIEW_WORDS, ensure_ascii=False))
+PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _REVIEW_JS + "}\n"
+
+
+# lane of round 2, Task 5, the other tabs: one block of its own at the end of PAGE_JS. The table of "In Exact invoeren" (hand-table,
+# hand_table_drawn of aid/review/page.py) carries on each row the value of its tick box in today's group (#hand-rows), which stays in
+# the page, hidden, as the carrier of every handler of today. A tick in the table, or the tick-all beside the two actions, ticks the
+# box of that value and dispatches its input and change events, as a click on it would, so that tick_buttons and every press read
+# the ticks as before; the table's ticks, the tick-all and its line "{n} van {m} aangevinkt" (the table's data-ticked and data-all)
+# are drawn from the group, whenever the table or the group is drawn anew or a box changes. The tick-all is drawn above the table's
+# head and moved by the script to the start of the line of the two actions (#hand-actions), the one of a drawing before replacing
+# the one of the drawing before it, and taken away while no table is drawn. The script keeps the values the buyer
+# ticked in the table; each time the table is drawn anew (a new data-read: "Lijst vernieuwen", the tab chosen again, the language
+# switch) it ticks again the boxes of those still listed, which a read of the list of today would leave unticked, and forgets those
+# no longer listed; a press of the tab (the two actions, the pairs under the table, the two buttons of the handled changes) forgets
+# them all, so that what a press leaves unticked stays so. A press on a value of the table copies it as the copy buttons of today
+# do (the line hand-copy-said says what it copied, or that copying did not work), the button marked for a moment, its words left as
+# they are. It asks the server nothing itself.
+_OTHER_JS = """
+  // round 2, Task 5 (the other tabs): the table of "In Exact invoeren" and the hidden group of today (see look.py above _OTHER_JS)
+  const hand = { mine: new Set(), read: null };
+  const handGroup = () => new Map(Array.from(document.querySelectorAll('#hand-rows input[type="checkbox"]')).map((box) => [box.name, box]));
+  const handTicks = () => Array.from(document.querySelectorAll('#hand-table input.ia-hand-tick'));
+  const handSet = (box, on) => {
+    if (!box || box.checked === on) return;
+    box.checked = on;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const handSync = () => {
+    const frame = document.querySelector('#hand-table .ia-hand-frame');
+    const actions = document.getElementById('hand-actions');
+    if (actions) {
+      const fresh = document.querySelector('#hand-table .ia-hand-tools');
+      const moved = Array.from(actions.querySelectorAll(':scope > .ia-hand-tools'));
+      if (fresh) {
+        moved.forEach((old) => old.remove());
+        actions.prepend(fresh);
+      } else if (!frame) {
+        moved.forEach((old) => old.remove());
+      }
+    }
+    let group = handGroup();
+    if (frame && frame.dataset.read !== hand.read) {
+      hand.read = frame.dataset.read;
+      Array.from(hand.mine).forEach((value) => (group.has(value) ? handSet(group.get(value), true) : hand.mine.delete(value)));
+      group = handGroup();
+    }
+    const ticks = handTicks();
+    let ticked = 0;
+    ticks.forEach((tick) => {
+      const box = group.get(tick.dataset.value);
+      const on = Boolean(box && box.checked);
+      if (on) ticked += 1;
+      if (tick.checked !== on) tick.checked = on;
+      const row = tick.closest('tr');
+      if (row) row.classList.toggle('ia-ticked', on);
+      const note = row && row.nextElementSibling;
+      if (note && note.classList.contains('ia-hand-note')) note.classList.toggle('ia-ticked', on);
+    });
+    const tools = document.querySelector('#hand-actions .ia-tick-all, #hand-table .ia-tick-all');
+    if (!tools) return;
+    const all = tools.querySelector('input');
+    const count = tools.querySelector('#hand-ticked-count');
+    const said = ((frame && frame.dataset.ticked) || '').split('{n}').join(String(ticked)).split('{m}').join(String(ticks.length));
+    if (count && count.textContent !== said) count.textContent = said;
+    const name = ((frame && frame.dataset.all) || '') + ' (' + said + ')';
+    if (all.getAttribute('aria-label') !== name) all.setAttribute('aria-label', name);
+    all.checked = ticks.length > 0 && ticked === ticks.length;
+    all.indeterminate = ticked > 0 && ticked < ticks.length;
+  };
+  const handLater = () => setTimeout(handSync, 0);
+  handSync();
+  new MutationObserver(handSync).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('change', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const noted = (value, on) => (on ? hand.mine.add(value) : hand.mine.delete(value));
+    if (target.matches('#hand-table input.ia-hand-tick')) {
+      noted(target.dataset.value, target.checked);
+      handSet(handGroup().get(target.dataset.value), target.checked);
+      handLater();
+    } else if (target.matches('#hand-tick-all-box')) {
+      const group = handGroup();
+      handTicks().forEach((tick) => {
+        noted(tick.dataset.value, target.checked);
+        handSet(group.get(tick.dataset.value), target.checked);
+      });
+      handLater();
+    } else if (target.closest('#hand-rows')) {
+      handLater();
+    }
+  }, true);
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest('#hand-actions .row > button, #hand-pairs button, #hand-done-row button')) hand.mine.clear();
+    const press = target.closest('#hand-table button[data-copy]');
+    if (!press) return;
+    event.preventDefault();
+    const text = press.dataset.copy || '';
+    const done = (ok) => {
+      const data = document.getElementById('hand-copy-data');
+      const line = document.getElementById('hand-copy-said');
+      const words = (data && (ok ? data.dataset.copied : data.dataset.failed)) || '';
+      if (line) {
+        line.textContent = words.split('{text}').join(text);
+        line.classList.toggle('refused', !ok);
+      }
+      clearTimeout(press.copiedTimer);
+      press.classList.toggle('copied', ok);
+      press.classList.toggle('refused', !ok);
+      press.copiedTimer = setTimeout(() => press.classList.remove('copied', 'refused'), 1500);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => done(true), () => done(throughAField(text, press)));
+    } else {
+      done(throughAField(text, press));
+    }
+  });
+"""
+PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _OTHER_JS + "}\n"

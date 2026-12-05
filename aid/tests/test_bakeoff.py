@@ -1,5 +1,5 @@
 """Tests of the model bake-off command (aid/evalscripts/bakeoff.py): the result file, the summary and the decision, --price,
---estimate-only and --record. The models are fakes, or the SDK is a stub: no test calls an AI service or the network."""
+--estimate-only, --record and --errors. The models are fakes, or the SDK is a stub: no test calls an AI service or the network."""
 import csv
 import json
 import shutil
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import anthropic
 import pytest
 
+from aid.basis_practice.generate import load_specs, perfect_reading
 from aid.evalscripts.bakeoff import client_for_model, main
 from aid.evalscripts.score_reading import HEADER_FIELDS, LINE_FIELDS
 from aid.readers import exploration, llm_client
@@ -21,6 +22,7 @@ from aid.tests.helpers import answer_from_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR = REPO_ROOT / "aid" / "madeup" / "spec"
+PRACTICE = REPO_ROOT / "aid" / "basis_practice"                     # the practice set of the price basis, which file 03 runs too
 
 
 # --- the bake-off command ---
@@ -138,6 +140,23 @@ def test_a_model_that_cites_nothing_is_out_on_its_source_accuracy_alone(two_docu
     assert [(r["field_accuracy"], r["sources_correct"], r["source_accuracy"]) for r in rows[2:]] == [("1.0000", "0", "0.0000"), ("1.0000", "0", "")]
     printed = capsys.readouterr().out
     assert "model-b: field accuracy 100.0%, source accuracy 0.0%" in printed and "Decision: model-a" in printed
+
+
+def test_a_basis_the_model_leaves_out_is_a_wrong_field_and_not_one_the_settlement_assumes(two_documents, tmp_path):
+    """The bake-off scores the model's own reading, as the bake-off of 30 November did: the price basis is not settled
+    (read_supplier_document with settle=False), so a basis left out of MU01's line 1 is one field wrong of 34, not the per one that
+    the settlement would assume and the spec holds."""
+    class LeavesOutABasis(FakeClient):
+        def answer(self, confirmation):
+            reading = json.loads(super().answer(confirmation))
+            if confirmation:
+                reading["lines"][0]["price_basis"] = {"text": None, "source": None, "uncertain": False}
+            return json.dumps(reading)
+    out = tmp_path / "result.csv"
+    run(two_documents, out, LeavesOutABasis)
+    mu01 = read_rows(out)[0]
+    scored = [mu01[name] for name in ("case", "fields_correct", "fields_total", "sources_correct", "sources_total")]
+    assert scored == ["MU01", "33", "34", "25", "25"]
 
 
 def test_a_tiny_cost_is_written_in_plain_digits(two_documents, tmp_path):
@@ -375,7 +394,7 @@ def test_the_help_names_the_options_and_the_candidate_models(capsys):
     with pytest.raises(SystemExit) as raised:
         main(["--help"])
     help_text = capsys.readouterr().out
-    options = ("--models", "--set", "--spec", "--out", "--price", "--estimate-only", "--record")
+    options = ("--models", "--set", "--spec", "--out", "--price", "--estimate-only", "--record", "--errors")
     assert raised.value.code == 0 and all(option in help_text for option in options)
     assert "--models claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5 --estimate-only" in help_text      # the example commands are not re-wrapped
     assert "--models MODEL azure_openai:DEPLOYMENT foundry:DEPLOYMENT --estimate-only" in help_text      # a placeholder, no model version
@@ -449,6 +468,147 @@ def test_a_set_with_no_text_layer_is_decided_on_field_accuracy_and_cost(two_docu
     run(two_documents, tmp_path / "result.csv", Models(), *PRICES_A_B, models=("model-a", "model-b"))
     printed = capsys.readouterr().out
     assert "source accuracy not measurable" in printed and "Decision: model-b" in printed          # the same readings, and model-b is cheaper
+
+
+# --- the practice set of the price basis (aid/basis_practice) ---
+
+class PracticeReader(FakeClient):
+    """A model for the practice set: it answers each confirmation, found by the bytes of its PDF, with the reading of a perfect reader
+    under prompt version 2 (the spec's expected reading); with `title_basis` False it leaves out a basis that the line does not print on
+    its own row, as a reader that never fills in a value from another line does (prompt version 1)."""
+
+    def __init__(self, name, price, title_basis=True):
+        super().__init__(name, price)
+        self.answers = {(PRACTICE / "out" / f"{spec.case_id}_conf.pdf").read_bytes(): perfect_reading(spec, not title_basis).model_dump_json()
+                        for spec in load_specs(PRACTICE / "spec")}
+
+    def complete(self, req):
+        self.calls.append(req)
+        return LlmResponse(text=self.answers[req.pdf], model=self.name, input_tokens=1000, output_tokens=200, seconds=2.0,
+                           cost_eur=self.cost(1000, 200))
+
+
+def run_practice(out, factory, *args, models=("model-a",)):
+    """The bake-off over the practice set, as file 03 runs it: --set aid/basis_practice/out --spec aid/basis_practice/spec."""
+    return main(["--models", *models, "--set", str(PRACTICE / "out"), "--spec", str(PRACTICE / "spec"), "--out", str(out), *args],
+                client_factory=factory)
+
+
+def test_the_bake_off_scores_the_practice_set_against_the_expected_readings(tmp_path, capsys):
+    """Ten confirmations, each scored against its spec's expected reading. A reader that gives a basis printed once, in the title of
+    the price column or in words, on every line it covers scores every field and every source right; one that leaves it out loses
+    exactly those bases, the three lines of PB01 to PB05 and of PB08, and nothing where a line prints its basis (PB09) or where the
+    document prints none (PB06, PB07, PB10)."""
+    out = tmp_path / "result.csv"
+    factory = lambda model, price: PracticeReader(model, price, title_basis=model == "model-v2")
+    assert run_practice(out, factory, "--price", "model-v2=10,50", "--price", "model-v1=10,50", models=("model-v2", "model-v1")) == 0
+    rows = read_rows(out)
+    cases = [f"PB{n:02d}" for n in range(1, 11)]
+    assert [(r["model"], r["case"], r["kind"], r["error"]) for r in rows] == [(model, case, "confirmation", "") for model in ("model-v2", "model-v1")
+                                                                               for case in cases]
+    assert [r["fields_total"] for r in rows[:10]] == ["34", "34", "34", "34", "34", "34", "43", "34", "52", "34"]   # 7 + 9 a line
+    assert {(r["fields_correct"] == r["fields_total"], r["source_accuracy"]) for r in rows[:10]} == {(True, "1.0000")}
+    lost = {r["case"]: int(r["fields_total"]) - int(r["fields_correct"]) for r in rows[10:]}
+    assert lost == {"PB01": 3, "PB02": 3, "PB03": 3, "PB04": 3, "PB05": 3, "PB06": 0, "PB07": 0, "PB08": 3, "PB09": 0, "PB10": 0}
+    printed = capsys.readouterr().out
+    assert "Summary over 10 documents per model" in printed and "Decision: model-v2" in printed
+
+
+def test_the_exploration_readers_may_send_the_practice_set_and_nothing_changed_in_it(tmp_path, monkeypatch):
+    """The guard of azure_openai: and foundry: lets the documents of aid/basis_practice/out through (stand_in.MADE_UP_FOLDERS), so that
+    file 03 can have the practice set read by the AI service of the run; the same confirmation with one byte more is still refused
+    unsent."""
+    made = []
+
+    def fake(value, environ, deployment=None, effort="medium", price=None, session=None):
+        made.append(PracticeReader(f"{value}:{deployment}", price))
+        return made[-1]
+
+    monkeypatch.setattr(exploration, "exploration_client", fake)
+    out = tmp_path / "result.csv"
+    assert run_practice(out, None, models=("azure_openai:dep1",)) == 0
+    assert [(r["case"], r["error"], r["field_accuracy"]) for r in read_rows(out)] == [(f"PB{n:02d}", "", "1.0000") for n in range(1, 11)]
+    assert len(made[0].calls) == 10
+    folder = tmp_path / "set"
+    folder.mkdir()
+    (folder / "PB01_conf.pdf").write_bytes((PRACTICE / "out" / "PB01_conf.pdf").read_bytes() + b"\n")
+    assert main(["--models", "foundry:dep2", "--set", str(folder), "--spec", str(PRACTICE / "spec"), "--out", str(out)]) == 0
+    [row] = read_rows(out)
+    assert row["error"].startswith("Copilot could not read this document:") and made[1].calls == []
+
+
+# --- --errors: one row per wrong field ---
+
+ERROR_COLUMNS = ["model", "case", "line_id", "field", "expected", "got", "note"]
+
+
+def read_lines(path):
+    with open(path, encoding="utf-8", newline="") as handle:
+        return list(csv.reader(handle))
+
+
+def test_errors_writes_one_row_per_wrong_field_of_each_model_and_document(two_documents, tmp_path, capsys):
+    """model-a reads everything right and has no row. model-b spoils one quantity of MU01 and refuses the cart, every field of which
+    is then wrong, a value the cart does not print blank. Each model and document has as many rows as fields_total minus
+    fields_correct in its row of the result."""
+    models, out, errors = Models(**{"model-b": {"mistakes": 1, "refuses_carts": True}}), tmp_path / "result.csv", tmp_path / "errors.csv"
+    assert run(two_documents, out, models, *PRICES_A_B, "--errors", str(errors), models=("model-a", "model-b")) == 0
+    header, *lines = read_lines(errors)
+    assert header == ERROR_COLUMNS
+    assert lines[0] == ["model-b", "MU01", "1", "quantity", "10", "999", ""]
+    assert len(lines) == 26 and {(line[0], line[1], line[5], line[6]) for line in lines[1:]} == {("model-b", "CART02", "", "document not read")}
+    assert ["model-b", "CART02", "doc", "document_date", "", "", "document not read"] in lines
+    for row in read_rows(out):
+        assert len([line for line in lines if line[:2] == [row["model"], row["case"]]]) == int(row["fields_total"]) - int(row["fields_correct"])
+    printed = capsys.readouterr().out
+    assert f"Results written to {out}" in printed and f"Wrong fields written to {errors}" in printed
+
+
+def test_errors_of_a_run_with_nothing_wrong_hold_the_header_alone(two_documents, tmp_path):
+    errors = tmp_path / "errors.csv"
+    assert run(two_documents, tmp_path / "result.csv", Models(), "--errors", str(errors)) == 0
+    assert errors.read_text(encoding="utf-8") == ",".join(ERROR_COLUMNS) + "\n"
+
+
+def test_a_line_read_under_another_id_is_a_missing_line_and_an_extra_line_in_the_errors(two_documents, tmp_path):
+    """The reading names MU01's line 1 as line 9: the nine fields of line 1 are missing, and line 9 is one extra line, with its item
+    code as what was read. A comma inside a value keeps the row whole."""
+    class Renumbers(FakeClient):
+        def answer(self, confirmation):
+            reading = json.loads(super().answer(confirmation))
+            if confirmation:
+                reading["lines"][0]["line_id"] = "9"
+            return json.dumps(reading)
+
+    errors = tmp_path / "errors.csv"
+    assert run(two_documents, tmp_path / "result.csv", lambda model, price: Renumbers(model, price), "--errors", str(errors)) == 0
+    _, *lines = read_lines(errors)
+    assert [line[3] for line in lines[:9]] == list(LINE_FIELDS) and all(line[2] == "1" and line[5:] == ["", "line missing"] for line in lines[:9])
+    assert lines[1] == ["model-a", "MU01", "1", "description", "Hydraulische slang 10 mm, 2 m", "", "line missing"]
+    assert lines[9:] == [["model-a", "MU01", "9", "extra_line", "", "KM-1001", ""]]
+
+
+def test_a_run_that_stops_half_way_leaves_the_wrong_fields_so_far(two_documents, tmp_path):
+    class Breaks(FakeClient):
+        def complete(self, req):
+            if req.pdf is None:                           # the cart: a failure that is no unreadable document ends the run
+                raise RuntimeError("made-up failure")
+            return super().complete(req)
+
+    errors = tmp_path / "errors.csv"
+    with pytest.raises(RuntimeError):
+        run(two_documents, tmp_path / "result.csv", lambda model, price: Breaks(model, price, mistakes=1), "--errors", str(errors))
+    assert read_lines(errors) == [ERROR_COLUMNS, ["model-a", "MU01", "1", "quantity", "10", "999", ""]]
+
+
+def test_the_recorded_answers_are_scored_again_without_a_call(two_documents, tmp_path):
+    """The answers kept with --record give the same wrong fields again offline: the model of the replay would read everything
+    right, and it is asked nothing."""
+    record, first, again = tmp_path / "recorded", tmp_path / "errors.csv", tmp_path / "errors_again.csv"
+    run(two_documents, tmp_path / "result.csv", Models(**{"model-a": {"mistakes": 2}}), "--record", str(record), "--errors", str(first))
+    models = Models()
+    run(two_documents, tmp_path / "again.csv", models, "--record", str(record), "--errors", str(again))
+    assert models.calls() == {"model-a": 0} and len(read_lines(first)) == 3 and again.read_bytes() == first.read_bytes()
 
 
 # --- the services of the exploration readers: azure_openai:<deployment> and foundry:<deployment> ---

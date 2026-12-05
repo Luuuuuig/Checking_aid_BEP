@@ -405,13 +405,13 @@ def test_the_reader_reads_mu01_from_a_copilot_answer_and_its_values_pass_the_sou
     pdf = madeup_out / "MU01_conf.pdf"
     session = copilot_session(fenced(answer_from_spec("MU01")))
     doc, response = read_supplier_document(pdf, client(tmp_path, session)[0])
-    assert (doc.reader, doc.source_file, doc.pages, len(doc.lines)) == ("llm:microsoft-365-copilot:v1", "MU01_conf.pdf", 1, 3)
+    assert (doc.reader, doc.source_file, doc.pages, len(doc.lines)) == ("llm:microsoft-365-copilot:v2", "MU01_conf.pdf", 1, 3)
     cited = [value for value in values(doc) if value.value is not None]
     assert cited and not any(value.uncertain for value in values(doc))
     context = body(session.calls[1])["additionalContext"][0]["text"].split("\n")
     assert all(f"p{value.source.page} r{value.source.line}: {value.source.text}" in context for value in cited)
     same, _ = read_supplier_document(pdf, FakeClient(answer_from_spec("MU01")))
-    assert doc == same.model_copy(update={"reader": "llm:microsoft-365-copilot:v1"})
+    assert doc == same.model_copy(update={"reader": "llm:microsoft-365-copilot:v2"})
     assert (response.model, response.request_id, response.attempts, response.cost_eur) == ("microsoft-365-copilot", CONVERSATION, 1, None)
 
 

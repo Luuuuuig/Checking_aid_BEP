@@ -1,0 +1,102 @@
+{
+  "case_id": "PB01",
+  "about": "A made-up form of the kind P29 describes: a Dutch table whose price column is titled \"Prijs/eenh.\" (per one unit) and whose lines print no basis. A column Bedrag of line amounts agrees with the title. Units st, stuks and St.; line numbers 10, 20, 30.",
+  "po": {
+    "po_number": "250401",
+    "supplier": "Oefenleverancier 01 B.V.",
+    "currency": "EUR",
+    "incoterm": "DAP Rotterdam",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-11-30",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0101", "description": "Kogelkraan DN15 messing", "quantity": "24", "unit": "pc", "unit_price": "8.40", "price_basis": "1", "delivery_date": "2026-12-15"},
+          {"line_id": "2", "item_code": "PB-0102", "description": "Slangpilaar 1/2 inch", "quantity": "150", "unit": "pc", "unit_price": "1.25", "price_basis": "1", "delivery_date": "2026-12-15"},
+          {"line_id": "3", "item_code": "PB-0103", "description": "Vlakke pakking 40 mm", "quantity": "60", "unit": "pc", "unit_price": "0.95", "price_basis": "1", "delivery_date": "2026-12-15"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "title_eenh_nl",
+    "language": "nl",
+    "header": [
+      "Oefenleverancier 01 B.V.",
+      "Orderbevestiging",
+      "Uw inkooporder 250401",
+      "Datum: 03-12-2026",
+      "Valuta: EUR",
+      "Leveringsvoorwaarden: DAP Rotterdam"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Pos", "cell": "line_id"},
+      {"title": "Artikelnr.", "cell": "item_code"},
+      {"title": "Omschrijving", "cell": "description"},
+      {"title": "Aantal", "cell": "quantity", "align": "right"},
+      {"title": "Eenh.", "cell": "unit"},
+      {"title": "Prijs/eenh.", "cell": "unit_price", "align": "right"},
+      {"title": "Bedrag", "cell": "amount", "align": "right"},
+      {"title": "Leverdatum", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "10", "item_code": "PB-0101", "description": "Kogelkraan DN15 messing", "quantity": "24", "unit": "st", "unit_price": "8,40", "amount": "201,60", "delivery_date": "15-12-2026"},
+      {"line_id": "20", "item_code": "PB-0102", "description": "Slangpilaar 1/2 inch", "quantity": "150", "unit": "stuks", "unit_price": "1,25", "amount": "187,50", "delivery_date": "15-12-2026"},
+      {"line_id": "30", "item_code": "PB-0103", "description": "Vlakke pakking 40 mm", "quantity": "60", "unit": "St.", "unit_price": "0,95", "amount": "57,00", "delivery_date": "15-12-2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250401", "text": "250401", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Oefenleverancier 01 B.V.", "text": "Oefenleverancier 01 B.V.", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-03", "text": "03-12-2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "DAP Rotterdam", "text": "DAP Rotterdam", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "10", "text": "10", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0101", "text": "PB-0101", "page": 1, "line": 8},
+        "description": {"value": "Kogelkraan DN15 messing", "text": "Kogelkraan DN15 messing", "page": 1, "line": 8},
+        "quantity": {"value": "24", "text": "24", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 8},
+        "unit_price": {"value": "8.40", "text": "8,40", "page": 1, "line": 8},
+        "price_basis": {"value": "1", "text": "Prijs/eenh.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-15", "text": "15-12-2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "20", "text": "20", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0102", "text": "PB-0102", "page": 1, "line": 9},
+        "description": {"value": "Slangpilaar 1/2 inch", "text": "Slangpilaar 1/2 inch", "page": 1, "line": 9},
+        "quantity": {"value": "150", "text": "150", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "stuks", "page": 1, "line": 9},
+        "unit_price": {"value": "1.25", "text": "1,25", "page": 1, "line": 9},
+        "price_basis": {"value": "1", "text": "Prijs/eenh.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-15", "text": "15-12-2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "30", "text": "30", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0103", "text": "PB-0103", "page": 1, "line": 10},
+        "description": {"value": "Vlakke pakking 40 mm", "text": "Vlakke pakking 40 mm", "page": 1, "line": 10},
+        "quantity": {"value": "60", "text": "60", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "St.", "page": 1, "line": 10},
+        "unit_price": {"value": "0.95", "text": "0,95", "page": 1, "line": 10},
+        "price_basis": {"value": "1", "text": "Prijs/eenh.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-15", "text": "15-12-2026", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "10", "value": "1", "origin": "title", "proven": null},
+    {"line_id": "20", "value": "1", "origin": "title", "proven": null},
+    {"line_id": "30", "value": "1", "origin": "title", "proven": null}
+  ]
+}

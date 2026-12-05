@@ -8,6 +8,13 @@ not print is None: a cart has no document_date, version_hint or incoterm, a conf
 net_price, and so on. The values come from MadeUpSpec and agree with document_from_spec (the perfect reading, aid/tests/helpers.py),
 so that the perfect reading of each of the 22 cases scores a field accuracy of 1.0.
 
+A spec of the practice set of the price basis (aid/basis_practice, PracticeSpec) holds its expected reading itself, the reading of a
+perfect reader under version 2 of the reader's prompt, and expected_fields gives that reading's values. A basis printed once, in the
+title of the price column or in words for the whole document, is expected on every line it covers, and its source is right where it
+cites that title or those words, as any value's is. A document that prints no basis anywhere expects none: the score is that of the
+reading as the reader gives it, before the aid settles the basis of a line (by the line amount, or as assumed), and nothing here
+settles a basis.
+
 The score. score_reading(doc, expected, lines) counts every entry of `expected` once.
 - A field is right when the value of the reading equals the expected value. None equals a missing value, and such a field is also
   counted in missing_marked_correctly; a value where the document shows none, or no value where it shows one, is wrong.
@@ -29,11 +36,13 @@ Nothing here assumes the LLM reader: the Document of any reader, the parser base
 The decision. choose(rows) is the bake-off's rule: of the models whose field accuracy and source accuracy are both within 2
 percentage points of the best value of each, the cheapest.
 """
+import json
 import unicodedata
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from aid.basis_practice.generate import PracticeSpec
 from aid.madeup.generate import MadeUpSpec
 from aid.readers.pdf_text import TextLine
 from aid.schema import DocLine, DocValue, Document
@@ -46,8 +55,12 @@ MARGIN = 0.02                                                       # the decisi
 
 def expected_fields(spec_path: Path) -> dict[tuple[str, str], str | None]:
     """(line_id, field) -> the normalised value the document of the spec at `spec_path` (a confirmation or a cart) should read as,
-    None for a value it does not print. The header fields are under line_id "doc"; see the module docstring."""
-    spec = MadeUpSpec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
+    None for a value it does not print. The header fields are under line_id "doc"; see the module docstring. A spec that holds an
+    expected reading (one of the practice set of the price basis) gives that reading's values."""
+    text = Path(spec_path).read_text(encoding="utf-8")
+    if "expected" in json.loads(text):
+        return _practice_fields(PracticeSpec.model_validate_json(text))
+    spec = MadeUpSpec.model_validate_json(text)
     po, confirmation = spec.po, spec.confirmation
     header = {"po_reference": po.po_number, "supplier": po.supplier, "currency": po.currency}
     if confirmation:
@@ -59,6 +72,14 @@ def expected_fields(spec_path: Path) -> dict[tuple[str, str], str | None]:
     expected = {(DOC, name): header.get(name) for name in HEADER_FIELDS}
     for line in spec.document.lines:
         expected |= {(line.line_id, name): getattr(line, name, None) for name in LINE_FIELDS}
+    return expected
+
+
+def _practice_fields(spec: PracticeSpec) -> dict[tuple[str, str], str | None]:
+    """The values of the expected reading of a practice spec, each line under its line id as printed."""
+    expected = {(DOC, name): getattr(spec.expected, name).value for name in HEADER_FIELDS}
+    for line in spec.expected.lines:
+        expected |= {(line.line_id.value, name): getattr(line, name).value for name in LINE_FIELDS}
     return expected
 
 

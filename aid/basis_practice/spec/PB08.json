@@ -1,0 +1,102 @@
+{
+  "case_id": "PB08",
+  "about": "The doubt: a Dutch table whose price column is titled \"Prijs per stuk\" (per 1) with a column Bedrag. The amounts of lines 1 and 3 agree with the title, but line 2's amount, 20,00 for 500 at 4,00, proves 100: the title and the amount disagree, so that price goes to the buyer. At per 100 the price is the PO's 0,04.",
+  "po": {
+    "po_number": "250408",
+    "supplier": "Oefenleverancier 08 B.V.",
+    "currency": "EUR",
+    "incoterm": "FCA Venlo",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-11-30",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0801", "description": "Koppeling 3/8 inch", "quantity": "20", "unit": "pc", "unit_price": "6.40", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "2", "item_code": "PB-0802", "description": "Sluitring M6 verzinkt", "quantity": "500", "unit": "pc", "unit_price": "0.04", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "3", "item_code": "PB-0803", "description": "Afdichtring 1/2 inch", "quantity": "40", "unit": "pc", "unit_price": "0.85", "price_basis": "1", "delivery_date": "2026-12-16"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "title_and_amount_nl",
+    "language": "nl",
+    "header": [
+      "Oefenleverancier 08 B.V.",
+      "Orderbevestiging",
+      "Uw bestelling 250408",
+      "Datum: 02-12-2026",
+      "Valuta: EUR",
+      "Leveringsvoorwaarden: FCA Venlo"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Pos", "cell": "line_id"},
+      {"title": "Art.nr.", "cell": "item_code"},
+      {"title": "Omschrijving", "cell": "description"},
+      {"title": "Aantal", "cell": "quantity", "align": "right"},
+      {"title": "Eenheid", "cell": "unit"},
+      {"title": "Prijs per stuk", "cell": "unit_price", "align": "right"},
+      {"title": "Bedrag", "cell": "amount", "align": "right"},
+      {"title": "Leverdatum", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0801", "description": "Koppeling 3/8 inch", "quantity": "20", "unit": "st", "unit_price": "6,40", "amount": "128,00", "delivery_date": "16-12-2026"},
+      {"line_id": "2", "item_code": "PB-0802", "description": "Sluitring M6 verzinkt", "quantity": "500", "unit": "st", "unit_price": "4,00", "amount": "20,00", "delivery_date": "16-12-2026"},
+      {"line_id": "3", "item_code": "PB-0803", "description": "Afdichtring 1/2 inch", "quantity": "40", "unit": "st", "unit_price": "0,85", "amount": "34,00", "delivery_date": "16-12-2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250408", "text": "250408", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Oefenleverancier 08 B.V.", "text": "Oefenleverancier 08 B.V.", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-02", "text": "02-12-2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "FCA Venlo", "text": "FCA Venlo", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0801", "text": "PB-0801", "page": 1, "line": 8},
+        "description": {"value": "Koppeling 3/8 inch", "text": "Koppeling 3/8 inch", "page": 1, "line": 8},
+        "quantity": {"value": "20", "text": "20", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 8},
+        "unit_price": {"value": "6.40", "text": "6,40", "page": 1, "line": 8},
+        "price_basis": {"value": "1", "text": "Prijs per stuk", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0802", "text": "PB-0802", "page": 1, "line": 9},
+        "description": {"value": "Sluitring M6 verzinkt", "text": "Sluitring M6 verzinkt", "page": 1, "line": 9},
+        "quantity": {"value": "500", "text": "500", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 9},
+        "unit_price": {"value": "4.00", "text": "4,00", "page": 1, "line": 9},
+        "price_basis": {"value": "1", "text": "Prijs per stuk", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0803", "text": "PB-0803", "page": 1, "line": 10},
+        "description": {"value": "Afdichtring 1/2 inch", "text": "Afdichtring 1/2 inch", "page": 1, "line": 10},
+        "quantity": {"value": "40", "text": "40", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 10},
+        "unit_price": {"value": "0.85", "text": "0,85", "page": 1, "line": 10},
+        "price_basis": {"value": "1", "text": "Prijs per stuk", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "1", "origin": "title", "proven": null},
+    {"line_id": "2", "value": "1", "origin": "title", "proven": "100"},
+    {"line_id": "3", "value": "1", "origin": "title", "proven": null}
+  ]
+}

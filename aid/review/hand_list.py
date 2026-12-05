@@ -98,6 +98,7 @@ last row that sets the status sets Bevestigd); confirmation_lines and confirmati
 line that counts them and says what to do.
 """
 import re
+from html import escape
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path, PureWindowsPath
@@ -209,6 +210,58 @@ def tick_rows(listed: list[tuple[str, str, list[tuple[str, str]]]]) -> list[tupl
     """The group of tick boxes: every row of the blocks in their order, as (label, value); a row of a PO's block after the first line
     of the block's heading, "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70", an article price as its row."""
     return [(text if block_id == ARTICLES else f"{_title(heading)}, {text}", value) for block_id, heading, rows in listed for text, value in rows]
+
+
+def table_rows(listed: list[tuple[str, str, list[tuple[str, str]]]], open_: list[Change], store: PoStore, cases_root: Path,
+               language: str) -> list[dict]:
+    """The rows of the table of the list as round 2 of the page draws it (aid/review/page.py, hand_table_drawn), one per row of the
+    blocks given (blocks, made of open_) in their order, each a dict: "value" (as tick_rows gives it), "label" (the tick box's label
+    of tick_rows), "order" (the PO number; None for an article price), "supplier" (as the block's heading names it for a PO line, as
+    the price list or the case that asked it names it for an article price; "" for none), "line", "item" (the item code as row_text
+    shows it, or the article code), "field" (the words of the kind of value), "old" and "new" (as row_text shows them; the new value
+    of an article price put back to the price before it reads that), "back" (a put-back), "tryout" (a change of try-out documents),
+    "note" (what the row's text says after the change itself: the note of a print or of the button, "" for none) and "copies" (the
+    copy parts of copy_parts, by part). A row whose change is not among open_ is left out."""
+    strings = STRINGS[language]
+    by_value = {"+".join(change.ids): change for change in open_}
+    labels = dict((value, label) for label, value in tick_rows(listed))
+    found = []
+    for block_id, heading, rows in listed:
+        for text, value in rows:
+            change = by_value.get(value)
+            if change is None:
+                continue
+            base = row_text(change, cases_root, language)
+            note = text[len(base):].lstrip(". ").strip() if text.startswith(base) else ""
+            emptied = _emptied(change, cases_root)
+            old, new = (_value(one, change.kind, language) for one in (change.old_value, change.new_value))
+            if emptied:
+                new = strings["hand_empty"]
+            elif change.kind == ARTICLE_KIND and change.rule_id == UNDO_RULE_ID and change.new_value is None:
+                new = strings["other_back_before"]
+            article = change.kind == ARTICLE_KIND
+            found.append({"value": value, "label": labels.get(value, text), "order": None if article else change.po_number,
+                          "supplier": _row_supplier(change, block_id, heading, store, cases_root, strings), "line": change.line_id or "",
+                          "item": (change.article_code or "") if article else (item_code(change, cases_root) or strings["hand_unknown"]),
+                          "field": strings[f"other_field:{change.kind}"], "old": old, "new": new, "back": bool(change.puts_back),
+                          "tryout": change.tryout, "note": note, "copies": dict(copy_parts(change, cases_root, language))})
+    return found
+
+
+def _row_supplier(change: Change, block_id: str, heading: str, store: PoStore, cases_root: Path, strings: dict[str, str]) -> str:
+    """The supplier of a row of the table: for a PO line as its block's heading names it (_heading), for an article price as the price
+    list that asked it names it (list_of of aid/pricelist.py), else as the result of a case that asked it; "" for none."""
+    if block_id != ARTICLES:
+        standing = _as_it_stands(store, change.po_number)
+        return (standing.supplier if standing is not None else None) or _supplier([change], cases_root) or ""
+    for case_id in change.case_ids:
+        listed = list_of(case_id)
+        if listed is not None and not _is_case(Path(cases_root), case_id):
+            return listed[0]
+        supplier = _case_supplier(case_id, cases_root)
+        if supplier:
+            return supplier
+    return ""
 
 
 def block_choices(listed: list[tuple[str, str, list[tuple[str, str]]]]) -> list[tuple[str, str]]:
@@ -637,6 +690,28 @@ def confirmations_text(found: list[dict], cases_root: Path, language: str) -> st
              else strings["hand_confirmations_many"].format(n=real))
     lines = confirmation_lines(found, cases_root, language)
     return f"## {strings['hand_confirmations']}\n\n{count}\n\n" + "\n".join(f"- {_markdown(line)}" for line in lines)
+
+
+def confirmations_table(found: list[dict], cases_root: Path, language: str) -> str:
+    """The confirmations as one table (round 2, design section 8, the picture invoeren), from the same data as confirmation_lines:
+    a head (Datum, Inkooporder, Leverancier, Bestand, Opmerking) and a row per confirmation with its day, its order, the supplier
+    its case's result names (empty without one), its file, and as its note "alleen bijvoegen: er staat nog iets open" with the icon
+    of attention while the status is not to be set yet, or the try-out's mark; every text escaped; "" when there is none."""
+    if not found:
+        return ""
+    from aid.review.rows import ICONS
+
+    strings = STRINGS[language]
+    heads = "".join(f"<th>{escape(strings[f'other_column:{column}'])}</th>" for column in ("date", "order", "supplier", "file", "note"))
+    rows = []
+    for item in found:
+        note = (escape(strings["hand_confirmation_tryout"]) if item.get("tryout") else "" if item["set_status"]
+                else f'{ICONS["attention"]}<span>{escape(strings["hand_attach_only"])}</span>')
+        cells = (_day_or_week(item["date"], language), item["po_number"] or "", _case_supplier(item["case_id"], cases_root) or "",
+                 item["file"])
+        rows.append('<tr class="ia-conf-row">' + "".join(f"<td>{escape(cell)}</td>" for cell in cells)
+                    + f'<td class="ia-conf-note">{note}</td></tr>')
+    return (f'<table class="ia-hand-table ia-conf-table"><thead><tr>{heads}</tr></thead><tbody>{"".join(rows)}</tbody></table>')
 
 
 def _how(change: Change, strings: dict[str, str], language: str) -> str:

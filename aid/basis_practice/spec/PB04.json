@@ -1,0 +1,101 @@
+{
+  "case_id": "PB04",
+  "about": "A Dutch table whose price column is titled \"Prijs\" alone; a sentence above the table says \"Alle prijzen zijn per 10 stuks.\" for every price, against a PO per 1. No code reads that sentence: only a reader that follows the prompt's rule on a basis in words gives it. No line amounts.",
+  "po": {
+    "po_number": "250404",
+    "supplier": "Oefenleverancier 04 B.V.",
+    "currency": "EUR",
+    "incoterm": "DAP Utrecht",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-11-30",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0401", "description": "Bevestigingsclip 8 mm", "quantity": "40", "unit": "pc", "unit_price": "0.32", "price_basis": "1", "delivery_date": "2026-12-17"},
+          {"line_id": "2", "item_code": "PB-0402", "description": "Kabelschoen 6 mm2", "quantity": "120", "unit": "pc", "unit_price": "0.45", "price_basis": "1", "delivery_date": "2026-12-17"},
+          {"line_id": "3", "item_code": "PB-0403", "description": "Krimpkous 9,5 mm", "quantity": "30", "unit": "pc", "unit_price": "0.60", "price_basis": "1", "delivery_date": "2026-12-17"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "words_per_10_nl",
+    "language": "nl",
+    "header": [
+      "Oefenleverancier 04 B.V.",
+      "Orderbevestiging",
+      "Uw referentie: 250404",
+      "Datum: 02-12-2026",
+      "Valuta: EUR",
+      "Leveringsvoorwaarden: DAP Utrecht"
+    ],
+    "words": ["Alle prijzen zijn per 10 stuks."],
+    "columns": [
+      {"title": "Regel", "cell": "line_id"},
+      {"title": "Code", "cell": "item_code"},
+      {"title": "Omschrijving", "cell": "description"},
+      {"title": "Aantal", "cell": "quantity"},
+      {"title": "Eenheid", "cell": "unit"},
+      {"title": "Prijs", "cell": "unit_price"},
+      {"title": "Levering", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0401", "description": "Bevestigingsclip 8 mm", "quantity": "40", "unit": "stuks", "unit_price": "3,20", "delivery_date": "17-12-2026"},
+      {"line_id": "2", "item_code": "PB-0402", "description": "Kabelschoen 6 mm2", "quantity": "120", "unit": "stuks", "unit_price": "4,50", "delivery_date": "17-12-2026"},
+      {"line_id": "3", "item_code": "PB-0403", "description": "Krimpkous 9,5 mm", "quantity": "30", "unit": "st", "unit_price": "6,00", "delivery_date": "17-12-2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250404", "text": "250404", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Oefenleverancier 04 B.V.", "text": "Oefenleverancier 04 B.V.", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-02", "text": "02-12-2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "DAP Utrecht", "text": "DAP Utrecht", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0401", "text": "PB-0401", "page": 1, "line": 9},
+        "description": {"value": "Bevestigingsclip 8 mm", "text": "Bevestigingsclip 8 mm", "page": 1, "line": 9},
+        "quantity": {"value": "40", "text": "40", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "stuks", "page": 1, "line": 9},
+        "unit_price": {"value": "3.20", "text": "3,20", "page": 1, "line": 9},
+        "price_basis": {"value": "10", "text": "Alle prijzen zijn per 10 stuks.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0402", "text": "PB-0402", "page": 1, "line": 10},
+        "description": {"value": "Kabelschoen 6 mm2", "text": "Kabelschoen 6 mm2", "page": 1, "line": 10},
+        "quantity": {"value": "120", "text": "120", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "stuks", "page": 1, "line": 10},
+        "unit_price": {"value": "4.50", "text": "4,50", "page": 1, "line": 10},
+        "price_basis": {"value": "10", "text": "Alle prijzen zijn per 10 stuks.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 10}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 11},
+        "item_code": {"value": "PB-0403", "text": "PB-0403", "page": 1, "line": 11},
+        "description": {"value": "Krimpkous 9,5 mm", "text": "Krimpkous 9,5 mm", "page": 1, "line": 11},
+        "quantity": {"value": "30", "text": "30", "page": 1, "line": 11},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 11},
+        "unit_price": {"value": "6.00", "text": "6,00", "page": 1, "line": 11},
+        "price_basis": {"value": "10", "text": "Alle prijzen zijn per 10 stuks.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 11}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "10", "origin": "title", "proven": null},
+    {"line_id": "2", "value": "10", "origin": "title", "proven": null},
+    {"line_id": "3", "value": "10", "origin": "title", "proven": null}
+  ]
+}

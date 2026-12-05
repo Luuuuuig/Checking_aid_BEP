@@ -80,9 +80,11 @@ checked_confirmation adds the three reasons of the read-back: "read_back", "not_
 its sentence (aid/review/i18n.py, "tryout_reason:<reason>").
 
 The read-back (checked_confirmation). Before a try-out is given to the assistant or offered for download, the aid reads it back as the
-runner would read it with the parser (read_with_parser of aid/pipeline.py) and compares it with the PO version it was made from with
-match_lines and compare (aid/matching.py, aid/comparison.py, read and never changed), in a folder of its own under
-<cases_root>/tmp/work that goes again at once. It is refused, with nothing written, unless:
+runner would read it with the parser (read_with_parser of aid/pipeline.py), the price basis of each line settled as the pipeline
+settles it (settle of aid/readers/price_basis.py), and compares it with the PO version it was made from as the pipeline compares a
+confirmation with it, a line that states no price basis as per one (compared_po of aid/pipeline.py), with match_lines and compare
+(aid/matching.py, aid/comparison.py, read and never changed), in a folder of its own under <cases_root>/tmp/work that goes again at
+once. It is refused, with nothing written, unless:
 - the parser reads it, the only flag of the comparison is the chosen change on its line, with the new value (for "none", no flag at
   all), and the comparison leaves uncompared what it leaves uncompared when the PO is compared with itself (a PO line without a
   unit, for one, which a confirmation equal to the order leaves uncompared as well); else "read_back";
@@ -163,11 +165,13 @@ from aid.execution.by_hand import as_entered, filed_of, reconcile
 from aid.madeup.generate import (BODY, BOLD, CONFIRMATION_WORDS, CONTENT_WIDTH, GAP, LINES_PER_PAGE, REGULAR, UNIT_WORDS, Column, Row, Text,
                                  day_text, pdf_bytes)
 from aid.matching import match_lines, norm_code
-from aid.pipeline import read_with_parser
+from aid.pipeline import compared_po, read_with_parser
 from aid.patient_replace import patient_replace
 from aid.po_store import PoStore, PoVersion
 from aid.readers.cart import read_cart_html
 from aid.readers.llm_client import ReaderError
+from aid.readers.pdf_text import extract_rows
+from aid.readers.price_basis import settle
 from aid.schema import DocLine, Document
 from aid.settings import Settings
 from aid.sources.capture import GUESSES, cart_order
@@ -245,7 +249,7 @@ def checked_confirmation(po: PoVersion, change: Change, moment: datetime, settin
         path = folder / name
         path.write_bytes(pdf)
         try:
-            doc = read_with_parser(path, "confirmation")
+            doc = settle(read_with_parser(path, "confirmation"), extract_rows(path))
         except ReaderError:
             raise TryoutRefused("read_back", "the parser does not read the try-out") from None
         if not _reads_as(doc, po, expected):
@@ -598,12 +602,14 @@ def _delivery(value: str) -> str:
 # --- the read-back ---
 
 def _reads_as(doc: Document, po: PoVersion, expected: list[tuple], kind: Literal["confirmation", "cart"] = "confirmation") -> bool:
-    """Whether the try-out as its reader read it is the PO with the change alone, compared as a document of `kind`: the comparison's
-    flags are exactly the expected one (none for "none"), and it leaves uncompared what the PO compared with itself leaves
-    uncompared. A PO the comparison refuses to compare (it raises ValueError for a match that puts one PO line id in two pairs, as
-    two lines with the same id give) is not."""
+    """Whether the try-out as its reader read it is the PO with the change alone, compared as a document of `kind` with the PO as the
+    pipeline compares one with it (compared_po of aid/pipeline.py: for a confirmation, a line of the PO that states no price basis
+    is per one): the comparison's flags are exactly the expected one (none for "none"), and it leaves uncompared what the PO
+    compared with itself, as it stands, leaves uncompared. A PO the comparison refuses to compare (it raises ValueError for a match
+    that puts one PO line id in two pairs, as two lines with the same id give) is not."""
+    compared = compared_po(po.document, kind)[0]
     try:
-        findings = compare(match_lines(doc, po.document, NoDecider()), doc, po.document, kind)
+        findings = compare(match_lines(doc, po.document, NoDecider()), doc, compared, kind)
         alone = compare(match_lines(po.document, po.document, NoDecider()), po.document, po.document, kind)
     except ValueError:
         return False

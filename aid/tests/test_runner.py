@@ -620,7 +620,7 @@ def test_reader_llm_builds_the_copilot_reader_and_decider_over_the_sign_in_of_th
     cart = d.reader(madeup_out / "CART01.html", "cart")                     # the cart reader, which needs no model
     assert cart.reader == "cart_html" and session.calls == []
     doc, response = d.reader(madeup_out / "MU01_conf.pdf", "confirmation")
-    assert doc.reader == "llm:microsoft-365-copilot:v1" and response.request_id == "made-up-conversation-0001"
+    assert doc.reader == "llm:microsoft-365-copilot:v2" and response.request_id == "made-up-conversation-0001"
     assert [call["url"] for call in session.calls] == [COPILOT, f"{COPILOT}/made-up-conversation-0001/chat"]
     assert isinstance(build_deps(settings.model_copy(update={"reader": "parser"}), {}, account=signed).decider, NoDecider)
 

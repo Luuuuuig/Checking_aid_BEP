@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from aid.schema import (DocLine, DocValue, Document, SourceRef, document_schema, normalize_basis,
+from aid.schema import (BasisDoubt, DocLine, DocValue, Document, SourceRef, document_schema, normalize_basis,
                         normalize_currency, normalize_date, normalize_number, normalize_unit)
 
 
@@ -67,6 +67,46 @@ def test_document_round_trips_through_json():
                    lines=[DocLine(line_id="1", item_code=DocValue(value="KM-1001", text="KM-1001", source=src),
                                   unit_price=DocValue(value="12.50", text="12,50", source=src, uncertain=True))])
     assert Document.model_validate_json(doc.model_dump_json()) == doc
+
+
+# --- where a confirmation's price basis came from (aid/readers/price_basis.py) ---
+
+ROW = SourceRef(page=1, line=7, text="10 PB-0101 Bout M8 100 st 12,50 1.250,00 15-12-2026")
+
+
+def test_a_value_without_an_origin_or_a_doubt_is_written_as_before():
+    """origin and doubt are left out of the JSON while they are None, so that a record written before them, and every value they do
+    not concern, stays byte for byte as it was; such a record reads back with neither."""
+    value = DocValue(value="12.50", text="12,50", source=ROW)
+    written = ('{"value":"12.50","text":"12,50","source":{"page":1,"line":7,"text":"10 PB-0101 Bout M8 100 st 12,50 1.250,00 15-12-2026"},'
+               '"uncertain":false}')
+    assert value.model_dump_json() == written
+    assert list(value.model_dump()) == list(value.model_dump(mode="json")) == ["value", "text", "source", "uncertain"]
+    assert list(Document(kind="confirmation", lines=[DocLine(line_id="1")]).model_dump()["lines"][0]["price_basis"]) == [
+        "value", "text", "source", "uncertain"]
+    read = DocValue.model_validate_json(written)
+    assert read == value and (read.origin, read.doubt) == (None, None)
+
+
+def test_a_settled_basis_is_written_with_its_origin_and_its_doubt():
+    title = SourceRef(page=1, line=6, text="Pos Artikel Omschrijving Aantal Eenh. Prijs/eenh. Bedrag Leverdatum")
+    doubt = BasisDoubt(basis="100", by="amount", text="1.250,00", source=ROW)
+    basis = DocValue(value="1", text="Prijs/eenh.", source=title, uncertain=True, origin="title", doubt=doubt)
+    assert basis.model_dump(mode="json")["origin"] == "title"
+    assert basis.model_dump(mode="json")["doubt"] == {"basis": "100", "by": "amount", "text": "1.250,00", "source": ROW.model_dump()}
+    assert DocValue(value="1", origin="assumed").model_dump() == {"value": "1", "text": None, "source": None, "uncertain": False,
+                                                                   "origin": "assumed"}
+    doc = Document(kind="confirmation", lines=[DocLine(line_id="10", price_basis=basis)])
+    assert Document.model_validate_json(doc.model_dump_json()) == doc
+
+
+def test_an_origin_and_a_doubt_take_only_their_own_words():
+    assert [DocValue(origin=origin).origin for origin in ("title", "amount", "assumed")] == ["title", "amount", "assumed"]
+    assert BasisDoubt(basis="100", by="title") == BasisDoubt(basis="100", by="title", text=None, source=None)
+    with pytest.raises(ValidationError):
+        DocValue(origin="line")                              # a basis stated on the line has no origin
+    with pytest.raises(ValidationError):
+        BasisDoubt(basis="100", by="assumed")
 
 
 # --- numbers ---
@@ -198,10 +238,54 @@ def test_a_word_for_per_counts_only_as_a_whole_word(text):
 def test_normalize_basis_refuses_a_number_that_cannot_be_the_basis(text): assert normalize_basis(text) is None
 
 
+@pytest.mark.parametrize("text,expected", [
+    # A sentence that states the basis for the whole document often holds a date too (prompt version 2 asks the reader for such a
+    # sentence): its day, month or year is never the basis.
+    ("Prijzen per 100 stuks, levering per 15-12-2026", "100"), ("prices per 100 pcs as of 1/1/2027", "100"),
+    ("Preis/100 St. (Stand 12/2026)", "100"), ("Preise gültig bis 31.12.2026, je 100 Stück", "100"), ("per 2026-12-18 per 100", "100"),
+    ("per 15-12-2026", None), ("Prijzen geldig per 01-01-2027", None),
+])
+def test_normalize_basis_reads_no_date_as_the_basis(text, expected): assert normalize_basis(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    # A price and its basis are no date, with a decimal point or without decimals as well: a day has the same mark twice and a year
+    # of four digits, and a month a year from 1900 to 2099.
+    ("12.50/100", "100"), ("€ 12.50/1000 pcs", "1000"), ("4.80/100 pcs", "100"), ("12,50/1000 st", "1000"), ("€ 13/1000 st", "1000"),
+    ("€ 12/1000 st", "1000"),
+])
+def test_a_price_before_its_basis_is_no_date(text, expected): assert normalize_basis(text) == expected
+
+
+@pytest.mark.parametrize("text", ["Stückpreis", "Stuksprijs", "Stukprijs", "Eenheidsprijs", "Einzelpreis", "Einheitspreis", "STÜCKPREIS",
+                                  "Stückpreis", "Einzelpreis EUR"])
+def test_a_word_for_the_price_of_one_piece_is_per_one(text): assert normalize_basis(text) == "1"
+
+
 def test_normalize_basis_reads_a_decomposed_umlaut():
     # "Stück" with a combining diaeresis, as a PDF can give it
     assert normalize_basis("pro Stu\u0308ck") == "1"
     assert normalize_basis("100 Stu\u0308ck") == "100"
+
+
+@pytest.mark.parametrize("text,expected", [
+    # The title of a price column that states the basis of every line under it, as the practice set of the price basis prints it
+    # (aid/basis_practice). The first three: "Prijs/eenh." is PB01's own made-up title, a title that states per one, with "eenh" short
+    # for eenheid; before the practice set "eenh" was no word for one unit.
+    ("Prijs/eenh.", "1"), ("eenh.", "1"), ("per eenh", "1"),
+    ("Preis/Einh.", "1"), ("Preis je Einh.", "1"), ("Pr./Einh.", "1"),        # "Einh.", Einheit shortened: the German twin of "eenh"
+    ("Preis je 100 Stück", "100"), ("Price per 1,000", "1000"), ("Preis/50 Stk.", "50"), ("Prijs per stuk", "1"),
+    ("Alle prijzen zijn per 10 stuks.", "10"),                               # in words, for the whole document
+])
+def test_normalize_basis_reads_the_title_of_a_price_column(text, expected): assert normalize_basis(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    # "ME", Mengeneinheit: the German abbreviation of the unit of quantity, as a price per unit is titled ("Preis/ME"). Before, such a
+    # title read as no basis, the reader's basis was then uncertain and the price left uncompared.
+    ("Preis/ME", "1"), ("Preis je ME", "1"), ("preis pro me", "1"), ("100 ME", "100"), ("Preis je 100 ME", "100"),
+])
+def test_normalize_basis_reads_me_as_one_unit(text, expected): assert normalize_basis(text) == expected
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -216,6 +300,14 @@ def test_normalize_unit(text, expected): assert normalize_unit(text) == expected
 
 @pytest.mark.parametrize("text", ["", "   ", "."])
 def test_normalize_unit_of_nothing_is_none(text): assert normalize_unit(text) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    # Two more forms of pieces, found by the screen of the practice set of the price basis (aid/basis_practice): the German "Stck"
+    # (Stück shortened) and "EA" (each), which English documents print in a unit column.
+    ("Stck", "pc"), ("Stck.", "pc"), ("STCK", "pc"), ("EA", "pc"), ("ea", "pc"),
+])
+def test_normalize_unit_reads_stck_and_ea_as_pieces(text, expected): assert normalize_unit(text) == expected
 
 
 # --- dates ---
@@ -333,9 +425,9 @@ def objects(node):
 
 def test_every_object_in_the_schema_is_strict():
     schema = document_schema()
-    assert set(schema["$defs"]) == {"DocLine", "DocValue", "SourceRef"}
+    assert set(schema["$defs"]) == {"BasisDoubt", "DocLine", "DocValue", "SourceRef"}
     found = list(objects(schema))
-    assert len(found) == 4                                      # Document, DocLine, DocValue, SourceRef
+    assert len(found) == 5                                      # Document, DocLine, DocValue, SourceRef, BasisDoubt
     for obj in found:
         assert obj["additionalProperties"] is False
         assert obj["required"] == list(obj["properties"])       # every property is required, in the model's order

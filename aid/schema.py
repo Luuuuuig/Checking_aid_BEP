@@ -30,11 +30,28 @@ class SourceRef(BaseModel):
     text: str                     # the exact text found there
 
 
+class BasisDoubt(BaseModel):
+    """Another price basis that the document gives for a confirmation line than the one the line keeps (aid/readers/price_basis.py): the
+    basis its own line amount proves ("amount"), or the basis the aid reads in the title of the price column ("title"). The line's basis
+    is then in doubt: it is marked uncertain, so that its price is not compared, and the price goes to the buyer."""
+    basis: str                    # the other basis, in normal form ("100")
+    by: Literal["amount", "title"]
+    text: str | None = None       # the amount or the title as printed
+    source: SourceRef | None = None
+
+
 class DocValue(BaseModel):
     value: str | None = None      # normalised form (see the module docstring); None = missing
     text: str | None = None       # the original text on the document
     source: SourceRef | None = None
     uncertain: bool = False
+    # Where a confirmation line's price basis came from when the line itself did not state it (aid/readers/price_basis.py): "title" (the
+    # title of the price column, or words for the whole document), "amount" (the line's own amount proves it) or "assumed" (per one unit,
+    # as the aid found none on the line, in a title or in the line amount). None for a basis stated on the line and for every other
+    # value. Left out of the JSON while None, so that a record without it stays byte for byte as it was.
+    origin: Literal["title", "amount", "assumed"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Another basis the document gives for the line (BasisDoubt); left out of the JSON while None.
+    doubt: BasisDoubt | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def missing(self) -> bool:
@@ -97,13 +114,15 @@ _MINUS_BEFORE = re.compile(r"(?<!\w)[-\u2212](?:[€$£]\s*)?$")     # "-12,50",
 _CURRENCIES = {"€": "EUR", "eur": "EUR", "euro": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP"}
 
 _UNITS = {
-    "pc": ("st", "stk", "stuk", "stuks", "pcs", "pc", "piece", "pieces", "stück", "stueck"),
+    "pc": ("st", "stk", "stck", "stuk", "stuks", "pcs", "pc", "ea", "piece", "pieces", "stück", "stueck"),
     "m": ("m", "mtr", "meter", "metre"),
     "kg": ("kg", "kilogram"),
     "l": ("l", "ltr", "liter", "litre"),
 }
 _UNIT_ALIASES = {alias: unit for unit, aliases in _UNITS.items() for alias in aliases}
-_PER_ONE = set(_UNIT_ALIASES) | {"each", "ea", "unit", "einheit", "eenheid"}    # words that make a price "per one"
+_PER_ONE = set(_UNIT_ALIASES) | {"each", "ea", "unit", "einheit", "eenheid", "eenh", "einh"}    # words that make a price "per one"
+_PER_ONE |= {"stückpreis", "stuksprijs", "stukprijs", "eenheidsprijs", "einzelpreis", "einheitspreis"}    # and the price of one piece
+_PER_ONE |= {"me"}                                  # "ME", Mengeneinheit: the unit, as German titles a price per unit ("Preis/ME")
 
 
 def normalize_number(text: str, decimal_comma: bool | None = None) -> str | None:
@@ -176,9 +195,14 @@ def normalize_basis(text: str) -> str | None:
     Any whole number above zero is kept as it is ("per 10" gives "10"), and a thousands mark is read as
     such ("per 1.000" gives "1000"), because a basis is a whole number. A basis that is not a whole number
     above zero ("per 2,5", "per 0") gives None. A text without such a number but with a word for one piece
-    or unit ("per stuk", "each", "pro Stück", "per m") gives "1". Anything else gives None.
+    or unit ("per stuk", "each", "pro Stück", "per m", the price column's titles "Prijs/eenh.", "Preis/Einh."
+    and "Preis/ME") or for the price of one piece ("Stückpreis", "eenheidsprijs") gives "1". Anything else gives None.
+
+    A date is never the basis: the dates of the text are left out before a basis is looked for (see
+    _DATE_IN_TEXT), so "Prijzen per 100 stuks, levering per 15-12-2026" gives "100" and "per 15-12-2026"
+    gives None, while a price before its basis is no date ("12.50/100" gives "100").
     """
-    text = unicodedata.normalize("NFC", text).translate(_SPACES)
+    text = _DATE_IN_TEXT.sub(" ", unicodedata.normalize("NFC", text).translate(_SPACES))
     candidates = list(_AFTER_PER.finditer(text))
     if not candidates:
         alone = _ALONE.fullmatch(text.strip())
@@ -196,10 +220,10 @@ def normalize_basis(text: str) -> str | None:
 def normalize_unit(text: str) -> str | None:
     """Return the unit of measure in text.
 
-    "pc" for st, stk, stuk, stuks, pcs, pc, piece(s) and Stück (also written Stueck); "m" for m, mtr, meter
-    and metre; "kg" for kg and kilogram; "l" for l, ltr, liter and litre. Any other unit gives its
-    lower-cased text ("Doos" gives "doos"). Case, a final full stop and the spaces around the text do not
-    matter. A text with nothing in it gives None.
+    "pc" for st, stk, stck, stuk, stuks, pcs, pc, ea (each), piece(s) and Stück (also written Stueck); "m"
+    for m, mtr, meter and metre; "kg" for kg and kilogram; "l" for l, ltr, liter and litre. Any other unit
+    gives its lower-cased text ("Doos" gives "doos"). Case, a final full stop and the spaces around the
+    text do not matter. A text with nothing in it gives None.
     """
     cleaned = " ".join(unicodedata.normalize("NFC", text).lower().split()).strip(" .")
     return _UNIT_ALIASES.get(cleaned, cleaned) or None
@@ -217,6 +241,12 @@ def normalize_currency(text: str) -> str | None:
 _DAY_FIRST = re.compile(r"(?P<d>[0-9]{1,2})(?P<s>[-./])(?P<m>[0-9]{1,2})(?P=s)(?P<y>[0-9]{4})")
 _YEAR_FIRST = re.compile(r"(?P<y>[0-9]{4})(?P<s>[-./])(?P<m>[0-9]{1,2})(?P=s)(?P<d>[0-9]{1,2})")
 _ANY_DATE = r"[0-9]{1,4}[-./][0-9]{1,2}[-./][0-9]{1,4}"
+# The dates normalize_basis leaves out of a text before it looks for the basis: a day in the forms normalize_date reads, day first
+# or year first with the same mark twice and a year of four digits ("15-12-2026", "1/1/2027", "2026-12-18"), and a month or a week
+# with its year ("12/2026"). Not _ANY_DATE, which would take a price before its basis for a date ("12.50/100"), and a month only
+# with a year from 1900 to 2099, so that "€ 13/1000 st" keeps its basis.
+_DATE_IN_TEXT = re.compile(r"(?<![0-9.,/-])(?:[0-9]{1,2}(?P<s>[-./])[0-9]{1,2}(?P=s)[0-9]{4}|[0-9]{4}(?P<t>[-./])[0-9]{1,2}(?P=t)[0-9]{1,2}"
+                           r"|[0-9]{1,2}/(?:19|20)[0-9]{2})(?![0-9/-])")
 _RANGE = re.compile(rf"(?P<start>{_ANY_DATE})\s*[-\u2013/]\s*(?P<end>{_ANY_DATE})")
 _WEEK = re.compile(
     r"(?:(?P<year_before>[0-9]{4})\s*[-/ ]?\s*)?"

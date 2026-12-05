@@ -1,12 +1,14 @@
 """Tests of the AI-necessity check (aid/evalscripts/necessity.py). The LLM reader reads through the recorded answers or a fake
 client: no test calls an AI service or the network."""
+import json
 import shutil
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from aid.evalscripts.necessity import main, necessity_decision
-from aid.readers.llm_client import ReaderError
+from aid.readers.llm_client import ReaderError, RecordedClient
 from aid.tests.conftest import REPO_ROOT, read_csv
 
 SPEC_DIR = REPO_ROOT / "aid" / "madeup" / "spec"
@@ -121,6 +123,29 @@ def test_without_recorded_answers_every_llm_row_says_so_and_the_decision_is_stil
     assert [(row["case"], row["error"], row["fields_correct"]) for row in llm] == [("MU01", "no recorded answer", "0"),
                                                                                     ("MU05", "no recorded answer", "0")]
     assert "Decision: parser_only" in capsys.readouterr().out
+
+
+class LeavesOutABasis:
+    """The recorded answers, with the price basis of each case's first line left out."""
+    name = "recorded"
+
+    def __init__(self):
+        self.recorded = RecordedClient(RECORDED)
+
+    def complete(self, req):
+        answer = self.recorded.complete(req)
+        reading = json.loads(answer.text)
+        reading["lines"][0]["price_basis"] = {"text": None, "source": None, "uncertain": False}
+        return replace(answer, text=json.dumps(reading))
+
+
+def test_the_llm_reading_is_scored_as_the_model_gave_it(two_cases, tmp_path):
+    """Neither reading is settled (aid/readers/price_basis.py): the LLM reader reads with settle=False, as the parser's reading here
+    is not settled either, so a basis the model leaves out is a field error and not the per one that the settlement would assume and
+    the spec holds."""
+    out = tmp_path / "necessity.csv"
+    assert run_command(*two_cases, out, client=LeavesOutABasis()) == 0
+    assert [(row["case"], row["errors"]) for row in read_csv(out) if row["reader"] == "llm"] == [("MU01", "1"), ("MU05", "1")]
 
 
 class Broken:

@@ -1,0 +1,102 @@
+{
+  "case_id": "PB02",
+  "about": "A German table whose price column is titled \"Preis je 100 Stück\": every price is per 100, against a PO per 1, so the prices are compared after conversion. A column Rabatt holds \"3 %\" and \"2,5%\"; the PO prices are the net prices. Units Stck, Stk. and ST; quantities with a thousands mark; line numbers 0010, 0020, 0030; delivery 18.12.2026 and KW 51.",
+  "po": {
+    "po_number": "250402",
+    "supplier": "Übungslieferant 02 GmbH",
+    "currency": "EUR",
+    "incoterm": "FCA Kassel",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-11-30",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0201", "description": "Cilinderkopschroef M8 x 30", "quantity": "2000", "unit": "pc", "unit_price": "0.97", "price_basis": "1", "delivery_date": "2026-12-18"},
+          {"line_id": "2", "item_code": "PB-0202", "description": "Borgmoer M8", "quantity": "1500", "unit": "pc", "unit_price": "0.39", "price_basis": "1", "delivery_date": "2026-12-18"},
+          {"line_id": "3", "item_code": "PB-0203", "description": "Sluitring 8,4 mm", "quantity": "800", "unit": "pc", "unit_price": "0.12", "price_basis": "1", "delivery_date": "2026-12-18"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "title_je_100_de",
+    "language": "de",
+    "header": [
+      "Übungslieferant 02 GmbH",
+      "Auftragsbestätigung",
+      "Ihre Bestellung 250402",
+      "Datum: 02.12.2026",
+      "Währung: EUR",
+      "Lieferbedingungen: FCA Kassel"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Pos.", "cell": "line_id"},
+      {"title": "Artikel-Nr.", "cell": "item_code"},
+      {"title": "Bezeichnung", "cell": "description"},
+      {"title": "Menge", "cell": "quantity", "align": "right"},
+      {"title": "ME", "cell": "unit"},
+      {"title": "Preis je 100 Stück", "cell": "unit_price", "align": "right"},
+      {"title": "Rabatt", "cell": "discount_pct", "align": "right"},
+      {"title": "Liefertermin", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "0010", "item_code": "PB-0201", "description": "Zylinderschraube M8 x 30", "quantity": "2.000", "unit": "Stck", "unit_price": "100,00", "discount_pct": "3 %", "delivery_date": "18.12.2026"},
+      {"line_id": "0020", "item_code": "PB-0202", "description": "Sicherungsmutter M8", "quantity": "1.500", "unit": "Stk.", "unit_price": "40,00", "discount_pct": "2,5%", "delivery_date": "KW 51"},
+      {"line_id": "0030", "item_code": "PB-0203", "description": "Unterlegscheibe 8,4 mm", "quantity": "800", "unit": "ST", "unit_price": "12,00", "delivery_date": "18.12.2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250402", "text": "250402", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Übungslieferant 02 GmbH", "text": "Übungslieferant 02 GmbH", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-02", "text": "02.12.2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "FCA Kassel", "text": "FCA Kassel", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "0010", "text": "0010", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0201", "text": "PB-0201", "page": 1, "line": 8},
+        "description": {"value": "Zylinderschraube M8 x 30", "text": "Zylinderschraube M8 x 30", "page": 1, "line": 8},
+        "quantity": {"value": "2000", "text": "2.000", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "Stck", "page": 1, "line": 8},
+        "unit_price": {"value": "100.00", "text": "100,00", "page": 1, "line": 8},
+        "price_basis": {"value": "100", "text": "Preis je 100 Stück", "page": 1, "line": 7},
+        "discount_pct": {"value": "3", "text": "3 %", "page": 1, "line": 8},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-18", "text": "18.12.2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "0020", "text": "0020", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0202", "text": "PB-0202", "page": 1, "line": 9},
+        "description": {"value": "Sicherungsmutter M8", "text": "Sicherungsmutter M8", "page": 1, "line": 9},
+        "quantity": {"value": "1500", "text": "1.500", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "Stk.", "page": 1, "line": 9},
+        "unit_price": {"value": "40.00", "text": "40,00", "page": 1, "line": 9},
+        "price_basis": {"value": "100", "text": "Preis je 100 Stück", "page": 1, "line": 7},
+        "discount_pct": {"value": "2.5", "text": "2,5%", "page": 1, "line": 9},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-W51", "text": "KW 51", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "0030", "text": "0030", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0203", "text": "PB-0203", "page": 1, "line": 10},
+        "description": {"value": "Unterlegscheibe 8,4 mm", "text": "Unterlegscheibe 8,4 mm", "page": 1, "line": 10},
+        "quantity": {"value": "800", "text": "800", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "ST", "page": 1, "line": 10},
+        "unit_price": {"value": "12.00", "text": "12,00", "page": 1, "line": 10},
+        "price_basis": {"value": "100", "text": "Preis je 100 Stück", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-18", "text": "18.12.2026", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "0010", "value": "100", "origin": "title", "proven": null},
+    {"line_id": "0020", "value": "100", "origin": "title", "proven": null},
+    {"line_id": "0030", "value": "100", "origin": "title", "proven": null}
+  ]
+}

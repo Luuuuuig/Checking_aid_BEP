@@ -650,7 +650,8 @@ def test_the_build_copies_the_program_only_and_names_what_it_leaves_out(tmp_path
     the tests, the cache folders and hidden files are left out without a word."""
     program = ["start.py", "portable.py", "review/page.py", "requirements.txt", "settings.example.json", "README.md", "MANUAL.md",
                "madeup/out/MU01_conf.pdf", "madeup/spec/MU01.json", "madeup/tryout/EXPORT_nl.csv", "extension/manifest.json", "readers/templates/table_nl.json",
-               "readers/prompts/decide.md", "messaging/templates/nl/question.txt"]
+               "readers/prompts/decide.md", "messaging/templates/nl/question.txt",
+               "basis_practice/out/PB01_conf.pdf", "basis_practice/spec/PB01.json"]           # the practice set of the price basis, which file 03 reads
     silent = ["tests/test_start.py", "tests/fixtures/recorded/x.json", "__pycache__/start.cpython-311.pyc", "review/__pycache__/page.pyc",
               ".pytest_cache/v/x", "colab/.ipynb_checkpoints/x.ipynb", "review/old.pyc"]
     named = ["evalscripts/results/necessity_2026-11-10.csv", "evalscripts/results/recorded/model-x/0a1b.json", "live_settings.json",

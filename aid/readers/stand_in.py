@@ -66,7 +66,8 @@ ON = "anthropic"                                    # its one value that does
 VALUES = (ON, "azure_openai", "foundry")            # the values that switch it on: the stand-in, and the exploration readers
 KEY = "ANTHROPIC_API_KEY"                        # the variable the Anthropic SDK reads the key from; never written to a file
 PACKAGE = Path(__file__).resolve().parent.parent
-MADE_UP_FOLDERS = (PACKAGE / "madeup" / "out", PACKAGE / "madeup" / "tryout")    # the made-up set the package holds
+# The made-up files the package holds: the made-up set, its try-out files and the practice set of the price basis (aid/basis_practice).
+MADE_UP_FOLDERS = (PACKAGE / "madeup" / "out", PACKAGE / "madeup" / "tryout", PACKAGE / "basis_practice" / "out")
 MADE_UP_SUFFIXES = (".pdf", ".png")
 EXTRA_MANIFEST = Path(__file__).resolve().parent / "made_up_extra.sha256"    # more made-up documents, by their sha256 only
 _SHA256 = re.compile(r"[0-9a-f]{64}")

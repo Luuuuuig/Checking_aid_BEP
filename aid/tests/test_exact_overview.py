@@ -396,7 +396,9 @@ def test_the_answer_of_the_switch_stands_under_it_in_the_overview(tmp_path, made
     line = by_id(page, "exact-switch-note")
     assert isinstance(line, gr.Markdown) and "answer" in line.elem_classes
     place = by_id(page, "exact-overview-switch")
-    assert [block for block in inside(place) if not isinstance(block, (gr.Column, gr.layouts.Form))] == [saved.inputs[0], line]   # under the switch
+    shown = [block for block in inside(place) if not isinstance(block, (gr.Column, gr.layouts.Form))]
+    assert [block for block in shown if not isinstance(block, gr.HTML)] == [saved.inputs[0], line]   # under the switch
+    assert [block.elem_classes for block in shown if isinstance(block, gr.HTML)] == [["ia-more-block"]]  # round 2: its help behind "?"
     assert by_id(page, "tryout-note") in inside(by_id(page, "exact-view-tryout"))
     filled = fn_of(page, "tryout_opened").fn("nl")[1]
     note = saved.fn(True, filled, "nl")[-1]

@@ -17,6 +17,7 @@ from aid.madeup.generate import load_specs
 from aid.matching import match_lines
 from aid.readers.llm_client import LlmResponse, RecordedClient
 from aid.readers.pdf_text import extract_lines
+from aid.readers.price_basis import fill_po_basis
 from aid.readers.supplier_llm import ReaderError, documents_to_record, main, read_supplier_document, reading_schema
 from aid.review.app import FlagRow
 from aid.review.page import _describe
@@ -92,7 +93,7 @@ def test_values_are_normalised_from_their_text_field_by_field(madeup_out):
     assert [(getattr(doc, f).text, getattr(doc, f).value) for f in ("po_reference", "supplier", "document_date", "currency", "incoterm")] == [
         ("250110", "250110"), ("S10", "S10"), ("22.10.2026", "2026-10-22"), ("EUR", "EUR"), ("CPT Rotterdam", "CPT Rotterdam")]
     assert line.net_price == DocValue() and doc.version_hint == DocValue() and doc.capture_date == DocValue()
-    assert (doc.kind, doc.source_file, doc.pages, doc.reader) == ("confirmation", "MU10_conf.pdf", 1, "llm:fake:v1")
+    assert (doc.kind, doc.source_file, doc.pages, doc.reader) == ("confirmation", "MU10_conf.pdf", 1, "llm:fake:v2")
     assert line.unit_price.source.text == "1 KM-0101 Rückschlagventil DN20 6 Stk 20,00 1 5 % 16.11.2026" and not any(v.uncertain for v in values(doc))
 
 
@@ -128,6 +129,22 @@ def test_blank_unreadable_and_uncited_values(madeup_out):
     assert (line.quantity.text, line.quantity.value, line.quantity.uncertain) == ("tien", None, True)
     assert (line.delivery_date.value, line.delivery_date.source, line.delivery_date.uncertain) == ("2026-11-16", None, True)
     assert line.description.uncertain is True and line.item_code.uncertain is False and line.unit_price.uncertain is False
+
+
+def test_a_basis_the_model_marks_hard_to_read_without_a_text_stays_unreadable(madeup_out):
+    """A price basis that the model marks as hard to read but gives no text for (null, or blank) is unreadable, also after the
+    settlement, which never assumes it per one: its price goes to the buyer. Without the mark it is no value, and the settlement
+    assumes per one; any other field without a text is no value, the mark aside, as before."""
+    answer = json.loads(answer_from_spec("MU01"))
+    first, second = answer["lines"][0], answer["lines"][1]
+    first["price_basis"] = {"text": None, "source": None, "uncertain": True}
+    second["price_basis"] = {"text": "  ", "source": second["price_basis"]["source"], "uncertain": True}
+    first["unit"] = {"text": None, "source": None, "uncertain": True}
+    for settle in (False, True):
+        doc = read(madeup_out, "MU01", json.dumps(answer), settle=settle)
+        assert [line.price_basis for line in doc.lines[:2]] == [DocValue(uncertain=True)] * 2 and doc.lines[0].unit == DocValue(), settle
+    first["price_basis"]["uncertain"] = False
+    assert read(madeup_out, "MU01", json.dumps(answer)).lines[0].price_basis == DocValue(value="1", origin="assumed")
 
 
 def test_a_full_document_answer_takes_each_value_from_its_text(madeup_out):
@@ -209,6 +226,31 @@ def test_the_sources_of_a_scan_are_not_checked(madeup_out):
     assert doc.lines[0].unit_price.uncertain is False and doc.lines[1].quantity.uncertain is True and doc.pages == 1
 
 
+# --- the price basis, settled ---
+
+def without_bases(answer: str) -> str:
+    """The answer with no price basis on any line."""
+    reading = json.loads(answer)
+    for row in reading["lines"]:
+        row["price_basis"] = nothing_shown()
+    return json.dumps(reading)
+
+
+def test_the_reader_settles_the_price_basis_of_a_confirmation(madeup_out):
+    """Read without their Per column, MU01 (a PDF) and the scan MU05 state no basis anywhere, in a title or in an amount: each line is
+    per one as assumed (aid/readers/price_basis.py). settle=False gives the reading as it is."""
+    for case in ("MU01", "MU05"):
+        assumed = [line.price_basis for line in read(madeup_out, case, without_bases(answer_from_spec(case))).lines]
+        assert assumed == [DocValue(value="1", origin="assumed")] * 3, case
+        as_read = [line.price_basis for line in read(madeup_out, case, without_bases(answer_from_spec(case)), settle=False).lines]
+        assert as_read == [DocValue()] * 3, case
+
+
+def test_the_reader_does_not_settle_a_cart_page(madeup_out):
+    doc, _ = read_supplier_document(madeup_out / "CART02.png", FakeClient([without_bases(answer_from_spec("CART02", "cart"))]), kind="cart")
+    assert [line.price_basis for line in doc.lines] == [DocValue()] * 2
+
+
 # --- the request, the retry and the refusals ---
 
 def test_the_retry_shows_the_error_and_counts_both_requests(madeup_out):
@@ -276,7 +318,7 @@ def test_a_file_that_is_neither_a_pdf_nor_a_png_is_refused(tmp_path):
 def test_a_cart_screenshot(madeup_out):
     client = FakeClient([answer_from_spec("CART02", "cart")])
     doc, _ = read_supplier_document(madeup_out / "CART02.png", client, kind="cart")
-    assert (doc.kind, doc.source_file, doc.pages, doc.reader) == ("cart", "CART02.png", 1, "llm:fake:v1")
+    assert (doc.kind, doc.source_file, doc.pages, doc.reader) == ("cart", "CART02.png", 1, "llm:fake:v2")
     assert [(l.item_code.value, l.quantity.value, l.unit.value, l.unit_price.text, l.unit_price.value) for l in doc.lines] == [
         ("KM-2001", "5", "pc", "€ 12,50", "12.50"), ("KM-2002", "3", "pc", "€ 41,00", "41.00")]
     assert (doc.capture_date.value, doc.document_date) == ("2026-11-04", DocValue()) and "cart" in client.requests[0].user_text
@@ -379,7 +421,7 @@ def test_recorded_set_reads_all():
     client, correct, total = RecordedClient(RECORDED), 0, 0
     for path, kind in documents:
         doc, response = read_supplier_document(path, client, kind=kind)
-        assert (doc.kind, doc.source_file, doc.reader) == (kind, path.name, "llm:recorded:v1") and response.attempts <= 2
+        assert (doc.kind, doc.source_file, doc.reader) == (kind, path.name, "llm:recorded:v2") and response.attempts <= 2
         if response.model == "synthetic":                       # a perfect reading: the specs mark nothing uncertain
             assert not any(value.uncertain for value in values(doc)), path.name
         expected = expected_fields(SPEC_DIR / f"{path.stem.removesuffix('_conf')}.json")
@@ -436,7 +478,8 @@ def test_two_lines_with_the_same_id_are_matched_and_compared_each_with_its_own_v
     doc = read_ids(tmp_path, ["10", "10"], [("KM-1", "3", "12,50"), ("KM-2", "5", "22,00")])
     assert [one.line_id for one in doc.lines] == ["10", "10 (2)"]
     po_doc = po([line("KM-1", "3", "12.50"), line("KM-2", "5", "20.00")])
-    findings = compare(match_lines(doc, po_doc, NoDecider()), doc, po_doc, "confirmation")
+    assert [one.price_basis for one in doc.lines] == [DocValue(value="1", origin="assumed")] * 2     # the page states no basis
+    findings = compare(match_lines(doc, po_doc, NoDecider()), doc, fill_po_basis(po_doc)[0], "confirmation")    # as the pipeline compares
     assert [(f.field, f.po_line_ids, f.doc_line_ids, f.doc_value.value) for f in findings.flags] == [("price", ["2"], ["10 (2)"], "22.00")]
     assert {(m.field, tuple(m.po_line_ids), tuple(m.doc_line_ids)) for m in findings.matches} >= {
         ("price", ("1",), ("10",)), ("quantity", ("1",), ("10",)), ("quantity", ("2",), ("10 (2)",))}

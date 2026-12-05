@@ -357,6 +357,28 @@ def test_a_try_out_that_would_not_read_back_as_the_order_is_refused(tmp_path, ma
     assert not (tmp_path / "cases" / "tmp").exists()
 
 
+def test_the_read_back_settles_the_price_basis_as_the_case_does(tmp_path, madeup_out, monkeypatch):
+    """P29: the read-back reads a try-out as the runner reads it, the price basis of each line settled (aid/readers/price_basis.py),
+    and compares it with the order as the pipeline compares a confirmation, a line of the order that states no basis as per one. A
+    reading that leaves out the price basis of every line is per one as assumed, as the case of the try-out will be: the try-out of a
+    made-up order, whose lines state per one, is given for every change, and the case of the one without a change finds no
+    difference and closes. The PO in the second made-up layout, whose lines state no basis, gives its try-outs so as well
+    (test_a_po_in_the_second_made_up_layout_gives_a_try_out)."""
+    d = deps(tmp_path, madeup_out, settings=OPEN)
+    po = made_from(d.store, "250108")
+
+    def without_a_basis(path: Path, kind: str):
+        doc = read_with_parser(path, kind)
+        return doc.model_copy(update={"lines": [line.model_copy(update={"price_basis": DocValue()}) for line in doc.lines]})
+
+    monkeypatch.setattr(aid.tryout, "read_with_parser", without_a_basis)
+    for change in CHANGES:
+        assert checked(tmp_path, d.store, po, change), change
+    r = run_case(open_upload_case(d.settings.cases_root, [drawn(tmp_path, po, "none")], "250108", "confirmation", NOW),
+                 d.model_copy(update={"reader": without_a_basis}))
+    assert r.status == "closed" and (r.findings.flags, r.findings.uncompared) == ([], []) and [a.rule_id for a in r.actions] == ["R01"]
+
+
 def test_an_item_code_of_up_to_about_100_points_prints_whole(tmp_path, madeup_out):
     """Rulings Y2 and Y20: the item code column is as wide as the widest item code of the PO needs, at the cost of the description, so
     that an item code of up to about 100 points at the document's font size prints whole and reads back, for every change, through the

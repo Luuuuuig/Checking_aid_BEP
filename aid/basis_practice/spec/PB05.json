@@ -1,0 +1,101 @@
+{
+  "case_id": "PB05",
+  "about": "A German table whose price column is titled \"Preis/50 Stk.\": every price is per 50, against a PO per 1. No line amounts. Line 1's description holds a number with two decimals, \"0,21\", which is what the quantity times the price over 1000 makes: a rule that read it as a line amount would prove 1000 against the title's 50. Delivery KW 52 and 22.12.2026.",
+  "po": {
+    "po_number": "250405",
+    "supplier": "Übungslieferant 05 GmbH",
+    "currency": "EUR",
+    "incoterm": "DAP Utrecht",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-12-01",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0501", "description": "Pasring 0,21 mm", "quantity": "30", "unit": "pc", "unit_price": "0.14", "price_basis": "1", "delivery_date": "2026-12-22"},
+          {"line_id": "2", "item_code": "PB-0502", "description": "Afstandsbus 10 mm", "quantity": "100", "unit": "pc", "unit_price": "0.25", "price_basis": "1", "delivery_date": "2026-12-22"},
+          {"line_id": "3", "item_code": "PB-0503", "description": "Stelschroef M6 x 10", "quantity": "250", "unit": "pc", "unit_price": "0.09", "price_basis": "1", "delivery_date": "2026-12-22"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "title_per_50_de",
+    "language": "de",
+    "header": [
+      "Übungslieferant 05 GmbH",
+      "Auftragsbestätigung",
+      "Ihre Bestellung: 250405",
+      "Datum: 03.12.2026",
+      "Währung: EUR",
+      "Lieferbedingungen: DAP Utrecht"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Pos", "cell": "line_id"},
+      {"title": "Artikel", "cell": "item_code"},
+      {"title": "Bezeichnung", "cell": "description"},
+      {"title": "Menge", "cell": "quantity"},
+      {"title": "Einheit", "cell": "unit"},
+      {"title": "Preis/50 Stk.", "cell": "unit_price"},
+      {"title": "Liefertermin", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0501", "description": "Passscheibe 0,21 mm", "quantity": "30", "unit": "Stk.", "unit_price": "7,00", "delivery_date": "KW 52"},
+      {"line_id": "2", "item_code": "PB-0502", "description": "Distanzhülse 10 mm", "quantity": "100", "unit": "Stk.", "unit_price": "12,50", "delivery_date": "KW 52"},
+      {"line_id": "3", "item_code": "PB-0503", "description": "Gewindestift M6 x 10", "quantity": "250", "unit": "Stk.", "unit_price": "4,50", "delivery_date": "22.12.2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250405", "text": "250405", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Übungslieferant 05 GmbH", "text": "Übungslieferant 05 GmbH", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-03", "text": "03.12.2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "DAP Utrecht", "text": "DAP Utrecht", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0501", "text": "PB-0501", "page": 1, "line": 8},
+        "description": {"value": "Passscheibe 0,21 mm", "text": "Passscheibe 0,21 mm", "page": 1, "line": 8},
+        "quantity": {"value": "30", "text": "30", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "Stk.", "page": 1, "line": 8},
+        "unit_price": {"value": "7.00", "text": "7,00", "page": 1, "line": 8},
+        "price_basis": {"value": "50", "text": "Preis/50 Stk.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-W52", "text": "KW 52", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0502", "text": "PB-0502", "page": 1, "line": 9},
+        "description": {"value": "Distanzhülse 10 mm", "text": "Distanzhülse 10 mm", "page": 1, "line": 9},
+        "quantity": {"value": "100", "text": "100", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "Stk.", "page": 1, "line": 9},
+        "unit_price": {"value": "12.50", "text": "12,50", "page": 1, "line": 9},
+        "price_basis": {"value": "50", "text": "Preis/50 Stk.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-W52", "text": "KW 52", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0503", "text": "PB-0503", "page": 1, "line": 10},
+        "description": {"value": "Gewindestift M6 x 10", "text": "Gewindestift M6 x 10", "page": 1, "line": 10},
+        "quantity": {"value": "250", "text": "250", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "Stk.", "page": 1, "line": 10},
+        "unit_price": {"value": "4.50", "text": "4,50", "page": 1, "line": 10},
+        "price_basis": {"value": "50", "text": "Preis/50 Stk.", "page": 1, "line": 7},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-22", "text": "22.12.2026", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "50", "origin": "title", "proven": null},
+    {"line_id": "2", "value": "50", "origin": "title", "proven": null},
+    {"line_id": "3", "value": "50", "origin": "title", "proven": null}
+  ]
+}

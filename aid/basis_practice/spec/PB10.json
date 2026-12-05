@@ -1,0 +1,101 @@
+{
+  "case_id": "PB10",
+  "about": "A Dutch table with line totals only: a column Totaal and no price, so there is no price basis to settle and the prices are not compared (total only).",
+  "po": {
+    "po_number": "250410",
+    "supplier": "Oefenleverancier 10 B.V.",
+    "currency": "EUR",
+    "incoterm": "DAP Amersfoort",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-12-01",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-1001", "description": "Drukveer 12 x 40 mm", "quantity": "50", "unit": "pc", "unit_price": "1.25", "price_basis": "1", "delivery_date": "2026-12-17"},
+          {"line_id": "2", "item_code": "PB-1002", "description": "Trekveer 8 x 30 mm", "quantity": "80", "unit": "pc", "unit_price": "0.95", "price_basis": "1", "delivery_date": "2026-12-17"},
+          {"line_id": "3", "item_code": "PB-1003", "description": "Veerring M12", "quantity": "200", "unit": "pc", "unit_price": "0.12", "price_basis": "1", "delivery_date": "2026-12-17"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "total_only_nl",
+    "language": "nl",
+    "header": [
+      "Oefenleverancier 10 B.V.",
+      "Orderbevestiging",
+      "Uw inkoopordernummer: 250410",
+      "Datum: 03-12-2026",
+      "Valuta: EUR",
+      "Leveringsvoorwaarden: DAP Amersfoort"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Nr.", "cell": "line_id"},
+      {"title": "Artikel", "cell": "item_code"},
+      {"title": "Omschrijving", "cell": "description"},
+      {"title": "Aantal", "cell": "quantity", "align": "right"},
+      {"title": "Eenheid", "cell": "unit"},
+      {"title": "Totaal", "cell": "amount", "align": "right"},
+      {"title": "Leverdatum", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-1001", "description": "Drukveer 12 x 40 mm", "quantity": "50", "unit": "st", "amount": "62,50", "delivery_date": "17-12-2026"},
+      {"line_id": "2", "item_code": "PB-1002", "description": "Trekveer 8 x 30 mm", "quantity": "80", "unit": "st", "amount": "76,00", "delivery_date": "17-12-2026"},
+      {"line_id": "3", "item_code": "PB-1003", "description": "Veerring M12", "quantity": "200", "unit": "st", "amount": "24,00", "delivery_date": "17-12-2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250410", "text": "250410", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Oefenleverancier 10 B.V.", "text": "Oefenleverancier 10 B.V.", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-03", "text": "03-12-2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "DAP Amersfoort", "text": "DAP Amersfoort", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-1001", "text": "PB-1001", "page": 1, "line": 8},
+        "description": {"value": "Drukveer 12 x 40 mm", "text": "Drukveer 12 x 40 mm", "page": 1, "line": 8},
+        "quantity": {"value": "50", "text": "50", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 8},
+        "unit_price": {"value": null},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-1002", "text": "PB-1002", "page": 1, "line": 9},
+        "description": {"value": "Trekveer 8 x 30 mm", "text": "Trekveer 8 x 30 mm", "page": 1, "line": 9},
+        "quantity": {"value": "80", "text": "80", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 9},
+        "unit_price": {"value": null},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-1003", "text": "PB-1003", "page": 1, "line": 10},
+        "description": {"value": "Veerring M12", "text": "Veerring M12", "page": 1, "line": 10},
+        "quantity": {"value": "200", "text": "200", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 10},
+        "unit_price": {"value": null},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-17", "text": "17-12-2026", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": null, "origin": null, "proven": null},
+    {"line_id": "2", "value": null, "origin": null, "proven": null},
+    {"line_id": "3", "value": null, "origin": null, "proven": null}
+  ]
+}

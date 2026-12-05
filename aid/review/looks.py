@@ -30,7 +30,8 @@ token and rule of aid/review/look.py. In order:
   .gradio-container itself does not match there; it then keeps its place by its own weight);
 - the rules of Grootboek of its own (flat and ruled on one white pane: no card box, no tile on a radio choice, a rule under a
   heading of a group, no shadows, corners of 4 px) and of the two glass looks (the bar, the rail, the save bar and the bar of "In
-  Exact invoeren" of glass; the page's ground transparent, so that the wallpaper shows).
+  Exact invoeren" of glass; the page's ground transparent, so that the wallpaper shows);
+- Grootboek's navy bar on every tab (round 2, Task 7): the head and the page tabs in the navy and the colours of the rail.
 
 How the page library treats these rules (gradio 6.31.0, read in its bundled script and tried on the page in the feasibility test of 2
 December): it writes each top-level rule twice, as written and with ".gradio-container.gradio-container-6-31-0 .contain" before it;
@@ -170,6 +171,11 @@ def look_contrast_pairs(look_id: str) -> list[tuple[str, str, float]]:
     marks += [("--ia-ring", ground) for ground in (*grounds, "--ia-accent-tint")]              # the focus ring
     marks += [("--ia-check", "--ia-surface"), ("--ia-on-accent", "--ia-check"), ("--ia-accent", "--ia-surface")]    # ticked box, filled button
     marks += [("--ia-rail-mark", "--ia-rail-active"), ("--ia-rail-mark", "--ia-rail")]
+    if look_id == "grootboek":                  # the navy bar (_navy_bar): its texts and marks on the rail's colours
+        text += [("--ia-rail-attention", "--ia-rail-active")]                               # the chip "Proefstand aan"
+        marks += [("--ia-rail-ink", "--ia-rail"), ("--ia-rail-ink", "--ia-rail-active"),    # the focus ring on the bar
+                  ("--ia-rail-muted", "--ia-rail"), ("--ia-surface", "--ia-rail"),          # the language switch's edge, its choice
+                  ("--ia-rail-attention", "--ia-rail"), ("--ia-rail-attention", "--ia-rail-active")]     # the chip's edge and icon
     have = set(look_tokens(look_id)) | {"--ia-wall"}
     return [(one, two, minimum) for pairs, minimum in ((text, 4.5), (marks, 3)) for one, two in pairs if {one, two} <= have]
 
@@ -202,7 +208,8 @@ def _script(text: str) -> str:
 #   chosen tab, where the keyboard lands in a tab list, must still show. Every tab of both lists has an edge of that width in the
 #   colour of the window's ground, so that choosing a tab moves nothing; the focus ring of a rail tab, which stands on the tab,
 #   stands 2 px off it, so that it is not read as a thicker edge. The state words of the rail keep their icon (a mask over the
-#   colour of the words, which the browser would drop as a picture) in the colour of text.
+#   colour of the words, which the browser would drop as a picture) in the colour of text. Grootboek's navy bar draws no band,
+#   which the browser would leave under the theme's text.
 # - Less motion: only colours change. No animation, no transition of a size, a place or a turn, and no smooth scrolling.
 # The rules of forced colours and of less motion name no look, so they hold in standaard too, on purpose: layout 1, and so the rail,
 # is drawn in every look, and a PC that asks for forced colours or less motion asks it of the whole page.
@@ -245,6 +252,9 @@ _FORCED_RULES = [
     _head_rule(f"{_TAB_LISTS[1]}:focus-visible", {"outline-offset": "2px"}),
     _head_rule('html:root[data-look] body #settings-sections#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]::after',
                {"forced-color-adjust": "none", "color": "CanvasText"}),
+    # Grootboek's navy bar (_navy_bar): the browser leaves its band, an image, under the theme's text, so it draws none
+    _head_rule('html:root[data-look="grootboek"] body #page-head#page-head, '
+               'html:root[data-look="grootboek"] body .page-tabs > .tab-wrapper:not(#ia-still)', {"border-image": "none"}),
 ]
 _MOTION_RULES = [
     _head_rule("html:root", {"scroll-behavior": "auto"}),
@@ -453,6 +463,38 @@ def _flat(today: str) -> list[str]:
             'input[type="text"], input[type="number"], textarea, .wrap:has(> .wrap-inner) { box-shadow: none; }']
 
 
+def _navy_bar() -> list[str]:
+    """Grootboek's bar (round 2, Task 7, the owner's request of 4 December 2026): the navy of the settings rail on every tab, so that
+    the look shows on every tab and not only in the rail. The head draws the navy from the top of the window and from side to side,
+    with no hairline under it. The list of the page tabs draws the same band: at 1280 px and wider it lies on the head's, in its
+    line, and the name (its heading as wide as its words, so that the tabs beside it keep their clicks), the chip and the
+    language switch stand above it; below 1280 px, where the tabs take a row of their own under the head (RAIL_CSS of
+    aid/review/look.py), it makes that row and the gap above it navy too, with no rule inside @media.
+    On it the rail's colours: the name and a chosen tab in the rail's ink, an unchosen tab and language in its muted ink, a tab or
+    a language under the pointer on the rail's active fill; the chosen tab on that fill with the orange of the rail's mark as a bar
+    of 3 px at its foot, under its words and never under text; the language switch with an edge in the muted ink and the chosen
+    language a white segment in the ink; the chip "Proefstand aan", with its icon and its word, in the rail's tone of attention on
+    the active fill; the focus ring white. look_contrast_pairs names each pair."""
+    tab = '.page-tabs > .tab-wrapper > .tab-container [role="tab"]'
+    switch = "#page-head .block.language-switch"
+    return ["#page-head { border-image: linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // 100vmax 100vmax 0; box-shadow: none; }",
+            "#page-head > #test-mode-chip, #page-head > .form { position: relative; z-index: 3; }",
+            "#page-head .prose h1 { position: relative; z-index: 3; width: max-content; color: var(--ia-rail-ink); }",
+            ".page-tabs > .tab-wrapper { border-image: linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // var(--layout-gap) 100vmax 0; }",
+            f"{tab} {{ color: var(--ia-rail-muted); }}",
+            f'{tab}:hover:not([aria-selected="true"]) {{ color: var(--ia-rail-ink); background: var(--ia-rail-active); }}',
+            f'{tab}[aria-selected="true"] {{ color: var(--ia-rail-ink); font-weight: 600; background: linear-gradient(var(--ia-rail-mark), '
+            "var(--ia-rail-mark)) 0 100% / 100% 3px no-repeat, var(--ia-rail-active); }",
+            f"{tab}:focus-visible {{ outline-color: var(--ia-rail-ink); }}",
+            f"{switch} .wrap {{ background: transparent; box-shadow: inset 0 0 0 1px var(--ia-rail-muted); }}",
+            f"{switch} label {{ color: var(--ia-rail-muted); }}",
+            f"{switch} label:hover {{ color: var(--ia-rail-ink); background: var(--ia-rail-active); }}",
+            f"{switch} label.selected {{ color: var(--ia-ink); background: var(--ia-surface); box-shadow: none; }}",
+            f"{switch} label:has(input:focus-visible) {{ outline: 2px solid var(--ia-rail-ink); }}",
+            "#page-head .ia-chip.tone-attention { color: var(--ia-rail-attention); background: var(--ia-rail-active); "
+            "box-shadow: inset 0 0 0 1px var(--ia-rail-attention); }"]
+
+
 def build_look_css(today: str, lanes: str) -> str:
     """The style rules of the new looks, on today's rules and the lanes' rules given (see the module docstring for their order)."""
     def root(looks: tuple[str, ...]) -> str:                 # the root and the body of each look named
@@ -489,7 +531,7 @@ def build_look_css(today: str, lanes: str) -> str:
     return (f"\n/* the looks of aid/review/looks.py: their tokens, the page library's theme on them, the page's ground and wallpaper */"
             f"{tokens}{mapping}{page}"
             f"/* today's rules with their colours as variables, then the lanes' rules, then the looks' own */\n"
-            f"{repaint(today)}{lane}{_nested(('grootboek',), flat)}{_nested(_GLASS, glass)}")
+            f"{repaint(today)}{lane}{_nested(('grootboek',), flat)}{_nested(_GLASS, glass)}{_nested(('grootboek',), _navy_bar())}")
 
 
 LOOK_CSS = build_look_css(_todays_rules(), _lanes())

@@ -1,0 +1,133 @@
+{
+  "case_id": "PB09",
+  "about": "A German table that prints the basis on every line: a column PE with 1, 100 and 1000, and on line 4 inside the price, \"13,00 / 100 St.\", with that PE cell empty. A column Betrag agrees with lines 1 to 4; on line 5 the PE cell says 1 while its amount, 48,00 for 400 at 12,00, proves 100, so the basis on the line disagrees with its amount and the price goes to the buyer in doubt. The confirmation quotes version 1 of the PO. Unit Stk; delivery 16.12.2026.",
+  "po": {
+    "po_number": "250409",
+    "supplier": "Übungslieferant 09 GmbH",
+    "currency": "EUR",
+    "incoterm": "EXW Kassel",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-11-30",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0901", "description": "Kogelkraan DN20 messing", "quantity": "8", "unit": "pc", "unit_price": "14.60", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "2", "item_code": "PB-0902", "description": "Slangklem 20-32 mm", "quantity": "300", "unit": "pc", "unit_price": "0.85", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "3", "item_code": "PB-0903", "description": "Kabelbinder 300 x 4,8 mm", "quantity": "2000", "unit": "pc", "unit_price": "0.09", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "4", "item_code": "PB-0904", "description": "Draadbus M10", "quantity": "200", "unit": "pc", "unit_price": "0.13", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "5", "item_code": "PB-0905", "description": "Veerring M8", "quantity": "400", "unit": "pc", "unit_price": "0.12", "price_basis": "1", "delivery_date": "2026-12-16"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "per_line_de",
+    "language": "de",
+    "header": [
+      "Übungslieferant 09 GmbH",
+      "Auftragsbestätigung",
+      "Ihre Bestellung 250409, Version 1",
+      "Datum: 02.12.2026",
+      "Währung: EUR",
+      "Lieferbedingungen: EXW Kassel"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Pos.", "cell": "line_id"},
+      {"title": "Artikelnummer", "cell": "item_code"},
+      {"title": "Bezeichnung", "cell": "description"},
+      {"title": "Menge", "cell": "quantity", "align": "right"},
+      {"title": "ME", "cell": "unit"},
+      {"title": "Preis", "cell": "unit_price", "align": "right"},
+      {"title": "PE", "cell": "price_basis", "align": "right"},
+      {"title": "Betrag", "cell": "amount", "align": "right"},
+      {"title": "Liefertermin", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0901", "description": "Kugelhahn DN20 Messing", "quantity": "8", "unit": "Stk", "unit_price": "14,60", "price_basis": "1", "amount": "116,80", "delivery_date": "16.12.2026"},
+      {"line_id": "2", "item_code": "PB-0902", "description": "Schlauchschelle 20-32 mm", "quantity": "300", "unit": "Stk", "unit_price": "85,00", "price_basis": "100", "amount": "255,00", "delivery_date": "16.12.2026"},
+      {"line_id": "3", "item_code": "PB-0903", "description": "Kabelbinder 300 x 4,8 mm", "quantity": "2.000", "unit": "Stk", "unit_price": "90,00", "price_basis": "1000", "amount": "180,00", "delivery_date": "16.12.2026"},
+      {"line_id": "4", "item_code": "PB-0904", "description": "Gewindebuchse M10", "quantity": "200", "unit": "Stk", "unit_price": "13,00 / 100 St.", "amount": "26,00", "delivery_date": "16.12.2026"},
+      {"line_id": "5", "item_code": "PB-0905", "description": "Federring M8", "quantity": "400", "unit": "Stk", "unit_price": "12,00", "price_basis": "1", "amount": "48,00", "delivery_date": "16.12.2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250409", "text": "250409", "page": 1, "line": 3},
+    "version_hint": {"value": "1", "text": "1", "page": 1, "line": 3},
+    "supplier": {"value": "Übungslieferant 09 GmbH", "text": "Übungslieferant 09 GmbH", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-02", "text": "02.12.2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "EXW Kassel", "text": "EXW Kassel", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0901", "text": "PB-0901", "page": 1, "line": 8},
+        "description": {"value": "Kugelhahn DN20 Messing", "text": "Kugelhahn DN20 Messing", "page": 1, "line": 8},
+        "quantity": {"value": "8", "text": "8", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "Stk", "page": 1, "line": 8},
+        "unit_price": {"value": "14.60", "text": "14,60", "page": 1, "line": 8},
+        "price_basis": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16.12.2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0902", "text": "PB-0902", "page": 1, "line": 9},
+        "description": {"value": "Schlauchschelle 20-32 mm", "text": "Schlauchschelle 20-32 mm", "page": 1, "line": 9},
+        "quantity": {"value": "300", "text": "300", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "Stk", "page": 1, "line": 9},
+        "unit_price": {"value": "85.00", "text": "85,00", "page": 1, "line": 9},
+        "price_basis": {"value": "100", "text": "100", "page": 1, "line": 9},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16.12.2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0903", "text": "PB-0903", "page": 1, "line": 10},
+        "description": {"value": "Kabelbinder 300 x 4,8 mm", "text": "Kabelbinder 300 x 4,8 mm", "page": 1, "line": 10},
+        "quantity": {"value": "2000", "text": "2.000", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "Stk", "page": 1, "line": 10},
+        "unit_price": {"value": "90.00", "text": "90,00", "page": 1, "line": 10},
+        "price_basis": {"value": "1000", "text": "1000", "page": 1, "line": 10},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16.12.2026", "page": 1, "line": 10}
+      },
+      {
+        "line_id": {"value": "4", "text": "4", "page": 1, "line": 11},
+        "item_code": {"value": "PB-0904", "text": "PB-0904", "page": 1, "line": 11},
+        "description": {"value": "Gewindebuchse M10", "text": "Gewindebuchse M10", "page": 1, "line": 11},
+        "quantity": {"value": "200", "text": "200", "page": 1, "line": 11},
+        "unit": {"value": "pc", "text": "Stk", "page": 1, "line": 11},
+        "unit_price": {"value": "13.00", "text": "13,00 / 100 St.", "page": 1, "line": 11},
+        "price_basis": {"value": "100", "text": "100 St.", "page": 1, "line": 11},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16.12.2026", "page": 1, "line": 11}
+      },
+      {
+        "line_id": {"value": "5", "text": "5", "page": 1, "line": 12},
+        "item_code": {"value": "PB-0905", "text": "PB-0905", "page": 1, "line": 12},
+        "description": {"value": "Federring M8", "text": "Federring M8", "page": 1, "line": 12},
+        "quantity": {"value": "400", "text": "400", "page": 1, "line": 12},
+        "unit": {"value": "pc", "text": "Stk", "page": 1, "line": 12},
+        "unit_price": {"value": "12.00", "text": "12,00", "page": 1, "line": 12},
+        "price_basis": {"value": "1", "text": "1", "page": 1, "line": 12},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16.12.2026", "page": 1, "line": 12}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "1", "origin": null, "proven": null},
+    {"line_id": "2", "value": "100", "origin": null, "proven": null},
+    {"line_id": "3", "value": "1000", "origin": null, "proven": null},
+    {"line_id": "4", "value": "100", "origin": null, "proven": null},
+    {"line_id": "5", "value": "1", "origin": null, "proven": "100"}
+  ]
+}

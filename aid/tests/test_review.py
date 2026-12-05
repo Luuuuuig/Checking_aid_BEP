@@ -410,7 +410,7 @@ def test_the_page_shows_labels_and_no_code(tmp_path, madeup_out):
                "write made, not verified: check in Exact", "write outcome not known: check in Exact",
                "not applied: an earlier change waits for a look in Exact (rule R01, set_status)",
                "no address for the supplier", "message not sent", "message bounced", "no answer in 3 working days",
-               "supplier answered: read the reply", "no question is open"]
+               "supplier answered: read the reply", "no question is open", "price basis in doubt"]
     for language in ("nl", "en"):
         labels = [row[5] for row in page_rows([FlagRow(item_id="RI1", field="price", line="1", po_value="", doc_value="", po_source="",
                                                        doc_source="", thumbnail=None, reason=reason) for reason in reasons], language)]
@@ -1057,7 +1057,8 @@ def test_the_hint_follows_a_decision_and_the_refresh(tmp_path, madeup_out):
     hint_block = show.outputs[[getattr(block, "elem_id", None) for block in show.outputs].index("review-hint")]
     shown = show.fn(waiting.case_id, "nl")
     state = shown[[type(block).__name__ for block in show.outputs].index("State")]
-    saves = rendered_saves(app, state)
+    # the line of what is left under "Zaak afsluiten" (layout B, round 2 of the redesign) follows the radio's save, chained after it
+    saves = [f for f in rendered_saves(app, state) if getattr(f.fn, "__name__", "") != "left_counted"]
     assert len(saves) == 2 and {app.default_config.blocks[target[0]].__class__.__name__ for f in saves for target in f.targets} == {"Radio", "Checkbox"}
     for f in saves:                                                          # the radio updates note, hint and tick; the tick updates note and hint
         target = app.default_config.blocks[f.targets[0][0]].__class__.__name__
@@ -1356,9 +1357,13 @@ def test_the_page_names_the_applied_changes(tmp_path, madeup_out, monkeypatch):
     galleries = [blocks.index(block) for block in blocks if isinstance(block, gr.Gallery)]
     tables = [blocks.index(block) for block in blocks if isinstance(block, gr.Dataframe)]
     [decisions] = [blocks.index(block) for block in blocks if isinstance(block, gr.Markdown) and block.value == f"## {STRINGS['nl']['decisions']}"]
-    assert isinstance(line, gr.Markdown) and line.visible is False and blocks.index(line) < decisions < min(galleries) < min(tables)
+    # layout B (round 2 of the redesign): the documents and their lists first, the line above the decisions in the panel after them
+    [review_tab] = [block for block in blocks if isinstance(block, gr.Tab) and block.id == "beoordelen"]
+    laid = laid_out(review_tab)
+    assert isinstance(line, gr.Markdown) and line.visible is False and galleries and tables
+    assert (laid.index(blocks[min(galleries)]) < laid.index(blocks[min(tables)]) < laid.index(line) < laid.index(blocks[decisions]))
     [title] = [blocks.index(block) for block in blocks if isinstance(block, gr.Markdown) and block.value == f"### {STRINGS['nl']['flags']}"]
-    assert blocks.index(line) < title                                             # and above the title of the first list, not under it
+    assert laid.index(blocks[title]) < laid.index(line)       # layout B: the lists in the fold under the documents, the line in the panel
 
 
 def test_the_line_escapes_a_line_id_for_markdown():
@@ -3882,7 +3887,7 @@ def test_the_clear_of_the_answer_of_a_close_is_the_first_request_of_a_language_s
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     language = handler_of(page, "review_texts").inputs[0]
     unqueued = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (language._id, "change") in f.targets and not f.queue]
-    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 31          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign
+    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 36          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, and pricelist_record_shown and pricelist_tier_shown of package P27
 
 
 def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, madeup_out):
@@ -3906,8 +3911,10 @@ def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, 
         chain = [f for f in page.fns.values() if f.trigger_after == pressed._id]
         names = [getattr(f.fn, "__name__", "") for f in chain]
         assert names == ["frame_after_close", "strip_after_close", "queue_after_close", "hand_label_read", "next_offered",
-                         *(["<lambda>"] if name == "close" else [])], name
-        assert [chain_after(page, f) for f in chain] == [[]] * len(chain), name             # nothing waits for another
+                         *(["<lambda>"] if name == "close" else []), "case_list_followed"], name
+        # nothing waits for another, but the foot of the case list of layout B after the strip, and its list after the case list
+        assert [[getattr(f.fn, "__name__", "") for f in chain_after(page, f)] for f in chain] == [
+            [], ["cases_foot_shown"], ["case_list_followed"], [], [], *([[]] if name == "close" else []), []], name
         after_frame, after_strip, after_queue, label, offered = chain[:5]
         assert after_frame.inputs == handler_of(page, "case_framed").inputs, name
         assert after_strip.inputs == strip.inputs and after_strip.outputs == strip.outputs, name
@@ -4019,7 +4026,7 @@ def test_the_pick_line_and_the_oldest_case(tmp_path, madeup_out):
     assert called(page, "oldest_opened", "nl")["Zaak"] == {"__type__": "update", "choices": [(f"Inkooporder 250105 (S05): {nl['case_failed_look']}, 12-11-2026 09:00",
                                                                                              failed.case_id)], "value": failed.case_id}
     assert (nl["review_pick"], nl["review_pick_none"], nl["review_open_oldest"]) == (
-        "Kies een zaak bij Zaak, of open de oudste.", "Er wachten geen zaken op uw besluit. Een nieuwe zaak verschijnt hier vanzelf.", "Oudste zaak openen")
+        "Kies een zaak in de lijst, of open de oudste.", "Er wachten geen zaken op uw besluit. Een nieuwe zaak verschijnt hier vanzelf.", "Oudste zaak openen")
 
 
 def test_the_strip_action_names_where_it_leads_and_opens_the_settings_tab(tmp_path, madeup_out):
@@ -4335,8 +4342,8 @@ def test_a_document_left_to_the_buyer_is_offered_after_the_failed_cases_and_name
     assert (nl["chip:look"], en["chip:look"]) == ("Zelf bekijken: {n}", "To look at: {n}") and "Zelf bekijken: 3" in strip["review-strip"]
     assert "To look at: 3" in called(page, "strip_ticked", "en")["review-strip"]
     assert strip["review-all"] == {"__type__": "update", "label": nl["review_all"].format(n=5)}
-    todo = "Kies het document bij Zaak, bekijk het en handel het zelf af."
-    assert (nl["todo:look"], en["todo:look"]) == (todo, "Choose the document under Case, look at it and handle it yourself.")
+    todo = "Kies het document in de lijst, bekijk het en handel het zelf af."
+    assert (nl["todo:look"], en["todo:look"]) == (todo, "Choose the document in the list, look at it and handle it yourself.")
     assert table_rows(strip["review-all-table"])[1:] == [
         ["12-11-2026 09:01", "Inkooporder 250107 (S07)", nl["state:review"], nl["todo:review"]],
         ["12-11-2026 09:01", f"Document {PHOTO}", "Zelf bekijken", todo],
@@ -4592,7 +4599,8 @@ def applied(page, name: str, *args) -> None:
 
 
 def test_the_case_parts_show_with_a_case_and_the_close_answer_stays(tmp_path, madeup_out):
-    """B3.6 of the redesign. Under the case list of "Beoordelen" a case stands in three parts, top to bottom: review-case (the banner,
+    """B3.6 of the redesign, in layout B of round 2: review-evidence in the middle column, review-case and review-close in the decision
+    panel after it (the page's order, which a narrow window reads top to bottom). A case stands in three parts: review-case (the banner,
     the hint, the line of the values entered in Exact, the notice of a failed case or of a document left to the buyer, the title
     "Besluiten" and the decision rows), review-close ("Zaak afsluiten" or "Als afgehandeld noteren", the status line under them, and
     the part to undo a write) and review-evidence (the documents and the lists). The first and the last show only while a case is
@@ -4607,7 +4615,8 @@ def test_the_case_parts_show_with_a_case_and_the_close_answer_stays(tmp_path, ma
     assert (case_part.visible, close_part.visible, undo_part.visible, evidence.visible) == (False, True, False, False)
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.id == "beoordelen"]
     tab = laid_out(review_tab)
-    assert tab.index(parts["review-pick-row"]) < tab.index(case_part) < tab.index(close_part) < tab.index(evidence)
+    # layout B (round 2 of the redesign): the view without a case, the documents, then the panel with the decisions and the close
+    assert tab.index(parts["review-pick-row"]) < tab.index(evidence) < tab.index(case_part) < tab.index(close_part)
     [banner] = [block for block in page.blocks.values() if isinstance(block, gradio.Markdown) and block.value == f"**{nl['banner']}**"]
     [title] = [block for block in page.blocks.values() if isinstance(block, gradio.Markdown) and block.value == f"## {nl['decisions']}"]
     [renderable] = page.default_config.renderables
@@ -4714,10 +4723,11 @@ def test_the_part_to_undo_a_write_closes_once_its_last_write_is_undone(tmp_path,
     assert shown.fn(None) == HIDDEN and shown.fn(f"{aid_status.ITEM_PREFIX}0123456789ab") == HIDDEN
 
 
-def test_the_review_tab_puts_the_decisions_before_the_documents(tmp_path, madeup_out):
-    """B3.8 of the redesign. "Beoordelen" follows the order of the work: the decision rows (the one gr.render), then "Zaak afsluiten"
-    and the status line, then the two documents side by side, the purchase order first (on the left) and the supplier's document,
-    560 px high each and of the class doc-view, then the three lists in the order Afwijkingen, Niet te vergelijken, Overeenkomsten,
+def test_the_review_tab_puts_the_documents_before_the_decisions(tmp_path, madeup_out):
+    """B3.8 of the redesign, as layout B of round 2 (P25 point 1, the documents first) changed it. "Beoordelen" shows the two
+    documents stacked, the purchase order first (above) and the supplier's document, each as high as its column gives it and of the
+    class doc-view, then the three lists in the fold under them, then the decision rows (the one gr.render), "Zaak afsluiten" and the
+    status line in the panel. The three lists stand in the order Afwijkingen, Niet te vergelijken, Overeenkomsten,
     each with the eight columns of the page, the reason widest and the two sources next, and the matches no higher than 360 px. With
     a case in review chosen that has a write to undo, the headings the tab shows follow the page's h1 without skipping a level (B2.4),
     and the language switch gives the headings of the new parts in English (review_texts)."""
@@ -4732,10 +4742,12 @@ def test_the_review_tab_puts_the_decisions_before_the_documents(tmp_path, madeup
     [close_button] = [block for block in tab if isinstance(block, gradio.Button) and block.value == nl["close"]]
     galleries = [block for block in tab if isinstance(block, gradio.Gallery)]
     tables = [block for block in tab if isinstance(block, gradio.Dataframe)]
-    order = [tab.index(block) for block in (renderable.container, close_button, status, *galleries, *tables)]
+    # layout B (round 2 of the redesign, P25 point 1): the documents first, stacked, each as high as its column gives it, then the
+    # lists in the fold under them, then the decisions and "Zaak afsluiten" in the panel
+    order = [tab.index(block) for block in (*galleries, *tables, renderable.container, close_button, status)]
     assert order == sorted(order) and len(galleries) == 2 and len(tables) == 3
     assert [gallery.label for gallery in galleries] == [nl["po_document"], nl["document"]]
-    assert all(gallery.height == 560 and "doc-view" in gallery.elem_classes and gallery in parts["review-documents"].children
+    assert all(gallery.height == "100%" and "doc-view" in gallery.elem_classes and gallery in parts["review-documents"].children
                for gallery in galleries)
     flags, matches, uncompared = handler_of(page, "show").outputs[3:6]
     assert tables == [flags, uncompared, matches] and matches.max_height == 360
@@ -4743,7 +4755,7 @@ def test_the_review_tab_puts_the_decisions_before_the_documents(tmp_path, madeup
     for table in tables:
         assert table.value["headers"] == headers and [int(width.rstrip("%")) for width in table.column_widths] == [5, 9, 6, 10, 10, 24, 18, 18]
     titles = [block.value for block in tab if isinstance(block, gradio.Markdown) and str(block.value).startswith("#")]
-    assert titles[titles.index(f"## {nl['record']}"):] == [f"## {nl['record']}", f"### {nl['flags']}", f"### {nl['uncompared']}", f"### {nl['matches']}"]
+    assert titles[titles.index(f"## {nl['record']}"):][:4] == [f"## {nl['record']}", f"### {nl['flags']}", f"### {nl['uncompared']}", f"### {nl['matches']}"]
     assert bound(page, "review_texts") == ([("Taal", "change")], ["Taal"], [f"## {nl['documents']}", f"## {nl['record']}", f"### {nl['undo_title']}"])
     assert called(page, "review_texts", "en") == {f"## {nl['documents']}": "## Documents", f"## {nl['record']}": "## Comparison",
                                                   f"### {nl['undo_title']}": "### Undo a write"}
@@ -4754,8 +4766,8 @@ def test_the_review_tab_puts_the_decisions_before_the_documents(tmp_path, madeup
     applied(page, "case_framed", case.case_id, "nl")
     applied(page, "record_shown", shown_state(page, case), "nl")
     shown = shown_headings(review_tab)
-    assert shown == [f"## {nl['decisions']}", f"### {nl['undo_title']}", f"## {nl['documents']}", f"## {nl['record']}", f"### {nl['flags']}",
-                     f"### {nl['uncompared']}", f"### {nl['matches']}"]
+    assert shown == [f"## {nl['review_cases']}", f"## {nl['documents']}", f"## {nl['record']}", f"### {nl['flags']}",
+                     f"### {nl['uncompared']}", f"### {nl['matches']}", f"## {nl['decisions']}", f"### {nl['undo_title']}"]
     assert skipped_headings(shown) == [] and en["undo_title"] == "Undo a write"
 
 
@@ -4777,7 +4789,12 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     of the section "Postvak en AI" (mailbox_relabelled, Task 5), which gives its heading, its status rows and the labels of its folds in
     the other language, and so does the one listener of the section "Koppeling met Exact" (exact_overview_relabelled, Task 6), which
     gives its overview, ways back and steppers in the other language, and so does the one listener of the section "Stand van de
-    assistent" (assistant_status_shown, Task 7), which gives its lead and its status rows in the other language."""
+    assistent" (assistant_status_shown, Task 7), which gives its lead and its status rows in the other language, and so does the one
+    listener of the compact settings of round 2 (compact_relabelled, Task 4 of 4 December 2026), which gives the three headings of
+    "Uw regels" and "Sluiten" of the supplier form in the other language. Package P27 adds two to the tab "Prijslijst", each a read of
+    the aid's own files that asks Microsoft nothing: the block of the record above the supplier (pricelist_record_shown) and the line
+    of the price column kept for the supplier (pricelist_tier_shown); both skip the queue on the switch, and their reads after a press
+    of the tab keep it."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)                  # the page of this PC, with its settings file: every tab
     language = handler_of(page, "review_texts").inputs[0]
     on_switch = [(getattr(f.fn, "__name__", ""), f) for f in page.fns.values() if (language._id, "change") in f.targets]
@@ -4786,12 +4803,17 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
              "files_relabel", "hand_relabel", "pricelist_relabel", "pricelists_opened", "queue_ticked", "relabel", "strip_ticked",
              "tryout_cart_relabel", "tryout_relabel", "<lambda>"]            # the last: the relabel of the tabs Beoordelen and Instellingen
     redesign = ["looks_relabelled", "rail_filled", "rules_relabelled", "suppliers_relabelled",
-                "mailbox_relabelled", "exact_overview_relabelled", "assistant_status_shown"]     # the settings redesign of 3 December 2026, one per lane
-    assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign])
+                "mailbox_relabelled", "exact_overview_relabelled", "assistant_status_shown",     # the settings redesign of 3 December 2026, one per lane
+                "compact_relabelled",                                                           # round 2 of 4 December 2026, Task 4 (Instellingen compact)
+                "review_b_relabelled"]                                                            # round 2 of 4 December 2026: Beoordelen in layout B
+    round2 = ["files_words_styled"]                  # round 2 of the redesign (plan of 4 December 2026), at most one per lane: the other tabs
+    p27 = ["pricelist_record_shown", "pricelist_tier_shown"]                # package P27: the record and the price column of the tab Prijslijst
+    assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign,
+                                                                           *round2, *p27])
     queued = [(name, f) for name, f in on_switch if f.queue]
     assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "reader_shown",
                                                   "sections_relabelled", "settings_relabel"]
-    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) and [name for name, f in queued if f.renderable is not None] == ["apply"]
+    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) and [name for name, f in queued if f.renderable is not None] == ["apply"]
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.label == STRINGS["nl"]["review_tab"]]
     assert [f.outputs[0] is review_tab for name, f in on_switch if name == "<lambda>"] == [False, True]      # the settings tab's own stays queued
     assert [f.queue for name, f in on_switch if name == "<lambda>"] == [True, False]
@@ -5008,7 +5030,8 @@ def test_a_line_outside_its_page_is_not_marked_and_the_case_is_still_shown(tmp_p
 def test_the_page_marks_the_cited_lines_on_both_documents_and_changes_nothing_else(tmp_path, madeup_out):
     """Finding 10. show draws each mark of the view on the page image it shows: the line's box, 3 pixels wider on every side, keeps
     its ink and takes the tint of attention as its ground, edged with 2 pixels in the mark colour of attention (#FFFBEB and #B45309,
-    the tokens of aid/review/look.py); every pixel outside that box is as the view renders it. show keeps the number and the kind of
+    the tokens of aid/review/look.py); every pixel outside that box and the disc of its point's number left of it (round 2, P25) is
+    as the view renders it. show keeps the number and the kind of
     its outputs, and a case without marks shows its pages as they are."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
@@ -5028,7 +5051,8 @@ def test_the_page_marks_the_cited_lines_on_both_documents_and_changes_nothing_el
         marked = images[0].convert("RGB")
         left, top = math.floor(mark.box[0]) - 3, math.floor(mark.box[1]) - 3
         right, bottom = math.ceil(mark.box[2]) + 3, math.ceil(mark.box[3]) + 3
-        assert ImageChops.difference(rendered_page, marked).getbbox() == (left, top, right + 1, bottom + 1)     # nothing outside it
+        # nothing outside it and the disc of its point's number (P25), 20 pixels left of it within its height
+        assert ImageChops.difference(rendered_page, marked).getbbox() == (left - 20, top, right + 1, bottom + 1)
         assert {marked.getpixel(corner) for corner in ((left, top), (right, bottom), (left + 1, bottom - 1), (right - 1, top + 1))} == {edge}
         assert rendered_page.getpixel((left + 2, top + 2)) == (255, 255, 255) and marked.getpixel((left + 2, top + 2)) == tint
         inside = (left + 2, top + 2, right - 1, bottom - 1)
@@ -5077,6 +5101,8 @@ def decision_rows(page, state: dict, language: str = "nl") -> dict[str, SimpleNa
     saves = [f for f in page.default_config.fns.values() if getattr(f, "rendered_in", None) is renderable]
     found = {}
     for row in page.default_config.blocks[renderable.container_id].children:
+        if "decision-row" not in (row.elem_classes or []):          # the count of the prices under a basis from elsewhere (basis_note)
+            continue
         left, right = row.children
         [what] = left.children
         radio, foot = bare(right.children[0]), right.children[1]
@@ -5297,6 +5323,19 @@ def test_a_decision_to_ask_says_the_question_will_not_go_while_nobody_is_signed_
     assert pressed_close(page, c) == (LAPSED, c.case_id) and mailbox.calls == []
 
 
+def said(html: str) -> str:
+    """What a point's block in the decision panel of layout B (_point_html) says, in the grammar a decision row said it in before
+    round 2 of the redesign: its heading in bold, its values and its reason joined by " · ", what a price row says of its basis
+    (P29, basis_text), and each source line, a paragraph each; its number and its state words left out."""
+    head = re.search(r'<p class="ia-point-head">(.*?)</p>', html).group(1)
+    plain = lambda part: unescape(re.sub(r"<[^>]+>", "", part))
+    told = " · ".join(plain(part) for part in re.findall(r'<p class="ia-point-(?:values|reason)">(.*?)</p>', html))
+    bases = [plain(part) for part in re.findall(r'<p class="ia-point-basis">(.*?)</p>', html)]
+    sources = [plain(part) for fold in re.findall(r"</summary>(.*?)</details>", html) for part in re.findall(r"<p>(.*?)</p>", fold)]
+    return "\n\n".join(part for part in [f"**{plain(re.search(r'<strong>(.*?)</strong>', head).group(1))}**", told, *bases, *sources]
+                       if part)
+
+
 def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     """B3.5 of the redesign (spec 2.1.1). A decision row is a Row of its own (class decision-row): on its left (a column of scale 2,
     which the browser widens as it does a column, holding the Markdown of class decision-what) what is decided, each fact once; on
@@ -5313,12 +5352,12 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     page = build_app(d)
     state = shown_state(page, c)
     [row] = state["lists"]["flags"]
-    po_text, doc_text = (hand_list._markdown(source.split(": ", 1)[1]) for source in (row.po_source, row.doc_source))
+    po_text, doc_text = (source.split(": ", 1)[1] for source in (row.po_source, row.doc_source))
     shown = {language: decision_rows(page, state, language)["RI1"] for language in ("nl", "en")}
-    assert shown["nl"].what.value == ("**Prijs, regel 1**\n\nInkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel\n\n"
+    assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel\n\n"
                                       f"Gelezen op de inkooporder (pagina 1, tekstregel 8): {po_text}\n\n"
                                       f"Gelezen bij de leverancier (pagina 1, tekstregel 8): {doc_text}")
-    assert shown["en"].what.value == ("**Price, line 1**\n\nPurchase order 12.50 → supplier 14.00 · Price difference above the threshold\n\n"
+    assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → supplier 14.00 · Price difference above the threshold\n\n"
                                       f"Read on the purchase order (page 1, text line 8): {po_text}\n\n"
                                       f"Read in the supplier's document (page 1, text line 8): {doc_text}")
     assert "1 KM-0701 Klephuis DN25 3 st 12,50 1 16-11-2026" in shown["nl"].what.value
@@ -5329,28 +5368,29 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert [(mark.page, mark.box) for mark in view.doc_marks] == [(1, pytest.approx(boxed(c.input_files[0], 1, 8)))]
     found = shown["nl"]
     assert found.row.elem_classes == ["decision-row"] and isinstance(found.row, gradio.Row)
-    assert found.what.elem_classes == ["decision-what"] and isinstance(found.what, gradio.Markdown)
+    assert found.what.elem_classes == ["decision-what"] and isinstance(found.what, gradio.HTML)
     assert isinstance(found.left, gradio.Column) and found.left.scale == 2 and isinstance(found.right, gradio.Column) and found.right.scale == 3
     assert found.foot.elem_classes == ["decision-foot"] and isinstance(found.foot, gradio.Row) and found.radio.label == nl["decision"]
-    assert found.radio.choices == [("Waarde van de leverancier overnemen", "confirm"), ("Waarde van de inkooporder houden", "keep"),
-                                   ("Leverancier vragen", "ask"), ("Onopgelost laten", "unresolved")]
-    assert shown["en"].radio.choices == [("Take the supplier's value", "confirm"), ("Keep the purchase order's value", "keep"),
-                                         ("Ask the supplier", "ask"), ("Leave unresolved", "unresolved")]
+    # the short words of layout B (round 2 of the redesign), each with today's full sentence as its title (PAGE_JS)
+    assert found.radio.choices == [("Overnemen", "confirm"), ("Houden", "keep"), ("Vragen", "ask"), ("Onopgelost", "unresolved")]
+    assert shown["en"].radio.choices == [("Take over", "confirm"), ("Keep", "keep"), ("Ask", "ask"), ("Unresolved", "unresolved")]
+    assert [nl[decision] for decision in ("confirm", "keep", "ask", "unresolved")] == [
+        "Waarde van de leverancier overnemen", "Waarde van de inkooporder houden", "Leverancier vragen", "Onopgelost laten"]
     assert (nl["source_po"], nl["source_doc"], nl["source_place"]) == ("Gelezen op de inkooporder", "Gelezen bij de leverancier", "pagina {page}, tekstregel {line}")
     # a delivery date in the day form of both languages; a row without values; a row of an item about the whole case
     dated, _ = run(d, madeup_out, "MU15", "250115", now=LATER)
     for language, words in (("nl", "Inkooporder 16-11-2026 → leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
                             ("en", "Purchase order 16-11-2026 → supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
-        assert decision_rows(page, shown_state(page, dated), language)["RI1"].what.value.split("\n\n")[1] == words
+        assert said(decision_rows(page, shown_state(page, dated), language)["RI1"].what.value).split("\n\n")[1] == words
     bare, _ = run(d, madeup_out, "MU12", "250112", now=LATER + timedelta(minutes=1))
     rows = decision_rows(page, shown_state(page, bare))
-    assert [row.what.value for row in rows.values()] == ["**Prijs, regel 1**\n\nOmrekening van de eenheid onbekend",
+    assert [said(row.what.value) for row in rows.values()] == ["**Prijs, regel 1**\n\nOmrekening van de eenheid onbekend",
                                                          "**Aantal, regel 1**\n\nOmrekening van de eenheid onbekend"]
     new_d = deps(tmp_path / "new", madeup_out, settings=NEW_SUPPLIER)
     new, _ = run(new_d, madeup_out, "MU01", "250101")
     new_page = build_app(new_d)
-    assert [row.what.value for row in decision_rows(new_page, shown_state(new_page, new)).values()] == ["**Nieuwe leverancier**"]
-    assert [row.what.value for row in decision_rows(new_page, shown_state(new_page, new, "en"), "en").values()] == ["**New supplier**"]
+    assert [said(row.what.value) for row in decision_rows(new_page, shown_state(new_page, new)).values()] == ["**Nieuwe leverancier**"]
+    assert [said(row.what.value) for row in decision_rows(new_page, shown_state(new_page, new, "en"), "en").values()] == ["**New supplier**"]
 
 
 # --- numbers and days in the language's form, and the case list (chunk 3 of the redesign, spec 3.2 and 4.6) ---
@@ -5633,8 +5673,13 @@ def test_a_request_that_still_carries_a_case_the_page_just_closed_is_answered(tm
         assert answer == {"review-failed": {"__type__": "update", "value": "", "visible": False},
                           "review-handled": {"__type__": "update", "value": en["handled_go"], "visible": False}}
     # and queue_after_close (twice: after a close and after "Als afgehandeld noteren"), which answers as queue_ticked does
-    assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if not f.preprocess) == [
+    # and those of layout B (round 2 of the redesign) that take "Zaak", each with as_sent: the case list, its title (after show and
+    # after the timer) and what is left
+    unchecked = sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if not f.preprocess)
+    layout_b = ("case_list_followed", "case_titled", "left_counted", "review_b_relabelled")
+    assert [name for name in unchecked if name not in layout_b] == [
         "failed_relabel", "queue_after_close", "queue_after_close", "queue_ticked", "relabel"]
+    assert [unchecked.count(name) for name in layout_b] == [10, 2, 1, 1]
     for press, values in (("close", [case.case_id, "en"]), ("handled_marked", [case.case_id, "en"])):
         other = SessionState(page)                   # a session of its own, whose list is empty as well: the case is not offered
         with pytest.raises(gradio.Error, match="is not in the list of choices"):

@@ -291,7 +291,9 @@ def test_on_a_public_link_and_without_a_file_the_new_handlers_are_not_there_eith
 
 def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
     """The head holds the help line and "Leverancier toevoegen" at its right; below it the search and the table at the left, and the
-    form of one supplier at the right as one column, its title first, so that more rules per supplier are more rows of it."""
+    form of one supplier at the right as one column, its title first, so that more rules per supplier are more rows of it. Since round 2
+    (Task 4, Instellingen compact) the search and the count stand in the head, with the help behind a question mark, and the title
+    shares a row (supplier-form-head) with "Sluiten"."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -301,14 +303,15 @@ def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
     assert by_id(page, "suppliers-add") in inside(head) and by_id(page, "suppliers-add").value == nl["settings_supplier_new"]
     listing, form = by_id(page, "suppliers-list"), by_id(page, "supplier-form")
     assert [child for child in body.children] == [listing, form] and isinstance(form, gr.Column)
-    for elem_id in ("suppliers-search", "suppliers-count", "suppliers-table"):
-        assert by_id(page, elem_id) in inside(listing)
+    for elem_id in ("suppliers-search", "suppliers-count"):
+        assert by_id(page, elem_id) in inside(head)
+    assert by_id(page, "suppliers-table") in inside(listing)
     labels = [getattr(block, "label", None) for block in inside(form) if isinstance(block, (gr.Textbox, gr.Checkbox))]
     assert labels == [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["settings_supplier_lead_time"],
                       nl["settings_supplier_review"], nl["settings_supplier_messages_off"], nl["settings_supplier_incoterm"],
                       nl["settings_supplier_price"]]
-    assert not [block for block in inside(form) if isinstance(block, gr.Row) and block.elem_id != "supplier-remove-confirm"]
-    assert inside(form)[1] is by_id(page, "supplier-form-title")
+    assert not [block for block in inside(form) if isinstance(block, gr.Row) and block.elem_id not in ("supplier-remove-confirm", "supplier-form-head")]
+    assert inside(form)[1] is by_id(page, "supplier-form-head") and inside(form)[2] is by_id(page, "supplier-form-title")
     search = by_id(page, "suppliers-search")
     assert (search.label, search.placeholder, search.show_label) == (nl["suppliers_search"], nl["suppliers_search_placeholder"], False)
 

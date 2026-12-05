@@ -1,0 +1,101 @@
+{
+  "case_id": "PB06",
+  "about": "An English table that states no price basis anywhere: its price column is titled \"Price\" and it prints no line amounts, so the basis is assumed to be 1, as the PO's. The unit column is titled \"Unit\", a word for one unit, which is no basis of the price column. The currency is printed as \"€\".",
+  "po": {
+    "po_number": "250406",
+    "supplier": "Practice Supplier 06 Ltd",
+    "currency": "EUR",
+    "incoterm": "CPT Eindhoven",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-12-01",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0601", "description": "Manometer 0-10 bar", "quantity": "6", "unit": "pc", "unit_price": "18.40", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "2", "item_code": "PB-0602", "description": "Terugslagklep 1/4 inch", "quantity": "12", "unit": "pc", "unit_price": "9.75", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "3", "item_code": "PB-0603", "description": "Luchtfilterelement", "quantity": "4", "unit": "pc", "unit_price": "26.00", "price_basis": "1", "delivery_date": "2026-12-16"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "no_basis_en",
+    "language": "en",
+    "header": [
+      "Practice Supplier 06 Ltd",
+      "Order confirmation",
+      "Your PO number: 250406",
+      "Date: 2026-12-03",
+      "Currency: €",
+      "Delivery terms: CPT Eindhoven"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "No.", "cell": "line_id"},
+      {"title": "Item code", "cell": "item_code"},
+      {"title": "Description", "cell": "description"},
+      {"title": "Quantity", "cell": "quantity", "align": "right"},
+      {"title": "Unit", "cell": "unit"},
+      {"title": "Price", "cell": "unit_price", "align": "right"},
+      {"title": "Delivery date", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0601", "description": "Pressure gauge 0-10 bar", "quantity": "6", "unit": "pcs", "unit_price": "18.40", "delivery_date": "2026-12-16"},
+      {"line_id": "2", "item_code": "PB-0602", "description": "Check valve 1/4 inch", "quantity": "12", "unit": "pcs", "unit_price": "9.75", "delivery_date": "2026-12-16"},
+      {"line_id": "3", "item_code": "PB-0603", "description": "Air filter element", "quantity": "4", "unit": "pcs", "unit_price": "26.00", "delivery_date": "2026-12-16"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250406", "text": "250406", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Practice Supplier 06 Ltd", "text": "Practice Supplier 06 Ltd", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-03", "text": "2026-12-03", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "€", "page": 1, "line": 5},
+    "incoterm": {"value": "CPT Eindhoven", "text": "CPT Eindhoven", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0601", "text": "PB-0601", "page": 1, "line": 8},
+        "description": {"value": "Pressure gauge 0-10 bar", "text": "Pressure gauge 0-10 bar", "page": 1, "line": 8},
+        "quantity": {"value": "6", "text": "6", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "pcs", "page": 1, "line": 8},
+        "unit_price": {"value": "18.40", "text": "18.40", "page": 1, "line": 8},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "2026-12-16", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0602", "text": "PB-0602", "page": 1, "line": 9},
+        "description": {"value": "Check valve 1/4 inch", "text": "Check valve 1/4 inch", "page": 1, "line": 9},
+        "quantity": {"value": "12", "text": "12", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "pcs", "page": 1, "line": 9},
+        "unit_price": {"value": "9.75", "text": "9.75", "page": 1, "line": 9},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "2026-12-16", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0603", "text": "PB-0603", "page": 1, "line": 10},
+        "description": {"value": "Air filter element", "text": "Air filter element", "page": 1, "line": 10},
+        "quantity": {"value": "4", "text": "4", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "pcs", "page": 1, "line": 10},
+        "unit_price": {"value": "26.00", "text": "26.00", "page": 1, "line": 10},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "2026-12-16", "page": 1, "line": 10}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "1", "origin": "assumed", "proven": null},
+    {"line_id": "2", "value": "1", "origin": "assumed", "proven": null},
+    {"line_id": "3", "value": "1", "origin": "assumed", "proven": null}
+  ]
+}

@@ -1484,3 +1484,133 @@ def test_a_workbook_is_read_as_its_one_sheet_whatever_stands_beside_its_table(tm
         second[place].font = Font(bold=True)                              # formatted cells that hold nothing
     book.save(beside)
     assert [(row.item_code, row.price) for row in read_articles(wrong_dimensions(beside), ARTICLE_COLUMNS).rows] == [("KM-1001", "12.5")]
+
+
+# --- P27: the record of each price list put on the list, and the suppliers without a list this year ---
+
+import hashlib  # noqa: E402
+
+from aid.pricelist import RECORD_FILE, Compared, compared, note_compared, without_list  # noqa: E402
+
+TABLE_HEADERS = ["Artikel", "Inkoopprijs in Exact", "Prijs op de lijst", "Uitkomst"]
+
+
+def saved_table(cases_root: Path, noted: Compared) -> list[list[str]]:
+    """The rows of the table that note_compared saved, its titles first."""
+    data = (cases_root / noted.table).read_bytes()
+    assert data.startswith(b"\xef\xbb\xbf")                               # a byte order mark, so that Excel reads it as UTF-8
+    return list(csv.reader(data.decode("utf-8-sig").splitlines(), delimiter=";"))
+
+
+def test_a_list_put_on_the_list_is_recorded_with_its_table_also_when_nothing_changes(tmp_path):
+    """P27, point 2: each comparison put on the list is saved and logged. The record holds one line per list, also for a list that
+    changes no price; the table the page showed is saved beside the list's write log, and the line names it."""
+    root = tmp_path / "cases"
+    listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.50"), item("KM-9999", "4.10")])
+    result = import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    assert result.updated == []                                           # nothing changes: one row unchanged, one unknown
+    columns = {"item_code": "item_code", "price": "price"}
+    rows = [["KM-1001", "12,50", "12,50", "ongewijzigd"], ["KM-9999", "", "", "artikel niet bekend in Exact"]]
+    noted = note_compared(root, "S01", listed, columns, result, 0, TABLE_HEADERS, rows, NOW)
+    assert re.fullmatch(r"pricelists/2026-11-18/comparison_20261118T093000_[0-9a-f]{8}\.csv", noted.table)
+    assert noted == Compared(at="2026-11-18T09:30:00", supplier="S01", file="lijst.csv", sha256=hashlib.sha256(listed.read_bytes()).hexdigest(),
+                             list_id="pricelist_S01_20261118T093000", price_column="price", columns=columns,
+                             outcomes={"unchanged": 1, "unknown article": 1}, on_list=0, table=noted.table)
+    assert saved_table(root, noted) == [TABLE_HEADERS, *rows]
+    assert compared(root) == [noted]
+    # a second list, of another supplier and in the same second: a line and a table of its own
+    other = write_csv(tmp_path / "lijst S02.csv", [item("KM-1001", "12.70")])
+    changed = import_price_list(other, "S02", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    second = note_compared(root, "S02", other, {"item_code": "item_code", "price": "Zilver"}, changed, 1, TABLE_HEADERS,
+                           [["KM-1001", "12,50", "12,70", "prijs verandert"]], NOW)
+    assert (second.outcomes, second.on_list, second.price_column) == ({"changes": 1}, 1, "Zilver") and second.table != noted.table
+    assert compared(root) == [noted, second]
+    lines = (root / "pricelists" / RECORD_FILE).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["supplier"] for line in lines] == ["S01", "S02"]
+
+
+def test_the_record_passes_over_a_line_it_cannot_read(tmp_path):
+    """A line cut off, or one that is no record of a list, is passed over; no file is no list."""
+    root = tmp_path / "cases"
+    assert compared(root) == []
+    listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70")])
+    result = import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    noted = note_compared(root, "S01", listed, {"item_code": "item_code", "price": "price"}, result, 1, TABLE_HEADERS, [], NOW)
+    record = root / "pricelists" / RECORD_FILE
+    with open(record, "a", encoding="utf-8") as f:
+        f.write('{"at": "2026-11-18T09:31:00", "supplier": 7}\n[1, 2]\n{"at": "2026-11-18T09:3')
+    assert compared(root) == [noted]
+    later = note_compared(root, "S01", listed, {"item_code": "item_code", "price": "price"}, result, 1, TABLE_HEADERS, [], NOW + timedelta(minutes=5))
+    assert compared(root) == [noted, later]                               # a line after a cut-off one starts on a line of its own
+
+
+def test_a_saved_table_holds_no_formula(tmp_path):
+    """A cell of a supplier's list that Excel would read as a formula is saved as text: a quote before =, +, @ and a minus that no
+    digit follows. A negative price stays a number."""
+    root = tmp_path / "cases"
+    listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70")])
+    result = import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    rows = [["=1+1", "+31", "@som", "-A1"], ["KM-1001", "-1,50", "\tx", "prijs verandert"]]
+    noted = note_compared(root, "S01", listed, {"item_code": "item_code", "price": "price"}, result, 1, TABLE_HEADERS, rows, NOW)
+    assert saved_table(root, noted)[1:] == [["'=1+1", "'+31", "'@som", "'-A1"], ["KM-1001", "-1,50", "'\tx", "prijs verandert"]]
+
+
+def test_the_suppliers_without_a_price_list_this_year_are_named_with_their_last_list(tmp_path):
+    """P27, point 4: of the suppliers whose purchase prices the aid holds, in the order they were first stored, those whose last
+    price list put on the list is from before this year, with its time, and those without one. A list counts by the record and, for
+    a list put on the list before the record was kept, by the case id of its prepared changes. A name in other capitals or spaces is
+    the stored supplier's."""
+    root = tmp_path / "cases"
+    assert without_list(root, 2026) == []
+    for name in ("S01", "S02", "S03", "S04"):
+        store_current(root, articles(tmp_path / f"{name}.csv", [["KM-1001", "Slang", "12,50"]]), ARTICLE_COLUMNS, True, STORED, name)
+    columns = {"item_code": "item_code", "price": "price"}
+    this_year = write_csv(tmp_path / "s01.csv", [item("KM-1001", "12.70")])
+    note_compared(root, " s 01 ", this_year, columns, import_price_list(this_year, "S01", CURRENT, PreparedWriter(tmp_path / "elsewhere"), NOW),
+                  1, TABLE_HEADERS, [], NOW)
+    before = datetime(2025, 11, 14, 10, 0)                                # a list of S02 before the record: its prepared changes only
+    old = write_csv(tmp_path / "s02.csv", [item("KM-1001", "12.70", valid_from="", valid_to="")])
+    assert len(import_price_list(old, "S02", CURRENT, PreparedWriter(root / "prepared"), before).updated) == 1
+    last_year = datetime(2025, 3, 14, 8, 5)
+    note_compared(root, "S04", old, columns, import_price_list(old, "S04", CURRENT, PreparedWriter(tmp_path / "elsewhere"), last_year),
+                  0, TABLE_HEADERS, [], last_year)
+    assert without_list(root, 2026) == [("S02", before), ("S03", None), ("S04", last_year)]
+    assert without_list(root, 2025) == [("S03", None)]
+
+
+def test_a_minus_before_a_formula_is_quoted_and_a_negative_number_is_not(tmp_path):
+    """The second reader's finding 1: a minus that a digit follows may start a formula too ("-2+3+cmd|..."), so only a cell that is
+    a number as a whole keeps its minus without a quote."""
+    root = tmp_path / "cases"
+    listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70")])
+    result = import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    rows = [["-2+3+cmd|' /C calc'!A0", "-1+1", "-1,50", "-1.234,50"], ["-7", "-0.5", "-12,", "-"]]
+    noted = note_compared(root, "S01", listed, {"item_code": "item_code", "price": "price"}, result, 1, TABLE_HEADERS, rows, NOW)
+    assert saved_table(root, noted)[1:] == [["'-2+3+cmd|' /C calc'!A0", "'-1+1", "-1,50", "-1.234,50"], ["-7", "-0.5", "'-12,", "'-"]]
+
+
+def test_a_record_line_survives_odd_characters_and_a_time_with_a_zone_is_passed_over(tmp_path):
+    """The second reader's findings 4 and 5: a file name or a column title with a character that Python takes for a line break
+    (U+0085, U+2028, U+2029) keeps its line whole, and a line whose time names a zone, which cannot be compared with the others, is
+    passed over like any line the record does not hold."""
+    root = tmp_path / "cases"
+    listed = write_csv(tmp_path / "lijst S01.csv", [item("KM-1001", "12.70")])
+    result = import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW)
+    odd = note_compared(root, "S01", listed, {"item_code": "item_code", "price": "Goud\u0085 "}, result, 1, TABLE_HEADERS, [], NOW)
+    with open(root / "pricelists" / RECORD_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(odd._asdict() | {"at": "2026-11-18T09:40:00+01:00"}) + "\n")
+    assert compared(root) == [odd] and odd.price_column == "Goud\u0085 " and odd.file == "lijst S01.csv"
+
+
+def test_a_record_that_cannot_be_read_leaves_the_overview_to_the_prepared_changes(tmp_path):
+    """The second reader's finding 3: without_list reads a record that cannot be opened as no record, and knows the lists by their
+    prepared changes alone."""
+    root = tmp_path / "cases"
+    for name in ("S01", "S02"):
+        store_current(root, articles(tmp_path / f"{name}.csv", [["KM-1001", "Slang", "12,50"]]), ARTICLE_COLUMNS, True, STORED, name)
+    listed = write_csv(tmp_path / "s01.csv", [item("KM-1001", "12.70")])
+    assert len(import_price_list(listed, "S01", CURRENT, PreparedWriter(root / "prepared"), NOW).updated) == 1
+    (root / "pricelists" / RECORD_FILE).mkdir(parents=True)
+    with pytest.raises(OSError):
+        compared(root)
+    assert without_list(root, 2026) == [("S02", None)]

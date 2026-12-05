@@ -23,7 +23,12 @@ item_id is that of the first review item that names its finding (RI1, RI2, ...),
 routing numbers the uncompared items; M1, M2, ... for the matches, which have no id), and the page offers the four decisions on
 every row whose item_id is a review item ("ask" only where decide takes it). A row shows its values in normal form (else as printed; a match its value on both
 sides, an uncompared item none), its sources as "p<page> r<line>: <text>", and its reason: the review item's, else the flag's
-detail or the uncompared item's reason. thumbnail is None, kept for a later crop of the cited line. reapproval_banner is true when
+detail or the uncompared item's reason. A price row also holds its bases: the price basis of each document line of its finding as
+step 02 of the case holds the lines (_bases: the last line of an id counts, as in the comparison; none when the step cannot be
+read), on a difference or a match with the basis of its PO line as the routing context holds it ("1" for a PO line that states
+none), and on an uncompared item without one; but only when one of those bases did not stand on its line or is in doubt
+(DocValue.origin and DocValue.doubt of aid/schema.py), which the page says (basis_text of aid/review/page.py), so that a row whose
+bases all stood on their lines is as it was. thumbnail is None, kept for a later crop of the cited line. reapproval_banner is true when
 the PO is above the buyer's authorization, by the routing context of step 06, or by the selected version of step 01 without it.
 entered names the values entered in Exact that the case was compared with in place of the selected version's own, as step
 03_entered of the case holds them (aid/pipeline.py), and entered_unread says that the list of them could not be read when the case
@@ -42,8 +47,23 @@ from the page's size in points times DPI/72 by more than 2 pixels (a page cut to
 /Rotate turns, which the aid does not mark (its text layer and its turned image need not agree where a line stands, as with a turn
 written as 90.0), and a line that does not lie on the page's image (text of the text layer printed above or beside the page, hidden
 or cut off), so that a mark is never drawn in the wrong place; reading the boxes never raises into the page: any error means no
-marks. The matches and the uncompared items are not marked. The page draws the marks on the page images it shows
-(aid/review/page.py).
+marks. The matches and the uncompared items are not marked, but for a line that could not be paired (below): its lines get a
+mark whose edge the page draws dashed (LineMark.dashed), the supplier's line on the supplier's document and each candidate line of
+the purchase order on the purchase order, once each, by the first item of the line; such a line is marked where a source of its
+reading cites it (its item code's, else its description's, else that of another of its values), by the same rules as above. A
+price item whose basis is in doubt (the pipeline's rule K01, BASIS_DOUBT) is uncompared and has no values, so the supplier's lines
+whose basis is in doubt are marked too, as a difference is, by the item and by the line's unit price as step 02 read it, else by
+another of its values as a line that could not be paired is (_doubted_lines), so that the buyer finds the line its block names. The
+page draws the marks on the page images it shows, each with the number of its point (LineMark.number, which the view leaves
+empty: aid/review/page.py numbers the points).
+
+A line that could not be paired (P25 of the open work packages, points 2 and 3). The review items whose reason is "match uncertain"
+on an uncompared item of that reason (an uncertain pair of the matching, which compares nothing of its lines) are in `unpaired`
+(Unpaired), by item id: the supplier's lines of the pair, the first as the number the page names it by (its id when that is a
+whole number, else its place in the reading), and the cause, read from the reading of the supplier's document that the case was
+compared on (step 02 of the case, read_document): "unsure" when that line's item code is marked uncertain, "missing" when it has
+none, else "other" (a code on several lines of the order, the code of another line, a line claimed twice, candidates by their
+description only, or a reading that cannot be read). The page shows the items of one such line as one point.
 """
 import io
 import json
@@ -58,12 +78,12 @@ from pydantic import BaseModel
 from aid.case import Case
 from aid.comparison import Findings, Flag, Match, Uncompared
 from aid.messaging import _append_line           # the lines of a file of records, appended as the messaging module appends them
-from aid.pipeline import LOOKS, RESULT_FILE, CaseResult, ReviewItem, asked_by_the_run
+from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, CaseResult, ReviewItem, asked_by_the_run
 from aid.po_store import PoStore, PoVersion
 from aid.readers.pdf_text import line_boxes, page_count, render_page
 from aid.routing import CaseContext, findings_by_id
 from aid.routing import _shown                   # a value as the routing's questions show it
-from aid.schema import DocValue
+from aid.schema import DocLine, DocValue, Document
 from aid.tryout_mark import case_is_tryout, tryout_case
 
 DECISIONS_FILE = "decisions.jsonl"
@@ -84,6 +104,13 @@ class CaseSummary(BaseModel):
     tryout: bool = False                         # whether the case is made from a try-out (aid/tryout_mark.py)
 
 
+class LineBasis(BaseModel):
+    """The price basis of a document line of a price row, as step 02 holds it (see the module docstring)."""
+    line_id: str
+    basis: DocValue                              # the line's price_basis, with its origin and its doubt (aid/schema.py)
+    po_basis: str | None                         # the PO line's basis on a difference or a match ("1" when it states none), else None
+
+
 class FlagRow(BaseModel):
     """One row of a list of the page (see the module docstring)."""
     item_id: str
@@ -95,6 +122,7 @@ class FlagRow(BaseModel):
     doc_source: str
     thumbnail: bytes | None
     reason: str = ""
+    bases: list[LineBasis] = []                  # a price row's document lines with their bases, when one came from elsewhere
 
 
 class EnteredValue(BaseModel):
@@ -105,10 +133,21 @@ class EnteredValue(BaseModel):
 
 
 class LineMark(BaseModel):
-    """A line of a document that a difference was read from, as the page marks it (see the module docstring)."""
+    """A line of a document that a difference was read from, or a line of a line that could not be paired, as the page marks it (see
+    the module docstring)."""
     page: int                                    # counted from 1
     box: tuple[float, float, float, float]       # left, top, right, bottom, in pixels of the page image of _pages, at DPI
-    item_id: str                                 # the row of the differences that cites the line
+    item_id: str                                 # the row of the differences that cites the line, or the first item of the unpaired line
+    number: int | None = None                    # the number of its point on the page (point_groups of aid/review/page.py); the view gives none
+    dashed: bool = False                         # a line of a line that could not be paired: the page draws its edge dashed
+
+
+class Unpaired(BaseModel):
+    """A review item "match uncertain": the supplier's line that could not be paired, and why, as the case's records give it (see the
+    module docstring)."""
+    doc_lines: tuple[str, ...]                   # the line ids of the supplier's document in the uncertain pair, as the reading gives them
+    line: int | None                             # the first of them as the number the page names it by; None when the reading lacks it
+    cause: Literal["unsure", "missing", "other"]
 
 
 class CaseView(BaseModel, arbitrary_types_allowed=True):
@@ -126,6 +165,7 @@ class CaseView(BaseModel, arbitrary_types_allowed=True):
     compared: bool = True                        # False when nothing was compared: the result holds no findings
     doc_marks: list[LineMark] = []               # the lines of the supplier's document that the differences were read from
     po_marks: list[LineMark] = []                # the lines of the selected version's PDF that the differences were read from
+    unpaired: dict[str, Unpaired] = {}           # the review items "match uncertain", by item id, with their line and its cause
 
 
 # --- the open cases and the view ---
@@ -175,7 +215,10 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
     export names its export, which has no pages and is not looked up."""
     result = _saved_result(case)
     meta = json.loads((case.root / "case.json").read_text(encoding="utf-8"))
-    flags, matches, uncompared, read = _rows(result)
+    context = _context(case, result)
+    flags, matches, uncompared, read = _rows(result, _bases(case), context.po_basis)
+    reading = _reading(case)
+    unpaired, doc_lines, po_lines = _unpaired(result, reading)
     version = _selected_version(case, result)
     pdf = version.pdf_path if version is not None else None
     if version is not None and store is not None and Path(pdf).name == "po.pdf" and not Path(pdf).is_file():
@@ -186,10 +229,99 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
     doc_pages, po_pages = _pages(document), _pages(pdf)
     return CaseView(summary=summary, doc_pages=doc_pages, po_pages=po_pages, flags=flags, matches=matches, uncompared=uncompared,
                     decisions={item_id: record["decision"] for item_id, record in _decisions(case).items()},
-                    reapproval_banner=bool(_context(case, result).po_above_authorization), entered=entered, entered_unread=unread,
+                    reapproval_banner=bool(context.po_above_authorization), entered=entered, entered_unread=unread,
                     compared=result.findings is not None,
-                    doc_marks=_marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read]),
-                    po_marks=_marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read]))
+                    doc_marks=_dashed(_marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines)
+                                             + _doubted_lines(reading, uncompared)), unpaired),
+                    po_marks=_dashed(_marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read]
+                                            + _cited_lines(version.document if version is not None else None, po_lines)), unpaired),
+                    unpaired=unpaired)
+
+
+def _reading(case: Case) -> Document | None:
+    """The reading of the supplier's document that the case was compared on, as its step 02 recorded it; None for a case without
+    the step, or whose step cannot be read as a reading."""
+    try:
+        return Document.model_validate(case.read_step("read_document"))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _unpaired(result: CaseResult, reading: Document | None) -> tuple[dict[str, Unpaired], list[tuple[str, str]], list[tuple[str, str]]]:
+    """The review items "match uncertain" of the case (P25, see the module docstring), by item id: each item whose reason is "match
+    uncertain" on an uncompared item of that reason, with the supplier's lines of its uncertain pair, the first of them as a number
+    and the cause. Then, for the marks, the first item of each such line of the supplier with that line's id, and the first item
+    of each candidate line of the purchase order with that line's id. A settled item is left out, as the page leaves it out."""
+    by_id = findings_by_id(result.findings) if result.findings is not None else {}
+    unpaired, doc_lines, po_lines = {}, {}, {}
+    for item in result.review_items:
+        finding = by_id.get(item.finding_id)
+        if item.settled or item.reason != "match uncertain" or not isinstance(finding, Uncompared) or finding.reason != "match uncertain":
+            continue
+        unpaired[item.item_id] = Unpaired(doc_lines=tuple(finding.doc_line_ids), line=_line_number(reading, finding.doc_line_ids),
+                                          cause=_cause(reading, finding.doc_line_ids))
+        for line_id in finding.doc_line_ids:
+            doc_lines.setdefault(line_id, item.item_id)
+        for line_id in finding.po_line_ids:
+            po_lines.setdefault(line_id, item.item_id)
+    return unpaired, [(item_id, line_id) for line_id, item_id in doc_lines.items()], [(item_id, line_id) for line_id, item_id in po_lines.items()]
+
+
+def _line_number(reading: Document | None, line_ids: list[str]) -> int | None:
+    """The number the page names the first supplier's line of `line_ids` by: its id when that is a whole number, as the readers
+    number the lines, else its place in the reading counted from 1; None without a line, or when the reading does not hold it."""
+    if not line_ids:
+        return None
+    if line_ids[0].isdecimal():                  # not isdigit, which also takes a superscript two that int() refuses
+        return int(line_ids[0])
+    places = [line.line_id for line in reading.lines] if reading is not None else []
+    return places.index(line_ids[0]) + 1 if line_ids[0] in places else None
+
+
+def _cause(reading: Document | None, line_ids: list[str]) -> str:
+    """Why the supplier's line could not be paired, as its reading gives it: "unsure" when the item code of its first line is marked
+    uncertain, "missing" when that line has no item code, else "other" (a code on several lines of the order, the code of another
+    line, a line claimed twice, candidates by their description only), and "other" too when the reading does not hold the line."""
+    line = next((line for line in (reading.lines if reading is not None else []) if line_ids and line.line_id == line_ids[0]), None)
+    if line is None:
+        return "other"
+    if line.item_code.uncertain:
+        return "unsure"
+    return "missing" if line.item_code.value is None and not (line.item_code.text or "").strip() else "other"
+
+
+def _cited_lines(document: Document | None, lines: list[tuple[str, str]]) -> list[tuple[str, DocValue | None]]:
+    """For each (item id, line id) the item id with a value of that line of the document that has a source (_marks marks the line
+    the source cites): its item code, else its description, else the first of its other values with a source."""
+    found = {line.line_id: line for line in (document.lines if document is not None else [])}
+    cited = []
+    for item_id, line_id in lines:
+        line = found.get(line_id)
+        values = [getattr(line, name) for name in DocLine.model_fields if name != "line_id"] if line is not None else []
+        cited.append((item_id, next((value for value in values if value.source is not None), None)))
+    return cited
+
+
+def _doubted_lines(reading: Document | None, uncompared: list[FlagRow]) -> list[tuple[str, DocValue | None]]:
+    """For each uncompared row of a price item whose basis is in doubt (BASIS_DOUBT), each of its document lines whose basis is in
+    doubt with the item id: that line's unit price as the reading holds it when it has a source, else a value of the line with a
+    source (_cited_lines); none without a reading."""
+    found = {line.line_id: line for line in (reading.lines if reading is not None else [])}
+    doubted = []
+    for row in uncompared:
+        if row.reason != BASIS_DOUBT:
+            continue
+        for one in row.bases:
+            line = found.get(one.line_id)
+            if one.basis.doubt is None or line is None:
+                continue
+            doubted += [(row.item_id, line.unit_price)] if line.unit_price.source is not None else _cited_lines(reading, [(row.item_id, one.line_id)])
+    return doubted
+
+
+def _dashed(marks: list[LineMark], unpaired: dict[str, Unpaired]) -> list[LineMark]:
+    """The marks with a dashed edge for those of an unpaired line (their item is in `unpaired`)."""
+    return [mark.model_copy(update={"dashed": True}) if mark.item_id in unpaired else mark for mark in marks]
 
 
 def _entered(case: Case) -> tuple[list[EnteredValue], bool]:
@@ -203,15 +335,26 @@ def _entered(case: Case) -> tuple[list[EnteredValue], bool]:
         return [], False
 
 
+def _bases(case: Case) -> dict[str, DocValue]:
+    """The price basis of each line of the case's step 02, by line id, the last line of an id counting as in the comparison
+    (aid/comparison.py); none for a case without the step, or whose step cannot be read as a document."""
+    try:
+        document = Document.model_validate(case.read_step("read_document"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    return {line.line_id: line.price_basis for line in document.lines}
+
+
 def _summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary:
     return CaseSummary(case_id=case_id, po_number=meta.get("po_number"), supplier=result.supplier, status=result.status,
                        opened_at=meta["opened_at"], items=sum(not item.settled for item in result.review_items))
 
 
-def _rows(result: CaseResult) -> tuple[list[FlagRow], list[FlagRow], list[FlagRow],
-                                       list[tuple[str, DocValue | None, DocValue | None]]]:
+def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, str]) -> tuple[
+        list[FlagRow], list[FlagRow], list[FlagRow], list[tuple[str, DocValue | None, DocValue | None]]]:
     """The rows of the three lists (see the module docstring), and for each row of `flags` its item id with the PO's and the
-    document's value it shows, whose sources it cites (_values)."""
+    document's value it shows, whose sources it cites (_values). bases is the price basis of each line of step 02 (_bases) and
+    po_basis that of each PO line that states one, as the routing context holds them, from which a price row takes its bases."""
     findings = result.findings or Findings(version=None, flags=[], matches=[], uncompared=[])
     by_id = findings_by_id(findings)
     naming: dict[str, ReviewItem] = {}           # finding id -> the first review item that names it
@@ -221,33 +364,48 @@ def _rows(result: CaseResult) -> tuple[list[FlagRow], list[FlagRow], list[FlagRo
     flags, uncompared, read = [], [], []
     for finding_id, finding in by_id.items():
         item = naming.get(finding_id)
-        row = _row(item.item_id if item else finding_id, finding, item)
+        row = _row(item.item_id if item else finding_id, finding, item, bases, po_basis)
         if isinstance(finding, Flag):
             flags.append(row)
             read.append((row.item_id, *_values(finding, item)))
         else:
             uncompared.append(row)
-    matches = [_row(f"M{n}", match) for n, match in enumerate(findings.matches, 1)]
+    matches = [_row(f"M{n}", match, None, bases, po_basis) for n, match in enumerate(findings.matches, 1)]
     shown = {row.item_id for row in flags + uncompared}
     for item in result.review_items:
         if item.item_id not in shown and not item.settled:
-            flags.append(_row(item.item_id, by_id.get(item.finding_id), item))
+            flags.append(_row(item.item_id, by_id.get(item.finding_id), item, bases, po_basis))
             read.append((item.item_id, *_values(by_id.get(item.finding_id), item)))
     return flags, matches, uncompared, read
 
 
-def _row(item_id: str, finding: Flag | Match | Uncompared | None, item: ReviewItem | None = None) -> FlagRow:
-    """The row of a finding, or of a review item without one; item is the review item the row is decided by, if any."""
+def _row(item_id: str, finding: Flag | Match | Uncompared | None, item: ReviewItem | None = None,
+         bases: dict[str, DocValue] | None = None, po_basis: dict[str, str] | None = None) -> FlagRow:
+    """The row of a finding, or of a review item without one; item is the review item the row is decided by, if any. A price row
+    holds the bases of its document lines (_line_bases), from the bases of step 02 and of the PO lines (_rows)."""
+    line_bases = _line_bases(finding, bases or {}, po_basis or {})
     if isinstance(finding, Match):
         return FlagRow(item_id=item_id, field=finding.field, line=_line(finding), po_value=finding.value, doc_value=finding.value,
-                       po_source="", doc_source="", thumbnail=None)
+                       po_source="", doc_source="", thumbnail=None, bases=line_bases)
     flag = finding if isinstance(finding, Flag) else None
     po_value, doc_value = _values(finding, item)
     own = flag.detail if flag else (finding.reason if finding is not None else "")
     field = finding.field if finding is not None else (item.field or "" if item else "")
     return FlagRow(item_id=item_id, field=field, line=_line(finding) if finding is not None else "", po_value=_shown(po_value),
                    doc_value=_shown(doc_value), po_source=_cited(po_value), doc_source=_cited(doc_value), thumbnail=None,
-                   reason=item.reason if item is not None else own)
+                   reason=item.reason if item is not None else own, bases=line_bases)
+
+
+def _line_bases(finding: Flag | Match | Uncompared | None, bases: dict[str, DocValue], po_basis: dict[str, str]) -> list[LineBasis]:
+    """The bases of a price row (see the module docstring): the price basis of each document line of its finding that step 02 holds,
+    with the basis of its PO line on a difference or a match ("1" for a PO line that states none, as the routing takes it), and
+    without one on an uncompared item, whose price was neither converted nor compared. None when no basis of them has an origin
+    or a doubt, so that a row with nothing to say of its basis stays as it was."""
+    if finding is None or finding.field != "price":
+        return []
+    po = po_basis.get(finding.po_line_ids[0], "1") if not isinstance(finding, Uncompared) and finding.po_line_ids else None
+    found = [LineBasis(line_id=line_id, basis=bases[line_id], po_basis=po) for line_id in finding.doc_line_ids if line_id in bases]
+    return found if any(one.basis.origin is not None or one.basis.doubt is not None for one in found) else []
 
 
 def _values(finding: Flag | Uncompared | None, item: ReviewItem | None) -> tuple[DocValue | None, DocValue | None]:

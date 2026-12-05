@@ -111,7 +111,17 @@ setting: keep_columns keeps them per supplier in <cases_root>/exact/pricelist_co
     {"suppliers": {"S01": {"item_code": "Artikelnummer", "price": "Nettoprijs"}}}
 
 and kept_columns reads them, a file that does not hold this form being nothing kept. So a press of the tab never changes the
-settings file.
+settings file. The column kept for the price is the choice of a list with several price columns, one per customer tier for
+example: the tab offers that column again at the supplier's next list.
+
+The record of the price lists put on the list. note_compared saves and logs each price list that the tab put on the list "In
+Exact invoeren", also one that put no price there: the table that the page showed, as a CSV file under
+<cases_root>/pricelists/<day>/, and one line in <cases_root>/pricelists/record.jsonl with when, the supplier, the list's file and
+its sha256, the case id of its changes, the price column compared, the columns, how many rows had each outcome, how many price
+changes stood on the list after it, and the saved table. compared reads the record. without_list gives the suppliers with stored
+purchase prices whose last price list put on the list is from before a year, or who have none: a list known by the record and, for
+one put on the list before the record was kept, by the case id of its prepared changes. A view on the tab writes nothing, and so
+no line: a list counts once it was put on the list.
 
 The tab's own reading and check. The command reads a list as the first paragraphs say. The tab "Prijslijst" reads a workbook
 the same way and a CSV file otherwise (as the export is read: more encodings and separators), and hands import_price_list the rows
@@ -139,6 +149,7 @@ had been entered.
 import argparse
 import contextlib
 import csv
+import hashlib
 import io
 import json
 import os
@@ -172,6 +183,8 @@ CASE_PREFIX = "pricelist_"                           # the start of the case id 
 ARTICLES_FOLDER = "exact"                            # under cases_root: what the aid keeps of Exact's own exports
 ARTICLES_FILE = "article_prices.json"                # <cases_root>/exact/article_prices.json: the article prices, per supplier
 COLUMNS_FILE = "pricelist_columns.json"              # <cases_root>/exact/pricelist_columns.json: the columns of each supplier's price list
+PRICELISTS_FOLDER = "pricelists"                     # under cases_root: the write logs of the lists, their saved tables and the record
+RECORD_FILE = "record.jsonl"                         # <cases_root>/pricelists/record.jsonl: one line per price list put on the list
 SUPPLIER_NAME_MAX = 100                              # the most characters of a supplier's name that the tab "Prijslijst" takes
 ARTICLE_FIELDS = ("item_code", "price", "supplier")  # the fields of an export of articles; the map must name the first two
 LEFT_OUT = ("no_item_code", "no_supplier", "no_price", "twice")      # why a row of such an export is left out, in the order checked
@@ -181,6 +194,7 @@ _NO_CODE = ("date", "time", "error")                 # the kinds of cell of a wo
 _NO_NAME = ("Cc", "Zl", "Zp")                        # the kinds of character no supplier's name holds: a control character, a line break
 SURPLUS = "a filled cell beyond the last column title"       # what the error of a CSV row says that the aid does not read (odd_row):
 UNEVEN = "another number of cells than the row of column titles"     # of any CSV file; and of a file cut at commas
+_NEGATIVE = re.compile(r"-[0-9]+(?:[.,][0-9]+)*")      # a negative number as a whole, which a saved table keeps without a quote
 _STORING = threading.Lock()                          # one export is stored at a time in this process (store_current)
 
 
@@ -814,6 +828,113 @@ def list_of(case_id: str) -> tuple[str, datetime] | None:
         return (found[1], datetime.strptime(found[2], "%Y%m%dT%H%M%S")) if found else None
     except ValueError:                               # digits that are no time
         return None
+
+
+# --- the record of the price lists put on the list ---
+
+class Compared(NamedTuple):
+    """One line of the record of the price lists put on the list (note_compared)."""
+    at: str                                      # when the list was put on the list, to the second: "2026-11-20T09:30:00"
+    supplier: str                                # as the tab gave it, by its stored name
+    file: str                                    # the name of the price list
+    sha256: str                                  # of the bytes of the price list
+    list_id: str                                 # the case id of the list's changes: pricelist_<supplier>_<YYYYmmddTHHMMSS>
+    price_column: str                            # the title of the list's column compared with the purchase price (its tier)
+    columns: dict[str, str]                      # the aid's column -> the title of the list, as the buyer pointed them out
+    outcomes: dict[str, int]                     # how many rows had each outcome: "changes", or the reason a row was passed over
+    on_list: int                                 # how many price changes stood on the list "In Exact invoeren" after the press
+    table: str                                   # the saved table, relative to the cases root: "pricelists/<day>/comparison_<...>.csv"
+
+
+def note_compared(cases_root: Path, supplier: str, list_file: Path, columns: dict[str, str], result: ImportResult, on_list: int,
+                  headers: list[str], rows: list[list[str]], now: datetime) -> Compared:
+    """Save and log one price list put on the list at `now`, also one that changes no price: the table the page showed (`headers`
+    and `rows`) as <cases_root>/pricelists/<day>/comparison_<YYYYmmddTHHMMSS>_<8 hex>.csv, cut at semicolons, in UTF-8 with a byte
+    order mark, so that Excel opens it as the page showed it, written whole or not at all; then one line in
+    <cases_root>/pricelists/record.jsonl (RECORD_FILE), appended in one write. A cell that Excel would read as a formula is saved as
+    text (_as_text). An error of the file system is raised; the table may then stand without its line."""
+    now = now.replace(microsecond=0)
+    day = Path(cases_root) / PRICELISTS_FOLDER / f"{now:%Y-%m-%d}"
+    table = day / f"comparison_{now:%Y%m%dT%H%M%S}_{os.urandom(4).hex()}.csv"
+    text = io.StringIO()
+    csv.writer(text, delimiter=";", lineterminator="\r\n").writerows([[_as_text(cell) for cell in row] for row in [headers, *rows]])
+    _write_whole(table, ("﻿" + text.getvalue()).encode("utf-8"))
+    outcomes: dict[str, int] = {}
+    for outcome in result.outcomes:
+        reason = "changes" if isinstance(outcome, WriteLogEntry) else outcome[1]
+        outcomes[reason] = outcomes.get(reason, 0) + 1
+    noted = Compared(now.isoformat(), supplier, Path(list_file).name, hashlib.sha256(Path(list_file).read_bytes()).hexdigest(),
+                     f"{CASE_PREFIX}{supplier}_{now:%Y%m%dT%H%M%S}", columns.get("price", ""), dict(columns), outcomes, on_list,
+                     table.relative_to(Path(cases_root)).as_posix())
+    from aid.messaging import _append_line           # imported here, as the list's module is: it loads much this module never needs
+    with _STORING:
+        _append_line(Path(cases_root) / PRICELISTS_FOLDER / RECORD_FILE, json.dumps(noted._asdict(), ensure_ascii=False))
+    return noted
+
+
+def compared(cases_root: Path) -> list[Compared]:
+    """The lines of the record, in the order they were written; [] without the file. The file is cut at its line feeds only, since
+    a file name or a column title may hold a character that Python counts as a line break too. A line that does not hold what
+    note_compared writes (cut off by a crash, no record of a list, or a time with a zone, which no other time can be compared
+    with) is passed over. A file that cannot be opened raises its OSError."""
+    try:
+        data = (Path(cases_root) / PRICELISTS_FOLDER / RECORD_FILE).read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return []
+    found = []
+    for line in data.split("\n"):
+        try:
+            one = Compared(**json.loads(line))
+            if datetime.fromisoformat(one.at).tzinfo is not None:
+                continue
+            if not (all(isinstance(value, str) for value in (one.supplier, one.file, one.sha256, one.list_id, one.price_column, one.table))
+                    and all(isinstance(value, str) for pair in one.columns.items() for value in pair)
+                    and all(isinstance(key, str) and type(count) is int for key, count in one.outcomes.items()) and type(one.on_list) is int):
+                continue
+            found.append(one)
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return found
+
+
+def without_list(cases_root: Path, year: int) -> list[tuple[str, datetime | None]]:
+    """The suppliers whose purchase prices the aid holds (stored_prices), in the order they were first stored, whose last price list
+    put on the list is from before `year`, each with the time of that list, or None when the aid knows of no list of it. A list is
+    known by the record (compared) and by the case id of its prepared changes (list_of): a list put on the list before the record
+    was kept, or by the command. A name that differs from a stored one in capitals or spaces only is that supplier. [] while the
+    stored prices cannot be read; a record that cannot be read is no record."""
+    # Imported here: the list of changes reads the PO store, whose export reader imports this module's workbook helpers.
+    from aid.execution.by_hand import ARTICLE_KIND, FOLDER, prepared_rows
+
+    try:
+        held = stored_prices(cases_root)
+    except (OSError, ValueError):
+        return []
+    try:
+        lists = [(one.supplier, datetime.fromisoformat(one.at)) for one in compared(cases_root)]
+    except OSError:                                  # the record cannot be read: the prepared changes alone
+        lists = []
+    try:
+        rows = prepared_rows(Path(cases_root) / FOLDER, (ARTICLE_KIND,))
+    except (OSError, ValueError):                    # the prepared changes cannot be read: the record alone
+        rows = []
+    lists += [listed for listed in (list_of(row.case_id) for row in rows) if listed is not None]
+    last: dict[str, datetime] = {}
+    for name, moment in lists:
+        name = supplier_named(name, held)
+        if name in held and (name not in last or moment > last[name]):
+            last[name] = moment
+    return [(name, last.get(name)) for name in held if name not in last or last[name].year < year]
+
+
+def _as_text(cell: object) -> str:
+    """A cell of a saved table as Excel shows it as text: a quote before a text that starts with =, +, @, a tab or a carriage
+    return, or with a minus, which Excel would read as a formula; a negative number as a whole ("-1,50", "-1.234,50") keeps its
+    minus without a quote."""
+    text = "" if cell is None else str(cell)
+    if text[:1] in ("=", "+", "@", "\t", "\r") or (text[:1] == "-" and not _NEGATIVE.fullmatch(text)):
+        return "'" + text
+    return text
 
 
 def _counts_for(cases, article_code: str, supplier: str, stored: dict[str, str], cases_root: Path, named: dict[str, str | None]) -> bool:

@@ -1,0 +1,117 @@
+{
+  "case_id": "PB07",
+  "about": "A Dutch table that states no price basis anywhere, with a column Bedrag of line amounts that proves the basis of lines 1 to 3: 100, 1 and 1000, against a PO per 1. On line 4 the quantity is the basis (100 at a price per 100), so its amount is printed as its price, 18,00: the amount fits per 100, the line's own quantity, which the amount never proves, so the line is assumed per one and its price, 18,00, differs from the PO's 0,18. The line shows that known limit.",
+  "po": {
+    "po_number": "250407",
+    "supplier": "Oefenleverancier 07 B.V.",
+    "currency": "EUR",
+    "incoterm": "DAP Rotterdam",
+    "buyer_authorization_exceeded": false,
+    "versions": [
+      {
+        "version": 1,
+        "version_date": "2026-12-01",
+        "lines": [
+          {"line_id": "1", "item_code": "PB-0701", "description": "Slangklem 12-22 mm", "quantity": "250", "unit": "pc", "unit_price": "0.13", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "2", "item_code": "PB-0702", "description": "Manometer 0-16 bar", "quantity": "4", "unit": "pc", "unit_price": "23.80", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "3", "item_code": "PB-0703", "description": "Sluitring M10 verzinkt", "quantity": "5000", "unit": "pc", "unit_price": "0.06", "price_basis": "1", "delivery_date": "2026-12-16"},
+          {"line_id": "4", "item_code": "PB-0704", "description": "Borgpen 4 mm", "quantity": "100", "unit": "pc", "unit_price": "0.18", "price_basis": "1", "delivery_date": "2026-12-16"}
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "layout": "amount_only_nl",
+    "language": "nl",
+    "header": [
+      "Oefenleverancier 07 B.V.",
+      "Orderbevestiging",
+      "Uw inkooporder: 250407",
+      "Datum: 03-12-2026",
+      "Valuta: EUR",
+      "Leveringsvoorwaarden: DAP Rotterdam"
+    ],
+    "words": [],
+    "columns": [
+      {"title": "Nr", "cell": "line_id"},
+      {"title": "Artikelcode", "cell": "item_code"},
+      {"title": "Omschrijving", "cell": "description"},
+      {"title": "Aantal", "cell": "quantity", "align": "right"},
+      {"title": "Eenheid", "cell": "unit"},
+      {"title": "Prijs", "cell": "unit_price", "align": "right"},
+      {"title": "Bedrag", "cell": "amount", "align": "right"},
+      {"title": "Leverdatum", "cell": "delivery_date"}
+    ],
+    "lines": [
+      {"line_id": "1", "item_code": "PB-0701", "description": "Slangklem 12-22 mm", "quantity": "250", "unit": "st", "unit_price": "13,00", "amount": "32,50", "delivery_date": "16-12-2026"},
+      {"line_id": "2", "item_code": "PB-0702", "description": "Manometer 0-16 bar", "quantity": "4", "unit": "st", "unit_price": "23,80", "amount": "95,20", "delivery_date": "16-12-2026"},
+      {"line_id": "3", "item_code": "PB-0703", "description": "Sluitring M10 verzinkt", "quantity": "5.000", "unit": "st", "unit_price": "60,00", "amount": "300,00", "delivery_date": "16-12-2026"},
+      {"line_id": "4", "item_code": "PB-0704", "description": "Borgpen 4 mm", "quantity": "100", "unit": "st", "unit_price": "18,00", "amount": "18,00", "delivery_date": "16-12-2026"}
+    ]
+  },
+  "expected": {
+    "po_reference": {"value": "250407", "text": "250407", "page": 1, "line": 3},
+    "version_hint": {"value": null},
+    "supplier": {"value": "Oefenleverancier 07 B.V.", "text": "Oefenleverancier 07 B.V.", "page": 1, "line": 1},
+    "document_date": {"value": "2026-12-03", "text": "03-12-2026", "page": 1, "line": 4},
+    "currency": {"value": "EUR", "text": "EUR", "page": 1, "line": 5},
+    "incoterm": {"value": "DAP Rotterdam", "text": "DAP Rotterdam", "page": 1, "line": 6},
+    "capture_date": {"value": null},
+    "lines": [
+      {
+        "line_id": {"value": "1", "text": "1", "page": 1, "line": 8},
+        "item_code": {"value": "PB-0701", "text": "PB-0701", "page": 1, "line": 8},
+        "description": {"value": "Slangklem 12-22 mm", "text": "Slangklem 12-22 mm", "page": 1, "line": 8},
+        "quantity": {"value": "250", "text": "250", "page": 1, "line": 8},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 8},
+        "unit_price": {"value": "13.00", "text": "13,00", "page": 1, "line": 8},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 8}
+      },
+      {
+        "line_id": {"value": "2", "text": "2", "page": 1, "line": 9},
+        "item_code": {"value": "PB-0702", "text": "PB-0702", "page": 1, "line": 9},
+        "description": {"value": "Manometer 0-16 bar", "text": "Manometer 0-16 bar", "page": 1, "line": 9},
+        "quantity": {"value": "4", "text": "4", "page": 1, "line": 9},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 9},
+        "unit_price": {"value": "23.80", "text": "23,80", "page": 1, "line": 9},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 9}
+      },
+      {
+        "line_id": {"value": "3", "text": "3", "page": 1, "line": 10},
+        "item_code": {"value": "PB-0703", "text": "PB-0703", "page": 1, "line": 10},
+        "description": {"value": "Sluitring M10 verzinkt", "text": "Sluitring M10 verzinkt", "page": 1, "line": 10},
+        "quantity": {"value": "5000", "text": "5.000", "page": 1, "line": 10},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 10},
+        "unit_price": {"value": "60.00", "text": "60,00", "page": 1, "line": 10},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 10}
+      },
+      {
+        "line_id": {"value": "4", "text": "4", "page": 1, "line": 11},
+        "item_code": {"value": "PB-0704", "text": "PB-0704", "page": 1, "line": 11},
+        "description": {"value": "Borgpen 4 mm", "text": "Borgpen 4 mm", "page": 1, "line": 11},
+        "quantity": {"value": "100", "text": "100", "page": 1, "line": 11},
+        "unit": {"value": "pc", "text": "st", "page": 1, "line": 11},
+        "unit_price": {"value": "18.00", "text": "18,00", "page": 1, "line": 11},
+        "price_basis": {"value": null},
+        "discount_pct": {"value": null},
+        "net_price": {"value": null},
+        "delivery_date": {"value": "2026-12-16", "text": "16-12-2026", "page": 1, "line": 11}
+      }
+    ]
+  },
+  "settled": [
+    {"line_id": "1", "value": "100", "origin": "amount", "proven": null},
+    {"line_id": "2", "value": "1", "origin": "amount", "proven": null},
+    {"line_id": "3", "value": "1000", "origin": "amount", "proven": null},
+    {"line_id": "4", "value": "1", "origin": "assumed", "proven": null}
+  ]
+}

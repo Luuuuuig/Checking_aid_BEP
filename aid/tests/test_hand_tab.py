@@ -370,7 +370,8 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert rows.show_label is False and rows.choices == [] and isinstance(tab.parent, gr.Tabs) and rows.elem_classes == ["hand-rows"]
     # one tick box under the other: a style rule given to the page through the head of an HTML block of the tab, for the group's class
     # (the other HTML block of the tab carries the copy buttons of the rows: test_each_row_has_its_copy_buttons_on_the_page)
-    [style] = [block for block in inside(tab) if isinstance(block, gr.HTML) and block.elem_id != "hand-copy"]
+    [style] = [block for block in inside(tab) if isinstance(block, gr.HTML) and block.elem_id not in ("hand-copy", "hand-table",
+                                                                                                "hand-confirmations-table")]   # round 2: the tables
     assert ".hand-rows .wrap" in style.head and "flex-direction: column" in style.head and style.head.startswith("<style>")
     # a list without a row is not drawn as an empty bar under the pair: the rule hides it, and leaves it in the page for the script of
     # the copy buttons, which looks for it there
@@ -711,7 +712,9 @@ def test_the_documents_say_what_the_review_round_settled():
     guide = manual["7"]
     # Z1 and Z7
     assert "as the tab showed them when the list was last read" in manual["2.6"] and "stays on the list" in manual["2.6"]
-    assert "one under the other" in manual["2.6"] and "above the rows and again below them" in manual["2.6"]
+    # round 2 (gate of 4 December): the pair stands above the table only, on the line of the tick-all, as the page has it
+    assert "one under the other" in manual["2.6"] and "above the table, on one line with" in manual["2.6"]
+    assert "above the rows and again below them" not in manual["2.6"]
     # Z2: the undo of a change not entered takes it off the list, the undo of one entered asks the old value back
     for number in ("2.6", "3.10"):
         assert "off the list" in manual[number] and "the old value back" in manual[number], number
@@ -1634,8 +1637,9 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     applied(page, "pricelist_supplier_chosen", "S01", None, "nl")
     tabs = {block.id: block for block in page.blocks.values() if isinstance(block, gr.Tab)}
     shown = {name: shown_headings(tabs[name]) for name in ("beoordelen", "invoeren", "prijslijst", "bestanden")}
-    assert shown == {"beoordelen": [f"## {NL['decisions']}", f"## {NL['documents']}", f"## {NL['record']}", f"### {NL['flags']}",
-                                    f"### {NL['uncompared']}", f"### {NL['matches']}"],
+    # Beoordelen in layout B (round 2 of the redesign): the case list, the documents with the comparison under them, the decisions
+    assert shown == {"beoordelen": [f"## {NL['review_cases']}", f"## {NL['documents']}", f"## {NL['record']}", f"### {NL['flags']}",
+                                    f"### {NL['uncompared']}", f"### {NL['matches']}", f"## {NL['decisions']}"],
                      "invoeren": [f"## {NL['hand_confirmations']}"], "prijslijst": [],
                      "bestanden": [f"## {NL['files_title']}", f"## {NL['files_done']}"]}
     assert {name: skipped_headings(headings) for name, headings in shown.items()} == dict.fromkeys(shown, [])
@@ -1886,7 +1890,7 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
     that gives the table, shown while it has a line, and the sentence in its place while it has none (files-empty), and nothing else:
     neither the field, the note nor what the tab keeps. It runs as well with every other read of the table (the page loaded, the tab
     selected, "Lijst vernieuwen", "Aan de assistent geven", the language switch), so that the table and the sentence never stand
-    together; it writes nothing, and an intake file that cannot be read leaves both as they are. The drop zone is 140 px high. None
+    together; it writes nothing, and an intake file that cannot be read leaves both as they are. The drop zone is 120 px high (round 2). None
     of it is on a page opened on a public share link or without a settings file, where the tab keeps its one line."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
@@ -1895,7 +1899,7 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
     table, empty, refresh, give = (by_id[f"files-{part}"] for part in ("table", "empty", "refresh", "give"))
     assert tab.children[tab.children.index(table) + 1] is empty                  # the sentence stands in the place of the table
     assert (empty.value, empty.visible, empty.elem_classes, table.visible) == (NL["files_empty"], False, ["empty-line"], True)
-    assert by_id["files-upload"].height == 140
+    assert by_id["files-upload"].height == 120                                   # round 2 of the redesign: 120 px
     [timer] = [block for block in page.blocks.values() if isinstance(block, gr.Timer)]
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [opened] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "files_opened"]
@@ -1963,7 +1967,8 @@ CARRIED_OUT = ("table", "note", "carry", "viewed")
 PRICELIST_RELABEL = ("tab", "notice", "intro", "supplier", "remove", "state", "export", "file_button", "export_note", "list", *COLUMN_FIELDS, "hint",
                      "view", "table_empty", "table", "note", "carry", "viewed")
 PRICELIST_HANDLERS = {"pricelist_opened", "pricelist_supplier_chosen", "pricelist_export_chosen", "prices_filed", "prices_removed", "pricelist_file_chosen",
-                      "pricelist_column_chosen", "pricelist_shown", "pricelist_carried_out", "pricelist_relabel"}
+                      "pricelist_column_chosen", "pricelist_shown", "pricelist_carried_out", "pricelist_relabel", "pricelist_record_shown",
+                      "pricelist_tier_shown"}
 ARTICLE_COLUMNS = {"item_code": "Artikel", "price": "Inkoopprijs"}                              # as part 3 of the block saves them
 SAME = {"__type__": "update"}
 OWN = ["item_code", "price", "basis", "valid_from", "valid_to"]                                # a list with the aid's own titles: its fields
@@ -2067,8 +2072,11 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
     assert logged.entry_id == change.ids[0] and logged.evidence["file"] == "prijslijst.csv"
     assert kept_columns(root) == {"S01": dict(zip(LIST_COLUMNS, OWN))}                       # kept for the supplier, as data
     assert (tmp_path / "settings.json").read_bytes() == settings_before                      # the press never changes the settings file
-    assert sorted(path.relative_to(root).as_posix() for path in files_of(root)) == [
-        "exact/article_prices.json", "exact/pricelist_columns.json", "prepared/prepared_changes.csv", "pricelists/2026-11-20/write_log.jsonl"]
+    written = sorted(path.relative_to(root).as_posix() for path in files_of(root))
+    [table] = [name for name in written if re.fullmatch(r"pricelists/2026-11-20/comparison_20261120T093100_[0-9a-f]{8}\.csv", name)]
+    assert [name for name in written if name != table] == [                                 # P27: the press is recorded with its table
+        "exact/article_prices.json", "exact/pricelist_columns.json", "prepared/prepared_changes.csv", "pricelists/2026-11-20/write_log.jsonl",
+        "pricelists/record.jsonl"]
     # the tab In Exact invoeren shows the row, and the same press again changes nothing more
     assert [text for text, _ in shown(page, "list_opened", "nl")["rows"]["choices"]] == ["artikel KM-1001: inkoopprijs 12,50 → 12,70"]
     again = called(page, "pricelist_carried_out", CARRIED_OUT, listed, "S01", *OWN, None, "nl")
@@ -2107,8 +2115,10 @@ def test_a_carry_out_gives_the_tab_in_exact_invoeren_its_count_at_once(tmp_path,
     tab = hand_tab(page)
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [carry] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_carried_out"]
-    [after] = [f for f in page.fns.values() if f.trigger_after == carry._id]
-    assert getattr(after.fn, "__name__", "") == "hand_label_read" and after.inputs == [language] and after.outputs == [tab]
+    chained = [f for f in page.fns.values() if f.trigger_after == carry._id]
+    assert sorted(getattr(f.fn, "__name__", "") for f in chained) == ["hand_label_read", "pricelist_record_shown", "pricelist_tier_shown"]
+    [after] = [f for f in chained if getattr(f.fn, "__name__", "") == "hand_label_read"]
+    assert after.inputs == [language] and after.outputs == [tab]
     assert after.queue is False and after.show_progress == "hidden"
     [tick] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_label_ticked"]
     assert tick.outputs[0] is tab

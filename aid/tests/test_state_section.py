@@ -220,7 +220,7 @@ def test_the_log_stays_with_its_note(tmp_path, madeup_out):
     box, log, note = with_id(page, "assistant-log-box"), with_id(page, "assistant-log"), with_id(page, "assistant-log-help")
     held = [block for block in inside(box)[1:] if type(block).__name__ != "Form"]     # the page library puts a field in a form
     assert isinstance(box, gr.Column) and held == [log, note] and "ia-state-log" in box.elem_classes
-    assert (log.interactive, log.lines, log.max_lines, log.label) == (False, 12, 20, STRINGS["nl"]["assistant_log"])
+    assert (log.interactive, log.lines, log.max_lines, log.label) == (False, 15, 15, STRINGS["nl"]["assistant_log"])          # round 2, Task 4: fifteen lines
     assert note.value == STRINGS["nl"]["assistant_log_help"]
     assert "#assistant-log textarea" in look.STATE_CSS and "monospace" in look.STATE_CSS
 

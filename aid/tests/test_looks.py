@@ -481,7 +481,8 @@ def choice_of(page):
 
 
 def test_the_look_choice_has_no_server_handler(tmp_path, madeup_out):
-    """The control stands at the top of "Uw regels", in a column of its own above the rules, with the four looks in the page's
+    """The control stands in "Uw regels", in a column of its own (at the top until round 2; since Task 4 of round 2, Instellingen
+    compact, the last row of the rules under "Dagoverzicht, taal en uiterlijk"), with the four looks in the page's
     language and standaard chosen. It saves nothing: no handler of the server reads it, its change runs in the browser only (fn
     None, its script), and the page's load gives it the look stored in the browser by a script as well. The only handler of the
     server that writes it is the relabel of the language switch."""
@@ -491,7 +492,8 @@ def test_the_look_choice_has_no_server_handler(tmp_path, madeup_out):
     [group] = [block for block in page.blocks.values() if isinstance(block, gr.Column) and block.elem_id == "look-part"]
     def components(block) -> list:                   # the page library puts a component in a form of its own inside a column
         return [found for child in getattr(block, "children", []) for found in (components(child) if hasattr(child, "children") else [child])]
-    assert section(page, "regels").children[0] is group and components(group) == [radio]
+    [compact] = [block for block in page.blocks.values() if isinstance(block, gr.Column) and block.elem_id == "rules-compact"]
+    assert compact.parent is section(page, "regels") and compact.children[-1] is group and components(group) == [radio]
     nl = STRINGS["nl"]
     assert (radio.label, radio.info, radio.value) == (nl["look_choice"], nl["look_choice_help"], "standaard")
     assert radio.choices == [(nl[f"look:{look_id}"], look_id) for look_id in looks.LOOKS]
@@ -650,3 +652,139 @@ def test_the_narrow_window_rules_stand_where_the_page_library_keeps_them():
         if head.startswith("@media"):
             assert ":root" not in body and "data-look" not in body, head
     assert "max-width" not in looks.LOOK_HEAD_STYLE
+
+
+# --- Grootboek's navy bar (round 2, Task 7: the owner's request of 4 December 2026) ---
+
+NAVY_BAND = "linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // 100vmax 100vmax 0"
+TABS_BAND = "linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // var(--layout-gap) 100vmax 0"
+PAGE_TAB = '.page-tabs > .tab-wrapper > .tab-container [role="tab"]'
+SWITCH = ".block.language-switch"
+# Each text of the bar in Grootboek: (its selector, the variable of its words, the variable of its ground).
+BAR_TEXTS = (("#page-head .prose h1", "--ia-rail-ink", "--ia-rail"),
+             (PAGE_TAB, "--ia-rail-muted", "--ia-rail"),
+             (f'{PAGE_TAB}:hover:not([aria-selected="true"])', "--ia-rail-ink", "--ia-rail-active"),
+             (f'{PAGE_TAB}[aria-selected="true"]', "--ia-rail-ink", "--ia-rail-active"),
+             (f"#page-head {SWITCH} label", "--ia-rail-muted", "--ia-rail"),
+             (f"#page-head {SWITCH} label:hover", "--ia-rail-ink", "--ia-rail-active"),
+             (f"#page-head {SWITCH} label.selected", "--ia-ink", "--ia-surface"),
+             ("#page-head .ia-chip.tone-attention", "--ia-rail-attention", "--ia-rail-active"))
+# Each edge or mark of the bar: (the variable of the mark, the variable of its ground).
+BAR_MARKS = (("--ia-rail-mark", "--ia-rail-active"), ("--ia-rail-mark", "--ia-rail"),       # the orange bar under the chosen tab
+             ("--ia-rail-ink", "--ia-rail"), ("--ia-rail-ink", "--ia-rail-active"),       # the focus ring on the bar
+             ("--ia-rail-muted", "--ia-rail"),                                            # the edge of the language switch
+             ("--ia-surface", "--ia-rail"),                                               # the chosen language
+             ("--ia-rail-attention", "--ia-rail"), ("--ia-rail-attention", "--ia-rail-active"))     # the chip's edge and icon
+
+
+def ground_of(value: str) -> str | None:
+    """The variable of the solid ground of a background: the last layer of it, if that is one variable."""
+    last = value.rsplit(", ", 1)[-1] if value.startswith("linear-gradient") else value
+    named = re.fullmatch(r"var\((--ia-[\w-]+)\)", last.strip())
+    return named.group(1) if named else None
+
+
+def test_grootboek_bar_is_navy_on_every_tab(tmp_path, madeup_out):
+    """In Grootboek the bar is the navy of the settings rail (--ia-rail, #29235C) on every tab, so that the look shows on every tab
+    and not only in the rail: the head (#page-head), which stands above the page's tabs and not in one of them, draws one navy
+    band from the top of the window and from side to side, with no hairline under it; the list of the page tabs draws the same
+    band, which at 1280 px and wider lies on the head's in its line and below 1280 px, where the tabs take a row of their own
+    under the head, makes that row and the gap above it navy too. The name, the chip and the language switch stand above the
+    tabs' band in the head's line."""
+    gr = import_gradio()
+    assert looks.LOOK_TOKENS["grootboek"]["--ia-rail"] == "#29235C"
+    grootboek = effective("grootboek")
+    assert grootboek["#page-head"]["border-image"] == NAVY_BAND and grootboek["#page-head"]["box-shadow"] == "none"
+    assert grootboek[".page-tabs > .tab-wrapper"]["border-image"] == TABS_BAND
+    for selector in ("#page-head .prose h1", "#page-head > #test-mode-chip", "#page-head > .form"):
+        assert (grootboek[selector]["position"], grootboek[selector]["z-index"]) == ("relative", "3"), selector
+    assert grootboek["#page-head .prose h1"]["width"] == "max-content"          # the name's box ends with it, the tabs take the clicks
+    assert "z-index" not in grootboek["#page-head > .block.page-title"]            # its block grows to the tabs: it stays under them
+    page = build_app(deps(tmp_path, madeup_out))
+    [head] = [block for block in page.blocks.values() if isinstance(block, gr.Row) and block.elem_id == "page-head"]
+    [tabs] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and "page-tabs" in (block.elem_classes or [])]
+    assert head.parent is tabs.parent and len([child for child in tabs.children if isinstance(child, gr.Tab)]) == 5
+    parent = head.parent
+    while parent is not None:
+        assert not isinstance(parent, gr.Tab)
+        parent = parent.parent
+
+
+def test_grootboek_bar_texts_pass_4_5_on_navy():
+    """Every text of Grootboek's bar has its words and its ground in the variables of the rail: the name and the chosen tab in the
+    rail's ink (white), an unchosen tab and language in the rail's muted ink, a tab or a language under the pointer and the chosen
+    tab on the rail's active fill, the chosen language a white segment in the ink, the chip "Proefstand aan" in the rail's tone of
+    attention on the active fill (its icon and its word kept). look_contrast_pairs("grootboek") names each pair, text at 4.5:1,
+    each edge or mark at 3:1, and each passes."""
+    grootboek = effective("grootboek")
+    pairs = set(looks.look_contrast_pairs("grootboek"))
+    for selector, words, ground in BAR_TEXTS:
+        values = grootboek[selector]
+        assert values["color"] == f"var({words})", selector
+        if ground != "--ia-rail":
+            assert ground_of(values.get("background", "")) == ground, selector
+        assert (words, ground, 4.5) in pairs, (words, ground)
+    for mark, ground in BAR_MARKS:
+        assert (mark, ground, 3) in pairs, (mark, ground)
+    assert grootboek[f"#page-head {SWITCH} .wrap"]["box-shadow"] == "inset 0 0 0 1px var(--ia-rail-muted)"
+    assert grootboek["#page-head .ia-chip.tone-attention"]["box-shadow"] == "inset 0 0 0 1px var(--ia-rail-attention)"
+    assert grootboek[f'{PAGE_TAB}:focus-visible']["outline-color"] == "var(--ia-rail-ink)"
+    assert grootboek[f"#page-head {SWITCH} label:has(input:focus-visible)"]["outline"] == "2px solid var(--ia-rail-ink)"
+    failed = []
+    for one, two, minimum in pairs:
+        [text] = solid("grootboek", one)
+        worst = min(contrast(text, under) for under in solid("grootboek", two))
+        if worst < minimum:
+            failed.append((one, two, round(worst, 2)))
+    assert failed == []
+    assert ("--ia-rail-ink", "--ia-rail", 4.5) in pairs and ("--ia-rail-muted", "--ia-rail", 4.5) in pairs
+
+
+def test_grootboek_chosen_tab_has_the_orange_mark_without_text_on_it():
+    """The chosen page tab in Grootboek is the rail's active fill with the orange of the rail's mark (#F7941D) as a bar of 3 px at
+    its foot, under its words, as the chosen rail item carries it at its left: the words are white on the active fill and never on
+    the orange, and no text of the bar has the orange as its ground."""
+    grootboek = effective("grootboek")
+    chosen = grootboek[f'{PAGE_TAB}[aria-selected="true"]']
+    assert chosen["background"] == ("linear-gradient(var(--ia-rail-mark), var(--ia-rail-mark)) 0 100% / 100% 3px no-repeat, "
+                                    "var(--ia-rail-active)")
+    assert chosen["color"] == "var(--ia-rail-ink)" and chosen["font-weight"] == "600"
+    assert looks.LOOK_TOKENS["grootboek"]["--ia-rail-mark"] == "#F7941D"
+    for selector, values in grootboek.items():
+        if "color" in values and ("#page-head" in selector or ".page-tabs" in selector):
+            assert ground_of(values.get("background", values.get("background-color", ""))) != "--ia-rail-mark", selector
+    orange = looks.LOOK_TOKENS["grootboek"]["--ia-rail-mark"]
+    assert [pair for pair in looks.look_contrast_pairs("grootboek") if looks.LOOK_TOKENS["grootboek"][pair[1]] == orange] == []
+
+
+def test_other_looks_keep_their_bar():
+    """The navy bar is Grootboek's alone: its rules stand in one block nested under Grootboek's root only, today's look keeps its
+    bar (no rule of LOOK_CSS names standaard, and PAGE_CSS draws the head on the surface), the two glass looks keep their bar of
+    glass and their tabs in the page's colours, and look_contrast_pairs of the other looks names no pair of the navy bar."""
+    navy = [head for head, body in rules(looks.LOOK_CSS) for inner, values in re.findall(r"([^{}]+)\{([^{}]*)\}", body)
+            if ("#page-head" in inner or ".page-tabs" in inner) and "var(--ia-rail)" in values]
+    assert navy and set(navy) == {':root[data-look="grootboek"] .gradio-container .contain'}
+    assert "--ia-rail" not in effective(looks.DEFAULT).get("#page-head", {}).get("border-image", "")
+    assert "var(--ia-surface)" in [declarations(body) for head, body in rules(look.RAIL_CSS) if head == "#page-head"][0]["border-image"]
+    for look_id in ("glas", "glas-donker"):
+        values = effective(look_id)
+        assert values["#page-head"]["border-image"].startswith("linear-gradient(var(--ia-glass) calc(100% - 1px)"), look_id
+        assert values[".page-tabs > .tab-wrapper"]["border-image"] == "none", look_id
+        assert values[PAGE_TAB]["color"] == "var(--ia-muted)", look_id
+        assert values[f'{PAGE_TAB}[aria-selected="true"]']["color"] == "var(--ia-ring)", look_id
+        assert values[f'{PAGE_TAB}[aria-selected="true"]']["background"] == "var(--ia-accent-tint)", look_id
+        assert "#page-head .prose h1" not in values and f"#page-head {SWITCH} label" not in values, look_id
+        pairs = {(one, two, minimum) for one, two, minimum in looks.look_contrast_pairs(look_id)}
+        assert ("--ia-rail-attention", "--ia-rail", 3) not in pairs and ("--ia-surface", "--ia-rail", 3) not in pairs, look_id
+
+
+def test_grootboek_bar_drops_its_navy_in_forced_colours():
+    """In forced colours (a contrast theme of Windows) the browser sets the colour of every text of the bar but leaves an image, so
+    the navy band of Grootboek's bar would stay under the theme's text, which then stood on navy on a plate of its own (found in
+    the browser with forced colours on). The fallbacks cover the new parts (design section 9): in forced colours the head and the
+    list of the page tabs draw no band in Grootboek, each by a rule in the head that weighs more than the look's own rule (an id
+    named twice, or a :not() of an id no element has)."""
+    forced = dict(head_rules()[HEAD_MEDIA[1]])
+    selectors = ('html:root[data-look="grootboek"] body #page-head#page-head',
+                 'html:root[data-look="grootboek"] body .page-tabs > .tab-wrapper:not(#ia-still)')
+    assert forced[", ".join(selectors)] == {"border-image": "none"}

@@ -10,12 +10,15 @@ writes its output to the case folder as steps/<nn>_<name>.json and records it in
                       the document, the template that was tried and why its reading was dropped
     02_completeness   written only when a reading by an AI service left out lines that stand on the document (see "An incomplete
                       reading" below): the readings of the document, with what each left out and its tokens
-    02_read_document  the supplier's document, the first input file of the case, as deps.reader reads it
+    02_read_document  the supplier's document, the first input file of the case, as deps.reader reads it, the price basis of each
+                      line of a confirmation settled (see "The price basis" below)
     03_version        the version the document answers (aid/versioning.py), among those of step 01. A cart is checked against the PO
                       as it stands: the last of step 01, the latest PDF version or the look from the export
     03_entered        written only when it has something to say: the values entered in Exact that took the place of the selected
                       version's own (see "Entered values" below), or that the list of them could not be read
     04_match          the line pairs (aid/matching.py), with the selected version as Exact holds it by step 03_entered
+    05_po_basis       written only when it has something to say: the lines of the selected version that state no price basis, which
+                      the comparison of a confirmation reads as per one (see "The price basis" below)
     05_compare        the findings (aid/comparison.py), with the selected version as their version
     06_route          the context of the case and the actions (aid/routing.py), each action also a decision in the audit
     07_execute        the actions carried out, in their order
@@ -99,6 +102,30 @@ is the buyer's to decide; with a guessed PO as well, the action of GUESSED_RULE 
 it. After the comparison, when the document names again the value that the marks say Exact holds for a line, the open changes of
 that line and field leave the list (withdraw of that module): a later document asked another value, and the supplier returns to
 the entered one. A case whose PO is a guess, or that ran without the list, takes nothing off it.
+
+The price basis. A supplier states the number of units a price is for (per 1, per 100) on a line, once for many lines (the title of
+the price column, or words for the whole document), or not at all. Step 02 holds a confirmation with the price basis of each line
+settled (settle of aid/readers/price_basis.py, with the text rows of its PDF; none for a scan or a picture): the basis stated on the
+line, else in the title of the price column or in words, else the one the line's own amount proves, else per one as assumed, with
+where it came from (DocValue.origin), and a basis in doubt marked uncertain (DocValue.doubt; see "A price basis in doubt" below).
+The LLM reader settles its own reading (aid/readers/supplier_llm.py); the pipeline settles any other reading of a confirmation, the
+parser's and that of a known layout. The comparison of a confirmation reads each line of the selected version that states no price
+basis as per one (compared_po, fill_po_basis of that module), as the code counts such a line everywhere else, so that the basis a
+line of the confirmation was settled to, such as per 100, is converted to it; the version itself stays as it is for the list "In
+Exact invoeren", the context and the questions. Step 05_po_basis, {"version": n, "filled": [the ids of those lines]}, is written and
+recorded in the audit only when the comparison read a line so; a step file that an earlier attempt of the case left is removed when
+the run writes none. A cart is not settled, and is compared with the version as it stands: a cart line and a PO line that both
+state no basis are compared as they are.
+
+A price basis in doubt. When the document gives a line another basis than the one it keeps (the line's own amount proves another,
+or the title of the price column, as the aid reads it, states another than the reader gave), the basis is in doubt: it is marked
+uncertain, so that the comparison leaves the price uncompared, "unreadable or unverified source" (UNVERIFIED_SOURCE), which the
+routing gives to R09. So that the buyer sees why, the pipeline's own rule BASIS_RULE, "K01", takes those items out of R09's REVIEW
+action with that reason into a REVIEW action of its own right after it, with the reason BASIS_DOUBT ("price basis in doubt"): R09
+keeps its other items, and is left out only when K01 took all of them (its item "no version selected" names no finding and stays).
+No other action changes, so that R01 stays last. Where the whole case goes to the buyer (a rule above, or R11 of the routing), its
+one action keeps every finding and K01 makes none; the review page names the doubt by the line. The decision of K01 in the audit
+also holds the price basis of each line in doubt, as step 02 holds it.
 
 The context of the routing. The supplier is the PO's: that of the selected version, else of the latest stored version (a PO keeps its
 supplier), else the name the document prints, as for a cart whose export names no supplier; but for a try-out cart (aid/tryout.py),
@@ -227,7 +254,8 @@ from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, REPLIES, SENT_FILE, 
 from aid.po_store import PoStore, PoVersion
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.llm_client import LlmResponse, ReaderError
-from aid.readers.pdf_text import extract_lines
+from aid.readers.pdf_text import extract_lines, extract_rows
+from aid.readers.price_basis import fill_po_basis, settle
 from aid.readers.supplier_llm import reading_request
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template
 from aid.routing import (NO_VERSION, RULE_SETTINGS, Action, CaseContext, MessageSpec, findings_by_id, route,
@@ -273,7 +301,11 @@ UNREAD_LIST = "the list of changes to enter in Exact could not be read"     # th
 UNREAD_RULE = "L01"                              # the pipeline's own rule of that reason: one REVIEW action for the whole case, as G01
 INCOMPLETE_RULE = "I01"                          # the pipeline's own rule of a reading that left out lines: one REVIEW action, as G01
 INCOMPLETE = "reading incomplete: "              # the reason of that rule begins so (incomplete_reason), and its label is of "<this>*"
+BASIS_RULE = "K01"                               # the pipeline's own rule of a price basis in doubt: the price items R09 had for it
+BASIS_DOUBT = "price basis in doubt"             # the reason of that rule, which the review page and the digest label
+UNVERIFIED_SOURCE = "unreadable or unverified source"     # the comparison's reason of a value marked uncertain, as a basis in doubt is
 ENTERED_STEP = "03_entered.json"                 # the step file of the values entered in Exact, under a case's steps
+PO_BASIS_STEP = "05_po_basis.json"               # the step file of the PO lines the comparison read as per one, under a case's steps
 COMPLETENESS_STEP = "02_completeness.json"       # the step file of a reading that left out lines, under a case's steps
 TEMPLATE_FIRST_STEP = "02_template_first.json"   # the step file of the option template_first, under a case's steps
 AI_READERS = ("llm", "azure_openai", "foundry")  # the readers of the settings that send a document to an AI service
@@ -381,6 +413,8 @@ class _Run:
         self.by_id: dict[str, Flag | Uncompared] = {}
         self.supplier: str | None = None
         self.po_lines: dict[str, DocLine] = {}   # the lines of the selected version by line id, which a question's table shows
+        # the lines of the document by line id, the last of an id that repeats as the comparison takes them, whose price bases K01 reads
+        self.doc_lines: dict[str, DocLine] = {}
         self.listed = False                          # the list "In Exact invoeren" was read for the selected version (entered)
         self.unread = False                          # that list could not be read: the case goes to the buyer (UNREAD_RULE)
         self.incomplete = 0                          # the lines the reading used leaves out: the case goes to the buyer (INCOMPLETE_RULE)
@@ -455,7 +489,8 @@ class _Run:
         self.end(1, {"po_number": self.case.po_number, "versions": [version.model_dump(mode="json") for version in versions]})
 
         self.begin("read_document")
-        doc = self.read(versions[-1:] if self.case.kind == "cart" else versions)
+        doc = _settled(self.read(versions[-1:] if self.case.kind == "cart" else versions), self.case.input_files[0])
+        self.doc_lines = {line.line_id: line for line in doc.lines}
         self.end(2, doc)
 
         self.begin("version")
@@ -475,8 +510,9 @@ class _Run:
         self.end(4, match if match is not None else {"skipped": NO_VERSION})
 
         self.begin("compare")
+        compared = self.po_basis(po)                 # the version as the comparison reads it, `po` itself as it is for the rest
         if po is not None:
-            self.findings = compare(match, doc, po.document, self.case.kind).model_copy(update={"version": self.version.version})
+            self.findings = compare(match, doc, compared, self.case.kind).model_copy(update={"version": self.version.version})
         self.end(5, self.findings if self.findings is not None else {"skipped": NO_VERSION})
         self.withdrawn(po)
 
@@ -495,6 +531,8 @@ class _Run:
             self.actions = [Action(route="REVIEW", rule_id=whole[0][0], finding_ids=finding_ids, reason=whole[0][1]),
                             *(Action(route="REVIEW", rule_id=rule_id, finding_ids=[], reason=reason) for rule_id, reason in whole[1:]),
                             *unversioned]
+        else:                                        # a price basis in doubt goes to the buyer under K01 (see the module docstring)
+            self.actions = _basis_in_doubt(self.actions, findings, self.doc_lines)
         self.by_id = findings_by_id(findings)
         for action in self.actions:
             self.audit.decision(action.rule_id, _thresholds(action, ctx, self.settings), self.inputs(action, ctx), action.route)
@@ -543,6 +581,27 @@ class _Run:
         finally:
             if not written:
                 (self.case.root / "steps" / ENTERED_STEP).unlink(missing_ok=True)
+
+    def po_basis(self, po: PoVersion | None) -> Document | None:
+        """The selected version's document as the comparison reads it (compared_po; see "The price basis" in the module docstring),
+        None without a selected version. Step 05_po_basis is written, and recorded in the audit, only when the comparison reads a
+        line otherwise than the version states it; a step file that an earlier attempt of the case left is removed when this run
+        writes none."""
+        written = False
+        try:
+            if po is None:
+                return None
+            started = time.monotonic()
+            document, filled = compared_po(po.document, self.case.kind)
+            if filled:
+                payload = {"version": po.version, "filled": filled}
+                written = True
+                self.case.write_step(5, "po_basis", payload)
+                self.audit.step("po_basis", payload, time.monotonic() - started)
+            return document
+        finally:
+            if not written:
+                (self.case.root / "steps" / PO_BASIS_STEP).unlink(missing_ok=True)
 
     def withdrawn(self, po: PoVersion | None) -> None:
         """Take off the list the open changes of the lines whose value this case's document names again as the marks say Exact holds
@@ -659,10 +718,16 @@ class _Run:
         return [self.by_id[finding_id].model_dump(mode="json") for finding_id in action.finding_ids if finding_id in self.by_id]
 
     def inputs(self, action: Action, ctx: CaseContext) -> dict:
-        """What the action's rule was applied to: the findings it covers, with their values, and the facts of the case the rules read."""
-        return {"finding_ids": action.finding_ids, "findings": self.covered(action),
-                "context": {"supplier": ctx.supplier, "kind": ctx.kind, "version": ctx.version, "cases_seen_for_supplier": ctx.cases_seen_for_supplier,
-                            "supplier_lead_time_days": ctx.supplier_lead_time_days, "po_above_authorization": ctx.po_above_authorization}}
+        """What the action's rule was applied to: the findings it covers, with their values, and the facts of the case the rules read;
+        for K01 also the price basis of each document line in doubt that its findings name, by line id, as step 02 holds it."""
+        inputs = {"finding_ids": action.finding_ids, "findings": self.covered(action),
+                  "context": {"supplier": ctx.supplier, "kind": ctx.kind, "version": ctx.version, "cases_seen_for_supplier": ctx.cases_seen_for_supplier,
+                              "supplier_lead_time_days": ctx.supplier_lead_time_days, "po_above_authorization": ctx.po_above_authorization}}
+        if action.rule_id == BASIS_RULE:
+            lines = [self.doc_lines[line_id] for finding_id in action.finding_ids for line_id in self.by_id[finding_id].doc_line_ids]
+            inputs["price_basis"] = {line.line_id: line.price_basis.model_dump(mode="json") for line in lines
+                                     if line.price_basis.doubt is not None}
+        return inputs
 
     def execute(self) -> None:
         """Step 07: the actions in their order (see the module docstring). A case made from a try-out writes through the prepared writer
@@ -813,6 +878,23 @@ def read_with_parser(path: Path, kind: str) -> Document:
         raise ReaderError(f"no template for {path.name}: {error}") from error
 
 
+def compared_po(po: Document, kind: str) -> tuple[Document, list[str]]:
+    """The PO as the comparison reads it for a document of `kind`, and the ids of the lines it reads otherwise than the PO states
+    them (see "The price basis" in the module docstring): for a confirmation, whose price bases are settled, a copy in which each
+    line that states no price basis is per one (fill_po_basis of aid/readers/price_basis.py); for a cart, whose lines are not
+    settled, the PO as it stands, so that a cart line and a PO line that both state no basis are compared as they are."""
+    return fill_po_basis(po) if kind == "confirmation" else (po, [])
+
+
+def _settled(doc: Document, path: Path) -> Document:
+    """A reading of a confirmation with the price basis of each line settled (settle of aid/readers/price_basis.py) with the text rows
+    of its PDF, none for a scan or a picture; a reading by the LLM reader as it is, since that reader settles its own
+    (aid/readers/supplier_llm.py), and a document of another kind as it is."""
+    if doc.kind != "confirmation" or doc.reader.startswith("llm:"):
+        return doc
+    return settle(doc, extract_rows(path) if Path(path).suffix.lower() == ".pdf" else [])
+
+
 def _template_first(settings: Settings, path: Path, kind: str) -> bool:
     """Whether the option template_first applies to the document (see "Known layouts first" in the module docstring): the option is
     on, the settings name an AI reader, and the document is a confirmation PDF with a text layer. A PDF whose text cannot be read
@@ -957,6 +1039,26 @@ def _thresholds(action: Action, ctx: CaseContext, settings: Settings) -> dict:
         else:
             thresholds[name] = values[name]
     return thresholds
+
+
+def _basis_in_doubt(actions: list[Action], findings: Findings, lines: dict[str, DocLine]) -> list[Action]:
+    """The actions with K01's (see "A price basis in doubt" in the module docstring): the ids of the price items left uncompared as
+    UNVERIFIED_SOURCE whose document line has its price basis in doubt (`lines`, by line id) are taken out of each REVIEW action of R09
+    with that reason, which keeps its other ids and is left out only when none is left, into a REVIEW action of K01 right after it.
+    Every other action stays as it is, so that R01 stays last."""
+    doubted = {finding_id for finding_id, item in zip(_uncompared_ids(findings), findings.uncompared)
+               if item.field == "price" and item.reason == UNVERIFIED_SOURCE
+               and any(line_id in lines and lines[line_id].price_basis.doubt is not None for line_id in item.doc_line_ids)}
+    split = []
+    for action in actions:
+        moved = [finding_id for finding_id in action.finding_ids if finding_id in doubted]
+        if not moved or action.route != "REVIEW" or action.rule_id != "R09" or action.reason != UNVERIFIED_SOURCE:
+            split.append(action)
+            continue
+        if kept := [finding_id for finding_id in action.finding_ids if finding_id not in doubted]:
+            split.append(action.model_copy(update={"finding_ids": kept}))
+        split.append(Action(route="REVIEW", rule_id=BASIS_RULE, finding_ids=moved, reason=BASIS_DOUBT))
+    return split
 
 
 def _write_name(rule_id: str, op: WriteOp) -> str:

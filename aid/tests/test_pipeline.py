@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from aid import demo, pipeline, versioning
+from aid.basis_practice.generate import load_specs as load_practice_specs
+from aid.basis_practice.generate import perfect_reading
 from aid.batch import main as batch_main
 from aid.case import load_case, open_case, sha256_file
 from aid.decider import PROMPT as DECISION_PROMPT
@@ -35,7 +37,9 @@ from aid.sources.upload import open_upload_case
 from aid.tests import made_up_batch
 from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, read_csv
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, confirmation_again, filed_on, given_on, newer_po
+from aid.tryout import cart_html
 from aid.tryout import confirmation_pdf as tryout_pdf
+from aid.tryout_mark import CART_HEADING
 
 
 def test_no_difference_closes(tmp_path, madeup_out):
@@ -1345,12 +1349,12 @@ def test_the_audit_records_the_reader_model_and_its_call(tmp_path, madeup_out):
     """MU08 read by the LLM reader over its recorded answer: the call with what it took, and the reader's model with the version and
     the hash of the reading prompt."""
     c, r = run(deps(tmp_path, madeup_out).model_copy(update={"reader": recorded_reader}), madeup_out, "MU08", "250108")
-    assert r.status == "closed" and c.read_step("read_document")["reader"] == "llm:recorded:v1"
+    assert r.status == "closed" and c.read_step("read_document")["reader"] == "llm:recorded:v2"
     record = audit(c)
     assert record["calls"] == [{"kind": "reader", "model": "synthetic", "input_tokens": 0, "output_tokens": 0, "cost_eur": None, "seconds": 0.0,
                                 "request_id": None, "attempts": 1}]
     prompt = reading_request(c.input_files[0], "confirmation").system
-    assert record["model"] == [{"role": "reader", "name": "synthetic", "prompt_version": "v1",
+    assert record["model"] == [{"role": "reader", "name": "synthetic", "prompt_version": "v2",
                                 "system_prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest()}]
 
 
@@ -1649,6 +1653,9 @@ def test_open_upload_case(tmp_path, madeup_out):
 
 # --- a PO read with a layout from the settings ---
 
+ASSUMED = {"value": "1", "text": None, "source": None, "uncertain": False, "origin": "assumed"}     # a price basis per one as assumed, in step 02
+
+
 def confirmation_of(po, path, prices: dict[str, str] | None = None):
     """A made-up supplier's confirmation of the stored PO version `po`, drawn at `path` in the layout the parser reads as table_nl:
     the PO's currency and Incoterm, and each of its lines with the texts the PO prints, the price of a line in `prices` (line id ->
@@ -1669,10 +1676,12 @@ def confirmation_of(po, path, prices: dict[str, str] | None = None):
 
 def test_a_confirmation_without_a_basis_is_compared_with_a_po_whose_prices_are_per_piece(tmp_path, madeup_out):
     """The second made-up PO prints no price basis and is filed with its layout, which says that every price is per one unit. Its lines
-    keep an empty price basis, so the prices of a confirmation that prints none are compared: the one that differs within the
-    thresholds is taken over (R04, which counts a line without a basis as per one) and the case closes. The total is known, so the
-    PO is known not to be above the authorization. A made-up PO shows the other side: its lines print their basis, and the prices of
-    a confirmation without one are then left uncompared, which is what a basis written into the lines would do to every case."""
+    keep an empty price basis. The confirmation prints none either, so each of its lines is per one as assumed (aid/readers/
+    price_basis.py), and the comparison reads each line of the PO without a basis as per one (fill_po_basis, recorded in step
+    05_po_basis): the price that differs within the thresholds is taken over (R04, which counts a line without a basis as per one)
+    and the case closes. The total is known, so the PO is known not to be above the authorization; the context keeps the PO as it is.
+    A made-up PO shows the other side: its lines print their basis, and the prices of a confirmation without one are compared with
+    it under the assumed per one, so that the case whose prices all agree closes by itself, the assumption kept in its step 02."""
     d = deps(tmp_path, madeup_out)
     po = d.store.add(ANDERS_PO, ANDERS_LAYOUT)
     assert (po.total, po.above_authorization) == (Decimal("4417.85"), False) and all(line.price_basis.missing for line in po.document.lines)
@@ -1692,14 +1701,195 @@ def test_a_confirmation_without_a_basis_is_compared_with_a_po_whose_prices_are_p
     context = c.read_step("route")["context"]
     assert (context["po_basis"], context["po_above_authorization"], context["po_item_code"]["1"]) == ({}, False, "KM-2301")
     assert c.read_step("po_versions")["versions"][0]["document"]["reader"] == "po_pdf:layout"
+    assert [line["price_basis"] for line in c.read_step("read_document")["lines"]] == [ASSUMED] * 12
+    filled = {"version": 1, "filled": [str(n) for n in range(1, 13)]}
+    assert c.read_step("po_basis") == filled and [step["payload"] for step in audit(c)["steps"] if step["name"] == "po_basis"] == [filled]
+    assert all(line.price_basis.missing for line in d.store.versions(po.po_number)[0].document.lines)          # the store keeps the PO
 
     made_up = d.store.versions("250108")[0]                                      # a made-up PO: every line prints its basis
     assert [line.price_basis.value for line in made_up.document.lines] == ["1", "1"]
     c2 = open_upload_case(d.settings.cases_root, [confirmation_of(made_up, tmp_path / "250108_conf.pdf")], "250108", "confirmation", NOW)
     r2 = run_case(c2, d)
-    assert [(u.field, u.po_line_ids, u.reason) for u in r2.findings.uncompared] == [
-        ("price", ["1"], "unknown price basis"), ("price", ["2"], "unknown price basis")]
-    assert r2.status == "review" and r2.write_entries == []
+    assert [line["price_basis"] for line in c2.read_step("read_document")["lines"]] == [ASSUMED] * 2
+    assert (r2.findings.uncompared, r2.findings.flags) == ([], []) and [m.value for m in r2.findings.matches if m.field == "price"] == [
+        "12.50", "0.42"]
+    assert r2.status == "closed" and [e.op.kind for e in r2.write_entries] == ["attach_document", "set_status"]
+    assert "05_po_basis.json" not in step_names(c2)                              # every line of the PO states its basis: none filled
+
+
+def test_a_cart_without_a_basis_is_compared_with_a_po_whose_prices_are_per_piece_as_it_stands(tmp_path, madeup_out):
+    """A cart's lines are not settled (aid/readers/price_basis.py settles a confirmation's), so the comparison reads the PO of a cart
+    as it stands: a webshop's cart that prints no price basis is compared with the second made-up PO, whose lines state none either,
+    price by price, and nothing is filled (no step 05_po_basis). Read as per one, the PO's lines would leave every price of such a
+    cart "unknown price basis"."""
+    d = deps(tmp_path, madeup_out)
+    po = d.store.add(ANDERS_PO, ANDERS_LAYOUT)
+    page = tmp_path / "anders_cart.html"
+    page.write_text(cart_html(po, "none", NOW.date()).replace(CART_HEADING, po.supplier), encoding="utf-8")
+    c = open_upload_case(d.settings.cases_root, [page], po.po_number, "cart", NOW)
+    r = run_case(c, d)
+    assert {line["price_basis"]["value"] for line in c.read_step("read_document")["lines"]} == {None}
+    assert (r.findings.flags, r.findings.uncompared) == ([], []) and len([m for m in r.findings.matches if m.field == "price"]) == 12
+    assert r.status == "closed" and "05_po_basis.json" not in step_names(c)
+
+
+def test_the_fill_of_the_po_is_recorded_only_when_a_line_was_filled(tmp_path, madeup_out):
+    """Step 05_po_basis is written, and recorded in the audit, only when the comparison read a line of the PO that states no basis as
+    per one (the second made-up PO, above). A step file that an earlier attempt of the case left is removed when this run fills
+    nothing: for a PO whose lines all state their basis, and when no version is selected."""
+    d = deps(tmp_path, madeup_out)
+    for po_number, now in (("250108", NOW), ("999999", LATER)):
+        c = open_upload_case(d.settings.cases_root, [madeup_out / "MU08_conf.pdf"], po_number, "confirmation", now)
+        (c.root / "steps").mkdir(exist_ok=True)
+        (c.root / "steps" / "05_po_basis.json").write_text('{"version": 1, "filled": ["1"]}', encoding="utf-8")    # an earlier attempt's
+        r = run_case(c, d)
+        assert r.error is None and "05_po_basis.json" not in step_names(c), po_number
+        assert "po_basis" not in [step["name"] for step in audit(c)["steps"]], po_number
+
+
+# --- P29: a price basis in doubt goes to the buyer under the pipeline's own rule K01 ---
+
+UNVERIFIED = "unreadable or unverified source"
+
+
+def confirmation_with_amounts(po, path, amounts: dict[str, str], prices: dict[str, str] | None = None):
+    """A made-up supplier's confirmation of the stored PO version `po`, drawn at `path` as confirmation_of draws one but for two
+    columns: the price column is titled "Prijs per stuk", which states the basis per one for every line, and in the place of the Per
+    column stands "Bedrag", with the amount of each line in `amounts` (line id -> text; none for a line not in it). The parser
+    reads no column of either title word but "Prijs", and nothing of "Bedrag"."""
+    doc = po.document
+    titles = (("Pos", "line_id", 0), ("Artikel", "item_code", 25), ("Omschrijving", "description", 117), ("Aantal", "quantity", 262),
+              ("Eenheid", "unit", 300), ("Prijs per stuk", "unit_price", 345), ("Bedrag", "amount", 415), ("Leverdatum", "delivery_date", 460))
+    rows = [Row([Text(0, po.supplier, BOLD, 14)]), Row([Text(0, "Orderbevestiging", BOLD, 12)]),
+            Row([Text(0, f"Uw inkooporder {po.po_number}")]), Row([Text(0, "Datum: 05-11-2026")]),
+            Row([Text(0, f"Valuta: {doc.currency.text}")]), Row([Text(0, f"Leveringsvoorwaarden: {doc.incoterm.text}")]),
+            Row([Text(x, title, BOLD) for title, _, x in titles], gap=GAP, rule=True)]
+    for line in doc.lines:
+        texts = {"line_id": line.line_id, "item_code": line.item_code.text, "description": line.description.text,
+                 "quantity": line.quantity.text, "unit": line.unit.text, "delivery_date": line.delivery_date.text,
+                 "unit_price": (prices or {}).get(line.line_id, line.unit_price.text), "amount": amounts.get(line.line_id)}
+        rows.append(Row([Text(x, texts[field]) for _, field, x in titles if texts[field]]))
+    path.write_bytes(pdf_bytes([rows], path.name))
+    return path
+
+
+def doubted(tmp_path, d, po_number: str = "250109", now: datetime = NOW):
+    """A case of a confirmation of the made-up PO 250109 (200 pieces at 12,50, and 25 at 0,95, each per one) whose title states per
+    one while the amount of line 1, 25,00, is what 200 pieces at 12,50 make per 100; line 2 confirms 0,96, within the thresholds, its
+    amount 24,00 per one. Uploaded as a case of `po_number`; returns the case."""
+    po = d.store.versions("250109")[0]
+    document = confirmation_with_amounts(po, tmp_path / f"doubt_{po_number}_{now:%H%M}.pdf", {"1": "25,00", "2": "24,00"}, prices={"2": "0,96"})
+    return open_upload_case(d.settings.cases_root, [document], po_number, "confirmation", now)
+
+
+def test_a_price_basis_in_doubt_goes_to_the_buyer_under_its_own_rule(tmp_path, madeup_out):
+    """The title of the price column states per one, and the amount of line 1 proves per 100: its basis is in doubt (aid/readers/
+    price_basis.py), marked uncertain, and its price is left uncompared, "unreadable or unverified source". The routing gives that
+    item to R09; the pipeline moves it into an action of its own rule K01, "price basis in doubt", at R09's place: R09, left
+    without an item, is dropped, the change of line 2 within the thresholds is prepared (R04), and R01 stays last. The finding is one
+    review item, under the new reason, and the case is in review. The audit's decision of K01 cites no setting and holds the price
+    basis of the line in doubt as step 02 does."""
+    d = deps(tmp_path, madeup_out)
+    c = doubted(tmp_path, d)
+    r = run_case(c, d)
+    basis = c.read_step("read_document")["lines"][0]["price_basis"]
+    assert (basis["value"], basis["origin"], basis["uncertain"], basis["doubt"]["basis"], basis["doubt"]["by"], basis["doubt"]["text"]) == (
+        "1", "title", True, "100", "amount", "25,00")
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["1"], UNVERIFIED)]
+    assert price_flags(r) == [(["2"], "0.95", "0.96")]
+    assert [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions] == [
+        ("R04", "AUTO", ["F1"], "price within threshold"), ("K01", "REVIEW", ["U1"], "price basis in doubt"),
+        ("R01", "AUTO", [], "attach and confirm")]
+    assert [(i.item_id, i.finding_id, i.field, i.reason) for i in r.review_items] == [("RI1", "U1", "price", "price basis in doubt")]
+    assert r.status == "review" and [e.op.kind for e in r.write_entries] == ["po_line_price", "article_price", "attach_document"]
+    assert c.read_step("route")["actions"][1]["rule_id"] == "K01"
+    [decision] = [x for x in audit(c)["decisions"] if x["rule_id"] == "K01"]
+    assert (decision["threshold"], decision["result"], decision["inputs"]["finding_ids"]) == ({}, "REVIEW", ["U1"])
+    assert decision["inputs"]["findings"] == [r.findings.uncompared[0].model_dump(mode="json")] and decision["inputs"]["price_basis"] == {"1": basis}
+    assert all("price_basis" not in x["inputs"] for x in audit(c)["decisions"] if x["rule_id"] != "K01")
+
+
+def test_a_price_basis_in_doubt_survives_the_fill_of_a_po_whose_prices_are_per_piece(tmp_path, madeup_out):
+    """The doubt against the second made-up PO, whose lines state no basis: the comparison reads them as per one (step 05_po_basis),
+    and the doubt of line 4 (1.000 pieces at 0,42 per one, and 4,20 as its amount, which they make per 100) still leaves its price
+    uncompared, under K01. Line 2, whose price reads as no number ("n.t.b."), is left uncompared for that reason too: its item stays
+    with R09, which keeps it, and K01 follows R09. Line 1 confirms 12,70 with the amount 127,00 that proves the title's per one,
+    within the thresholds (R04); R01 stays last. Each finding is one review item."""
+    d = deps(tmp_path, madeup_out)
+    po = d.store.add(ANDERS_PO, ANDERS_LAYOUT)
+    document = confirmation_with_amounts(po, tmp_path / "anders_doubt.pdf", {"1": "127,00", "4": "4,20"}, prices={"1": "12,70", "2": "n.t.b."})
+    c = open_upload_case(d.settings.cases_root, [document], po.po_number, "confirmation", NOW)
+    r = run_case(c, d)
+    assert c.read_step("po_basis") == {"version": 1, "filled": [str(n) for n in range(1, 13)]}
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["2"], UNVERIFIED), ("price", ["4"], UNVERIFIED)]
+    assert price_flags(r) == [(["1"], "12.50", "12.70")] and len([m for m in r.findings.matches if m.field == "price"]) == 9
+    assert [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions] == [
+        ("R04", "AUTO", ["F1"], "price within threshold"), ("R09", "REVIEW", ["U1"], UNVERIFIED),
+        ("K01", "REVIEW", ["U2"], "price basis in doubt"), ("R01", "AUTO", [], "attach and confirm")]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [("U1", UNVERIFIED), ("U2", "price basis in doubt")]
+    assert r.status == "review"
+
+
+def test_a_price_basis_in_doubt_has_no_rule_of_its_own_where_the_case_goes_to_the_buyer_whole(tmp_path, madeup_out):
+    """Where the whole case goes to the buyer, its one action keeps every finding and K01 makes none: for a new supplier (R11 of the
+    routing, with "Eerste zaken van een leverancier" above 0) and for a PO the aid guessed (G01), the doubt is one review item under
+    that action's reason, as every other finding, and is named by the review page. Without a version nothing is compared, and the
+    routing's item "no version selected", which names no finding, stays."""
+    d = deps(tmp_path, madeup_out)
+    new = doubted(tmp_path, d)
+    r = run_case(new, with_settings(d, first_cases_review=5))
+    assert [(a.rule_id, a.finding_ids, a.reason) for a in r.actions] == [("R11", ["F1", "U1"], "new supplier")]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [("F1", "new supplier"), ("U1", "new supplier")] and r.status == "review"
+
+    guessed = doubted(tmp_path, d, now=LATER)
+    meta = json.loads((guessed.root / "case.json").read_text(encoding="utf-8")) | {"po_found_by": "held number"}
+    (guessed.root / "case.json").write_text(json.dumps(meta), encoding="utf-8")
+    r = run_case(load_case(d.settings.cases_root, guessed.case_id), d)
+    assert [(a.rule_id, a.finding_ids) for a in r.actions] == [("G01", ["F1", "U1"])]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [("F1", GUESSED_PO), ("U1", GUESSED_PO)] and r.status == "review"
+
+    unknown = doubted(tmp_path, d, po_number="259999", now=LATER + timedelta(minutes=1))
+    r = run_case(unknown, d)
+    assert r.findings is None and [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions] == [
+        ("R09", "REVIEW", [], "no version selected")]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [(None, "no version selected")] and r.status == "review"
+
+
+PRACTICE = REPO_ROOT / "aid" / "basis_practice"
+
+
+class PracticeAnswer:
+    """A model that answers any document with the reading of a perfect reader, under prompt version 2, of one confirmation of the
+    practice set of the price basis (aid/basis_practice): its spec's expected reading."""
+    name = "practice"
+
+    def __init__(self, case: str):
+        spec = next(spec for spec in load_practice_specs(PRACTICE / "spec") if spec.case_id == case)
+        self.answer = perfect_reading(spec).model_dump_json()
+
+    def complete(self, request):
+        return LlmResponse(text=self.answer, model=self.name, input_tokens=1, output_tokens=1, seconds=0.0)
+
+
+def test_a_basis_on_the_line_that_its_amount_contradicts_goes_to_the_buyer_under_its_own_rule(tmp_path, madeup_out):
+    """PB09 of the practice set against its PO, read by the LLM reader as a perfect reader reads it and settled: every line prints its
+    basis, and line 5 prints 1 where its amount, 48,00 for 400 at 12,00, proves 100. That basis is in doubt, so its price is left
+    uncompared and goes to the buyer under K01, one item; the prices of lines 1 to 4 are compared with the PO after conversion and
+    agree, and the case is in review."""
+    d = deps(tmp_path, madeup_out)
+    d.store.add(PRACTICE / "out" / "PB09_po_v1.pdf")
+    reader = lambda path, kind: read_supplier_document(path, PracticeAnswer("PB09"), kind)
+    c = open_upload_case(d.settings.cases_root, [PRACTICE / "out" / "PB09_conf.pdf"], "250409", "confirmation", NOW)
+    r = run_case(c, d.model_copy(update={"reader": reader}))
+    basis = c.read_step("read_document")["lines"][4]["price_basis"]
+    assert (basis["value"], basis["uncertain"], basis["doubt"]["basis"], basis["doubt"]["by"], basis["doubt"]["text"]) == (
+        "1", True, "100", "amount", "48,00")
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["5"], UNVERIFIED)]
+    assert r.findings.flags == [] and [m.po_line_ids for m in r.findings.matches if m.field == "price"] == [["1"], ["2"], ["3"], ["4"]]
+    assert [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions if a.rule_id != "R01"] == [
+        ("K01", "REVIEW", ["U1"], "price basis in doubt")]
+    assert [(i.finding_id, i.field, i.reason) for i in r.review_items] == [("U1", "price", "price basis in doubt")]
+    assert r.status == "review" and r.error is None
 
 
 # --- Task 43: the values entered in Exact count in the next comparison ---

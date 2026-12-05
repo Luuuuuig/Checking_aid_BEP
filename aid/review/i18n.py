@@ -42,12 +42,16 @@ strip; chosen, it shows "item_notice", with its "look:<reason>" and "item_missin
 and the press of "handled_go" says "item_handled_done"; "item_gone" is the line of such a document on screen that left the list.
 A case chosen on that tab has the headings "documents" and "record" above its documents and its lists, "undo_title" above the part
 to undo a write, and "empty:<list>" in the place of a list without a row. A decision row of it says where its values were read,
-"source_po" and "source_doc" with "source_place", and its note says "row_saved" once the decision is saved, then for "Leverancier
-vragen" where the question goes ("row_asks", "row_asks_sender", "row_asks_no_address" or "row_asks_as_file"), or why it would not go, when the close
-would have no way to send it ("row_asks_unrouted:<cause>", by the cause of a mailer without a route: "no_mailbox", "no_password" or
-"settings"; or, after the supplier's address, "test_mode" for an address of the question that the guard of the test mode would
-keep back, and after that "sign_in" for the work mailbox with nobody signed in and "store" for a refused store of the sign-in), and
-for "Onopgelost laten" "row_open", and last what is left to decide ("row_left_one", "row_left_many" or
+"source_po" and "source_doc" with "source_place", and of a price whose basis its line did not state where the basis came from
+("basis:title", "basis:amount" or "basis:assumed", with "basis:converted" when the price was converted to the basis of the purchase
+order), or that the line amount or the column title gives another basis than the one the reading gave ("basis:doubt_amount",
+"basis:doubt_title"), which the column Reden of the lists says after the reason; under the points, "basis:elsewhere_one" or
+"basis:elsewhere_many" counts the prices compared under a basis from elsewhere that have no point; and its note says "row_saved" once the decision is
+saved, then for "Leverancier vragen" where the question goes ("row_asks", "row_asks_sender", "row_asks_no_address" or "row_asks_as_file"), or why it
+would not go, when the close would have no way to send it ("row_asks_unrouted:<cause>", by the cause of a mailer without a route:
+"no_mailbox", "no_password" or "settings"; or, after the supplier's address, "test_mode" for an address of the question that the
+guard of the test mode would keep back, and after that "sign_in" for the work mailbox with nobody signed in and "store" for a refused
+store of the sign-in), and for "Onopgelost laten" "row_open", and last what is left to decide ("row_left_one", "row_left_many" or
 "row_all_decided").
 The keys that begin with "settings" are the
 strings of the settings tab, "settings_via:<value>" labelling a value of the setting send_via and "settings_reader:<value>" a value of
@@ -176,7 +180,10 @@ price list, "pricelist_header:<column>" a column of its table and "pricelist_out
 its label and never by the import's own reason; a count line is put together from parts, each with a form for a count of one
 ("pricelist_articles_one", "pricelist_articles_many"); "pricelist_remove_ask" and "pricelist_remove_ask_one" are the question
 that the press "pricelist_remove" asks under the supplier's field, with its two answers "pricelist_remove_yes" and
-"pricelist_remove_no". The keys that begin with "exact_articles" are part 3 of the block
+"pricelist_remove_no". The keys that begin with "pricelist_record" are the block above the supplier that says which price lists
+still have prices to enter, which suppliers sent no price list this year and which comparisons were saved last, and
+"pricelist_record_lost" the note of a press whose comparison could not be saved; "pricelist_tier" and "pricelist_tier_none" the line
+under the column fields that names the price column kept for the supplier. The keys that begin with "exact_articles" are part 3 of the block
 "Koppeling met Exact", the columns of the export of articles ("exact_part_articles" its title): "exact_articles_field:<field>" a field,
 "exact_articles_left:<reason>" why the trial read left a row out, and "exact_articles_read" its count line, put together from the same
 parts. "hand_pricelist" and "hand_pricelist_entered" are the one press of the tab "In Exact invoeren" for the article prices of one
@@ -485,9 +492,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "all_column:case": "Zaak",
         "all_column:state": "Stand",
         "all_column:todo": "Wat u doet",
-        "todo:review": "Kies de zaak bij Zaak.",
+        "todo:review": "Kies de zaak in de lijst.",
         "todo:waiting_po": "Niets te doen: de assistent kijkt opnieuw zodra de inkooporder uit Exact binnen is.",
-        "todo:failed": "Kies de zaak bij Zaak en handel de bevestiging zelf af in Exact.",
+        "todo:failed": "Kies de zaak in de lijst en handel de bevestiging zelf af in Exact.",
         "todo:copilot_wait": "Niets te doen: de assistent probeert het bij de volgende ronde opnieuw.",
         "todo:service_wait": ("Controleer de sleutel en de velden bij {service} onder Postvak en AI; de assistent probeert het bij de "
                               "volgende ronde opnieuw."),
@@ -495,7 +502,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "todo:waiting": "Niets te doen: de zaak komt terug als de leverancier antwoordt of als de wachttijd om is.",
         "todo:closed_changes": "Voer de wijzigingen in Exact in: tabblad In Exact invoeren.",
         "todo:nothing": "Niets te doen.",
-        "review_pick": "Kies een zaak bij Zaak, of open de oudste.",
+        "review_pick": "Kies een zaak in de lijst, of open de oudste.",
         "review_pick_none": "Er wachten geen zaken op uw besluit. Een nieuwe zaak verschijnt hier vanzelf.",
         "review_open_oldest": "Oudste zaak openen",
         "review_open_next": "Volgende zaak openen",
@@ -510,7 +517,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "handled_go": "Als afgehandeld noteren",
         "handled_done": "Inkooporder {po} staat als door u afgehandeld genoteerd en staat niet meer op de lijst.",
         "chip:look": "Zelf bekijken: {n}",
-        "todo:look": "Kies het document bij Zaak, bekijk het en handel het zelf af.",
+        "todo:look": "Kies het document in de lijst, bekijk het en handel het zelf af.",
         "item_name": "Document {file}",
         "item_label": "Document {file}: zelf bekijken, {time}",
         "item_label_handled": "Document {file}: door u afgehandeld, {time}",
@@ -537,6 +544,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "source_po": "Gelezen op de inkooporder",
         "source_doc": "Gelezen bij de leverancier",
         "source_place": "pagina {page}, tekstregel {line}",
+        "basis:title": "Prijseenheid per {basis}{converted}, gelezen in een kolomtitel of de tekst van het document",
+        "basis:amount": "Prijseenheid per {basis}{converted}, afgeleid uit het regelbedrag",
+        "basis:assumed": "Prijseenheid aangenomen: per {basis}{converted}; de assistent vond er geen op de regel, in de kolomtitel of in het regelbedrag",
+        "basis:doubt_amount": "Het regelbedrag past bij prijseenheid per {other}, maar de lezing gaf per {basis}",
+        "basis:doubt_title": "De kolomtitel noemt prijseenheid per {other}, maar de lezing gaf per {basis}",
+        "basis:converted": ", omgerekend naar per {po} zoals de inkooporder",
+        "basis:elsewhere_one": ("1 prijs buiten de punten hierboven is vergeleken met een prijseenheid die niet op de regel stond (uit een "
+                                "kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder \"Vergelijking\" "
+                                "zegt welke en hoe."),
+        "basis:elsewhere_many": ("{n} prijzen buiten de punten hierboven zijn vergeleken met een prijseenheid die niet op hun regel stond "
+                                 "(uit een kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder "
+                                 "\"Vergelijking\" zegt welke en hoe."),
         "row_saved": "Opgeslagen.",
         "row_left_one": "Nog 1 punt te besluiten.",
         "row_left_many": "Nog {n} punten te besluiten.",
@@ -687,6 +706,24 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_columns_lost": "De kolommen van deze lijst konden niet worden bewaard: wijs ze de volgende keer opnieuw aan.",
         "pricelist_log_lost": ("De assistent kon deze wijzigingen niet in zijn eigen logboek van de prijslijst schrijven en kan ze daardoor "
                                "later niet zelf terugzetten: geef dit door aan de onderzoeker."),
+        "pricelist_record_lost": "De vergelijking kon niet worden bewaard; de wijzigingen staan wel op de lijst In Exact invoeren.",
+        "pricelist_record_to_enter": ("**Nog in Exact in te voeren.** {lists}. Voer deze prijzen in Exact in en vink ze af op het tabblad In "
+                                      "Exact invoeren."),
+        "pricelist_record_list": "{supplier}, {file} ({time}): {prices}",
+        "pricelist_record_list_unnamed": "{supplier} ({time}): {prices}",
+        "pricelist_record_prices_one": "1 prijs",
+        "pricelist_record_prices_many": "{n} prijzen",
+        "pricelist_record_without": "**Geen nieuwe prijslijst in {year}.** {suppliers}.",
+        "pricelist_record_last": "{supplier} (laatste op {day})",
+        "pricelist_record_never": "{supplier} (nog geen prijslijst)",
+        "pricelist_record_all": "**Prijslijsten in {year}.** Van elke leverancier met inkoopprijzen is dit jaar een prijslijst op de lijst gezet.",
+        "pricelist_record_saved": "**Bewaarde vergelijkingen.** {comparisons}.",
+        "pricelist_record_saved_one": "{time} {supplier}, {file}, prijskolom \"{column}\": {prices} op de lijst, bewaard als {table}",
+        "pricelist_tier": ("Prijskolom van {supplier}: \"{column}\", gekozen bij de laatste prijslijst die op de lijst In Exact invoeren is "
+                           "gezet. Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vergelijkt de assistent alleen de kolom die bij "
+                           "Kolom met de prijs staat."),
+        "pricelist_tier_none": ("Heeft de lijst meer prijskolommen, zoals per klantniveau, kies dan bij Kolom met de prijs de kolom die voor u "
+                                "geldt. De assistent onthoudt die keuze voor deze leverancier zodra u de lijst op de lijst In Exact invoeren zet."),
         "settings_tab": "Instellingen",
         "settings_share": "Niet beschikbaar op een openbare link",
         "settings_no_file": "Niet beschikbaar: de pagina is gestart zonder instellingenbestand",
@@ -1384,6 +1421,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:total only": "Alleen een totaalbedrag",
         "reason:match uncertain": "Koppeling van de regels onzeker",
         "reason:unreadable or unverified source": "Bron onleesbaar of niet gecontroleerd",
+        "reason:price basis in doubt": "Prijseenheid in twijfel",
         "reason:no PO date": "Geen leverdatum op de inkooporder",
         "reason:merged line": "Samengevoegde regel",
         "reason:no PO price": "Geen prijs op de inkooporder",
@@ -1613,6 +1651,99 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_detail:launcher_many": "sinds {since} · de assistent is {n} keer gestart",
         "assistant_detail:launcher_off": "De assistent is met de hand gestart, of staat stil.",
         "assistant_detail:orders": "inkooporder {orders}",
+
+        # The words of round 2 of the redesign (plan of 4 December 2026): each lane of round 2 adds its own under its anchor.
+        # round 2: frame
+
+
+
+
+
+        # round 2: review
+        # Beoordelen in layout B (plan of 4 December 2026, Task 2): the heading of the case list, the short decision words (each with
+        # today's full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
+        # point, the second line of the case title in the decision panel, the second line of a case and of a document in the list, and
+        # the heading in the list over a case on screen that left it; and (gate of round 2) the count of a document frame's pages.
+        "review_cases": "Zaken",
+        "review_pages_one": "1 pagina",
+        "review_pages": "{n} pagina's",
+        "short:confirm": "Overnemen",
+        "short:keep": "Houden",
+        "short:ask": "Vragen",
+        "short:unresolved": "Onopgelost",
+        "review_source": "Bron",
+        "point_open": "Te besluiten",
+        "point_decided": "Besloten",
+        "review_case_line": "{items} · binnengekomen {time}",
+        "review_list_line": "{items} · {time}",
+        "review_list_gone": "Niet meer op de lijst",
+
+
+
+
+
+        # round 2: p25
+        "p25_unpaired:heading": "Regel {n}: niet gekoppeld",
+        "p25_unpaired:unsure": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode kon niet zeker worden gelezen, dus is niets van deze regel vergeleken.",
+        "p25_unpaired:missing": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode ontbreekt, dus is niets van deze regel vergeleken.",
+        "p25_unpaired:other": "Regel {n} van de leverancier kon niet zeker aan een regel van de inkooporder worden gekoppeld, dus is niets van deze regel vergeleken.",
+        "p25_unpaired:apart": "De onderdelen van dit punt zijn elk apart besloten.",
+
+
+
+
+
+        # round 2: compact
+        "compact_group:handle": "Wat de assistent zelf mag afhandelen",
+        "compact_group:messages": "Vragen, berichten en fiattering",
+        "compact_group:digest": "Dagoverzicht, taal en uiterlijk",
+        "compact_from": "vanaf",
+        "compact_close": "Sluiten",
+        "compact_open": "Openen",
+        "compact_state:done": "Klaar",
+        "compact_state:attention": "Nog te doen",
+        "compact_state:problem": "Probleem",
+        "compact_state:info": "Niet nodig",
+        "compact_mail_intro": "Met een Microsoft-aanmelding leest de assistent zelf een map van het postvak.",
+        "compact_exact_intro": "De assistent leest wat Exact levert; zonder verbinding verandert hij niets.",
+        "compact_look": "Alleen in deze browser.",
+        "compact_time": "Komt met de eerste ronde van de assistent daarna.",
+
+
+
+
+
+        # round 2: other
+        # Task 5 of round 2, the other tabs: "other_column:<column>" a head of the table of "In Exact invoeren" (aid/review/hand_list.py,
+        # table_rows), "other_field:<kind>" the field a change of that kind changes, "other_article" the order cell of an article price,
+        # "other_back" the mark of a put-back, "other_back_before" the new value of an article price put back to the price before it,
+        # "other_ticked" and "other_tick_all" the words of the tick-all, "other_drop" and "other_drop_types" (with
+        # "other_drop_types_export" while the export's columns are set) the words of the drop zone of "Bestanden", "other_setup" the
+        # button beside the notice of "Prijslijst" that opens part 3 of Koppeling met Exact.
+        "other_column:tick": "Aanvinken",
+        "other_column:order": "Inkooporder",
+        "other_column:supplier": "Leverancier",
+        "other_column:line": "Regel",
+        "other_column:item": "Artikel",
+        "other_column:field": "Veld",
+        "other_column:old": "Oud",
+        "other_column:new": "Nieuw",
+        "other_field:po_line_price": "Prijs",
+        "other_field:po_line_date": "Leverdatum",
+        "other_field:po_line_quantity": "Aantal",
+        "other_field:article_price": "Inkoopprijs",
+        "other_article": "Artikelprijs",
+        "other_back": "Terugzetten",
+        "other_back_before": "prijs van daarvoor",
+        "other_ticked": "{n} van {m} aangevinkt",
+        "other_tick_all": "Alles aanvinken",
+        "other_drop": "Sleep een bestand hierheen of klik om te kiezen",
+        "other_drop_types": "pdf, png of e-mail (.eml), één bestand",
+        "other_drop_types_export": "pdf, png, e-mail (.eml) of een export uit Exact (Excel of csv), één bestand",
+        "other_setup": "Instellen",
+        "other_column:date": "Datum",
+        "other_column:file": "Bestand",
+        "other_column:note": "Opmerking",
     },
     "en": {
         "title": "Inkoopassistent",
@@ -1904,16 +2035,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "all_column:case": "Case",
         "all_column:state": "State",
         "all_column:todo": "What you do",
-        "todo:review": "Choose the case under Case.",
+        "todo:review": "Choose the case in the list.",
         "todo:waiting_po": "Nothing to do: the assistant looks again once the purchase order from Exact is in.",
-        "todo:failed": "Choose the case under Case and handle the confirmation yourself in Exact.",
+        "todo:failed": "Choose the case in the list and handle the confirmation yourself in Exact.",
         "todo:copilot_wait": "Nothing to do: the assistant tries again at its next pass.",
         "todo:service_wait": "Check the key and the fields of {service} under Mailbox and AI; the assistant tries again at its next pass.",
         "todo:reading": "Nothing to do: the assistant is reading the document now.",
         "todo:waiting": "Nothing to do: the case comes back when the supplier answers or when the wait is over.",
         "todo:closed_changes": "Enter the changes in Exact: tab Enter in Exact.",
         "todo:nothing": "Nothing to do.",
-        "review_pick": "Choose a case under Case, or open the oldest.",
+        "review_pick": "Choose a case in the list, or open the oldest.",
         "review_pick_none": "No cases wait for your decision. A new case appears here by itself.",
         "review_open_oldest": "Open the oldest case",
         "review_open_next": "Open the next case",
@@ -1927,7 +2058,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "handled_go": "Mark as handled",
         "handled_done": "Purchase order {po} is noted as handled by you and is no longer on the list.",
         "chip:look": "To look at: {n}",
-        "todo:look": "Choose the document under Case, look at it and handle it yourself.",
+        "todo:look": "Choose the document in the list, look at it and handle it yourself.",
         "item_name": "Document {file}",
         "item_label": "Document {file}: look yourself, {time}",
         "item_label_handled": "Document {file}: handled by you, {time}",
@@ -1954,6 +2085,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "source_po": "Read on the purchase order",
         "source_doc": "Read in the supplier's document",
         "source_place": "page {page}, text line {line}",
+        "basis:title": "Price basis per {basis}{converted}, read in a column title or the text of the document",
+        "basis:amount": "Price basis per {basis}{converted}, worked out from the line amount",
+        "basis:assumed": "Price basis assumed: per {basis}{converted}; the assistant found none on the line, in the column title or in the line amount",
+        "basis:doubt_amount": "The line amount fits a price basis of per {other}, but the reading gave per {basis}",
+        "basis:doubt_title": "The column title states a price basis of per {other}, but the reading gave per {basis}",
+        "basis:converted": ", converted to per {po} as on the purchase order",
+        "basis:elsewhere_one": ("1 price outside the points above was compared under a price basis that was not on its line (from a "
+                                "column title or the text, from the line amount, or assumed per 1). The column Reason under "
+                                "\"Comparison\" says which and how."),
+        "basis:elsewhere_many": ("{n} prices outside the points above were compared under a price basis that was not on their line (from "
+                                 "a column title or the text, from the line amount, or assumed per 1). The column Reason under "
+                                 "\"Comparison\" says which and how."),
         "row_saved": "Saved.",
         "row_left_one": "1 item left to decide.",
         "row_left_many": "{n} items left to decide.",
@@ -2100,6 +2243,24 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_columns_lost": "The columns of this list could not be kept: point them out again next time.",
         "pricelist_log_lost": ("The assistant could not write these changes into its own log of the price list, so it cannot put them back "
                                "itself later: pass this on to the researcher."),
+        "pricelist_record_lost": "The comparison could not be saved; the changes are on the list Enter in Exact all the same.",
+        "pricelist_record_to_enter": "**Still to enter in Exact.** {lists}. Enter these prices in Exact and tick them on the tab Enter in Exact.",
+        "pricelist_record_list": "{supplier}, {file} ({time}): {prices}",
+        "pricelist_record_list_unnamed": "{supplier} ({time}): {prices}",
+        "pricelist_record_prices_one": "1 price",
+        "pricelist_record_prices_many": "{n} prices",
+        "pricelist_record_without": "**No new price list in {year}.** {suppliers}.",
+        "pricelist_record_last": "{supplier} (last on {day})",
+        "pricelist_record_never": "{supplier} (no price list yet)",
+        "pricelist_record_all": "**Price lists in {year}.** A price list of every supplier with purchase prices was put on the list this year.",
+        "pricelist_record_saved": "**Saved comparisons.** {comparisons}.",
+        "pricelist_record_saved_one": "{time} {supplier}, {file}, price column \"{column}\": {prices} on the list, saved as {table}",
+        "pricelist_tier": ("Price column of {supplier}: \"{column}\", chosen at the last price list put on the list Enter in Exact. When a list "
+                           "has several price columns, such as one per customer tier, the assistant compares only the column chosen under Column "
+                           "with the price."),
+        "pricelist_tier_none": ("When the list has several price columns, such as one per customer tier, choose the one that applies to you under "
+                                "Column with the price. The assistant keeps that choice for this supplier once you put the list on the list "
+                                "Enter in Exact."),
         "settings_tab": "Settings",
         "settings_share": "Not available on a public link",
         "settings_no_file": "Not available: the page was started without a settings file",
@@ -2775,6 +2936,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:total only": "A total amount only",
         "reason:match uncertain": "Line match uncertain",
         "reason:unreadable or unverified source": "Source unreadable or not verified",
+        "reason:price basis in doubt": "Price basis in doubt",
         "reason:no PO date": "No delivery date on the purchase order",
         "reason:merged line": "Merged line",
         "reason:no PO price": "No price on the purchase order",
@@ -3002,6 +3164,93 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_detail:launcher_many": "since {since} · the assistant was started {n} times",
         "assistant_detail:launcher_off": "The assistant was started by hand, or is stopped.",
         "assistant_detail:orders": "purchase order {orders}",
+
+        # The words of round 2 of the redesign (plan of 4 December 2026): each lane of round 2 adds its own under its anchor.
+        # round 2: frame
+
+
+
+
+
+        # round 2: review
+        # Beoordelen in layout B (plan of 4 December 2026, Task 2): the heading of the case list, the short decision words (each with
+        # today's full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
+        # point, the second line of the case title in the decision panel, the second line of a case and of a document in the list, and
+        # the heading in the list over a case on screen that left it.
+        "review_cases": "Cases",
+        "review_pages_one": "1 page",
+        "review_pages": "{n} pages",
+        "short:confirm": "Take over",
+        "short:keep": "Keep",
+        "short:ask": "Ask",
+        "short:unresolved": "Unresolved",
+        "review_source": "Source",
+        "point_open": "To decide",
+        "point_decided": "Decided",
+        "review_case_line": "{items} · came in {time}",
+        "review_list_line": "{items} · {time}",
+        "review_list_gone": "No longer on the list",
+
+
+
+
+
+        # round 2: p25
+        "p25_unpaired:heading": "Line {n}: not paired",
+        "p25_unpaired:unsure": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code could not be read with certainty, so nothing of this line was compared.",
+        "p25_unpaired:missing": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code is missing, so nothing of this line was compared.",
+        "p25_unpaired:other": "Line {n} of the supplier could not be paired with certainty with a line of the purchase order, so nothing of this line was compared.",
+        "p25_unpaired:apart": "The items of this point were each decided on their own.",
+
+
+
+
+
+        # round 2: compact
+        "compact_group:handle": "What the assistant may handle itself",
+        "compact_group:messages": "Questions, messages and approval",
+        "compact_group:digest": "Digest, language and look",
+        "compact_from": "from",
+        "compact_close": "Close",
+        "compact_open": "Open",
+        "compact_state:done": "Done",
+        "compact_state:attention": "To do",
+        "compact_state:problem": "Problem",
+        "compact_state:info": "Not needed",
+        "compact_mail_intro": "With a Microsoft sign-in the assistant reads a mailbox folder itself.",
+        "compact_exact_intro": "The assistant reads what Exact delivers; without a connection it changes nothing.",
+        "compact_look": "In this browser only.",
+        "compact_time": "Comes with the assistant's first round after it.",
+
+
+
+
+
+        # round 2: other
+        "other_column:tick": "Tick",
+        "other_column:order": "Purchase order",
+        "other_column:supplier": "Supplier",
+        "other_column:line": "Line",
+        "other_column:item": "Item",
+        "other_column:field": "Field",
+        "other_column:old": "Old",
+        "other_column:new": "New",
+        "other_field:po_line_price": "Price",
+        "other_field:po_line_date": "Delivery date",
+        "other_field:po_line_quantity": "Quantity",
+        "other_field:article_price": "Purchase price",
+        "other_article": "Article price",
+        "other_back": "Put back",
+        "other_back_before": "the price before it",
+        "other_ticked": "{n} of {m} ticked",
+        "other_tick_all": "Tick all",
+        "other_drop": "Drop a file here or click to choose",
+        "other_drop_types": "pdf, png or e-mail (.eml), one file",
+        "other_drop_types_export": "pdf, png, e-mail (.eml) or an export from Exact (Excel or CSV), one file",
+        "other_setup": "Set up",
+        "other_column:date": "Date",
+        "other_column:file": "File",
+        "other_column:note": "Note",
     },
 }
 

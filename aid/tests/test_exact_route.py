@@ -336,7 +336,7 @@ def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the
     assert press.targets == [(pair.children[0]._id, "click")] and press.inputs == [rows, language] and press.outputs == fill.outputs
     key = next(key for key, f in page.fns.items() if f is press)
     after = {getattr(f.fn, "__name__", "") for f in page.fns.values() if f.trigger_after == key}
-    assert after == {"done_opened", "pricelists_opened", "copies_opened"}
+    assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn"}        # the last: round 2's table, drawn after every press of the tab
     [cleared] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_new_cleared"]
     assert (pair.children[0]._id, "click") in cleared.targets and len(cleared.targets) == 10
     [relabel] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_relabel"]

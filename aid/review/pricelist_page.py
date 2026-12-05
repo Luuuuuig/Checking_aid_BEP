@@ -68,6 +68,13 @@ open change of the list holds. After a press shown gives the table again from th
 not be prepared has the label "failed", and not_prepared_line names the articles of those rows for the note. A write log that
 cannot be written does not stop a press: carry_out does the rest and raises LogNotWritten with the result at its end, for the
 page to say that the aid cannot put these changes back itself.
+
+The record, the reminder and the overview. The page saves and logs each press (note_compared of aid/pricelist.py), also one that
+put no price on the list. record_text is the block above the supplier, from that record and from the list "In Exact invoeren":
+to_enter_line, the price lists whose article prices still wait on that list, each named by its file as the record holds it;
+without_line, the suppliers with purchase prices that have no price list put on the list this year; and saved_line, the
+comparisons saved last. tier_line is the line under the column fields that names the price column kept for the supplier, the
+choice of a list with several price columns (one per customer tier, for example).
 """
 import uuid
 from collections.abc import Callable, Collection, Mapping
@@ -81,11 +88,12 @@ from aid.execution.ops import WriteOp
 from aid.execution.writer import UNDO_RULE_ID, PreparedWriter, WriteLogEntry
 from aid.pricelist import _log        # an import's entries appended to its write log, as the import's command appends them
 from aid.pricelist import _xlsx_table     # the rows of a workbook, each cell as the import reads it
-from aid.pricelist import (SURPLUS, ImportResult, NameRefused, NoArticle, OnlyHidden, SeveralSheets, StoredPrices, import_price_list, list_of,
-                           odd_row, same_supplier)
+from aid.pricelist import (SURPLUS, Compared, ImportResult, NameRefused, NoArticle, OnlyHidden, SeveralSheets, StoredPrices, compared,
+                           import_price_list, list_of, odd_row, same_supplier, stored_prices, without_list)
 from aid.readers.po_export import DELIMITERS, EXPORT_SUFFIXES, ExportRefused, csv_rows, csv_text
 from aid.review.exact_settings import refusal_text as export_refusal_text
 from aid.review.exact_settings import sheets_text
+from aid.review import hand_list
 from aid.review.hand_list import PRICELISTS
 from aid.review.i18n import STRINGS
 
@@ -98,6 +106,9 @@ SHARED, DIFFERS = "with another supplier", "differs strongly"         # the reas
 UNKNOWN_NAMED = 10                               # the articles unknown in Exact that unknown_line names before it counts the rest
 TICKED, DROPPED = "ticked on the list", "taken off the list"          # (held_back): a row with one of them is kept off the list
 BY = "assistant"                                 # who a mark "reopened" of the press is by, in marks.jsonl (ask_again)
+TO_ENTER_NAMED = 5                               # the price lists the reminder names before it counts the rest (to_enter_line)
+WITHOUT_NAMED = 10                               # the suppliers the overview names before it counts the rest (without_line)
+SAVED_NAMED = 3                                  # the comparisons saved last that the tab names (saved_line)
 # The label of each reason for which a row is passed over, by the part of its key after "pricelist_outcome:": the import's reasons
 # and the four of the tab's own check; a row whose write failed has the label "failed", and a price that changes the label "changes".
 OUTCOMES = {"unchanged": "unchanged", "unknown article": "unknown_article", "unreadable price": "unreadable_price",
@@ -405,6 +416,90 @@ def counted(key: str, count: int, language: str) -> str:
 def _price(value: str | None, language: str) -> str:
     """A price in normal form as the page shows it: with the decimal comma in Dutch; "" for none."""
     return (value or "").replace(".", _DECIMAL[language])
+
+
+# --- the record of the price lists put on the list: the reminder, the overview and the price column ---
+
+def to_enter_line(waiting: list[tuple[str, datetime, str | None, int]], language: str, literal: Callable[[str], str] = str) -> str:
+    """The reminder of the price lists whose article prices still wait on the list "In Exact invoeren": `waiting` is (the supplier, when
+    the list was put on the list, the name of its file or None when the record does not know it, how many of its prices wait), in the
+    order the tab "In Exact invoeren" offers them; the first TO_ENTER_NAMED, then how many more, and what the buyer does. "" for none.
+    A name, a file and a time each as `literal` makes a name showable."""
+    if not waiting:
+        return ""
+    strings = STRINGS[language]
+    parts = [strings["pricelist_record_list" if file else "pricelist_record_list_unnamed"].format(
+        supplier=literal(supplier), file=literal(file or ""), time=f"{moment:%d-%m-%Y %H:%M}", prices=counted("pricelist_record_prices", count, language))
+        for supplier, moment, file, count in waiting[:TO_ENTER_NAMED]]
+    named = "; ".join(parts)
+    if len(waiting) > TO_ENTER_NAMED:
+        named = strings["pricelist_shared_more"].format(names=named, n=len(waiting) - TO_ENTER_NAMED)
+    return strings["pricelist_record_to_enter"].format(lists=named)
+
+
+def without_line(missing: list[tuple[str, datetime | None]], year: int, any_supplier: bool, language: str,
+                 literal: Callable[[str], str] = str) -> str:
+    """The overview of the suppliers with purchase prices that have no price list put on the list in `year` (without_list of
+    aid/pricelist.py), each with the day of its last list or that it has none, the first WITHOUT_NAMED and then how many more; for
+    none, that every such supplier has one, when there is one (`any_supplier`), else ""."""
+    strings = STRINGS[language]
+    if not missing:
+        return strings["pricelist_record_all"].format(year=year) if any_supplier else ""
+    parts = [strings["pricelist_record_last"].format(supplier=literal(name), day=f"{moment:%d-%m-%Y}") if moment is not None
+             else strings["pricelist_record_never"].format(supplier=literal(name)) for name, moment in missing[:WITHOUT_NAMED]]
+    named = ", ".join(parts)
+    if len(missing) > WITHOUT_NAMED:
+        named = strings["pricelist_shared_more"].format(names=named, n=len(missing) - WITHOUT_NAMED)
+    return strings["pricelist_record_without"].format(year=year, suppliers=named)
+
+
+def saved_line(records: list[Compared], language: str, literal: Callable[[str], str] = str) -> str:
+    """The comparisons saved last, the newest first by their time (of two of one time the one written last), at most SAVED_NAMED:
+    when, the supplier, the list, the price column compared,
+    how many price changes it left on the list, and the file of its table under the cases root. "" for none."""
+    if not records:
+        return ""
+    strings = STRINGS[language]
+    parts = [strings["pricelist_record_saved_one"].format(
+        time=f"{datetime.fromisoformat(one.at):%d-%m-%Y %H:%M}", supplier=literal(one.supplier), file=literal(one.file),
+        column=literal(one.price_column), prices=counted("pricelist_record_prices", one.on_list, language), table=literal(one.table))
+        for one in sorted(reversed(records), key=lambda one: datetime.fromisoformat(one.at), reverse=True)[:SAVED_NAMED]]
+    return strings["pricelist_record_saved"].format(comparisons="; ".join(parts))
+
+
+def tier_line(supplier: str, column: str | None, language: str, literal: Callable[[str], str] = str) -> str:
+    """The line under the column fields: the price column kept for the supplier (`column`, its title in the columns kept for its
+    price list) and that only that column is compared; without one, that the buyer chooses the column of a list with several price
+    columns, which the aid then keeps. "" without a supplier."""
+    if not supplier:
+        return ""
+    strings = STRINGS[language]
+    return strings["pricelist_tier"].format(supplier=literal(supplier), column=literal(column)) if column else strings["pricelist_tier_none"]
+
+
+def record_text(cases_root: Path, now: datetime, language: str, literal: Callable[[str], str] = str) -> str:
+    """The block above the supplier, as Markdown paragraphs: the reminder (to_enter_line: the price lists that the tab "In Exact
+    invoeren" offers as having article prices to enter, hand_list.price_lists, each named by its file as the record holds it), the
+    overview of the year of `now` (without_line) and the comparisons saved last (saved_line); "" when none has anything to say. A
+    part whose files cannot be read is left out."""
+    root = Path(cases_root)
+    try:
+        records = compared(root)
+    except OSError:
+        records = []
+    files = {one.list_id: one.file for one in records}
+    try:
+        lists = hand_list.price_lists(open_changes(root / FOLDER), root, language)
+    except (OSError, ValueError):
+        lists = []
+    waiting = [(*list_of(case_id), files.get(case_id), len(values)) for _, case_id, values in lists]
+    try:
+        any_supplier = bool(stored_prices(root))
+    except (OSError, ValueError):
+        any_supplier = False
+    lines = [to_enter_line(waiting, language, literal), without_line(without_list(root, now.year), now.year, any_supplier, language, literal),
+             saved_line(records, language, literal)]
+    return "\n\n".join(line for line in lines if line)
 
 
 # --- the columns of a price list ---

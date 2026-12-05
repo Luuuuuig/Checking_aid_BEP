@@ -16,7 +16,9 @@ same whichever reader produced it:
     version_hint, supplier, incoterm
 
 The language is the one given to read_supplier_document, or else the one the model reports. A blank text is no value. A
-value is uncertain when the model marks it, when its text cannot be read as a value, or when it has no source. A line's id
+value is uncertain when the model marks it, when its text cannot be read as a value, or when it has no source. A price basis
+that the model marks without a text (null or blank) stays marked, as one it saw but could not read: the settlement below then
+never takes it for a basis the document does not state, and its price goes to the buyer. A line's id
 is its number as printed; a blank one is the line's place, and a repeat gets its count in brackets ("10 (2)", _unique_ids).
 
 Checking the sources. On a PDF with a text layer, a value is also uncertain unless both of these hold:
@@ -33,6 +35,12 @@ The check cannot tell whether the text was put in the right field (a quantity gi
 nor find a value the model left out. A value given without its text (a whole Document as the answer) has nothing to find and
 is uncertain there. A scan or an image has no text layer, so nothing is checked: its values are uncertain only by the rules
 of the paragraph above.
+
+The price basis. A confirmation is then settled by aid/readers/price_basis.py with the text rows of its PDF, which are read once
+and whose lines the sources are checked against (a scan or an image has none): each line keeps the basis it states, else takes
+the one stated in the title of its price column or in words, else the one its amount proves, else per one as assumed, and the
+record says where a basis the line does not state came from and when another basis puts it in doubt. A cart page is not
+settled. With settle=False nothing is settled: the bake-off and the necessity check score the reading as the model gave it.
 
 An answer that does not match the schema, or that holds no lines (every PO line would then read as missing), is sent back
 once with what is wrong; a second unusable answer raises ReaderError (defined beside the client, which raises it for a
@@ -59,8 +67,9 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 from pydantic.json_schema import SkipJsonSchema
 
+from aid.readers import price_basis
 from aid.readers.llm_client import AnthropicClient, LlmClient, LlmRequest, LlmResponse, ReaderError, RecordedClient
-from aid.readers.pdf_text import TextLine, extract_lines, find_source, page_count
+from aid.readers.pdf_text import TextLine, extract_rows, find_source, page_count
 from aid.schema import (DocLine, DocValue, Document, SourceRef, make_strict, normalize_basis, normalize_currency, normalize_date,
                         normalize_number, normalize_unit)
 
@@ -125,7 +134,7 @@ def reading_schema() -> dict:
 
 # --- the request ---
 
-def reading_request(path: Path, kind: Kind = "confirmation", prompt_version: str = "v1") -> LlmRequest:
+def reading_request(path: Path, kind: Kind = "confirmation", prompt_version: str = "v2") -> LlmRequest:
     """The request that asks the model to read the document at `path`: the prompt, the user text for `kind`, the reading
     schema and the document, a PDF or a PNG image. Raises ValueError for an unknown kind or prompt version and ReaderError
     for a file that is neither a PDF nor a PNG."""
@@ -150,13 +159,15 @@ def _prompt(version: str) -> str:
 
 # --- the reader ---
 
-def read_supplier_document(path: Path, client: LlmClient, kind: Kind = "confirmation", prompt_version: str = "v1",
-                           language: Language | None = None) -> tuple[Document, LlmResponse]:
+def read_supplier_document(path: Path, client: LlmClient, kind: Kind = "confirmation", prompt_version: str = "v2",
+                           language: Language | None = None, settle: bool = True) -> tuple[Document, LlmResponse]:
     """Read the document at `path` with the model behind `client` into a Document of `kind`. Returns the Document and the
     answer; after a retry the answer counts the tokens, seconds and cost of both requests and has attempts=2. Raises
     ReaderError when the model refuses, when its answer is cut off, or when the answer is unusable twice (it does not
     match the schema, or it holds no lines). `language` sets the number convention; without it the language the model
-    reports does."""
+    reports does. The price basis of each line of a confirmation is then settled with the text rows of the PDF (see "The
+    price basis" above); settle=False leaves the reading as the model gave it, which is what the bake-off and the necessity
+    check score."""
     path = Path(path)
     request = reading_request(path, kind, prompt_version)
     response = client.complete(request)
@@ -172,8 +183,11 @@ def read_supplier_document(path: Path, client: LlmClient, kind: Kind = "confirma
         if problem is not None:
             raise ReaderError(f"{path.name}: no usable answer in two attempts: {problem}", response, attempts=2)
     pdf = path.suffix.lower() == ".pdf"
-    document = _document(reading, kind, DECIMAL_COMMA.get(language or reading.language), extract_lines(path) if pdf else [],
+    rows = extract_rows(path) if pdf else []
+    document = _document(reading, kind, DECIMAL_COMMA.get(language or reading.language), [row.line for row in rows],
                          source_file=path.name, pages=page_count(path) if pdf else 1, reader=f"llm:{client.name}:{prompt_version}")
+    if kind == "confirmation" and settle:
+        document = price_basis.settle(document, rows)
     return document, response
 
 
@@ -238,6 +252,8 @@ def _value(field: str, read: ReadValue, decimal_comma: bool | None, document_dat
         text, value = read.text, _normalise(field, read.text, decimal_comma, document_date)
     elif read.text is None and read.value is not None:          # a whole Document that gives the value alone
         text, value = None, read.value
+    elif field == "price_basis" and read.uncertain:
+        return DocValue(uncertain=True)                          # a basis the model saw and could not read: never assumed per one
     else:
         return DocValue()                                        # not on the document; a blank text is no value either
     source = read.source
