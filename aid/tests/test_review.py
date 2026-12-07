@@ -5354,10 +5354,10 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     [row] = state["lists"]["flags"]
     po_text, doc_text = (source.split(": ", 1)[1] for source in (row.po_source, row.doc_source))
     shown = {language: decision_rows(page, state, language)["RI1"] for language in ("nl", "en")}
-    assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel\n\n"
+    assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → Leverancier 14,00 · Prijsverschil boven de drempel\n\n"
                                       f"Gelezen op de inkooporder (pagina 1, tekstregel 8): {po_text}\n\n"
                                       f"Gelezen bij de leverancier (pagina 1, tekstregel 8): {doc_text}")
-    assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → supplier 14.00 · Price difference above the threshold\n\n"
+    assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → Supplier 14.00 · Price difference above the threshold\n\n"
                                       f"Read on the purchase order (page 1, text line 8): {po_text}\n\n"
                                       f"Read in the supplier's document (page 1, text line 8): {doc_text}")
     assert "1 KM-0701 Klephuis DN25 3 st 12,50 1 16-11-2026" in shown["nl"].what.value
@@ -5367,7 +5367,7 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert [(mark.page, mark.box) for mark in view.po_marks] == [(1, pytest.approx(boxed(po_pdf, 1, 8)))]
     assert [(mark.page, mark.box) for mark in view.doc_marks] == [(1, pytest.approx(boxed(c.input_files[0], 1, 8)))]
     found = shown["nl"]
-    assert found.row.elem_classes == ["decision-row"] and isinstance(found.row, gradio.Row)
+    assert "decision-row" in found.row.elem_classes and isinstance(found.row, gradio.Row)
     assert found.what.elem_classes == ["decision-what"] and isinstance(found.what, gradio.HTML)
     assert isinstance(found.left, gradio.Column) and found.left.scale == 2 and isinstance(found.right, gradio.Column) and found.right.scale == 3
     assert found.foot.elem_classes == ["decision-foot"] and isinstance(found.foot, gradio.Row) and found.radio.label == nl["decision"]
@@ -5379,8 +5379,8 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert (nl["source_po"], nl["source_doc"], nl["source_place"]) == ("Gelezen op de inkooporder", "Gelezen bij de leverancier", "pagina {page}, tekstregel {line}")
     # a delivery date in the day form of both languages; a row without values; a row of an item about the whole case
     dated, _ = run(d, madeup_out, "MU15", "250115", now=LATER)
-    for language, words in (("nl", "Inkooporder 16-11-2026 → leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
-                            ("en", "Purchase order 16-11-2026 → supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
+    for language, words in (("nl", "Inkooporder 16-11-2026 → Leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
+                            ("en", "Purchase order 16-11-2026 → Supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
         assert said(decision_rows(page, shown_state(page, dated), language)["RI1"].what.value).split("\n\n")[1] == words
     bare, _ = run(d, madeup_out, "MU12", "250112", now=LATER + timedelta(minutes=1))
     rows = decision_rows(page, shown_state(page, bare))

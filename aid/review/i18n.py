@@ -431,15 +431,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_put_back_other_route_unread": ("Let op: de koppeling heeft niet gelezen wat er in Exact stond voordat de assistent de "
                                              "wijziging erin zette. Kijk in Exact welke waarde terug moet."),
         "files_tab": "Bestanden",
-        "files_title": "Een bestand aan de assistent geven",
-        "files_intro": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf of e-mail); de assistent verwerkt het "
-                        "binnen een minuut."),
-        "files_intro_export": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf of e-mail) of een export uit Exact "
-                               "(Excel of csv); de assistent verwerkt het binnen een minuut."),
+        "files_title": "Bestand toevoegen",
+        "files_intro": "Kies een inkooporder of orderbevestiging en geef het bestand aan de assistent.",
+        "files_intro_export": "Kies een inkooporder, orderbevestiging of export uit Exact en geef het bestand aan de assistent.",
         "files_choose": "Kies een bestand",
         "files_give": "Aan de assistent geven",
-        "files_accepted": ("{name} is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee gebeurt, komt "
-                           "dan vanzelf in Laatst verwerkt."),
+        "files_accepted": "{name} staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.",
         "files_refused:type": "{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml).",
         "files_refused:type_export": ("{name} is niet aangenomen: de assistent leest pdf, png, e-mail (.eml) en een export uit Exact (Excel "
                                       "of csv)."),
@@ -1672,6 +1669,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "short:ask": "Vragen",
         "short:unresolved": "Onopgelost",
         "review_source": "Bron",
+        "review_evidence": "Toon op documenten",
+        "review_evidence_point": "Toon op documenten voor punt {n}",
+        "review_return_point": "Terug naar punt {n}",
+        "review_next_point": "Volgend open punt",
         "point_open": "Te besluiten",
         "point_decided": "Besloten",
         "review_case_line": "{items} · binnengekomen {time}",
@@ -1975,15 +1976,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_put_back_other_route_unread": ("Note: the connection did not read what Exact showed before the assistant put the change in. "
                                              "Check in Exact which value should go back."),
         "files_tab": "Files",
-        "files_title": "Give a file to the assistant",
-        "files_intro": ("Give a purchase order from Exact (PDF) or an order confirmation (PDF or e-mail) here; the assistant handles it "
-                        "within a minute."),
-        "files_intro_export": ("Give a purchase order from Exact (PDF), an order confirmation (PDF or e-mail) or an export from Exact "
-                               "(Excel or CSV) here; the assistant handles it within a minute."),
+        "files_title": "Add a file",
+        "files_intro": "Choose a purchase order or order confirmation, then give the file to the assistant.",
+        "files_intro_export": "Choose a purchase order, order confirmation or Exact export, then give the file to the assistant.",
         "files_choose": "Choose a file",
         "files_give": "Give to the assistant",
-        "files_accepted": ("{name} was accepted. The assistant reads it at its next pass, within a minute; what happens to it then appears "
-                           "under Handled last by itself."),
+        "files_accepted": "{name} is queued. The result appears under Handled last after processing.",
         "files_refused:type": "{name} was not accepted: the assistant reads PDF, PNG and e-mail (.eml).",
         "files_refused:type_export": "{name} was not accepted: the assistant reads PDF, PNG, e-mail (.eml) and an export from Exact (Excel or CSV).",
         "files_refused:empty": "{name} was not accepted: the file is empty.",
@@ -3185,6 +3183,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "short:ask": "Ask",
         "short:unresolved": "Unresolved",
         "review_source": "Source",
+        "review_evidence": "Show in documents",
+        "review_evidence_point": "Show in documents for point {n}",
+        "review_return_point": "Back to point {n}",
+        "review_next_point": "Next open point",
         "point_open": "To decide",
         "point_decided": "Decided",
         "review_case_line": "{items} · came in {time}",

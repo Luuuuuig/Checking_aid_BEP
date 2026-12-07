@@ -210,19 +210,16 @@ def test_the_case_list_tells_the_page_the_group_of_each_case(tmp_path, madeup_ou
 
 
 def test_the_panel_stacks_its_parts_and_scrolls_up_and_down(tmp_path, madeup_out):
-    """Review Focus 3, after the second reader: the page library's columns wrap (flex-wrap) and grow by their scale, beside a minimum
-    width of 320 px of their own, so that the case's part and the close's part stood side by side in a long case, the close outside
-    the window, and shared the panel's height in a short one, the close halfway down. The panel stacks them in one column that does
-    not wrap, so that it scrolls up and down; neither part grows (scale 0) or claims a width (min_width 0), so that the close stands
-    at the panel's foot (margin-top: auto). The line of a case that left the list stands in the panel's margins."""
+    """The decision body fills the remaining space and scrolls between the title and close controls."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
-    for name in ("review-case", "review-close"):
-        assert (parts[name].scale, parts[name].min_width) == (0, 0), name
+    assert (parts["review-case"].scale, parts["review-case"].min_width) == (1, 0)
+    assert (parts["review-close"].scale, parts["review-close"].min_width) == (0, 0)
     css = look.REVIEW_CSS
     assert _rule(css, "#review-panel")["flex-wrap"] == "nowrap"
     assert _rule(css, "#review-panel #review-close")["margin-top"] == "auto"
     assert _rule(css, "#review-panel #review-gone")["padding"] == "12px 16px 0"
+    assert _rule(look.BUYER_WORKSPACE_CSS, "#review-panel #review-case")["overflow-y"] == "auto"
 
 
 def test_the_case_list_is_one_stop_for_the_keyboard():
@@ -418,7 +415,7 @@ def test_a_point_shows_its_number_heading_state_values_and_source(tmp_path, made
     assert '<span class="ia-point-no">1</span>' in head and text(head).startswith("1 Prijs, regel 1")
     assert '<span class="ia-point-state ia-point-open">' in head and '<span class="ia-point-state ia-point-decided">' in head
     assert text(head).endswith(f"{nl['point_open']}{nl['point_decided']}")
-    assert text(values) == "Inkooporder 12,50 → leverancier 14,00" and text(reason) == "Prijsverschil boven de drempel"
+    assert text(values) == "Inkooporder 12,50 → Leverancier 14,00" and text(reason) == "Prijsverschil boven de drempel"
     source = re.search(r'<details class="ia-point-source"><summary>(.*?)</summary>(.*?)</details>', what)
     assert source.group(1) == nl["review_source"] and text(source.group(2)).startswith(nl["source_po"]) and nl["source_doc"] in source.group(2)
     css = look.REVIEW_CSS

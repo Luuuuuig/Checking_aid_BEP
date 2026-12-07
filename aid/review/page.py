@@ -758,7 +758,7 @@ from aid.execution.writer import WriteLog, WriteLogEntry, WriterError, read_befo
 from aid.messaging import TEST_MODE, FileMailer, Mailer, NoRoute
 from aid.messaging import _append_line           # a line appended in one write, a line a crash cut off ended first
 from aid.messaging.microsoft_mailer import MicrosoftMailer, mailer_of
-from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, UNSENT, CaseResult, Deps, asked_by_the_run, supplier_address
+from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, CaseResult, Deps, asked_by_the_run, supplier_address
 from aid.po_store import PoStore
 from aid.pricelist import (NameRefused, NoArticle, also_held, current_prices, is_supplier_name, keep_columns, kept_columns, list_of,
                            note_compared, others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
@@ -769,7 +769,7 @@ from aid.readers.po_export import ExportRefused
 from aid.review import hand_list, intake, pricelist_page
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
-                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced)
+                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items)
 from aid.review.app import _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
 from aid.review.app import _cited                # where a value was read, as the view cites it
 from aid.routing import findings_by_id
@@ -1305,12 +1305,24 @@ def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: b
     return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision != "ask" or asked]
 
 
-def _point_html(row: FlagRow, language: str, number: int) -> str:
+EvidenceTarget = tuple[str, int, tuple[float, float, float, float]]
+
+
+def _point_evidence(number: int, targets: Sequence[EvidenceTarget], strings: dict[str, str]) -> str:
+    if not targets:
+        return ""
+    data = escape(json.dumps(targets), quote=True)
+    name = escape(strings["review_evidence_point"].format(n=number), quote=True)
+    return (f'<button type="button" class="ia-show-evidence" aria-label="{name}" data-evidence="{data}">'
+            f'{escape(strings["review_evidence"])}</button>')
+
+
+def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[EvidenceTarget] = ()) -> str:
     """A point's block in the decision panel of layout B (round 2 of the redesign, Task 2; the picture beoordelen-b), as HTML in the
     language, each fact once, as _describe says it: a head with the point's number, the field and the line ("Prijs, regel 1"), or
     the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
-    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in one line, the purchase order's first and in bold ("Inkooporder 12,50 →
-    leverancier 14,00"), in the form of the language (_formed); the reason by its label when the head does not say it; what a price
+    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in the form of the
+    language (_formed), with the purchase order first; the reason by its label when the head does not say it; what a price
     row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, so that the buyer sees it beside the
     price without opening a fold; and a fold "Bron" with where each value was read (_place), the lines whose marks the documents
     show. Every text is escaped."""
@@ -1319,25 +1331,27 @@ def _point_html(row: FlagRow, language: str, number: int) -> str:
     line = f"{strings['line_word']} {row.line}" if row.line else ""
     head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
     po, doc = (_value(row, value, language) for value in (row.po_value, row.doc_value))
-    supplier = strings["doc_value"]
-    if po:
-        values = f"{escape(strings['po_value'])} <strong>{escape(po)}</strong>" + (
-            f" → {escape(supplier[:1].lower() + supplier[1:])} <strong>{escape(doc)}</strong>" if doc else "")
-    else:
-        values = f"{escape(supplier)} <strong>{escape(doc)}</strong>" if doc else ""
+    values = [
+        f'<span class="ia-point-value"><span>{escape(strings[key])}</span> <strong>{escape(value)}</strong></span>'
+        for key, value in (("po_value", po), ("doc_value", doc)) if value
+    ]
     # the state word of a decided point is a word of its own (ia-point-word), "Besloten" until the page's script writes the short
     # word of the chosen choice in it (the picture beoordelen-b shows the decision taken)
     states = (f'<span class="ia-point-state ia-point-open">{ICONS["attention"]}{escape(strings["point_open"])}</span>'
               f'<span class="ia-point-state ia-point-decided">{ICONS["done"]}<span class="ia-point-word">'
               f'{escape(strings["point_decided"])}</span></span>')
     parts = [f'<p class="ia-point-head"><span class="ia-point-no">{number}</span> <strong>{escape(head or reason)}</strong> {states}</p>']
-    parts += [f'<p class="ia-point-values">{values}</p>'] if values else []
+    arrow = ' <span class="ia-point-arrow" aria-hidden="true">→</span> '
+    parts += [f'<p class="ia-point-values">{arrow.join(values)}</p>'] if values else []
     parts += [f'<p class="ia-point-reason">{escape(reason)}</p>'] if head and reason else []
     parts += [f'<p class="ia-point-basis">{escape(sentence)}</p>' for sentence in basis_text(row, language, place=True, markdown=False)]
     sources = [f"<p>{escape(strings[key])}{escape(_place_plain(source, strings))}</p>"
                for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source)) if source]
+    links = _point_evidence(number, evidence, strings)
     if sources:
-        parts.append(f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>')
+        links += f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>'
+    if links:
+        parts.append(f'<div class="ia-point-links">{links}</div>')
     return "".join(parts)
 
 
@@ -1484,8 +1498,7 @@ def _points_left(result: CaseResult, standing: dict) -> int:
     """The points of a case left to decide (P25): those with an item that is not settled, is no message not sent, and has no decision
     that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired is left while one
     of its items is."""
-    left = {item.item_id for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)
-            and item.item_id not in standing}
+    left = required_review_items(result) - standing.keys()
     groups = _points_of(result)
     grouped = {item_id for group in groups for item_id in group.item_ids}
     return sum(1 for group in groups if left.intersection(group.item_ids)) + len(left - grouped)
@@ -1529,7 +1542,8 @@ def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
     return escape(head) + ("<br>" if text(line.description) and values else " " if values else "") + values
 
 
-def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = ()) -> str:
+def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = (),
+                evidence: Sequence[EvidenceTarget] = ()) -> str:
     """The block of the point of a line that could not be paired in the decision panel of layout B (P25 points 2 and 3, design of
     round 2, section 6), as HTML in the language, as _point_html draws a point: a head with the point's number, its heading "Regel 1:
     niet gekoppeld" (group_words) and its state word; the one sentence of its cause, in the ink of a point's values; and the two
@@ -1553,7 +1567,12 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
     po, doc = candidates.get(group.item_ids[0], ([], []))
     lines = "".join(f'<dt>{escape(strings[side])}</dt><dd>{_candidate_html(line, strings)}</dd>'
                     for side, found in (("po_value", po), ("doc_value", doc)) for line in found)
-    return "".join(parts) + (f'<dl class="ia-p25-lines">{lines}</dl>' if lines else "")
+    if lines:
+        parts.append(f'<dl class="ia-p25-lines">{lines}</dl>')
+    link = _point_evidence(group.number, evidence, strings)
+    if link:
+        parts.append(f'<div class="ia-point-links">{link}</div>')
+    return "".join(parts)
 
 
 def basis_note(lists: dict, shown: set, language: str) -> str:
@@ -1578,6 +1597,18 @@ def numbered_marks(marks: list[LineMark], groups: list[PointGroup]) -> list[Line
     """The marks, each with the number of the point its item is in (point_groups); a mark of an item in no point keeps none."""
     numbers = {item_id: group.number for group in groups for item_id in group.item_ids}
     return [mark.model_copy(update={"number": numbers.get(mark.item_id)}) for mark in marks]
+
+
+def _evidence_targets(side: str, images: Sequence, marks: list[LineMark]) -> dict[int, EvidenceTarget]:
+    """Each point's first marked line on this document, scaled to the page so it works at any zoom."""
+    targets = {}
+    for mark in marks:
+        if mark.number is None or mark.number in targets or not 1 <= mark.page <= len(images):
+            continue
+        width, height = images[mark.page - 1].size
+        left, top, right, bottom = mark.box
+        targets[mark.number] = (side, mark.page, (left / width, top / height, right / width, bottom / height))
+    return targets
 
 
 def _marked(images: list, marks: list[LineMark]) -> list:
@@ -2312,8 +2343,17 @@ def _page(gr, deps: Deps, tab: _Tab):
         state["unpaired"] = view.unpaired             # P25: the items of the lines that could not be paired, for point_groups
         state["candidates"] = _candidates(case) if view.unpaired else {}     # and their two lines, for the block of each (_group_html)
         points = point_groups(view.flags + view.uncompared, state)
-        document, order = [_marked([Image.open(io.BytesIO(page)) for page in pages], numbered_marks(marks, points))
-                           for pages, marks in ((view.doc_pages, view.doc_marks), (view.po_pages, view.po_marks))]
+        evidence = {}
+        galleries = []
+        for side, pages, marks in (("order", view.po_pages, view.po_marks), ("supplier", view.doc_pages, view.doc_marks)):
+            images = [Image.open(io.BytesIO(page)) for page in pages]
+            numbered = numbered_marks(marks, points)
+            for number, target in _evidence_targets(side, images, numbered).items():
+                evidence.setdefault(number, []).append(target)
+            galleries.append(_marked(images, numbered))
+        order, document = galleries
+        state["evidence"] = evidence
+        state["required_items"] = view.required_items
         undo_choices = _undo_choices(case, STRINGS[language])
         selected = wanted if wanted in [entry_id for _, entry_id in undo_choices] else None
         return (gr.update(visible=view.reapproval_banner), document, order_pages(order), *tables(lists, language),
@@ -2872,7 +2912,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     elem_id="review-strip")
                     if acting:
                         strip_action = gr.Button(first_strip.action or "", visible=first_strip.action is not None, size="sm", scale=0,
-                                                 min_width=240, elem_id="review-strip-action")
+                                                 min_width=0, elem_id="review-strip-action")
                 # Layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): one row of three columns under the strip, the case
                 # list, the documents and the decision panel; while no case is chosen the view without a case stands where the
                 # documents and the panel stand (REVIEW_CSS of aid/review/look.py shows each by what the page holds). Each part keeps
@@ -2903,11 +2943,14 @@ def _page(gr, deps: Deps, tab: _Tab):
                     with gr.Column(scale=1, min_width=0, elem_id="review-docs"):
                         with gr.Column(visible=False, elem_id="review-evidence") as evidence_part:
                             documents_title = gr.Markdown(f"## {first['documents']}")
+                            gr.HTML('<button type="button" class="ia-review-link" id="review-return-point" hidden></button>',
+                                    elem_id="review-evidence-tools", apply_default_css=False, container=False, padding=False,
+                                    js_on_load=None)
                             with gr.Column(elem_id="review-documents"):           # the purchase order above, the supplier's document below
                                 po_gallery = gr.Gallery(label=first["po_document"], columns=1, height="100%", object_fit="contain",
-                                                        elem_classes=["doc-view"])
+                                                        elem_classes=["doc-view", "ia-evidence-order"])
                                 doc_gallery = gr.Gallery(label=first["document"], columns=1, height="100%", object_fit="contain",
-                                                         elem_classes=["doc-view"])
+                                                         elem_classes=["doc-view", "ia-evidence-supplier"])
                             # the three lists in one closed fold under the documents, its label counting them (comparison_counted)
                             with gr.Accordion(first["record"], open=False, elem_id="review-comparison") as comparison:
                                 with gr.Column(elem_id="review-record") as record_part:          # each list, or one sentence in its place
@@ -2925,16 +2968,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     matches_empty = gr.Markdown("", visible=False, elem_id="review-matches-empty", elem_classes=["empty-line"])
                                     matches_table = gr.Dataframe(value=tables(empty, "nl")[1], interactive=False, wrap=True,
                                                                  column_widths=COLUMN_WIDTHS, max_height=360)
-                    # The decision panel, a frame that scrolls inside itself: the line of a case that left the list, the case title,
-                    # what the buyer decides, and at its foot the close with its answer, which stays in view (REVIEW_CSS). The case's
-                    # part shows while a case is chosen (case_framed); the close's part always stands, so that the answer of a close
-                    # stays on the screen once the case's parts have closed.
+                    # The decisions scroll between the case title and the close controls. The answer of a close stays after the case.
                     with gr.Column(scale=0, min_width=0, elem_id="review-panel", elem_classes=["ia-scroll"]):
                         gone = gr.Markdown("", visible=False, elem_id="review-gone")
                         case_title = gr.Markdown("", elem_id="review-case-title")
-                        # the case's part and the close's part neither grow nor claim a width of their own (scale and min_width 0),
-                        # so that the panel stacks them and the close stands at its foot (REVIEW_CSS)
-                        with gr.Column(visible=False, scale=0, min_width=0, elem_id="review-case") as case_part:
+                        with gr.Column(visible=False, scale=1, min_width=0, elem_id="review-case") as case_part:
                             banner = gr.Markdown(f"**{first['banner']}**", visible=False, elem_classes=["notice", "attention"])
                             hint = gr.Markdown("", visible=False, elem_id="review-hint", elem_classes=["notice"])
                             entered_line = gr.Markdown("", visible=False, elem_id="review-entered", elem_classes=["notice"])
@@ -2951,8 +2989,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 # one block per point (P25, point_groups), numbered as the marks on the documents are: the items of
                                 # a line that could not be paired as one block (group_rows), every other item as its own row
                                 for group in point_groups(rows, current):
+                                    evidence = current.get("evidence", {}).get(group.number, ())
+                                    required = current.get("required_items", set()).intersection(group.item_ids)
+                                    classes = ["decision-row", *(["ia-decision-required"] if required else [])]
                                     if group.cause is not None:
-                                        group_rows(current, language_now, group)
+                                        group_rows(current, language_now, group, classes, evidence)
                                         continue
                                     number, row = group.number, by_item[group.item_ids[0]]
                                     chosen = current["decisions"].get(row.item_id, {})
@@ -2960,9 +3001,9 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     # heading, state word, values, reason and sources, _point_html), under it the choice in short
                                     # words, and under the choice the tick of the article price beside the row's note, which answers
                                     # the choice in the row; the style rules stack the two columns of the row
-                                    with gr.Row(elem_classes=["decision-row"]):
+                                    with gr.Row(elem_classes=classes):
                                         with gr.Column(scale=2, min_width=0):
-                                            gr.HTML(_point_html(row, language_now, number), apply_default_css=False, container=False,
+                                            gr.HTML(_point_html(row, language_now, number, evidence), apply_default_css=False, container=False,
                                                     padding=False, js_on_load=None, elem_classes=["decision-what"])
                                         again = row.item_id in current.get("again", ())
                                         with gr.Column(scale=3, min_width=0):
@@ -2997,7 +3038,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     gr.HTML(noted, apply_default_css=False, container=False, padding=False, js_on_load=None,
                                             elem_classes=["ia-basis-note"])
 
-                            def group_rows(current: dict, language_now: str, group: PointGroup) -> None:
+                            def group_rows(current: dict, language_now: str, group: PointGroup, classes: list[str],
+                                           evidence: Sequence[EvidenceTarget]) -> None:
                                 """The block of the point of a line that could not be paired (P25 points 2 and 3, design of round 2,
                                 section 6), inside decision_rows: what is decided on top (_group_html: its number, its heading, its
                                 state word, the sentence of its cause and the two candidate lines), under it the choice in the short
@@ -3013,11 +3055,12 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 chosen = next(iter(standing)) if len(standing) == 1 else None
                                 chosen = chosen if chosen in GROUP_DECISIONS else None
                                 settled = chosen is None and all(item_id in current["decisions"] for item_id in group.item_ids)
-                                with gr.Row(elem_classes=["decision-row", "decision-group", *(["decision-settled"] if settled else [])]):
+                                with gr.Row(elem_classes=[*classes, "decision-group", *(["decision-settled"] if settled else [])]):
                                     with gr.Column(scale=2, min_width=0):
                                         rows = [row for name in ("flags", "uncompared") for row in current["lists"][name]
                                                 if row.item_id in group.item_ids]
-                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows), apply_default_css=False,
+                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows, evidence),
+                                                apply_default_css=False,
                                                 container=False, padding=False, js_on_load=None, elem_classes=["decision-what"])
                                     with gr.Column(scale=3, min_width=0):
                                         radio = gr.Radio(choices=[(strings[f"short:{decision}"], decision) for decision in GROUP_DECISIONS],
@@ -3037,6 +3080,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 close_button = gr.Button(first["close"], variant="primary", visible=False)
                                 handled = gr.Button(first["handled_go"], variant="primary", visible=False, elem_id="review-handled")
                             left_line = gr.Markdown("", elem_id="review-left")
+                            gr.HTML('<button type="button" class="ia-review-link" id="review-next-point" hidden></button>',
+                                    elem_id="review-point-nav", apply_default_css=False, container=False, padding=False, js_on_load=None)
                             with gr.Row(elem_id="review-answer-row"):
                                 with gr.Column(elem_id="review-answer-text"):
                                     status = gr.Markdown("", elem_classes=["answer"])
@@ -4503,7 +4548,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
             give = gr.Button(first["files_give"], variant="primary", elem_id="files-give", interactive=False)
     note = gr.Markdown("", elem_id="files-note", elem_classes=["answer"], latex_delimiters=[])    # a name shown as it is: no formula either
     with gr.Row():                                   # in columns, whose scale a row keeps, as it does not keep a Markdown's
-        with gr.Column(scale=4):
+        with gr.Column(scale=4, min_width=0):
             done = gr.Markdown(f"## {first['files_done']}", elem_id="files-done")
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"], elem_id="files-refresh")
