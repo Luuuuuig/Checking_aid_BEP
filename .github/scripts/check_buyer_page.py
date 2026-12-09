@@ -1,3 +1,4 @@
+import json
 import os
 import platform
 import subprocess
@@ -22,6 +23,43 @@ def open_case(page):
     expect(page.locator("#review-documents .doc-view")).to_have_count(2)
     page.wait_for_function("""() => Array.from(document.querySelectorAll('#review-documents .doc-view'))
         .every(frame => frame.querySelector('.gallery-item img')?.naturalWidth > 0)""")
+
+
+def check_late_startup(browser):
+    with urlopen(f"{URL}/config", timeout=5) as response:
+        dependencies = json.load(response)["dependencies"]
+    opened = next(item["id"] for item in dependencies if item["api_name"] == "opened")
+    followed = next(item["id"] for item in dependencies if item["trigger_after"] == opened)
+    pending = []
+
+    def delay_opened(route):
+        if route.request.post_data_json["fn_index"] == opened:
+            pending.append(route)
+        else:
+            route.continue_()
+
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    page.route("**/gradio_api/queue/join**", delay_opened)
+    open_case(page)
+    assert len(pending) == 1, "Expected the initial case update to remain pending"
+    first = page.locator("#review-case-list label", has_text="250107").locator("input")
+    expect(first).to_be_checked()
+
+    def follows_case(response):
+        request = response.request
+        return request.method == "POST" and "/gradio_api/" in response.url and (
+            request.post_data_json or {}
+        ).get("fn_index") == followed
+
+    with page.expect_response(follows_case) as settled:
+        pending[0].continue_()
+    selected = settled.value.json()["data"][0]["value"]
+    assert selected == first.input_value(), "Late initial load cleared the selected case"
+    page.get_by_role("button", name="Toon op documenten voor punt 1").click()
+    expect(page.locator(".ia-evidence-order .ia-active-mark")).to_be_in_viewport()
+    expect(page.locator(".ia-evidence-supplier .ia-active-mark")).to_be_in_viewport()
+    print("The initial load kept the case selected while it was pending")
+    page.close()
 
 
 def check_desktop(browser):
@@ -95,6 +133,7 @@ def main():
                     options = {"executable_path": local_chromium} if local_chromium else {"channel": "msedge"}
                     browser = playwright.chromium.launch(**options)
                     print(f"{platform.system()} browser version {browser.version}")
+                    check_late_startup(browser)
                     check_desktop(browser)
                     check_narrow(browser)
                     browser.close()

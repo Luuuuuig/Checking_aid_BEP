@@ -209,7 +209,8 @@ def test_the_query_selects_the_tab(tmp_path, madeup_out):
     link = list_link(d.settings)                              # the digest's link, read as the page reads the query of its address
     assert link == "http://localhost:7860/?tab=invoeren"
     case, wanted, selected = load.fn("nl", SimpleNamespace(query_params=dict(parse_qsl(urlsplit(link).query))))
-    assert selected == {"__type__": "update", "selected": "invoeren"} and (case["value"], wanted) == (None, None)
+    assert selected == {"__type__": "update", "selected": "invoeren"}
+    assert "value" not in case and wanted is None
     for query in ({}, {"tab": "instellingen"}, {"tab": "Invoeren"}, {"case": "250108_20261112T090000"}):
         assert load.fn("nl", SimpleNamespace(query_params=query))[2] == {"__type__": "update"}, query
 
