@@ -2287,7 +2287,11 @@ def _page(gr, deps: Deps, tab: _Tab):
         params = getattr(request, "query_params", None) or {}
         case_id, entry_id = selection_from_query(cases_root, params)
         selected = gr.update(selected=hand_list.TAB) if params.get("tab") == hand_list.TAB else gr.update()
-        return gr.update(choices=choices(language), value=case_id), entry_id, selected
+        case_update = gr.update(choices=choices(language))
+        # Without a deep link, keep any case the buyer already opened while this request was running.
+        if case_id is not None:
+            case_update["value"] = case_id
+        return case_update, entry_id, selected
 
     def hint_of(case: Case | None, language: str) -> dict:
         """The hint above the documents: shown on a case that waits for its PO (waiting_for_po of aid/review/close.py), naming the PO,

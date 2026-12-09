@@ -800,7 +800,8 @@ def test_the_page_reads_the_query_on_load(tmp_path, madeup_out):
     assert choice["value"] == closed.case_id and closed.case_id in [value for _, value in choice["choices"]] and wanted == entry_id
     assert selected == {"__type__": "update"}                  # the tab of the review stays the one shown
     choice, wanted, selected = opened("nl", SimpleNamespace(query_params={}))
-    assert choice["value"] is None and wanted is None and selected == {"__type__": "update"}
+    # A response to an ordinary load can arrive after the buyer has already picked a case.
+    assert "value" not in choice and wanted is None and selected == {"__type__": "update"}
 
 
 def test_prepared_entries_are_not_offered_for_undo(tmp_path, madeup_out):
