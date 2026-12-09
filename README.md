@@ -13,6 +13,26 @@ python3 -m pytest aid/tests -q
 
 The test suite runs offline: no test makes a network call or calls an AI service. The documents the tests use are a made-up set under `aid/madeup/`; a test that needs an AI answer replays a recorded one, made on those documents.
 
+### Verify the buyer workflow
+
+Run these commands from the repository root with Microsoft Edge installed.
+
+```bash
+python -m pip install -r aid/requirements.txt playwright==1.62.0
+python -B -m aid.tests.verify_buyer_page
+```
+
+The check starts a temporary demo, uploads the made-up confirmation `MU07_conf.pdf` through Bestanden, and runs one pass. It checks that PO 250107 version 1 reaches Beoordelen with one price difference on line 1 (€12.50 on the PO and €14.00 on the confirmation). It also checks the two document highlights, keyboard navigation, and selection during a slow page load. GitHub runs this check on pull requests that change the aid.
+
+The default replays the repository's synthetic AI answer. To use Chromium, run `python -m playwright install chromium`, then add `--browser chromium` to the verification command. To check a live service, add one of these options using your local sign-in or environment. The command always uploads the same made-up confirmation.
+
+| Option | Local service configuration |
+| --- | --- |
+| `--reader copilot --copilot-settings path/to/settings.json` | An existing Microsoft 365 Copilot sign-in. The command reads the tenant and client IDs from this file. |
+| `--reader azure_openai` | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_KEY` |
+| `--reader foundry` | `ANTHROPIC_FOUNDRY_RESOURCE` or `ANTHROPIC_FOUNDRY_BASE_URL`, `AID_FOUNDRY_DEPLOYMENT`, `ANTHROPIC_FOUNDRY_API_KEY` |
+| `--reader anthropic` | `ANTHROPIC_API_KEY` |
+
 ## Try it out
 
 ```bash
