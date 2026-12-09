@@ -320,20 +320,14 @@ def test_the_texts_of_the_tab_in_both_languages():
     table does not know."""
     from aid.review.i18n import STRINGS
     nl, en = STRINGS["nl"], STRINGS["en"]
-    texts = {"files_tab": ("Bestanden", "Files"), "files_title": ("Een bestand aan de assistent geven", "Give a file to the assistant"),
-             "files_intro": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf of e-mail); de assistent verwerkt het "
-                             "binnen een minuut.",
-                             "Give a purchase order from Exact (PDF) or an order confirmation (PDF or e-mail) here; the assistant handles it "
-                             "within a minute."),
-             "files_intro_export": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf of e-mail) of een export uit Exact "
-                                    "(Excel of csv); de assistent verwerkt het binnen een minuut.",
-                                    "Give a purchase order from Exact (PDF), an order confirmation (PDF or e-mail) or an export from Exact "
-                                    "(Excel or CSV) here; the assistant handles it within a minute."),
+    texts = {"files_tab": ("Bestanden", "Files"), "files_title": ("Bestand toevoegen", "Add a file"),
+             "files_intro": ("Kies een inkooporder of orderbevestiging en geef het bestand aan de assistent.",
+                             "Choose a purchase order or order confirmation, then give the file to the assistant."),
+             "files_intro_export": ("Kies een inkooporder, orderbevestiging of export uit Exact en geef het bestand aan de assistent.",
+                                    "Choose a purchase order, order confirmation or Exact export, then give the file to the assistant."),
              "files_choose": ("Kies een bestand", "Choose a file"), "files_give": ("Aan de assistent geven", "Give to the assistant"),
-             "files_accepted": ("{name} is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee "
-                                "gebeurt, komt dan vanzelf in Laatst verwerkt.",
-                                "{name} was accepted. The assistant reads it at its next pass, within a minute; what happens to it then "
-                                "appears under Handled last by itself."),
+             "files_accepted": ("{name} staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.",
+                                "{name} is queued. The result appears under Handled last after processing."),
              "files_refused:type": ("{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml).",
                                     "{name} was not accepted: the assistant reads PDF, PNG and e-mail (.eml)."),
              "files_refused:type_export": ("{name} is niet aangenomen: de assistent leest pdf, png, e-mail (.eml) en een export uit Exact "

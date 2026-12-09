@@ -209,7 +209,8 @@ def test_the_query_selects_the_tab(tmp_path, madeup_out):
     link = list_link(d.settings)                              # the digest's link, read as the page reads the query of its address
     assert link == "http://localhost:7860/?tab=invoeren"
     case, wanted, selected = load.fn("nl", SimpleNamespace(query_params=dict(parse_qsl(urlsplit(link).query))))
-    assert selected == {"__type__": "update", "selected": "invoeren"} and (case["value"], wanted) == (None, None)
+    assert selected == {"__type__": "update", "selected": "invoeren"}
+    assert "value" not in case and wanted is None
     for query in ({}, {"tab": "instellingen"}, {"tab": "Invoeren"}, {"case": "250108_20261112T090000"}):
         assert load.fn("nl", SimpleNamespace(query_params=query))[2] == {"__type__": "update"}, query
 
@@ -1478,8 +1479,7 @@ def test_a_confirmation_given_on_the_tab_shows_its_case_after_a_pass(tmp_path, m
     conf = (madeup_out / "MU01_conf.pdf").read_bytes()
     upload = uploaded(tmp_path, "MU01_conf.pdf", conf)
     given = file_given(page, upload, "nl")
-    assert given["note"] == ("MU01\\_conf\\.pdf is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee "
-                             "gebeurt, komt dan vanzelf in Laatst verwerkt.")                               # the name shown as it is
+    assert given["note"] == ("MU01\\_conf\\.pdf staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.")
     assert given["upload"] == {"__type__": "update", "value": None} and given["table"]["data"] == []
     assert [path.name for path in watched.iterdir()] == ["MU01_conf.pdf"] and (watched / "MU01_conf.pdf").read_bytes() == conf
     assert Path(upload).exists() and files_of(root, d.store.root, tmp_path / "po_store") == kept       # rule 2
@@ -1490,8 +1490,7 @@ def test_a_confirmation_given_on_the_tab_shows_its_case_after_a_pass(tmp_path, m
         ["12-11-2026 09:00", "MU01_conf.pdf", "Case opened for purchase order 250101. Now: closed by itself."]]}
     assert len(list(root.glob("250101_*/steps/08_result.json"))) == 1 and (watched / "processed" / "MU01_conf.pdf").exists()
     assert file_given(page, uploaded(tmp_path, "MU01_conf.pdf", conf), "en")["note"] == (
-        "MU01\\_conf\\.pdf was accepted. The assistant reads it at its next pass, within a minute; what happens to it then appears under "
-        "Handled last by itself.")
+        "MU01\\_conf\\.pdf is queued. The result appears under Handled last after processing.")
     _pass(_Loop(d))
     assert [row[1:] for row in files_opened(page, "nl")["table"]["data"]] == [
         ["MU01_conf.pdf", "Al eerder ontvangen: niets gedaan"], ["MU01_conf.pdf", "Zaak geopend voor inkooporder 250101. Nu: vanzelf afgesloten."]]
@@ -1539,7 +1538,7 @@ def test_the_upload_field_takes_any_file_and_the_tab_answers_in_its_language(tmp
         "notes\\.docx is niet aangenomen: de assistent leest pdf, png, e-mail (.eml) en een export uit Exact (Excel of csv).")
     assert file_given(page, uploaded(tmp_path, "notes.docx", b"made-up"), "en")["note"] == (
         "notes\\.docx was not accepted: the assistant reads PDF, PNG, e-mail (.eml) and an export from Exact (Excel or CSV).")
-    assert file_given(page, uploaded(tmp_path, "Orderregels.csv", b"a;b"), "nl")["note"].startswith("Orderregels\\.csv is aangenomen.")
+    assert file_given(page, uploaded(tmp_path, "Orderregels.csv", b"a;b"), "nl")["note"].startswith("Orderregels\\.csv staat in de wachtrij.")
     assert [path.name for path in d.settings.watched_folder.iterdir()] == ["Orderregels.csv"]
 
 
@@ -1591,7 +1590,7 @@ def test_the_files_tab_stands_before_the_settings_and_is_wired(tmp_path, madeup_
     assert kept_of(page) == {"last": None, "failed": False}
     relabelled = files_relabel(page, "en")
     assert [relabelled[key] for key in FILES_RELABEL[:6]] == [
-        {"__type__": "update", "label": "Files"}, "## Give a file to the assistant", EN["files_intro"],
+        {"__type__": "update", "label": "Files"}, "## Add a file", EN["files_intro"],
         {"__type__": "update", "label": "Choose a file"}, {"__type__": "update", "value": "Give to the assistant"}, ""]
     assert (relabelled["done"], relabelled["refresh"]) == ("## Handled last", {"__type__": "update", "value": "Refresh the list"})
     assert relabelled["table"] == {"headers": ["Time", "File", "What the assistant did"], "data": []}
@@ -1617,7 +1616,7 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     buyer sees it once the page has read it: "Beoordelen" with a case in review chosen (its decisions, then its documents and the
     comparison with its three lists), "In Exact invoeren" with the confirmations to attach, which chunk 4 heads with an h2,
     "Prijslijst" with a supplier's stored prices and the part of its price list shown (it has no heading), and "Bestanden" with its
-    two blocks, "Een bestand aan de assistent geven" and "Laatst verwerkt". The sections of "Instellingen" have a test of their own in
+    two blocks, "Bestand toevoegen" and "Laatst verwerkt". The sections of "Instellingen" have a test of their own in
     test_settings_tab.py, and "Beoordelen" with a write to undo, whose part has an h3, is walked in test_review.py (B3.8)."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, article_columns=ARTICLE_COLUMNS, article_decimal_comma=True)
@@ -1703,7 +1702,7 @@ def test_a_list_that_cannot_be_read_says_so_and_leaves_the_table(tmp_path, madeu
     intake_file.mkdir()
     upload = uploaded(tmp_path, "MU01_conf.pdf", b"%PDF-1.4 made-up")
     given = file_given(page, upload, "nl", again["kept"])
-    assert given["note"].startswith("MU01\\_conf\\.pdf is aangenomen.") and given["table"] == {"__type__": "update"}
+    assert given["note"].startswith("MU01\\_conf\\.pdf staat in de wachtrij.") and given["table"] == {"__type__": "update"}
     assert [path.name for path in d.settings.watched_folder.iterdir()] == ["MU01_conf.pdf"] and given["kept"]["failed"] is False
     # ruling O19: a language switch that cannot read the list keeps the upload given last, so that the same upload again gives nothing
     relabelled = files_relabel(page, "en", given["kept"])
@@ -1731,8 +1730,7 @@ def test_one_press_gives_one_file_and_its_note_stays(tmp_path, madeup_out):
     upload = uploaded(tmp_path, "MU01_conf.pdf", conf)
     assert chosen(upload) == {"__type__": "update", "interactive": True}
     first = file_given(page, upload, "nl")
-    accepted = ("MU01\\_conf\\.pdf is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee gebeurt, komt "
-                "dan vanzelf in Laatst verwerkt.")
+    accepted = "MU01\\_conf\\.pdf staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt."
     assert first["note"] == accepted and first["upload"] == {"__type__": "update", "value": None} and first["kept"]["last"] is not None
     nothing = {"note": {"__type__": "update"}, "table": {"__type__": "update"}, "upload": {"__type__": "update"}, "kept": first["kept"]}
     assert file_given(page, upload, "nl", first["kept"]) == nothing                       # a double click: the same upload again
@@ -1742,8 +1740,7 @@ def test_one_press_gives_one_file_and_its_note_stays(tmp_path, madeup_out):
     stat = Path(upload).stat()
     os.utime(upload, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))           # chosen again: the page library writes it anew
     second = file_given(page, upload, "nl", first["kept"])
-    assert second["note"] == ("MU01\\_conf\\_2\\.pdf is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat "
-                              "ermee gebeurt, komt dan vanzelf in Laatst verwerkt.")
+    assert second["note"] == ("MU01\\_conf\\_2\\.pdf staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.")
     assert sorted(path.name for path in watched.iterdir()) == ["MU01_conf.pdf", "MU01_conf_2.pdf"] and second["kept"] != first["kept"]
     refused = uploaded(tmp_path, "notes.docx", b"made-up")
     note = file_given(page, refused, "en", second["kept"])

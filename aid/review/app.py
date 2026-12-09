@@ -78,7 +78,7 @@ from pydantic import BaseModel
 from aid.case import Case
 from aid.comparison import Findings, Flag, Match, Uncompared
 from aid.messaging import _append_line           # the lines of a file of records, appended as the messaging module appends them
-from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, CaseResult, ReviewItem, asked_by_the_run
+from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, UNADDRESSED, UNSENT, CaseResult, ReviewItem, asked_by_the_run
 from aid.po_store import PoStore, PoVersion
 from aid.readers.pdf_text import line_boxes, page_count, render_page
 from aid.routing import CaseContext, findings_by_id
@@ -166,6 +166,7 @@ class CaseView(BaseModel, arbitrary_types_allowed=True):
     doc_marks: list[LineMark] = []               # the lines of the supplier's document that the differences were read from
     po_marks: list[LineMark] = []                # the lines of the selected version's PDF that the differences were read from
     unpaired: dict[str, Unpaired] = {}           # the review items "match uncertain", by item id, with their line and its cause
+    required_items: set[str] = set()
 
 
 # --- the open cases and the view ---
@@ -235,7 +236,12 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
                                              + _doubted_lines(reading, uncompared)), unpaired),
                     po_marks=_dashed(_marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read]
                                             + _cited_lines(version.document if version is not None else None, po_lines)), unpaired),
-                    unpaired=unpaired)
+                    unpaired=unpaired, required_items=required_review_items(result))
+
+
+def required_review_items(result: CaseResult) -> set[str]:
+    """Items that need a buyer decision before closing. A message that could not be sent is retried at close."""
+    return {item.item_id for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)}
 
 
 def _reading(case: Case) -> Document | None:

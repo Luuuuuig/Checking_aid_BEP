@@ -289,7 +289,7 @@ def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
     page = build_app(d)
     rows = decision_rows(page, shown_state(page, case))
     assert said(rows["RI1"].what.value) == (
-        "**Prijs, regel 1**\n\nInkooporder 4,50 → leverancier 4,80 · Prijsverschil boven de drempel\n\n"
+        "**Prijs, regel 1**\n\nInkooporder 4,50 → Leverancier 4,80 · Prijsverschil boven de drempel\n\n"
         "Prijseenheid per 100, omgerekend naar per 1 zoals de inkooporder, gelezen in een kolomtitel of de tekst van het document"
         f"{TITLE_PLACE['nl']}\n\nGelezen op de inkooporder (pagina 1, tekstregel 8): {PO_ROW.text}\n\n"
         f"Gelezen bij de leverancier (pagina 1, tekstregel 10): {PRICE_ROW.text}")
