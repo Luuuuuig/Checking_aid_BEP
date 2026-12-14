@@ -4,7 +4,8 @@ A file given on the page. accept takes a file the buyer gives in the upload fiel
 (settings.watched_folder), through drop of aid/sources/dropin.py: under its own name made safe as the scan names an attachment, with _2,
 _3 and so on when the folder holds that name already, written under a name with a dot first and renamed once it is whole, so that the
 scan never reads half a file. Before that, accept refuses with NotAccepted, a ValueError, and writes nothing: a file of a type the scan
-does not read, whose name (as it would stand in the watched folder) does not end in one of ACCEPTED ("type"); a spreadsheet (.xlsx or
+does not read, whose name (as it would stand in the watched folder) does not end in one of ACCEPTED, or in one of PICTURES while the
+setting scan_reading is on (`pictures`: the scan reads a .jpg, .jpeg, .tif or .tiff file only then; "type"); a spreadsheet (.xlsx or
 .csv) while the columns of the export are not set (the setting export_columns: the scan would then skip it as a file of another type,
 and the buyer would not know why; "export"); and an empty file ("empty"). From the watched folder on the file is the runner's, as any
 file the mailbox rule saves there: the same classes, the same duplicate rule and the same refusals. The page writes nothing into the PO
@@ -28,9 +29,13 @@ STAY_DAYS days (aid/runner.py says how). The outcomes, OUTCOMES, with their deta
     own       an e-mail filed with its case as a message of the aid's own side (the buyer's own reply to all, which names the
               question and is no supplier's answer): the id of its case
     recheck   a case that waited for its PO, checked again as a new case: the id of the new case
+    recheck_manual a confirmation submitted again on purpose as a new case: the id of the new case
     unread    a case opened from a scan, which failed at reading because the document has no text to read (unread_scan of
               aid/notify.py): the id of the case
-    skipped   a document left alone, or a file filed before: the scan's reason ("duplicate", "unsupported file type: .docx", ...)
+    skipped   a document left alone, or a file filed before: the scan's reason ("duplicate", "unsupported file type: .docx", ...); of a
+              document skipped by its class (CLASSES: a packing slip, an invoice, a quotation, anything else) the class, with ":ocr"
+              behind it when the keywords found it in the text that OCR read from a scan, and ":decider" when the decider chose it;
+              the label then names the class and who gave it, and never the document's own text
     error     a document the scan could not handle, which stays in the folder: the detail of error_detail of aid/sources/mailbox.py,
               "export: <reason>" for an export the store refused (the reason one of REFUSALS of aid/readers/po_export.py), "version"
               for a PO PDF whose version the store holds from another file, and "" for any other error (ERRORS gives each its label)
@@ -49,7 +54,7 @@ order that the folder for orders of the work mailbox gave the watched folder (sy
 file named <time>_<mark>_<code>.order.pdf (is_order_file of aid/sources/mailbox.py), a name the aid makes, which holds nothing of the
 e-mail: its line has the mark "(uit de map voor inkooporders)" ("files_from_orders") behind its label, whatever its outcome, and
 nothing else tells it apart; an attachment of an e-mail under such a name ("<e-mail>/<name>") has none. Behind the
-label of a line that opened a case (OPENED: case, guess and recheck), and behind its mark of a try-out, stands what the case is now,
+label of a line that opened a case (OPENED: case, guess, recheck and recheck_manual), and behind its mark of a try-out, stands what the case is now,
 "Zaak geopend voor inkooporder 250105. Nu: mislukt." ("files_now"), its state read from the case's folder when the table is read
 (case_states of aid/review/status.py), so that the intake file itself never changes: failed, failed and noted as handled by the
 buyer, waiting for the supplier, closed by itself or by the buyer, waiting for Copilot (for the exploration service that reads,
@@ -68,16 +73,18 @@ from aid.readers.po_export import EXPORT_SUFFIXES, REFUSALS
 from aid.review import status as aid_status     # the module: what a case is now, read when the table is read
 from aid.review.i18n import STRINGS
 from aid.sources.dropin import FALLBACK, drop
-from aid.sources.mailbox import DOCUMENT_SUFFIXES, NO_ORDER_LINES, NOT_AN_EXPORT
+from aid.sources.mailbox import DOCUMENT_SUFFIXES, NO_ORDER_LINES, NOT_AN_EXPORT, PICTURE_DOCUMENTS, SCAN_NUMBER, SCAN_NUMBER_UNFIRM, SCAN_SUPPLIER, TOO_MANY_PAGES
 from aid.sources.mailbox import _append_lines    # JSON lines appended in one write, a line a crash cut off ended first, as review_items.jsonl
 from aid.sources.mailbox import is_order_file, safe_name
 from aid.tryout_mark import TRYOUT_OUTSIDE, case_is_tryout
 
 ACCEPTED = (*DOCUMENT_SUFFIXES, ".eml", *EXPORT_SUFFIXES)       # ".pdf", ".png", ".eml", ".xlsx", ".csv": what the scan reads
+# The types of picture file that the scan reads only while scan_reading is on, which accept takes only then: ".jpg", ".jpeg", ".tif", ".tiff".
+PICTURES = tuple(suffix for suffix in PICTURE_DOCUMENTS if suffix not in DOCUMENT_SUFFIXES)
 INTAKE_FILE = "intake.jsonl"                                      # <cases_root>/intake.jsonl
 REASONS = ("type", "export", "empty")                             # why accept refuses a file (NotAccepted.reason)
-OUTCOMES = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck", "unread", "skipped", "error", "set_aside")
-OPENED = ("case", "guess", "recheck")                             # the outcomes of a line that opened a case, its id the detail
+OUTCOMES = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck", "recheck_manual", "unread", "skipped", "error", "set_aside")
+OPENED = ("case", "guess", "recheck", "recheck_manual")           # the outcomes of a line that opened a case, its id the detail
 UNKNOWN = "unknown"                                               # the PO part of the id of a case opened without a PO number
 TABLE_LINES = 20                                                  # the lines the table shows
 _BLOCK = 1 << 16                                                  # the bytes recent reads from the end of the file at a time
@@ -86,10 +93,17 @@ _REFUSED = "export: "                                             # the start of
 _CASE_ID = re.compile(r"[^/\\]+_[0-9]{8}T[0-9]{6}")              # the id of a case: <PO number>_<YYYYmmddTHHMMSS> (aid/case.py)
 _COUNT = re.compile(r"[0-9]+")
 # The scan's reasons of a skip (aid/sources/mailbox.py), each with the key of its label after "files_skipped:". A document of a class
-# that the scan does not file (packing_slip, invoice, quotation, other) is skipped with its class as the reason.
+# that the scan does not file (packing_slip, invoice, quotation, other) is skipped with its class as the reason. The two reasons of a
+# scan read with OCR (the setting scan_reading) are those of a scan left to the buyer with its number or its supplier in doubt.
+# The classes a document is skipped by (all of DocClass of aid/sources/mailbox.py but a PO and a confirmation, which it files), and who may
+# have given the class behind its colon in the detail of a skip: OCR or the decider (a class that the keywords found in a text layer has
+# none), by which shown words the class (row 1.4 of the table of P31).
+CLASSES = ("packing_slip", "invoice", "quotation", "other")
+GIVEN = ("ocr", "decider")
 SKIPPED = {"duplicate": "duplicate", "no attachment": "no_attachment", NOT_AN_EXPORT: "not_an_export", TRYOUT_OUTSIDE: "tryout",
            "no text layer; class unknown": "scan", "more than one PO number": "numbers", "packing_slip": "class", "invoice": "class",
-           "quotation": "class", "other": "class", NO_ORDER_LINES: "no_order_lines"}
+           "quotation": "class", "other": "class", NO_ORDER_LINES: "no_order_lines", SCAN_NUMBER: "scan_number",
+           SCAN_SUPPLIER: "scan_supplier", SCAN_NUMBER_UNFIRM: "scan_unfirm", TOO_MANY_PAGES: "scan_pages"}
 # The reasons for which the export reader refuses a file (ExportRefused.reason, REFUSALS of aid/readers/po_export.py), each with the
 # key of its label after "files_error:": a row with an item code and no PO number; the columns of the file, a column of the map that no
 # row holds or a title that stands twice; a row of a CSV file that is cut otherwise than its titles; a workbook with more than one
@@ -113,14 +127,15 @@ class NotAccepted(ValueError):
         self.name, self.reason = name, reason
 
 
-def accept(upload: Path, name: str, watched_folder: Path, exports: bool = False) -> Path:
+def accept(upload: Path, name: str, watched_folder: Path, exports: bool = False, pictures: bool = False) -> Path:
     """Put the file `upload` into the watched folder under `name` made safe (see the module docstring) and return the file there: drop of
     aid/sources/dropin.py, after the refusals of the module docstring, each a NotAccepted with nothing written, the type first.
     `exports` says whether the columns of the export are set (export_columns of the settings); without them a spreadsheet is refused.
-    A file that cannot be read or written raises its own error."""
+    `pictures` says whether scan_reading is on, which makes the scan read a JPEG or a TIFF file (PICTURES); without it such a file is
+    refused as a file of another type. A file that cannot be read or written raises its own error."""
     upload = Path(upload)
     suffix = os.path.splitext(safe_name(name, FALLBACK, upload.suffix))[1].lower()     # the type as the scan will judge it
-    if suffix not in ACCEPTED:
+    if suffix not in ACCEPTED and not (pictures and suffix in PICTURES):
         raise NotAccepted(name, "type")
     if suffix in EXPORT_SUFFIXES and not exports:
         raise NotAccepted(name, "export")
@@ -185,12 +200,20 @@ def shown(event: dict, language: str) -> str:
         if number is None:
             return strings["files_outcome:case_unknown"]
         return strings[f"files_outcome:{outcome}"].format(number=number)
+    if outcome == "recheck_manual":
+        number = _po_of(detail)
+        if number is None:
+            return strings["files_outcome:recheck_manual_unknown"]
+        return strings["files_outcome:recheck_manual"].format(number=number)
     if outcome in ("answer", "bounce", "auto", "own", "unread"):
         return strings[f"files_outcome:{outcome}"]
     if outcome == "set_aside":
         return strings["files_outcome:set_aside"].format(n=detail)
     if outcome == "error":
         return strings[ERRORS.get(detail) or ("files_error:export" if detail.startswith(_REFUSED) else "files_error")]
+    doc_class, _, given = detail.partition(":")
+    if doc_class in CLASSES:                       # a document skipped by its class: the class, and who gave it when OCR or the decider did
+        return strings["files_skipped:class" + (f"_{given}" if given in GIVEN else "")].format(kind=strings[f"files_class:{doc_class}"])
     key = "type" if detail.startswith(_UNSUPPORTED) else SKIPPED.get(detail, "other")
     return strings[f"files_skipped:{key}"]
 
@@ -256,7 +279,7 @@ def _formed(outcome: str, detail: str) -> bool:
         return bool(number and v) and _COUNT.fullmatch(version) is not None
     if outcome == "export":
         return len(counts := detail.split(" ")) == 2 and all(_COUNT.fullmatch(count) for count in counts)
-    if outcome in ("case", "guess", "recheck", "answer", "bounce", "auto", "own", "unread"):
+    if outcome in ("case", "guess", "recheck", "recheck_manual", "answer", "bounce", "auto", "own", "unread"):
         return _CASE_ID.fullmatch(detail) is not None
     if outcome == "set_aside":
         return _COUNT.fullmatch(detail) is not None

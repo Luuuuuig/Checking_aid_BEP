@@ -17,6 +17,8 @@ from aid.basis_practice.generate import load_specs as load_practice_specs
 from aid.basis_practice.generate import perfect_reading
 from aid.batch import main as batch_main
 from aid.case import load_case, open_case, sha256_file
+from aid.connections.microsoft import MicrosoftAccount
+from aid.connections.secrets import SecretStore
 from aid.decider import PROMPT as DECISION_PROMPT
 from aid.decider import LlmDecider
 from aid.execution.by_hand import MARKS_FILE, changes, mark, open_changes, reconcile, reopen
@@ -24,19 +26,28 @@ from aid.execution.ops import WriteOp
 from aid.execution.writer import (PREPARED_FILE, PreparedWriter, RetryingWriter, UnknownWrite, UnverifiedWrite, WriteLog, WriteLogEntry, WriterError,
                                   outcome_not_known, undo_entry)
 from aid.madeup.generate import BOLD, GAP, TABLE_NL_COLUMNS, MadeUpSpec, Row, Text, export_csv, pdf_bytes, po_pages
-from aid.messaging import FileMailer, HandOverUnconfirmed, MailerError, SentRecord, file_reply, pending_asks, record_sent
+from aid.messaging import FileMailer, HandOverUnconfirmed, MailerError, OwnOnly, SentRecord, file_reply, pending_asks, record_sent
 from aid.pipeline import (DISPOSITION_COLUMNS, GUESSED_PO, UNREAD_LIST, CaseResult, ReviewItem, end_empty_waits, escalate_pending, file_answer,
                           supplier_address,
                           read_with_parser, record_dispositions, run_case)
 from aid.po_store import PoStore, PoVersion
+from aid.readers import exploration
+from aid.readers.copilot_client import CopilotClient, CopilotError
 from aid.readers.llm_client import LlmResponse, ReaderError, RecordedClient
-from aid.readers.supplier_llm import read_supplier_document, reading_request
+from aid.readers.pdf_text import extract_lines
+from aid.readers.supplier_llm import read_missing_lines, read_supplier_document, reading_request
+from aid.readers.supplier_parser import load_templates
 from aid.routing import Action, MessageSpec
-from aid.schema import DocValue, SourceRef
+from aid.runner import COULD_NOT_READ, llm_reader
+from aid.schema import BasisDoubt, DocValue, SourceRef
+from aid.settings import Settings
 from aid.sources.upload import open_upload_case
 from aid.tests import made_up_batch
 from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, read_csv
+from aid.tests.fakes import CLIENT_ID, TENANT_ID, USERNAME, FakeApp, FakeDecider, FakeResponse, copilot_session
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, confirmation_again, filed_on, given_on, newer_po
+from aid.tests.test_incomplete_reading import StandIn, outcome, whole
+from aid.tests.test_proven_amounts import engine_said, replayed_ocr          # noqa: F401  (fixtures of the tests of Task 14)
 from aid.tryout import cart_html
 from aid.tryout import confirmation_pdf as tryout_pdf
 from aid.tryout_mark import CART_HEADING
@@ -2767,3 +2778,1942 @@ def test_the_unrouted_mark_stays_readable_through_the_guard_in_the_run(tmp_path,
     assert route.unrouted == cause and route.guard is not None
     c, r = run(d, madeup_out, "MU17", "250117")
     assert [(m["status"], m["cause"]) for m in r.messages] == [(f"not sent ({words})", cause)]
+
+
+def test_a_case_the_buyer_placed_is_compared_as_any_case(tmp_path, madeup_out):
+    """P31: a document that the buyer placed on an order on the review page (case.json's po_found_by "buyer", placing.BUYER) is no
+    order the aid guessed. The buyer chose the order, so the case is compared and routed as the same document without po_found_by,
+    and G01 never sends it whole to the buyer. A number the intake found otherwise ("held number") still does."""
+    from aid.review.placing import BUYER
+    d = deps(tmp_path, madeup_out)
+
+    def opened(minute: int, found_by: str | None):
+        case = open_upload_case(d.settings.cases_root, [madeup_out / "MU08_conf.pdf"], "250108", "confirmation", datetime(2026, 11, 12, 9, minute))
+        if found_by is not None:
+            meta = json.loads((case.root / "case.json").read_text(encoding="utf-8")) | {"po_found_by": found_by}
+            (case.root / "case.json").write_text(json.dumps(meta), encoding="utf-8")
+        return run_case(load_case(d.settings.cases_root, case.case_id), d)
+
+    plain, placed, guessed = opened(0, None), opened(1, BUYER), opened(2, "held number")
+    assert [(a.rule_id, a.route) for a in placed.actions] == [(a.rule_id, a.route) for a in plain.actions]
+    assert "G01" not in [a.rule_id for a in placed.actions] and placed.status == plain.status
+    assert [a.rule_id for a in guessed.actions] == ["G01"]
+# --- follow_up_messages: a message sent again, a bounce sent once more, one reminder (Task 12d of P31, rows 4.39 to 4.41 of its table) ---
+
+class Flaky:
+    """A mailer that fails its first `failures` sends with `error` (a mailbox that cannot be reached, unless another is given) and
+    writes every other message as a file through the file mailer, at the time `clock` gives, behind `guard` when one is given. It
+    counts its tries and keeps the messages it was given."""
+    name = "flaky"
+
+    def __init__(self, out, failures: int = 1, error: Exception | None = None, clock=lambda: NOW, guard=None):
+        self.files = FileMailer(out, sender="aid@example.com", clock=clock, guard=guard)
+        self.failures, self.tries, self.given = failures, 0, []
+        self.error = error or MailerError("made-up: the mailbox cannot be reached", "unreachable")
+
+    def send(self, msg):
+        self.tries += 1
+        self.given.append(msg)
+        if self.tries <= self.failures:
+            raise self.error
+        return self.files.send(msg)
+
+
+class Counting:
+    """A mailer that passes each message to another mailer and counts the tries; it carries the other's mark of a missing way to send."""
+    name = "counting"
+
+    def __init__(self, mailer):
+        self.mailer, self.tries = mailer, 0
+
+    @property
+    def unrouted(self):
+        return getattr(self.mailer, "unrouted", None)
+
+    def send(self, msg):
+        self.tries += 1
+        return self.mailer.send(msg)
+
+
+def following(d, mailer, **changes):
+    """d as the runner runs a case with follow_up_messages on: the setting on, the host following up (Deps.follows_up), the made-up
+    suppliers' addresses unless the changes say otherwise, and the mailer given."""
+    settings = {"supplier_emails": ADDRESSES, "follow_up_messages": True} | changes
+    return with_settings(d, **settings).model_copy(update={"mailer": mailer, "follows_up": True})
+
+
+def sent_records(c) -> list[dict]:
+    """The lines of the case's messages/sent.jsonl."""
+    return [json.loads(line) for line in (c.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def follow_up_lines(c) -> list[dict]:
+    """The lines of the case's messages/follow_up.jsonl."""
+    return [json.loads(line) for line in (c.root / "messages" / "follow_up.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def saved_result(c) -> CaseResult:
+    return CaseResult.model_validate(c.read_step("result"))
+
+
+def stable(record: dict) -> dict:
+    """An audit record without the seconds that the steps took, which differ from one run to the next, and without the settings."""
+    return {key: value for key, value in record.items() if key not in ("timings", "steps", "settings")}
+
+
+def test_a_question_the_mailer_could_not_send_is_sent_again_at_the_next_pass(tmp_path, madeup_out):
+    """MU17 with follow_up_messages on and a mailbox that cannot be reached at the first try. The question does not come to the buyer:
+    the case waits, with no review item, the message is recorded as not sent (as it is without the setting), and it is kept in the
+    result for the next pass, with the message as it was made. The pass that ran the case does not try again; the next pass sends
+    it, the record of the result becomes the record of a message sent, the question is in messages/sent.jsonl at the time it was
+    sent (its wait runs from then), and the attempt stands in the audit record and in messages/follow_up.jsonl. A runner that brings
+    back a case that waits with no question out leaves this one alone while its message waits."""
+    now = [NOW]
+    out = tmp_path / "outbox"
+    mailer = Flaky(out, failures=1, clock=lambda: now[0])
+    d = following(deps(tmp_path, madeup_out), mailer)
+    root = d.settings.cases_root
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert mailer.tries == 1 and r.status == "waiting" and r.review_items == [] and r.error is None
+    assert [(m["template"], m["status"]) for m in r.messages] == [("line_missing_extra", "not sent (MailerError)")]
+    assert [(u.rule_id, u.template, u.finding_ids, u.attempts) for u in r.unsent] == [("R07", "line_missing_extra", ["F1"], 0)]
+    assert (r.unsent[0].message.to, r.unsent[0].message.cc) == ([SUPPLIER], [SETTINGS.buyer_email])
+    assert r.digest_line == "PO 250117 (S17): wacht op de leverancier, geen schrijfacties"
+    assert not (c.root / "messages" / "sent.jsonl").exists() and not out.exists() and c.read_step("result") == r.model_dump(mode="json")
+    assert audit(c)["messages"][0]["error"].startswith("MailerError: made-up") and "follow_ups" not in audit(c)
+    assert end_empty_waits(root, NOW + timedelta(minutes=1), d.settings) == [] and c.read_step("result")["status"] == "waiting"
+    assert pipeline.follow_up(root, d, NOW) == [] and mailer.tries == 1                    # the pass that ran the case does not try again
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    [eml] = out.glob("*.eml")
+    sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": "Vraag over orderbevestiging PO 250117",
+            "sent_at": now[0].isoformat(timespec="seconds"), "refused_cc": 0}
+    saved = saved_result(c)
+    assert saved.status == "waiting" and saved.review_items == [] and saved.unsent == []
+    assert saved.messages == [r.messages[0] | {"status": "sent", "timestamp": now[0].isoformat()} | sent]
+    assert sent_records(c) == [sent | {"template": "line_missing_extra"}]
+    assert (read_eml(eml)["To"], read_eml(eml)["Cc"]) == (SUPPLIER, SETTINGS.buyer_email)
+    line = {"kind": "retry", "attempt": 1, "at": now[0].isoformat(), "rule_id": "R07", "template": "line_missing_extra", "finding_ids": ["F1"],
+            "status": "sent"} | sent
+    assert audit(c)["follow_ups"] == [line] == follow_up_lines(c)
+    assert pipeline.follow_up(root, d, now[0] + timedelta(minutes=1)) == [] and mailer.tries == 2        # sent once only
+    assert escalate_pending(root, datetime(2026, 11, 17, 9, 1), d.settings) == []                         # its wait runs from 9:01
+    assert escalate_pending(root, datetime(2026, 11, 17, 9, 2), d.settings) == [(c.case_id, "no answer in 3 working days")]
+
+
+def test_a_question_that_cannot_be_sent_comes_to_the_buyer_after_three_tries_again(tmp_path, madeup_out):
+    """The limit: a mailbox that stays out of reach. The question is tried again at each of the next three passes and no more, so the
+    mailer is asked four times in all. The first two tries again leave the case waiting, with the number of tries in the result; the
+    third that fails brings the case to the buyer with the item "message not sent" on the finding of the question, as the run would
+    have without the setting, and the result's message record keeps the failure. Each try again is a line of the audit record, the
+    last one marked as the end of the follow-up. No pass after that asks the mailer again."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=99, clock=lambda: now[0])
+    d = following(deps(tmp_path, madeup_out), mailer)
+    root = d.settings.cases_root
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert (mailer.tries, r.status) == (1, "waiting")
+    for again in (1, 2):
+        now[0] = NOW + timedelta(minutes=again)
+        assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 1 + again
+        saved = saved_result(c)
+        assert saved.status == "waiting" and saved.review_items == [] and [u.attempts for u in saved.unsent] == [again]
+    now[0] = NOW + timedelta(minutes=3)
+    assert pipeline.follow_up(root, d, now[0]) == [(c.case_id, "message not sent")] and mailer.tries == 4
+    saved = saved_result(c)
+    assert saved.status == "review" and saved.unsent == [] and saved.error is None
+    assert [(i.item_id, i.finding_id, i.field, i.reason) for i in saved.review_items] == [("RI1", "F1", "line_presence", "message not sent")]
+    assert saved.digest_line == "PO 250117 (S17): ter beoordeling, geen schrijfacties" and [m["status"] for m in saved.messages] == ["not sent (MailerError)"]
+    lines = audit(c)["follow_ups"]
+    assert [(line["kind"], line["attempt"], line["status"], line.get("gave_up")) for line in lines] == [
+        ("retry", 1, "not sent (MailerError)", None), ("retry", 2, "not sent (MailerError)", None), ("retry", 3, "not sent (MailerError)", True)]
+    assert all(line["error"].startswith("MailerError: made-up") and line["cause"] == "unreachable" for line in lines)
+    for later in (4, 5):
+        now[0] = NOW + timedelta(minutes=later)
+        assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 4
+    assert not (c.root / "messages" / "sent.jsonl").exists() and saved_result(c) == saved
+
+
+def test_the_request_to_the_approver_is_sent_again_and_the_case_closes_once_it_is_sent(tmp_path, madeup_out):
+    """A request counts as a message too. MU08 above the authorization limit makes its changes and asks the approver, whose mailbox
+    cannot be reached at the first try: the case waits (it is no closed case while its request is not sent), the changes stay made,
+    and the next pass sends the request, after which the case is closed as it would have been without the failure."""
+    now = [NOW]
+    out = tmp_path / "outbox"
+    mailer = Flaky(out, failures=1, clock=lambda: now[0])
+    limited, _ = above_authorization(following(deps(tmp_path, madeup_out), mailer))
+    root = limited.settings.cases_root
+    c, r = run(limited, madeup_out, "MU08", "250108")
+    assert r.status == "waiting" and r.review_items == [] and [e.op.kind for e in r.write_entries] == [
+        "po_line_price", "article_price", "attach_document", "set_status"]
+    assert [(m["template"], m["status"]) for m in r.messages] == [("reapproval", "not sent (MailerError)")]
+    assert [(u.template, u.message.to, u.message.cc) for u in r.unsent] == [("reapproval", [SETTINGS.approver_email], [SETTINGS.buyer_email])]
+    assert end_empty_waits(root, NOW + timedelta(minutes=1), limited.settings) == [] and c.read_step("result")["status"] == "waiting"
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(root, limited, now[0]) == []
+    [eml] = out.glob("*.eml")
+    saved = saved_result(c)
+    assert (read_eml(eml)["To"], read_eml(eml)["Cc"], read_eml(eml)["X-Aid-Template"]) == (SETTINGS.approver_email, SETTINGS.buyer_email, "reapproval")
+    assert saved.status == "closed" and saved.unsent == [] and [(m["template"], m["status"]) for m in saved.messages] == [("reapproval", "sent")]
+    assert "afgesloten" in saved.digest_line and [e.op.kind for e in saved.write_entries] == [e.op.kind for e in r.write_entries]
+    assert [record["template"] for record in sent_records(c)] == ["reapproval"] and [line["kind"] for line in audit(c)["follow_ups"]] == ["retry"]
+
+
+def test_a_message_nothing_can_send_is_sent_again_once_a_way_to_send_is_there(tmp_path, madeup_out):
+    """No mailbox is connected: nothing counts as asked and no file is written, as without the setting, but the case waits instead of
+    coming to the buyer. A pass that still finds no way to send counts as a try; a pass that finds one (the settings were changed and
+    the runner made its mailer again) sends the question."""
+    now = [NOW]
+    out = tmp_path / "outbox"
+    nothing = FileMailer(out, sender="aid@example.com", clock=lambda: now[0], unrouted="no_mailbox")
+    d = following(deps(tmp_path, madeup_out), nothing)
+    root = d.settings.cases_root
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "waiting" and [(m["status"], m["cause"]) for m in r.messages] == [("not sent (no mailbox connected)", "no_mailbox")]
+    assert len(r.unsent) == 1 and not out.exists()
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(root, d, now[0]) == [] and not out.exists()
+    [line] = audit(c)["follow_ups"]
+    assert (line["attempt"], line["status"], line["cause"]) == (1, "not sent (no mailbox connected)", "no_mailbox") and "error" not in line
+    assert [u.attempts for u in saved_result(c).unsent] == [1]
+    now[0] = NOW + timedelta(minutes=2)
+    routed = d.model_copy(update={"mailer": FileMailer(out, sender="aid@example.com", clock=lambda: now[0])})
+    assert pipeline.follow_up(root, routed, now[0]) == []
+    [eml] = out.glob("*.eml")
+    saved = saved_result(c)
+    assert saved.status == "waiting" and saved.unsent == [] and [(m["status"], m["message_id"]) for m in saved.messages] == [("sent", eml.stem)]
+    assert [(line["attempt"], line["status"]) for line in audit(c)["follow_ups"]] == [(1, "not sent (no mailbox connected)"), (2, "sent")]
+
+
+def test_a_message_whose_hand_over_is_not_confirmed_at_a_try_again_counts_as_sent(tmp_path, madeup_out):
+    """The first try fails; at the try again the mailer cannot confirm the hand-over: as in the run, the message counts as sent, with
+    the note that it was not confirmed and under the id it would carry, so that a reply or a bounce that names it finds its case, and
+    it is not sent a second time."""
+    class FailsThenDoubts:
+        name = "fails-then-doubts"
+
+        def __init__(self):
+            self.tries = 0
+
+        def send(self, msg):
+            self.tries += 1
+            if self.tries == 1:
+                raise MailerError("made-up: the mailbox cannot be reached", "unreachable")
+            record = SentRecord(message_id="ab" * 16, to=msg.to, subject=msg.subject, sent_at=NOW.isoformat(), template=msg.template, unconfirmed=True)
+            raise HandOverUnconfirmed("TimeoutError: no confirmation that the draft was sent", record)
+    mailer = FailsThenDoubts()
+    d = following(deps(tmp_path, madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "waiting" and len(r.unsent) == 1
+    assert pipeline.follow_up(d.settings.cases_root, d, NOW + timedelta(minutes=1)) == [] and mailer.tries == 2
+    saved = saved_result(c)
+    assert saved.status == "waiting" and saved.unsent == []
+    assert [(m["status"], m["unconfirmed"], m["message_id"]) for m in saved.messages] == [("sent", True, "ab" * 16)]
+    [record] = sent_records(c)
+    [line] = audit(c)["follow_ups"]
+    assert record["unconfirmed"] is True and (line["status"], line["unconfirmed"], line["message_id"]) == ("sent", True, "ab" * 16) and "error" not in line
+    assert pipeline.follow_up(d.settings.cases_root, d, NOW + timedelta(minutes=2)) == [] and mailer.tries == 2
+    reply = a_reply(tmp_path / "reply.eml", "Re: Vraag over orderbevestiging PO 250117", SUPPLIER, in_reply_to=f"<{'ab' * 16}@example.com>")
+    assert file_answer(d.settings.cases_root, reply, NOW + timedelta(hours=1)) == c.case_id and saved_result(c).status == "review"
+
+
+def test_two_messages_kept_for_the_next_pass_are_each_tried_again_and_recorded_in_their_place(tmp_path, madeup_out, monkeypatch):
+    """A run that makes two questions (two templates) whose mailbox cannot be reached keeps both. The first try again sends the
+    second only (the mailer fails once more first), and leaves the first waiting with one try counted; the next pass sends the first.
+    Each message record of the result becomes the record of its own message, in its place, and the case waits for the answers."""
+    items = {"quantity_unit": {"po_line_ids": "1", "doc_line_ids": "1", "field": "quantity", "po_value": "5", "doc_value": "6"},
+             "line_missing_extra": {"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-1703", "doc_value": ""}}
+    actions = [Action(route="ASK", rule_id=rule, finding_ids=[finding], reason="ask the supplier", message=MessageSpec(template=template, items=[items[template]]))
+               for rule, finding, template in (("R07", "F1", "line_missing_extra"), ("R06", "F2", "quantity_unit"))]
+    monkeypatch.setattr("aid.pipeline.route", lambda findings, ctx, settings: actions)
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=3, clock=lambda: now[0])           # the run's two tries fail, and the first of the next pass
+    d = following(deps(tmp_path, madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "waiting" and [(u.template, u.index, u.attempts) for u in r.unsent] == [("line_missing_extra", 0, 0), ("quantity_unit", 1, 0)]
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == [] and mailer.tries == 4
+    saved = saved_result(c)
+    assert [(m["template"], m["status"]) for m in saved.messages] == [("line_missing_extra", "not sent (MailerError)"), ("quantity_unit", "sent")]
+    assert [(u.template, u.attempts) for u in saved.unsent] == [("line_missing_extra", 1)] and saved.status == "waiting"
+    now[0] = NOW + timedelta(minutes=2)
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == [] and mailer.tries == 5
+    saved = saved_result(c)
+    assert [(m["template"], m["status"]) for m in saved.messages] == [("line_missing_extra", "sent"), ("quantity_unit", "sent")]
+    assert saved.unsent == [] and saved.status == "waiting" and [record["template"] for record in sent_records(c)] == ["quantity_unit", "line_missing_extra"]
+    assert [(line["template"], line["attempt"], line["status"]) for line in audit(c)["follow_ups"]] == [
+        ("line_missing_extra", 1, "not sent (MailerError)"), ("quantity_unit", 1, "sent"), ("line_missing_extra", 2, "sent")]
+
+
+def test_a_case_that_comes_to_the_buyer_anyway_keeps_no_message_back(tmp_path, madeup_out):
+    """MU12 asks about the unit and leaves two items to the buyer, so it is in review whatever happens to its question. When the
+    question cannot be sent its item "message not sent" stands at once, as without the setting, in the same place among the items,
+    and nothing is kept for the next pass: the mailer is not asked again."""
+    mailer = Flaky(tmp_path / "outbox", failures=99)
+    d = following(deps(tmp_path, madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU12", "250112")
+    plain = mailing(deps(tmp_path / "plain", madeup_out), tmp_path / "plain" / "outbox").model_copy(
+        update={"mailer": Flaky(tmp_path / "plain" / "outbox", failures=99)})
+    c2, r2 = run(plain, madeup_out, "MU12", "250112")
+    assert r.status == "review" and r.unsent == [] and mailer.tries == 1 and "message not sent" in [item.reason for item in r.review_items]
+    assert r.model_dump(mode="json") == r2.model_dump(mode="json")
+    assert pipeline.follow_up(d.settings.cases_root, d, NOW + timedelta(minutes=1)) == [] and mailer.tries == 1
+
+
+def test_a_message_kept_for_the_next_pass_comes_to_the_buyer_when_a_write_after_it_fails(tmp_path, madeup_out, monkeypatch):
+    """The question of MU17 is kept for the next pass, and then a change of the same case is refused by the write route and waits for
+    the buyer: the case comes to the buyer all the same, so the question is not held back any longer. Its item "message not sent"
+    follows the item of the write, and no pass is left to try it."""
+    asked = Action(route="ASK", rule_id="R07", finding_ids=["F1"], reason="ask the supplier about the missing or extra line",
+                   message=MessageSpec(template="line_missing_extra", items=[{"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence",
+                                                                              "po_value": "KM-1703", "doc_value": ""}]))
+    change = Action(route="AUTO", rule_id="R04", finding_ids=[], reason="price within threshold",
+                    ops=[WriteOp(kind="po_line_price", po_number="250117", version=1, line_id="1", old_value="12.50", new_value="12.70")])
+    monkeypatch.setattr("aid.pipeline.route", lambda findings, ctx, settings: [asked, change])
+    mailer = Flaky(tmp_path / "outbox", failures=99)
+    d = following(deps(tmp_path, madeup_out, writer=Executing("failed", error="the ERP refused the change")), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "review" and r.unsent == [] and [(i.item_id, i.finding_id, i.reason) for i in r.review_items] == [
+        ("RI1", None, "write failed: the ERP refused the change"), ("RI2", "F1", "message not sent")]
+    assert pipeline.follow_up(d.settings.cases_root, d, NOW + timedelta(minutes=1)) == [] and mailer.tries == 1
+
+
+MESSAGES_OFF_WORDS = "not sent (messages off for this supplier)"
+
+
+def test_a_supplier_on_the_list_of_messages_off_gets_nothing_by_the_follow_up(tmp_path, madeup_out):
+    """messages_off_suppliers says that the aid sends a supplier nothing by itself: that holds for what the follow-up would send. The
+    supplier is put on the list after its question went out. At half the wait no reminder goes, the question that bounced is not
+    sent once more to the sender, and a question that waited for a pass is not sent at it; each is recorded with its cause, the
+    reminder and the bounce once, the message that waited coming to the buyer as "message not sent". A request to the approver is no
+    message to the supplier: for the same supplier it is sent at its next try."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "reminder" / "outbox", failures=0, clock=lambda: now[0])
+    d = following(deps(tmp_path / "reminder", madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    off = with_settings(d, messages_off_suppliers=["S17"])
+    for moment in (datetime(2026, 11, 13, 21, 1), datetime(2026, 11, 13, 22, 0)):
+        assert pipeline.follow_up(d.settings.cases_root, off, moment) == [] and mailer.tries == 1
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["status"], line["cause"]) == ("reminder", MESSAGES_OFF_WORDS, "messages_off") and len(sent_records(c)) == 1
+    # a bounce
+    mailer = Flaky(tmp_path / "bounce" / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path / "bounce", madeup_out, mailer)
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path / "bounce", now[0])
+    off = with_settings(d, messages_off_suppliers=["S17"])
+    assert pipeline.follow_up(d.settings.cases_root, off, now[0]) == [] and mailer.tries == 1 and len(sent_records(c)) == 1
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["question"], line["status"], line["cause"]) == ("bounce", first, MESSAGES_OFF_WORDS, "messages_off")
+    assert escalate_pending(d.settings.cases_root, now[0], off.settings) == [(c.case_id, "message bounced")]
+    # a message that waits for a pass
+    now[0] = NOW
+    mailer = Flaky(tmp_path / "retry" / "outbox", failures=1, clock=lambda: now[0])
+    d = following(deps(tmp_path / "retry", madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "waiting" and len(r.unsent) == 1
+    off = with_settings(d, messages_off_suppliers=["S17"])
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(d.settings.cases_root, off, now[0]) == [(c.case_id, "message not sent")] and mailer.tries == 1
+    [line] = audit(c)["follow_ups"]
+    assert (line["attempt"], line["status"], line["cause"], line["gave_up"]) == (1, MESSAGES_OFF_WORDS, "messages_off", True)
+    assert saved_result(c).status == "review" and not list((tmp_path / "retry").rglob("*.eml"))
+    # the request to the approver is no message to the supplier
+    mailer = Flaky(tmp_path / "request" / "outbox", failures=1, clock=lambda: now[0])
+    limited, _ = above_authorization(following(deps(tmp_path / "request", madeup_out), mailer))
+    c, r = run(limited, madeup_out, "MU08", "250108")
+    assert r.status == "waiting" and [u.template for u in r.unsent] == ["reapproval"]
+    off = with_settings(limited, messages_off_suppliers=["S08"])
+    assert pipeline.follow_up(limited.settings.cases_root, off, now[0] + timedelta(minutes=1)) == [] and saved_result(c).status == "closed"
+
+
+def test_the_guard_of_the_test_mode_is_never_tried_around(tmp_path, madeup_out):
+    """A message the guard of the test mode refuses is not kept for another try, whatever the setting: it comes to the buyer at once
+    with the cause "test_mode", no file is written and no pass asks the mailer again. One that failed for another reason and meets
+    the guard at its next try (the test mode was switched on meanwhile) comes to the buyer at that try, and is not tried a third
+    time."""
+    now = [NOW]
+    counting = Counting(FileMailer(tmp_path / "outbox", sender="aid@example.com", clock=lambda: now[0], guard=OwnOnly([OWNER])))
+    d = following(deps(tmp_path, madeup_out), counting, test_mode=True, own_addresses=[OWNER])
+    root = d.settings.cases_root
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "review" and r.unsent == [] and [(m["status"], m["cause"]) for m in r.messages] == [(TEST_MODE_WORDS, "test_mode")]
+    assert [(i.finding_id, i.reason) for i in r.review_items] == [("F1", "message not sent")] and counting.tries == 1
+    for minute in (1, 2, 3, 4):
+        now[0] = NOW + timedelta(minutes=minute)
+        assert pipeline.follow_up(root, d, now[0]) == [] and counting.tries == 1
+    assert not (tmp_path / "outbox").exists() and "follow_ups" not in audit(c) and saved_result(c) == r
+    # the second way: a transient failure first, the guard at the next try
+    other = tmp_path / "second"
+    flaky = Flaky(other / "outbox", failures=1, clock=lambda: now[0])
+    d2 = following(deps(other, madeup_out), flaky)
+    c2, r2 = run(d2, madeup_out, "MU17", "250117")
+    assert r2.status == "waiting" and len(r2.unsent) == 1
+    guarded = mailer_of_the_settings(with_settings(d2, send_via="file", test_mode=True, own_addresses=[OWNER]))
+    now[0] = NOW + timedelta(minutes=1)
+    assert pipeline.follow_up(d2.settings.cases_root, guarded, now[0]) == [(c2.case_id, "message not sent")]
+    saved = saved_result(c2)
+    assert saved.status == "review" and saved.unsent == [] and [(i.finding_id, i.reason) for i in saved.review_items] == [("F1", "message not sent")]
+    [line] = audit(c2)["follow_ups"]
+    assert (line["attempt"], line["status"], line["cause"], line["gave_up"]) == (1, TEST_MODE_WORDS, "test_mode", True) and "error" not in line
+    assert not list(other.rglob("*.eml")) and flaky.tries == 1
+
+
+@pytest.mark.parametrize("on, follows", [(False, False), (False, True), (True, False)], ids=["off", "off, host follows up", "on, host does not"])
+def test_a_message_that_cannot_be_sent_goes_to_the_buyer_as_before_unless_the_setting_is_on_and_the_host_follows_up(tmp_path, madeup_out, on, follows):
+    """With follow_up_messages off, also when the host says that it follows up, and with it on in a host that does not (the batch, the
+    capture server), a message the mailer cannot send comes to the buyer at once with "message not sent", as before: the same
+    result, the same step files and the same audit record, byte for byte but for the seconds the steps took and the settings, as a
+    run that never heard of the setting; no file of the follow-up is written and follow_up sends and writes nothing."""
+    plain = Flaky(tmp_path / "plain" / "outbox", failures=99)
+    c1, r1 = run(mailing(deps(tmp_path / "plain", madeup_out), tmp_path / "plain" / "outbox").model_copy(update={"mailer": plain}), madeup_out, "MU17", "250117")
+    mailer = Flaky(tmp_path / "other" / "outbox", failures=99)
+    d = with_settings(deps(tmp_path / "other", madeup_out), supplier_emails=ADDRESSES, follow_up_messages=on).model_copy(
+        update={"mailer": mailer, "follows_up": follows})
+    c2, r2 = run(d, madeup_out, "MU17", "250117")
+    assert (plain.tries, mailer.tries) == (1, 1) and r1.status == r2.status == "review" and r2.unsent == []
+    assert [item.reason for item in r2.review_items] == ["message not sent"]
+    assert pipeline.follow_up(d.settings.cases_root, d, NOW + timedelta(minutes=5)) == [] and mailer.tries == 1
+    assert (c1.root / "steps" / "08_result.json").read_bytes() == (c2.root / "steps" / "08_result.json").read_bytes()
+    assert [path.name for path in sorted(c1.root.rglob("*"))] == [path.name for path in sorted(c2.root.rglob("*"))]
+    assert stable(audit(c1)) == stable(audit(c2)) and "follow_ups" not in audit(c2) and not (c2.root / "messages" / "follow_up.jsonl").exists()
+
+
+def test_a_message_kept_for_the_next_pass_goes_to_the_buyer_with_the_case_when_the_case_comes_to_the_buyer_otherwise(tmp_path, madeup_out):
+    """The case waits for another question (a quantity question that went out) while a message of it waits for the next pass. A reply
+    to the question that went out, and a bounce of it, each bring the case to the buyer as before; the message that waited comes to
+    him with it, as the item "message not sent", so that nothing waits for a pass that no longer follows up a case in review."""
+    for name, subject, sender, reason in (("reply", "Re: Vraag over orderbevestiging PO 250117", "sales@s17.example.com", "supplier answered: read the reply"),
+                                          ("bounce", "Undeliverable: Vraag over orderbevestiging PO 250117", "postmaster@example.com", "message bounced")):
+        base = tmp_path / name
+        mailer = Flaky(base / "outbox", failures=99)
+        d = following(deps(base, madeup_out), mailer)
+        root = d.settings.cases_root
+        c, r = run(d, madeup_out, "MU17", "250117")
+        assert r.status == "waiting" and len(r.unsent) == 1
+        record_sent(c, SentRecord(message_id="ab" * 16, to=[SUPPLIER], subject="s", sent_at=NOW.isoformat(), template="quantity_unit"))
+        e_mail = a_reply(base / "answer.eml", subject, sender, in_reply_to=f"<{'ab' * 16}@example.com>")
+        assert file_answer(root, e_mail, NOW + timedelta(minutes=1)) == c.case_id
+        if name == "bounce":
+            assert escalate_pending(root, NOW + timedelta(minutes=1), d.settings) == [(c.case_id, "message bounced")]
+        saved = saved_result(c)
+        assert saved.status == "review" and saved.unsent == []
+        assert [(i.finding_id, i.reason) for i in saved.review_items] == [(None, reason), ("F1", "message not sent")]
+        assert pipeline.follow_up(root, d, NOW + timedelta(minutes=2)) == [] and mailer.tries == 1
+
+
+def test_a_message_kept_for_the_next_pass_is_handed_over_when_the_setting_is_turned_off(tmp_path, madeup_out):
+    """The setting is switched off while a message waits for the next pass. Nothing follows it up any more, and a waiting case with no
+    question out is brought back by the runner, as ever; the message comes to the buyer with it, as "message not sent"."""
+    mailer = Flaky(tmp_path / "outbox", failures=99)
+    d = following(deps(tmp_path, madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")
+    assert r.status == "waiting" and len(r.unsent) == 1
+    off = with_settings(d, follow_up_messages=False)
+    assert pipeline.follow_up(d.settings.cases_root, off, NOW + timedelta(minutes=1)) == [] and mailer.tries == 1
+    assert end_empty_waits(d.settings.cases_root, NOW + timedelta(minutes=1), off.settings) == [(c.case_id, "no question is open")]
+    saved = saved_result(c)
+    assert saved.status == "review" and saved.unsent == [] and [(i.finding_id, i.reason) for i in saved.review_items] == [
+        (None, "no question is open"), ("F1", "message not sent")]
+
+
+# --- a bounce sent once more ---
+
+def asked_with_a_sender(base, madeup_out, mailer, sender=SENDER, **changes):
+    """MU17 asked as the runner asks it, follow_up_messages on, with the sender of its confirmation's e-mail kept with the case
+    (SENDER, an address other than the supplier's), and sender_as_supplier_address on, as the scan keeps a sender only with it on, unless
+    the changes say otherwise. Returns the dependencies, the case and the id of its question."""
+    d = following(deps(base, madeup_out), mailer, **({"sender_as_supplier_address": True} | changes))
+    c = sender_case(d, madeup_out, sender=sender)
+    return d, c, run_case(c, d).messages[0]["message_id"]
+
+
+def bounce_of(d, c, question: str, folder, now: datetime, name: str = "bounce.eml") -> None:
+    """The non-delivery notice of the question, filed with its case as the scan of the watched folder files it."""
+    notice = a_reply(folder / name, "Undeliverable: Vraag over orderbevestiging PO 250117", "postmaster@example.com", in_reply_to=f"<{question}@example.com>")
+    assert file_answer(d.settings.cases_root, notice, now) == c.case_id
+
+
+def test_a_bounced_question_is_sent_once_more_to_the_sender_the_case_keeps(tmp_path, madeup_out):
+    """MU17 asked at the address the settings give S17, the sender of its confirmation's e-mail kept with the case (SENDER, another
+    address). The question bounces. Before the case comes to the buyer the same question is sent to the sender, the buyer in copy: a
+    new question in messages/sent.jsonl that names the question it asks again, which it settles, so that the pass that ends waits
+    (escalate_pending) brings nothing back and the case still waits. The result keeps the new question's record, marked as sent to
+    the sender, and the audit record and messages/follow_up.jsonl keep the line of the bounce. A pass after that sends nothing more.
+    When the question sent once more bounces too, there is no third: the case comes to the buyer with "message bounced", naming it."""
+    now = [NOW]
+    out = tmp_path / "outbox"
+    mailer = Flaky(out, failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    root = d.settings.cases_root
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    again = sent_records(c)[1]
+    assert sent_records(c)[0]["message_id"] == first and "resends" not in sent_records(c)[0]
+    assert (again["to"], again["template"], again["resends"], again["subject"], again["sent_at"]) == (
+        [SENDER], "line_missing_extra", first, "Vraag over orderbevestiging PO 250117", now[0].isoformat(timespec="seconds"))
+    [mail] = [read_eml(path) for path in out.glob("*.eml") if path.stem == again["message_id"]]
+    assert (mail["To"], mail["Cc"], mail["X-Aid-Template"]) == (SENDER, SETTINGS.buyer_email, "line_missing_extra") and "KM-1703" in mail.get_content()
+    assert escalate_pending(root, now[0], d.settings) == [] and end_empty_waits(root, now[0], d.settings) == []
+    saved = saved_result(c)
+    assert saved.status == "waiting" and saved.review_items == []
+    assert [(m["status"], m["to"], m.get("address_from"), m.get("after_bounce_of")) for m in saved.messages] == [
+        ("sent", [SUPPLIER], None, None), ("sent", [SENDER], "sender", first)]
+    assert saved.messages[1]["message_id"] == again["message_id"] and saved.messages[1]["finding_ids"] == saved.messages[0]["finding_ids"]
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["question"], line["status"], line["to"], line["message_id"], line["at"]) == (
+        "bounce", first, "sent", [SENDER], again["message_id"], now[0].isoformat())
+    assert follow_up_lines(c) == [line]
+    assert pipeline.follow_up(root, d, now[0] + timedelta(minutes=1)) == [] and mailer.tries == 2
+    now[0] += timedelta(minutes=5)
+    bounce_of(d, c, again["message_id"], tmp_path, now[0], name="again.eml")
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    assert escalate_pending(root, now[0], d.settings) == [(c.case_id, "message bounced")]
+    saved = saved_result(c)
+    assert saved.status == "review" and [(i.reason, i.question) for i in saved.review_items] == [("message bounced", again["message_id"])]
+
+
+def test_a_reply_to_the_question_sent_once_more_answers_it(tmp_path, madeup_out):
+    """The question sent to the sender is a question of the case like any: a reply that names it is filed and brings the case to the
+    buyer, and nothing of the question that bounced is asked about again."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == []
+    again = sent_records(c)[1]["message_id"]
+    reply = a_reply(tmp_path / "reply.eml", "Re: Vraag over orderbevestiging PO 250117", SENDER, in_reply_to=f"<{again}@example.com>")
+    assert file_answer(d.settings.cases_root, reply, now[0] + timedelta(hours=1)) == c.case_id
+    saved = saved_result(c)
+    assert saved.status == "review" and [i.reason for i in saved.review_items] == ["supplier answered: read the reply"]
+    assert escalate_pending(d.settings.cases_root, NOW + timedelta(days=30), d.settings) == []
+
+
+def test_the_question_sent_once_more_keeps_the_review_items_the_first_was_about(tmp_path, madeup_out):
+    """A question the buyer asked on the review page is about review items (item_ids in sent.jsonl and in the result's record), by
+    which the page knows which question about an item is out. When it bounces and is sent once more to the sender, the new question
+    names the same items, so that it is the question out about them."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    path, result = c.root / "messages" / "sent.jsonl", saved_result(c)
+    path.write_text(json.dumps(sent_records(c)[0] | {"item_ids": ["RI1"]}) + "\n", encoding="utf-8")
+    c.write_step(8, "result", result.model_copy(update={"messages": [result.messages[0] | {"rule_id": "B01", "item_ids": ["RI1"]}]}))
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == []
+    assert [record.get("item_ids") for record in sent_records(c)] == [["RI1"], ["RI1"]] and sent_records(c)[1]["resends"] == first
+    assert [(m["rule_id"], m.get("item_ids")) for m in saved_result(c).messages] == [("B01", ["RI1"]), ("B01", ["RI1"])]
+
+
+def test_the_buyer_can_ask_again_on_the_item_of_a_question_that_was_sent_once_more(tmp_path, madeup_out):
+    """The question sent to the sender bounces too and comes to the buyer as "message bounced", naming it. It is a question the run
+    asked itself, so the page offers "Leverancier vragen" on the item: the close sends that question again, its template and items,
+    as a new question to the address of the settings, and the case waits for it."""
+    from aid.review.app import close_case, decide
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    root = d.settings.cases_root
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(root, d, now[0]) == []
+    again = sent_records(c)[1]["message_id"]
+    bounce_of(d, c, again, tmp_path, now[0], name="again.eml")
+    assert escalate_pending(root, now[0], d.settings) == [(c.case_id, "message bounced")]
+    result = saved_result(c)
+    assert pipeline.asked_by_the_run(result, result.review_items[0]) == result.messages[1]
+    decide(c, "RI1", "ask")
+    now[0] += timedelta(minutes=5)
+    closed = close_case(c, d)
+    assert closed.status == "waiting" and [(m["rule_id"], m["template"], m["status"], m["to"]) for m in closed.messages][-1] == (
+        "B01", "line_missing_extra", "sent", [SUPPLIER])
+    assert [(record["to"], record.get("resends")) for record in sent_records(c)] == [([SUPPLIER], None), ([SENDER], first), ([SUPPLIER], None)]
+
+
+@pytest.mark.parametrize("name, changes, sender", [
+    ("sender first", {"supplier_emails": {}, "sender_as_supplier_address": True}, SENDER),
+    ("same address", {"supplier_emails": {"S17": "verkoop@s17.example.com"}}, "Verkoop@S17.Example.com"),
+    ("capitals in the supplier's address", {"supplier_emails": {"S17": "Verkoop@S17.Example.com"}}, "verkoop@s17.example.com"),
+    ("a name around the address", {"supplier_emails": {"S17": "Verkoop S17 <verkoop@s17.example.com>"}}, "verkoop@s17.example.com")],
+    ids=["the question went to the sender", "the same address in other capitals", "capitals in the supplier's address", "a name around the address"])
+def test_a_bounce_is_not_sent_again_to_the_address_that_bounced(tmp_path, madeup_out, name, changes, sender):
+    """The question went to the sender in the first place (S17 has no address of its own and sender_as_supplier_address is on), or to
+    the supplier's address that is the sender's own in other capitals: there is no other address to try, and the case comes to the
+    buyer with "message bounced" as before."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer, sender=sender, **changes)
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == [] and mailer.tries == 1
+    assert escalate_pending(d.settings.cases_root, now[0], d.settings) == [(c.case_id, "message bounced")]
+    assert len(sent_records(c)) == 1 and "follow_ups" not in audit(c)
+
+
+def test_a_question_that_bounces_later_is_not_sent_to_a_sender_that_was_asked_already(tmp_path, madeup_out):
+    """The question went to the sender once, after a bounce, and bounced again; the case came to the buyer, who asked again at the
+    supplier's address, and that question bounces too. The sender was asked already: there is no other address, and the case comes
+    to the buyer with "message bounced" instead of a third question to the same address."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    root = d.settings.cases_root
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    again = sent_records(c)[1]["message_id"]
+    bounce_of(d, c, again, tmp_path, now[0], name="again.eml")
+    assert escalate_pending(root, now[0], d.settings) == [(c.case_id, "message bounced")]
+    third = "cd" * 16                                              # the buyer asked again, as a close does: a new question of the case
+    result = saved_result(c)
+    record_sent(c, SentRecord(message_id=third, to=[SUPPLIER], subject=QUESTION_SUBJECT, sent_at=now[0].isoformat(timespec="seconds"),
+                              template="line_missing_extra"))
+    c.write_step(8, "result", result.model_copy(update={"status": "waiting", "messages": [*result.messages, result.messages[0] | {"message_id": third}]}))
+    now[0] += timedelta(minutes=5)
+    bounce_of(d, c, third, tmp_path, now[0], name="third.eml")
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    assert escalate_pending(root, now[0], d.settings)[-1:] == [(c.case_id, "message bounced")] and len(sent_records(c)) == 3
+
+
+def test_a_bounce_of_a_case_that_keeps_no_sender_comes_to_the_buyer_as_before(tmp_path, madeup_out):
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d = following(deps(tmp_path, madeup_out), mailer)
+    c, r = run(d, madeup_out, "MU17", "250117")                      # the case of an upload keeps no sender
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, r.messages[0]["message_id"], tmp_path, now[0])
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == [] and mailer.tries == 1
+    assert escalate_pending(d.settings.cases_root, now[0], d.settings) == [(c.case_id, "message bounced")] and "follow_ups" not in audit(c)
+
+
+def test_a_bounce_is_sent_to_the_sender_only_while_sender_as_supplier_address_is_on(tmp_path, madeup_out):
+    """Second reading of P31, finding 7: the question that bounced was sent once more to the sender the case kept without looking at
+    sender_as_supplier_address again, so that a company that had turned the setting off after the case was opened, a setting that
+    says the aid never writes to the sender of an e-mail, still had its question go to the sender. With the setting off at the pass
+    that follows the bounce nothing is sent: the case comes to the buyer with "message bounced" as it does without the follow-up;
+    the same case with the setting on is sent once more."""
+    now = [NOW]
+    mailer = Flaky(tmp_path / "off" / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path / "off", madeup_out, mailer)
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path / "off", now[0])
+    off = with_settings(d, sender_as_supplier_address=False)
+    assert pipeline.follow_up(d.settings.cases_root, off, now[0]) == [] and mailer.tries == 1 and len(sent_records(c)) == 1
+    assert escalate_pending(d.settings.cases_root, now[0], off.settings) == [(c.case_id, "message bounced")]
+    mailer = Flaky(tmp_path / "on" / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path / "on", madeup_out, mailer)
+    bounce_of(d, c, first, tmp_path / "on", now[0])
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == [] and mailer.tries == 2 and len(sent_records(c)) == 2
+
+
+def test_a_bounce_is_not_sent_again_around_the_guard_of_the_test_mode(tmp_path, madeup_out):
+    """In the test mode the question to the supplier's address passes the guard because that address and the copy are own addresses.
+    The sender the case kept is not one: the guard refuses the question sent once more, the refusal is recorded in the audit record
+    with its cause, nothing is written, and the case comes to the buyer with "message bounced" as before. The guard is asked once."""
+    now = [NOW]
+    ours = [SUPPLIER, SETTINGS.buyer_email]
+    counting = Counting(FileMailer(tmp_path / "outbox", sender="aid@example.com", clock=lambda: now[0], guard=OwnOnly(ours)))
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, counting, test_mode=True, own_addresses=ours)
+    root = d.settings.cases_root
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    assert counting.tries == 1 and pipeline.follow_up(root, d, now[0]) == [] and counting.tries == 2
+    assert len(list((tmp_path / "outbox").glob("*.eml"))) == 1 and len(sent_records(c)) == 1
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["question"], line["status"], line["cause"]) == ("bounce", first, TEST_MODE_WORDS, "test_mode") and "message_id" not in line
+    assert escalate_pending(root, now[0], d.settings) == [(c.case_id, "message bounced")]
+    assert pipeline.follow_up(root, d, now[0] + timedelta(minutes=1)) == [] and counting.tries == 2
+
+
+def test_with_the_setting_off_a_bounce_comes_to_the_buyer_as_before(tmp_path, madeup_out):
+    now = [NOW]
+    mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
+    d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer)
+    now[0] = NOW + timedelta(minutes=5)
+    bounce_of(d, c, first, tmp_path, now[0])
+    off = with_settings(d, follow_up_messages=False)
+    assert pipeline.follow_up(d.settings.cases_root, off, now[0]) == [] and mailer.tries == 1 and len(sent_records(c)) == 1
+    assert escalate_pending(d.settings.cases_root, now[0], off.settings) == [(c.case_id, "message bounced")] and "follow_ups" not in audit(c)
+
+
+# --- one reminder at half the wait ---
+
+QUESTION_SUBJECT = "Vraag over orderbevestiging PO 250117"
+
+
+def asked_and_waiting(base, madeup_out, at: datetime = NOW, **changes):
+    """MU17 asked at `at` (by default Thursday 12 November, 9:00) as the runner asks it, with follow_up_messages on and a file mailer
+    into base/outbox whose clock is the first item returned. Returns the clock, the mailer, the dependencies, the case and the id of
+    the question."""
+    now = [at]
+    mailer = Flaky(base / "outbox", failures=0, clock=lambda: now[0])
+    d = following(deps(base, madeup_out), mailer, **changes)
+    c, r = run(d, madeup_out, "MU17", "250117", now=at)
+    assert r.status == "waiting"
+    return now, mailer, d, c, r.messages[0]["message_id"]
+
+
+def test_one_reminder_goes_to_the_supplier_when_half_the_wait_has_passed(tmp_path, madeup_out):
+    """The wait is three working days, so half of it is a working day and a half: for a question sent on Thursday at 9:00, Friday at
+    21:00. Before that nothing goes. After it one reminder goes to the address the question went to, the buyer in copy, with its own
+    Dutch text that names the question, in an e-mail of the template "reminder"; it is recorded in messages/sent.jsonl as a message
+    that reminds of the question, in the audit record and in messages/follow_up.jsonl, and changes nothing else: the result is as it
+    was and the wait still ends at its deadline, with "no answer in 3 working days", as without the setting. No second reminder goes."""
+    now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out)
+    root, before = d.settings.cases_root, c.read_step("result")
+    now[0] = datetime(2026, 11, 13, 20, 59)
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 1
+    now[0] = datetime(2026, 11, 13, 21, 1)
+    assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
+    reminder = sent_records(c)[1]
+    assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering: vraag over orderbevestiging PO 250117",
+                        "sent_at": "2026-11-13T21:01:00", "template": "reminder", "refused_cc": 0, "reminds": [question]}
+    [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
+    body = mail.get_content()
+    assert (mail["To"], mail["Cc"], mail["Subject"], mail["X-Aid-Template"]) == (SUPPLIER, SETTINGS.buyer_email, reminder["subject"], "reminder")
+    assert body.startswith("Geachte heer, mevrouw,") and "onze inkooporder PO 250117" in body and "stelden wij u een vraag" in body
+    assert f"- {QUESTION_SUBJECT}, verstuurd op 12-11-2026" in body and "Hebt u al geantwoord, dan kunt u deze herinnering negeren." in body
+    assert body.rstrip().endswith("Met vriendelijke groet,\n\nInkoop")
+    assert c.read_step("result") == before and sent_records(c)[0]["message_id"] == question
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["questions"], line["status"], line["message_id"], line["at"]) == (
+        "reminder", [question], "sent", reminder["message_id"], now[0].isoformat())
+    assert follow_up_lines(c) == [line]
+    for hours in (1, 24):                                       # no second reminder, whatever the passes after it
+        assert pipeline.follow_up(root, d, now[0] + timedelta(hours=hours)) == [] and mailer.tries == 2
+    assert escalate_pending(root, datetime(2026, 11, 17, 9, 0), d.settings) == []
+    assert escalate_pending(root, datetime(2026, 11, 17, 9, 1), d.settings) == [(c.case_id, "no answer in 3 working days")]
+    saved = saved_result(c)
+    assert [(i.reason, i.question) for i in saved.review_items] == [("no answer in 3 working days", question)] and saved.status == "review"
+    escalation = json.loads((c.root / "messages" / "escalated.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert escalation["covers"] == [question]                   # the reminder is no question and covers none
+
+
+def test_the_reminder_is_in_english_when_the_settings_say_so(tmp_path, madeup_out):
+    now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out, language="en", buyer_name="J. Jansen")
+    now[0] = datetime(2026, 11, 13, 21, 1)
+    assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == []
+    reminder = sent_records(c)[1]
+    assert reminder["subject"] == "Reminder: question about order confirmation PO 250117"
+    [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
+    body = mail.get_content()
+    assert body.startswith("Dear Sir or Madam,") and "we asked you a question, to which we have not yet received an answer" in body
+    assert "- Question about order confirmation PO 250117, sent on 2026-11-12" in body
+    assert "If you have already answered, please ignore this reminder." in body and body.rstrip().endswith("Kind regards,\n\nPurchasing\nJ. Jansen")
+
+
+def test_half_the_wait_counts_working_days():
+    """Half the wait is counted as the wait is: the whole working days of half of it, Saturday and Sunday skipped, and half a working
+    day (twelve hours) more for an odd number of days; a moment that falls on a weekend counts from Monday, at the same time of
+    day. The reminder is due after that moment and before the deadline of the wait."""
+    from aid.messaging import halfway
+    thursday, friday, saturday = datetime(2026, 11, 12, 9, 0), datetime(2026, 11, 13, 15, 0), datetime(2026, 11, 14, 10, 0)
+    assert halfway(thursday, 3) == datetime(2026, 11, 13, 21, 0)
+    assert halfway(thursday, 1) == datetime(2026, 11, 12, 21, 0)
+    assert halfway(thursday, 2) == datetime(2026, 11, 13, 9, 0)
+    assert halfway(thursday, 5) == datetime(2026, 11, 16, 21, 0)
+    assert halfway(friday, 1) == datetime(2026, 11, 16, 3, 0)
+    assert halfway(friday, 3) == datetime(2026, 11, 17, 3, 0)
+    assert halfway(saturday, 3) == datetime(2026, 11, 16, 22, 0)
+    assert halfway(thursday, 0) == thursday
+
+
+def test_a_reminder_goes_after_the_weekend_when_half_the_wait_falls_in_it(tmp_path, madeup_out):
+    """A wait of one working day for a question sent on Friday at 15:00 ends on Monday at 15:00, and half of it, twelve hours, is
+    Saturday 3:00, which counts from Monday: the reminder goes on Monday after 3:00, not on the Saturday."""
+    now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out, at=datetime(2026, 11, 13, 15, 0), ask_wait_working_days=1)
+    for moment, tries in ((datetime(2026, 11, 14, 12, 0), 1), (datetime(2026, 11, 15, 12, 0), 1), (datetime(2026, 11, 16, 2, 59), 1),
+                          (datetime(2026, 11, 16, 3, 1), 2)):
+        now[0] = moment
+        assert pipeline.follow_up(d.settings.cases_root, d, moment) == [] and mailer.tries == tries, moment
+
+
+def test_the_reminder_moment_is_before_the_deadline_for_every_start_and_every_wait_of_one_to_five_days():
+    """Second reading of P31, finding 3 (the reviewer's probe_half.py): with a wait of one working day and a question sent on a Saturday or
+    a Sunday, half the wait counted from Monday fell after the deadline, so that no reminder could ever be due. The moment of the
+    reminder (halfway) is never before the sending, never on a Saturday or a Sunday, and before the deadline of the wait for every
+    day of the week and every hour of it and for waits of one to five working days, but for one start, a question sent on a Saturday
+    or a Sunday at 00:00 with a wait of one working day, whose deadline is Monday at 00:00 and leaves no working time before it: there
+    halfway is the deadline itself, so that no reminder is due (the reminder is sent only when the moment has passed and the deadline has
+    not)."""
+    from aid.messaging import _deadline, halfway
+    monday = datetime(2026, 11, 9)
+    seen_none = []
+    for days in range(1, 6):
+        for day in range(7):
+            for hour in range(24):
+                sent = monday + timedelta(days=day, hours=hour)
+                moment, deadline = halfway(sent, days), _deadline(sent, days)
+                if moment == deadline:
+                    seen_none.append((days, sent))
+                else:
+                    assert sent <= moment < deadline and moment.weekday() < 5, (days, sent, moment, deadline)
+    assert seen_none == [(1, datetime(2026, 11, 14, 0)), (1, datetime(2026, 11, 15, 0))]
+    saturday, sunday = datetime(2026, 11, 14, 9, 0), datetime(2026, 11, 15, 9, 0)
+    assert halfway(saturday, 1) == halfway(sunday, 1) == datetime(2026, 11, 16, 0, 0) and _deadline(saturday, 1) == datetime(2026, 11, 16, 9, 0)
+
+
+def test_a_question_sent_on_a_saturday_with_a_wait_of_one_working_day_gets_its_reminder_on_monday_morning(tmp_path, madeup_out):
+    """A question sent on Saturday at 9:00 with a wait of one working day ends on Monday at 9:00 (the Sunday is skipped). Half of it falls
+    on the weekend, which counts from Monday, after the deadline, where it was never due: now the reminder is due from the start of
+    the first working day, Monday at 0:00, and goes at the first pass after it and before the deadline, once; none goes on the
+    Saturday or the Sunday, and none after the deadline."""
+    now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out, at=datetime(2026, 11, 14, 9, 0), ask_wait_working_days=1)
+    for moment, tries in ((datetime(2026, 11, 14, 20, 0), 1), (datetime(2026, 11, 15, 20, 0), 1), (datetime(2026, 11, 16, 0, 0), 1),
+                          (datetime(2026, 11, 16, 0, 1), 2), (datetime(2026, 11, 16, 8, 0), 2)):
+        now[0] = moment
+        assert pipeline.follow_up(d.settings.cases_root, d, moment) == [] and mailer.tries == tries, moment
+
+
+def test_a_reply_to_the_reminder_answers_the_question_and_its_bounce_changes_nothing(tmp_path, madeup_out):
+    """A supplier may answer the reminder instead of the question: the reply names the reminder, belongs to the question it reminds
+    of, and brings the case to the buyer as the reply to the question would, with the question answered. The bounce of a reminder
+    (the reminder did not arrive; the question did) is filed and ends no wait."""
+    from aid.messaging import open_questions, question_ends
+    now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out)
+    root = d.settings.cases_root
+    now[0] = datetime(2026, 11, 13, 21, 1)
+    assert pipeline.follow_up(root, d, now[0]) == []
+    reminder = sent_records(c)[1]["message_id"]
+    bounce = a_reply(tmp_path / "bounce.eml", "Undeliverable: Herinnering: vraag over orderbevestiging PO 250117", "postmaster@example.com",
+                     in_reply_to=f"<{reminder}@example.com>")
+    assert file_answer(root, bounce, now[0] + timedelta(minutes=1)) == c.case_id
+    assert [q.message_id for q in open_questions(c.root / "messages", 3)] == [question]
+    assert escalate_pending(root, now[0] + timedelta(minutes=2), d.settings) == [] and saved_result(c).status == "waiting"
+    reply = a_reply(tmp_path / "reply.eml", "Re: Herinnering: vraag over orderbevestiging PO 250117", SUPPLIER, in_reply_to=f"<{reminder}@example.com>")
+    assert question_ends(c.root / "messages") == {}
+    assert file_answer(root, reply, now[0] + timedelta(hours=1)) == c.case_id
+    saved = saved_result(c)
+    assert saved.status == "review" and [i.reason for i in saved.review_items] == ["supplier answered: read the reply"]
+    assert open_questions(c.root / "messages", 3) == [] and escalate_pending(root, NOW + timedelta(days=30), d.settings) == []
+    assert audit(c)["answers"][-1]["message_id"] == reminder and question_ends(c.root / "messages") == {question: 0}   # the question ended with it
+
+
+def test_no_reminder_goes_unless_the_question_waits_within_its_wait_and_the_setting_is_on(tmp_path, madeup_out):
+    """No reminder goes when the setting is off, when the wait is over (the pass that ends it brings the case to the buyer), when the
+    question is answered, when it bounced, or when the case is no longer waiting."""
+    half = datetime(2026, 11, 13, 21, 1)
+    now, mailer, d, c, question = asked_and_waiting(tmp_path / "off", madeup_out)
+    off = with_settings(d, follow_up_messages=False)
+    assert pipeline.follow_up(d.settings.cases_root, off, half) == [] and mailer.tries == 1 and "follow_ups" not in audit(c)
+    now, mailer, d, c, question = asked_and_waiting(tmp_path / "late", madeup_out)
+    assert pipeline.follow_up(d.settings.cases_root, d, datetime(2026, 11, 17, 9, 1)) == [] and mailer.tries == 1       # past the deadline
+    assert escalate_pending(d.settings.cases_root, datetime(2026, 11, 17, 9, 1), d.settings) == [(c.case_id, "no answer in 3 working days")]
+    now, mailer, d, c, question = asked_and_waiting(tmp_path / "answered", madeup_out)
+    reply = a_reply(tmp_path / "answered" / "reply.eml", "Re: vraag", SUPPLIER, in_reply_to=f"<{question}@example.com>")
+    assert file_answer(d.settings.cases_root, reply, NOW + timedelta(hours=1)) == c.case_id
+    assert pipeline.follow_up(d.settings.cases_root, d, half) == [] and mailer.tries == 1
+    now, mailer, d, c, question = asked_and_waiting(tmp_path / "bounced", madeup_out)
+    bounce = a_reply(tmp_path / "bounced" / "bounce.eml", "Undeliverable: vraag", "postmaster@example.com", in_reply_to=f"<{question}@example.com>")
+    assert file_answer(d.settings.cases_root, bounce, NOW + timedelta(hours=1)) == c.case_id
+    assert pipeline.follow_up(d.settings.cases_root, d, half) == [] and mailer.tries == 1               # a bounce is no silence
+    assert escalate_pending(d.settings.cases_root, half, d.settings) == [(c.case_id, "message bounced")]
+    now, mailer, d, c, question = asked_and_waiting(tmp_path / "reviewed", madeup_out)
+    c.write_step(8, "result", saved_result(c).model_copy(update={"status": "review"}))
+    assert pipeline.follow_up(d.settings.cases_root, d, half) == [] and mailer.tries == 1
+
+
+def test_a_reminder_the_guard_keeps_back_is_recorded_and_not_tried_again(tmp_path, madeup_out):
+    """The question went to own addresses in the test mode. By half the wait the own addresses are others (the settings changed): the
+    guard refuses the reminder, which is recorded in the audit record with its cause and written nowhere, and it is not tried again
+    at the passes after it, so that the guard is asked once and the audit record does not fill up. The case still comes to the buyer
+    at the end of the wait."""
+    ours = [SUPPLIER, SETTINGS.buyer_email]
+    first = mailer_of_the_settings(with_settings(deps(tmp_path, madeup_out), supplier_emails=ADDRESSES, send_via="file", test_mode=True, own_addresses=ours,
+                                                 follow_up_messages=True)).model_copy(update={"follows_up": True})
+    c, r = run(first, madeup_out, "MU17", "250117")
+    outbox = tmp_path / "cases" / "outbox"
+    assert r.status == "waiting" and len(list(outbox.glob("*.eml"))) == 1
+    counting = Counting(FileMailer(outbox, sender="aid@example.com", guard=OwnOnly([OWNER])))
+    changed = with_settings(first, own_addresses=[OWNER]).model_copy(update={"mailer": counting})
+    for moment in (datetime(2026, 11, 13, 21, 1), datetime(2026, 11, 13, 22, 0), datetime(2026, 11, 14, 22, 0)):
+        assert pipeline.follow_up(first.settings.cases_root, changed, moment) == [] and counting.tries == 1
+    [line] = audit(c)["follow_ups"]
+    assert (line["kind"], line["status"], line["cause"], line["questions"]) == ("reminder", TEST_MODE_WORDS, "test_mode", [r.messages[0]["message_id"]])
+    assert "message_id" not in line and len(sent_records(c)) == 1 and len(list(outbox.glob("*.eml"))) == 1
+    assert escalate_pending(first.settings.cases_root, datetime(2026, 11, 17, 9, 1), first.settings) == [(c.case_id, "no answer in 3 working days")]
+
+
+# --- P31, Task 13: two order lines confirmed as one line (the setting combined_lines; Yijie's decision of 7 December 2026) ---
+
+COMBINED_DIR = REPO_ROOT / "aid" / "practice" / "combined"
+COMBINED_STEP_FILES = sorted([*STEP_FILES, "04_combined.json"])
+COMBINED_AUDIT_STEPS = [*AUDIT_STEPS[:3], "combined", *AUDIT_STEPS[3:]]
+
+
+def combined_run(tmp_path, madeup_out, name: str, on: bool = True, decider=None, **settings):
+    """The practice confirmation `name` of aid/practice/combined run as a case against its own practice order, read by the template
+    parser, with combined_lines on unless `on` is False and the other settings as given: the dependencies, the case and its result."""
+    from aid.practice.make import COMBINED_CASES
+
+    practice = next(case for case in COMBINED_CASES if case.name == name)
+    d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"combined_lines": on, **settings}))
+    if decider is not None:
+        d = d.model_copy(update={"decider": decider})
+    d.store.add(COMBINED_DIR / f"po_{practice.po_number}.pdf")
+    c = open_upload_case(d.settings.cases_root, [COMBINED_DIR / f"{name}.pdf"], practice.po_number, "confirmation", NOW)
+    return d, c, run_case(c, d)
+
+
+def combined_pairs(c) -> list[tuple]:
+    """The pairs of step 04 of the case: the order lines, the document lines, the basis and the kind of each."""
+    return [(pair["po_line_ids"], pair["doc_line_ids"], pair["basis"], pair["kind"]) for pair in c.read_step("match")["pairs"]]
+
+
+def test_two_order_lines_confirmed_as_one_line_are_a_match_with_combined_lines_on(tmp_path, madeup_out):
+    """c01 of the practice set: the supplier confirms order lines 1 and 2 (10 and 20 of KM-3110, at 12,50, on the same day) as one line of
+    30. With combined_lines on the line is split before the matching, each part is paired with its order line and compared with it, and
+    the price, the quantity, the unit and the day are matches for both: no difference, no review item, the case closes as any case that
+    agrees. Step 04_combined holds the split, and the audit record has it before the match, with the settings that show combined_lines;
+    step 02 holds the reading as it was read, one line."""
+    decider = FakeDecider(None, 0.0)
+    d, c, r = combined_run(tmp_path, madeup_out, "c01_matches", decider=decider)
+    assert (r.status, r.error, r.review_items) == ("closed", None, []) and r.findings.flags == [] and r.findings.uncompared == []
+    assert [(m.field, m.po_line_ids, m.doc_line_ids) for m in r.findings.matches if m.field == "line_presence"] == [
+        ("line_presence", ["1"], ["1.1"]), ("line_presence", ["2"], ["1.2"])]
+    assert [(a.rule_id, a.route) for a in r.actions] == [("R01", "AUTO")]
+    assert [e.op.kind for e in r.write_entries] == ["attach_document", "set_status"] and decider.decisions == []
+    assert c.read_step("combined") == {"combined": [{"line_id": "1", "item_code": "KM-3110", "quantity": "30", "unit": "pc", "parts": [
+        {"line_id": "1.1", "po_line_id": "1", "quantity": "10"}, {"line_id": "1.2", "po_line_id": "2", "quantity": "20"}]}]}
+    assert combined_pairs(c) == [(["1"], ["1.1"], "code", "matched"), (["2"], ["1.2"], "code", "matched")]
+    assert [line["line_id"] for line in c.read_step("read_document")["lines"]] == ["1"] and step_names(c) == COMBINED_STEP_FILES
+    recorded = audit(c)
+    assert [step["name"] for step in recorded["steps"]] == COMBINED_AUDIT_STEPS and "combined" in recorded["timings"]
+    assert recorded["steps"][3]["payload"] == c.read_step("combined") and recorded["settings"]["combined_lines"] is True
+
+
+def test_the_same_confirmation_goes_to_the_buyer_with_the_setting_off(tmp_path, madeup_out):
+    """With combined_lines off, as it is by default, c01 is what it was: the line of 30 is one uncertain pair with both order lines, the
+    comparison leaves its five fields uncompared, "match uncertain", and the case is in review with an item for each. There is no step
+    04_combined, the audit record has none and its settings do not name combined_lines."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c01_matches", on=False)
+    assert r.status == "review" and r.findings.flags == [] and {u.reason for u in r.findings.uncompared} == {"match uncertain"}
+    assert [(i.field, i.reason) for i in r.review_items] == [(field, "match uncertain") for field in (
+        "price", "quantity", "unit", "delivery_date", "line_presence")]
+    assert [(pair["po_line_ids"], pair["doc_line_ids"]) for pair in c.read_step("match")["uncertain"]] == [(["1", "2"], ["1"])]
+    assert step_names(c) == sorted(STEP_FILES) and [step["name"] for step in audit(c)["steps"]] == AUDIT_STEPS
+    assert "combined_lines" not in audit(c)["settings"] and "combined" not in audit(c)["timings"]
+
+
+def test_a_date_that_is_too_late_for_the_second_order_line_only_is_a_difference_on_that_line(tmp_path, madeup_out):
+    """c02: the supplier delivers all 30 on 21-12-2026, the day of order line 1 and five weeks after that of order line 2. Order line 1
+    agrees, and the flag is on order line 2 alone, with the supplier's day and its source on the confirmation. The supplier has no known
+    lead time, so the rules give the item to the buyer, with the reason as for any date."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c02_late_for_line_2")
+    [flag] = r.findings.flags
+    assert (flag.field, flag.po_line_ids, flag.doc_line_ids, flag.detail, flag.po_value.value, flag.doc_value.value) == (
+        "delivery_date", ["2"], ["1.2"], "later", "2026-11-16", "2026-12-21")
+    assert flag.doc_value.source is not None and "1 KM-3111" in flag.doc_value.source.text and r.findings.uncompared == []
+    assert ("delivery_date", ["1"]) in [(m.field, m.po_line_ids) for m in r.findings.matches]
+    assert r.status == "review" and [(i.finding_id, i.field, i.reason) for i in r.review_items] == [
+        ("F1", "delivery_date", "no lead time known for the supplier")]
+
+
+def test_the_change_the_rules_prepare_for_a_late_date_is_that_of_its_own_order_line(tmp_path, madeup_out):
+    """With a lead time of 30 days (and the tolerance of 7) the day, 35 days after that of order line 2, is within it: the rule takes the
+    date over for order line 2, and only for it: one prepared change, of line 2, from 16-11-2026 to 21-12-2026, and none for line 1,
+    whose day is the supplier's. Exact gets each order line with its own quantity, and the case closes."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c02_late_for_line_2", supplier_lead_times={**SETTINGS.supplier_lead_times, "S41": 30})
+    assert [(a.rule_id, a.route, a.reason) for a in r.actions] == [
+        ("R02", "AUTO", "delivery date within the lead time plus the tolerance"), ("R01", "AUTO", r.actions[1].reason)]
+    assert [(e.op.kind, e.op.line_id, e.op.old_value, e.op.new_value) for e in r.write_entries if e.op.kind == "po_line_date"] == [
+        ("po_line_date", "2", "2026-11-16", "2026-12-21")]
+    assert r.status == "closed" and r.review_items == [] and c.read_step("combined")["combined"][0]["parts"][1]["quantity"] == "20"
+
+
+def test_a_price_that_differs_from_both_order_lines_is_one_item_for_each_of_them(tmp_path, madeup_out):
+    """c03: 13,50 against 12,50 on both order lines, which the supplier confirmed together. The comparison flags the price of each
+    order line (the part that answers it), 8 percent above the order's, which is beyond the threshold: two review items, one for each,
+    and the quantities, units and days of both are matches."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c03_price_differs")
+    assert [(f.field, f.po_line_ids, f.doc_line_ids, f.po_value.value, f.doc_value.value) for f in r.findings.flags] == [
+        ("price", ["1"], ["1.1"], "12.50", "13.50"), ("price", ["2"], ["1.2"], "12.50", "13.50")]
+    assert [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions] == [
+        ("R05", "REVIEW", ["F1"], "price above threshold"), ("R05", "REVIEW", ["F2"], "price above threshold")]
+    assert r.status == "review" and [(i.finding_id, i.reason) for i in r.review_items] == [
+        ("F1", "price above threshold"), ("F2", "price above threshold")] and r.write_entries == []
+    assert r.findings.uncompared == [] and len([m for m in r.findings.matches if m.field != "price" and m.po_line_ids]) == 8
+
+
+@pytest.mark.parametrize("name, why", [
+    ("c04_partial_quantity", "25 is not the sum of 10 and 20: the step does not guess which order line is short"),
+    ("c05_prices_differ_on_the_order", "the order lines are at 12,50 and 11,90"),
+    ("c06_second_line_same_article", "a second line of the confirmation carries the code")])
+def test_a_line_the_step_does_not_split_goes_to_the_buyer_as_it_did(tmp_path, madeup_out, name, why):
+    """c04, c05 and c06 with combined_lines on: nothing is split, so no step 04_combined is written, the audit record has none, and the
+    frozen matching and comparison see the lines as they always saw them: uncertain pairs, left uncompared, "match uncertain", for the
+    buyer."""
+    d, c, r = combined_run(tmp_path, madeup_out, name)
+    assert r.status == "review" and r.findings.flags == [] and {u.reason for u in r.findings.uncompared} == {"match uncertain"}, why
+    assert {i.reason for i in r.review_items} == {"match uncertain"} and r.write_entries == []
+    assert step_names(c) == sorted(STEP_FILES) and [step["name"] for step in audit(c)["steps"]] == AUDIT_STEPS
+    assert audit(c)["settings"]["combined_lines"] is True
+    again = run_case(open_upload_case(d.settings.cases_root, [COMBINED_DIR / f"{name}.pdf"], c.po_number, "confirmation", LATER), with_settings(
+        d, combined_lines=False))
+    assert again.findings == r.findings                              # with the setting off the findings are the same, to the letter
+
+
+def test_two_order_lines_of_the_same_quantity_are_a_match_and_the_decider_is_asked_nothing(tmp_path, madeup_out):
+    """c07: 15 and 15 against 30. The frozen matching alone cannot tell the two parts apart, so the step pairs them by their place, and
+    nothing is asked of the decider: the case closes."""
+    decider = FakeDecider(None, 0.0)
+    d, c, r = combined_run(tmp_path, madeup_out, "c07_equal_quantities", decider=decider)
+    assert (r.status, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", [], [], []) and decider.decisions == []
+    assert combined_pairs(c) == [(["1"], ["1.1"], "code", "matched"), (["2"], ["1.2"], "code", "matched")]
+
+
+def test_three_order_lines_confirmed_as_one_line_are_a_match(tmp_path, madeup_out):
+    d, c, r = combined_run(tmp_path, madeup_out, "c08_three_order_lines")
+    assert (r.status, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", [], [], [])
+    assert [(part["line_id"], part["po_line_id"], part["quantity"]) for part in c.read_step("combined")["combined"][0]["parts"]] == [
+        ("1.1", "1", "10"), ("1.2", "2", "20"), ("1.3", "3", "30")]
+
+
+def test_a_combined_line_beside_a_plain_line_leaves_the_plain_line_to_the_frozen_matching(tmp_path, madeup_out):
+    """c09: the first two order lines are confirmed on line 1, the third on line 2. The parts are paired by the step, the plain line by
+    its code and quantity as the frozen matching pairs it, and all pairs stand in the order of their order lines."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c09_beside_a_plain_line")
+    assert (r.status, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", [], [], [])
+    assert combined_pairs(c) == [(["1"], ["1.1"], "code", "matched"), (["2"], ["1.2"], "code", "matched"), (["3"], ["2"], "code", "matched")]
+    assert [record["line_id"] for record in c.read_step("combined")["combined"]] == ["1"]
+
+
+def test_a_step_file_of_an_earlier_attempt_is_removed_when_a_run_splits_nothing(tmp_path, madeup_out):
+    """The case of c01 is run again with the setting off: the step file 04_combined of the first run is gone, so that the case
+    folder and the audit record say the same."""
+    d, c, r = combined_run(tmp_path, madeup_out, "c01_matches")
+    assert "04_combined.json" in step_names(c) and r.status == "closed"
+    again = run_case(c, with_settings(d, combined_lines=False), rerun=True)
+    assert again.status == "review" and step_names(c) == sorted(STEP_FILES)
+    assert [step["name"] for step in audit(c)["steps"]] == AUDIT_STEPS
+
+
+def test_a_cart_is_never_split_by_the_pipeline(tmp_path, madeup_out):
+    """combined_lines concerns confirmations: the case of a cart is run as it is, with the setting on, and no step 04_combined is written."""
+    d = with_settings(deps(tmp_path, madeup_out), combined_lines=True)
+    c, r = run(d, madeup_out, "CART01", "250421", kind="cart", document="CART01.html")
+    assert "04_combined.json" not in step_names(c) and r.error is None
+
+
+def test_without_a_selected_version_nothing_is_split(tmp_path, madeup_out):
+    """With combined_lines on, a case whose order the store does not hold is run as it is: nothing is matched or compared, there is no
+    step 04_combined, and the case goes to the buyer for it, as without the setting."""
+    d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"combined_lines": True}))
+    c = open_upload_case(d.settings.cases_root, [COMBINED_DIR / "c01_matches.pdf"], "259999", "confirmation", NOW)
+    r = run_case(c, d)
+    assert r.findings is None and r.error is None and [(a.rule_id, a.reason) for a in r.actions] == [("R09", "no version selected")]
+    assert "04_combined.json" not in step_names(c) and [step["name"] for step in audit(c)["steps"]] == AUDIT_STEPS
+
+
+def test_a_price_basis_in_doubt_on_a_combined_line_goes_to_the_buyer_under_its_own_rule(tmp_path, madeup_out):
+    """The line that was split has its price basis in doubt (the title of the price column says per 100): every part keeps that doubt,
+    so the price of each is left uncompared, and K01 takes both items, which it finds by the id of the part: the lines of the document
+    by id are those of the split document, and the audit record of K01 holds the basis of each part."""
+    def doubted_basis(path, kind):
+        doc = read_with_parser(path, kind)
+        [line] = doc.lines
+        doubt = DocValue(value="1", text="1", source=line.price_basis.source, uncertain=True,
+                         doubt=BasisDoubt(basis="100", by="title", text="Prijs per 100 st"))
+        return doc.model_copy(update={"reader": "llm:test:v2", "lines": [line.model_copy(update={"price_basis": doubt})]})
+
+    d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"combined_lines": True})).model_copy(update={"reader": doubted_basis})
+    d.store.add(COMBINED_DIR / "po_253110.pdf")
+    c = open_upload_case(d.settings.cases_root, [COMBINED_DIR / "c01_matches.pdf"], "253110", "confirmation", NOW)
+    r = run_case(c, d)
+    assert r.error is None and r.status == "review" and r.findings.flags == []
+    assert [(u.field, u.po_line_ids, u.doc_line_ids, u.reason) for u in r.findings.uncompared] == [
+        ("price", ["1"], ["1.1"], "unreadable or unverified source"), ("price", ["2"], ["1.2"], "unreadable or unverified source")]
+    assert [(a.rule_id, a.route, a.finding_ids, a.reason) for a in r.actions] == [("K01", "REVIEW", ["U1", "U2"], "price basis in doubt")]
+    [decision] = [one for one in audit(c)["decisions"] if one["rule_id"] == "K01"]
+    assert sorted(decision["inputs"]["price_basis"]) == ["1.1", "1.2"]
+
+
+# --- templates_after_service_failure: the layout templates before a case fails because the AI service could not read its document (Task 12b of P31, row 2.3 of its table) ---
+
+AFTER_FAILURE_STEP = "02_template_after_failure.json"
+RUNNER_GAVE_UP = "Copilot could not read this document: Copilot refused: 500 no code"      # the error of a case the runner gave up
+GUARD_REFUSED = exploration.NOT_MADE_UP.format(service="Azure OpenAI")                       # the error of a document the guard refused
+FAILED_BY = [("the runner gave the case up", RUNNER_GAVE_UP), ("the guard refused the document", GUARD_REFUSED)]
+
+
+class NothingSent:
+    """A client of an exploration service that fails the test when it is asked for a reading: the guard of the reader must refuse the
+    document before anything is sent."""
+    name = "nothing-sent"
+
+    def complete(self, req):
+        raise AssertionError("the guard let a request through")
+
+
+def copilot_failure(tmp_path, madeup_out) -> CopilotError:
+    """The failure of the AI service as the Copilot client raises it: the fake Graph of aid/tests/fakes.py answers 500 to the call that
+    opens the conversation, and the client raises its CopilotError "Copilot refused: 500 no code". Nothing leaves the PC."""
+    account = MicrosoftAccount(TENANT_ID, CLIENT_ID, SecretStore(tmp_path / "secrets"), app=FakeApp(accounts=[USERNAME]))
+    client = CopilotClient(account, session=copilot_session(created=FakeResponse(500)))
+    with pytest.raises(CopilotError) as raised:
+        client.complete(reading_request(madeup_out / "MU01_conf.pdf"))
+    return raised.value
+
+
+def gives_up(failure: Exception):
+    """The reader of a case that the runner gives up after the failures of the AI service: the runner finishes such a case with a
+    reader that raises the ReaderError of a document the service could not read (_finish of aid/runner.py), with the failure's text."""
+    error = COULD_NOT_READ.format(error=" ".join(str(failure).split()))
+
+    def read(path, kind):
+        raise ReaderError(error)
+    return read
+
+
+def failing_reader(source: str, tmp_path, madeup_out):
+    """The reader of a case the AI service could not read and its document, in one of the two ways of FAILED_BY: the runner's give-up
+    after Copilot answered 500, or the guard of an exploration reader, which refuses a document that is no file of the made-up set (MU01
+    with one byte more) before anything is sent. Both fail with an error that begins "Copilot could not read this document"."""
+    if source == FAILED_BY[0][0]:
+        return gives_up(copilot_failure(tmp_path, madeup_out)), madeup_out / "MU01_conf.pdf"
+    copy = tmp_path / "copy" / "MU01_conf.pdf"
+    copy.parent.mkdir()
+    copy.write_bytes((madeup_out / "MU01_conf.pdf").read_bytes() + b"\n")
+    return llm_reader(exploration.guarded("azure_openai", NothingSent())), copy
+
+
+def with_templates(d, reader, **changes):
+    """d with templates_after_service_failure on, the changes laid over its settings, and the reader given. The setting is one the
+    settings know: model_copy would take any name."""
+    assert "templates_after_service_failure" in Settings.model_fields
+    return with_settings(d, templates_after_service_failure=True, **changes).model_copy(update={"reader": reader})
+
+
+def step_files(c) -> list[str]:
+    return sorted(path.name for path in (c.root / "steps").glob("*.json"))
+
+
+@pytest.fixture
+def looked_for(monkeypatch):
+    """The calls of detect_template from the pipeline, counted: a list that gets one entry per call."""
+    calls, real = [], pipeline.detect_template
+
+    def counted(path, templates):
+        calls.append(path)
+        return real(path, templates)
+    monkeypatch.setattr(pipeline, "detect_template", counted)
+    return calls
+
+
+def test_the_error_of_a_document_the_service_could_not_read_begins_the_same_in_every_place_that_makes_or_reads_it():
+    """The pipeline tells a document the AI service could not read by the start of the reader's error, SERVICE_COULD_NOT_READ. The
+    runner's COULD_NOT_READ and the refusals of the stand-in and of the exploration readers begin with it, and it is the start the
+    review page reads as "fail:copilot" (status._COPILOT_REFUSED), so that the three never part."""
+    from aid.readers import stand_in
+    from aid.review import status
+    start = pipeline.SERVICE_COULD_NOT_READ
+    assert start == "Copilot could not read this document"
+    assert COULD_NOT_READ.startswith(f"{start}: ") and exploration.NOT_MADE_UP.startswith(f"{start}: ") and stand_in.NOT_MADE_UP.startswith(f"{start}: ")
+    assert status._COPILOT_REFUSED == f"ReaderError: {start}"
+
+
+def test_with_the_setting_off_a_case_the_service_could_not_read_fails_as_it_did(tmp_path, madeup_out, looked_for):
+    """templates_after_service_failure is off by default. MU01, which the layout template table_nl fits, with the reader of a case the
+    runner gave up after the failures of the AI service (Copilot answered 500): the case fails with the service's words, as it did, no
+    layout template is looked for, no step of the setting is written, and the audit record names the step that failed and does not
+    name the setting among its settings."""
+    assert Settings.model_fields["templates_after_service_failure"].default is False and SETTINGS.templates_after_service_failure is False
+    failure = copilot_failure(tmp_path, madeup_out)
+    assert str(failure) == "Copilot refused: 500 no code"
+    d = deps(tmp_path, madeup_out).model_copy(update={"reader": gives_up(failure)})
+    c, r = run(d, madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}")
+    assert looked_for == [] and step_files(c) == ["01_po_versions.json", "08_result.json"]
+    record = audit(c)
+    assert [step["name"] for step in record["steps"]] == ["po_versions", "result"]
+    assert [error["step"] for error in record["errors"]] == ["read_document"] and "templates_after_service_failure" not in record["settings"]
+
+
+@pytest.mark.parametrize("source, words", FAILED_BY)
+def test_with_the_setting_on_a_case_a_template_fits_is_read_and_compared_after_the_service_failed(tmp_path, madeup_out, source, words):
+    """MU01 with the setting on, after the AI service could not read it (the runner gave the case up after the failures of the service,
+    or the guard of the exploration reader refused the document): the layout template table_nl reads it, whole, and the case is
+    compared and ends as it ends with the parser on the same document, closed with its attachment and its status prepared. Step
+    02_template_after_failure and the audit say that the service failed, what it said and which template read the document; the reading
+    is the parser's, the audit holds no call and no model of a reader, and the settings it records name the setting."""
+    reader, document = failing_reader(source, tmp_path, madeup_out)
+    d = with_templates(deps(tmp_path / "on", madeup_out), reader)
+    c = open_upload_case(d.settings.cases_root, [document], "250101", "confirmation", d.clock())
+    r = run_case(c, d)
+    parser = deps(tmp_path / "parser", madeup_out)
+    parsed = run_case(open_upload_case(parser.settings.cases_root, [madeup_out / "MU01_conf.pdf"], "250101", "confirmation", parser.clock()), parser)
+    assert r.status == parsed.status == "closed" and r.error is None and outcome(r) == outcome(parsed)
+    assert {e.op.kind for e in r.write_entries} == {"attach_document", "set_status"}
+    assert c.read_step("read_document")["reader"] == "parser:table_nl"
+    record = {"service_failure": words, "read_by": "template", "template": "table_nl", "reason": None}
+    assert c.read_step("template_after_failure") == record
+    kept = audit(c)
+    assert [step["payload"] for step in kept["steps"] if step["name"] == "template_after_failure"] == [record]
+    assert [step["name"] for step in kept["steps"]][:3] == ["po_versions", "template_after_failure", "read_document"]
+    assert kept["calls"] == [] and kept["model"] == [] and kept["errors"] == []
+    assert kept["settings"]["templates_after_service_failure"] is True
+    assert step_files(c) == sorted([*STEP_FILES, AFTER_FAILURE_STEP])
+
+
+def test_a_case_read_by_a_template_after_the_failure_goes_through_the_comparison_as_any_case(tmp_path, madeup_out):
+    """MU07, whose price is above the threshold: read by its template after the service failed, the case is compared, and the price
+    difference is a review item for the buyer, with nothing written, as it is with the parser."""
+    d = with_templates(deps(tmp_path / "on", madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)))
+    c, r = run(d, madeup_out, "MU07", "250107")
+    _, parsed = run(deps(tmp_path / "parser", madeup_out), madeup_out, "MU07", "250107")
+    assert c.read_step("read_document")["reader"].startswith("parser:") and r.error is None
+    assert r.status == parsed.status == "review" and r.review_items[0].field == "price" and r.write_entries == []
+    assert outcome(r) == outcome(parsed)
+
+
+def test_with_the_setting_on_and_no_template_that_fits_the_case_fails_as_it_did(tmp_path, madeup_out, monkeypatch):
+    """MU01 while the templates hold no table_nl, with the setting on and the AI service unable to read the document: no template fits,
+    so the case fails as it does with the setting off, with the same error, the same outcome, the same digest line and the same
+    step that failed. The one record that differs says that the templates were tried and that none fits."""
+    monkeypatch.setattr(pipeline, "load_templates", lambda: [t for t in load_templates() if t.name != "table_nl"])
+    reader = gives_up(copilot_failure(tmp_path, madeup_out))
+    c_off, r_off = run(deps(tmp_path / "off", madeup_out).model_copy(update={"reader": reader}), madeup_out, "MU01", "250101")
+    c_on, r_on = run(with_templates(deps(tmp_path / "on", madeup_out), reader), madeup_out, "MU01", "250101")
+    assert r_on.status == r_off.status == "failed" and r_on.error == r_off.error == f"ReaderError: {RUNNER_GAVE_UP}"
+    assert outcome(r_on) == outcome(r_off) and r_on.digest_line == r_off.digest_line
+    assert c_on.read_step("template_after_failure") == {"service_failure": RUNNER_GAVE_UP, "read_by": "none", "template": None,
+                                                        "reason": "no template fits the document"}
+    assert step_files(c_on) == sorted([*step_files(c_off), AFTER_FAILURE_STEP])
+    assert [error["step"] for error in audit(c_on)["errors"]] == [error["step"] for error in audit(c_off)["errors"]] == ["read_document"]
+    assert [error["message"] for error in audit(c_on)["errors"]] == [error["message"] for error in audit(c_off)["errors"]]
+
+
+def test_a_template_reading_that_leaves_out_lines_is_not_used_after_the_failure(tmp_path, madeup_out, monkeypatch):
+    """MU04, whose template reading is cut to 5 of its 32 lines: 27 item codes of the order stand in the text and in no read line, so
+    the reading is not whole. It is not used, the case fails as it did, and the step says why."""
+    real = pipeline.read_with_template
+    monkeypatch.setattr(pipeline, "read_with_template", lambda path, template: real(path, template).model_copy(
+        update={"lines": real(path, template).lines[:5]}))
+    c, r = run(with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out))), madeup_out, "MU04", "250104")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}") and not (c.root / "steps" / "02_read_document.json").exists()
+    record = c.read_step("template_after_failure")
+    assert (record["read_by"], record["template"], record["service_failure"]) == ("none", "table_de", RUNNER_GAVE_UP)
+    assert record["reason"].startswith("27 item codes of the order stand in the document but in no line of the template reading: KM-0406, ")
+
+
+def test_a_template_reader_that_raises_is_no_reading_after_the_failure_either(tmp_path, madeup_out, monkeypatch):
+    def raises(path, template):
+        raise ValueError("no row contains 'Pos', so the template does not fit this PDF")
+    monkeypatch.setattr(pipeline, "read_with_template", raises)
+    c, r = run(with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out))), madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}")
+    assert c.read_step("template_after_failure") == {
+        "service_failure": RUNNER_GAVE_UP, "read_by": "none", "template": "table_nl",
+        "reason": "the template reader failed: ValueError: no row contains 'Pos', so the template does not fit this PDF"}
+
+
+def test_the_templates_are_not_tried_while_the_service_reads(tmp_path, madeup_out, looked_for):
+    """With the setting on and the AI service reading, nothing changes: no template is looked for, the service reads, and the records
+    are those of a run without the setting but for the setting among the settings the audit records."""
+    client = StandIn((whole(madeup_out, "MU01"), 900))
+    looked_for.clear()                                           # the parser's own look, for the answer of the stand-in
+    c, r = run(with_templates(deps(tmp_path, madeup_out), llm_reader(client)), madeup_out, "MU01", "250101")
+    assert len(client.requests) == 1 and looked_for == [] and r.status == "closed"
+    assert c.read_step("read_document")["reader"].startswith("llm:") and step_files(c) == STEP_FILES
+    assert [call["kind"] for call in audit(c)["calls"]] == ["reader"] and audit(c)["settings"]["templates_after_service_failure"] is True
+
+
+@pytest.mark.parametrize("words", ["MU01_conf.pdf: no usable answer in two attempts: lines: Field required",
+                                   "MU01_conf.pdf: the LLM reader takes a PDF or a PNG image",
+                                   "Copilot reads the text layer only: this document has no text layer"])
+def test_a_failure_that_is_no_failure_of_the_service_is_not_followed_by_the_templates(tmp_path, madeup_out, looked_for, words):
+    """The templates follow a document the AI service could not read, no other failure: a reader that fails because its answer was
+    unusable twice, because it takes no such file, or because the document is a scan that Copilot does not read fails the case as it
+    did, with no template looked for, though the setting is on."""
+    def read(path, kind):
+        raise ReaderError(words)
+    c, r = run(with_templates(deps(tmp_path, madeup_out), read), madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {words}") and looked_for == []
+    assert step_files(c) == ["01_po_versions.json", "08_result.json"] and [e["step"] for e in audit(c)["errors"]] == ["read_document"]
+
+
+def test_a_failure_the_runner_carries_past_the_case_is_not_the_pipelines_to_answer(tmp_path, madeup_out, looked_for):
+    """A CopilotError that the reader raises is the failure of the service itself, which the runner carries past the case so that a
+    later pass reads it again (_carrying of aid/runner.py); the pipeline of a host that carries nothing fails the case with it, as it
+    did, and looks for no template. The templates come in only where the runner gives the case up, with the ReaderError it makes."""
+    failure = copilot_failure(tmp_path, madeup_out)
+
+    def read(path, kind):
+        raise failure
+    c, r = run(with_templates(deps(tmp_path / "case", madeup_out), read), madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", "CopilotError: Copilot refused: 500 no code") and looked_for == []
+    assert step_files(c) == ["01_po_versions.json", "08_result.json"]
+
+
+@pytest.mark.parametrize("case, po_number, kind, document", [("CART01", "250201", "cart", "CART01.html"), ("CART02", "250202", "cart", "CART02.png"),
+                                                             ("MU05", "250105", "confirmation", "MU05_conf.pdf")])
+def test_a_cart_a_file_that_is_no_pdf_and_a_scan_are_not_offered_to_the_templates_after_the_failure(tmp_path, madeup_out, looked_for, case,
+                                                                                                    po_number, kind, document):
+    """A cart page saved as HTML, a cart screenshot (no PDF) and a scan (a PDF without a text layer) fail as they fail without the
+    setting, whatever it says: no template is looked for, and no step of the setting is written."""
+    d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)))
+    if kind == "cart":
+        d.store.from_export(madeup_out / f"{case}_export.csv", {})
+    c, r = run(d, madeup_out, case, po_number, kind=kind, document=document)
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}") and looked_for == []
+    assert not (c.root / "steps" / AFTER_FAILURE_STEP).exists()
+
+
+@pytest.mark.parametrize("name, po_number", [("s10_text_and_scan_MU04.pdf", "250104"), ("s07_head_text_MU01.pdf", "250101")])
+def test_a_pdf_with_a_page_that_is_a_picture_is_not_offered_to_the_templates_after_the_failure(tmp_path, madeup_out, looked_for, name,
+                                                                                                po_number):
+    """The practice PDFs of P31 with a page that is a picture (a page of text and a scanned page; a head of text over the picture of the
+    table): a template reads the text and leaves the picture out, and a line that stands on the picture would read as a line the
+    confirmation leaves out, which no check of the text can tell. So the templates are not offered to such a PDF, though it has a text
+    layer: the case fails as it did, and no step of the setting is written."""
+    d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)))
+    c = open_upload_case(d.settings.cases_root, [REPO_ROOT / "aid" / "practice" / "scans" / name], po_number, "confirmation", d.clock())
+    r = run_case(c, d)
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}") and looked_for == []
+    assert not (c.root / "steps" / AFTER_FAILURE_STEP).exists()
+
+
+def test_a_pdf_whose_pages_cannot_be_judged_is_not_offered_to_the_templates_either(tmp_path, madeup_out, looked_for, monkeypatch):
+    """If the look at the pages of the PDF itself fails, the document goes as it goes without the setting: the case fails with the
+    reader's error, never with the error of the look, and no template is looked for."""
+    from aid.readers import ocr_text
+
+    def broken(path):
+        raise RuntimeError("made-up: PDFium fails")
+    monkeypatch.setattr(ocr_text, "picture_pages", broken)
+    c, r = run(with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out))), madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}") and looked_for == []
+    assert not (c.root / "steps" / AFTER_FAILURE_STEP).exists()
+
+
+def test_the_templates_are_looked_for_once_when_template_first_looked_for_them_already(tmp_path, madeup_out, monkeypatch, looked_for):
+    """With template_first on as well, the templates are offered before the service reads. None fits here, the service fails, and the
+    setting does not offer them a second time: the same look would find the same: one look in all, the reason in the step of
+    template_first, no step of this setting, and the case fails as it did."""
+    monkeypatch.setattr(pipeline, "load_templates", lambda: [t for t in load_templates() if t.name != "table_nl"])
+    d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)), template_first=True)
+    c, r = run(d, madeup_out, "MU01", "250101")
+    assert (r.status, r.error) == ("failed", f"ReaderError: {RUNNER_GAVE_UP}") and len(looked_for) == 1
+    assert c.read_step("template_first") == {"read_by": "service", "template": None, "reason": "no template fits the document"}
+    assert not (c.root / "steps" / AFTER_FAILURE_STEP).exists()
+
+
+def test_a_step_file_of_the_setting_that_an_earlier_attempt_left_is_removed(tmp_path, madeup_out):
+    """MU01 read by its template after a failure writes step 02_template_after_failure. Run again (rerun) with the setting off and the
+    service reading, that step file is gone, so that the records are those of a run without the setting."""
+    d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)))
+    c, r = run(d, madeup_out, "MU01", "250101")
+    assert r.status == "closed" and (c.root / "steps" / AFTER_FAILURE_STEP).exists()
+    client = StandIn((whole(madeup_out, "MU01"), 900))
+    again = run_case(c, with_settings(d, templates_after_service_failure=False).model_copy(update={"reader": llm_reader(client)}), rerun=True)
+    assert len(client.requests) == 1 and again.status == "closed" and step_files(c) == STEP_FILES
+    assert "templates_after_service_failure" not in audit(c)["settings"]
+
+
+# --- reread_missing_lines: the lines a reading left out, asked once more (Task 12e of P31, row 4.2 of its table) ---
+#
+# MU04 as the service read it on 2 December: 5 of its 32 lines. With the setting on, a reading that still leaves out lines whose item codes
+# stand on the document after the second reading of the whole document is followed by one request for those lines only, and what it gives is
+# added to the reading before the case comes to the buyer. The services here answer in turn and call no model.
+
+class AnswersInTurn:
+    """A model client that answers its requests with the given (text, output tokens) pairs in turn, 9000 input tokens and the request ids r1, r2, ...,
+    and calls no model; an answer that is an exception is raised. takes_images=False says that its route takes no pictures, as the Copilot client's does."""
+    name = "in-turn"
+
+    def __init__(self, *answers, takes_images: bool = True):
+        self.answers, self.requests, self.takes_images = list(answers), [], takes_images
+
+    def complete(self, req):
+        self.requests.append(req)
+        answer, tokens = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return LlmResponse(text=answer, model="in-turn-model", input_tokens=9000, output_tokens=tokens, seconds=1.0, request_id=f"r{len(self.requests)}")
+
+
+def reread_answer(madeup_out, case: str, first: int = 0, last: int | None = None) -> str:
+    """The template parser's reading of the made-up confirmation as the answer of a service, with its lines `first` up to `last` only."""
+    doc = read_with_parser(madeup_out / f"{case}_conf.pdf", "confirmation")
+    return doc.model_copy(update={"lines": doc.lines[first:last]}).model_dump_json()
+
+
+def reread_reader(client):
+    """The reader of a run over a client, as the runner builds it (llm_reader of aid/runner.py)."""
+    return lambda path, kind: read_supplier_document(path, client, kind)
+
+
+def reread_lines_reader(client):
+    """The reader of lines of a run over a client, as the runner builds it (llm_lines_reader of aid/runner.py): read_missing_lines over the client."""
+    return lambda path, kind, reading, codes: read_missing_lines(path, client, reading.text, codes, kind)
+
+
+def reread_deps(d, client, **settings):
+    """d reading through the client, with the reader of lines over the same client and reread_missing_lines on, or as `settings` say."""
+    return d.model_copy(update={"settings": d.settings.model_copy(update={"reread_missing_lines": True} | settings), "reader": reread_reader(client),
+                                "lines_reader": reread_lines_reader(client)})
+
+
+def reread_outcome(r) -> tuple:
+    """What a result says of its case: the status, the actions, the messages, the writes and the review items."""
+    return (r.status, [(a.rule_id, a.route, a.finding_ids) for a in r.actions], [(m["rule_id"], m["template"]) for m in r.messages],
+            [(e.rule_id, e.op.kind, e.status) for e in r.write_entries], [(i.finding_id, i.reason) for i in r.review_items])
+
+
+def reread_steps(c, base) -> dict[str, bytes]:
+    """The bytes of every step file of a case, by name, with the folder `base` that the run was made in written as ROOT, so that the steps of two runs in two folders compare."""
+    return {path.name: path.read_bytes().replace(str(base).encode(), b"ROOT") for path in sorted((c.root / "steps").iterdir())}
+
+
+def reread_run(tmp_path, madeup_out, *answers, **settings):
+    """MU04 run with the setting on (or as `settings` say) through a client that gives `answers` in turn; returns the client, the case and its result."""
+    client = AnswersInTurn(*answers)
+    c, r = run(reread_deps(deps(tmp_path, madeup_out), client, **settings), madeup_out, "MU04", "250104")
+    return client, c, r
+
+
+def reread_whole(tmp_path, madeup_out):
+    """MU04 read as a whole the first time, the case as it is when nothing was left out: the outcome the lines that were added must give."""
+    return run(deps(tmp_path / "whole", madeup_out).model_copy(update={"reader": reread_reader(AnswersInTurn((reread_answer(madeup_out, "MU04"), 16400)))}),
+               madeup_out, "MU04", "250104")
+
+
+def test_the_lines_a_reading_left_out_are_asked_once_and_added_before_the_case_comes_to_the_buyer(tmp_path, madeup_out):
+    """The first reading and the second leave out the same 27 of the 32 lines of MU04. The service is then asked a third time, for the 27 codes only (the same instructions,
+    PDF and schema, and the codes named in the user text), and gives them: the reading used is the first with the 27 lines added, the very reading a whole answer gives, so that
+    the case goes on as one whose reading was whole: closed, with no rule I01. The step of the completeness and the audit record keep the request, its tokens and what came
+    of it, and the audit's calls count all three."""
+    first, last = reread_answer(madeup_out, "MU04", 0, 5), reread_answer(madeup_out, "MU04", 5)
+    client, c, r = reread_run(tmp_path, madeup_out, (first, 3300), (first, 3310), (last, 14000))
+    whole_c, whole = reread_whole(tmp_path, madeup_out)
+    codes = [line.item_code.value for line in read_with_parser(madeup_out / "MU04_conf.pdf", "confirmation").lines[5:]]
+    asked = client.requests[2]
+    assert len(client.requests) == 3 and (asked.system, asked.pdf, asked.schema) == (client.requests[0].system, client.requests[0].pdf, client.requests[0].schema)
+    assert [line for line in asked.user_text.splitlines() if line.startswith("- ")] == [f"- {code}" for code in codes] and len(codes) == 27
+    assert asked == reading_request(madeup_out / "MU04_conf.pdf", codes=codes) and client.requests[0] == client.requests[1] == reading_request(madeup_out / "MU04_conf.pdf")
+    assert r.status == "closed" and "I01" not in [a.rule_id for a in r.actions] and reread_outcome(r) == reread_outcome(whole)
+    assert c.read_step("read_document") == whole_c.read_step("read_document") and len(c.read_step("read_document")["lines"]) == 32
+    completeness = c.read_step("completeness")
+    assert list(completeness) == ["used", "complete", "readings", "lines_asked"] and (completeness["used"], completeness["complete"]) == (1, True)
+    assert completeness["lines_asked"] == {"codes": codes, "merged": True, "added": 27, "input_tokens": 9000, "output_tokens": 14000, "request_id": "r3"}
+    record = audit(c)
+    assert [(call["kind"], call["output_tokens"], call["request_id"]) for call in record["calls"]] == [("reader", 3300, "r1"), ("reader", 3310, "r2"), ("reader", 14000, "r3")]
+    assert [step["name"] for step in record["steps"]][:3] == ["po_versions", "completeness", "read_document"] and record["settings"]["reread_missing_lines"] is True
+    assert [step["payload"] for step in record["steps"] if step["name"] == "completeness"] == [completeness]
+
+
+def test_the_lines_asked_for_are_those_the_reading_used_left_out(tmp_path, madeup_out):
+    """The second reading leaves out fewer lines than the first (12 against 27), so it is the reading used, and it is the one the lines are added to: the request names the 12
+    codes it left out, and the first reading's 27 are not asked."""
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 20), 9000),
+                            (reread_answer(madeup_out, "MU04", 20), 5000))
+    completeness = c.read_step("completeness")
+    assert completeness["used"] == 2 and len(completeness["lines_asked"]["codes"]) == 12 and completeness["lines_asked"]["merged"] is True
+    assert [line for line in client.requests[2].user_text.splitlines() if line.startswith("- ")] == [f"- {code}" for code in completeness["lines_asked"]["codes"]]
+    assert completeness["lines_asked"]["codes"][0] == "KM-0421" and r.status == "closed" and c.read_step("read_document") == reread_whole(tmp_path, madeup_out)[0].read_step("read_document")
+
+
+def test_the_lines_are_asked_for_also_when_the_second_reading_failed(tmp_path, madeup_out):
+    """The second request is refused, so the first reading stays the one used, and the lines it left out are asked for all the same: the third request is the one for the lines."""
+    refused = ReaderError("refused", LlmResponse(text="", model="in-turn-model", input_tokens=9000, output_tokens=0, seconds=1.0, request_id="r2"))
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (refused, 0), (reread_answer(madeup_out, "MU04", 5), 14000))
+    completeness = c.read_step("completeness")
+    assert completeness["used"] == 1 and completeness["readings"][1]["error"].startswith("ReaderError") and completeness["lines_asked"]["merged"] is True
+    assert len(client.requests) == 3 and r.status == "closed" and len(c.read_step("read_document")["lines"]) == 32
+
+
+def test_lines_still_left_out_after_the_request_go_to_the_buyer_as_they_do_today(tmp_path, madeup_out):
+    """The service gives 26 of the 27 lines (KM-0432 is not among them): a merged reading that still leaves a code out changes nothing. The reading used is the first reading as
+    it was, with its 5 lines, and the case goes to the buyer by rule I01 with the count of lines that reading left out, as it does without the setting; no question is asked and
+    nothing is prepared. The step keeps what the service gave, with why it was not used, and the request is in the audit's calls."""
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310),
+                            (reread_answer(madeup_out, "MU04", 5, 31), 13000))
+    _, _, today = reread_run(tmp_path / "today", madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310),
+                        reread_missing_lines=False)
+    assert [(a.rule_id, a.route, a.reason) for a in r.actions] == [("I01", "REVIEW", pipeline.incomplete_reason(27))] and (r.status, r.messages, r.write_entries) == ("review", [], [])
+    assert reread_outcome(r) == reread_outcome(today) and len(c.read_step("read_document")["lines"]) == 5
+    completeness = c.read_step("completeness")
+    asked = completeness["lines_asked"]
+    assert completeness["complete"] is False and asked["merged"] is False and len(asked["codes"]) == 27 and "added" not in asked
+    assert "KM-0432" in asked["refused"] and "still" in asked["refused"] and [line["item_code"]["value"] for line in asked["lines"]][-1] == "KM-0431" and len(asked["lines"]) == 26
+    assert len(client.requests) == 3 and [call["request_id"] for call in audit(c)["calls"]] == ["r1", "r2", "r3"]
+
+
+@pytest.mark.parametrize("extra, named", [(0, "KM-0401"), (None, "no item code")])
+def test_an_answer_with_a_line_of_another_code_changes_nothing(tmp_path, madeup_out, extra, named):
+    """The answer holds the 27 lines asked for and one line more: a line the reading holds already (KM-0401), or a line with no item code at all. A line that carries none of the
+    codes asked for means the service did not do what it was asked, so nothing of the answer is used: the reading stays as it was and the case goes to the buyer by I01, with
+    the count of the first reading."""
+    doc = read_with_parser(madeup_out / "MU04_conf.pdf", "confirmation")
+    more = doc.lines[extra] if extra is not None else doc.lines[0].model_copy(update={"item_code": DocValue(), "description": DocValue()})
+    answer = doc.model_copy(update={"lines": [*doc.lines[5:], more.model_copy(update={"line_id": "99"})]}).model_dump_json()
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310), (answer, 14000))
+    assert [(a.rule_id, a.reason) for a in r.actions] == [("I01", pipeline.incomplete_reason(27))] and len(c.read_step("read_document")["lines"]) == 5
+    asked = c.read_step("completeness")["lines_asked"]
+    assert asked["merged"] is False and named in asked["refused"] and "none of the codes asked for" in asked["refused"] and len(asked["lines"]) == 28
+
+
+def test_a_request_for_the_lines_that_fails_leaves_the_reading_and_the_case_to_the_buyer(tmp_path, madeup_out):
+    """The third request is refused (a ReaderError of the client): nothing is added, the case goes to the buyer by I01 as when the lines are still left out, the step names the
+    error and what the request cost, and the audit counts the call of the refused request."""
+    refused = ReaderError("refused", LlmResponse(text="", model="in-turn-model", input_tokens=9000, output_tokens=0, seconds=1.0, request_id="r3"))
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310), (refused, 0))
+    codes = [line.item_code.value for line in read_with_parser(madeup_out / "MU04_conf.pdf", "confirmation").lines[5:]]
+    assert [(a.rule_id, a.reason) for a in r.actions] == [("I01", pipeline.incomplete_reason(27))] and len(c.read_step("read_document")["lines"]) == 5
+    assert c.read_step("completeness")["lines_asked"] == {"codes": codes, "merged": False, "error": "ReaderError: refused", "input_tokens": 9000, "output_tokens": 0,
+                                                          "request_id": "r3"}
+    assert [call["request_id"] for call in audit(c)["calls"]] == ["r1", "r2", "r3"]
+
+
+def test_a_failure_of_the_service_that_is_no_reader_error_is_the_failure_of_the_case_as_at_the_second_reading(tmp_path, madeup_out):
+    """Only a ReaderError (an answer that cannot be used) leaves the reading as it was. Any other failure of the request for the lines, a lapsed sign-in or a service that cannot
+    be reached, is raised as it is at the second reading: the case fails with its text, and the runner, which carries such a failure past the run, leaves the case for a later pass."""
+    client, c, r = reread_run(tmp_path, madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310),
+                            (ConnectionError("no connection"), 0))
+    assert r.status == "failed" and r.error == "ConnectionError: no connection" and not (c.root / "steps" / "02_completeness.json").exists()
+
+
+def test_with_the_setting_off_nothing_is_asked_and_every_record_is_what_it_was(tmp_path, madeup_out):
+    """The same readings with the setting off, though the run has a reader of lines: two requests, the third answer never asked for, and the case goes to the buyer by I01. Every
+    step file is byte for byte the one of a run that has no reader of lines at all, the completeness step has the three keys it had, the audit record counts two calls and does not
+    show the setting. With the setting on and no reader of lines in the run (the parser, a recorded reader) the case is the same. Only with the setting on and a reader of lines
+    is the third request made."""
+    answers = ((reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310), (reread_answer(madeup_out, "MU04", 5), 14000))
+    client, c, r = reread_run(tmp_path / "off", madeup_out, *answers, reread_missing_lines=False)
+    assert len(client.requests) == 2 and len(client.answers) == 1 and [(a.rule_id, a.reason) for a in r.actions] == [("I01", pipeline.incomplete_reason(27))]
+    assert list(c.read_step("completeness")) == ["used", "complete", "readings"] and "reread_missing_lines" not in audit(c)["settings"]
+    assert [call["request_id"] for call in audit(c)["calls"]] == ["r1", "r2"]
+    plain = AnswersInTurn(*answers[:2])
+    today_c, today = run(deps(tmp_path / "today", madeup_out).model_copy(update={"reader": reread_reader(plain)}), madeup_out, "MU04", "250104")
+    assert reread_steps(c, tmp_path / "off") == reread_steps(today_c, tmp_path / "today") and reread_outcome(r) == reread_outcome(today)
+    client = AnswersInTurn(*answers)
+    c, r = run(reread_deps(deps(tmp_path / "none", madeup_out), client).model_copy(update={"lines_reader": None}), madeup_out, "MU04", "250104")
+    assert len(client.requests) == 2 and reread_steps(c, tmp_path / "none") == reread_steps(today_c, tmp_path / "today") and reread_outcome(r) == reread_outcome(today)
+    client, c, r = reread_run(tmp_path / "on", madeup_out, *answers)
+    assert len(client.requests) == 3 and r.status == "closed"
+
+
+def test_the_lines_are_asked_for_only_when_the_second_reading_still_leaves_some_out(tmp_path, madeup_out):
+    """With the setting on, a first reading that leaves nothing out is read once and writes no completeness step; a second reading that leaves nothing out is the reading used and
+    the lines are not asked for; only a reading used that still leaves lines out is followed by the request for them."""
+    client, c, r = reread_run(tmp_path / "whole", madeup_out, (reread_answer(madeup_out, "MU04"), 16400), (reread_answer(madeup_out, "MU04", 5), 1))
+    assert len(client.requests) == 1 and r.status == "closed" and not (c.root / "steps" / "02_completeness.json").exists()
+    client, c, r = reread_run(tmp_path / "second", madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04"), 16400),
+                            (reread_answer(madeup_out, "MU04", 5), 1))
+    assert len(client.requests) == 2 and r.status == "closed" and "lines_asked" not in c.read_step("completeness") and c.read_step("completeness")["used"] == 2
+    client, c, r = reread_run(tmp_path / "left", madeup_out, (reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310),
+                            (reread_answer(madeup_out, "MU04", 5), 14000))
+    assert len(client.requests) == 3 and r.status == "closed" and c.read_step("completeness")["lines_asked"]["merged"] is True
+
+
+# --- the same, for a scan read through its searchable copy, and the prompt the audit names ---
+
+@pytest.fixture(scope="session")
+def reread_scan(tmp_path_factory, madeup_out):
+    """The made-up scan MU05 and its searchable copy, made once per test session with the real engine (aid/readers/ocr_text.py), in one folder."""
+    import shutil
+
+    from aid.readers.ocr_text import searchable_copy
+    folder = tmp_path_factory.mktemp("reread_scan")
+    shutil.copy(madeup_out / "MU05_conf.pdf", folder / "MU05_conf.pdf")
+    searchable_copy(folder / "MU05_conf.pdf", folder / "MU05_copy.pdf")
+    return folder
+
+
+def reread_scan_case(d, folder, now: datetime = NOW):
+    """The case of the made-up scan MU05 as the intake opens one for a scan with scan_reading on: its searchable copy first, the original after it, and the record of the
+    text recognition beside the copy. `folder` is the folder of the reread_scan fixture."""
+    import shutil
+    case = open_case(d.settings.cases_root, "confirmation", [folder / "MU05_copy.pdf", folder / "MU05_conf.pdf"], "250105", now)
+    shutil.copy(folder / "MU05_copy.ocr.json", case.root / "input" / "MU05_copy.ocr.json")
+    return case
+
+
+def reread_scan_answer(first: int = 0, last: int | None = None) -> str:
+    """The answer a perfect model gives for the scan MU05, with its lines `first` up to `last` only."""
+    from aid.tests.helpers import answer_from_spec
+    answer = json.loads(answer_from_spec("MU05"))
+    answer["lines"] = answer["lines"][first:last]
+    return json.dumps(answer)
+
+
+def test_the_lines_a_scan_left_out_are_asked_through_its_pictures_and_proven_on_its_copy(tmp_path, madeup_out, reread_scan):
+    """MU05 read through its copy leaves KM-0502 and KM-0503 out twice. The third request holds the original of the scan byte for byte, the instructions for a scan and the two
+    codes, and what comes back is added to the reading and proven on the OCR lines of the copy as any value of a scan is: the reading is the one a whole answer gives, nothing is
+    uncertain, and the case goes on as one whose reading was whole."""
+    client = AnswersInTurn((reread_scan_answer(0, 1), 400), (reread_scan_answer(0, 1), 410), (reread_scan_answer(1), 800))
+    d = reread_deps(deps(tmp_path, madeup_out), client)
+    c = reread_scan_case(d, reread_scan)
+    r = run_case(c, d)
+    whole_client = AnswersInTurn((reread_scan_answer(), 900))
+    whole_d = deps(tmp_path / "whole", madeup_out).model_copy(update={"reader": reread_reader(whole_client)})
+    whole_c = reread_scan_case(whole_d, reread_scan)
+    whole = run_case(whole_c, whole_d)
+    asked = client.requests[2]
+    assert len(client.requests) == 3 and asked.pdf == (reread_scan / "MU05_conf.pdf").read_bytes() and "This document is a scan" in asked.system
+    assert [line for line in asked.user_text.splitlines() if line.startswith("- ")] == ["- KM-0502", "- KM-0503"]
+    completeness = c.read_step("completeness")
+    assert completeness["lines_asked"] == {"codes": ["KM-0502", "KM-0503"], "merged": True, "added": 2, "input_tokens": 9000, "output_tokens": 800, "request_id": "r3"}
+    assert "I01" not in [a.rule_id for a in r.actions] and reread_outcome(r) == reread_outcome(whole)
+    assert c.read_step("read_document") == whole_c.read_step("read_document") and len(c.read_step("read_document")["lines"]) == 3
+    assert not [name for line in c.read_step("read_document")["lines"] for name, value in line.items() if isinstance(value, dict) and value.get("uncertain")]
+
+
+def test_the_audit_names_the_hash_of_the_prompt_a_copy_was_read_with_whichever_route_read_it(tmp_path, madeup_out, reread_scan):
+    """A searchable copy is read through its pictures, with the instructions for a scan, by a route that takes pictures, and through its text, with the instructions of a PDF with
+    text, by a route that takes none (the Copilot client): the audit's record of the reader's model names the hash of the prompt the request carried, not that of the request a
+    route with pictures would have sent. Both routes are read here: a client with the attribute takes_images False, and the Copilot client over the fake sign-in and session. A
+    PDF with text keeps the hash it had."""
+    import hashlib
+
+    from aid.connections.microsoft import MicrosoftAccount
+    from aid.connections.secrets import SecretStore
+    from aid.readers.copilot_client import CopilotClient
+    from aid.tests.fakes import CLIENT_ID, TENANT_ID, USERNAME, FakeApp, copilot_session
+
+    def sha(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def named(case) -> list[dict]:
+        return audit(case)["model"]
+    copy = reread_scan / "MU05_copy.pdf"
+    plain, for_a_scan = reading_request(madeup_out / "MU01_conf.pdf").system, reading_request(copy).system
+    assert plain != for_a_scan and "This document is a scan" in for_a_scan and "This document is a scan" not in plain
+    d = deps(tmp_path / "pictures", madeup_out).model_copy(update={"reader": reread_reader(AnswersInTurn((reread_scan_answer(), 900)))})
+    c = reread_scan_case(d, reread_scan)
+    run_case(c, d)
+    assert named(c) == [{"role": "reader", "name": "in-turn-model", "prompt_version": "v2", "system_prompt_sha256": sha(for_a_scan)}]
+    d = deps(tmp_path / "no-pictures", madeup_out).model_copy(update={"reader": reread_reader(AnswersInTurn((reread_scan_answer(), 900), takes_images=False))})
+    c = reread_scan_case(d, reread_scan)
+    run_case(c, d)
+    assert named(c) == [{"role": "reader", "name": "in-turn-model", "prompt_version": "v2", "system_prompt_sha256": sha(plain)}]
+    account = MicrosoftAccount(TENANT_ID, CLIENT_ID, SecretStore(tmp_path / "secrets"), app=FakeApp(accounts=[USERNAME]))
+    session = copilot_session(reread_scan_answer())
+    d = deps(tmp_path / "copilot", madeup_out).model_copy(update={"reader": reread_reader(CopilotClient(account, session=session, sleep=lambda seconds: None))})
+    c = reread_scan_case(d, reread_scan)
+    r = run_case(c, d)
+    assert r.status != "failed" and len(session.calls) == 2
+    assert named(c) == [{"role": "reader", "name": "microsoft-365-copilot", "prompt_version": "v2", "system_prompt_sha256": sha(plain)}]
+    d = deps(tmp_path / "text", madeup_out).model_copy(update={"reader": reread_reader(AnswersInTurn((reread_answer(madeup_out, "MU01"), 900)))})
+    c, _ = run(d, madeup_out, "MU01", "250101")
+    assert named(c)[0]["system_prompt_sha256"] == sha(plain)
+
+
+# --- P31, Task 14: a price proven by its line total, and a transport charge (the setting proven_by_amounts; the reviewer's sweep of 7 December 2026) ---
+
+AMOUNTS_DIR = REPO_ROOT / "aid" / "practice" / "amounts"
+AMOUNTS_STEP_FILES = sorted([*STEP_FILES, "05_amounts.json"])
+AMOUNTS_AUDIT_STEPS = [*AUDIT_STEPS[:4], "amounts", *AUDIT_STEPS[4:]]
+
+
+def amounts_deps(tmp_path, madeup_out, case, on: bool = True, **settings):
+    """The dependencies of a run on the practice confirmation `case` of aid/practice/amounts, read by the LLM reader as a perfect reader
+    reads it (PerfectReader), against its own practice order, which the store holds; proven_by_amounts on unless `on` is False."""
+    from aid.tests.test_proven_amounts import PerfectReader
+
+    d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"proven_by_amounts": on, **settings}))
+    d.store.add(AMOUNTS_DIR / f"po_{case.po_number}.pdf")
+    return d.model_copy(update={"reader": lambda path, kind: read_supplier_document(path, PerfectReader(case, extract_lines(path)), kind)})
+
+
+def amounts_run(tmp_path, madeup_out, name: str, on: bool = True, **settings):
+    """The practice confirmation `name` run as a case against its own practice order: the dependencies, the case and its result."""
+    from aid.practice.make import AMOUNTS_CASES
+
+    practice = next(case for case in AMOUNTS_CASES if case.name == name)
+    d = amounts_deps(tmp_path, madeup_out, practice, on, **settings)
+    c = open_upload_case(d.settings.cases_root, [AMOUNTS_DIR / f"{name}.pdf"], practice.po_number, "confirmation", NOW)
+    return d, c, run_case(c, d)
+
+
+def test_a_line_total_that_is_the_order_price_times_the_quantity_is_a_match_with_proven_by_amounts_on(tmp_path, madeup_out):
+    """a01 of the practice set: two lines print a total and no price, 6 pieces at 27,90 and 500 pieces at 4,50 per 100, each total that
+    sum to the cent and standing on the line's own row. The comparison, run as it is on the document the step gives, finds both prices
+    the same: no difference, no item, the case closes as any case that agrees. Step 02 holds the reading as it was read, with no price;
+    step 05_amounts holds each total as it was looked at, and the audit record has it between the match and the comparison, with the
+    settings that show proven_by_amounts."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "a01_total_equals")
+    assert (r.status, r.error, r.review_items) == ("closed", None, []) and r.findings.flags == [] and r.findings.uncompared == []
+    assert [(m.po_line_ids, m.doc_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [
+        (["1"], ["1"], "27.90"), (["2"], ["2"], "4.50")]
+    assert [(a.rule_id, a.route) for a in r.actions] == [("R01", "AUTO")] and [e.op.kind for e in r.write_entries] == ["attach_document", "set_status"]
+    step = c.read_step("amounts")
+    assert step["version"] == 1 and step["charges"] == []
+    assert [(t["line_id"], t["po_line_id"], t["quantity"], t["price"], t["basis"], t["expected"], t["printed"], t["given"], t["text"], t["why"])
+            for t in step["totals"]] == [("1", "1", "6", "27.90", "1", "167.40", ["167,40"], True, "167,40", None),
+                                         ("2", "2", "500", "4.50", "100", "22.50", ["22,50"], True, "22,50", None)]
+    assert [(t["source"]["page"], t["source"]["line"]) for t in step["totals"]] == [(1, 8), (1, 9)]
+    assert [one["unit_price"]["value"] for one in c.read_step("read_document")["lines"]] == [None, None]
+    assert step_names(c) == AMOUNTS_STEP_FILES and [one["name"] for one in audit(c)["steps"]] == AMOUNTS_AUDIT_STEPS
+    recorded = audit(c)
+    assert recorded["steps"][4]["payload"] == step and "amounts" in recorded["timings"] and recorded["settings"]["proven_by_amounts"] is True
+
+
+def test_the_same_confirmation_goes_to_the_buyer_for_each_total_with_the_setting_off(tmp_path, madeup_out):
+    """With proven_by_amounts off, as it is by default, a01 is what it was: each line that prints a total and no price is "total only" and
+    an item of the buyer, whose values are none. There is no step 05_amounts, the audit record has none, and its settings do not name
+    proven_by_amounts."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "a01_total_equals", on=False)
+    assert r.status == "review" and r.findings.flags == [] and [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [
+        ("price", ["1"], "total only"), ("price", ["2"], "total only")]
+    assert [(i.finding_id, i.reason, i.po_value, i.doc_value) for i in r.review_items] == [("U1", "total only", None, None),
+                                                                                           ("U2", "total only", None, None)]
+    assert step_names(c) == sorted(STEP_FILES) and [one["name"] for one in audit(c)["steps"]] == AUDIT_STEPS
+    assert "proven_by_amounts" not in audit(c)["settings"] and "amounts" not in audit(c)["timings"]
+
+
+def test_a_total_one_cent_off_is_never_made_the_same_and_the_buyer_sees_it_beside_the_sum(tmp_path, madeup_out):
+    """a02: the total of line 1 is 167,41 where 6 pieces at 27,90 make 167,40. The step gives that line no price, so the comparison, run
+    as it is, leaves it "total only", and the case goes to the buyer; line 2, whose total is right, is a match. The review item shows
+    the sum and the amount printed (6 x 27.90 = 167.40 against 167,41) with the row it stands on, and the review page shows them in the
+    row of the item without a line of page code for them. The step's record says why in words."""
+    from aid.review.app import load_case_view
+
+    d, c, r = amounts_run(tmp_path, madeup_out, "a02_one_cent_off")
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["1"], "total only")] and r.findings.flags == []
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["2"], "12.50")]
+    assert r.status == "review" and [(i.finding_id, i.field, i.reason) for i in r.review_items] == [("U1", "price", "total only")]
+    [item] = r.review_items
+    assert (item.po_value.text, item.doc_value.text) == ("6 x 27.90 = 167.40", "167,41")
+    assert item.doc_value.source == SourceRef(page=1, line=8, text="1 KM-3122 Terugslagklep DN20 6 st 167,41 16-11-2026")
+    [first, second] = c.read_step("amounts")["totals"]
+    assert (first["given"], first["printed"], first["expected"], first["text"]) == (False, ["167,41"], "167.40", None)
+    assert first["why"] == "the amount printed on the row of the line, 167,41, is not 6 x 27.90 = 167.40" and second["given"] is True
+    view = load_case_view(c, d.store)
+    [row] = [one for one in (*view.flags, *view.uncompared) if one.field == "price"]
+    assert (row.po_value, row.doc_value, row.doc_source) == ("6 x 27.90 = 167.40", "167,41", "p1 r8: 1 KM-3122 Terugslagklep DN20 6 st 167,41 16-11-2026")
+    from aid.review.page import page_rows
+    assert page_rows([row], "nl")[0][:5] == [row.item_id, "Prijs", "1", "6 x 27.90 = 167.40", "167,41"], page_rows([row], "nl")
+    assert page_rows([row], "en")[0][:5] == [row.item_id, "Price", "1", "6 x 27.90 = 167.40", "167,41"], page_rows([row], "en")
+    off = run_case(open_upload_case(d.settings.cases_root, [AMOUNTS_DIR / "a02_one_cent_off.pdf"], c.po_number, "confirmation", LATER),
+                   with_settings(d, proven_by_amounts=False))
+    assert [(u.po_line_ids, u.reason) for u in off.findings.uncompared] == [(["1"], "total only"), (["2"], "total only")]
+    assert off.findings.uncompared[0] == r.findings.uncompared[0]     # the line the step left is what it was, to the letter
+    assert [(i.po_value, i.doc_value) for i in off.review_items] == [(None, None)] * 2
+
+
+def test_a_total_on_a_scan_is_proven_when_text_recognition_read_its_row(tmp_path, madeup_out, replayed_ocr):
+    """a03 is a scan of a confirmation with totals that are right. With scan_reading on the aid reads it through its searchable copy,
+    every value proven on a row read at 0.90 or more (Task 5), and with proven_by_amounts on each total is proven on the row of its
+    line, whose page and line number are those of the copy: both prices are the same and the case closes. With proven_by_amounts off
+    the same reading leaves "total only"."""
+    from aid.practice.make import AMOUNTS_CASES
+    from aid.readers.ocr_text import searchable_copy
+    from aid.tests.test_proven_amounts import PerfectReader
+
+    case = next(case for case in AMOUNTS_CASES if case.name == "a03_scan")
+    copy = tmp_path / "work" / "a03_scan.searchable.pdf"
+    copy.parent.mkdir()
+    searchable_copy(AMOUNTS_DIR / "a03_scan.pdf", copy)
+    reader = lambda path, kind: read_supplier_document(path, PerfectReader(case, extract_lines(path)), kind)
+    results = {}
+    for on in (True, False):
+        d = amounts_deps(tmp_path / str(on), madeup_out, case, on, scan_reading=True).model_copy(update={"reader": reader})
+        c = open_case(d.settings.cases_root, "confirmation", [copy, AMOUNTS_DIR / "a03_scan.pdf"], case.po_number, NOW)
+        results[on] = (c, run_case(c, d))
+    c, r = results[True]
+    assert (r.status, r.error, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", None, [], [], [])
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["1"], "84.20"), (["2"], "3.15")]
+    totals = c.read_step("amounts")["totals"]
+    assert [(t["line_id"], t["given"], t["text"], t["expected"]) for t in totals] == [("1", True, "421,00", "421.00"), ("2", True, "25,20", "25.20")]
+    assert all(t["source"]["text"].startswith(f"{t['line_id']} KM-312") for t in totals)
+    c, r = results[False]
+    assert [(u.po_line_ids, u.reason) for u in r.findings.uncompared] == [(["1"], "total only"), (["2"], "total only")] and r.status == "review"
+
+
+def test_a_total_that_stands_on_a_row_of_its_own_is_not_the_total_of_the_line(tmp_path, madeup_out):
+    """a04 prints the total of its line, 73,20, on a row of its own under the line. No value of the line cites that row, so the
+    comparison does not call the line "total only" but finds no price on the document, a difference as today: the step looks at nothing,
+    writes no step file, and the case goes to the buyer for it."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "a04_total_below")
+    assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("price", ["1"], "missing on the document")] and r.findings.uncompared == []
+    assert [(a.rule_id, a.reason) for a in r.actions] == [("R05", "no price on the document")] and r.status == "review"
+    assert step_names(c) == sorted(STEP_FILES) and [one["name"] for one in audit(c)["steps"]] == AUDIT_STEPS
+
+
+def test_a_made_up_confirmation_with_line_totals_only_is_a_match_with_the_setting_on(tmp_path, madeup_out):
+    """MU06 of the made-up set prints a line total on each of its three lines and no price, each the order's price times the quantity.
+    Today the three prices are "total only" and the case goes to the buyer; with proven_by_amounts on they are the same and the case
+    closes, with nothing else changed."""
+    off = deps(tmp_path / "off", madeup_out).model_copy(update={"reader": recorded_reader})
+    c, r = run(off, madeup_out, "MU06", "250106")
+    assert r.status == "review" and [(u.po_line_ids, u.reason) for u in r.findings.uncompared] == [(["1"], "total only"), (["2"], "total only"), (["3"], "total only")]
+    on = with_settings(deps(tmp_path / "on", madeup_out), proven_by_amounts=True).model_copy(update={"reader": recorded_reader})
+    c, r = run(on, madeup_out, "MU06", "250106")
+    assert (r.status, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", [], [], [])
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["1"], "64.00"), (["2"], "38.75"), (["3"], "6.20")]
+    assert [(t["line_id"], t["given"], t["printed"]) for t in c.read_step("amounts")["totals"]] == [
+        ("1", True, ["192,00"]), ("2", True, ["77,50"]), ("3", True, ["74,40"])]
+
+
+def test_a_transport_charge_of_an_order_line_of_one_is_compared_as_any_price_with_proven_by_amounts_on(tmp_path, madeup_out):
+    """t01: the order has a free-text line for transport, "Transportkosten" at 45,00 for 1 piece (item code INK), and the confirmation
+    prints the charge as a row of its own, its words and 45,00, with no quantity and no unit. The frozen matching pairs the two by their
+    description; the step gives the charge the quantity 1 and the unit of the order line, and the comparison finds its price, quantity,
+    unit and day the same: the case closes. Without the step the charge is a quantity and a unit missing on the document, which the aid
+    asks the supplier, and its price is "unknown unit conversion"."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "t01_transport_of_one")
+    assert (r.status, r.error, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", None, [], [], [])
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["1"], "12.50"), (["2"], "45.00")]
+    assert [(pair["po_line_ids"], pair["doc_line_ids"], pair["basis"]) for pair in c.read_step("match")["pairs"]] == [
+        (["1"], ["1"], "code"), (["2"], ["90"], "description")]
+    assert c.read_step("amounts") == {"version": 1, "totals": [], "charges": [
+        {"line_id": "90", "po_line_id": "2", "item_code": "INK", "quantity": "1", "unit": "pc", "given": True, "why": None}]}
+    assert step_names(c) == AMOUNTS_STEP_FILES and [one["name"] for one in audit(c)["steps"]] == AMOUNTS_AUDIT_STEPS
+    d, c, r = amounts_run(tmp_path / "off", madeup_out, "t01_transport_of_one", on=False)
+    assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("quantity", ["2"], "missing on the document"), ("unit", ["2"], "missing on the document")]
+    assert [(u.field, u.reason) for u in r.findings.uncompared] == [("price", "unknown unit conversion")]
+    assert [(a.rule_id, a.route) for a in r.actions] == [("R06", "ASK"), ("R09", "REVIEW")]
+
+
+def test_a_transport_charge_of_an_order_line_of_two_goes_to_the_buyer_as_it_did(tmp_path, madeup_out):
+    """t02: the order's free-text line is of 2 pieces at 22,50, and the charge prints 45,00 and no quantity: the step does not guess that
+    it is for both. The record says so, and the findings are those of the setting off, to the letter."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "t02_transport_of_two")
+    assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("quantity", ["2"], "missing on the document"), ("unit", ["2"], "missing on the document")]
+    assert [(u.field, u.reason) for u in r.findings.uncompared] == [("price", "unknown unit conversion")] and r.status == "review"
+    [charge] = c.read_step("amounts")["charges"]
+    assert (charge["line_id"], charge["po_line_id"], charge["given"], charge["quantity"], charge["unit"]) == ("90", "2", False, None, None)
+    assert "quantity of 2" in charge["why"]
+    again = run_case(open_upload_case(d.settings.cases_root, [AMOUNTS_DIR / "t02_transport_of_two.pdf"], c.po_number, "confirmation", LATER),
+                     with_settings(d, proven_by_amounts=False))
+    assert again.findings == r.findings and step_names(c) == AMOUNTS_STEP_FILES
+
+
+def test_a_transport_charge_at_another_price_is_a_difference_with_both_prices(tmp_path, madeup_out):
+    """t03: 52,00 against the order's 45,00 for 1 piece: given its quantity and its unit the charge is compared as any price, and the
+    difference is a flag with both prices, which the rules send to the buyer as any price above the threshold. The step accepted nothing."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "t03_transport_price_differs")
+    [flag] = r.findings.flags
+    assert (flag.field, flag.po_line_ids, flag.doc_line_ids, flag.detail, flag.po_value.value, flag.doc_value.value) == (
+        "price", ["2"], ["90"], "different", "45.00", "52.00")
+    assert flag.doc_value.source.text == "90 Transportkosten 52,00 16-11-2026" and r.findings.uncompared == []
+    assert [(a.rule_id, a.route, a.reason) for a in r.actions if a.rule_id != "R01"] == [("R05", "REVIEW", "price above threshold")]
+    assert r.status == "review" and [m.field for m in r.findings.matches if m.po_line_ids == ["2"]] == ["quantity", "unit", "delivery_date", "line_presence"]
+
+
+def test_a_step_file_of_an_earlier_attempt_is_removed_when_a_run_looks_at_nothing(tmp_path, madeup_out):
+    """The case of a01 is run again with the setting off: the step file 05_amounts of the first run is gone, so that the case folder and
+    the audit record say the same."""
+    d, c, r = amounts_run(tmp_path, madeup_out, "a01_total_equals")
+    assert "05_amounts.json" in step_names(c) and r.status == "closed"
+    again = run_case(c, with_settings(d, proven_by_amounts=False), rerun=True)
+    assert again.status == "review" and step_names(c) == sorted(STEP_FILES) and [one["name"] for one in audit(c)["steps"]] == AUDIT_STEPS
+
+
+def test_a_cart_and_a_case_without_a_selected_version_are_never_looked_at(tmp_path, madeup_out):
+    """proven_by_amounts concerns confirmations with an order: the case of a cart, and one whose order the store does not hold, are run
+    as they are with the setting on, and write no step 05_amounts."""
+    d = with_settings(deps(tmp_path, madeup_out), proven_by_amounts=True)
+    c, r = run(d, madeup_out, "CART01", "250421", kind="cart", document="CART01.html")
+    assert "05_amounts.json" not in step_names(c) and r.error is None
+    c = open_upload_case(d.settings.cases_root, [AMOUNTS_DIR / "a01_total_equals.pdf"], "259999", "confirmation", NOW)
+    r = run_case(c, d)
+    assert r.findings is None and "05_amounts.json" not in step_names(c) and [one["name"] for one in audit(c)["steps"]] == AUDIT_STEPS
+
+
+def test_with_proven_by_amounts_on_the_made_up_set_is_what_it_was_but_for_the_confirmation_with_line_totals_only(tmp_path, madeup_out):
+    """Every confirmation of the made-up set, read as the recorded answers read it, is run with the setting off and with it on: the status,
+    the findings and the reasons of the review items are the same for all of them but MU06, the one that prints line totals and no price.
+    The step looks at no line the comparison would not call "total only", and at no charge: the made-up set has none."""
+    from aid.madeup.generate import load_specs
+
+    differing = []
+    for spec in (one for one in load_specs(REPO_ROOT / "aid" / "madeup" / "spec") if one.confirmation):
+        seen = {}
+        for on in (False, True):
+            d = with_settings(deps(tmp_path / f"{spec.case_id}{on}", madeup_out), proven_by_amounts=on).model_copy(update={"reader": recorded_reader})
+            c, r = run(d, madeup_out, spec.case_id, spec.po.po_number)
+            seen[on] = (r.status, r.findings, [item.reason for item in r.review_items], [action.reason for action in r.actions])
+        if seen[False] != seen[True]:
+            differing.append(spec.case_id)
+    assert differing == ["MU06"]
+
+# --- Task 14 beside the pairing of lines in the supplier's own words (aid/own_words.py) and the pack size (Task 6b) ---
+
+def own_amounts_run(tmp_path, madeup_out, case, decider=None, **settings):
+    """The confirmation of the AmountsCase `case`, made in the test as aid/practice/make.py makes the practice ones, run as a case against its own order,
+    which the store holds, read by a perfect reader of it, with the settings as given on top of the test's own (the deciders stay those of deps() unless
+    one is given): the dependencies, the case and its result."""
+    from aid.practice.make import _amounts_confirmation_pdf, _amounts_po_pdf
+    from aid.tests.test_proven_amounts import PerfectReader
+
+    folder = tmp_path / "files"
+    folder.mkdir(parents=True)
+    confirmation, order = folder / f"{case.name}.pdf", folder / f"po_{case.po_number}.pdf"
+    confirmation.write_bytes(_amounts_confirmation_pdf(case))
+    order.write_bytes(_amounts_po_pdf(case))
+    d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update=settings))
+    d.store.add(order)
+    d = d.model_copy(update={"reader": lambda path, kind: read_supplier_document(path, PerfectReader(case, extract_lines(path)), kind)})
+    if decider is not None:
+        d = d.model_copy(update={"decider": decider})
+    c = open_upload_case(d.settings.cases_root, [confirmation], case.po_number, "confirmation", NOW)
+    return d, c, run_case(c, d)
+
+
+def test_a_transport_charge_that_the_decider_paired_in_its_own_words_is_given_its_quantity_and_unit(tmp_path, madeup_out):
+    """The order's free-text line is "Transportkosten" (item code INK, 1 piece at 45,00; the order line itself must name transport, so that a free-text
+    line "Diversen" is left alone, as the second reading of P31 has it) and the supplier prints its freight as "Vracht en verpakking" at 45,00,
+    with no quantity and no unit. The words are not alike, so the frozen matching leaves the two unpaired, and the pairing in the supplier's own words
+    (pair_own_words of aid/own_words.py, which asks the decider) pairs them: a pair of basis "model". The step of proven_by_amounts reads that pair as it
+    reads any matched pair, whatever its basis: the charge is given the quantity 1 and the unit of its order line, its price is compared, and the case
+    closes. With the setting off the same pair is a quantity and a unit missing on the document, as before; and the decider that pairs nothing leaves the
+    charge unpaired, which the step does not pair either."""
+    from aid.practice.make import DAY, AmountsCase, Ordered, Shown
+
+    case = AmountsCase("o01_freight_in_its_own_words", "253127", "S57",
+                       (Ordered("1", "KM-3130", "Koppeling 3/8", "10", "12.50"), Ordered("2", "INK", "Transportkosten", "1", "45.00")),
+                       (Shown("1", "KM-3130", "Koppeling 3/8", "10", "st", "12,50", "", DAY), Shown("90", "", "Vracht en verpakking", "", "", "45,00", "", DAY)),
+                       (("no", "", "10", "pc", "12.50"), ("no", "", "1", "pc", "45.00")))
+    d, c, r = own_amounts_run(tmp_path / "on", madeup_out, case, FakeDecider("2", 0.95), proven_by_amounts=True)
+    assert [(pair["po_line_ids"], pair["doc_line_ids"], pair["basis"]) for pair in c.read_step("match")["pairs"]] == [(["1"], ["1"], "code"), (["2"], ["90"], "model")]
+    assert c.read_step("amounts") == {"version": 1, "totals": [], "charges": [
+        {"line_id": "90", "po_line_id": "2", "item_code": "INK", "quantity": "1", "unit": "pc", "given": True, "why": None}]}
+    assert (r.status, r.error, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", None, [], [], [])
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["1"], "12.50"), (["2"], "45.00")]
+    d, c, r = own_amounts_run(tmp_path / "off", madeup_out, case, FakeDecider("2", 0.95))
+    assert [pair["basis"] for pair in c.read_step("match")["pairs"]] == ["code", "model"] and "05_amounts.json" not in step_names(c)
+    assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("quantity", ["2"], "missing on the document"), ("unit", ["2"], "missing on the document")]
+    d, c, r = own_amounts_run(tmp_path / "none", madeup_out, case, FakeDecider(None, 0.0), proven_by_amounts=True)
+    assert [pair["po_line_ids"] for pair in c.read_step("match")["pairs"]] == [["1"]] and "05_amounts.json" not in step_names(c)
+    assert (r.status, [(a.rule_id, a.route) for a in r.actions], [(f.field, f.po_line_ids, f.doc_line_ids, f.detail) for f in r.findings.flags]) == (
+        "waiting", [("R07", "ASK")], [("line_presence", ["2"], [], "missing line"), ("line_presence", [], ["90"], "extra line")])
+
+
+def test_a_total_in_boxes_is_proven_after_the_pack_size_converted_the_line_and_the_two_steps_stand_in_order(tmp_path, madeup_out):
+    """A line in boxes that prints a total and no price (4 boxes, 25 pieces to a box in its description, 200,00) against an order of 100 pieces at
+    2,00, and a transport charge of the kind of t01. With both settings on the step of the pack size converts the line first, and the step of the
+    amounts reads what it gives: 100 pieces times 2.00 is the printed total, so the line is given its price and the charge its quantity and unit, and
+    the case closes. Step 02 holds the reading as it was read, and both step files stand, 05_pack_size.json and 05_amounts.json, with the steps
+    pack_size, amounts and compare in that order in the audit. With proven_by_amounts alone the unit of the line is not the order's, so its price stays a
+    total only; with pack_size_conversion alone the line is converted but still has no price, and the charge has no quantity and no unit."""
+    from aid.practice.make import DAY, AmountsCase, Ordered, Shown
+
+    case = AmountsCase("o02_total_in_boxes", "253128", "S58",
+                       (Ordered("1", "KM-3131", "Moer M8", "100", "2.00"), Ordered("2", "INK", "Transportkosten", "1", "45.00")),
+                       (Shown("1", "KM-3131", "Moer M8, doos à 25 st", "4", "doos", "", "200,00", DAY), Shown("90", "", "Transportkosten", "", "", "45,00", "", DAY)),
+                       (("no", "", "100", "pc", "2.00"), ("no", "", "1", "pc", "45.00")))
+    d, c, r = own_amounts_run(tmp_path / "both", madeup_out, case, proven_by_amounts=True, pack_size_conversion=True)
+    assert (r.status, r.error, r.review_items, r.findings.flags, r.findings.uncompared) == ("closed", None, [], [], [])
+    assert [(m.po_line_ids, m.value) for m in r.findings.matches if m.field == "price"] == [(["1"], "2.00"), (["2"], "45.00")]
+    assert [(one["quantity"]["value"], one["unit"]["value"], one["unit_price"]["value"]) for one in c.read_step("read_document")["lines"]] == [
+        ("4", "doos", None), (None, None, "45.00")]
+    assert [(item["line_id"], item["converted"]["quantity"]["value"], item["converted"]["unit"]["value"]) for item in c.read_step("pack_size")["converted"]] == [
+        ("1", "100", "pc")]
+    assert [(t["line_id"], t["quantity"], t["given"], t["text"]) for t in c.read_step("amounts")["totals"]] == [("1", "100", True, "200,00")]
+    assert [(charge["line_id"], charge["given"]) for charge in c.read_step("amounts")["charges"]] == [("90", True)]
+    assert step_names(c) == sorted([*STEP_FILES, "05_pack_size.json", "05_amounts.json"])
+    names = [one["name"] for one in audit(c)["steps"]]
+    assert names[names.index("match"):names.index("route")] == ["match", "pack_size", "amounts", "compare"]
+    d, c, r = own_amounts_run(tmp_path / "amounts", madeup_out, case, proven_by_amounts=True)
+    assert r.status == "review" and "05_pack_size.json" not in step_names(c) and "05_amounts.json" in step_names(c)
+    assert [(t["line_id"], t["given"], t["why"]) for t in c.read_step("amounts")["totals"]] == [("1", False, "the unit of the line, doos, is not the order's, pc")]
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["1"], "total only"), ("quantity", ["1"], "unknown unit conversion")]
+    d, c, r = own_amounts_run(tmp_path / "pack", madeup_out, case, pack_size_conversion=True)
+    assert r.status == "review" and "05_pack_size.json" in step_names(c) and "05_amounts.json" not in step_names(c)
+    assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("quantity", ["2"], "missing on the document"), ("unit", ["2"], "missing on the document")]
+    assert [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [("price", ["1"], "total only"), ("price", ["2"], "unknown unit conversion")]

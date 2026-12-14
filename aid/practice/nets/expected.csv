@@ -1,0 +1,13 @@
+file,class,po_number,to_buyer,reason,item_code,quantity,unit,price,date
+n01_dark_MU01.pdf,confirmation,250101,yes,most lines of the page are read below the confidence threshold: the page cannot be trusted,KM-1001,10,pc,12.50,2026-11-16
+n01_dark_MU01.pdf,confirmation,250101,yes,most lines of the page are read below the confidence threshold: the page cannot be trusted,KM-1002,4,pc,12.50,2026-11-16
+n01_dark_MU01.pdf,confirmation,250101,yes,most lines of the page are read below the confidence threshold: the page cannot be trusted,KM-1003,6,pc,12.50,2026-11-16
+n02_total_reached.pdf,confirmation,253130,no,,KM-3130,6,pc,27.90,2026-11-16
+n02_total_reached.pdf,confirmation,253130,no,,KM-3131,4,pc,18.30,2026-11-16
+n02_total_reached.pdf,confirmation,253130,no,,KM-3132,8,pc,3.15,2026-11-16
+n03_total_not_reached.pdf,confirmation,253131,yes,"the lines add up to 487,00 and the scan prints a total of 537,00",KM-3133,5,pc,84.20,2026-11-16
+n03_total_not_reached.pdf,confirmation,253131,yes,"the lines add up to 487,00 and the scan prints a total of 537,00",KM-3134,4,pc,12.50,2026-11-16
+n03_total_not_reached.pdf,confirmation,253131,yes,"the lines add up to 487,00 and the scan prints a total of 537,00",KM-3135,5,pc,3.20,2026-11-16
+n04_turned_photo_MU01.jpg,confirmation,250101,yes,the photo cannot be turned upright: its rows slope 37 degrees,KM-1001,10,pc,12.50,2026-11-16
+n04_turned_photo_MU01.jpg,confirmation,250101,yes,the photo cannot be turned upright: its rows slope 37 degrees,KM-1002,4,pc,12.50,2026-11-16
+n04_turned_photo_MU01.jpg,confirmation,250101,yes,the photo cannot be turned upright: its rows slope 37 degrees,KM-1003,6,pc,12.50,2026-11-16

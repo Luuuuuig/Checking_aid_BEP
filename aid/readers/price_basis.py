@@ -11,7 +11,7 @@ settle(doc, rows) settles the basis of each confirmation line with a certain pri
 1. the basis stated on the line;
 2. the basis stated in the title of the price column, or in words;
 3. the basis that the line's own amount proves: quantity times price divided by the basis is the line amount printed on the line,
-   for exactly one basis of 1, 100 or 1000 (or the basis stated);
+   for exactly one basis of 1, 10, 100 or 1000 (or the basis stated);
 4. none of these: per one unit, as Yijie decided on 4 December for a confirmation that states no basis anywhere.
 
 The record keeps where a basis came from in DocValue.origin when the line does not state it: "title" (a title or words), "amount"
@@ -55,10 +55,11 @@ that holds an amount with exactly two decimals (comparison._AMOUNT) written with
 when the price prints no decimals; not a percentage (a "%" in the word or in the word after it), not a day without its year
 ("18.12."), not the first word that is the line's printed net price (the net price column) when the reader read one, and not equal
 to the quantity, the discount or the stated basis. The line's amount for a basis b is its net price (its unit price less its
-discount when it has none) times the quantity divided by b, rounded half up to the cent; b of 1, 100, 1000 and the basis stated is
-proven when its amount is among the money and no other b has the same amount. The amount proves a basis when exactly one b is proven,
-with that money word as its text and the price's row as its source. A b equal to the line's quantity, whose amount is the net price
-itself, is tried only where the amount can put a basis in doubt: the amount never fills or confirms a basis equal to the quantity.
+discount when it has none, as it is or rounded to two, three or four decimals) times the quantity divided by b, rounded half up to the
+cent; b of 1, 10, 100, 1000 and the basis stated is proven when its amount is among the money and no other b has the same amount. The
+amount proves a basis when exactly one b is proven, with that money word as its text and the price's row as its source. A b equal to
+the line's quantity, whose amount is the net price itself, is tried only where the amount can put a basis in doubt: the amount never
+fills or confirms a basis equal to the quantity.
 
 The rules, for a line whose price (its net price if it states one, else its unit price) has a value and is certain; any other line
 has no price to settle a basis for and is left as it is:
@@ -74,14 +75,20 @@ has no price to settle a basis for and is left as it is:
   value is settled by the title that gives the same basis (origin "title", the title's text and row), else by the amount that proves
   it (origin "amount"), which is in doubt by the title when a title of its price columns states another basis (the title then
   disagrees with the amount); else it stays uncertain, and an amount that proves another basis is its doubt.
-- A basis with a text that reads as no basis ("doos"), on a row that is no line row, is replaced by the title's basis; else it stays.
+- A basis with a text that reads as no basis ("doos"), on a row that is no line row, is replaced by the title's basis. Without a
+  title that states a basis, such a text that holds no digit and stands, as whole words, on the row where its quote is found, a row
+  that is no line row (the title of the price column itself, "Prijs", "Price", which the prompt lets the reader give for a basis
+  printed once for a column) states no basis: the line is then settled as one that states none, by the next rule but one. Any other
+  such text stays: one on the line's own row, one whose quote no row holds, one that is not on the row of its quote, and one that
+  holds a digit.
 - A basis marked uncertain without a value or a text (one the model saw and could not read) is left as it is: nothing fills it.
 - A line that states no basis at all (no value, no text, and not marked uncertain) takes the title's basis (origin "title"); when its
   price columns' titles disagree, its basis has no value, the titles' texts joined by " / " and the lower title row as its source,
   and is uncertain, never assumed. Without a title the amount fills it (origin "amount"), and without either it is per one:
   DocValue(value="1", origin="assumed").
 - A basis kept or settled certain by the first two rules or by a title is in doubt when the amount proves another basis.
-A basis with a value or a text, or one marked uncertain, is never replaced by an assumed one. On a scan or an image (no rows) only
+A basis with a value, or one marked uncertain without a text, is never replaced by an assumed one, and neither is one with a text,
+but for the title without a digit of the rule above. On a scan or an image (no rows) only
 the first two rules hold, by the model's own page and line numbers, a basis that cannot be placed stays as it was read, and a line
 that states no basis is assumed per one. settle gives a new Document and never changes the one it is given; a line whose basis has
 an origin or a doubt was settled before and is left as it is, so a settled Document settles to itself. A Document of another kind
@@ -141,7 +148,7 @@ from aid.readers.pdf_text import TextRow, TextWord, _squash
 from aid.schema import (_NUMBER, _SPACES, BasisDoubt, DocLine, DocValue, Document, SourceRef, normalize_basis, normalize_date,
                         normalize_number)
 
-CANDIDATES = (1, 100, 1000)                         # the bases an amount can prove, besides the basis stated
+CANDIDATES = (1, 10, 100, 1000)                     # the bases an amount can prove, besides the basis stated
 _CENT = Decimal("0.01")
 _SHORT_DATE = re.compile(r"[0-9]{1,2}\.[0-9]{1,2}\.")       # a day without its year: "18.12."
 _NUMBER_ALONE = re.compile(r"\s*[0-9][0-9.,' ]*\.?\s*")      # a title that is a number and nothing else ("2026") states no basis
@@ -245,8 +252,11 @@ class _Reading:
         if basis.text is not None:                                                  # a text that reads as no basis
             if where not in self.data and title is not None:
                 return self._checked(line, _settled(title, "title"))
-            return basis
-        if basis.uncertain:                                                         # seen, and not read: never filled
+            found = self._found(basis.source) if basis.source is not None else None
+            if found is None or found in self.data or _has_digit(basis.text) or not self._on_row(basis.text, found):
+                return basis                        # on the line's own row, on no row the aid finds, or with a number it cannot read
+            # a title or words without a number that state no basis: the document states none there, so the rules below settle it
+        elif basis.uncertain:                                                       # seen, and not read: never filled
             return basis
         if title is not None:                                                       # 2. no basis on the line: the title's
             return self._checked(line, _settled(title, "title"))
@@ -380,7 +390,11 @@ class _Reading:
         bases = set(CANDIDATES) | ({int(stated)} if _whole(stated) else set())
         if settles:
             bases = {basis for basis in bases if basis != quantity}
-        expected = {basis: {(net * quantity / basis).quantize(_CENT, rounding=ROUND_HALF_UP)} - {Decimal(0)} for basis in bases}
+        nets = {net}
+        if line.net_price.value is None and discount:
+            nets |= {net.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) for places in (2, 3, 4)}
+        expected = {basis: {(price_ * quantity / basis).quantize(_CENT, rounding=ROUND_HALF_UP) for price_ in nets} - {Decimal(0)}
+                    for basis in bases}
         proven = [basis for basis, amounts in expected.items() if any(value in amounts for _, value in money)
                   and not any(amounts & other for other_basis, other in expected.items() if other_basis != basis)]
         if len(proven) != 1:

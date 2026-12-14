@@ -142,7 +142,7 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
     """Review Focus 1: the case list and the hidden dropdown never disagree. case_list_followed gives the list the dropdown's choices and
     its value, on the change of "Zaak" and chained after every listener whose output is "Zaak": the page's load, "Lijst vernieuwen",
     the language switch, the timer (with the tab's select), "Oudste zaak openen" and "Volgende zaak openen", "Zaak afsluiten", "Als
-    afgehandeld noteren" and the reads after those two presses. It takes the case as the browser sent it, as the timer does, so that a
+    afgehandeld noteren", "Als bevestiging bij deze inkooporder openen" (package P31, Task 7) and the reads after those presses. It takes the case as the browser sent it, as the timer does, so that a
     case a close has just taken out of the list is no refusal; and it skips the queue."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     follow = handler_of(page, "case_list_followed")
@@ -150,7 +150,9 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
     assert follow.queue is False and follow.preprocess is False and follow.show_progress == "hidden"
     dropdown = case_choice(page)
     feeding = {getattr(f.fn, "__name__", "") for f in page.fns.values() if dropdown in f.outputs} - {"case_list_picked", "all_cases_opened"}
-    assert feeding == {"opened", "refreshed", "relabel", "queue_ticked", "close", "oldest_opened", "handled_marked", "queue_after_close"}
+    assert feeding == {"opened", "refreshed", "relabel", "queue_ticked", "close", "oldest_opened", "handled_marked", "queue_after_close",
+                       "case_rechecked",
+                       "item_placed"}                     # the last: "Als bevestiging bij deze inkooporder openen" (package P31, Task 7)
     for name in feeding:
         for key, after in followers(page, name).items():
             if dropdown in page.fns[key].outputs:
@@ -210,19 +212,16 @@ def test_the_case_list_tells_the_page_the_group_of_each_case(tmp_path, madeup_ou
 
 
 def test_the_panel_stacks_its_parts_and_scrolls_up_and_down(tmp_path, madeup_out):
-    """Review Focus 3, after the second reader: the page library's columns wrap (flex-wrap) and grow by their scale, beside a minimum
-    width of 320 px of their own, so that the case's part and the close's part stood side by side in a long case, the close outside
-    the window, and shared the panel's height in a short one, the close halfway down. The panel stacks them in one column that does
-    not wrap, so that it scrolls up and down; neither part grows (scale 0) or claims a width (min_width 0), so that the close stands
-    at the panel's foot (margin-top: auto). The line of a case that left the list stands in the panel's margins."""
+    """The decision body fills the remaining space and scrolls between the title and close controls."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
-    for name in ("review-case", "review-close"):
-        assert (parts[name].scale, parts[name].min_width) == (0, 0), name
+    assert (parts["review-case"].scale, parts["review-case"].min_width) == (1, 0)
+    assert (parts["review-close"].scale, parts["review-close"].min_width) == (0, 0)
     css = look.REVIEW_CSS
     assert _rule(css, "#review-panel")["flex-wrap"] == "nowrap"
     assert _rule(css, "#review-panel #review-close")["margin-top"] == "auto"
     assert _rule(css, "#review-panel #review-gone")["padding"] == "12px 16px 0"
+    assert _rule(look.BUYER_WORKSPACE_CSS, "#review-panel #review-case")["overflow-y"] == "auto"
 
 
 def test_the_case_list_is_one_stop_for_the_keyboard():
@@ -418,7 +417,7 @@ def test_a_point_shows_its_number_heading_state_values_and_source(tmp_path, made
     assert '<span class="ia-point-no">1</span>' in head and text(head).startswith("1 Prijs, regel 1")
     assert '<span class="ia-point-state ia-point-open">' in head and '<span class="ia-point-state ia-point-decided">' in head
     assert text(head).endswith(f"{nl['point_open']}{nl['point_decided']}")
-    assert text(values) == "Inkooporder 12,50 → leverancier 14,00" and text(reason) == "Prijsverschil boven de drempel"
+    assert text(values) == "Inkooporder 12,50 → Leverancier 14,00" and text(reason) == "Prijsverschil boven de drempel"
     source = re.search(r'<details class="ia-point-source"><summary>(.*?)</summary>(.*?)</details>', what)
     assert source.group(1) == nl["review_source"] and text(source.group(2)).startswith(nl["source_po"]) and nl["source_doc"] in source.group(2)
     css = look.REVIEW_CSS
@@ -452,12 +451,18 @@ def test_the_language_switch_relabels_layout_b(tmp_path, madeup_out):
     short words follow the rendering of the rows, which reads the language."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     assert bound(page, "review_b_relabelled") == ([("Taal", "change")], ["Taal", "Zaak", "State"],
-                                                  ["review-cases-title", "review-case-title", "review-comparison", "review-left"])
+                                                  ["review-cases-title", "review-case-title", "review-comparison", "review-left",
+                                                   "review-recheck-pick", "review-all-recheck", "review-recheck-note", "review-case-recheck"])
     relabelled = handler_of(page, "review_b_relabelled")
     assert relabelled.queue is False and relabelled.preprocess is False and relabelled.show_progress == "hidden"
-    assert called(page, "review_b_relabelled", "nl", None, None) == {"review-cases-title": "## Zaken", "review-case-title": "",
-                                                                       "review-comparison": {"__type__": "update", "label": "Vergelijking · Afwijkingen 0 · Niet te vergelijken 0 · Overeenkomsten 0", "visible": False},
-                                                                       "review-left": ""}
+    assert called(page, "review_b_relabelled", "nl", None, None) == {
+        "review-cases-title": "## Zaken", "review-case-title": "",
+        "review-comparison": {"__type__": "update", "label": "Vergelijking · Afwijkingen 0 · Niet te vergelijken 0 · Overeenkomsten 0", "visible": False},
+        "review-left": "",
+        "review-recheck-pick": {"__type__": "update", "choices": [], "label": STRINGS["nl"]["review_recheck_pick"]},
+        "review-all-recheck": {"__type__": "update", "value": STRINGS["nl"]["review_recheck"]},
+        "review-recheck-note": "",
+        "review-case-recheck": {"__type__": "update", "value": STRINGS["nl"]["review_recheck"], "visible": False}}
     c, _ = run(d, madeup_out, "MU06", "250106", now=NOW + timedelta(minutes=2))
     state = shown_state(page, c)
     english = called(page, "review_b_relabelled", "en", c.case_id, state)

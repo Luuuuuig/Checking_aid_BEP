@@ -14,6 +14,12 @@ the answer.
   used.
 - RecordedClient replays recorded answers, one JSON file per request named by the request's digest, so that no test calls
   the model. Given a live client, it sends a request it has no answer for and records the answer.
+- A client whose route takes no pictures says so with the attribute takes_images = False (the Copilot client does); a client without
+  the attribute takes them. The LLM reader (aid/readers/supplier_llm.py) then asks it for the searchable copy of a scan as a PDF,
+  and not for the pictures of the scan.
+- The LLM reader marks the answer it returns with the system prompt of the request it answers (LlmResponse.system), since only the
+  reader knows which prompt a request carried (that of a PDF with text, or that of a scan, which a route without pictures never
+  gets); the audit record names the hash of that prompt. No client sets it, and a recorded answer never holds it.
 """
 import base64
 import hashlib
@@ -64,6 +70,9 @@ class LlmResponse:
     cost_eur: Decimal | None = None
     request_id: str | None = None
     attempts: int = 1
+    # The system prompt of the request this answer is to, set by the LLM reader that built the request (see the module docstring): None
+    # for an answer that no reader has marked. It is no part of what an answer is, so it does not count in a comparison or show in a repr.
+    system: str | None = field(default=None, compare=False, repr=False)
 
 
 class ReaderError(Exception):
@@ -83,6 +92,13 @@ class LlmClient(Protocol):
     name: str
 
     def complete(self, req: LlmRequest) -> LlmResponse: ...
+
+
+def takes_images(client) -> bool:
+    """Whether the route behind `client` takes pictures in a request (LlmRequest.images): it does unless the client says
+    takes_images = False, as the Copilot client does, whose route takes text only and which refuses a request with an image. A
+    decider (aid/decider.py) puts the pictures that a decision carries into its request only over a route that takes them."""
+    return bool(getattr(client, "takes_images", True))
 
 
 class RecordedClient:
@@ -110,6 +126,7 @@ class RecordedClient:
     def record(self, req: LlmRequest, response: LlmResponse) -> Path:
         """Write `response` as the answer to `req` and return its file."""
         data = asdict(response) | {"cost_eur": None if response.cost_eur is None else str(response.cost_eur)}
+        data.pop("system")                       # the prompt of the request is the request's, and its digest names the file
         self.dir.mkdir(parents=True, exist_ok=True)
         path = self.dir / f"{req.digest()}.json"
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

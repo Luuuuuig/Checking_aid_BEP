@@ -1,6 +1,8 @@
 """The strings of the review page, in Dutch (the default) and in English, with the same keys in both languages.
 
-A key with a prefix labels a value of the aid: "field:<field>" a field of the comparison, "pair:<kind>" the kind of a matched pair,
+A key with a prefix labels a value of the aid: "field:<field>" a field of the comparison, "pair:<kind>" the kind of a matched pair
+("pair:combined" is the line the page says of order lines that the supplier confirmed together on one line, package P31, Task 13:
+"{lines}" stands for the numbers of those order lines, joined by a comma, and by "combined_and" before the last),
 "kind:<kind>" a write operation, "status:<status>" the status of a case, and "reason:<text>" a reason of a row (the reason of a
 review item, the detail of a flag or the reason of an uncompared item). A reason key that ends in " *" labels every reason that
 begins with the text before the asterisk, for the reasons that name a write or a number of days; in such a label "{count}" stands
@@ -16,7 +18,11 @@ message was written as a file because the settings say so, into {folder}; "messa
 close that did nothing because a reply filed with the case could not be read at that moment. "state:<state>" is what a case is now
 (STATES of aid/review/status.py), and "state:look" and "state:looked" what a document is that the intake left to the buyer, before
 and after he noted it as handled; "fail:<reason>" says why a failed case failed and "look:<reason>" why the intake left a document
-to the buyer, each by its kind (REASONS and LOOK_REASONS of aid/review/status.py), never by the error or the scan's own reason.
+to the buyer, each by its kind (REASONS and LOOK_REASONS of aid/review/status.py: "look:unsure" and "look:supplier" are those of a
+scan read with OCR, whose one number has no item code of its order beside it and whose order is of another supplier than its sender's,
+"look:unfirm" that of a scan whose number was read below the confidence or has another order one digit away with an item code of the
+page too, "look:pages" that of a document of more scanned pages than are read, and "look:stuck" that of a file that stays in the watched folder as an error for three passes in a row),
+never by the error or the scan's own reason.
 "review_tab_count" is the label of the tab "Beoordelen" while cases wait for the buyer. On the strip at the top of that tab,
 "chip:<state>" counts the cases of a state, "problem:<kind>" names a problem of the assistant (PROBLEMS of aid/review/status.py, a key
 that ends in "_one" for a count of one beside the one that ends in "_many") and "act:<place>" labels the button that opens the place
@@ -34,19 +40,36 @@ service that reads has no key in the store; while Copilot or the parser reads, t
 the button beside the answer of a close that opens the oldest waiting case with "review_next_preview" naming that case, and "review_gone"
 the line of a case on screen that left the list ("review_gone_handled" for a failed case noted as handled meanwhile). A failed case
 reads "case_failed_look" in the case list ("case_failed_handled" once it is noted as handled while it is on screen),
-"failed_notice" above its documents, with its "fail:<reason>", and "handled_go" on its
+"failed_notice" above its documents, with its "fail:<reason>" and, in the place of its {step}, when the audit record of the case names
+the step it failed at, the sentence "failed_step" with the step in words, "fail_step:<step>" (STEPS of aid/review/status.py), and
+"handled_go" on its
 button, whose press says "handled_done". A document the intake left to
 the buyer reads "item_label" in the case list ("item_label_handled" once it is noted as handled while it is on screen) and
 "item_name" in the fold, where "todo:look" says what the buyer does, and "chip:look" counts the documents that wait for him on the
 strip; chosen, it shows "item_notice", with its "look:<reason>" and "item_missing" behind it when its file is no longer on this PC,
-and the press of "handled_go" says "item_handled_done"; "item_gone" is the line of such a document on screen that left the list.
+and the press of "handled_go" says "item_handled_done"; "item_gone" is the line of such a document on screen that left the list. Beside
+it stands the field "place_choice" (with its hint "place_info"), whose choices read "place_option" ("place_option_bare" for an order
+without a supplier), short, and under which the reason of each order stands in a block of its own ("place_reasons_title" and a line "place_reason_line" for
+each order) with the reason of the order, "place_why:<why>" (WHY of aid/review/placing.py; "place_why:number_codes" when item
+codes of the order stand on the document as well, "place_why:sender_one" and "place_why:sender_two" when one or both figures of the
+page agree with the order), the warnings "place_warn:<kind>" of the doubts of that module, the button "place_go", and its answers:
+"place_done", "place_none" for no choice, "place_unknown" for an order the assistant does not hold and "place_scan_failed" for a scan whose text
+recognition failed (package P31, Task 8: with scan_reading on a scan is opened with its searchable copy).
 A case chosen on that tab has the headings "documents" and "record" above its documents and its lists, "undo_title" above the part
 to undo a write, and "empty:<list>" in the place of a list without a row. A decision row of it says where its values were read,
 "source_po" and "source_doc" with "source_place", and of a price whose basis its line did not state where the basis came from
 ("basis:title", "basis:amount" or "basis:assumed", with "basis:converted" when the price was converted to the basis of the purchase
 order), or that the line amount or the column title gives another basis than the one the reading gave ("basis:doubt_amount",
 "basis:doubt_title"), which the column Reden of the lists says after the reason; under the points, "basis:elsewhere_one" or
-"basis:elsewhere_many" counts the prices compared under a basis from elsewhere that have no point; and its note says "row_saved" once the decision is
+"basis:elsewhere_many" counts the prices compared under a basis from elsewhere that have no point; beside the values of a row the page says
+(package P31, Task 8; aid/review/row_notes.py) that a value was read from a scan ("scan:read", and for a value that the proof of the scan refused
+"scan:refused" with the two readings, "scan:both" or "scan:both_line", or "scan:unproven" where both read the same text, and "scan:unsure" when OCR was
+not sure of the line, the value named by
+"scan_value:<name>" where a row holds several), how a line was converted by its pack size ("pack:converted", "pack:left" with its reason in words,
+which "pack_reason:<form>" puts in the language for each form of reason that aid/readers/pack_size.py gives and "pack_word:<pack>" and
+"pack_decimals_<one|many>" complete; a doubt of the pack size, "pack_reason:doubt", is led by its sentence and then said reason by reason, each
+reason of aid/readers/pack_size.py by "pack_doubt:<form>", the same forms in both languages, with the document's own words, its places and its codes
+as they stand), and that a price was proven by a line total ("total:proven"); and its note says "row_saved" once the decision is
 saved, then for "Leverancier vragen" where the question goes ("row_asks", "row_asks_sender", "row_asks_no_address" or "row_asks_as_file"), or why it
 would not go, when the close would have no way to send it ("row_asks_unrouted:<cause>", by the cause of a mailer without a route:
 "no_mailbox", "no_password" or "settings"; or, after the supplier's address, "test_mode" for an address of the question that the
@@ -103,17 +126,39 @@ extension sends, which the connections show. "waiting_hint:po" and "waiting_hint
 that waits for its purchase order, {number}, or for the version {version} of it that the confirmation quotes; it sends the buyer to the
 tab "Bestanden" when that order stays away. "entered_values" is the line above the lists of the review tab on a case that was
 compared with values entered in Exact, {changes} being those values, each as "entered:<field>" names it by its line and its value;
-"entered_unread" stands in its place on a case that ran while the list of them could not be read. The keys that begin with "files"
-are the strings of the tab "Bestanden"
+"entered_unread" stands in its place on a case that ran while the list of them could not be read. The keys that begin with "replies"
+are the block above the decisions of a case whose supplier replied (aid/review/replies.py, replies_html of aid/review/page.py):
+"replies_title_one" and "replies_title_many" (with the {n} replies it counts) head it, "replies_from" and "replies_from_unknown" name
+the sender before the time, "replies_attachments" heads the names of the attachments, "replies_no_text" stands for a reply that holds
+no text and "replies_unreadable" for a file of the replies that cannot be read, naming its {file} and nothing else of it. The keys
+that begin with "earlier" and "help" are the help beside a point of the decision panel (aid/review/point_help.py): "earlier_title" (with
+the {n} prices it counts) heads the closed fold of the other prices of the article of a point "price above threshold", "earlier:<source>"
+words one price (the SOURCE of an Earlier of that module: "order" and "look" for a version of the purchase order and a look from an
+export, "ticked", "seen", "seen_export" and "written" for an article price of the list "In Exact invoeren" by how the aid knows it, "list"
+and "list_now" for the supplier's purchase price of the tab "Prijslijst", stored and as the aid knows it now), with {price}, {day} (", "
+and the day, or nothing), {version}, {file} and the names of the two tabs, {tab} and {list_tab}, and "earlier_more" says how many older
+prices are left out. "help_lead_*" and "help_address_*" are the line above, the button, the answer to an empty field and the answer to a
+save of the field under a point "no lead time known for the supplier" and one "no address for the supplier"
+("help_address_text_sender" when the field holds the sender of the e-mail the confirmation came in, which it names as its value), and
+"help_lead_conflict" and "help_address_conflict" the answer when the settings hold another value than the one the row was offered with (saved
+meanwhile elsewhere), which says that nothing was changed; "help_unavailable" the answer when the press cannot be saved at all; a refused value and a save that changes nothing are answered with
+the settings tab's own sentences ("settings_buyer_refused" with the label of its field, "settings_buyer_unchanged"). The reason of a
+run that was cut off, "reason:run cut off after writes: check the write log", has a label of its own. The keys
+that begin with "files" are the strings of the tab "Bestanden"
 (aid/review/intake.py): "files_refused:<reason>" the note of a file it refuses ("type_export" the one of a type while the export's
-columns are set), "files_column:<column>" a column of its table, "files_empty" the sentence in the place of that table while it has
+columns are set, and "type_pictures" and "type_export_pictures" those while scan_reading is on, which names the picture kinds the scan
+then reads, as "files_intro_pictures", "files_intro_export_pictures" and "other_drop_types_pictures" with
+"other_drop_types_export_pictures" do for the intro and the words of the drop zone), "files_column:<column>" a column of its table, "files_empty" the sentence in the place of that table while it has
 no line, "files_outcome:<outcome>" the label of an outcome of the intake file
 ("export_one" for an export of one purchase order, "case_unknown" for a case without one, "set_aside" with the {n} days a file stayed,
 "unread" for a case opened from a scan that failed at reading, by which the digest names that case too), "files_from_orders" the
 mark behind the label of a purchase order that the folder for orders of the work mailbox gave, "files_now" what the case
 of a line that opened one is now, behind its label, with "files_now:<state>" for its state (STATES of aid/review/status.py; a case in
 review has none, and keeps its label alone), "files_skipped:<key>" the label of a reason of a skip (intake.SKIPPED; "other" for a
-reason it does not know), "files_error" the label of
+reason it does not know; "scan_number" and "scan_supplier" for the two reasons of a scan read with OCR that the buyer looks at;
+"class" for a document skipped by its class, "class_ocr" and "class_decider" when OCR or the decider gave the class, each with the
+{kind} that "files_class:<class>" names),
+"files_error" the label of
 an error the scan does not tell apart and "files_error:<key>" that of an export refused (intake.EXPORT_REFUSED) and of a version the
 store holds from another file ("version"), each by intake.ERRORS. The keys that begin with "hand" are the strings of the
 tab "In Exact invoeren" (aid/review/hand_list.py), "hand_row:<kind>" the row of a change of that kind and "hand_row:article_price_back"
@@ -270,6 +315,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "entered:quantity": "regel {line}: aantal {value}",
         "entered_unread": ("De lijst In Exact invoeren kon niet worden gelezen: de assistent vergelijkt met de inkooporder zoals zij is "
                            "opgenomen."),
+        # The reply of a supplier above the decisions (P31, Task 9): the heading, the sender, the attachments, the lines for a reply
+        # with no text and for a reply that cannot be read.
+        "replies_title_one": "Antwoord van de leverancier",
+        "replies_title_many": "{n} antwoorden van de leverancier, het nieuwste eerst",
+        "replies_from": "Van",
+        "replies_from_unknown": "Van een onbekende afzender",
+        "replies_attachments": "Bijlagen",
+        "replies_no_text": "Dit antwoord bevat geen tekst.",
+        "replies_unreadable": "Een antwoord van de leverancier kan niet worden gelezen ({file}). Kijk in uw postvak.",
         "choose_write": "Kies eerst een schrijfactie.",
         "review_tab": "Beoordelen",
         "hand_tab": "In Exact invoeren",
@@ -431,18 +485,33 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_put_back_other_route_unread": ("Let op: de koppeling heeft niet gelezen wat er in Exact stond voordat de assistent de "
                                              "wijziging erin zette. Kijk in Exact welke waarde terug moet."),
         "files_tab": "Bestanden",
-        "files_title": "Een bestand aan de assistent geven",
-        "files_intro": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf of e-mail); de assistent verwerkt het "
-                        "binnen een minuut."),
-        "files_intro_export": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf of e-mail) of een export uit Exact "
-                               "(Excel of csv); de assistent verwerkt het binnen een minuut."),
+        "files_title": "Bestand toevoegen",
+        "files_intro": "Kies een inkooporder of orderbevestiging en geef het bestand aan de assistent.",
+        "files_intro_export": "Kies een inkooporder, orderbevestiging of export uit Exact en geef het bestand aan de assistent.",
+        "files_intro_pictures": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf, e-mail, of een scan of foto als png, "
+                                 "jpeg of tiff); de assistent verwerkt het binnen een minuut."),
+        "files_intro_export_pictures": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf, e-mail, of een scan of foto als "
+                                        "png, jpeg of tiff) of een export uit Exact (Excel of csv); de assistent verwerkt het binnen een "
+                                        "minuut."),
         "files_choose": "Kies een bestand",
         "files_give": "Aan de assistent geven",
-        "files_accepted": ("{name} is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee gebeurt, komt "
-                           "dan vanzelf in Laatst verwerkt."),
+        "files_recheck": "Opnieuw controleren",
+        "files_duplicate_found": ("Deze bevestiging (inkooporder {number}) is al eerder gecontroleerd. Druk op Opnieuw controleren om een "
+                                  "nieuwe zaak te openen zonder andere zaken of besluiten te wissen."),
+        "files_duplicate_found_unknown": ("Deze bevestiging is al eerder gecontroleerd (inkoopordernummer onbekend). Druk op Opnieuw "
+                                          "controleren om een nieuwe zaak te openen zonder andere zaken of besluiten te wissen."),
+        "files_recheck_started": ("Inkooporder {number} wordt opnieuw gecontroleerd. De assistent verwerkt de nieuwe zaak bij de volgende "
+                                  "ronde, binnen een minuut; andere zaken en besluiten blijven bewaard."),
+        "files_recheck_started_unknown": ("Deze bevestiging wordt opnieuw gecontroleerd. De assistent verwerkt de nieuwe zaak bij de "
+                                          "volgende ronde, binnen een minuut; andere zaken en besluiten blijven bewaard."),
+        "files_recheck_none": "Kies eerst een bevestiging die al eerder is gecontroleerd.",
+        "files_accepted": "{name} staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.",
         "files_refused:type": "{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml).",
         "files_refused:type_export": ("{name} is niet aangenomen: de assistent leest pdf, png, e-mail (.eml) en een export uit Exact (Excel "
                                       "of csv)."),
+        "files_refused:type_pictures": "{name} is niet aangenomen: de assistent leest pdf, png, jpeg, tiff en e-mail (.eml).",
+        "files_refused:type_export_pictures": ("{name} is niet aangenomen: de assistent leest pdf, png, jpeg, tiff, e-mail (.eml) en een "
+                                               "export uit Exact (Excel of csv)."),
         "files_refused:empty": "{name} is niet aangenomen: het bestand is leeg.",
         "files_refused:export": ("{name} is niet aangenomen: de assistent leest een export uit Exact pas als de kolommen zijn ingesteld "
                                  "onder Instellingen, Koppeling met Exact."),
@@ -507,13 +576,22 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_open_oldest": "Oudste zaak openen",
         "review_open_next": "Volgende zaak openen",
         "review_next_preview": "Volgende in de wachtrij: {case}",
+        "review_recheck": "Opnieuw controleren",
+        "review_recheck_pick": "Zaak opnieuw controleren",
+        "review_recheck_started": ("Inkooporder {number} staat klaar om opnieuw gecontroleerd te worden. De assistent verwerkt de nieuwe zaak "
+                                   "bij de volgende ronde, binnen een minuut."),
+        "review_recheck_started_unknown": ("De zaak staat klaar om opnieuw gecontroleerd te worden. De assistent verwerkt de nieuwe zaak bij de "
+                                           "volgende ronde, binnen een minuut."),
+        "review_recheck_pick_first": "Kies eerst een zaak om opnieuw te controleren.",
+        "review_recheck_failed": "Opnieuw controleren is niet gelukt: deze zaak kan niet opnieuw worden gecontroleerd.",
         "review_gone": "Inkooporder {po} staat niet meer op de lijst: de zaak is intussen afgesloten of vervangen. Kies een andere zaak.",
         "review_gone_handled": ("Inkooporder {po} staat niet meer op de lijst: de zaak is intussen als afgehandeld genoteerd. Kies een "
                                 "andere zaak."),
         "case_failed_look": "mislukt, zelf bekijken",
         "case_failed_handled": "mislukt, door u afgehandeld",
-        "failed_notice": ("**De assistent kon deze zaak niet afmaken:** {reason}. Bekijk het document van de leverancier en handel de "
+        "failed_notice": ("**De assistent kon deze zaak niet afmaken:** {reason}.{step} Bekijk het document van de leverancier en handel de "
                           "bevestiging zelf af in Exact. Druk daarna op Als afgehandeld noteren; de zaak gaat dan van de lijst."),
+        "failed_step": "Het ging mis tijdens {step}.",
         "handled_go": "Als afgehandeld noteren",
         "handled_done": "Inkooporder {po} staat als door u afgehandeld genoteerd en staat niet meer op de lijst.",
         "chip:look": "Zelf bekijken: {n}",
@@ -526,6 +604,33 @@ STRINGS: dict[str, dict[str, str]] = {
         "item_missing": "Het document staat niet meer op deze pc: zoek het in uw postvak, in de e-mail van {time}.",
         "item_handled_done": "Het document {file} staat als door u afgehandeld genoteerd en staat niet meer op de lijst.",
         "item_gone": "Het document {file} staat niet meer op de lijst: het is intussen als afgehandeld genoteerd. Kies een andere zaak.",
+        "place_choice": "Bij welke inkooporder hoort dit?",
+        "place_info": ("De assistent zet de meest waarschijnlijke inkooporders bovenaan. U kunt ook het nummer typen van een "
+                       "inkooporder die de assistent kent."),
+        "place_go": "Als bevestiging bij deze inkooporder openen",
+        "place_option": "Inkooporder {po} ({supplier})",
+        "place_option_bare": "Inkooporder {po}",
+        "place_reason_line": "{option}: {why}",
+        "place_reasons_title": "Waarom de assistent deze inkooporders noemt:",
+        "place_why:number": "het nummer van deze inkooporder staat in het document of de e-mail",
+        "place_why:number_codes": ("het nummer van deze inkooporder staat in het document of de e-mail, en {count} van haar "
+                                   "artikelcodes staan op het document"),
+        "place_why:codes": "{count} van de {total} artikelcodes staan op het document",
+        "place_why:sender": "de afzender is de leverancier van deze inkooporder",
+        "place_why:sender_one": ("de afzender is de leverancier van deze inkooporder, en het totaal of het aantal regels komt overeen "
+                                 "met het document"),
+        "place_why:sender_two": ("de afzender is de leverancier van deze inkooporder, en het totaal en het aantal regels komen "
+                                 "overeen met het document"),
+        "place_warn:order": "**Let op:** het document noemt een andere inkooporder: {names}.",
+        "place_warn:sender": "**Let op:** de afzender hoort bij leverancier {names}, deze inkooporder is van {supplier}.",
+        "place_warn:document": "**Let op:** het document noemt leverancier {names}, deze inkooporder is van {supplier}.",
+        "place_none": "Kies eerst een inkooporder, of typ het nummer van een inkooporder die de assistent kent.",
+        "place_unknown": ("De assistent kent inkooporder {po} niet: kies een andere, of typ het nummer van een inkooporder die de "
+                          "assistent kent."),
+        "place_scan_failed": ("De tekstherkenning (OCR) van dit document is mislukt, dus het is niet geopend: de assistent zou een scan lezen "
+                              "zonder te kunnen controleren wat hij leest. Probeer het later opnieuw, of bekijk het document zelf."),
+        "place_done": ("Het document {file} is geopend als bevestiging bij inkooporder {po}. De assistent leest het bij de volgende "
+                       "ronde en legt de zaak dan aan u voor. Het document staat niet meer op de lijst."),
         "files_now": "{label}. Nu: {state}.",
         "files_now:failed": "mislukt",
         "files_now:handled": "mislukt, door u afgehandeld",
@@ -556,6 +661,54 @@ STRINGS: dict[str, dict[str, str]] = {
         "basis:elsewhere_many": ("{n} prijzen buiten de punten hierboven zijn vergeleken met een prijseenheid die niet op hun regel stond "
                                  "(uit een kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder "
                                  "\"Vergelijking\" zegt welke en hoe."),
+        "scan:read": "De waarde van de leverancier is gelezen uit een scan",
+        "scan:refused": "De waarde van de leverancier is gelezen uit een scan, maar niet bevestigd door tekstherkenning (OCR)",
+        "scan:unproven": "De waarde van de leverancier is gelezen uit een scan, maar kon niet worden gecontroleerd",
+        "scan:both": "OCR: {ocr}, gelezen: {read}",
+        "scan:both_line": "OCR-regel: {line}; gelezen: {read}",
+        "scan:unsure": "OCR was niet zeker van deze regel ({confidence}%)",
+        "scan_value:unit_price": "Prijs",
+        "scan_value:net_price": "Nettoprijs",
+        "scan_value:discount_pct": "Korting",
+        "scan_value:price_basis": "Prijseenheid",
+        "scan_value:quantity": "Hoeveelheid",
+        "scan_value:unit": "Eenheid",
+        "scan_value:delivery_date": "Leverdatum",
+        "scan_value:item_code": "Artikelcode",
+        "pack:converted": "{printed} × {count} = {quantity} {unit}, omgerekend met de verpakking op regel {line} ({pack})",
+        "pack:converted_bare": "{printed} × {count} = {quantity} {unit}, omgerekend met de verpakking ({pack})",
+        "pack:left": "Niet omgerekend met de verpakking op regel {line} ({pack}): {reason}",
+        "pack:left_bare": "Niet omgerekend met de verpakking ({pack}): {reason}",
+        "pack_word:box": "doos",
+        "pack_word:pack": "verpakking",
+        "pack_decimals_one": "decimaal",
+        "pack_decimals_many": "decimalen",
+        "pack_reason:count": "het aantal van de verpakking, {count}, is geen heel getal boven nul",
+        "pack_reason:per_piece": ("een prijs van de regel staat per stuk ({named}), dus delen door de verpakking zou de verpakking twee keer "
+                                  "tellen"),
+        "pack_reason:no_quantity": "de regel noemt geen hoeveelheid die kan worden omgerekend",
+        "pack_reason:fraction": "{quantity} {pack} van {count} is {pieces} stuks, wat geen heel aantal stuks is",
+        "pack_reason:inexact": ("de {label} {price} per {pack} gedeeld door {count} is geen exacte prijs per stuk met {places} {decimals}, de "
+                                "precisie van de prijs op de inkooporder, en de assistent rondt nooit een prijs af"),
+        "pack_reason:label_unit_price": "prijs per eenheid",
+        "pack_reason:label_net_price": "nettoprijs",
+        "pack_reason:doubt": "de verpakking is in twijfel: {doubt}",
+        "pack_doubt:unread": "de verpakking {count} {pack} komt niet overeen met haar tekst {text}",
+        "pack_doubt:no_source": "de verpakking heeft geen bron",
+        "pack_doubt:no_text": "het document heeft geen tekst om de verpakking tegen te controleren",
+        "pack_doubt:not_there": "de tekst van de verpakking {text} staat niet op de regel die haar bron noemt (pagina {page}, regel {line})",
+        "pack_doubt:also": "de regel noemt ook {other}, niet {given}",
+        "pack_doubt:two_on_line": "de regel noemt twee verpakkingen voor de {pack}: {first} en {second}",
+        "pack_doubt:two_in_document": ("het document noemt twee verpakkingen voor de {pack}: {first} (pagina {page1}, regel {line1}) en {second} "
+                                       "(pagina {page2}, regel {line2})"),
+        "pack_doubt:recognition": ("de verpakking {text} staat op een regel die alleen de tekstherkenning heeft gelezen (pagina {page}, regel {line}), "
+                                   "en de AI-dienst gaf haar niet voor deze regel"),
+        "pack_doubt:line_against_document": "de regel noemt {given} en het document noemt {other} (pagina {page}, regel {line})",
+        "pack_doubt:document_against_line": "het document noemt {other} (pagina {page}, regel {line}), maar regel {id} noemt {given}",
+        "pack_doubt:two_for_article": "twee verpakkingen voor artikel {code}: {first} op regel {id1} en {second} op regel {id2}",
+        "pack_doubt:amount": ("het regelbedrag {amount} is niet de hoeveelheid {quantity} maal de prijs {price} (dat is {expected}), dus de hoeveelheid "
+                              "of de prijs staat misschien niet per {pack}"),
+        "total:proven": "bewezen met het regelbedrag {amount}",
         "row_saved": "Opgeslagen.",
         "row_left_one": "Nog 1 punt te besluiten.",
         "row_left_many": "Nog {n} punten te besluiten.",
@@ -592,12 +745,25 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_outcome:own": "Uw eigen bericht bij de zaak gelegd; dit telt niet als antwoord van de leverancier",
         "files_outcome:set_aside": "Na {n} dagen nog niet gelezen: de assistent probeert dit bestand niet meer",
         "files_outcome:recheck": "Inkooporder {number} is binnen: de wachtende zaak is opnieuw gecontroleerd",
+        "files_outcome:recheck_manual": "Opnieuw ter controle aangeboden voor inkooporder {number}",
+        "files_outcome:recheck_manual_unknown": "Opnieuw ter controle aangeboden (inkoopordernummer onbekend)",
         "files_outcome:unread": "Scan zonder leesbare tekst: de assistent kon dit document niet lezen; bekijk het zelf",
         "files_skipped:duplicate": "Al eerder ontvangen: niets gedaan",
-        "files_skipped:class": "Geen inkooporder of orderbevestiging: niets gedaan",
+        "files_skipped:class": "Herkend als {kind}: geen inkooporder of orderbevestiging, niets gedaan",
+        "files_skipped:class_ocr": ("Herkend als {kind}, aan de woorden die tekstherkenning (OCR) uit de scan las: geen inkooporder of "
+                                    "orderbevestiging, niets gedaan"),
+        "files_skipped:class_decider": "Door de assistent gekozen als {kind}: geen inkooporder of orderbevestiging, niets gedaan",
+        "files_class:packing_slip": "een pakbon",
+        "files_class:invoice": "een factuur",
+        "files_class:quotation": "een offerte",
+        "files_class:other": "een ander soort document",
         "files_skipped:type": "Dit soort bestand leest de assistent niet",
         "files_skipped:numbers": "Meer dan een inkoopordernummer gevonden: bekijk dit document zelf",
         "files_skipped:scan": "Scan zonder leesbare tekst: bekijk dit document zelf",
+        "files_skipped:scan_number": "Scan met een inkoopordernummer zonder artikelcode van die order: bekijk dit document zelf",
+        "files_skipped:scan_supplier": "Scan met een inkooporder van een andere leverancier dan de afzender: bekijk dit document zelf",
+        "files_skipped:scan_unfirm": "Scan met een inkoopordernummer dat de assistent niet zeker kon lezen: bekijk dit document zelf",
+        "files_skipped:scan_pages": "Te veel gescande pagina's om te lezen: bekijk dit document zelf",
         "files_skipped:no_attachment": "E-mail zonder bijlage: niets gedaan",
         "files_skipped:not_an_export": "Een rekenblad zonder de kolomtitels van de export: niets gedaan",
         "files_skipped:tryout": "Proefdocument buiten de proefstand: niets gedaan",
@@ -1387,8 +1553,25 @@ STRINGS: dict[str, dict[str, str]] = {
         "fail:parser": "de assistent herkent de opmaak van dit document niet",
         "fail:copilot": "Copilot kon het document niet lezen",
         "fail:other": "er ging iets mis bij het verwerken van de zaak",
+        "fail_step:start": "het openen van de bestanden van de zaak",
+        "fail_step:po_versions": "het ophalen van de inkooporder",
+        "fail_step:read_document": "het lezen van het document",
+        "fail_step:version": "het kiezen van de versie van de inkooporder",
+        "fail_step:entered": "het meenemen van wat u in Exact invoerde",
+        "fail_step:match": "het koppelen van de regels van het document aan die van de inkooporder",
+        "fail_step:compare": "het vergelijken van het document met de inkooporder",
+        "fail_step:route": "het bepalen wat er met de verschillen gebeurt",
+        "fail_step:execute": "het klaarzetten van wijzigingen en het versturen van berichten",
+        "fail_step:result": "het opslaan van het resultaat",
         "look:scan": "het is een scan zonder leesbare tekst, en de assistent kon niet zien wat voor document het is",
         "look:many": "het noemt meer dan één inkooporder, en de assistent kon niet kiezen bij welke het hoort",
+        "look:unsure": "het is een scan, en het nummer van de inkooporder dat de assistent las staat er zonder een artikelcode van die order",
+        "look:supplier": ("het is een scan, en de inkooporder die de assistent las is van een andere leverancier dan de leverancier van het "
+                          "adres waarvandaan het is verstuurd"),
+        "look:unfirm": ("het is een scan, en het nummer van de inkooporder dat de assistent las is niet zeker: de regel is slecht gelezen, of een andere "
+                        "order waarvan het nummer één cijfer afwijkt heeft ook een artikelcode van deze pagina"),
+        "look:pages": "te veel gescande pagina's om te lezen",
+        "look:stuck": "het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van de assistent",
         "look:other": "de assistent kon het niet plaatsen",
         "field:price": "Prijs",
         "field:quantity": "Aantal",
@@ -1400,6 +1583,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "pair:matched": "aanwezig",
         "pair:split": "gesplitst",
         "pair:merged": "samengevoegd",
+        "pair:combined": "regel {lines} samen bevestigd op één regel",
+        "combined_and": "en",
         "kind:po_line_price": "Prijs van de orderregel",
         "kind:po_line_date": "Leverdatum van de orderregel",
         "kind:po_line_quantity": "Aantal van de orderregel",
@@ -1433,6 +1618,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:reading incomplete: *": ("De lezing van de orderbevestiging is onvolledig. Regels die op het document staan maar in de "
                                          "lezing ontbreken: {count}. De assistent vroeg de leverancier niets en bereidde niets voor: "
                                          "controleer de orderbevestiging zelf."),
+        "reason:scan cut off: lines below the edge are not on it": ("De scan is afgesneden: regels onder de rand staan er niet op. De "
+                                                                    "assistent vroeg de leverancier niets en bereidde niets voor: "
+                                                                    "controleer de orderbevestiging zelf, of vraag de leverancier om "
+                                                                    "een volledige scan."),
+        "reason:scan read badly: most lines of a page are below the confidence threshold": (
+            "De scan is slecht te lezen: de tekstherkenning las de meeste regels van een pagina met te weinig zekerheid. De assistent vroeg de "
+            "leverancier niets en bereidde niets voor: controleer de orderbevestiging zelf, of vraag de leverancier om een scherpere scan."),
+        "reason:scan lines do not add up to the printed total": (
+            "De regels van de scan tellen niet op tot het totaal dat erop staat. De assistent vroeg de leverancier niets en bereidde niets voor: "
+            "controleer de orderbevestiging zelf, of vraag de leverancier om een volledige scan."),
+        "reason:scan cannot be turned upright": (
+            "De foto kon niet recht worden gezet: de tekstherkenning kon de regels van de pagina niet recht lezen. De assistent vroeg de leverancier "
+            "niets en bereidde niets voor: controleer de orderbevestiging zelf, of vraag de leverancier om een rechte scan."),
         "reason:PO found otherwise than by the number recognition": ("Kijk na of dit de goede inkooporder is: de assistent vond haar niet "
                                                                      "aan het nummer achter een van de woorden van de nummerherkenning."),
         "reason:the list of changes to enter in Exact could not be read": ("De lijst In Exact invoeren kon niet worden gelezen: de "
@@ -1467,6 +1665,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:no answer in *": "Geen antwoord binnen de wachttijd",
         "reason:supplier answered: read the reply": "De leverancier heeft geantwoord: lees het antwoord",
         "reason:no question is open": "Er staat geen vraag meer open: besluit over deze zaak",
+        "reason:run cut off after writes: check the write log": ("De assistent is tijdens deze zaak gestopt, nadat er al een wijziging of een "
+                                                                  "bericht was gedaan. Er is niets opnieuw gedaan: laat de onderzoeker in het "
+                                                                  "logboek van de zaak nakijken wat er al is gebeurd."),
         "reason:other": "Andere reden",
 
         # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
@@ -1672,8 +1873,39 @@ STRINGS: dict[str, dict[str, str]] = {
         "short:ask": "Vragen",
         "short:unresolved": "Onopgelost",
         "review_source": "Bron",
+        "review_evidence": "Toon op documenten",
+        "review_evidence_point": "Toon op documenten voor punt {n}",
+        "review_return_point": "Terug naar punt {n}",
+        "review_next_point": "Volgend open punt",
         "point_open": "Te besluiten",
         "point_decided": "Besloten",
+        # package P31, part 12c: the help beside a point (aid/review/point_help.py)
+        "earlier_title": "Andere prijzen van dit artikel ({n})",
+        "earlier_more": "Nog {n} oudere prijzen staan hier niet.",
+        "earlier:order": "{price} · inkooporder, versie {version}{day}",
+        "earlier:look": "{price} · inkooporder, uit de export {file}{day}",
+        "earlier:ticked": "{price} · lijst {tab}, door u afgevinkt{day}",
+        "earlier:seen": "{price} · lijst {tab}, gezien in versie {version} van de inkooporder{day}",
+        "earlier:seen_export": "{price} · lijst {tab}, gezien in een export uit Exact{day}",
+        "earlier:written": "{price} · lijst {tab}, door de assistent in Exact gezet{day}",
+        "earlier:list": "{price} · inkoopprijs op het tabblad {list_tab}, uit de export {file}{day}",
+        "earlier:list_now": "{price} · inkoopprijs op het tabblad {list_tab} nu, met wat u sindsdien hebt ingevoerd",
+        "help_lead_text": ("De assistent kent geen levertijd van {supplier}. Typ het aantal dagen en druk op de knop: de assistent bewaart "
+                           "het bij de instellingen en gebruikt het bij de volgende zaken van deze leverancier."),
+        "help_lead_save": "Levertijd opslaan",
+        "help_lead_empty": "Vul eerst het aantal dagen in.",
+        "help_lead_saved": ("Opgeslagen. Levertijd van {supplier} in dagen: {days}. De assistent gebruikt dit vanaf de volgende ronde, "
+                            "binnen een minuut."),
+        "help_address_text": ("Van {supplier} is geen e-mailadres bekend. Typ het adres en druk op de knop: de assistent bewaart het bij "
+                              "de instellingen."),
+        "help_address_text_sender": ("Van {supplier} is geen e-mailadres bekend. De bevestiging kwam binnen van het adres hieronder: druk op "
+                                     "de knop om dat adres te bewaren, of typ een ander adres."),
+        "help_address_save": "Adres opslaan",
+        "help_address_empty": "Vul eerst een e-mailadres in.",
+        "help_address_saved": "Opgeslagen. Het adres van {supplier} is {address}. Een vraag aan {supplier} gaat vanaf nu naar dit adres.",
+        "help_lead_conflict": "Er is intussen een andere levertijd van {supplier} opgeslagen: {days} dagen; niets gewijzigd.",
+        "help_address_conflict": "Er is intussen een ander adres van {supplier} opgeslagen: {address}; niets gewijzigd.",
+        "help_unavailable": "Dit kan hier niet worden opgeslagen.",
         "review_case_line": "{items} · binnengekomen {time}",
         "review_list_line": "{items} · {time}",
         "review_list_gone": "Niet meer op de lijst",
@@ -1740,6 +1972,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_drop": "Sleep een bestand hierheen of klik om te kiezen",
         "other_drop_types": "pdf, png of e-mail (.eml), één bestand",
         "other_drop_types_export": "pdf, png, e-mail (.eml) of een export uit Exact (Excel of csv), één bestand",
+        "other_drop_types_pictures": "pdf, png, jpeg, tiff of e-mail (.eml), één bestand",
+        "other_drop_types_export_pictures": "pdf, png, jpeg, tiff, e-mail (.eml) of een export uit Exact (Excel of csv), één bestand",
         "other_setup": "Instellen",
         "other_column:date": "Datum",
         "other_column:file": "Bestand",
@@ -1818,6 +2052,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "entered:quantity": "line {line}: quantity {value}",
         "entered_unread": ("The list Enter in Exact could not be read: the assistant compares with the purchase order as it was "
                            "filed."),
+        # The reply of a supplier above the decisions (P31, Task 9): the heading, the sender, the attachments, the lines for a reply
+        # with no text and for a reply that cannot be read.
+        "replies_title_one": "Reply from the supplier",
+        "replies_title_many": "{n} replies from the supplier, the newest first",
+        "replies_from": "From",
+        "replies_from_unknown": "From an unknown sender",
+        "replies_attachments": "Attachments",
+        "replies_no_text": "This reply holds no text.",
+        "replies_unreadable": "A reply from the supplier cannot be read ({file}). Look in your mailbox.",
         "choose_write": "Choose a write first.",
         "review_tab": "Review",
         "hand_tab": "Enter in Exact",
@@ -1975,17 +2218,32 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_put_back_other_route_unread": ("Note: the connection did not read what Exact showed before the assistant put the change in. "
                                              "Check in Exact which value should go back."),
         "files_tab": "Files",
-        "files_title": "Give a file to the assistant",
-        "files_intro": ("Give a purchase order from Exact (PDF) or an order confirmation (PDF or e-mail) here; the assistant handles it "
-                        "within a minute."),
-        "files_intro_export": ("Give a purchase order from Exact (PDF), an order confirmation (PDF or e-mail) or an export from Exact "
-                               "(Excel or CSV) here; the assistant handles it within a minute."),
+        "files_title": "Add a file",
+        "files_intro": "Choose a purchase order or order confirmation, then give the file to the assistant.",
+        "files_intro_export": "Choose a purchase order, order confirmation or Exact export, then give the file to the assistant.",
+        "files_intro_pictures": ("Give a purchase order from Exact (PDF) or an order confirmation (PDF, e-mail, or a scan or photo as PNG, "
+                                 "JPEG or TIFF) here; the assistant handles it within a minute."),
+        "files_intro_export_pictures": ("Give a purchase order from Exact (PDF), an order confirmation (PDF, e-mail, or a scan or photo as "
+                                        "PNG, JPEG or TIFF) or an export from Exact (Excel or CSV) here; the assistant handles it within a "
+                                        "minute."),
         "files_choose": "Choose a file",
         "files_give": "Give to the assistant",
-        "files_accepted": ("{name} was accepted. The assistant reads it at its next pass, within a minute; what happens to it then appears "
-                           "under Handled last by itself."),
+        "files_recheck": "Check again",
+        "files_duplicate_found": ("This confirmation (purchase order {number}) was already checked before. Press Check again to open a new "
+                                  "case without deleting other cases or decisions."),
+        "files_duplicate_found_unknown": ("This confirmation was already checked before (purchase order number unknown). Press Check again to "
+                                          "open a new case without deleting other cases or decisions."),
+        "files_recheck_started": ("Purchase order {number} will be checked again. The assistant handles the new case at its next pass, within "
+                                  "a minute; other cases and decisions stay as they were."),
+        "files_recheck_started_unknown": ("This confirmation will be checked again. The assistant handles the new case at its next pass, within "
+                                          "a minute; other cases and decisions stay as they were."),
+        "files_recheck_none": "Choose a confirmation that was already checked before.",
+        "files_accepted": "{name} is queued. The result appears under Handled last after processing.",
         "files_refused:type": "{name} was not accepted: the assistant reads PDF, PNG and e-mail (.eml).",
         "files_refused:type_export": "{name} was not accepted: the assistant reads PDF, PNG, e-mail (.eml) and an export from Exact (Excel or CSV).",
+        "files_refused:type_pictures": "{name} was not accepted: the assistant reads PDF, PNG, JPEG, TIFF and e-mail (.eml).",
+        "files_refused:type_export_pictures": ("{name} was not accepted: the assistant reads PDF, PNG, JPEG, TIFF, e-mail (.eml) and an export "
+                                               "from Exact (Excel or CSV)."),
         "files_refused:empty": "{name} was not accepted: the file is empty.",
         "files_refused:export": ("{name} was not accepted: the assistant reads an export from Exact only once its columns are set under "
                                  "Settings, Connection to Exact."),
@@ -2049,12 +2307,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_open_oldest": "Open the oldest case",
         "review_open_next": "Open the next case",
         "review_next_preview": "Next in queue: {case}",
+        "review_recheck": "Check again",
+        "review_recheck_pick": "Check a case again",
+        "review_recheck_started": ("Purchase order {number} is queued to be checked again. The assistant handles the new case at its next "
+                                   "pass, within a minute."),
+        "review_recheck_started_unknown": ("The case is queued to be checked again. The assistant handles the new case at its next pass, "
+                                           "within a minute."),
+        "review_recheck_pick_first": "Choose a case to check again first.",
+        "review_recheck_failed": "Checking again did not succeed: this case cannot be checked again.",
         "review_gone": "Purchase order {po} is no longer on the list: the case was closed or replaced meanwhile. Choose another case.",
         "review_gone_handled": "Purchase order {po} is no longer on the list: it was noted as handled meanwhile. Choose another case.",
         "case_failed_look": "failed, look yourself",
         "case_failed_handled": "failed, handled by you",
-        "failed_notice": ("**The assistant could not finish this case:** {reason}. Look at the supplier's document and handle the confirmation "
+        "failed_notice": ("**The assistant could not finish this case:** {reason}.{step} Look at the supplier's document and handle the confirmation "
                           "yourself in Exact. Then press Mark as handled; the case then leaves the list."),
+        "failed_step": "It went wrong while {step}.",
         "handled_go": "Mark as handled",
         "handled_done": "Purchase order {po} is noted as handled by you and is no longer on the list.",
         "chip:look": "To look at: {n}",
@@ -2067,6 +2334,33 @@ STRINGS: dict[str, dict[str, str]] = {
         "item_missing": "The document is no longer on this PC: look for it in your mailbox, in the e-mail of {time}.",
         "item_handled_done": "The document {file} is noted as handled by you and is no longer on the list.",
         "item_gone": "The document {file} is no longer on the list: it was noted as handled meanwhile. Choose another case.",
+        "place_choice": "Which purchase order does this belong to?",
+        "place_info": ("The assistant puts the most likely purchase orders first. You can also type the number of a purchase order "
+                       "the assistant knows."),
+        "place_go": "Open as a confirmation of this purchase order",
+        "place_option": "Purchase order {po} ({supplier})",
+        "place_option_bare": "Purchase order {po}",
+        "place_reason_line": "{option}: {why}",
+        "place_reasons_title": "Why the assistant names these purchase orders:",
+        "place_why:number": "the number of this purchase order is in the document or the e-mail",
+        "place_why:number_codes": ("the number of this purchase order is in the document or the e-mail, and {count} of its item "
+                                   "codes are on the document"),
+        "place_why:codes": "{count} of the {total} item codes are on the document",
+        "place_why:sender": "the sender is the supplier of this purchase order",
+        "place_why:sender_one": ("the sender is the supplier of this purchase order, and the total or the number of lines matches "
+                                 "the document"),
+        "place_why:sender_two": ("the sender is the supplier of this purchase order, and the total and the number of lines match "
+                                 "the document"),
+        "place_warn:order": "**Note:** the document names another purchase order: {names}.",
+        "place_warn:sender": "**Note:** the sender belongs to supplier {names}, this purchase order is from {supplier}.",
+        "place_warn:document": "**Note:** the document names supplier {names}, this purchase order is from {supplier}.",
+        "place_none": "Choose a purchase order first, or type the number of a purchase order the assistant knows.",
+        "place_unknown": ("The assistant does not know purchase order {po}: choose another, or type the number of a purchase order "
+                          "the assistant knows."),
+        "place_scan_failed": ("Text recognition (OCR) of this document failed, so it was not opened: the assistant would read a scan without being "
+                              "able to check what it reads. Try again later, or look at the document yourself."),
+        "place_done": ("The document {file} is opened as a confirmation of purchase order {po}. The assistant reads it at the next "
+                       "round and then puts the case to you. The document is no longer on the list."),
         "files_now": "{label}. Now: {state}.",
         "files_now:failed": "failed",
         "files_now:handled": "failed, handled by you",
@@ -2097,6 +2391,54 @@ STRINGS: dict[str, dict[str, str]] = {
         "basis:elsewhere_many": ("{n} prices outside the points above were compared under a price basis that was not on their line (from "
                                  "a column title or the text, from the line amount, or assumed per 1). The column Reason under "
                                  "\"Comparison\" says which and how."),
+        "scan:read": "The supplier's value was read from a scan",
+        "scan:refused": "The supplier's value was read from a scan, but not confirmed by text recognition (OCR)",
+        "scan:unproven": "The supplier's value was read from a scan, but could not be checked",
+        "scan:both": "OCR: {ocr}, read: {read}",
+        "scan:both_line": "OCR line: {line}; read: {read}",
+        "scan:unsure": "OCR was not sure of this line ({confidence}%)",
+        "scan_value:unit_price": "Price",
+        "scan_value:net_price": "Net price",
+        "scan_value:discount_pct": "Discount",
+        "scan_value:price_basis": "Price basis",
+        "scan_value:quantity": "Quantity",
+        "scan_value:unit": "Unit",
+        "scan_value:delivery_date": "Delivery date",
+        "scan_value:item_code": "Item code",
+        "pack:converted": "{printed} × {count} = {quantity} {unit}, converted with the pack size on line {line} ({pack})",
+        "pack:converted_bare": "{printed} × {count} = {quantity} {unit}, converted with the pack size ({pack})",
+        "pack:left": "Not converted with the pack size on line {line} ({pack}): {reason}",
+        "pack:left_bare": "Not converted with the pack size ({pack}): {reason}",
+        "pack_word:box": "box",
+        "pack_word:pack": "pack",
+        "pack_decimals_one": "decimal",
+        "pack_decimals_many": "decimals",
+        "pack_reason:count": "the count of the pack size, {count}, is no whole number above zero",
+        "pack_reason:per_piece": ("a price of the line is stated per piece ({named}), so dividing it by the pack size would count the pack "
+                                  "size twice"),
+        "pack_reason:no_quantity": "the line states no quantity that can be converted",
+        "pack_reason:fraction": "{quantity} {pack} of {count} is {pieces} pieces, which is no whole number of pieces",
+        "pack_reason:inexact": ("the {label} {price} per {pack} divided by {count} is not an exact price per piece at {places} {decimals}, the "
+                                "precision of the order's price, and the aid never rounds a price"),
+        "pack_reason:label_unit_price": "unit price",
+        "pack_reason:label_net_price": "net price",
+        "pack_reason:doubt": "the pack size is in doubt: {doubt}",
+        "pack_doubt:unread": "the pack size {count} {pack} does not read as its text {text}",
+        "pack_doubt:no_source": "the pack size has no source",
+        "pack_doubt:no_text": "the document has no text to prove the pack size against",
+        "pack_doubt:not_there": "the pack size text {text} does not stand on the line its source names (page {page}, line {line})",
+        "pack_doubt:also": "the line also states {other}, not {given}",
+        "pack_doubt:two_on_line": "the line states two pack sizes for the {pack}: {first} and {second}",
+        "pack_doubt:two_in_document": ("the document states two pack sizes for the {pack}: {first} (page {page1}, line {line1}) and {second} "
+                                       "(page {page2}, line {line2})"),
+        "pack_doubt:recognition": ("the pack size {text} stands on a line that only text recognition read (page {page}, line {line}), and the AI "
+                                   "service did not give it for this line"),
+        "pack_doubt:line_against_document": "the line states {given} and the document states {other} (page {page}, line {line})",
+        "pack_doubt:document_against_line": "the document states {other} (page {page}, line {line}), but line {id} states {given}",
+        "pack_doubt:two_for_article": "two pack sizes for article {code}: {first} on line {id1} and {second} on line {id2}",
+        "pack_doubt:amount": ("the line amount {amount} is not the quantity {quantity} times the price {price} (that is {expected}), so the quantity "
+                              "or the price may not be per {pack}"),
+        "total:proven": "proven by the line total {amount}",
         "row_saved": "Saved.",
         "row_left_one": "1 item left to decide.",
         "row_left_many": "{n} items left to decide.",
@@ -2132,12 +2474,25 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_outcome:own": "Your own message filed with the case; this does not count as the supplier's answer",
         "files_outcome:set_aside": "Not read after {n} days: the assistant no longer tries this file",
         "files_outcome:recheck": "Purchase order {number} is in: the waiting case was checked again",
+        "files_outcome:recheck_manual": "Submitted again for purchase order {number}",
+        "files_outcome:recheck_manual_unknown": "Submitted again (purchase order number unknown)",
         "files_outcome:unread": "A scan without readable text: the assistant could not read this document; look at it yourself",
         "files_skipped:duplicate": "Received before: nothing done",
-        "files_skipped:class": "No purchase order or order confirmation: nothing done",
+        "files_skipped:class": "Recognised as {kind}: no purchase order or order confirmation, nothing done",
+        "files_skipped:class_ocr": ("Recognised as {kind}, by the words text recognition (OCR) read from the scan: no purchase order or "
+                                    "order confirmation, nothing done"),
+        "files_skipped:class_decider": "Chosen by the assistant as {kind}: no purchase order or order confirmation, nothing done",
+        "files_class:packing_slip": "a packing slip",
+        "files_class:invoice": "an invoice",
+        "files_class:quotation": "a quotation",
+        "files_class:other": "another kind of document",
         "files_skipped:type": "The assistant does not read this kind of file",
         "files_skipped:numbers": "More than one purchase order number found: look at this document yourself",
         "files_skipped:scan": "A scan without readable text: look at this document yourself",
+        "files_skipped:scan_number": "A scan with a purchase order number without an item code of that order: look at this document yourself",
+        "files_skipped:scan_supplier": "A scan with a purchase order of another supplier than the sender: look at this document yourself",
+        "files_skipped:scan_unfirm": "A scan with a purchase order number the assistant could not read with certainty: look at this document yourself",
+        "files_skipped:scan_pages": "Too many scanned pages to read: look at this document yourself",
         "files_skipped:no_attachment": "An e-mail without an attachment: nothing done",
         "files_skipped:not_an_export": "A spreadsheet without the export's column titles: nothing done",
         "files_skipped:tryout": "A try-out document outside the test mode: nothing done",
@@ -2902,8 +3257,25 @@ STRINGS: dict[str, dict[str, str]] = {
         "fail:parser": "the assistant does not recognise the layout of this document",
         "fail:copilot": "Copilot could not read the document",
         "fail:other": "something went wrong while the case was processed",
+        "fail_step:start": "opening the files of the case",
+        "fail_step:po_versions": "fetching the purchase order",
+        "fail_step:read_document": "reading the document",
+        "fail_step:version": "choosing the version of the purchase order",
+        "fail_step:entered": "taking over what you entered in Exact",
+        "fail_step:match": "pairing the lines of the document with those of the purchase order",
+        "fail_step:compare": "comparing the document with the purchase order",
+        "fail_step:route": "deciding what happens with the differences",
+        "fail_step:execute": "preparing the changes and sending the messages",
+        "fail_step:result": "saving the result",
         "look:scan": "it is a scan without readable text, and the assistant could not tell what kind of document it is",
         "look:many": "it names more than one purchase order, and the assistant could not choose which one it belongs to",
+        "look:unsure": "it is a scan, and the purchase order number the assistant read stands there without an item code of that order",
+        "look:supplier": ("it is a scan, and the purchase order the assistant read is of another supplier than the supplier of the address "
+                          "it was sent from"),
+        "look:unfirm": ("it is a scan, and the purchase order number the assistant read is not certain: its line was read badly, or another order whose "
+                        "number differs by one digit has an item code of this page too"),
+        "look:pages": "too many scanned pages to read",
+        "look:stuck": "the file could not be read in three passes in a row and is still in the folder of the assistant",
         "look:other": "the assistant could not place it",
         "field:price": "Price",
         "field:quantity": "Quantity",
@@ -2915,6 +3287,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "pair:matched": "present",
         "pair:split": "split",
         "pair:merged": "merged",
+        "pair:combined": "lines {lines} confirmed together on one line",
+        "combined_and": "and",
         "kind:po_line_price": "Price of the PO line",
         "kind:po_line_date": "Delivery date of the PO line",
         "kind:po_line_quantity": "Quantity of the PO line",
@@ -2948,6 +3322,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:reading incomplete: *": ("The reading of the confirmation is incomplete. Lines that stand on the document but are "
                                          "missing in the reading: {count}. The assistant asked the supplier nothing and prepared "
                                          "nothing: check the confirmation yourself."),
+        "reason:scan cut off: lines below the edge are not on it": ("The scan is cut off: lines below the edge are not on it. The "
+                                                                    "assistant asked the supplier nothing and prepared nothing: check "
+                                                                    "the confirmation yourself, or ask the supplier for a complete "
+                                                                    "scan."),
+        "reason:scan read badly: most lines of a page are below the confidence threshold": (
+            "The scan is hard to read: text recognition read most lines of a page with too little certainty. The assistant asked the supplier "
+            "nothing and prepared nothing: check the confirmation yourself, or ask the supplier for a sharper scan."),
+        "reason:scan lines do not add up to the printed total": (
+            "The lines of the scan do not add up to the total printed on it. The assistant asked the supplier nothing and prepared nothing: "
+            "check the confirmation yourself, or ask the supplier for a complete scan."),
+        "reason:scan cannot be turned upright": (
+            "The photo could not be turned upright: text recognition could not read the rows of the page level. The assistant asked the supplier "
+            "nothing and prepared nothing: check the confirmation yourself, or ask the supplier for an upright scan."),
         "reason:PO found otherwise than by the number recognition": ("Check that this is the right purchase order: the assistant did not "
                                                                      "find it by the number after a word of the number recognition."),
         "reason:the list of changes to enter in Exact could not be read": ("The list Enter in Exact could not be read: the assistant "
@@ -2980,6 +3367,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "reason:no answer in *": "No answer within the wait",
         "reason:supplier answered: read the reply": "The supplier answered: read the reply",
         "reason:no question is open": "No question is open any more: decide on this case",
+        "reason:run cut off after writes: check the write log": ("The assistant stopped during this case, after it had already made a change "
+                                                                  "or sent a message. Nothing was done again: ask the researcher to check in "
+                                                                  "the case's log what already happened."),
         "reason:other": "Another reason",
 
         # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
@@ -3185,8 +3575,38 @@ STRINGS: dict[str, dict[str, str]] = {
         "short:ask": "Ask",
         "short:unresolved": "Unresolved",
         "review_source": "Source",
+        "review_evidence": "Show in documents",
+        "review_evidence_point": "Show in documents for point {n}",
+        "review_return_point": "Back to point {n}",
+        "review_next_point": "Next open point",
         "point_open": "To decide",
         "point_decided": "Decided",
+        # package P31, part 12c: the help beside a point (aid/review/point_help.py)
+        "earlier_title": "Other prices of this article ({n})",
+        "earlier_more": "{n} older prices are not shown.",
+        "earlier:order": "{price} · purchase order, version {version}{day}",
+        "earlier:look": "{price} · purchase order, from the export {file}{day}",
+        "earlier:ticked": "{price} · list {tab}, ticked by you{day}",
+        "earlier:seen": "{price} · list {tab}, seen in version {version} of the purchase order{day}",
+        "earlier:seen_export": "{price} · list {tab}, seen in an export from Exact{day}",
+        "earlier:written": "{price} · list {tab}, put into Exact by the assistant{day}",
+        "earlier:list": "{price} · purchase price on the tab {list_tab}, from the export {file}{day}",
+        "earlier:list_now": "{price} · purchase price on the tab {list_tab} now, with what you entered since",
+        "help_lead_text": ("The assistant knows no lead time for {supplier}. Type the number of days and press the button: the assistant "
+                           "keeps it with the settings and uses it for the next cases of this supplier."),
+        "help_lead_save": "Save lead time",
+        "help_lead_empty": "Fill in the number of days first.",
+        "help_lead_saved": ("Saved. Lead time of {supplier} in days: {days}. The assistant uses this from its next pass, within a minute."),
+        "help_address_text": ("No e-mail address of {supplier} is known. Type the address and press the button: the assistant keeps it "
+                              "with the settings."),
+        "help_address_text_sender": ("No e-mail address of {supplier} is known. The confirmation came in from the address below: press the "
+                                     "button to keep that address, or type another address."),
+        "help_address_save": "Save address",
+        "help_address_empty": "Fill in an e-mail address first.",
+        "help_address_saved": "Saved. The address of {supplier} is {address}. A question to {supplier} now goes to this address.",
+        "help_lead_conflict": "Another lead time of {supplier} was saved in the meantime: {days} days; nothing was changed.",
+        "help_address_conflict": "Another address of {supplier} was saved in the meantime: {address}; nothing was changed.",
+        "help_unavailable": "This cannot be saved here.",
         "review_case_line": "{items} · came in {time}",
         "review_list_line": "{items} · {time}",
         "review_list_gone": "No longer on the list",
@@ -3247,6 +3667,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_drop": "Drop a file here or click to choose",
         "other_drop_types": "pdf, png or e-mail (.eml), one file",
         "other_drop_types_export": "pdf, png, e-mail (.eml) or an export from Exact (Excel or CSV), one file",
+        "other_drop_types_pictures": "pdf, png, jpeg, tiff or e-mail (.eml), one file",
+        "other_drop_types_export_pictures": "pdf, png, jpeg, tiff, e-mail (.eml) or an export from Exact (Excel or CSV), one file",
         "other_setup": "Set up",
         "other_column:date": "Date",
         "other_column:file": "File",

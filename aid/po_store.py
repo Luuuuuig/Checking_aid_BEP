@@ -79,14 +79,14 @@ from aid.readers.po_export import EXPORT_FIELDS, read_export  # noqa: F401 (EXPO
 from aid.readers.po_export import is_folder_name as _folder_name      # one rule for a PO number as a folder, for the store and the reader
 from aid.readers.po_layout import PoLayout
 from aid.readers.po_pdf import read_po
-from aid.schema import DocLine, Document
+from aid.schema import DocLine, DocValue, Document
 
 _FOLDER = re.compile(r"[ve](?:0|[1-9][0-9]*)")        # the folder of a version ("v2", "v0" for a PDF that prints 0) or of a look ("e1")
 SAME_ROWS = "same_rows.txt"                             # in a look's folder: the later export files with its rows (module docstring)
 GIVEN = "given.txt"                                     # in a version's or a look's folder: its time is when the store was last given a
                                                         # print that shows the PO as that version or look holds it (given_at)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
-_LINE_VALUES = tuple(name for name in DocLine.model_fields if name != "line_id")      # the values of a line that a look compares
+_LINE_VALUES = tuple(name for name, field in DocLine.model_fields.items() if field.annotation is DocValue)   # the values a look compares
 _NUMBERS = ("quantity", "unit_price", "price_basis", "discount_pct", "net_price")     # those compared as numbers
 
 

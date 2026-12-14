@@ -289,7 +289,7 @@ def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
     page = build_app(d)
     rows = decision_rows(page, shown_state(page, case))
     assert said(rows["RI1"].what.value) == (
-        "**Prijs, regel 1**\n\nInkooporder 4,50 → leverancier 4,80 · Prijsverschil boven de drempel\n\n"
+        "**Prijs, regel 1**\n\nInkooporder 4,50 → Leverancier 4,80 · Prijsverschil boven de drempel\n\n"
         "Prijseenheid per 100, omgerekend naar per 1 zoals de inkooporder, gelezen in een kolomtitel of de tekst van het document"
         f"{TITLE_PLACE['nl']}\n\nGelezen op de inkooporder (pagina 1, tekstregel 8): {PO_ROW.text}\n\n"
         f"Gelezen bij de leverancier (pagina 1, tekstregel 10): {PRICE_ROW.text}")
@@ -498,7 +498,7 @@ def test_a_price_whose_basis_is_in_doubt_marks_its_line_on_the_document(tmp_path
     block's head and its sentence of the basis name."""
     import aid.review.app as app
     asked = []
-    monkeypatch.setattr(app, "_marks", lambda path, pages, read: asked.append(list(read)) or [])
+    monkeypatch.setattr(app, "_marks", lambda path, pages, read, ocr=None: asked.append(list(read)) or [])
     price = DocValue(value="4.80", text="480,00", source=PRICE_ROW)
     findings = Findings(version=None, flags=[], matches=[], uncompared=[DOUBTED])
     items = [ReviewItem(item_id="RI2", finding_id="U1", reason="price basis in doubt", field="price", po_value=None, doc_value=None)]

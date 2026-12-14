@@ -111,7 +111,8 @@ def test_the_option_is_off_by_default_and_then_a_fitting_confirmation_still_goes
     assert steps_of(c) == STEP_FILES and audit_steps(c) == AUDIT_STEPS
     record = audit(c)
     left_out = {"template_first", "always_take_delivery_date", "incoterm_not_needed_suppliers", "price_taken_over_suppliers",
-                "sender_as_supplier_address"}                                   # left out while at their default (P26 too)
+                "sender_as_supplier_address", "scan_reading", "pack_size_conversion", "combined_lines",
+                "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages", "stuck_files_to_review"}     # left out while at their default (P26, P31)
     assert "template_first" not in record["settings"] and list(record["settings"]) == [
         name for name in Settings.model_fields if name not in left_out]
     assert [(call["kind"], call["output_tokens"]) for call in record["calls"]] == [("reader", 900)]

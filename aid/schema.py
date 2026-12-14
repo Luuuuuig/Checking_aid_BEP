@@ -11,6 +11,8 @@ The normal forms of DocValue.value:
     unit         "pc", "m", "kg" or "l"; any other unit as its lower-cased text
     dates        "2026-11-16"; a week "2026-W47"; a range "2026-11-16/2026-11-20"
     currency     the ISO code: "EUR", "USD" or "GBP"
+A pack size (PackSize, on DocLine.pack) is not a value of a line: its count is a whole number above zero ("25"), its pack unit "box" or
+"pack", and its unit the unit of what a pack holds ("pc").
 
 Each normaliser is a pure function. It returns None for a text it cannot read, so that a reader can keep
 the text and mark the value uncertain. Where a text has two possible readings, a stated rule settles it: a
@@ -47,9 +49,13 @@ class DocValue(BaseModel):
     uncertain: bool = False
     # Where a confirmation line's price basis came from when the line itself did not state it (aid/readers/price_basis.py): "title" (the
     # title of the price column, or words for the whole document), "amount" (the line's own amount proves it) or "assumed" (per one unit,
-    # as the aid found none on the line, in a title or in the line amount). None for a basis stated on the line and for every other
-    # value. Left out of the JSON while None, so that a record without it stays byte for byte as it was.
-    origin: Literal["title", "amount", "assumed"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    # as the aid found none on the line, in a title or in the line amount). A quantity, a unit or a price that a pack size converted
+    # (aid/readers/pack_size.py) has the origin "pack": its value is the converted one, and its text and source are those of the value
+    # as printed. A unit price that a line total proves (aid/proven_amounts.py) has the origin "amount" as well, with the total as its
+    # text and its row as its source, and a quantity or a unit that the aid gives a transport charge from its order line the origin
+    # "assumed". None for a basis stated on the line and for every other value. Left out of the JSON while None, so that a record
+    # without it stays byte for byte as it was.
+    origin: Literal["title", "amount", "assumed", "pack"] | None = Field(default=None, exclude_if=lambda value: value is None)
     # Another basis the document gives for the line (BasisDoubt); left out of the JSON while None.
     doubt: BasisDoubt | None = Field(default=None, exclude_if=lambda value: value is None)
 
@@ -57,6 +63,19 @@ class DocValue(BaseModel):
     def missing(self) -> bool:
         """True when there is no normalised value: not on the document, or not readable as a value."""
         return self.value is None
+
+
+class PackSize(BaseModel):
+    """The pack size of a confirmation line: how many pieces one pack holds, as the document prints it ("1 BOX = 25 PCS", "doos à 25 st",
+    "VE 25 Stk"), found and proven by aid/readers/pack_size.py. A line stated in packs converts to the unit of its purchase order line
+    by it before the comparison; a pack size in doubt converts nothing."""
+    count: str                    # the pieces in one pack: a whole number above zero in normal form ("25")
+    pack_unit: str                # the pack in its normal form: "box" (box, doos, karton, carton) or "pack" (pack, pak, Packung, VE)
+    unit: str                     # what the pack holds, as normalize_unit gives it: "pc"
+    text: str                     # the pack size as printed ("1 BOX = 25 PCS")
+    source: SourceRef | None = None     # the page and the text line it is printed on, with that line's text
+    doubt: str | None = None      # why the pack size is not to be relied on, in words (two sizes for one article, an amount that
+                                  # disagrees, no text that proves it); None when nothing speaks against it
 
 
 class DocLine(BaseModel):
@@ -70,6 +89,10 @@ class DocLine(BaseModel):
     discount_pct: DocValue = Field(default_factory=DocValue)
     net_price: DocValue = Field(default_factory=DocValue)
     delivery_date: DocValue = Field(default_factory=DocValue)
+    # The pack size of a confirmation line (PackSize): its own, the document's for its pack unit, or none. Left out of the JSON while None,
+    # so that a record without it stays byte for byte as it was. It is no DocValue: code that walks the values of a line takes the
+    # fields whose annotation is DocValue.
+    pack: PackSize | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Document(BaseModel):
@@ -111,13 +134,13 @@ _ALONE = re.compile(_NUMBER_BODY + r"(?:\s*(?P<unit>[^\W\d_]+))?\.?")
 _CURRENCY_MARK = re.compile(r"[€$£]|(?<![a-z])(?:eur|euros?|usd|gbp)(?![a-z])", re.IGNORECASE)
 _MINUS_BEFORE = re.compile(r"(?<!\w)[-\u2212](?:[€$£]\s*)?$")     # "-12,50", "-€ 12,50", "€ -12,50", but not "KM-12"
 
-_CURRENCIES = {"€": "EUR", "eur": "EUR", "euro": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP"}
+_CURRENCIES = {"€": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP"}
 
 _UNITS = {
-    "pc": ("st", "stk", "stck", "stuk", "stuks", "pcs", "pc", "ea", "piece", "pieces", "stück", "stueck"),
-    "m": ("m", "mtr", "meter", "metre"),
-    "kg": ("kg", "kilogram"),
-    "l": ("l", "ltr", "liter", "litre"),
+    "pc": ("st", "stk", "stck", "stuk", "stuks", "pcs", "pc", "ea", "each", "piece", "pieces", "stück", "stueck"),
+    "m": ("m", "mtr", "meter", "meters", "metre", "metres"),
+    "kg": ("kg", "kilogram", "kilo", "kilos"),
+    "l": ("l", "ltr", "liter", "liters", "litre", "litres"),
 }
 _UNIT_ALIASES = {alias: unit for unit, aliases in _UNITS.items() for alias in aliases}
 _PER_ONE = set(_UNIT_ALIASES) | {"each", "ea", "unit", "einheit", "eenheid", "eenh", "einh"}    # words that make a price "per one"
@@ -220,9 +243,9 @@ def normalize_basis(text: str) -> str | None:
 def normalize_unit(text: str) -> str | None:
     """Return the unit of measure in text.
 
-    "pc" for st, stk, stck, stuk, stuks, pcs, pc, ea (each), piece(s) and Stück (also written Stueck); "m"
-    for m, mtr, meter and metre; "kg" for kg and kilogram; "l" for l, ltr, liter and litre. Any other unit
-    gives its lower-cased text ("Doos" gives "doos"). Case, a final full stop and the spaces around the
+    "pc" for st, stk, stck, stuk, stuks, pcs, pc, ea, each, piece(s) and Stück (also written Stueck); "m"
+    for m, mtr, meter(s) and metre(s); "kg" for kg, kilogram and kilo(s); "l" for l, ltr, liter(s) and litre(s).
+    Any other unit gives its lower-cased text ("Doos" gives "doos"). Case, a final full stop and the spaces around the
     text do not matter. A text with nothing in it gives None.
     """
     cleaned = " ".join(unicodedata.normalize("NFC", text).lower().split()).strip(" .")
@@ -230,7 +253,7 @@ def normalize_unit(text: str) -> str | None:
 
 
 def normalize_currency(text: str) -> str | None:
-    """Return the ISO code of the currency in text: "€", "EUR" and "euro" give "EUR"; "$" and "USD"
+    """Return the ISO code of the currency in text: "€", "EUR", "euro" and "euros" give "EUR"; "$" and "USD"
     give "USD"; "£" and "GBP" give "GBP". Case and a final full stop do not matter. Any other text gives
     None, so that a currency the aid does not know is never taken for another one."""
     return _CURRENCIES.get(" ".join(text.lower().split()).strip(" ."))
@@ -241,13 +264,33 @@ def normalize_currency(text: str) -> str | None:
 _DAY_FIRST = re.compile(r"(?P<d>[0-9]{1,2})(?P<s>[-./])(?P<m>[0-9]{1,2})(?P=s)(?P<y>[0-9]{4})")
 _YEAR_FIRST = re.compile(r"(?P<y>[0-9]{4})(?P<s>[-./])(?P<m>[0-9]{1,2})(?P=s)(?P<d>[0-9]{1,2})")
 _ANY_DATE = r"[0-9]{1,4}[-./][0-9]{1,2}[-./][0-9]{1,4}"
-# The dates normalize_basis leaves out of a text before it looks for the basis: a day in the forms normalize_date reads, day first
-# or year first with the same mark twice and a year of four digits ("15-12-2026", "1/1/2027", "2026-12-18"), and a month or a week
+# The names of the months in Dutch, German and English with their usual short forms, in lower case and without a final full stop.
+# No name stands for two months in these languages.
+_MONTHS = {"jan": 1, "januari": 1, "januar": 1, "january": 1, "feb": 2, "febr": 2, "februari": 2, "februar": 2, "february": 2,
+           "mrt": 3, "maart": 3, "mar": 3, "march": 3, "mrz": 3, "m\u00e4rz": 3, "maerz": 3, "apr": 4, "april": 4, "mei": 5, "may": 5, "mai": 5,
+           "jun": 6, "juni": 6, "june": 6, "jul": 7, "juli": 7, "july": 7, "aug": 8, "augustus": 8, "august": 8,
+           "sep": 9, "sept": 9, "september": 9, "okt": 10, "oct": 10, "oktober": 10, "october": 10, "nov": 11, "november": 11,
+           "dec": 12, "dez": 12, "december": 12, "dezember": 12}
+_MONTH_NAME = "|".join(sorted(_MONTHS, key=len, reverse=True))
+# A day with the name of its month: the day first ("3 Feb 2027", "3. Februar 2027", "3-Feb-2027", "03FEB2027", "3rd Feb 2027"), or
+# the month first as English prints it ("Feb 3, 2027", "February 22nd 2027"). The year has four digits.
+_DAY_MONTH_NAME = re.compile(rf"(?P<d>[0-9]{{1,2}})(?:st|nd|rd|th|\.)?[\s-]*(?P<m>{_MONTH_NAME})\.?,?[\s-]*(?P<y>[0-9]{{4}})", re.IGNORECASE)
+_MONTH_NAME_DAY = re.compile(rf"(?P<m>{_MONTH_NAME})\.?\s*(?P<d>[0-9]{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y>[0-9]{{4}})", re.IGNORECASE)
+# A day in figures with a year of two digits, day first: a year of this century ("03/02/27").
+_DAY_FIRST_SHORT = re.compile(r"(?P<d>[0-9]{1,2})(?P<s>[-./])(?P<m>[0-9]{1,2})(?P=s)(?P<y>[0-9]{2})")
+# The first day of a range that names its year once, at its end: a day and a month ("03.02.", "03-02").
+_DAY_MONTH = re.compile(r"(?P<d>[0-9]{1,2})[-./](?P<m>[0-9]{1,2})[-./]?")
+# What stands between the two days of a range: a hyphen, an en dash or a slash, or the words for it in Dutch, German and English.
+_BETWEEN = r"\s*(?:[-\u2013/]|t/m|tot en met|tot|bis|to)\s*"
+_WRAPPED_DAYS = 183                              # the longest range whose first day lies in the year before its last day
+# The dates normalize_basis leaves out of a text before it looks for the basis: a day in the forms in figures with a year of four
+# digits that normalize_date reads, day first or year first with the same mark twice ("15-12-2026", "1/1/2027", "2026-12-18"), and a month or a week
 # with its year ("12/2026"). Not _ANY_DATE, which would take a price before its basis for a date ("12.50/100"), and a month only
 # with a year from 1900 to 2099, so that "€ 13/1000 st" keeps its basis.
 _DATE_IN_TEXT = re.compile(r"(?<![0-9.,/-])(?:[0-9]{1,2}(?P<s>[-./])[0-9]{1,2}(?P=s)[0-9]{4}|[0-9]{4}(?P<t>[-./])[0-9]{1,2}(?P=t)[0-9]{1,2}"
                            r"|[0-9]{1,2}/(?:19|20)[0-9]{2})(?![0-9/-])")
-_RANGE = re.compile(rf"(?P<start>{_ANY_DATE})\s*[-\u2013/]\s*(?P<end>{_ANY_DATE})")
+_RANGE = re.compile(rf"(?P<start>{_ANY_DATE}){_BETWEEN}(?P<end>{_ANY_DATE})", re.IGNORECASE)
+_SHORT_RANGE = re.compile(rf"(?P<start>[0-9]{{1,2}}[-./][0-9]{{1,2}}[-./]?){_BETWEEN}(?P<end>{_ANY_DATE})", re.IGNORECASE)
 _WEEK = re.compile(
     r"(?:(?P<year_before>[0-9]{4})\s*[-/ ]?\s*)?"
     r"(?:week|wk|kw|cw|w)[\s.:-]*(?P<week>[0-9]{1,2})"
@@ -258,8 +301,17 @@ def normalize_date(text: str, document_date: date | None) -> str | None:
     """Return the date in text as "2026-11-16", a week as "2026-W47", a range as "2026-11-16/2026-11-20".
 
     A date is day first with "-", "." or "/" ("16-11-2026", "16.11.2026") or year first ("2026-11-16"), with
-    a four-digit year; a date that does not exist, or has a two-digit year, gives None. A range is two dates
-    joined by a hyphen, an en dash or a slash, the first not after the second.
+    a four-digit year; a date that does not exist, or has a two-digit year, gives None. A date may also name
+    its month, in Dutch, German or English, in full or in its usual short form, in any case: the day first
+    ("3 Feb 2027", "3. Februar 2027", "3 februari 2027", "3-Feb-2027") or the month first ("Feb 3, 2027"),
+    again with a four-digit year. A weekday before it, or a time after it, makes it no date. A date in
+    figures, day first, may also have a year of two digits, which is a year of this century ("03/02/27").
+
+    A range is two dates in figures joined by a hyphen, an en dash or a slash, or by "t/m", "tot en met",
+    "tot", "bis" or "to", the first not after the second. Its first day may leave out the year
+    ("03.02.-05.02.2027", "03-02 t/m 05-02-2027"): it then has the year of the last day, or the year
+    before when it would else come after the last day and the range is then at most 183 days long. A range
+    of dates that name their month is not read.
 
     A week is a number from 1 to 53 after "week", "wk", "KW", "CW" or "W" in any case, with or without a
     space, full stop or hyphen between ("week 47", "KW47"). A year can follow ("KW 47/2026") or lead
@@ -279,17 +331,42 @@ def normalize_date(text: str, document_date: date | None) -> str | None:
     if found is not None:
         start, end = _single_date(found["start"]), _single_date(found["end"])
         return f"{start.isoformat()}/{end.isoformat()}" if start and end and start <= end else None
+    found = _SHORT_RANGE.fullmatch(text)
+    if found is not None:
+        end = _single_date(found["end"])
+        start = _first_day(found["start"], end) if end is not None else None
+        return f"{start.isoformat()}/{end.isoformat()}" if start is not None else None
     return _normalize_week(text, document_date)
 
 
 def _single_date(text: str) -> date | None:
-    for pattern in (_DAY_FIRST, _YEAR_FIRST):
+    text = unicodedata.normalize("NFC", text)                     # the a umlaut of a German March, composed
+    for pattern in (_DAY_FIRST, _YEAR_FIRST, _DAY_FIRST_SHORT, _DAY_MONTH_NAME, _MONTH_NAME_DAY):
         found = pattern.fullmatch(text)
         if found is not None:
+            month, year = found["m"], int(found["y"])
             try:
-                return date(int(found["y"]), int(found["m"]), int(found["d"]))
-            except ValueError:                                    # "31.02.2026"
+                return date(year + 2000 if pattern is _DAY_FIRST_SHORT else year,
+                            int(month) if month.isdigit() else _MONTHS[month.lower()], int(found["d"]))
+            except ValueError:                                    # "31.02.2026", "31 Feb 2027"
                 return None
+    return None
+
+
+def _first_day(text: str, last: date) -> date | None:
+    """The first day of a range that names its year once: the day and month of `text` in the year of `last`, the last day, or in
+    the year before when it would else come after `last` and the range is then at most _WRAPPED_DAYS long; None for a day that
+    does not exist and for a longer range."""
+    found = _DAY_MONTH.fullmatch(text)
+    if found is None:
+        return None
+    for year in (last.year, last.year - 1):
+        try:
+            first = date(year, int(found["m"]), int(found["d"]))
+        except ValueError:                                        # "31.02.", or 29 February in a year without it
+            continue
+        if first <= last and (year == last.year or (last - first).days <= _WRAPPED_DAYS):
+            return first
     return None
 
 

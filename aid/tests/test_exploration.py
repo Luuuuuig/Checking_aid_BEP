@@ -885,6 +885,7 @@ def test_through_a_mailbox_only_a_file_of_the_package_is_sent_and_any_other_atta
     assert all(getattr(settings, name) for name in ("ms_tenant_id", "ms_client_id", "mail_folder"))      # the mailbox is read
     built = build_deps(settings, {})
     assert isinstance(built.decider, stand_in.MadeUpDecider)
+    assert built.checker is not None             # the check with the order in hand, with the same client behind the same guard
     d = mail_deps(tmp_path, madeup_out).model_copy(update={"settings": settings, "reader": built.reader, "decider": built.decider})
     name = {"a scan of the package": "MU05_conf.pdf", "another image": "CART02.png"}.get(attachment, "MU01_conf.pdf")
     package = stand_in.MADE_UP_FOLDERS[0] / name
@@ -1090,6 +1091,36 @@ def test_a_failure_that_may_pass_is_tried_three_times_in_all_also_across_a_resta
     assert "finished as failed after 3 failures: " in (tmp_path / "cases" / "runner.log").read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("kind, failures", [("refused", 1), ("no reading", 1), ("timeout", 3), ("server", 3)])
+def test_a_case_a_service_could_not_read_is_read_by_its_template_when_the_setting_is_on(tmp_path, monkeypatch, kind, failures):
+    """Row 2.3 of the table of P31. A made-up confirmation with a text layer (MU01) that Azure OpenAI could not read, at once (a
+    request it refused, an answer that is no reading) or at the third attempt (no answer in time, a failing server), is not finished as
+    failed when templates_after_service_failure is on: its layout template reads it and the case goes on to the comparison, a review
+    item here, as the store holds no PO of it. The service was asked as often as before, and runner.log says that a template read the
+    case instead of that it was finished as failed."""
+    import shutil
+    from aid import runner
+    deps = failing_runner(tmp_path, monkeypatch, failure(kind))
+    (tmp_path / "inbox" / MADE_UP_PDF.name).unlink()                          # the scan of the helper: a scan has no text for a template
+    shutil.copy(MADE_UP_PDF.parent / "MU01_conf.pdf", tmp_path / "inbox")
+    assert "templates_after_service_failure" in type(deps.settings).model_fields           # model_copy would take any name
+    deps = deps.model_copy(update={"settings": deps.settings.model_copy(update={"templates_after_service_failure": True})})
+    runner.run_loop(deps, tmp_path / "STOP", poll_seconds=0, max_passes=4)
+    assert len(Failing.sent) == failures
+    [result] = finished(tmp_path)
+    assert result["status"] == "review" and result["error"] is None
+    [folder] = (tmp_path / "cases").glob("*/steps/08_result.json")
+    reading = json.loads((folder.parent / "02_read_document.json").read_text(encoding="utf-8"))
+    assert reading["reader"] == "parser:table_nl"
+    step = json.loads((folder.parent / "02_template_after_failure.json").read_text(encoding="utf-8"))
+    assert step["read_by"] == "template" and step["template"] == "table_nl" and step["service_failure"].startswith(
+        "Copilot could not read this document: the exploration reader for Azure OpenAI failed at its service: ")
+    log = (tmp_path / "cases" / "runner.log").read_text(encoding="utf-8")
+    assert "finished as failed" not in log and f"read by a layout template after {failures} failure" in log
+    state = json.loads((tmp_path / "cases" / "digest_state.json").read_text(encoding="utf-8"))
+    assert "copilot_cases" not in state
+
+
 @pytest.mark.parametrize("kind", ["key", "no connection", "not found", "redirect"])
 def test_a_refused_key_or_no_connection_leaves_the_case_waiting_as_before(tmp_path, monkeypatch, kind):
     """A key the service refuses, no connection, a deployment it does not find or a redirect, which the client does not follow, is
@@ -1214,3 +1245,47 @@ def test_a_changed_settings_file_whose_reader_cannot_be_made_is_logged_by_the_cl
     log = (tmp_path / "cases" / "runner.log").read_text(encoding="utf-8")
     assert "StoreRefused: the changed settings cannot be used; the settings in use are kept" in log
     assert marker not in log and loop.deps is deps
+
+
+# --- the request for some lines of a reading (Task 12e of P31, the setting reread_missing_lines) ---
+
+class Answering:
+    """A client of Azure OpenAI or Foundry in the service's place that records each request it is sent and answers with the test's answer."""
+    answer = ""
+    sent: list = []
+    value = "azure_openai"
+
+    def __init__(self, *, deployment, **given):
+        self.name = f"{Answering.value}:{deployment}"
+
+    def complete(self, req):
+        Answering.sent.append(req)
+        return LlmResponse(text=Answering.answer, model=self.name, input_tokens=1, output_tokens=1, seconds=0.0)
+
+
+@pytest.mark.parametrize("value", EXPLORATION)
+def test_the_request_for_some_lines_goes_through_the_same_guard_as_a_reading(tmp_path, monkeypatch, value):
+    """The runner gives the reader of Azure OpenAI and of Foundry, chosen on the settings tab, a reader of lines (Deps.lines_reader, used with reread_missing_lines on) over the
+    very client that reads, which is the guarded one. A request for some lines of a made-up document goes out to the service with its codes in the user text, and adds the lines
+    to the reading it is given; the same request for a document that is no made-up file byte for byte is refused, before anything is sent, as a reading is: the guard that sends
+    made-up documents only is as it was."""
+    from aid import runner
+    from aid.tests.helpers import answer_from_spec
+    answer = json.loads(answer_from_spec("MU05"))
+    Answering.sent, Answering.value, Answering.answer = [], value, json.dumps(answer | {"lines": answer["lines"][1:]})
+    monkeypatch.setattr(exploration, "AzureOpenAIClient" if value == "azure_openai" else "FoundryClient", Answering)
+    monkeypatch.setattr(runner, "KeyLook", lambda directory: keyed(value))
+    for name in exploration.PLACES:
+        monkeypatch.delenv(name, raising=False)
+    deps = runner.build_deps(chosen(tmp_path, value), {})
+    read = LlmResponse(text=json.dumps(answer | {"lines": answer["lines"][:1]}), model="m", input_tokens=0, output_tokens=0, seconds=0.0)
+    codes = ["KM-0502", "KM-0503"]
+    merged, response = deps.lines_reader(MADE_UP_PDF, "confirmation", read, codes)
+    assert [line.item_code.value for line in merged.lines] == ["KM-0501", "KM-0502", "KM-0503"] and f"{value}:dep" in merged.reader
+    [sent] = Answering.sent
+    assert [line for line in sent.user_text.splitlines() if line.startswith("- ")] == ["- KM-0502", "- KM-0503"] and sent.pdf == MADE_UP_PDF.read_bytes()
+    other = tmp_path / "MU05_conf.pdf"
+    other.write_bytes(MADE_UP_PDF.read_bytes() + b"\n")
+    with pytest.raises(ReaderError) as refused:
+        deps.lines_reader(other, "confirmation", read, codes)
+    assert str(refused.value) == exploration.NOT_MADE_UP.format(service=exploration.SERVICES[value]) and len(Answering.sent) == 1

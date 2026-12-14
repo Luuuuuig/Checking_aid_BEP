@@ -7,7 +7,7 @@ messages, the writes and the audit record.
                           pattern (aid/sources/mailbox.py), so that the case goes to the buyer (aid/pipeline.py); and sender,
                           only when the scan kept the address of the e-mail the confirmation came in (P26, the setting
                           sender_as_supplier_address of aid/settings.py)
-        input/            copies of the input files (this module)
+        input/            copies of the input files (this module), and beside each searchable copy of a scan its record (SIDECAR)
         steps/            the JSON output of each step: 01_<name>.json to 08_result.json (aid/pipeline.py)
         messages/         the messages of the case (aid/messaging):
             sent.jsonl        one record per message sent
@@ -27,6 +27,13 @@ supplier as it was typed and no folder (aid/pricelist.py), and nothing is looked
 
 A case.json that cannot be read (torn, not JSON, not the object open_case writes) makes load_case raise ValueError naming the
 folder, and find_case_by_hash pass over the folder, so that one damaged folder does not stop the intake of new documents.
+
+The record of a searchable copy (package P31). The searchable copy of a scan (aid/readers/ocr_text.py) has a record beside it, a file
+named like the copy but for its end, <the copy without .pdf>.ocr.json, which says which lines OCR read and how sure it was of each.
+A step that reads the copy asks for that record, and a copy without one passes for a PDF whose text layer is the document's own and
+needs no confidence. So open_case copies the record into input/ beside the copy, for any input file that has one beside it, before
+case.json is written, and a case opened again from the input files of another (the runner does it for a case that waited for its PO)
+keeps it. The record is no input file: case.json lists the copy and the original, and input_files holds nothing else.
 """
 import hashlib
 import json
@@ -45,6 +52,7 @@ from pydantic import BaseModel
 from aid.patient_replace import patient_replace
 
 CaseKind = Literal["confirmation", "cart"]
+SIDECAR = ".ocr.json"                            # the end of the name of the record beside a searchable copy (aid/readers/ocr_text.py)
 NAME_BYTES_MAX = 255                             # the most bytes the name of a folder has on the systems the aid runs on
 _NOT_ON_WINDOWS = frozenset('<>:"|?*')            # the characters Windows refuses in the name of a folder, the separators aside
 
@@ -88,8 +96,9 @@ def sha256_file(path: Path) -> str:
 
 def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None,
               sender: str | None = None) -> Case:
-    """Create the folder of a new case, copy the input files into it and write case.json. found_by says how the PO number was found
-    when not as the one number of the PO number pattern (aid/sources/mailbox.py); case.json holds it as po_found_by, and only then.
+    """Create the folder of a new case, copy the input files into it, with the record that stands beside a searchable copy (see the
+    module docstring), and write case.json. found_by says how the PO number was found when not as the one number of the PO number
+    pattern (aid/sources/mailbox.py); case.json holds it as po_found_by, and only then.
     sender is the address of the e-mail the confirmation came in, which the scan keeps for a question to the supplier (P26);
     case.json holds it as sender, and only then.
 
@@ -122,6 +131,9 @@ def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | N
         for f in files:
             copy = root / "input" / f.name
             shutil.copy2(f, copy)                  # copy2 keeps the modification time, the capture date of a saved cart page
+            record = f.with_suffix(SIDECAR)        # the record of a searchable copy goes with it (see the module docstring)
+            if record.is_file():
+                shutil.copy2(record, copy.with_suffix(SIDECAR))
             entries.append({"name": copy.name, "sha256": sha256_file(copy), "bytes": copy.stat().st_size})
         meta = {"case_id": case_id, "kind": kind, "po_number": po_number,
                 "opened_at": now.isoformat(), "files": entries} | ({"po_found_by": found_by} if found_by is not None else {}) | (

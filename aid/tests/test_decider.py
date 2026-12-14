@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from aid.decider import PROMPT, Decision, LlmDecider, NoDecider
+from aid.decider import PICTURES_TEXT, PROMPT, Decision, LlmDecider, NoDecider, decision_request
 from aid.readers.llm_client import LlmResponse, ReaderError
 
 LINE = {"line_id": "2", "item_code": "KM-0302", "quantity": "4", "unit_price": "22.10", "delivery_date": "2026-11-16"}
@@ -101,3 +101,56 @@ def test_an_answer_refused_before_any_response_names_the_decider():
     result = LlmDecider(FakeClient(ReaderError("no answer came"))).decide(DECISION)
     assert (result.choice, result.confidence, result.source) == (None, 0.0, "model:fake-client") and "no answer came" in result.rationale
     assert set(usage(result).values()) == {None}
+
+
+# --- a question that carries a picture (package P31: the intake asks about a scan) ---
+
+PICTURE = b"\x89PNG\r\n\x1a\nmade-up picture"          # stands for a PNG, which no client here reads
+# The digests of the requests of DECISION and KIND as they were before a decision could carry a picture.
+TODAY = {"version": "4a6aea049fcc7a2d9f9b143b2a0b08a197f07904e97986ad6de841d32bffe8c5",
+         "document_type": "75d9274bb6f070919236bfd2cac70b2e05df7f86fa4fefb5c2e3876c5fea217d"}
+
+
+class TextClient(FakeClient):
+    """A client whose route takes text only, as Copilot's does (its client says takes_images = False)."""
+    takes_images = False
+
+
+def test_a_request_without_a_picture_is_byte_for_byte_what_it_was():
+    """A decision that carries no picture is put to the model as it always was: the same system prompt, the same user text and the
+    same schema, so that the digest of its request, by which a recorded answer is found, is the one it had before decisions could
+    carry a picture, also when the route takes pictures and the request is made for them."""
+    assert [decision_request(d).digest() for d in (DECISION, KIND)] == [TODAY["version"], TODAY["document_type"]]
+    assert [decision_request(d, pictures=True).digest() for d in (DECISION, KIND)] == [TODAY["version"], TODAY["document_type"]]
+    assert KIND.images == [] and decision_request(KIND).images == [] and PICTURES_TEXT not in decision_request(KIND).user_text
+
+
+def test_a_picture_goes_with_the_question_only_over_a_route_that_takes_pictures():
+    """The Decision of the intake about a scan carries the picture of its first page (Decision.images). A decider sends it as the
+    images of its request (LlmRequest.images, one image block each) over a route that takes pictures, which is any client that does not
+    say otherwise, and says in the user text that it is attached. Over a route that takes text only, Copilot's, whose client says
+    takes_images = False and refuses a request with an image, the question is the question without the picture, the request it would
+    be for a Decision with none."""
+    asking = Decision(kind="document_type", options=KIND.options, context=KIND.context, images=[PICTURE])
+    sees, blind = FakeClient(answer("confirmation", 0.9)), TextClient(answer("confirmation", 0.9))
+    assert LlmDecider(sees).decide(asking).choice == LlmDecider(blind).decide(asking).choice == "confirmation"
+    [with_picture], [without_picture] = sees.requests, blind.requests
+    plain = decision_request(KIND)
+    assert with_picture.images == [PICTURE] and with_picture.pdf is None and with_picture.user_text == plain.user_text + PICTURES_TEXT
+    assert (with_picture.system, with_picture.schema) == (plain.system, plain.schema) and with_picture.digest() != plain.digest()
+    assert without_picture == plain and without_picture.digest() == TODAY["document_type"] and without_picture.images == []
+
+
+def test_the_clients_say_whether_their_route_takes_pictures(tmp_path):
+    """The Copilot client says that its route takes text only, takes_images = False, since it refuses a request with an image; every
+    other client takes pictures unless it says so, the Anthropic client, the Foundry client over it, the Azure OpenAI client, a
+    recorded client and a fake; what the client of a decider says is what the decider does."""
+    from aid.readers.azure_client import AzureOpenAIClient
+    from aid.readers.copilot_client import CopilotClient
+    from aid.readers.foundry_client import FoundryClient
+    from aid.readers.llm_client import AnthropicClient, RecordedClient, takes_images
+
+    assert CopilotClient.takes_images is False
+    assert [takes_images(client) for client in (CopilotClient, AnthropicClient, FoundryClient, AzureOpenAIClient)] == [False, True, True, True]
+    assert [takes_images(client) for client in (AnthropicClient("a-model"), RecordedClient(tmp_path), FakeClient(), TextClient(), object())] == [
+        True, True, True, False, True]

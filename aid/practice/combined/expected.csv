@@ -1,0 +1,12 @@
+file,class,po_number,to_buyer,reason,item_code,quantity,unit,price,date
+c01_matches.pdf,confirmation,253110,no,,KM-3110,30,pc,12.50,2026-11-16
+c02_late_for_line_2.pdf,confirmation,253111,yes,the delivery date 21-12-2026 is later than the 16-11-2026 of order line 2 and is that of order line 1,KM-3111,30,pc,12.50,2026-12-21
+c03_price_differs.pdf,confirmation,253112,yes,"the price 13,50 differs from the 12,50 of both order lines",KM-3112,30,pc,13.50,2026-11-16
+c04_partial_quantity.pdf,confirmation,253113,yes,"25 is not the sum of the quantities of the order lines, 10 and 20: the line is not split and its match is uncertain",KM-3113,25,pc,12.50,2026-11-16
+c05_prices_differ_on_the_order.pdf,confirmation,253114,yes,"the order lines differ in price, 12,50 and 11,90: the line is not split and its match is uncertain",KM-3114,30,pc,12.50,2026-11-16
+c06_second_line_same_article.pdf,confirmation,253115,yes,a second line of the confirmation carries the same article: the lines are not split and their match is uncertain,KM-3115,30,pc,12.50,2026-11-16
+c06_second_line_same_article.pdf,confirmation,253115,yes,a second line of the confirmation carries the same article: the lines are not split and their match is uncertain,KM-3115,5,pc,12.50,2026-11-16
+c07_equal_quantities.pdf,confirmation,253116,no,,KM-3116,30,pc,12.50,2026-11-16
+c08_three_order_lines.pdf,confirmation,253117,no,,KM-3117,60,pc,12.50,2026-11-16
+c09_beside_a_plain_line.pdf,confirmation,253118,no,,KM-3118,30,pc,12.50,2026-11-16
+c09_beside_a_plain_line.pdf,confirmation,253118,no,,KM-3178,5,pc,3.20,2026-11-16

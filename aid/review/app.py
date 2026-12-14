@@ -12,11 +12,16 @@ page has one module to import from.
     decide            a decision of the buyer on a review item, appended to <case root>/decisions.jsonl
 
 The view. doc_pages are the pages of the supplier's document (the case's first input file) as PNG images at 100 dpi, rendered with
-render_page of aid/readers/pdf_text.py; a PNG cart is its own one page and an HTML cart has none, its rows being in the lists.
+render_page of aid/readers/pdf_text.py; a PNG cart is its own one page and an HTML cart has none, its rows being in the lists; a JPEG
+or TIFF file (a document left to the buyer that the scan read with scan_reading on) is drawn as PNG pictures, a page for each frame.
 po_pages are the pages of the PDF of the selected PO version, none for a look from an export; when step 01 names the store's copy
-of a PDF that is no longer there (the folder of the aid was moved), the page looks the version up in the store as it is now. The
-three lists are built from the result's findings: a row per flag, per match and per uncompared item; then `flags` gets a row for each
-review item that no row carries (an item without a finding, such as "new supplier" on a case without findings, or a second item on
+of a PDF that is no longer there (the folder of the aid was moved), the page looks the version up in the store as it is now. A case
+that has no selected version (its run failed before one was chosen, or could not choose one) shows the order of its PO number in
+their place (_stored_order): the latest version of that PO as the store holds it now (PoStore.candidates), else as step 01 holds
+it, with no mark on it, since no value was read from it; a case without a PO number, and one whose order neither holds, shows none here
+(package P31, Task 7; the page itself adds the order that is likely first beside a case without a PO number that waits for the buyer,
+aid/review/page.py, order_beside_case, Task 12a). The three lists are built from the result's findings: a row per flag, per match and per uncompared item;
+then `flags` gets a row for each review item that no row carries (an item without a finding, such as "new supplier" on a case without findings, or a second item on
 one finding), but a settled one (the item of a message not sent that was sent since: ReviewItem.settled), which the count of a
 case's items leaves out as well. A row's
 item_id is that of the first review item that names its finding (RI1, RI2, ...), else the finding's id (F1, ...; U1, ... as the
@@ -28,21 +33,39 @@ step 02 of the case holds the lines (_bases: the last line of an id counts, as i
 read), on a difference or a match with the basis of its PO line as the routing context holds it ("1" for a PO line that states
 none), and on an uncompared item without one; but only when one of those bases did not stand on its line or is in doubt
 (DocValue.origin and DocValue.doubt of aid/schema.py), which the page says (basis_text of aid/review/page.py), so that a row whose
-bases all stood on their lines is as it was. thumbnail is None, kept for a later crop of the cited line. reapproval_banner is true when
-the PO is above the buyer's authorization, by the routing context of step 06, or by the selected version of step 01 without it.
+bases all stood on their lines is as it was. A part of a combined line (below) has the basis of the line it is a part of (_parents), which step
+02 holds and the part's own id does not. A case in which lines of the supplier's confirmation were split, each into one part for the
+order line it answers (step 04_combined of aid/pipeline.py; package P31, Task 13), has one more row at the end of `matches` for each split,
+with the field "line_presence", the order lines in `line` and the value "combined", which the page says as "regel 1 en 2 samen bevestigd op
+één regel" (a row that names no finding, as the matches have none); a step that cannot be read adds none. thumbnail is None, kept for a
+later crop of the cited line. reapproval_banner is true when the PO is above the buyer's authorization, by the routing context of step 06,
+or by the selected version of step 01 without it.
 entered names the values entered in Exact that the case was compared with in place of the selected version's own, as step
 03_entered of the case holds them (aid/pipeline.py), and entered_unread says that the list of them could not be read when the case
-ran; the page says either above the decisions. A case without that step has neither. compared is False for a case whose result holds
-no findings: nothing was compared, as when the run failed before the comparison or had no version to compare with; the page then
-shows no comparison.
+ran; the page says either above the decisions. A case without that step has neither. A row also holds the notes of the case's records that say
+how its values were found (package P31, Task 8; aid/review/row_notes.py, which has the rules and the meaning of each): packs, the lines of its
+finding that the pack size converted or left (step 05_pack_size.json), on the rows of the price, the quantity and the unit; totals, the lines whose
+price a line total proved (step 05_amounts.json), on the rows of the price; and scans, the values of its finding that were read from a scan, on the
+rows of the differences, and the values that the proof of the scan refused, with both readings, on the rows "unreadable or unverified source" and
+"match uncertain". The page says them (note_texts of aid/review/page.py); a case without such a record has none. replies are the replies of the
+suppliers that
+are filed with the case (the folder messages/replies/ of the case folder, read by aid/review/replies.py), newest first, each with its
+sender, its time, its plain text, cut at 4000 characters, and the names of its attachments, or, for a file that cannot be read, as a
+reply that says so and holds nothing of it but its name; the page shows them above the decisions (replies_html of aid/review/page.py),
+and a case with no reply has none. compared is False for a case whose result holds no findings: nothing was compared, as when the run
+failed before the comparison or had no version to compare with; the page then shows no comparison.
 
 The marks. doc_marks and po_marks mark the lines that the values of the differences (the rows of `flags`) were read from, on the
 pages of the supplier's document and of the selected version's PDF (the file whose pages po_pages holds): the same sources that a
 row cites as "p<page> r<line>", the document's value marking the supplier's document and the PO's value the purchase order. A mark
 (LineMark) is the line's page, the line's box in pixels of the page image as _pages renders it at DPI (its box in points by
 line_boxes of aid/readers/pdf_text.py, measured from the page's top left corner, where the image starts also on a page whose
-MediaBox does not start at 0 0, times DPI/72) and the item of its row. Only a PDF gets marks: a PNG or an HTML cart, an export, a
-scan without a text layer and a file that is gone get none, and so does a source whose line has no box. A page whose image differs
+MediaBox does not start at 0 0, times DPI/72) and the item of its row; for a line of a searchable copy of a scan that OCR read, the box OCR found
+for it on the picture (the record beside the copy: OcrLine.box, in points from the page's corner, cut to the page image where it reaches over its
+edge), which holds the line as it is printed whatever the slant of the page, where the box of the invisible text under the picture is level and as
+tall as its font (package P31, Task 8). Only a PDF gets marks: a PNG or an HTML cart, an export, a
+scan without a text layer and a file that is gone get none, and so does a source whose line has no box. The values that the proof of a scan
+refused (row_notes) are marked too, as a difference's value is: the line of the OCR reading beside the service's, by the item of its row. A page whose image differs
 from the page's size in points times DPI/72 by more than 2 pixels (a page cut to a crop box) gets none, and so do a page that its
 /Rotate turns, which the aid does not mark (its text layer and its turned image need not agree where a line stands, as with a turn
 written as 90.0), and a line that does not lie on the page's image (text of the text layer printed above or beside the page, hidden
@@ -76,11 +99,15 @@ from PIL import Image
 from pydantic import BaseModel
 
 from aid.case import Case
+from aid.combined_lines import Combined
 from aid.comparison import Findings, Flag, Match, Uncompared
 from aid.messaging import _append_line           # the lines of a file of records, appended as the messaging module appends them
-from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, CaseResult, ReviewItem, asked_by_the_run
+from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, UNADDRESSED, UNSENT, CaseResult, ReviewItem, asked_by_the_run
 from aid.po_store import PoStore, PoVersion
+from aid.readers.ocr_text import PICTURE_SUFFIXES, OcrLine, _load_picture, _picture_frames   # a JPEG or TIFF file drawn for the page (_pages)
 from aid.readers.pdf_text import line_boxes, page_count, render_page
+from aid.review.replies import Reply, replies_of
+from aid.review.row_notes import UNVERIFIED, PackNote, RowNotes, ScanNote, TotalNote
 from aid.routing import CaseContext, findings_by_id
 from aid.routing import _shown                   # a value as the routing's questions show it
 from aid.schema import DocLine, DocValue, Document
@@ -89,6 +116,7 @@ from aid.tryout_mark import case_is_tryout, tryout_case
 DECISIONS_FILE = "decisions.jsonl"
 CAPTURE_FILE = "capture.json"                    # what the capture server keeps of its case, in the case folder (aid/capture_server.py)
 DPI = 100
+PAGE_SIDE = 2400                                 # the longest side, in pixels, of the picture of a JPEG or TIFF file as the page shows it
 MARK_FIT = 2                                     # pixels: a page image farther than this from its page's size gets no marks
 Decision = Literal["confirm", "keep", "ask", "unresolved"]
 
@@ -123,6 +151,9 @@ class FlagRow(BaseModel):
     thumbnail: bytes | None
     reason: str = ""
     bases: list[LineBasis] = []                  # a price row's document lines with their bases, when one came from elsewhere
+    packs: list[PackNote] = []                   # the lines of its finding that the pack size converted, or left (row_notes)
+    totals: list[TotalNote] = []                 # the lines of its price whose price a line total proved (row_notes)
+    scans: list[ScanNote] = []                   # the values of its finding that were read from a scan (row_notes)
 
 
 class EnteredValue(BaseModel):
@@ -162,10 +193,12 @@ class CaseView(BaseModel, arbitrary_types_allowed=True):
     reapproval_banner: bool
     entered: list[EnteredValue] = []             # the values entered in Exact that took the place of the selected version's own
     entered_unread: bool = False                 # the list of them could not be read when the case ran
+    replies: list[Reply] = []                    # the replies of the suppliers filed with the case, newest first (aid/review/replies.py)
     compared: bool = True                        # False when nothing was compared: the result holds no findings
     doc_marks: list[LineMark] = []               # the lines of the supplier's document that the differences were read from
     po_marks: list[LineMark] = []                # the lines of the selected version's PDF that the differences were read from
     unpaired: dict[str, Unpaired] = {}           # the review items "match uncertain", by item id, with their line and its cause
+    required_items: set[str] = set()
 
 
 # --- the open cases and the view ---
@@ -216,26 +249,34 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
     result = _saved_result(case)
     meta = json.loads((case.root / "case.json").read_text(encoding="utf-8"))
     context = _context(case, result)
-    flags, matches, uncompared, read = _rows(result, _bases(case), context.po_basis)
-    reading = _reading(case)
+    document = case.input_files[0] if case.input_files else None
+    reading, parents = _reading(case), _parents(case)
+    notes = RowNotes(case, reading, document, parents)           # what the case's records say of how the values of its rows were found
+    flags, matches, uncompared, read = _rows(result, _bases(case), context.po_basis, notes)
+    matches += _combined_rows(case, len(matches))
     unpaired, doc_lines, po_lines = _unpaired(result, reading)
     version = _selected_version(case, result)
-    pdf = version.pdf_path if version is not None else None
-    if version is not None and store is not None and Path(pdf).name == "po.pdf" and not Path(pdf).is_file():
-        pdf = next((stored.pdf_path for stored in store.versions(version.po_number) if stored.version == version.version), pdf)
+    order = version if version is not None else _stored_order(case, store)      # beside the document: the selected version, else the PO's
+    pdf = order.pdf_path if order is not None else None
+    if order is not None and store is not None and Path(pdf).name == "po.pdf" and not Path(pdf).is_file():
+        pdf = next((stored.pdf_path for stored in store.versions(order.po_number) if stored.version == order.version), pdf)
     summary = _summary(case.case_id, meta, result).model_copy(update={"tryout": tryout_case(case)})
     entered, unread = _entered(case)
-    document = case.input_files[0] if case.input_files else None
     doc_pages, po_pages = _pages(document), _pages(pdf)
     return CaseView(summary=summary, doc_pages=doc_pages, po_pages=po_pages, flags=flags, matches=matches, uncompared=uncompared,
                     decisions={item_id: record["decision"] for item_id, record in _decisions(case).items()},
                     reapproval_banner=bool(context.po_above_authorization), entered=entered, entered_unread=unread,
-                    compared=result.findings is not None,
-                    doc_marks=_dashed(_marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines)
-                                             + _doubted_lines(reading, uncompared)), unpaired),
+                    compared=result.findings is not None, replies=replies_of(case),
+                    doc_marks=_dashed(_marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines, notes)
+                                             + _doubted_lines(reading, uncompared, parents), notes.ocr), unpaired),
                     po_marks=_dashed(_marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read]
                                             + _cited_lines(version.document if version is not None else None, po_lines)), unpaired),
-                    unpaired=unpaired)
+                    unpaired=unpaired, required_items=required_review_items(result))
+
+
+def required_review_items(result: CaseResult) -> set[str]:
+    """Items that need a buyer decision before closing. A message that could not be sent is retried at close."""
+    return {item.item_id for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)}
 
 
 def _reading(case: Case) -> Document | None:
@@ -290,32 +331,40 @@ def _cause(reading: Document | None, line_ids: list[str]) -> str:
     return "missing" if line.item_code.value is None and not (line.item_code.text or "").strip() else "other"
 
 
-def _cited_lines(document: Document | None, lines: list[tuple[str, str]]) -> list[tuple[str, DocValue | None]]:
+def _cited_lines(document: Document | None, lines: list[tuple[str, str]], notes: RowNotes | None = None) -> list[tuple[str, DocValue | None]]:
     """For each (item id, line id) the item id with a value of that line of the document that has a source (_marks marks the line
-    the source cites): its item code, else its description, else the first of its other values with a source."""
+    the source cites): its item code, else its description, else the first of its other values with a source. Where the proof of a scan refused
+    the item code of the line (`notes`, RowNotes.code_source), the line is the OCR line that holds the code, which is the line the code is
+    printed on, where the source the model gave a value that was refused is a guess on a scan (package P31, Task 8)."""
     found = {line.line_id: line for line in (document.lines if document is not None else [])}
     cited = []
     for item_id, line_id in lines:
+        refused = notes.code_source(line_id) if notes is not None else None
+        if refused is not None:
+            cited.append((item_id, DocValue(source=refused)))
+            continue
         line = found.get(line_id)
-        values = [getattr(line, name) for name in DocLine.model_fields if name != "line_id"] if line is not None else []
+        values = [getattr(line, name) for name, field in DocLine.model_fields.items() if field.annotation is DocValue] if line is not None else []
         cited.append((item_id, next((value for value in values if value.source is not None), None)))
     return cited
 
 
-def _doubted_lines(reading: Document | None, uncompared: list[FlagRow]) -> list[tuple[str, DocValue | None]]:
+def _doubted_lines(reading: Document | None, uncompared: list[FlagRow], parents: dict[str, str] | None = None) -> list[tuple[str, DocValue | None]]:
     """For each uncompared row of a price item whose basis is in doubt (BASIS_DOUBT), each of its document lines whose basis is in
     doubt with the item id: that line's unit price as the reading holds it when it has a source, else a value of the line with a
-    source (_cited_lines); none without a reading."""
+    source (_cited_lines); none without a reading. A part of a combined line (`parents`, _parents) is the line it is a part of, which
+    step 02 holds and its own id does not (package P31, Task 8)."""
     found = {line.line_id: line for line in (reading.lines if reading is not None else [])}
     doubted = []
     for row in uncompared:
         if row.reason != BASIS_DOUBT:
             continue
         for one in row.bases:
-            line = found.get(one.line_id)
+            line_id = one.line_id if one.line_id in found else (parents or {}).get(one.line_id, one.line_id)
+            line = found.get(line_id)
             if one.basis.doubt is None or line is None:
                 continue
-            doubted += [(row.item_id, line.unit_price)] if line.unit_price.source is not None else _cited_lines(reading, [(row.item_id, one.line_id)])
+            doubted += [(row.item_id, line.unit_price)] if line.unit_price.source is not None else _cited_lines(reading, [(row.item_id, line_id)])
     return doubted
 
 
@@ -335,14 +384,41 @@ def _entered(case: Case) -> tuple[list[EnteredValue], bool]:
         return [], False
 
 
+def _combined(case: Case) -> list[Combined]:
+    """The splits that step 04_combined of the case records (aid/combined_lines.py); none for a case without the step, or whose step cannot be read
+    as the pipeline writes it."""
+    try:
+        return [Combined.model_validate(record) for record in case.read_step("combined")["combined"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _parents(case: Case) -> dict[str, str]:
+    """The line of the supplier's confirmation that each part of a combined line is a part of, by the id of the part ("1.1" -> "1"): the parts
+    stand in the records of the split and not in step 02, which holds the line as it was read (package P31, Task 13's finding and Task 8)."""
+    return {part.line_id: record.line_id for record in _combined(case) for part in record.parts}
+
+
+def _combined_rows(case: Case, shown: int) -> list[FlagRow]:
+    """The row of each line of the supplier's confirmation that was split into one part for each order line it answers (see the module
+    docstring), numbered after the `shown` rows of the matches: M<n>, the field "line_presence", the order lines of the split joined by
+    ", " in `line` and "combined" as the document's value. None for a case without step 04_combined, or whose step cannot be read."""
+    records = _combined(case)
+    return [FlagRow(item_id=f"M{number}", field="line_presence", line=", ".join(record.po_line_ids), po_value="", doc_value="combined",
+                    po_source="", doc_source="", thumbnail=None) for number, record in enumerate(records, shown + 1)]
+
+
 def _bases(case: Case) -> dict[str, DocValue]:
     """The price basis of each line of the case's step 02, by line id, the last line of an id counting as in the comparison
-    (aid/comparison.py); none for a case without the step, or whose step cannot be read as a document."""
+    (aid/comparison.py); none for a case without the step, or whose step cannot be read as a document. Each part of a combined line
+    (_parents) has the basis of the line it is a part of, whose id step 02 holds and the part's does not, so that the price rows of a
+    part say how the basis of their line was found (package P31, Task 13's finding)."""
     try:
         document = Document.model_validate(case.read_step("read_document"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
-    return {line.line_id: line.price_basis for line in document.lines}
+    bases = {line.line_id: line.price_basis for line in document.lines}
+    return bases | {part: bases[line] for part, line in _parents(case).items() if line in bases}
 
 
 def _summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary:
@@ -350,11 +426,13 @@ def _summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary:
                        opened_at=meta["opened_at"], items=sum(not item.settled for item in result.review_items))
 
 
-def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, str]) -> tuple[
+def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, str], notes: RowNotes | None = None) -> tuple[
         list[FlagRow], list[FlagRow], list[FlagRow], list[tuple[str, DocValue | None, DocValue | None]]]:
     """The rows of the three lists (see the module docstring), and for each row of `flags` its item id with the PO's and the
-    document's value it shows, whose sources it cites (_values). bases is the price basis of each line of step 02 (_bases) and
-    po_basis that of each PO line that states one, as the routing context holds them, from which a price row takes its bases."""
+    document's value it shows, whose sources it cites (_values); and for each row of a review item of an uncompared value that the proof of a
+    scan refused, the item id with that value's source as its document's value, so that its line is marked on the picture (row_notes). bases is
+    the price basis of each line of step 02 (_bases) and po_basis that of each PO line that states one, as the routing context holds them, from
+    which a price row takes its bases; `notes` are the notes of the case's records that the rows hold (RowNotes), none without."""
     findings = result.findings or Findings(version=None, flags=[], matches=[], uncompared=[])
     by_id = findings_by_id(findings)
     naming: dict[str, ReviewItem] = {}           # finding id -> the first review item that names it
@@ -364,36 +442,43 @@ def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, st
     flags, uncompared, read = [], [], []
     for finding_id, finding in by_id.items():
         item = naming.get(finding_id)
-        row = _row(item.item_id if item else finding_id, finding, item, bases, po_basis)
+        row = _row(item.item_id if item else finding_id, finding, item, bases, po_basis, notes)
         if isinstance(finding, Flag):
             flags.append(row)
             read.append((row.item_id, *_values(finding, item)))
         else:
             uncompared.append(row)
-    matches = [_row(f"M{n}", match, None, bases, po_basis) for n, match in enumerate(findings.matches, 1)]
+            if item is not None and getattr(finding, "reason", None) == UNVERIFIED:
+                read += [(item.item_id, None, DocValue(source=note.source)) for note in row.scans]
+    matches = [_row(f"M{n}", match, None, bases, po_basis, notes) for n, match in enumerate(findings.matches, 1)]
     shown = {row.item_id for row in flags + uncompared}
     for item in result.review_items:
         if item.item_id not in shown and not item.settled:
-            flags.append(_row(item.item_id, by_id.get(item.finding_id), item, bases, po_basis))
-            read.append((item.item_id, *_values(by_id.get(item.finding_id), item)))
+            finding = by_id.get(item.finding_id)
+            row = _row(item.item_id, finding, item, bases, po_basis, notes)
+            flags.append(row)
+            read.append((item.item_id, *_values(finding, item)))
+            if getattr(finding, "reason", None) == UNVERIFIED:
+                read += [(item.item_id, None, DocValue(source=note.source)) for note in row.scans]
     return flags, matches, uncompared, read
 
 
 def _row(item_id: str, finding: Flag | Match | Uncompared | None, item: ReviewItem | None = None,
-         bases: dict[str, DocValue] | None = None, po_basis: dict[str, str] | None = None) -> FlagRow:
+         bases: dict[str, DocValue] | None = None, po_basis: dict[str, str] | None = None, notes: RowNotes | None = None) -> FlagRow:
     """The row of a finding, or of a review item without one; item is the review item the row is decided by, if any. A price row
-    holds the bases of its document lines (_line_bases), from the bases of step 02 and of the PO lines (_rows)."""
+    holds the bases of its document lines (_line_bases), from the bases of step 02 and of the PO lines (_rows), and every row the notes of
+    its finding (RowNotes.of), from the case's records."""
     line_bases = _line_bases(finding, bases or {}, po_basis or {})
     if isinstance(finding, Match):
         return FlagRow(item_id=item_id, field=finding.field, line=_line(finding), po_value=finding.value, doc_value=finding.value,
-                       po_source="", doc_source="", thumbnail=None, bases=line_bases)
+                       po_source="", doc_source="", thumbnail=None, bases=line_bases, **(notes.of(finding) if notes else {}))
     flag = finding if isinstance(finding, Flag) else None
     po_value, doc_value = _values(finding, item)
     own = flag.detail if flag else (finding.reason if finding is not None else "")
     field = finding.field if finding is not None else (item.field or "" if item else "")
     return FlagRow(item_id=item_id, field=field, line=_line(finding) if finding is not None else "", po_value=_shown(po_value),
                    doc_value=_shown(doc_value), po_source=_cited(po_value), doc_source=_cited(doc_value), thumbnail=None,
-                   reason=item.reason if item is not None else own, bases=line_bases)
+                   reason=item.reason if item is not None else own, bases=line_bases, **(notes.of(finding, doc_value) if notes else {}))
 
 
 def _line_bases(finding: Flag | Match | Uncompared | None, bases: dict[str, DocValue], po_basis: dict[str, str]) -> list[LineBasis]:
@@ -427,22 +512,46 @@ def _cited(value: DocValue | None) -> str:
 
 
 def _pages(path: Path | None) -> list[bytes]:
-    """The pages of a document as PNG images at DPI: those of a PDF, the bytes of a PNG, none of anything else (an HTML cart, an
-    export) or of a file that is not there."""
+    """The pages of a document as PNG images at DPI: those of a PDF, the bytes of a PNG, the pictures of a JPEG or TIFF file (a page for
+    each frame of a TIFF file; _picture_pages), none of anything else (an HTML cart, an export) or of a file that is not there."""
     if path is None or not Path(path).is_file():
         return []
     suffix = Path(path).suffix.lower()
     if suffix == ".pdf":
         return [render_page(path, number, dpi=DPI) for number in range(1, page_count(path) + 1)]
-    return [Path(path).read_bytes()] if suffix == ".png" else []
+    if suffix == ".png":
+        return [Path(path).read_bytes()]
+    return _picture_pages(Path(path)) if suffix in PICTURE_SUFFIXES else []
 
 
-def _marks(path: Path | None, pages: list[bytes], read: list[tuple[str, DocValue | None]]) -> list[LineMark]:
+def _picture_pages(path: Path) -> list[bytes]:
+    """The pictures of a JPEG or TIFF file (the picture files that the scan reads while scan_reading is on, as OCR loads them: turned as
+    the orientation tag says, as RGB) as PNG images no larger than PAGE_SIDE pixels on the longer side, a page for each frame of a TIFF
+    file, so that a document left to the buyer is seen on the page; none for a file that cannot be read as a picture. Never raises."""
+    try:
+        pictures = []
+        for frame in range(_picture_frames(path)):
+            picture = _load_picture(path, frame)
+            picture.thumbnail((PAGE_SIDE, PAGE_SIDE))
+            png = io.BytesIO()
+            picture.save(png, format="PNG")
+            pictures.append(png.getvalue())
+        return pictures
+    except (OSError, ValueError):
+        return []
+
+
+def _marks(path: Path | None, pages: list[bytes], read: list[tuple[str, DocValue | None]], ocr: dict[tuple[int, int], OcrLine] | None = None
+           ) -> list[LineMark]:
     """The marks of the lines that the values `read` were read from, each with the item id of its row, on the pages of the document
     at `path` as _pages rendered them (`pages`): only on a PDF, only for a source whose line has a box, only on an upright page whose
     image is the page's size at DPI to within MARK_FIT pixels, and only for a box that lies on that image once it is measured from
-    the page's corner (see the module docstring). Reading the boxes never raises: a PDF that cannot be read for any reason gives no
-    marks."""
+    the page's corner (see the module docstring). A line of a searchable copy that OCR read (`ocr`, the lines of its record by page and
+    number: scan_lines of aid/review/row_notes.py) is marked by the box OCR found for it on the picture, in points from the page's top
+    left corner, cut to the page image where it reaches over its edge by a rounding or a slant, and no longer by the box of the invisible
+    text that stands under the picture (level, and as tall as its font); a line of a text layer that stayed in the copy has no OCR box
+    and is marked by its text line's box as any line of a PDF. Reading the boxes never raises: a PDF that cannot be read for any reason
+    gives no marks."""
     sources = [(item_id, value.source) for item_id, value in read if value is not None and value.source is not None]
     if not sources or not pages or path is None or Path(path).suffix.lower() != ".pdf":
         return []
@@ -452,8 +561,18 @@ def _marks(path: Path | None, pages: list[bytes], read: list[tuple[str, DocValue
         boxes = line_boxes(path)
         sizes = {number: _fitted(png, boxes.pages.get(number), scale) for number, png in enumerate(pages, 1)}
         for item_id, source in sources:
-            box, size = boxes.lines.get((source.page, source.line)), sizes.get(source.page)
-            if box is None or size is None or boxes.turns[source.page]:      # a turned page is not marked (module docstring)
+            size = sizes.get(source.page)
+            if size is None or boxes.turns[source.page]:         # a turned page is not marked (module docstring)
+                continue
+            seen = (ocr or {}).get((source.page, source.line))
+            if seen is not None:                                 # a line OCR read: its box on the picture, cut to the page image
+                left, top, right, bottom = (max(seen.box[0] * scale, 0.0), max(seen.box[1] * scale, 0.0),
+                                            min(seen.box[2] * scale, float(size[0])), min(seen.box[3] * scale, float(size[1])))
+                if left < right and top < bottom:
+                    marks.append(LineMark(page=source.page, box=(left, top, right, bottom), item_id=item_id))
+                continue
+            box = boxes.lines.get((source.page, source.line))
+            if box is None:
                 continue
             x, y = boxes.origins[source.page]                  # the page's corner: its image starts there
             left, top, right, bottom = ((box[0] - x) * scale, (box[1] - y) * scale, (box[2] - x) * scale, (box[3] - y) * scale)
@@ -487,6 +606,29 @@ def _selected_version(case: Case, result: CaseResult) -> PoVersion | None:
     except FileNotFoundError:
         return None
     return next((PoVersion.model_validate(version) for version in versions if version["version"] == result.version.version), None)
+
+
+def _stored_order(case: Case, store: PoStore | None) -> PoVersion | None:
+    """The order shown beside the document of a case that has no selected version (see the module docstring): the latest version of
+    the case's PO number as `store` holds it now, which is what PoStore.candidates gives for the case's kind (its latest PDF version;
+    for a cart, or a PO that has no PDF, the PO as it stands, a look from an export, which has no pages), else the last version of
+    step 01. None for a case without a PO number, for an order neither the store nor step 01 holds, and for a step 01 that cannot be
+    read. A store that cannot be read, whatever the fault, leaves the order to step 01 and is no fault of the page: a case that
+    failed because the store failed (it never wrote its step 01) is shown all the same, with the supplier's document (package P31,
+    row 2.4)."""
+    if not case.po_number:
+        return None
+    if store is not None:
+        try:
+            if (found := store.candidates(case.po_number, case.kind)[-1:]):
+                return found[0]
+        except Exception:
+            pass
+    try:
+        versions = case.read_step("po_versions")["versions"]
+        return PoVersion.model_validate(versions[-1]) if versions else None
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
 
 
 def _context(case: Case, result: CaseResult) -> CaseContext:

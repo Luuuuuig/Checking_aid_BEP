@@ -105,11 +105,10 @@ def test_tokens_css_names_every_variable():
 def test_page_css_holds_the_lane_constants_in_order():
     """PAGE_CSS ends with IA_TOKENS_CSS and then the constant of each lane, in the order of the plan; each lane's constant is
     defined in a block of its own, under a comment that names its lane, at least five unchanged lines from the next, so that two
-    lanes that work at the same time change different lines of look.py. Round 2 of the redesign joins its own lane constants after
-    these (aid/tests/test_round2_frame.py)."""
+    lanes that work at the same time change different lines of look.py. The round 2 layers and the buyer workspace styles follow."""
     from aid.tests.test_round2_frame import LANES as ROUND2
     joined = look.IA_TOKENS_CSS + "".join(getattr(look, name) for name in LANES)
-    assert look.PAGE_CSS.endswith(joined + "".join(getattr(look, name) for name in ROUND2)) and look.IA_TOKENS_CSS in look.PAGE_CSS
+    assert look.PAGE_CSS.endswith(joined + "".join(getattr(look, name) for name in ROUND2) + look.BUYER_WORKSPACE_CSS)
     assert all(isinstance(getattr(look, name), str) for name in LANES)
     source = (REVIEW / "look.py").read_text(encoding="utf-8")
     tree = ast.parse(source)

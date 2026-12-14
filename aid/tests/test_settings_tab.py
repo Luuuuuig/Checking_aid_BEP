@@ -614,7 +614,7 @@ def test_the_review_command_gives_the_page_its_settings_file_and_its_share_and_s
     # a theme without a stylesheet, the style rules and the load script, and no footer (the redesign's chunk 2); the style rules of
     # the looks of aid/review/looks.py after today's, and the head script that sets the chosen look (the settings redesign, Task 1)
     launched = {"server_name": "127.0.0.1", "ssr_mode": False, "prevent_thread_lock": True, "css": look.PAGE_CSS + looks.LOOK_CSS,
-                "js": look.PAGE_JS, "head": looks.LOOK_HEAD, "footer_links": []}
+                "js": look.PAGE_JS, "head": looks.LOOK_HEAD, "footer_links": [], "run_history": False}
     assert built == [{"settings_file": path, "share": False, "environ": os.environ}, launched | {"share": False}, "waiting for the page",
                      {"settings_file": path, "share": True, "environ": os.environ}, launched | {"share": True}, "waiting for the page"]
     for guard in guards:                                      # each launch with the check of the Host header, and nothing else
@@ -3557,6 +3557,8 @@ def test_a_request_that_names_another_host_is_refused(tmp_path, madeup_out):
     before = path.read_bytes()
     options = review.launch_options(page, share=False)
     assert (options["server_name"], options["share"], options["ssr_mode"]) == ("127.0.0.1", False, False)
+    # the page library keeps no history of the page's calls in the browser, with a public link and without
+    assert options["run_history"] is False and review.launch_options(page, share=True)["run_history"] is False
     own = ["127.0.0.1:7861", "127.0.0.1", "localhost:7861", "localhost", "LOCALHOST:7861"]
     for (status, body), host in zip(answers(page, False, [(host, "GET", "/config", "http") for host in own]), own):
         assert status == 200 and b"Instellingen" in body, host                              # the page's own host: its config

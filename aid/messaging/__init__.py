@@ -39,6 +39,7 @@ The messages of a case are kept in <case root>/messages/:
     auto/            the automatic messages, such as an out-of-office notice or a mail server's notice of a delay
     own/             the messages of the aid's own side, such as the buyer's own reply to all
     escalated.jsonl  a JSON line {"case_id", "message_id", "reason", "at"} per question whose wait ended in review (record_escalation)
+    follow_up.jsonl  a JSON line per message followed up, written only with the setting follow_up_messages (record_follow_up)
 
 Filing. The watched folder files the answers: scan_folder (aid/sources/mailbox.py) calls file_answer of aid/pipeline.py for each
 e-mail, which finds the case by the message ids the e-mail names (named_ids: the Message-ID that its In-Reply-To or References header
@@ -68,6 +69,24 @@ ended_waits gives the questions whose wait has ended, each once (a question an e
 waits on its own), and names apart the cases whose files cannot be read, so that one damaged file stops no other case; pending_asks
 gives their case ids. The pipeline's escalate_pending makes each a review item, and its end_empty_waits brings a case back that
 waits while no question of it is out.
+
+Following the messages up (package P31, the setting follow_up_messages; follow_up of aid/pipeline.py acts, this module keeps the
+records and the rules of time). Three things come to the messages folder, and each is left out of every record while the setting
+is off:
+- A bounced question that was sent once more, to the sender the case kept, is a new question of the case (a SentRecord of the same
+  template) that names the question it asks again (SentRecord.resends). That question is settled by it, as an escalation settles
+  one (_settled): it is no longer out, and no pass brings it to the buyer as bounced. The new question has its own wait. Sent to
+  the sender, it bounces or goes unanswered like any question, and then the case comes to the buyer as it always did.
+- A reminder (the template REMINDER, render_reminder) goes to the supplier when half the wait has passed without an answer
+  (halfway, due_reminders). It is no question: it is not among the questions (QUESTIONS), it has no wait of its own, and the wait of
+  the question goes on to its deadline. It is a line of sent.jsonl all the same, naming the questions it reminds of
+  (SentRecord.reminds), so that a reply to it is filed with the case (file_answer of aid/pipeline.py) and belongs to the
+  questions it reminds of, which it answers. A bounce of a reminder is filed as a bounce and belongs to no question: the question
+  was not what failed.
+- follow_up.jsonl is the record of what was done to follow up, a JSON line each (record_follow_up): a message tried again, a
+  question sent once more, a reminder, each with its time, its status and what the mailer said. The audit record of the case lists
+  the same lines under "follow_ups". It tells that a reminder was tried, also when it could not be sent, and a reminder is tried
+  once for a question.
 """
 import email
 import functools
@@ -98,9 +117,11 @@ from aid.settings import Settings
 
 TEMPLATES = Path(__file__).parent / "templates"  # one folder per language: nl/, en/
 REAPPROVAL = "reapproval"                        # the template of the request to the approver to approve a PO again
+REMINDER = "reminder"                            # the template of the reminder of a question that has no answer yet (follow_up_messages)
 QUESTIONS = get_args(Template)                   # the templates of the questions to a supplier (the ASK actions of the routing)
 MESSAGES = "messages"                            # the folder of the messages in the case folder, and what it holds
 SENT_FILE, ESCALATED_FILE, REPLIES, BOUNCES, AUTO, OWN = "sent.jsonl", "escalated.jsonl", "replies", "bounces", "auto", "own"
+FOLLOW_UP_FILE = "follow_up.jsonl"               # in the messages folder: what was done to follow the messages up (follow_up_messages)
 DECISIONS = "decisions.jsonl"                    # the buyer's decisions in the case folder (aid/review/app.py, DECISIONS_FILE)
 _PREFIX = r"(?:re|fwd?|fw|aw|antw|wg|tr|doorst)\s*:"                            # a reply or forward prefix, as mail programs write it
 # What may stand before the words of a bounce or of an automatic reply: the prefixes, tags in square brackets ("[EXTERN]") and tags between asterisks
@@ -132,7 +153,8 @@ MESSAGE_ID = re.compile(r"<([^<>@\s]+)@[^<>\s]*>")    # a Message-ID, "<local pa
 NO_DOMAIN = "aid.invalid"                        # the domain of a Message-ID whose sender has no address
 SMTP_TIMEOUT = 30                                # seconds
 _SUBJECTS = {"question": {"nl": "Vraag over orderbevestiging PO {po}", "en": "Question about order confirmation PO {po}"},
-             REAPPROVAL: {"nl": "Inkooporder PO {po} opnieuw ter fiattering", "en": "PO {po} for approval again"}}
+             REAPPROVAL: {"nl": "Inkooporder PO {po} opnieuw ter fiattering", "en": "PO {po} for approval again"},
+             REMINDER: {"nl": "Herinnering: vraag over orderbevestiging PO {po}", "en": "Reminder: question about order confirmation PO {po}"}}
 
 
 class Message(BaseModel):
@@ -161,6 +183,12 @@ class SentRecord(BaseModel):
     # item is out is read from sent.jsonl alone, also when the close was cut off before its record was saved (ruling C2 of the
     # clean-up of Task 44); empty for the questions of the run, which are about no review item, and then left out of the JSON.
     item_ids: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    # The message ids of the questions that a reminder (the template REMINDER) is about, so that a reply to the reminder belongs to
+    # them (_belonging); empty for any other message, and then left out of the JSON.
+    reminds: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    # The message id of the bounced question that this question asks again, to the sender the case kept (follow_up_messages of
+    # aid/settings.py): the bounced question is settled by it (_settled). None for any other message, and then left out of the JSON.
+    resends: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Mailer(Protocol):
@@ -287,10 +315,16 @@ def render(spec: MessageSpec, case: Case, ctx: CaseContext, settings: Settings, 
     """The question of an ASK action to the supplier at supplier_email, the buyer in copy, in the language of the settings: the
     template of the spec, with its items in a table. An item gives its line_id (else its po_line_ids, joined by ", "), its
     item_code and description (blank when it has none), its po_value and its doc_value."""
-    body = _templates(settings.language).get_template(f"{spec.template}.txt").render(
-        po=ctx.po_number, items=[_row(item) for item in spec.items], wait_days=settings.ask_wait_working_days, buyer_name=settings.buyer_name)
-    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][settings.language].format(po=ctx.po_number),
-                   body=body, template=spec.template, case_id=case.case_id)
+    return render_question(spec.template, spec.items, ctx.po_number, case, settings, supplier_email)
+
+
+def render_question(template: str, items: list[dict], po_number: str, case: Case, settings: Settings, supplier_email: str) -> Message:
+    """render for a question that is made from what a case keeps (its template, its items and its PO number) and not from the
+    context of a run: the same question, as it is sent once more after a bounce (follow_up of aid/pipeline.py)."""
+    body = _templates(settings.language).get_template(f"{template}.txt").render(
+        po=po_number, items=[_row(item) for item in items], wait_days=settings.ask_wait_working_days, buyer_name=settings.buyer_name)
+    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][settings.language].format(po=po_number),
+                   body=body, template=template, case_id=case.case_id)
 
 
 def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings) -> Message:
@@ -303,6 +337,24 @@ def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings) 
         po=ctx.po_number, supplier=ctx.supplier, changes=ops, buyer_name=settings.buyer_name, cart=ctx.kind == "cart")
     return Message(to=[settings.approver_email], cc=[settings.buyer_email], body=body, template=REAPPROVAL, case_id="",
                    subject=_SUBJECTS[REAPPROVAL][settings.language].format(po=ctx.po_number))
+
+
+def render_reminder(questions: list[SentRecord], case: Case, settings: Settings) -> Message:
+    """The reminder of questions that have no answer yet (the setting follow_up_messages), in the language of the settings: to the
+    address the latest of the questions went to, the buyer in copy. Its text names each question by its subject and the day it was
+    sent, once when several share both, and asks for the answer to be given by replying to that e-mail; a supplier who has answered
+    already may ignore it. It is no question: it has the template REMINDER, which is not among QUESTIONS."""
+    po, language = case.po_number or "", settings.language
+    asked = list(dict.fromkeys((question.subject, _day(question.sent_at, language)) for question in questions))     # each line once
+    body = _templates(language).get_template(f"{REMINDER}.txt").render(
+        po=po, count=len(questions), asked=[{"subject": subject, "sent_on": day} for subject, day in asked], buyer_name=settings.buyer_name)
+    return Message(to=list(questions[-1].to), cc=[settings.buyer_email], subject=_SUBJECTS[REMINDER][language].format(po=po), body=body,
+                   template=REMINDER, case_id=case.case_id)
+
+
+def _day(sent_at: str, language: str) -> str:
+    """The day a message was sent as a reminder names it: 12-11-2026 in Dutch, 2026-11-12 in English."""
+    return datetime.fromisoformat(sent_at).strftime("%d-%m-%Y" if language == "nl" else "%Y-%m-%d")
 
 
 @functools.cache
@@ -763,24 +815,30 @@ def _wait(folder: Path, working_days: int) -> _Wait:
     other messages belongs to none. A bounce (a file of bounces/) belongs to its question in the same way; an automatic message
     (auto/) and a message of the aid's own side (own/) belong to none. The replies and the bounces are read only for a case that
     has a question no escalation covers. A filed e-mail that cannot be read at that moment raises OSError, so that it is never
-    taken for an answer nor for none; one that cannot be read as an e-mail at all names nothing and belongs to none."""
+    taken for an answer nor for none; one that cannot be read as an e-mail at all names nothing and belongs to none.
+
+    A reply that names a reminder (a line of sent.jsonl of the template REMINDER) belongs to the questions the reminder is about
+    (SentRecord.reminds), as the reply to the question itself would; the bounce of a reminder belongs to none. A question that a
+    later question asks again after a bounce (SentRecord.resends) is settled by it."""
     questions = _sent_questions(folder / SENT_FILE)
     settled = _settled(questions, _escalations(folder / ESCALATED_FILE), working_days)
     if all(question.message_id in settled for question in questions):
         return _Wait(questions, settled, set(), set())
-    answered = _belonging(folder, REPLIES, questions)
+    answered = _belonging(folder, REPLIES, questions, _reminders(folder / SENT_FILE))
     return _Wait(questions, settled, answered, _belonging(folder, BOUNCES, questions) - answered)
 
 
 def _settled(questions: list[SentRecord], escalations: list[_Escalation], working_days: int) -> set[str]:
     """The ids of the questions that the escalations cover (_wait): those a line names as covered, or, for a line of older data
-    that names none, the cover worked out with the wait of `working_days` (_covered)."""
+    that names none, the cover worked out with the wait of `working_days` (_covered); and those that a later question asks again
+    after their bounce (SentRecord.resends)."""
     settled: set[str] = set()
     for escalation in escalations:
         if escalation.covers is not None:
             settled.update(escalation.covers)
         elif escalation.message_id in {question.message_id for question in questions}:
             settled.update(_covered(questions, escalation.message_id, datetime.fromisoformat(escalation.at), working_days))
+    settled.update(question.resends for question in questions if question.resends)     # a bounced question that was sent once more
     return settled
 
 
@@ -794,12 +852,14 @@ def _covered(questions: list[SentRecord], message_id: str, at: datetime, working
             if _past(at, _deadline(datetime.fromisoformat(earlier.sent_at), working_days))] + [message_id]
 
 
-def _belonging(folder: Path, kind: str, questions: list[SentRecord]) -> set[str]:
-    """The ids of the questions that the e-mails of the folder `kind` (REPLIES or BOUNCES) of a messages/ folder belong to (_wait)."""
+def _belonging(folder: Path, kind: str, questions: list[SentRecord], reminders: dict[str, list[str]] | None = None) -> set[str]:
+    """The ids of the questions that the e-mails of the folder `kind` (REPLIES or BOUNCES) of a messages/ folder belong to (_wait).
+    `reminders` maps the message id of each reminder to the questions it is about (_reminders): an e-mail whose first id that is a
+    question or a reminder names a reminder belongs to those questions; the caller gives them for replies only."""
     found: set[str] = set()
     if not (folder / kind).is_dir():
         return found
-    known, filed_at = {question.message_id for question in questions}, None
+    known, filed_at, reminders = {question.message_id for question in questions}, None, reminders or {}
     for path in sorted((folder / kind).iterdir()):
         if not path.is_file():
             continue
@@ -808,7 +868,10 @@ def _belonging(folder: Path, kind: str, questions: list[SentRecord]) -> set[str]
         except (ValueError, LookupError):
             continue
         if named:
-            question = next((name for name in named if name in known), None)
+            question = next((name for name in named if name in known or name in reminders), None)
+            if question in reminders and question not in known:      # a reply to a reminder: it answers the questions it reminds of
+                found.update(reminded for reminded in reminders[question] if reminded in known)
+                question = None
         else:
             filed_at = _filing_times(folder) if filed_at is None else filed_at
             filed = _filed(path, filed_at.get((kind, path.name)))    # to the second, as a question's own time: only a question sent
@@ -865,6 +928,125 @@ def pending_asks(cases_root: Path, now: datetime, working_days: int) -> list[str
     return list(dict.fromkeys(wait.case_id for wait in ended_waits(cases_root, now, working_days)[0]))
 
 
+def sent_questions(folder: Path) -> list[SentRecord]:
+    """The questions of a case's messages/ folder in the order they were sent: the messages of sent.jsonl of a template of QUESTIONS (a
+    re-approval request and a reminder never count), read from the end of the file as _sent_questions reads them. A file that cannot
+    be read raises OSError or ValueError."""
+    return _sent_questions(folder / SENT_FILE)
+
+
+class DueReminder(NamedTuple):
+    """A case whose questions are due a reminder (due_reminders)."""
+    case_id: str
+    questions: list[SentRecord]                  # its questions that wait for an answer, in the order sent: the latest decides the address
+
+
+def halfway(sent_at: datetime, working_days: int) -> datetime:
+    """The moment at which half of a wait of `working_days` working days has passed for a question sent at sent_at. It is counted as
+    the wait is (_deadline): the whole working days of half the wait, Saturday and Sunday skipped, at the same time of day; and
+    for an odd number of days half a working day more, twelve hours. A moment that falls on a Saturday or a Sunday counts from the
+    Monday, at the same time of day. Sent on Thursday at 9:00, a wait of three working days ends on Tuesday at 9:00 and its half is
+    Friday at 21:00; a wait of one working day ends on Friday at 9:00 and its half is Thursday at 21:00.
+
+    The moment is always before the deadline of the wait (second reading of package P31). Half a wait of one working day for a question
+    sent on a Saturday or a Sunday counts from the Monday, which is the deadline's own day and falls after it (sent on Saturday at 9:00
+    the wait ends on Monday at 9:00 and half of it would be Monday at 21:00), so that no reminder could ever be due. When the moment
+    would not be before the deadline it is the start of the first working day instead, Monday at 0:00, which is before the deadline
+    (Monday at 9:00) and as early as a reminder can go once the weekend is over; the reminder then goes at the first pass after
+    midnight. Only a question sent on a Saturday or a Sunday at exactly 0:00 with a wait of one working day has no working time
+    before its deadline (Monday at 0:00): for it the moment is the deadline itself, and no reminder is due, since a reminder is due
+    only after the moment and before the deadline. The reminder is a courtesy, and none is better than one that comes with the
+    deadline."""
+    deadline = _deadline(sent_at, working_days)
+    moment = _deadline(sent_at, working_days // 2)
+    if working_days % 2:
+        moment += timedelta(hours=12)
+        while moment.weekday() >= 5:
+            moment += timedelta(days=1)
+    if moment < deadline:
+        return moment
+    start = sent_at.replace(hour=0, minute=0, second=0, microsecond=0)       # the start of the first working day on or after the sending
+    while start.weekday() >= 5:
+        start += timedelta(days=1)
+    return start if sent_at <= start < deadline else deadline
+
+
+def due_reminders(cases_root: Path, now: datetime, working_days: int, waiting: Callable[[str], bool] | None = None) -> list[DueReminder]:
+    """The cases under cases_root whose questions are due a reminder at now, with the wait of `working_days`, in the order of the case
+    folders. A case is due one when the latest of its questions that wait for an answer (no reply, no bounce, no escalation that
+    covers it; _wait) has passed half its wait (halfway) and has not passed its deadline, and no reminder was tried for that question
+    yet (_reminded): a reminder that could not be sent counts as tried, so that it is not tried at every pass. The reminder is about
+    all the questions of the case that wait. A case whose files cannot be read is passed over, escalate_pending names it. `waiting`,
+    when given, is asked about a case (by its id) before anything of the case is read, and a case it denies is passed over."""
+    due = []
+    for path in sorted(Path(cases_root).glob(f"*/{MESSAGES}/{SENT_FILE}")):
+        folder, case_id = path.parent, path.parent.parent.name
+        if waiting is not None and not waiting(case_id):
+            continue
+        try:
+            silent = _wait(folder, working_days).open()
+            if not silent:
+                continue
+            sent_at = datetime.fromisoformat(silent[-1].sent_at)
+            if not _past(now, halfway(sent_at, working_days)) or _past(now, _deadline(sent_at, working_days)):
+                continue
+            if silent[-1].message_id in _reminded(folder):
+                continue
+        except (OSError, ValueError):
+            continue
+        due.append(DueReminder(case_id, silent))
+    return due
+
+
+def record_follow_up(case: Case, line: dict) -> None:
+    """Add a line to messages/follow_up.jsonl, creating the folder and the file on first use: what was done to follow a message up
+    (the setting follow_up_messages), as aid/pipeline.py makes the line. The case's audit record lists the same line."""
+    _append_line(case.root / MESSAGES / FOLLOW_UP_FILE, json.dumps(line, ensure_ascii=False))
+
+
+def _follow_up_lines(folder: Path) -> list[dict]:
+    """The lines of a case's messages/follow_up.jsonl; none when the file does not exist, and a line that cannot be read is passed
+    over."""
+    path = folder / FOLLOW_UP_FILE
+    if not path.exists():
+        return []
+    lines = []
+    for text in path.read_bytes().split(b"\n"):
+        try:
+            line = json.loads(text) if text.strip() else None
+        except ValueError:
+            continue
+        if isinstance(line, dict):
+            lines.append(line)
+    return lines
+
+
+def _reminders(path: Path) -> dict[str, list[str]]:
+    """The questions each reminder of a sent.jsonl is about, by the message id of the reminder (SentRecord.reminds). A line that
+    cannot be read is passed over, and the file is read for a line that holds the word of the template only."""
+    found: dict[str, list[str]] = {}
+    for line in path.read_bytes().split(b"\n"):
+        if b'"reminder"' not in line:
+            continue
+        try:
+            record = SentRecord.model_validate_json(line)
+        except ValueError:
+            continue
+        if record.template == REMINDER and record.reminds:
+            found[record.message_id] = record.reminds
+    return found
+
+
+def _reminded(folder: Path) -> set[str]:
+    """The ids of the questions that a reminder was tried for: those that a reminder of sent.jsonl is about, and those that a line of
+    follow_up.jsonl of the kind "reminder" names (a reminder that could not be sent has no line in sent.jsonl)."""
+    reminded = {question for reminds in _reminders(folder / SENT_FILE).values() for question in reminds}
+    for line in _follow_up_lines(folder):
+        if line.get("kind") == "reminder" and isinstance(line.get("questions"), list):
+            reminded.update(question for question in line["questions"] if isinstance(question, str))
+    return reminded
+
+
 def record_escalation(case: Case, reason: str, at: datetime, message_id: str | None = None, working_days: int | None = None,
                       line: dict | None = None) -> dict:
     """Note in messages/escalated.jsonl that the wait for a question ended in review, and why: ended_waits does not give that question
@@ -910,9 +1092,9 @@ def question_ends(folder: Path) -> dict[str, int]:
     held then (decision_lines): that number, of its earliest such end. A question ends with an escalation that covers it (a line of
     escalated.jsonl with "decisions"; one that names no cover ends only the question it names) and with a reply filed for it (an
     entry of the list "answers" of the case's audit record with "filed_under" replies and "decisions", file_answer of
-    aid/pipeline.py). A decision on a later line was made after the question ended (aid/review/close.py, ruling C1 of the
-    clean-up of Task 44). An escalations file that cannot be read raises as for _wait; an audit record that cannot be read gives
-    no answers."""
+    aid/pipeline.py; a reply that names a reminder ends the questions the reminder is about). A decision on a later line was made
+    after the question ended (aid/review/close.py, ruling C1 of the clean-up of Task 44). An escalations file that cannot be read
+    raises as for _wait; an audit record that cannot be read gives no answers."""
     ends: dict[str, int] = {}
 
     def noted(message_id, number) -> None:
@@ -925,10 +1107,13 @@ def question_ends(folder: Path) -> dict[str, int]:
         record = json.loads((folder.parent / AUDIT_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         record = None
+    reminders = _reminders(folder / SENT_FILE) if (folder / SENT_FILE).exists() else {}
     answers = record.get("answers") if isinstance(record, dict) else None
     for answer in answers if isinstance(answers, list) else []:
         if isinstance(answer, dict) and answer.get("filed_under") == REPLIES:
-            noted(answer.get("message_id"), answer.get("decisions"))
+            named = answer.get("message_id")
+            for message_id in (reminders.get(named, [named]) if isinstance(named, str) else [named]):      # a reply to a reminder
+                noted(message_id, answer.get("decisions"))
     return ends
 
 

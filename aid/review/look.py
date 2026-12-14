@@ -949,7 +949,10 @@ REVIEW_CSS = """
    of all cases fade out at their foot (ia-fade, the list's own padding giving the room under its last line), a long name wraps
    inside the list, and the tables of the comparison keep the width they had under the documents, the fold scrolling sideways. The
    page library keeps a block from scrolling by a style of its own and holds an open fold's content as a plain block, so the table
-   of all cases scrolls in its inner box (which carries ia-scroll and ia-fade too), its frame filling the fold. */
+   of all cases scrolls in its inner box (which carries ia-scroll and ia-fade too), its frame filling the fold. Below 1100 px the page is
+   one column as high as its content, where the open fold, which fills the column in a wide window (flex 1 1 0), had a height of 8 px at
+   200 percent zoom and showed none of its lists: there it is as high as its lists up to three quarters of the window and scrolls inside
+   itself (P31, Task 8, since the pack size, a line total and a scan are said in the lists of the fold). */
 #review-work { flex: 1 1 0; min-height: 0; flex-wrap: nowrap; gap: 0; align-items: stretch; }
 #review-cases { flex: 0 0 220px; width: 220px; max-width: 220px; min-width: 0; min-height: 0; gap: 0; padding: 8px 8px 10px; color: var(--ia-rail-ink); background: var(--ia-rail); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
 #review-cases-head { flex: none; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 6px 8px; }
@@ -984,6 +987,10 @@ REVIEW_CSS = """
 #review-none #review-all-table { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; -webkit-mask-image: none; mask-image: none; background: var(--ia-surface); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
 #review-all-table > .html-container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; }
 #review-all-table .html-container > div { flex: 1 1 0; min-height: 0; }
+#review-recheck-row { flex: none; align-items: flex-end; gap: 10px; padding-top: 8px; }
+#review-recheck-row > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+#review-recheck-note { flex: none; }
+#review-recheck-note:not(:has(.prose p)) { display: none; }
 #review-docs { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0 16px 0 20px; }
 #review-docs:not(:has(#review-evidence)) { display: none; }
 #review-docs #review-evidence { flex: 1 1 0; min-height: 0; gap: 8px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
@@ -1011,6 +1018,8 @@ REVIEW_CSS = """
 #review-panel #review-case { flex: none; gap: 8px; padding: 0 16px 8px; background: none; border: 0; border-radius: 0; box-shadow: none; }
 #review-panel #review-case > .block:has(.prose h2) { display: none; }
 #review-panel #review-case > .column { gap: 2px; min-width: 0; }
+#review-case-recheck { align-self: flex-start; width: auto; }
+#review-panel:has(#review-gone .prose p) #review-case-recheck { display: none; }
 #review-panel .row.decision-row { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 10px 0; border: 0; }
 #review-panel .row.decision-row > .column { flex: none; width: 100%; min-width: 0; gap: 6px; }
 #review-panel .decision-what p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
@@ -1023,6 +1032,11 @@ REVIEW_CSS = """
 #review-panel .decision-what .ia-point-values { padding-left: 26px; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
 #review-panel .decision-what .ia-point-reason { padding-left: 26px; }
 #review-panel .decision-what .ia-point-basis { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+/* What a point says of how its values were found (P31, Task 8): the pack size that converted its line, and a value read from a scan with the two
+   readings of a value that the proof of the scan refused; text of a document, so a long word breaks at the edge. */
+#review-panel .decision-what .ia-point-pack, #review-panel .decision-what .ia-point-scan { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+/* The field that places a document (P31, Task 11): the order and its reason are one long text; room for the arrow, and an ellipsis where it is cut. */
+#review-place-choice input { text-overflow: ellipsis; padding-right: 36px; }
 #review-panel p.ia-basis-note { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 18px; overflow-wrap: break-word; color: var(--ia-ink); }
 #review-panel .decision-what .ia-point-source { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
 #review-panel .decision-what .ia-point-source > summary { cursor: pointer; color: var(--ia-ring); width: max-content; }
@@ -1059,6 +1073,35 @@ REVIEW_CSS = """
 #review-panel:has(#review-gone .prose p) .ia-point-state { display: none; }
 #review-panel:has(#review-gone .prose p) #review-close > .row:first-child { display: none; }
 #review-panel:has(#review-gone .prose p) #review-left { display: none; }
+/* The replies of the suppliers above the decisions (P31, Task 9): each reply a quiet block on the tint with its sender and its time
+   above its text, which stands as it was written (its line breaks kept, a long word broken at the edge), and the names of its
+   attachments in a list under it; a reply that holds no text, or a file that cannot be read, is one sentence in the same block. */
+#review-panel #review-replies { min-width: 0; }
+/* The reasons under the field that places a document (P31, second reader's finding 9): the field's choices are short, and the whole reason of
+   each order stands here, one line to each, wrapped at the edge of the panel instead of cut off at 1366 pixels. */
+#review-panel #review-place-why { min-width: 0; }
+#review-panel #review-place-why .ia-place-why-head { margin: 4px 0 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel #review-place-why .ia-place-why { margin: 0 0 6px; padding-left: 18px; font-size: 13px; line-height: 18px; color: var(--ia-ink); overflow-wrap: break-word; }
+#review-panel .ia-replies-head { margin: 0 0 6px; font-size: 15px; line-height: 20px; color: var(--ia-ink); }
+#review-panel .ia-reply-text, #review-panel .ia-reply-none, #review-panel .ia-reply-unreadable { margin: 0; font-size: 14px; line-height: 20px; color: var(--ia-ink); overflow-wrap: break-word; }
+#review-panel .ia-reply-text { white-space: pre-wrap; }
+#review-panel .ia-reply { margin: 0 0 8px; padding: 8px 12px; background: var(--ia-tint); border-left: 4px solid var(--ia-control); border-radius: var(--ia-radius-s); }
+#review-panel .ia-reply-head { margin: 0 0 6px; font-size: 13px; line-height: 18px; color: var(--ia-muted); overflow-wrap: break-word; }
+#review-panel .ia-reply-head > strong { color: var(--ia-ink); }
+#review-panel .ia-reply-time { white-space: nowrap; }
+#review-panel .ia-reply-files-head { margin: 8px 0 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .ia-reply-files { margin: 0; padding-left: 18px; font-size: 13px; line-height: 18px; color: var(--ia-ink); overflow-wrap: break-word; }
+/* The help beside a point (P31, part 12c): the closed fold of the other prices of a price's article, in the type of the fold "Bron"
+   under it, and under a point "no lead time known for the supplier" or "no address for the supplier" a row of its own, indented
+   as the point's text is, with the line that says what to do, the field and its button side by side, and the note of the press. */
+#review-panel .decision-what .ia-point-earlier { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .decision-what .ia-point-earlier > summary { cursor: pointer; color: var(--ia-ring); width: max-content; }
+#review-panel .decision-what .ia-point-earlier > ul { margin: 2px 0 0; padding-left: 18px; overflow-wrap: break-word; }
+#review-panel .row.decision-help { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 0 0 10px 26px; border: 0; align-items: stretch; }
+#review-panel .decision-help .ia-help-text { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-ink); overflow-wrap: break-word; }
+#review-panel .decision-help .decision-help-field { flex-wrap: nowrap; align-items: end; gap: 8px; min-width: 0; }
+#review-panel .decision-help .decision-help-field .form { flex: 1 1 auto; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+#review-panel .decision-help .block.row-note:not(:has(.prose p)) { display: none; }
 @media (max-width: 1365.98px) {
   #review-panel { flex: 0 0 360px; width: 360px; max-width: 360px; }
 }
@@ -1078,6 +1121,7 @@ REVIEW_CSS = """
   #review-documents { flex: none; }
   #review-documents .doc-view { flex: none; min-height: 50vh; max-height: 75vh; }
   #review-documents .doc-view .grid-wrap { max-height: 70vh; overflow: auto; }
+  #review-docs #review-comparison:has(> button.open) { flex: none; max-height: 75vh; }
   #review-work { display: contents; }
   #review-panel { display: contents; }
   #review-panel #review-close { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 6px 12px; }
@@ -1650,7 +1694,105 @@ OTHER_CSS = """
 
 
 
-PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS
+BUYER_WORKSPACE_CSS = """
+/* Keep the title and close controls outside the scrolling decisions. */
+#review-panel { overflow: visible; }
+#review-panel #review-case {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+  scrollbar-width: thin; scroll-padding-block: 10px; padding: 2px 12px 10px;
+}
+#review-panel #review-case-title { padding-bottom: 10px; }
+#review-panel #review-case .decision-row {
+  gap: 5px; padding: 10px 4px; border-top: 1px solid var(--ia-line); scroll-margin-block: 8px;
+}
+#review-panel #review-case .decision-row.ia-active-point {
+  background: var(--ia-accent-tint); box-shadow: inset 3px 0 var(--ia-ring);
+}
+#review-panel .decision-row .wrap > label {
+  flex: 1 1 0; min-height: 34px; padding-inline: 5px; text-align: center; white-space: normal;
+}
+#review-panel .decision-row .wrap > label:hover:not(.selected) { background: var(--ia-tint); }
+#review-panel .decision-what .ia-point-head { align-items: baseline; flex-wrap: wrap; }
+#review-panel .decision-what .ia-point-head > strong { min-width: 0; overflow-wrap: break-word; }
+#review-panel .decision-what .ia-point-values:has(.ia-point-value) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 6px;
+  margin: 4px 0; padding-left: 26px;
+}
+#review-panel .ia-point-value {
+  display: flex; flex-direction: column; padding: 4px 8px; border-radius: var(--ia-radius-s); background: var(--ia-tint);
+  overflow-wrap: break-word;
+}
+#review-panel .ia-point-value:only-child { grid-column: 1 / -1; }
+#review-panel .ia-point-value > span { color: var(--ia-muted); font-size: 12px; }
+#review-panel .ia-point-value > strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+#review-panel .ia-point-arrow { align-self: center; color: var(--ia-muted); }
+#review-panel .ia-point-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-left: 26px; }
+#review-panel .ia-point-links .ia-point-source { padding-left: 0; }
+#review-panel .ia-point-links .ia-point-source[open] { flex-basis: 100%; }
+#review-panel .ia-point-links summary { min-height: 26px; line-height: 26px; }
+.ia-review-link, .ia-show-evidence {
+  min-height: 28px; padding: 2px 0; border: 0; background: none; color: var(--ia-ring);
+  font: inherit; font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer;
+}
+.ia-review-link:focus-visible, .ia-show-evidence:focus-visible, #files-upload .upload-container:focus-visible {
+  outline: 2px solid var(--ia-ring); outline-offset: -2px;
+}
+#review-evidence-tools, #review-point-nav:has(button[hidden]) { display: none; }
+#review-evidence-tools .html-container, #review-point-nav .html-container { padding: 0; }
+#review-panel #review-answer-row:not(:has(.prose p)):not(:has(#review-next)) { display: none; }
+#review-documents .gallery-item .thumbnail-lg { position: relative; }
+#review-documents .ia-active-mark { position: absolute; outline: 2px solid var(--ia-ring); outline-offset: 2px; pointer-events: none; }
+
+/* The file picker and submit button are one task, with the result immediately below. */
+#files-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+#files-title .prose h2 { font-size: 22px; line-height: 28px; white-space: normal; }
+#files-intro .prose p { font-size: 14px; line-height: 20px; }
+#files-give-row {
+  align-items: center; padding: 12px; gap: 12px; background: var(--ia-surface);
+  border: 1px solid var(--ia-line); border-radius: var(--ia-radius-l);
+}
+#files-drop-part { min-width: 0; }
+#files-upload .upload-container { max-width: 100%; padding-inline: 12px; }
+#files-note:not(:has(.prose p)) { height: 0; min-height: 0; padding: 0; }
+#files-note:has(.prose p) { padding: 8px 12px; background: var(--ia-tint); border-radius: var(--ia-radius-s); }
+#files-note .prose p { margin: 0; overflow-wrap: break-word; }
+#files-done .prose h2 { font-size: 16px; }
+
+@media (min-width: 1100px) {
+  #review-panel #review-close:has(#review-next-point:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
+  }
+  #review-panel #review-close:has(#review-next-point:not([hidden])) > :not(#review-left):not(#review-point-nav) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1099.98px) {
+  #review-panel #review-case { flex: none; overflow: visible; background: var(--ia-surface); border-radius: var(--ia-radius-l); }
+  #review-evidence-tools:has(button:not([hidden])) { display: block; position: sticky; top: 0; z-index: 3; background: var(--ia-surface); }
+  #review-return-point { padding-inline: 12px; }
+  #review-documents .doc-view { scroll-margin-block-start: 36px; }
+  #review-strip-action { max-width: 14rem; white-space: normal; }
+}
+@media (max-width: 620px) {
+  #page-head { height: auto; min-height: 56px; padding: 8px 0; gap: 6px 8px; flex-wrap: wrap; }
+  #page-head > .block.page-title { flex: 1 1 150px; min-width: 0; }
+  #page-head > #test-mode-chip { order: 1; }
+  #page-head .block.language-switch label { padding-inline: 8px; }
+  .page-tabs > .tab-wrapper > .tab-container { flex-wrap: wrap; overflow-x: visible; }
+  #files-give-row { flex-direction: column; align-items: stretch; }
+  #files-give-row > .column { flex: none; width: 100%; }
+  #review-panel .decision-row fieldset > .wrap:not(.hide) { flex-wrap: wrap; }
+  #review-panel .decision-row .wrap > label { flex-basis: 40%; }
+  #review-panel #review-close:has(#review-next-point:not([hidden])) #review-left { flex-basis: 9rem; }
+}
+@media (forced-colors: active) {
+  #review-documents .ia-active-mark, #review-panel #review-case .decision-row.ia-active-point { outline: 2px solid Highlight; }
+  .ia-review-link, .ia-show-evidence { color: LinkText; }
+}
+"""
+
+PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS + BUYER_WORKSPACE_CSS
 
 # Run once by gradio when the page has loaded. It names the page's language on <html> (nl, and en while English is chosen; gradio's
 # own page says en), so that a screen reader and the browser read the page in its language; and it marks each answer line
@@ -1974,15 +2116,136 @@ PAGE_JS = PAGE_JS.replace("__RAIL__", json.dumps({language: words["settings_tab"
 _REVIEW_WORDS = {language: {"titles": {decision: words[decision] for decision in ("confirm", "keep", "ask", "unresolved")},
                             "groups": {"review": words["state:review"], "failed": words["state:failed"], "look": words["state:look"],
                                        "gone": words["review_list_gone"]},
-                            "pages": {"one": words["review_pages_one"], "many": words["review_pages"]}}
+                            "pages": {"one": words["review_pages_one"], "many": words["review_pages"]},
+                            "nextPoint": words["review_next_point"], "returnPoint": words["review_return_point"],
+                            "upload": words["other_drop"]}
                  for language, words in STRINGS.items()}
+
+# Navigation only reads the rendered points and marks. The page's existing handlers still save every decision.
+_BUYER_NAVIGATION_JS = """
+  let activePoint = null;
+  let activePointCase = null;
+  let evidenceButton = null;
+  let evidenceCase = null;
+  const selectedCase = () => document.querySelector('#review-case-list input:checked')?.value;
+  const openPoints = () => {
+    if (!document.querySelector('#review-left .prose p') || document.querySelector('#review-gone .prose p')) return [];
+    return Array.from(document.querySelectorAll('#review-case .ia-decision-required')).filter(
+      (row) => !row.querySelector('.row-note:not(.refused) .prose p')
+    );
+  };
+  const clearEvidence = () => {
+    document.querySelectorAll('#review-documents .ia-active-mark').forEach((mark) => mark.remove());
+    evidenceButton = null;
+    evidenceCase = null;
+  };
+  const pointNumber = (row) => Number(row?.querySelector('.ia-point-no')?.textContent || 0);
+  const activatePoint = (row) => {
+    if (activePoint === row) return;
+    if (evidenceButton && evidenceButton.closest('.decision-row') !== row) clearEvidence();
+    activePoint?.classList.remove('ia-active-point');
+    activePoint = row;
+    activePointCase = row ? selectedCase() : null;
+    activePoint?.classList.add('ia-active-point');
+  };
+  const focusPoint = (row) => {
+    const heading = row?.querySelector('.ia-point-head');
+    if (!heading) return;
+    activatePoint(row);
+    heading.tabIndex = -1;
+    heading.scrollIntoView({ block: 'start', inline: 'nearest' });
+    heading.focus({ preventScroll: true });
+  };
+  const navigateReview = () => {
+    const words = reviewWords[reviewLanguage()];
+    const next = document.getElementById('review-next-point');
+    if (next) {
+      if (next.textContent !== words.nextPoint) next.textContent = words.nextPoint;
+      next.hidden = openPoints().length === 0;
+    }
+    if (activePoint && (!activePoint.isConnected || activePointCase !== selectedCase())) activatePoint(null);
+    if (evidenceButton && (!evidenceButton.isConnected || evidenceCase !== selectedCase())) clearEvidence();
+    const back = document.getElementById('review-return-point');
+    if (back) {
+      const number = pointNumber(evidenceButton?.closest('.decision-row'));
+      const label = number ? words.returnPoint.replace('{n}', number) : '';
+      if (back.textContent !== label) back.textContent = label;
+      back.hidden = !number;
+    }
+    const upload = document.querySelector('#files-upload .upload-container');
+    if (upload && upload.getAttribute('aria-label') !== words.upload) upload.setAttribute('aria-label', words.upload);
+  };
+  const showMarkedLine = (frame, page, box, button) => {
+    const scroll = frame.querySelector('.grid-wrap');
+    const thumbnail = scroll?.querySelectorAll('.gallery-item .thumbnail-lg')[page - 1];
+    const image = thumbnail?.querySelector('img');
+    if (!image) return;
+    const [left, top, right, bottom] = box;
+    const mark = document.createElement('span');
+    mark.className = 'ia-active-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.inset = `${top * 100}% ${(1 - right) * 100}% ${(1 - bottom) * 100}% ${left * 100}%`;
+    thumbnail.append(mark);
+    const center = () => {
+      if (evidenceButton !== button || !mark.isConnected) return;
+      const imageTop = image.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+      scroll.scrollTop += imageTop + image.clientHeight * (top + bottom) / 2 - scroll.clientHeight / 2;
+    };
+    if (image.complete && image.naturalWidth) center();
+    else {
+      image.addEventListener('load', center, { once: true });
+      image.loading = 'eager';
+    }
+  };
+  const showEvidence = (button) => {
+    const row = button.closest('.decision-row');
+    clearEvidence();
+    activatePoint(row);
+    evidenceButton = button;
+    evidenceCase = selectedCase();
+    const targets = JSON.parse(button.dataset.evidence).map(([side, page, box]) => ({
+      frame: document.querySelector(`#review-documents .ia-evidence-${side}`), page, box,
+    })).filter(({ frame }) => frame);
+    document.querySelector('#review-comparison > button.open')?.click();
+    targets.forEach(({ frame }) => frame.querySelector('button[aria-label="Close"]')?.click());
+    navigateReview();
+    requestAnimationFrame(() => {
+      if (evidenceButton !== button || !button.isConnected) return;
+      targets.forEach(({ frame, page, box }) => showMarkedLine(frame, page, box, button));
+      const back = document.getElementById('review-return-point');
+      if (back?.getClientRects().length) {
+        targets[0]?.frame.scrollIntoView({ block: 'start', inline: 'nearest' });
+        back.focus({ preventScroll: true });
+      }
+    });
+  };
+  document.addEventListener('focusin', (event) => {
+    const row = event.target.closest?.('#review-case .decision-row');
+    if (row) activatePoint(row);
+  });
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button');
+    if (!button) return;
+    if (button.id === 'review-next-point') {
+      const points = openPoints();
+      focusPoint(points.find((row) => pointNumber(row) > pointNumber(activePoint)) || points[0]);
+    } else if (button.id === 'review-return-point') {
+      focusPoint(evidenceButton?.closest('.decision-row'));
+    } else if (button.matches('#review-case .ia-show-evidence')) {
+      showEvidence(button);
+    }
+  });
+"""
+
 _REVIEW_JS = """
   // layout B of Beoordelen (round 2 of the redesign, Task 2)
   const reviewTitles = __TITLES__;
   const reviewWords = __REVIEW_WORDS__;
   const reviewLanguage = () => { const chosen = document.querySelector('.language-switch input:checked'); return chosen && chosen.value === 'en' ? 'en' : 'nl'; };
+  __BUYER_NAVIGATION__
   let reviewShown = '';
   const reviewLaidOut = () => {
+    navigateReview();
     const titles = reviewTitles[reviewLanguage()];
     document.querySelectorAll('#review-panel .decision-row .wrap > label').forEach((label) => {
       const input = label.querySelector('input');
@@ -2094,6 +2357,7 @@ _REVIEW_JS = """
 """
 _REVIEW_JS = _REVIEW_JS.replace("__TITLES__", json.dumps({language: words["titles"] for language, words in _REVIEW_WORDS.items()}, ensure_ascii=False))
 _REVIEW_JS = _REVIEW_JS.replace("__REVIEW_WORDS__", json.dumps(_REVIEW_WORDS, ensure_ascii=False))
+_REVIEW_JS = _REVIEW_JS.replace("__BUYER_NAVIGATION__", _BUYER_NAVIGATION_JS)
 PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _REVIEW_JS + "}\n"
 
 

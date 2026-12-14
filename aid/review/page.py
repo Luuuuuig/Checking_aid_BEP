@@ -24,6 +24,15 @@ inkooporder is opgenomen, is in Exact ingevoerd: regel 1: prijs 12,70. De assist
 shown beside the document is the version as it was filed; a case that ran while the list of those values could not be read says
 that in the line's place. The language switch relabels the line. All this is on the tab "Beoordelen".
 
+A case whose supplier replied shows the replies above its decisions, after the notices and before "Besluiten" (the block
+review-replies, replies_html): each reply that is filed under messages/replies/ of the case folder (read by aid/review/replies.py),
+the newest first, with who sent it and when, its plain text as it was written, at most 4000 characters with "…" where it is cut, and
+the names of its attachments, or, for a file that cannot be read, one sentence that names the file and shows nothing of it. Every
+text of the e-mail goes through html.escape and stands in a block that keeps its line breaks (the style rules of aid/review/look.py),
+so that no mark of it is read as Markdown and no tag as HTML. show gives the block with the case, and relabel gives it its words in
+the other language from the state of the view, which holds the replies, so that the language switch reads no file again and adds no
+listener.
+
 A case chosen on that tab stands in three parts, top to bottom, in the order of the work. First what the buyer decides (the column
 review-case): the banner, the hint and the line of the values entered in Exact, the notice of a failed case, "Besluiten" and a row
 per review item. Then the close (review-close): "Zaak afsluiten", shown with a case in review only, or "Als afgehandeld noteren",
@@ -36,9 +45,13 @@ inside an edge in its mark colour, nothing else of a page changed), then under "
 vergelijken" and "Overeenkomsten", each its table or, while it has no row, one sentence in its place ("Geen afwijkingen in deze
 zaak."); a case that was not compared, such as one that failed before the comparison, and a document left to the buyer show no
 comparison, rather than sentences that are not true of them. The frame of the purchase order shows only while the case has a page of
-one (show, order_pages): a case that failed before its order was chosen, a document left to the buyer and a cart matched against an
-export from Exact have none, and the supplier's document then takes the width of the row, rather than stand beside an empty frame
-560 px high; the next case with pages brings the frame back. The first and the last part show while a case is chosen (case_framed);
+one (show, order_pages): a case whose PO number names an order the store does not hold, a case without a PO number for which no
+order is likely (below), a document left to the buyer with no likely order (below) and a cart matched against an export from Exact have
+none, and the supplier's document then takes the width of
+the row, rather than stand beside an empty frame 560 px high; the next case with pages brings the frame back. A case that failed
+before its order was chosen, and one whose run could not choose a version, show the order of their PO number as the store holds it
+now (_stored_order of aid/review/app.py), unmarked; a case opened without a PO number, in review with nothing done on it, shows the
+order that is likely first (placing_shown, below). The first and the last part show while a case is chosen (case_framed);
 the close's part always stands, so that what a close said stays on the screen once the case has left the review and its parts have
 closed. record_shown, on the change of the state of the view and on the language switch, gives each list its table or its sentence
 and the undo part its visibility, from the case's write log as it is then, as undo_shown does after each undo, so that the part
@@ -76,15 +89,32 @@ basis that the reading gives where it is not printed (carried from another line,
 and that no title or amount confirms, which stays uncertain with no origin and no doubt when the line amount proves no basis: its
 price comes as "Bron onleesbaar of niet gecontroleerd" (when the amount proves another basis, it is in doubt, and said as such).
 
+How a row's values were found, beside the row (package P31, Task 8; aid/review/row_notes.py has the records and the rules). Three kinds of note
+stand with a row, in the block of its point in the decision panel as a paragraph each after the basis (ia-point-pack, ia-point-scan, escaped as
+HTML), in the block of a line that could not be paired (_group_html: the scan notes of its items, each once), and in the column Reden of the three
+lists after the reason and the basis (note_texts, plain text): a line converted by its pack size reads "4 doos × 25 = 100 st, omgerekend met de
+verpakking op regel 3 (1 BOX = 25 PCS)" (pack_text), a line with a pack size that was left reads "Niet omgerekend met de verpakking op regel 3
+(1 BOX = 25 PCS): <the reason>", the reason in the language where it has one of the fixed forms of refusal in aid/readers/pack_size.py and as it
+stands behind a Dutch lead where it is a doubt (pack_reason); a price that a line total proved reads "bewezen met het regelbedrag 167,40"
+(total_text, on the row of that price in the list of what agrees); and a value read from a scan reads "De waarde van de leverancier is gelezen uit
+een scan" (scan_text), and a value the proof of the scan refused "De waarde van de leverancier is gelezen uit een scan, maar niet bevestigd door
+tekstherkenning (OCR). OCR: 20657, gelezen: 20457", with, where OCR
+was not sure of the line, how sure. A row of several lines names the line of each sentence, as basis_text does. Every text of a record comes
+from a document and is shown as text, never as Markdown or HTML. The marks on the document of a scan lie on the OCR boxes of the lines
+(aid/review/app.py).
+
 The case list of that tab ("Zaak") names each case in one grammar, its order and supplier, what it holds and the time it was
 opened, "Inkooporder 250107 (S07): 1 punt, 12-11-2026 09:00" (_case_label), and offers, after the cases offered_cases gives, the
 cases that failed and that the buyer has not noted as handled, oldest first, each as "Inkooporder 250105 (S05): mislukt, zelf
 bekijken, 12-11-2026 17:03"; offered_cases itself, and so the digest's links and the undo, do not change. A failed case chosen
 shows its supplier's document, and above it, in the place of the decisions, why it failed in words, never by its error (fail_text
-of aid/review/status.py), with what to do ("De assistent kon deze zaak niet afmaken: de assistent herkent de opmaak van dit
-document niet. Bekijk het document van de leverancier en handel de bevestiging zelf af in Exact. ...", which the language switch
-relabels: failed_relabel); "Als afgehandeld noteren" stands in place of "Zaak afsluiten", and the title of the decisions goes, as
-such a case has none (case_framed, bound beside show to the change of the case list).
+of aid/review/status.py), and the step it failed at in words when the audit record of the case names one (failed_step of that
+module: "Het ging mis tijdens het lezen van het document."), with what to do ("De assistent kon deze zaak niet afmaken: de assistent
+herkent de opmaak van dit document niet. Het ging mis tijdens het lezen van het document. Bekijk het document van de leverancier en
+handel de bevestiging zelf af in Exact. ...", which the language switch relabels: failed_relabel); the order of the case's PO number
+stands beside the document, as the store holds it (_stored_order of aid/review/app.py); "Als afgehandeld noteren" stands in place of
+"Zaak afsluiten", and the title of the decisions goes, as such a case has none (case_framed, bound beside show to the change of the
+case list).
 That press (handled_marked) writes <case folder>/handled_by_hand.json, {"at": <the time of the clock of the page's Deps>}, the one
 file it writes, and only into a case that failed: the case then leaves the list and the counts, and a mark written before, from
 another browser tab, stays as it was. A case on screen that leaves the list meanwhile (closed in another browser tab, replaced by the
@@ -130,6 +160,60 @@ is not written again. Every other handler that takes the value of "Zaak" reads n
 pages and nothing else of a case (no list, no write to undo, no decision), a close and an undo answer as with no case chosen, and
 the language switch and "Lijst vernieuwen" treat it as no case; a document on screen that was noted as handled in another browser
 tab keeps its place in the list, "door u afgehandeld", and the line under the field says so, until another case is chosen.
+
+The order beside a document left to the buyer (package P31, Task 7; aid/review/placing.py). A document that waits for the buyer shows,
+in the frame of the purchase order beside it (put there by placing_shown, the step after show: show gives the document's own pages at once, and
+reading its text for the order takes seconds a page with scan_reading on; the second reader's finding 5), the order that is likely first (likely_orders: the order whose number stands in the text
+of its first page or its e-mail, else the orders with the most of their item codes on the page, else the open orders of the supplier
+its sender names), the pages of that order as the store holds it now, and under the notice a field "Bij welke inkooporder hoort dit?"
+(review-place, shown by placing_shown for a document that waits, and for a case opened without a PO number that waits for the buyer with
+nothing done on it (package P31, Task 12a, row 1.9; below), never for any other case) with the likely orders as its choices, short
+("Inkooporder 250101 (S01)"), the first chosen, the whole reason of each in words under the field (review-place-why, reasons_html: "Inkooporder 250101 (S01):
+3 van de 3 artikelcodes staan op het document", wrapped, since the field cut a reason off at 1366 pixels), and any order the
+assistant holds that the buyer types (place_picked shows the pages of the order chosen or typed in the same frame). Under the field
+a warning (review-place-warn) says, in paragraphs, when the document names another purchase order than the one chosen, when the
+supplier its sender names is another than the order's, and when the document names the supplier of another order, and that the
+assistant does not hold an order that was typed; "Als bevestiging bij deze inkooporder openen" (item_placed) opens a case for the
+document with the order chosen (place_item), which the runner reads at its next pass, marks the document handled and says so in the
+line under the buttons; the field is emptied at once when the document changes (place_cleared, the first listener of "Zaak" that reads a document's
+text), and a press places only for the document that placing_shown filled the field for (a gr.State that item_placed takes back), so that
+the orders of the document chosen before are never placed on the one chosen now (finding 4); nothing chosen, an order the assistant does not hold, an item that is handled already and a document that is
+no longer on this PC are answered and open nothing. The document is read as it lies in processed/ of the watched folder (_item_read:
+its first page, the text of its e-mail, and the address its reply goes to, which is no address of the aid's own side); a scan has no
+text layer, so with scan_reading off only its sender gives it orders, and with it on the page reads the document through its searchable
+copy (package P31, Task 8; _item_copy, aid/review/placing.py ItemCopies: made once for each document, kept for the page's life, in a
+folder under <cases_root>/tmp/work) and the text of the copy, the text OCR read, gives the orders and the warnings of a choice; the
+press then opens the case with the copy first and the original second, the record of the copy beside it, as the intake opens a scan's
+case, and a scan whose text recognition fails is not opened ("place_scan_failed"). Every number, name and file shown in the field's warning and in the answer goes
+through _literal, and the field's choices are plain text. The language switch gives the field, its hint, its choices, the warning and
+the button their words (placing_relabelled). A file that stays in the watched folder as an error for three passes (the kind "stuck" of
+aid/review/status.py, package P31, Task 12a, row 1.7) is such a document too, but it has no field: no confirmation to place, so
+_placeable is false for it (_showable is not: the order its text or its sender names stands beside it, finding 3), and its document is found in the watched folder itself while the runner has not set it aside (_item_document).
+
+A case opened without a PO number (package P31, Task 12a, row 1.9) that is in review with nothing done on it, the case the runner may
+still link to an order that comes in (_placeable_case: checked_again of aid/review/close.py), has the same field, the same frame and the
+same button: placing_shown puts the pages of the order that is likely first (_placing_of_case, by likely_orders on the text of the first page of
+the case's first input file, the searchable copy for a scan, and on the sender the case kept) in the frame of the purchase order, the
+field offers the likely orders, and "Als bevestiging bij deze inkooporder openen" opens a new case for the same input files on the
+order chosen, found by the buyer, and finishes the case as replaced by it (place_case of aid/review/placing.py); the case list then
+offers the new case's order and no longer the old case. A failed case opened without a PO number (failed_unplaced of aid/review/placing.py:
+nothing done on it, not noted as handled; the second reader's finding 2) has the same. A case with a PO number, a failed case that has one,
+a case the buyer has begun on and a case that was replaced have no field.
+
+Help beside a point (package P31, part 12c; aid/review/point_help.py, which has the rules). It only adds to the decision panel: no
+setting turns it on, no decision does anything else, and it is made inside the render of the decision rows, so that the language
+switch, which that render follows, has no listener more and the page's fixed handlers are those of before. A point "Prijsverschil
+boven de drempel" has under its reason, before the fold "Bron", a closed fold "Andere prijzen van dit artikel (n)" (_point_html):
+the other prices of its article from the versions of the order, the list "In Exact invoeren" and the tab "Prijslijst", each with its
+day and where it comes from. A point "Geen levertijd bekend voor de leverancier" and one "Geen e-mailadres van de leverancier" have
+under them a row of their own (help_row, class decision-help): a line that names the supplier, a field, which for the address holds the
+sender the case kept, and a button, and under them the note of the press (help_saver), which saves the field into the settings for
+the supplier the case's saved result names, as the supplier form of the settings tab does, tells that it did, that nothing changed,
+that the field is empty or what the settings refuse, and hands the settings to the page's own actions at once (_Live.take); a name and
+an address stand as text (escaped as HTML above the field, _literal in the note). The rows show on the page of this PC with its
+settings file only, and while the settings, as they are then, hold no value for the supplier. show keeps the help of the case in
+the state of the view (state["help"], the supplier, the sender and the history of each price point), so that the switch reads no
+file again; a fault of reading it means no help.
 
 Above the case list, a strip shows the state of the aid, read from the aid's own files on this PC and never from Microsoft
 (aid/review/status.py): a status word for each state (the icon of its tone and its words, no filled pill) with its number of cases,
@@ -758,25 +842,26 @@ from aid.execution.writer import WriteLog, WriteLogEntry, WriterError, read_befo
 from aid.messaging import TEST_MODE, FileMailer, Mailer, NoRoute
 from aid.messaging import _append_line           # a line appended in one write, a line a crash cut off ended first
 from aid.messaging.microsoft_mailer import MicrosoftMailer, mailer_of
-from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, UNSENT, CaseResult, Deps, asked_by_the_run, supplier_address
+from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, CaseResult, Deps, asked_by_the_run, supplier_address
 from aid.po_store import PoStore
 from aid.pricelist import (NameRefused, NoArticle, also_held, current_prices, is_supplier_name, keep_columns, kept_columns, list_of,
                            note_compared, others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
 from aid.readers.copilot_client import UNREACHABLE, CopilotClient, CopilotError
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import ReaderError
+from aid.readers.ocr_text import MIN_CONFIDENCE
 from aid.readers.po_export import ExportRefused
-from aid.review import hand_list, intake, pricelist_page
+from aid.review import hand_list, intake, point_help, pricelist_page
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
-                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced)
+                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items)
 from aid.review.app import _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
 from aid.review.app import _cited                # where a value was read, as the view cites it
 from aid.routing import findings_by_id
 from aid.schema import DocLine, DocValue
 from aid.review.buyer_settings import (BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_FIELDS, changed_fields, parse, shown, supplier_changes, supplier_names,
                                        supplier_rows, supplier_shown, supplier_update, without_supplier)
-from aid.review.close import _records, close_case, standing_decisions, undo, waiting_for_po
+from aid.review.close import _records, checked_again, close_case, replaced, standing_decisions, undo, waiting_for_po
 from aid.review.exact_settings import FORM as EXACT_FORM
 from aid.review.exact_settings import (ARTICLE_FORM, EXPORT_FORM, MEANINGS, NO_COLUMN, PAGE_LINES, SLOTS, ArticlesTrial, ExportTrial, NotPdf,
                                        SampleUnreadable, Trial, article_label, articles_from_form, articles_headers, articles_rows,
@@ -787,16 +872,21 @@ from aid.review.exact_settings import (ARTICLE_FORM, EXPORT_FORM, MEANINGS, NO_C
                                        title_words, trial, typed_words)
 from aid.review.i18n import STRINGS, reason_label
 from aid.review.look import TONES
+from aid.review.placing import (Doubt, ItemCopies, ItemCopy, Likely, doubts, email_text, failed_unplaced, held, item_sender, likely_orders,
+                                option_label, option_reason, place_case, place_item)
 from aid.review.rail import chip_html, rail_marks, rail_style
+from aid.review.replies import Reply
+from aid.review.row_notes import PackNote, ScanNote, TotalNote
 from aid.settings import Settings, SettingsInvalid, WriteRouteSet, is_client_id, is_tenant_id, load_settings, read_settings, update_settings_file
 from aid.sources.dropin import drop
-from aid.sources.mailbox import PROCESSED_FOLDER, attachment_of
+from aid.sources.mailbox import DOCUMENT_SUFFIXES, PROCESSED_FOLDER, _first_page_text, attachment_of
 from aid.sources.microsoft_mail import (GraphError, connection_of, folder_summary, forget_connection, forget_orders, list_folders, orders_connection_of,
                                         orders_on, trigger_on)
 from aid.tryout import (CART_CHANGES, CHANGES, TryoutRefused, as_compared, cart_link, checked_cart, checked_confirmation, file_name,
                         known_pos, made_from, write_cart)
 from aid.tryout_mark import TRYOUT_NOT_SENT, case_is_tryout, mark_for_writing, offers_tryouts
 
+ANY_DOCUMENT = object()                          # item_placed's `filled_for` for a caller that names none (the browser always names one): not checked
 _REVIEW_ITEM = re.compile(r"RI\d+")              # the ids of the review items (aid/pipeline.py)
 # The ids of three tabs; "In Exact invoeren" has hand_list.TAB and "Prijslijst" pricelist_page.TAB.
 REVIEW_TAB, FILES_TAB, SETTINGS_TAB = "beoordelen", "bestanden", "instellingen"
@@ -902,14 +992,15 @@ _OFFERED_LOCK = threading.Lock()                 # the page reads in threads of 
 
 def page_rows(rows: list[FlagRow], language: str) -> list[list[str]]:
     """The rows of a list as the page shows them in the language: the item, the field, the line, the two values, the reason (with,
-    after it, what a price row says of its basis: basis_text, without the line it was read on) and the two sources. Fields, reasons
+    after it, what a price row says of its basis: basis_text, without the line it was read on, and what a row says of the pack size of its lines, a
+    line total and a scan: note_texts) and the two sources. Fields, reasons
     and the kinds of matched pairs are shown by their labels in i18n.STRINGS, never as their text, which may carry a rule code; a
     reason without a label shows as "other reason". The values stand in the form of the language (_value), a price as 12,50 in
     Dutch and a day as 16-11-2026, as on the tab "In Exact invoeren"; the sources as the line was read."""
     strings = STRINGS[language]
     return [[row.item_id, _field(strings, row.field), row.line, _value(row, row.po_value, language), _value(row, row.doc_value, language),
-             " · ".join(part for part in (_reason(strings, row.reason), *basis_text(row, language, place=False)) if part), row.po_source,
-             row.doc_source] for row in rows]
+             " · ".join(part for part in (_reason(strings, row.reason), *basis_text(row, language, place=False), *note_texts(row, language)) if part),
+             row.po_source, row.doc_source] for row in rows]
 
 
 def entered_text(entered: list[EnteredValue], unread: bool, language: str) -> str:
@@ -924,6 +1015,35 @@ def entered_text(entered: list[EnteredValue], unread: bool, language: str) -> st
                                                     value=hand_list._value(one.value, _ENTERED[one.field], language))      # the tab's own form
              for one in entered if one.field in _ENTERED]
     return strings["entered_values"].format(changes="; ".join(named)) if named else ""
+
+
+def replies_html(replies: list[Reply], language: str) -> str:
+    """The block above the decisions of a case whose supplier replied, as HTML in the language (see the module docstring): a heading
+    that counts the replies when there are several and, for each, in the order given (the newest first), who sent it and when, its
+    plain text as it was written and the names of its attachments; a reply that holds no text says so, and a file of the replies
+    that cannot be read is one sentence that names the file and shows nothing else of it. "" while there is no reply. The time is
+    the reply's own (Reply.at), shown as _moment shows a time, in both languages, after a dot, the two kept together on a line.
+    Every text of the e-mail, the names of its attachments and the name of a file that cannot be read among them, goes through
+    html.escape, and the text stands in an element of its own to which the style rules of aid/review/look.py give its line breaks,
+    so that nothing of an e-mail is read as Markdown or as HTML."""
+    if not replies:
+        return ""
+    strings = STRINGS[language]
+    title = strings["replies_title_one"] if len(replies) == 1 else strings["replies_title_many"].format(n=len(replies))
+    parts = [f'<p class="ia-replies-head"><strong>{escape(title)}</strong></p>']
+    for reply in replies:
+        if not reply.readable:
+            parts.append(f'<p class="ia-reply ia-reply-unreadable">{escape(strings["replies_unreadable"].format(file=reply.file))}</p>')
+            continue
+        who = (f'{escape(strings["replies_from"])} <strong>{escape(reply.sender)}</strong>' if reply.sender
+               else escape(strings["replies_from_unknown"]))
+        when = f' <span class="ia-reply-time">· {escape(_moment(reply.at))}</span>' if reply.at else ""
+        body = (f'<div class="ia-reply-text">{escape(reply.text)}</div>' if reply.text
+                else f'<p class="ia-reply-none">{escape(strings["replies_no_text"])}</p>')
+        files = (f'<p class="ia-reply-files-head">{escape(strings["replies_attachments"])}</p><ul class="ia-reply-files">'
+                 + "".join(f"<li>{escape(name)}</li>" for name in reply.attachments) + "</ul>") if reply.attachments else ""
+        parts.append(f'<div class="ia-reply"><p class="ia-reply-head">{who}{when}</p>{body}{files}</div>')
+    return f'<div class="ia-replies">{"".join(parts)}</div>'
 
 
 def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) -> list[str]:
@@ -962,15 +1082,180 @@ def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) 
     return said
 
 
+# The reasons that refusal of aid/readers/pack_size.py gives, each by its form: the page says them in the language (pack_reason), the words of the
+# form from i18n.STRINGS and the numbers and names of the reason put in. A reason of another form stays as it is.
+_PACK_REASONS = (
+    ("count", re.compile(r"the count of the pack size, (?P<count>.+), is no whole number above zero")),
+    ("per_piece", re.compile(r"a price of the line is stated per piece \((?P<named>.+)\), so dividing it by the pack size would count the pack "
+                             r"size twice")),
+    ("no_quantity", re.compile(r"the line states no quantity that can be converted")),
+    ("fraction", re.compile(r"(?P<quantity>[0-9.]+) (?P<pack>\S+) of (?P<count>[0-9]+) is (?P<pieces>[0-9.]+) pieces, which is no whole number of "
+                            r"pieces")),
+    ("inexact", re.compile(r"the (?P<label>unit price|net price) (?P<price>[0-9.]+) per (?P<pack>\S+) divided by (?P<count>[0-9]+) is not an exact "
+                           r"price per piece at (?P<places>[0-9]+) decimals?, the precision of the order's price, and the aid never rounds a price")),
+    ("doubt", re.compile(r"the pack size is in doubt: (?P<doubt>.+)", re.DOTALL)),
+)
+
+# The reasons that put a pack size in doubt (PackSize.doubt of aid/readers/pack_size.py), each by its form: one doubt joins the reasons that apply
+# with "; ". Each reason has its words in the strings ("pack_doubt:<form>"); the document's own words in it (a pack's text, an item code, a
+# money amount) and the places stay as they stand. The forms are tried in this order.
+_PACK_DOUBTS = (
+    ("unread", re.compile(r"the pack size (?P<count>\S+) (?P<pack>\S+) does not read as its text (?P<text>.+)")),
+    ("no_source", re.compile(r"the pack size has no source")),
+    ("no_text", re.compile(r"the document has no text to prove the pack size against")),
+    ("not_there", re.compile(r"the pack size text (?P<text>.+) does not stand on the line its source names \(page (?P<page>\d+), line (?P<line>\d+)\)")),
+    ("also", re.compile(r"the line also states (?P<other>.+?), not (?P<given>.+)")),
+    ("two_on_line", re.compile(r"the line states two pack sizes for the (?P<pack>\S+): (?P<first>.+?) and (?P<second>.+)")),
+    ("two_in_document", re.compile(r"the document states two pack sizes for the (?P<pack>\S+): (?P<first>.+?) \(page (?P<page1>\d+), line (?P<line1>\d+)\)"
+                                   r" and (?P<second>.+?) \(page (?P<page2>\d+), line (?P<line2>\d+)\)")),
+    ("recognition", re.compile(r"the pack size (?P<text>.+?) stands on a line that only text recognition read \(page (?P<page>\d+), line (?P<line>\d+)\), "
+                               r"and the AI service did not give it for this line")),
+    ("line_against_document", re.compile(r"the line states (?P<given>.+?) and the document states (?P<other>.+?) \(page (?P<page>\d+), "
+                                         r"line (?P<line>\d+)\)")),
+    ("document_against_line", re.compile(r"the document states (?P<other>.+?) \(page (?P<page>\d+), line (?P<line>\d+)\), but line (?P<id>.+?) states "
+                                         r"(?P<given>.+)")),
+    ("two_for_article", re.compile(r"two pack sizes for article (?P<code>.+?): (?P<first>.+?) on line (?P<id1>\S+) and (?P<second>.+?) on line "
+                                   r"(?P<id2>\S+)")),
+    ("amount", re.compile(r"the line amount (?P<amount>.+?) is not the quantity (?P<quantity>.+?) times the price (?P<price>.+?) \(that is "
+                          r"(?P<expected>[0-9.\-]+)\), so the quantity or the price may not be per (?P<pack>\S+)")),
+)
+_PACK_DOUBT_START = re.compile(r"; (?=(?:the line also states|the line states|the document states|the document has|the pack size|"
+                               r"two pack sizes for article|the line amount) )")
+
+
+def _pack_doubt_parts(doubt: str) -> list[tuple[str | None, dict[str, str], str]]:
+    """The reasons that a doubt of a pack size joins (_PACK_DOUBTS), each as (its form or None for a reason of no known form, what it quotes, its text
+    as it stands): the doubt is cut at each "; " that a reason of a known beginning follows."""
+    parts = []
+    for piece in _PACK_DOUBT_START.split(doubt):
+        found = next(((form, pattern.fullmatch(piece)) for form, pattern in _PACK_DOUBTS if pattern.fullmatch(piece)), None)
+        parts.append((found[0], found[1].groupdict(), piece) if found is not None else (None, {}, piece))
+    return parts
+
+
+def pack_doubt(doubt: str, language: str) -> str:
+    """The doubt of a pack size (PackSize.doubt, English, quoting the document) in the language: each reason it joins, of a form of _PACK_DOUBTS, said
+    with the words of the language ("pack_doubt:<form>"), its numbers with the decimal mark of the language, a pack as the page names it, and the
+    words of the document in it, its places and its codes as they stand; the reasons are joined with "; " again. A reason of no known form stands as it
+    is, so that none is lost for want of a translation. In English every form says again what the reason says."""
+    strings = STRINGS[language]
+    said = []
+    for form, given, piece in _pack_doubt_parts(doubt):
+        if form is None:
+            said.append(piece)
+            continue
+        if language == "nl" and "expected" in given:
+            given["expected"] = given["expected"].replace(".", ",")
+        if "pack" in given:
+            given["pack"] = strings.get(f"pack_word:{given['pack']}", given["pack"])
+        said.append(strings[f"pack_doubt:{form}"].format(**given))
+    return "; ".join(said)
+
+
+def pack_reason(reason: str, language: str) -> str:
+    """The reason why a line with a pack size was not converted (step 05_pack_size.json: the English sentence of refusal in aid/readers/pack_size.py,
+    which quotes the document) in the language: a reason of one of the forms of _PACK_REASONS is said with the words of the language, its numbers with
+    the decimal mark of the language and the pack as the page names it ("doos" for a box in Dutch); the doubt of a pack size, which names the
+    document's own words and both sizes, is led by its sentence and then said reason by reason (pack_doubt), the document's own words in it as they stand; a reason of no known form stands as it is, so that none is
+    ever lost for want of a translation. In English every form says again what the reason says."""
+    strings = STRINGS[language]
+    comma = (lambda number: number.replace(".", ",")) if language == "nl" else (lambda number: number)
+    for form, pattern in _PACK_REASONS:
+        found = pattern.fullmatch(reason)
+        if found is None:
+            continue
+        given = found.groupdict()
+        for name in ("quantity", "pieces", "price"):
+            if name in given:
+                given[name] = comma(given[name])
+        if "pack" in given:
+            given["pack"] = strings.get(f"pack_word:{given['pack']}", given["pack"])
+        if "label" in given:
+            given["label"] = strings[f"pack_reason:label_{given['label'].replace(' ', '_')}"]
+        if "places" in given:
+            given["decimals"] = strings["pack_decimals_one" if given["places"] == "1" else "pack_decimals_many"]
+        if "doubt" in given:
+            given["doubt"] = pack_doubt(given["doubt"], language)
+        return strings[f"pack_reason:{form}"].format(**given)
+    return reason
+
+
+def pack_text(row: FlagRow, language: str) -> list[str]:
+    """What a row says of the pack size of its lines, a sentence for each line that was converted or left (FlagRow.packs; the module docstring of
+    aid/review/row_notes.py), as plain text in the language: "4 doos × 25 = 100 st, omgerekend met de verpakking op regel 3 (1 BOX = 25 PCS)", and for
+    a line left "Niet omgerekend met de verpakking op regel 3 (1 BOX = 25 PCS): <the reason>" (pack_reason). The line is named, as basis_text names it,
+    only in a row of several lines."""
+    strings, said = STRINGS[language], []
+    for note in row.packs:
+        place = {"line": note.pack_line} if note.pack_line is not None else {}
+        if note.converted:
+            sentence = strings["pack:converted" if place else "pack:converted_bare"].format(
+                printed=" ".join(part for part in (note.printed_quantity, note.printed_unit) if part), count=note.count,
+                quantity=_formed(note.quantity, "quantity", language), unit=_formed(note.unit, "unit", language), pack=note.pack_text, **place)
+        else:
+            sentence = strings["pack:left" if place else "pack:left_bare"].format(pack=note.pack_text, reason=pack_reason(note.reason, language), **place)
+        said.append(_of_line(strings, note.line_id, sentence, len(row.packs) > 1))
+    return said
+
+
+def total_text(row: FlagRow, language: str) -> list[str]:
+    """What a row says of a price that a line total proved (FlagRow.totals), as plain text in the language: "bewezen met het regelbedrag 167,40", the
+    amount in the form of the language; the line is named only in a row of several lines."""
+    strings = STRINGS[language]
+    return [_of_line(strings, note.line_id, strings["total:proven"].format(amount=_formed(note.amount, "price", language)), len(row.totals) > 1)
+            for note in row.totals]
+
+
+def scan_text(row: FlagRow, language: str) -> list[str]:
+    """What a row says of the values read from a scan (FlagRow.scans), as plain text in the language, a sentence for each: "De waarde van de leverancier
+    is gelezen uit een scan" for a value of a difference, and for a value that the proof refused (the module docstring of aid/review/row_notes.py) "...,
+    maar niet bevestigd door tekstherkenning (OCR)", then both readings, "OCR: 20657, gelezen: 20457" (the whole OCR line, "OCR-regel: ...; gelezen:
+    ...", where no part of it reads like the value), or, where both read the same text and the value was refused for another reason, "..., maar kon
+    niet worden gecontroleerd"; and, when OCR was not sure of the line, how sure. A row of several lines names the line of a sentence, and a line of
+    several values the value."""
+    strings, said = STRINGS[language], []
+    lines = {note.line_id for note in row.scans}
+    for note in row.scans:
+        parts = [strings[{"read": "scan:read", "differs": "scan:refused", "unproven": "scan:unproven"}[note.why]]]
+        if note.why == "differs":
+            parts.append(strings["scan:both"].format(ocr=note.ocr, read=note.read) if note.ocr is not None
+                         else strings["scan:both_line"].format(line=note.source.text, read=note.read))
+        if note.confidence is not None and note.confidence < MIN_CONFIDENCE:
+            parts.append(strings["scan:unsure"].format(confidence=round(100 * note.confidence)))
+        value = strings.get(f"scan_value:{note.name}", "") if sum(one.line_id == note.line_id for one in row.scans) > 1 else ""
+        sentence = _of_line(strings, note.line_id, ". ".join(parts), len(lines) > 1, value)
+        if sentence not in said:
+            said.append(sentence)
+    return said
+
+
+def _of_line(strings: dict[str, str], line_id: str, sentence: str, several: bool, value: str = "") -> str:
+    """The sentence with the words that name its line and its value in front of it ("Regel 2, Eenheid: ..."), where a row holds several of either."""
+    head = ", ".join(part for part in (f"{strings['line_word'][:1].upper()}{strings['line_word'][1:]} {line_id}" if several else "", value) if part)
+    return f"{head}: {sentence}" if head else sentence
+
+
+def note_texts(row: FlagRow, language: str) -> list[str]:
+    """Everything a row says of how its values were found besides its price basis (basis_text), as plain text in the language: the pack size (pack_text),
+    a line total (total_text) and a scan (scan_text), in that order."""
+    return [*pack_text(row, language), *total_text(row, language), *scan_text(row, language)]
+
+
 def _field(strings: dict[str, str], field: str) -> str:
     return strings.get(f"field:{field}", strings["reason:other"]) if field else ""
 
 
 def _value(row: FlagRow, value: str, language: str) -> str:
     """A value of a row as the page shows it in the language: the kind of a matched pair (matched, split, merged) by its label, and
-    any other value in the form of the language (_formed)."""
+    any other value in the form of the language (_formed). The value "combined" of the row of a split line (aid/review/app.py) is
+    its label with the row's order lines in it: "regel 1 en 2 samen bevestigd op één regel", "regel 1, 2 en 3 ...", and in English
+    "lines 1 and 2 confirmed together on one line"."""
     if row.field == "line_presence":
-        return STRINGS[language].get(f"pair:{value}", value)
+        label = STRINGS[language].get(f"pair:{value}", value)
+        if value == "combined":
+            *first, last = row.line.split(", ")
+            return label.format(lines=f"{', '.join(first)} {STRINGS[language]['combined_and']} {last}" if first else last)
+        return label
     return _formed(value, row.field, language)
 
 
@@ -1067,10 +1352,14 @@ def _item_document(item: aid_status.LookItem, watched: Path) -> _Found | None:
     email, slash, attachment = item.file.partition("/")
     name = Path(email if slash else item.file)
     numbered = re.compile(rf"{re.escape(name.stem)}_([2-9]|[1-9][0-9]+){re.escape(name.suffix)}")
-    try:
-        candidates = sorted(path for path in (Path(watched) / PROCESSED_FOLDER).iterdir() if path.name == name.name or numbered.fullmatch(path.name))
-    except OSError:
-        return None
+    candidates = []
+    # A file that stays in the watched folder as an error (the kind "stuck", package P31, Task 12a) lies there under its own name, not in
+    # processed/, until the runner sets it aside after STAY_DAYS days; the document of any other item only ever lies in processed/.
+    for folder, exact in (((Path(watched), True),) if item.reason == aid_status.STUCK_KIND else ()) + ((Path(watched) / PROCESSED_FOLDER, False),):
+        try:
+            candidates += sorted(path for path in folder.iterdir() if path.name == name.name or (not exact and numbered.fullmatch(path.name)))
+        except OSError:
+            continue
     found = []
     for path in candidates:
         try:
@@ -1105,6 +1394,136 @@ def _item_pages(item: aid_status.LookItem, watched: Path, cases_root: Path) -> l
             return _pages(copy)
     except Exception:                            # a file that cannot be rendered shows no page, and no error's text
         return []
+
+
+class _ItemRead(NamedTuple):
+    """What the page reads of a document left to the buyer to find the order it belongs to (_item_read)."""
+    text: str                                    # the text of its first page and of its e-mail, the one a PO number or an item code may stand in
+    sender: str | None                           # the address a reply to its e-mail goes to; None for a document that is no attachment
+
+
+class _Placing(NamedTuple):
+    """The document of an item as the page reads it, and the orders it is likely to belong to (_placing_of)."""
+    read: _ItemRead
+    likely: list[Likely]
+
+
+def _item_copy(item: aid_status.LookItem, found: _Found, settings: Settings, cases_root: Path, copies: ItemCopies | None) -> ItemCopy | None:
+    """The searchable copy of the document of an item (aid/review/placing.py, ItemCopies) when the setting scan_reading is on and the document has
+    a page that is a picture, made once for the document and kept; None with the setting off, for a document with no picture page, and where the page
+    keeps no copies (`copies` is None). Raises what the OCR raises, and OSError for a file that cannot be read."""
+    if copies is None or not settings.scan_reading:
+        return None
+    data = found.data if found.data is not None else found.path.read_bytes()
+    return copies.of(cases_root, Path(found.attachment or item.file).name, data)
+
+
+def _item_read(item: aid_status.LookItem, settings: Settings, cases_root: Path, copies: ItemCopies | None = None) -> _ItemRead:
+    """The text and the sender of the document of an item as the intake reads them (see the module docstring, "The order beside a
+    document left to the buyer"): the text of the e-mail an attachment came in (email_text of aid/review/placing.py) and the text of
+    the first page of the document (_first_page_text of aid/sources/mailbox.py: "" for a scan, which has no text layer, and for a PNG
+    or a JPEG; with scan_reading on, the text of the first page of the searchable copy of a scan, _item_copy: the text OCR read), joined by a
+    line break, the e-mail's first, as the intake joins them for a number; and the address a reply to the
+    e-mail goes to (item_sender), which is none for an e-mail of the aid's own side. An attachment is read from a copy in a folder of
+    its own under <cases_root>/tmp/work (work_copy_folder of aid/case.py), which goes again at once. Nothing is found for a document
+    that is not on this PC (_item_document), or whose first page cannot be read, or, with scan_reading on, whose copy cannot be made."""
+    found = _item_document(item, settings.watched_folder)
+    if found is None:
+        return _ItemRead("", None)
+    mail, sender = "", None
+    if found.attachment is not None:
+        mail = email_text(found.path)
+        sender = item_sender(found.path, (settings.buyer_email, settings.aid_email, settings.mailbox), settings.po_senders)
+    try:
+        if (kept := _item_copy(item, found, settings, cases_root, copies)) is not None:
+            first = _first_page_text(kept.copy)
+        elif found.data is None:
+            first = _first_page_text(found.path)
+        else:
+            with work_copy_folder(Path(cases_root) / TEMPORARY / WORK, "aid_review_item_") as folder:
+                copy = folder / Path(found.attachment).name
+                copy.write_bytes(found.data)
+                first = _first_page_text(copy)
+    except Exception:                            # a file that cannot be read has no text, and no error's text
+        first = ""
+    return _ItemRead("\n".join(part for part in (mail, first) if part), sender)
+
+
+def _placing_of(item: aid_status.LookItem, deps: Deps, cases_root: Path, copies: ItemCopies | None = None) -> _Placing:
+    """The document of an item as _item_read reads it, and the orders it is likely to belong to (likely_orders), by the store and the
+    supplier addresses of the settings in `deps`."""
+    read = _item_read(item, deps.settings, cases_root, copies)
+    return _Placing(read, likely_orders(cases_root, deps.store, item, read.text, read.sender, deps.settings.supplier_emails))
+
+
+def _placeable(item: aid_status.LookItem | None) -> bool:
+    """Whether the field that places a document (review-place) is offered for the document of an item: it waits for the buyer, and it is
+    no file that the aid could not read (the kind "stuck": no confirmation to place on an order)."""
+    return item is not None and item.state == "look" and item.reason != aid_status.STUCK_KIND
+
+
+def _placeable_case(case: Case) -> bool:
+    """Whether the field that places a document is offered for a case (package P31, Task 12a, row 1.9): a confirmation opened without a PO
+    number that waits for the buyer with nothing done on it, the case the runner may still link to an order that comes in (checked_again
+    of aid/review/close.py), and not one that was replaced; and, as the second reader's finding 2 asks, a confirmation opened without a
+    PO number whose run failed, with nothing done on it and not noted as handled (failed_unplaced of aid/review/placing.py), since the
+    aid found no order for it either."""
+    return (case.kind == "confirmation" and case.po_number is None and not marked_replaced(case.root)
+            and (checked_again(case) is not None or failed_unplaced(case)))
+
+
+def reasons_html(store, likely: list[Likely], strings: dict[str, str]) -> str:
+    """The block under the field that places a document: why each order it offers is likely, one line to each in full (option_reason), under
+    a heading, as HTML with every text escaped (an order's number and its supplier's name come from the document and the store); "" for no
+    order. The field's own choices are short, since the field cut a reason off at 1366 pixels; these lines wrap (REVIEW_CSS)."""
+    if not likely:
+        return ""
+    lines = "".join(f"<li>{escape(option_reason(store, one, strings))}</li>" for one in likely)
+    return f'<p class="ia-place-why-head">{escape(strings["place_reasons_title"])}</p><ul class="ia-place-why">{lines}</ul>'
+
+
+def _showable(item: aid_status.LookItem | None) -> bool:
+    """Whether the order that is likely for the document of an item is shown beside it: any document that waits for the buyer, a file that
+    the aid could not read (the kind "stuck") included, since an order may be named in its text or by its sender (the second reader's
+    finding 3), though no field places it (_placeable)."""
+    return item is not None and item.state == "look"
+
+
+def _case_read(case: Case) -> _ItemRead:
+    """The text and the sender of a case opened without a PO number as the field that places it reads them (the counterpart of _item_read for
+    a document left to the buyer): the text of the first page of its first input file, the searchable copy for a scan, which is all the
+    case keeps of its document (the e-mail's own text is not kept), and the address it kept as the sender (P26). A file that cannot be read
+    has no text, and no error's text."""
+    try:
+        text = _first_page_text(case.input_files[0]) if case.input_files else ""
+    except Exception:
+        text = ""
+    return _ItemRead(text, case.sender)
+
+
+def _placing_of_case(case: Case, deps: Deps, cases_root: Path) -> _Placing:
+    """The case as _case_read reads it, and the orders it is likely to belong to (likely_orders), by the store and the supplier addresses
+    of the settings in `deps`."""
+    read = _case_read(case)
+    return _Placing(read, likely_orders(cases_root, deps.store, None, read.text, read.sender, deps.settings.supplier_emails))
+
+
+def _order_pages_of(store: PoStore, po_number: str) -> list[bytes]:
+    """The pages of the order `po_number` as the store holds it now, as the PO frame shows an order: its latest PDF version
+    (PoStore.candidates of a confirmation); none for an order that is a look from an export, one the store does not hold, a number
+    that is no name of a folder, and a PDF that cannot be rendered."""
+    try:
+        found = store.candidates(po_number, "confirmation")[-1:]
+        return _pages(found[0].pdf_path) if found else []
+    except Exception:                            # no page, and no error's text
+        return []
+
+
+def _doubt_text(found: list[Doubt], strings: dict[str, str]) -> str:
+    """The doubts of a choice of order (doubts of aid/review/placing.py) in words, a paragraph each, every name and number as
+    Markdown shows it as it is."""
+    return "\n\n".join(strings[f"place_warn:{doubt.kind}"].format(names=", ".join(_literal(name) for name in doubt.names),
+                                                                  supplier=_literal(doubt.supplier or "")) for doubt in found)
 
 
 def review_label(lines: list[aid_status.CaseLine], language: str, items: Sequence[aid_status.LookItem] = ()) -> str:
@@ -1305,39 +1724,58 @@ def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: b
     return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision != "ask" or asked]
 
 
-def _point_html(row: FlagRow, language: str, number: int) -> str:
+EvidenceTarget = tuple[str, int, tuple[float, float, float, float]]
+
+
+def _point_evidence(number: int, targets: Sequence[EvidenceTarget], strings: dict[str, str]) -> str:
+    if not targets:
+        return ""
+    data = escape(json.dumps(targets), quote=True)
+    name = escape(strings["review_evidence_point"].format(n=number), quote=True)
+    return (f'<button type="button" class="ia-show-evidence" aria-label="{name}" data-evidence="{data}">'
+            f'{escape(strings["review_evidence"])}</button>')
+
+
+def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[EvidenceTarget] = (),
+                earlier: point_help.History | None = None) -> str:
     """A point's block in the decision panel of layout B (round 2 of the redesign, Task 2; the picture beoordelen-b), as HTML in the
     language, each fact once, as _describe says it: a head with the point's number, the field and the line ("Prijs, regel 1"), or
     the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
-    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in one line, the purchase order's first and in bold ("Inkooporder 12,50 →
-    leverancier 14,00"), in the form of the language (_formed); the reason by its label when the head does not say it; what a price
+    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in the form of the
+    language (_formed), with the purchase order first; the reason by its label when the head does not say it; what a price
     row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, so that the buyer sees it beside the
-    price without opening a fold; and a fold "Bron" with where each value was read (_place), the lines whose marks the documents
-    show. Every text is escaped."""
+    price without opening a fold; a closed fold of the other prices of the article of a point "price above threshold" (`earlier`,
+    the history of aid/review/point_help.py, left out while the aid knows no other price), before the fold "Bron"; and that fold
+    "Bron" with where each value was read (_place), the lines whose marks the documents show. Every text is escaped."""
     from aid.review.rows import ICONS
     strings = STRINGS[language]
     line = f"{strings['line_word']} {row.line}" if row.line else ""
     head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
     po, doc = (_value(row, value, language) for value in (row.po_value, row.doc_value))
-    supplier = strings["doc_value"]
-    if po:
-        values = f"{escape(strings['po_value'])} <strong>{escape(po)}</strong>" + (
-            f" → {escape(supplier[:1].lower() + supplier[1:])} <strong>{escape(doc)}</strong>" if doc else "")
-    else:
-        values = f"{escape(supplier)} <strong>{escape(doc)}</strong>" if doc else ""
+    values = [
+        f'<span class="ia-point-value"><span>{escape(strings[key])}</span> <strong>{escape(value)}</strong></span>'
+        for key, value in (("po_value", po), ("doc_value", doc)) if value
+    ]
     # the state word of a decided point is a word of its own (ia-point-word), "Besloten" until the page's script writes the short
     # word of the chosen choice in it (the picture beoordelen-b shows the decision taken)
     states = (f'<span class="ia-point-state ia-point-open">{ICONS["attention"]}{escape(strings["point_open"])}</span>'
               f'<span class="ia-point-state ia-point-decided">{ICONS["done"]}<span class="ia-point-word">'
               f'{escape(strings["point_decided"])}</span></span>')
     parts = [f'<p class="ia-point-head"><span class="ia-point-no">{number}</span> <strong>{escape(head or reason)}</strong> {states}</p>']
-    parts += [f'<p class="ia-point-values">{values}</p>'] if values else []
+    arrow = ' <span class="ia-point-arrow" aria-hidden="true">→</span> '
+    parts += [f'<p class="ia-point-values">{arrow.join(values)}</p>'] if values else []
     parts += [f'<p class="ia-point-reason">{escape(reason)}</p>'] if head and reason else []
     parts += [f'<p class="ia-point-basis">{escape(sentence)}</p>' for sentence in basis_text(row, language, place=True, markdown=False)]
+    parts += [f'<p class="ia-point-pack">{escape(sentence)}</p>' for sentence in pack_text(row, language)]
+    parts += [f'<p class="ia-point-scan">{escape(sentence)}</p>' for sentence in scan_text(row, language)]
+    parts += [point_help.earlier_html(earlier, language)] if earlier is not None and earlier.entries else []
     sources = [f"<p>{escape(strings[key])}{escape(_place_plain(source, strings))}</p>"
                for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source)) if source]
+    links = _point_evidence(number, evidence, strings)
     if sources:
-        parts.append(f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>')
+        links += f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>'
+    if links:
+        parts.append(f'<div class="ia-point-links">{links}</div>')
     return "".join(parts)
 
 
@@ -1484,8 +1922,7 @@ def _points_left(result: CaseResult, standing: dict) -> int:
     """The points of a case left to decide (P25): those with an item that is not settled, is no message not sent, and has no decision
     that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired is left while one
     of its items is."""
-    left = {item.item_id for item in result.review_items if not item.settled and item.reason not in (UNSENT, UNADDRESSED)
-            and item.item_id not in standing}
+    left = required_review_items(result) - standing.keys()
     groups = _points_of(result)
     grouped = {item_id for group in groups for item_id in group.item_ids}
     return sum(1 for group in groups if left.intersection(group.item_ids)) + len(left - grouped)
@@ -1529,7 +1966,8 @@ def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
     return escape(head) + ("<br>" if text(line.description) and values else " " if values else "") + values
 
 
-def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = ()) -> str:
+def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = (),
+                evidence: Sequence[EvidenceTarget] = ()) -> str:
     """The block of the point of a line that could not be paired in the decision panel of layout B (P25 points 2 and 3, design of
     round 2, section 6), as HTML in the language, as _point_html draws a point: a head with the point's number, its heading "Regel 1:
     niet gekoppeld" (group_words) and its state word; the one sentence of its cause, in the ink of a point's values; and the two
@@ -1550,10 +1988,18 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
     by_item = {row.item_id: row for row in rows}
     parts += [f'<p class="ia-point-basis">{escape(said)}</p>' for item_id in group.item_ids if item_id in by_item
               for said in basis_text(by_item[item_id], language, place=True, markdown=False)]
+    # the values of the line that the proof of a scan refused, as the items of the point hold them: each once, though every item holds it
+    scanned = dict.fromkeys(said for item_id in group.item_ids if item_id in by_item for said in scan_text(by_item[item_id], language))
+    parts += [f'<p class="ia-point-scan">{escape(said)}</p>' for said in scanned]
     po, doc = candidates.get(group.item_ids[0], ([], []))
     lines = "".join(f'<dt>{escape(strings[side])}</dt><dd>{_candidate_html(line, strings)}</dd>'
                     for side, found in (("po_value", po), ("doc_value", doc)) for line in found)
-    return "".join(parts) + (f'<dl class="ia-p25-lines">{lines}</dl>' if lines else "")
+    if lines:
+        parts.append(f'<dl class="ia-p25-lines">{lines}</dl>')
+    link = _point_evidence(group.number, evidence, strings)
+    if link:
+        parts.append(f'<div class="ia-point-links">{link}</div>')
+    return "".join(parts)
 
 
 def basis_note(lists: dict, shown: set, language: str) -> str:
@@ -1578,6 +2024,18 @@ def numbered_marks(marks: list[LineMark], groups: list[PointGroup]) -> list[Line
     """The marks, each with the number of the point its item is in (point_groups); a mark of an item in no point keeps none."""
     numbers = {item_id: group.number for group in groups for item_id in group.item_ids}
     return [mark.model_copy(update={"number": numbers.get(mark.item_id)}) for mark in marks]
+
+
+def _evidence_targets(side: str, images: Sequence, marks: list[LineMark]) -> dict[int, EvidenceTarget]:
+    """Each point's first marked line on this document, scaled to the page so it works at any zoom."""
+    targets = {}
+    for mark in marks:
+        if mark.number is None or mark.number in targets or not 1 <= mark.page <= len(images):
+            continue
+        width, height = images[mark.page - 1].size
+        left, top, right, bottom = mark.box
+        targets[mark.number] = (side, mark.page, (left / width, top / height, right / width, bottom / height))
+    return targets
 
 
 def _marked(images: list, marks: list[LineMark]) -> list:
@@ -2149,10 +2607,12 @@ async def _built(gr, deps: Deps, tab: _Tab):
 
 def _page(gr, deps: Deps, tab: _Tab):
     from PIL import Image
+    from aid.review import recheck
 
     cases_root, first = deps.settings.cases_root, STRINGS["nl"]
     empty = {"flags": [], "matches": [], "uncompared": []}
     accounts: dict[tuple[str, str], MicrosoftAccount] = {}      # the Microsoft accounts of the page, by tenant and client, each made once
+    copies = ItemCopies()                        # the searchable copies of the scans left to the buyer, made once for each (package P31, Task 8)
 
     def sending_mailer(now: Deps) -> Mailer:
         """The mailer of a close, for the settings as they are now: the one send_via names (mailer_of), at the page's clock."""
@@ -2208,8 +2668,12 @@ def _page(gr, deps: Deps, tab: _Tab):
         return strings["review_pick"] if waits(lines, items) else strings["review_pick_none"]
 
     def failed_text(line: aid_status.CaseLine, language: str) -> str:
-        """The notice of a failed case: why it failed in words (fail_text of aid/review/status.py), never its error, and what to do."""
-        return STRINGS[language]["failed_notice"].format(reason=aid_status.fail_text(line.reason, language))
+        """The notice of a failed case: why it failed in words (fail_text of aid/review/status.py), the step it failed at in words
+        when its audit record names one (failed_step of that module), never its error, and what to do."""
+        strings = STRINGS[language]
+        step = aid_status.failed_step(cases_root, line.case_id)
+        named = " " + strings["failed_step"].format(step=aid_status.fail_step_text(step, language)) if step is not None else ""
+        return strings["failed_notice"].format(reason=aid_status.fail_text(line.reason, language), step=named)
 
     def item_text(item: aid_status.LookItem, language: str) -> str:
         """The notice of a document left to the buyer: why the intake left it to him in words (look_text of aid/review/status.py), never
@@ -2256,7 +2720,11 @@ def _page(gr, deps: Deps, tab: _Tab):
         params = getattr(request, "query_params", None) or {}
         case_id, entry_id = selection_from_query(cases_root, params)
         selected = gr.update(selected=hand_list.TAB) if params.get("tab") == hand_list.TAB else gr.update()
-        return gr.update(choices=choices(language), value=case_id), entry_id, selected
+        case_update = gr.update(choices=choices(language))
+        # Without a deep link, keep any case the buyer already opened while this request was running.
+        if case_id is not None:
+            case_update["value"] = case_id
+        return case_update, entry_id, selected
 
     def hint_of(case: Case | None, language: str) -> dict:
         """The hint above the documents: shown on a case that waits for its PO (waiting_for_po of aid/review/close.py), naming the PO,
@@ -2276,25 +2744,36 @@ def _page(gr, deps: Deps, tab: _Tab):
         text = entered_text(entered, unread, language)
         return gr.update(value=text, visible=bool(text))
 
+    def replied_of(replies: list[Reply], language: str) -> dict:
+        """The block of the replies of the suppliers above the decisions (replies_html): shown on a case that has one, hidden
+        otherwise."""
+        text = replies_html(replies, language)
+        return gr.update(value=text, visible=bool(text))
+
     def show(case_id: str | None, language: str, wanted: str | None = None) -> tuple:
         """The case chosen: the banner, the documents with the lines a difference was read from marked (_marked), the lists, the writes
         to undo (with the write wanted selected when it is among them), the state the decisions are shown from (those that stand:
-        standing_decisions), the hint of a case that waits for its PO, the line of the values entered in Exact, and a message (""
+        standing_decisions, with the help beside the points, state["help"] of aid/review/point_help.py), the hint of a case that
+        waits for its PO, the line of the values entered in Exact, and a message (""
         when there is none). With no case chosen the status line is left as it is: a close that takes its case out of the review
         empties the case list, and what the close said must stay on the screen. A decisions file that cannot be read empties the view
         and says so. A document the intake left to the buyer shows its pages in the place of the supplier's document (_item_pages),
         from where the scan put it, and nothing else of a case: no list, no write to undo and no state, so no decision. The frame
-        of the purchase order shows only while it has a page (order_pages): a case that failed before its order was chosen, a
-        document left to the buyer and a cart matched against an export have none, and an empty frame would say nothing."""
+        of the purchase order shows only while it has a page (order_pages): a case whose order the store does not hold, a document
+        left to the buyer that no order is likely for and a cart matched against an export have none, and an empty frame would say
+        nothing. A case that failed before its order was chosen shows the order of its PO number (load_case_view of aid/review/app.py).
+        The order that is likely first for a document that waits for the buyer, and for a case opened without a PO number, is not read
+        here: that needs the text of the document, with scan_reading on the OCR of a whole scan, which takes seconds a page, so
+        its pages come first and placing_shown puts the order into the frame in the next step (the second reader's finding 5)."""
         nothing = (gr.update(visible=False), [], order_pages([]), *tables(empty, language), gr.update(choices=[], value=None), None,
-                   hint_of(None, language), entered_of([], False, language))
+                   hint_of(None, language), entered_of([], False, language), replied_of([], language))
         now = live.now()
         if not case_id:
             return (*nothing, gr.update())
         if aid_status.is_item(case_id):
             item = aid_status.look_item(cases_root, case_id)
             pages = _item_pages(item, now.settings.watched_folder, cases_root) if item is not None else []
-            return (nothing[0], [Image.open(io.BytesIO(page)) for page in pages], *nothing[2:], "")
+            return (nothing[0], [Image.open(io.BytesIO(page)) for page in pages], order_pages([]), *nothing[3:], "")
         try:
             case = load_case(cases_root, case_id)
         except (OSError, ValueError):
@@ -2311,14 +2790,28 @@ def _page(gr, deps: Deps, tab: _Tab):
                  "entered": (view.entered, view.entered_unread), "again": _asked_again(case), "compared": view.compared}
         state["unpaired"] = view.unpaired             # P25: the items of the lines that could not be paired, for point_groups
         state["candidates"] = _candidates(case) if view.unpaired else {}     # and their two lines, for the block of each (_group_html)
+        state["replies"] = view.replies               # the replies of the suppliers, for the block above the decisions (replies_html)
+        try:                                          # package P31, part 12c: the help beside the points (aid/review/point_help.py) only adds
+            state["help"] = point_help.help_of(case, view.flags + view.uncompared, view.summary.supplier, now.store, cases_root)
+        except Exception:                             # to the page: a fault of its reading means no help, never a fault of the page
+            state["help"] = point_help.PointHelp(None, None, {})
         points = point_groups(view.flags + view.uncompared, state)
-        document, order = [_marked([Image.open(io.BytesIO(page)) for page in pages], numbered_marks(marks, points))
-                           for pages, marks in ((view.doc_pages, view.doc_marks), (view.po_pages, view.po_marks))]
+        evidence = {}
+        galleries = []
+        for side, pages, marks in (("order", view.po_pages, view.po_marks), ("supplier", view.doc_pages, view.doc_marks)):
+            images = [Image.open(io.BytesIO(page)) for page in pages]
+            numbered = numbered_marks(marks, points)
+            for number, target in _evidence_targets(side, images, numbered).items():
+                evidence.setdefault(number, []).append(target)
+            galleries.append(_marked(images, numbered))
+        order, document = galleries
+        state["evidence"] = evidence
+        state["required_items"] = view.required_items
         undo_choices = _undo_choices(case, STRINGS[language])
         selected = wanted if wanted in [entry_id for _, entry_id in undo_choices] else None
         return (gr.update(visible=view.reapproval_banner), document, order_pages(order), *tables(lists, language),
                 gr.update(choices=undo_choices, value=selected), state, hint_of(case, language),
-                entered_of(view.entered, view.entered_unread, language), "")
+                entered_of(view.entered, view.entered_unread, language), replied_of(view.replies, language), "")
 
     def as_sent(case_id) -> str | None:
         """The value of "Zaak" for a handler that takes it as the browser sent it, without the page library's check against the
@@ -2347,7 +2840,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                 gr.update(label=strings["po_document"]), f"### {strings['flags']}", flags, f"## {strings['decisions']}",
                 f"### {strings['matches']}", matches, f"### {strings['uncompared']}", uncompared, gr.update(value=strings["close"]),
                 gr.update(label=strings["undo_choice"], choices=undo_choices, value=None), gr.update(value=strings["undo"]),
-                hint_of(case, language), entered_of(*(state or {}).get("entered", ([], False)), language))
+                hint_of(case, language), entered_of(*(state or {}).get("entered", ([], False)), language),
+                replied_of((state or {}).get("replies", []), language))
 
     def saver(case_id: str, item_id: str, is_price: bool = False, with_tick: bool = False) -> Callable:
         def save(decision: str | None, article: bool, language: str, current: dict | None) -> tuple:
@@ -2397,6 +2891,50 @@ def _page(gr, deps: Deps, tab: _Tab):
                     current["decisions"][item_id] = {"item_id": item_id, "decision": decision, "article_update": False}
             return noted(row_note(case, decision, language)), hint_of(case, language)
         return group_saved
+
+    def help_saver(case_id: str, kind: str, expected: str = "") -> Callable:
+        """The press under a point "no lead time known for the supplier" (`kind` "lead_time") or "no address for the supplier"
+        ("address"), for the case `case_id` (package P31, part 12c, rows 4.28 and 4.38): it saves what the field holds into the settings
+        for the supplier that the case's saved result names, as the settings tab saves a supplier (save_lead_time and save_address of
+        aid/review/point_help.py), and answers in the note under the button: that it is saved (the page's own actions use the settings
+        at once), that nothing changed and nothing was saved, that the field is empty, the settings tab's sentence for a value that
+        is refused with the label of its field, that another value was saved meanwhile (the press carries `expected`, the value the settings
+        held when the row was drawn, "" for none, and writes only while they still hold it; after a save it carries the value it
+        saved, so that the buyer may change his own save; the value held is shown as text and nothing is written), or that it did not
+        work with the class of the error. The supplier is read from the case
+        here and not taken from the browser, a name or an address is shown as text (_literal), and without a settings file, on a
+        public link and for a document left to the buyer it saves nothing."""
+        carried = [expected]
+
+        def help_saved(text: str | None, language_now: str) -> dict:
+            strings = STRINGS[language_now]
+            try:
+                supplier = None if tab.file is None or tab.share or aid_status.is_item(case_id) else _saved_result(load_case(cases_root, case_id)).supplier
+            except (OSError, ValueError, KeyError):
+                supplier = None
+            if not supplier:
+                return noted(strings["help_unavailable"], refused=True)
+            lead_time = kind == "lead_time"
+            saved = (point_help.save_lead_time if lead_time else point_help.save_address)(tab.file, supplier, text, language_now, carried[0])
+            if saved.status in ("saved", "unchanged"):
+                carried[0] = str(saved.settings.supplier_lead_times[supplier] if lead_time else saved.settings.supplier_emails.get(supplier, ""))
+            if saved.status == "conflict":
+                return noted(strings["help_lead_conflict" if lead_time else "help_address_conflict"].format(
+                    supplier=_literal(supplier), **({"days": saved.held} if lead_time else {"address": _literal(saved.held)})), refused=True)
+            if saved.status == "saved":
+                live.take(saved.settings)                  # the page's own actions (a close) use the new value at once
+                value = saved.settings.supplier_lead_times[supplier] if lead_time else _literal(saved.settings.supplier_emails[supplier])
+                return noted(strings["help_lead_saved" if lead_time else "help_address_saved"].format(
+                    supplier=_literal(supplier), **({"days": value} if lead_time else {"address": value})))
+            if saved.status == "unchanged":
+                return noted(strings["settings_buyer_unchanged"])
+            if saved.status == "empty":
+                return noted(strings["help_lead_empty" if lead_time else "help_address_empty"], refused=True)
+            if saved.status == "refused":
+                return noted(strings["settings_buyer_refused"].format(fields="; ".join(
+                    f"{strings[FIELD_LABELS[field]]}: {problem}" for field, problem in saved.problems.items())), refused=True)
+            return noted(strings["settings_failed"].format(code=saved.error), refused=True)
+        return help_saved
 
     def noted(text: str, refused: bool = False) -> dict:
         """The note of a decision row with the text, in the colour of done, or of a problem for a refusal (the class refused)."""
@@ -2693,6 +3231,203 @@ def _page(gr, deps: Deps, tab: _Tab):
                 return strings["settings_failed"].format(code=type(error).__name__), gr.update()
         return strings["item_handled_done"].format(file=_literal(item.file)), gr.update(choices=choices(language_now), value=None)
 
+    def likely_pages(found: _Placing, now: Deps) -> list:
+        """The pages, as images, of the order that is likely first for a document (`found`, _placing_of or _placing_of_case), as the store
+        holds it now; none when no order is likely for it or the order has no page (a look from an export), or its files cannot be read."""
+        try:
+            return ([Image.open(io.BytesIO(page)) for page in _order_pages_of(now.store, found.likely[0].po_number)] if found.likely else [])
+        except (OSError, ValueError):
+            return []
+
+    def placing_case(case_id: str | None) -> Case | None:
+        """The case that the field places for the value of "Zaak" when it is a case opened without a PO number that waits for the buyer
+        with nothing done on it (_placeable_case); None for a document, no choice, a folder that is no case, and any other case."""
+        if not case_id or aid_status.is_item(case_id) or not names_a_folder(case_id):
+            return None
+        try:
+            case = load_case(cases_root, case_id)
+        except (OSError, ValueError):
+            return None
+        return case if _placeable_case(case) else None
+
+    def place_warning(read: _ItemRead, po_number: str | None, now: Deps, strings: dict[str, str]) -> str:
+        """What the buyer is told of the order `po_number` he chose or typed for the document `read` (see the module docstring): "" for
+        no number; for a number the assistant does not hold that it does not know it; else the paragraphs of its doubts
+        (doubts of aid/review/placing.py), each as Markdown shows it as it is."""
+        if not po_number:
+            return ""
+        if not held(now.store, po_number):
+            return strings["place_unknown"].format(po=_literal(po_number))
+        return _doubt_text(doubts(cases_root, now.store, read.text, read.sender, po_number, now.settings.po_number_pattern,
+                                  now.settings.supplier_emails), strings)
+
+    def place_cleared() -> tuple:
+        """The document chosen changed (first of the listeners of "Zaak" that read a document's text): the field that places a document is
+        emptied at once, its choices, its choice and its warning, and the document it was filled for forgotten, before placing_shown reads
+        the new document, which with scan_reading on takes seconds a page. Until that has finished, the field must not show the orders
+        and the warning of the document that was chosen before, nor let a press place the new document on one of them (the second
+        reader's finding 4; item_placed checks the same on the server)."""
+        return gr.update(choices=[], value=None), gr.update(value="", visible=False), None, gr.update(value="", visible=False)
+
+    def placing_shown(case_id: str | None, language_now: str) -> tuple:
+        """The case chosen: the field that places a document, shown (review-place) while the document chosen waits for the buyer, or
+        the case opened without a PO number does (_placeable_case, a failed one too) and never for any other case or for none, with the
+        orders likely for the document as its choices in the language, each with its reason in words (option_label), the first of them
+        chosen, and the warning of that choice; the field of a document with no likely order stays empty, for the buyer to type an
+        order. The pages of the order that is likely first go into the frame of the purchase order (the second reader's finding 5:
+        show gave the document's own pages first), also for a file the aid could not read (the kind "stuck", _showable), which has the
+        order beside it and no field. The last output is the document the field was filled for (the id the browser sent), which a
+        press must name again (item_placed): none while the field is hidden. The case comes as the browser sent it (as_sent), and a
+        file that cannot be read leaves the field hidden."""
+        strings, case_id = STRINGS[language_now], as_sent(case_id)
+        hidden = (gr.update(visible=False), gr.update(choices=[], value=None), gr.update(value="", visible=False), gr.update(), None,
+                  gr.update(value="", visible=False))
+        if not case_id:
+            return hidden
+        try:
+            if aid_status.is_item(case_id):
+                item = aid_status.look_item(cases_root, case_id)
+                if not _showable(item):
+                    return hidden
+                now = live.now()
+                found = _placing_of(item, now, cases_root, copies)
+                if not _placeable(item):             # a file the aid could not read: its likely order beside it, and no field
+                    return (*hidden[:3], order_pages(likely_pages(found, now)), None, hidden[5])
+            else:                                    # a case opened without a PO number, which nothing was done on, or that failed
+                case = placing_case(case_id)
+                if case is None:
+                    return hidden
+                now = live.now()
+                found = _placing_of_case(case, now, cases_root)
+            options = [(option_label(now.store, likely, strings), likely.po_number) for likely in found.likely]
+            first = found.likely[0].po_number if found.likely else None
+            warning = place_warning(found.read, first, now, strings)
+            pages = likely_pages(found, now)
+            why = reasons_html(now.store, found.likely, strings)
+        except (OSError, ValueError):
+            return hidden
+        return (gr.update(visible=True), gr.update(choices=options, value=first, label=strings["place_choice"], info=strings["place_info"]),
+                gr.update(value=warning, visible=bool(warning)), order_pages(pages), case_id, gr.update(value=why, visible=bool(why)))
+
+    def place_picked(choice: str | None, case_id: str | None, language_now: str) -> tuple:
+        """The order of the field changed (the document's likely order chosen, another chosen or a number typed): the frame of the
+        purchase order shows the pages of that order as the store holds it now (none for a number the assistant does not hold, an
+        order that is a look from an export, and no choice), and the warning is that of the choice (place_warning). Only for a
+        document that waits for the buyer: for a case, and for none, the frame and the warning are left as they are. The case
+        comes as the browser sent it (as_sent)."""
+        strings, case_id = STRINGS[language_now], as_sent(case_id)
+        if not case_id:
+            return gr.update(), gr.update()
+        number = choice.strip() if isinstance(choice, str) else ""
+        try:
+            if aid_status.is_item(case_id):
+                item = aid_status.look_item(cases_root, case_id)
+                if not _placeable(item) or not number:
+                    return order_pages([]), gr.update(value="", visible=False)
+                now = live.now()
+                read = _item_read(item, now.settings, cases_root, copies)
+            else:                                    # a case opened without a PO number; any other case is left alone
+                case = placing_case(case_id)
+                if case is None:
+                    return gr.update(), gr.update()
+                if not number:
+                    return order_pages([]), gr.update(value="", visible=False)
+                now = live.now()
+                read = _case_read(case)
+            warning = place_warning(read, number, now, strings)
+            pages = _order_pages_of(now.store, number) if held(now.store, number) else []
+        except (OSError, ValueError):
+            return gr.update(), gr.update()
+        return order_pages([Image.open(io.BytesIO(page)) for page in pages]), gr.update(value=warning, visible=bool(warning))
+
+    def item_placed(choice: str | None, case_id: str | None, language_now: str, filled_for: str | None = ANY_DOCUMENT) -> tuple:
+        """"Als bevestiging bij deze inkooporder openen" on a document the intake left to the buyer: a case for its document with the
+        order chosen or typed (place_item of aid/review/placing.py, from a copy of the document under its own name in a folder of its
+        own under <cases_root>/tmp/work, which goes again), the document marked handled as item_marked marks it, and the case list
+        without it. A press with no document that waits for the buyer (none chosen, a case, one handled already or no line gives)
+        is refused; no choice and a number the assistant does not hold are answered, and a document that is no longer on this PC says
+        where to look for it; none of these opens a case or writes a mark. Every number and file the answer names goes through
+        _literal. The press is refused too unless the field was filled for the document now shown: `filled_for` is the document that
+        placing_shown filled it for, which the browser sends back (a gr.State), and a field that still holds the orders of the
+        document chosen before (its reading takes seconds, or the press crossed the change of the document) is no offer for this
+        one (the second reader's finding 4); a caller that gives none (ANY_DOCUMENT: no browser leaves it out) is not checked."""
+        strings = STRINGS[language_now]
+        if filled_for is not ANY_DOCUMENT and (not case_id or filled_for != case_id):
+            return strings["refused"], gr.update()
+        item = aid_status.look_item(cases_root, case_id) if case_id and aid_status.is_item(case_id) else None
+        case = placing_case(case_id) if item is None else None
+        if not _placeable(item) and case is None:
+            return strings["refused"], gr.update()
+        number = choice.strip() if isinstance(choice, str) else ""
+        if not number:
+            return strings["place_none"], gr.update()
+        now = live.now()
+        if not held(now.store, number):
+            return strings["place_unknown"].format(po=_literal(number)), gr.update()
+        if case is not None:                         # a case opened without a PO number: a new case on the order, and the old one replaced
+            try:
+                place_case(cases_root, case, number, now.clock(), now.settings.language)
+            except ValueError:
+                return strings["refused"], gr.update()
+            except OSError as error:
+                return strings["settings_failed"].format(code=type(error).__name__), gr.update()
+            return (strings["place_done"].format(file=_literal(case.input_files[-1].name if case.input_files else case.case_id), po=_literal(number)),
+                    gr.update(choices=choices(language_now), value=None))
+        try:
+            found = _item_document(item, now.settings.watched_folder)
+            if found is None:
+                return strings["item_missing"].format(time=_moment(item.time)), gr.update()
+            try:                                     # with scan_reading on a scan is opened with its searchable copy, as the intake opens one
+                kept = _item_copy(item, found, now.settings, cases_root, copies)
+            except Exception:                        # the text recognition failed: a case on the original alone would read a scan unchecked
+                return strings["place_scan_failed"], gr.update()
+            sender = _item_read(item, now.settings, cases_root, copies).sender if now.settings.sender_as_supplier_address else None
+            if kept is not None:
+                place_item(cases_root, item, number, now.clock(), kept.files, sender)
+            else:
+                with work_copy_folder(Path(cases_root) / TEMPORARY / WORK, "aid_review_place_") as folder:
+                    document = folder / Path(found.attachment or item.file).name
+                    document.write_bytes(found.data if found.data is not None else found.path.read_bytes())
+                    place_item(cases_root, item, number, now.clock(), document, sender)
+        except ValueError:
+            return strings["refused"], gr.update()
+        except OSError as error:
+            return strings["settings_failed"].format(code=type(error).__name__), gr.update()
+        return (strings["place_done"].format(file=_literal(item.file), po=_literal(number)),
+                gr.update(choices=choices(language_now), value=None))
+
+    def placing_relabelled(language_now: str, case_id: str | None, choice: str | None) -> tuple:
+        """The language switched: the words of the field that places a document, its hint, its choices with their reasons, the
+        warning on the choice that stands (`choice`, as the browser sent it), the reasons under the field and the button, in the language; the
+        value stays. A case
+        and no case, and a document that no longer waits for the buyer, have no choices and no warning. The case comes as the
+        browser sent it (as_sent)."""
+        strings, case_id = STRINGS[language_now], as_sent(case_id)
+        words = {"label": strings["place_choice"], "info": strings["place_info"]}
+        button = gr.update(value=strings["place_go"])
+        nothing = gr.update(**words, choices=[]), gr.update(value="", visible=False), button, gr.update(value="", visible=False)
+        if not case_id:
+            return nothing
+        try:
+            if aid_status.is_item(case_id):
+                item = aid_status.look_item(cases_root, case_id)
+                if not _placeable(item):
+                    return nothing
+                now = live.now()
+                found = _placing_of(item, now, cases_root, copies)
+            else:                                    # a case opened without a PO number, which nothing was done on
+                case = placing_case(case_id)
+                if case is None:
+                    return nothing
+                now = live.now()
+                found = _placing_of_case(case, now, cases_root)
+            options = [(option_label(now.store, likely, strings), likely.po_number) for likely in found.likely]
+            warning = place_warning(found.read, choice.strip() if isinstance(choice, str) else None, now, strings)
+            why = reasons_html(now.store, found.likely, strings)
+        except (OSError, ValueError):
+            return nothing
+        return gr.update(**words, choices=options), gr.update(value=warning, visible=bool(warning)), button, gr.update(value=why, visible=bool(why))
+
     def strip_acted(language_now: str) -> tuple:
         """The strip's button: the tab Instellingen, on its section that handles the most urgent problem as the aid's files tell it
         now (_PLACES, _SECTIONS), the one the button names, as the strip may be up to TICK_SECONDS old: "Stand van de assistent" for
@@ -2827,12 +3562,83 @@ def _page(gr, deps: Deps, tab: _Tab):
         left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
         return strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1 else strings["row_left_many"].format(n=left)
 
+    def can_recheck_case(case_id: str | None) -> bool:
+        """Whether `case_id` is an open review or failed confirmation case on this PC that can be checked again."""
+        if not acting or not case_id or aid_status.is_item(case_id):
+            return False
+        try:
+            case = load_case(cases_root, case_id)
+            if case.kind != "confirmation" or (case.root / CAPTURE_FILE).exists():
+                return False
+            if not case.input_files or any(not Path(path).is_file() for path in case.input_files):
+                return False
+            return aid_status.case_states(cases_root, [case_id]).get(case_id) in ("review", "waiting_po", "failed")
+        except (OSError, ValueError):
+            return False
+
+    def recheck_choices(language_now: str) -> list[tuple[str, str]]:
+        """The confirmation cases offered for re-checking under "Alle zaken van de laatste 7 dagen"."""
+        try:
+            return recheck.recent_recheck_choices(cases_root, live.now().clock(), language_now)
+        except (OSError, ValueError):
+            return []
+
+    def recheck_choices_refreshed(language_now: str) -> dict:
+        """Refresh the choices of the recheck dropdown under "Alle zaken van de laatste 7 dagen"."""
+        return gr.update(choices=recheck_choices(language_now), label=STRINGS[language_now]["review_recheck_pick"])
+
+    def case_recheck_shown(case_id: str | None, language_now: str) -> dict:
+        """Show "Opnieuw controleren" inside #review-case while viewing an open review or failed confirmation case."""
+        return gr.update(value=STRINGS[language_now]["review_recheck"], visible=can_recheck_case(case_id))
+
+    def case_rechecked(case_id: str | None, language_now: str) -> tuple:
+        """"Opnieuw controleren" inside #review-case: queue a fresh confirmation case from the currently open case."""
+        strings = STRINGS[language_now]
+        if not case_id or aid_status.is_item(case_id):
+            return strings["no_case"], gr.update()
+        try:
+            new = recheck.recheck_case(cases_root, case_id, now=live.now().clock(), language=language_now)
+        except (ValueError, FileNotFoundError):
+            return strings["review_recheck_failed"], gr.update()
+        except OSError as error:
+            return strings["settings_failed"].format(code=type(error).__name__), gr.update()
+        try:
+            still_open = not replaced(load_case(cases_root, case_id))
+        except (OSError, ValueError):
+            still_open = False
+        text = (strings["review_recheck_started"].format(number=_literal(new.po_number)) if new.po_number
+                else strings["review_recheck_started_unknown"])
+        return text, gr.update(choices=choices(language_now), value=case_id if still_open else None)
+
+    def all_case_rechecked(chosen: str | None, language_now: str) -> tuple:
+        """"Opnieuw controleren" under "Alle zaken van de laatste 7 dagen": queue a fresh confirmation case from the chosen case."""
+        strings, case_id = STRINGS[language_now], as_sent(chosen)
+        if not case_id or aid_status.is_item(case_id):
+            return strings["review_recheck_pick_first"], gr.update()
+        try:
+            new = recheck.recheck_case(cases_root, case_id, now=live.now().clock(), language=language_now)
+        except (ValueError, FileNotFoundError):
+            return strings["review_recheck_failed"], gr.update(choices=recheck_choices(language_now), value=None)
+        except OSError as error:
+            return strings["settings_failed"].format(code=type(error).__name__), gr.update()
+        text = (strings["review_recheck_started"].format(number=_literal(new.po_number)) if new.po_number
+                else strings["review_recheck_started_unknown"])
+        return text, gr.update(choices=recheck_choices(language_now), value=None)
+
     def review_b_relabelled(language_now: str, case_id: str | None, current: dict | None) -> tuple:
         """The language switched: the words of layout B in the language, in one answer, as the switch has many listeners already: the
-        heading of the case list, the case title (case_titled), the label of the fold of the comparison (comparison_counted) and the
-        line of what is left (left_counted). The case comes as the browser sent it (as_sent)."""
-        return (f"## {STRINGS[language_now]['review_cases']}", case_titled(case_id, current, language_now),
+        heading of the case list, the case title (case_titled), the label of the fold of the comparison (comparison_counted), the
+        line of what is left (left_counted), and on this PC the recheck controls. The case comes as the browser sent it (as_sent)."""
+        strings = STRINGS[language_now]
+        base = (f"## {strings['review_cases']}", case_titled(case_id, current, language_now),
                 comparison_counted(current, language_now), left_counted(case_id, current, language_now))
+        if not acting:
+            return base
+        return (*base,
+                gr.update(choices=recheck_choices(language_now), label=strings["review_recheck_pick"]),
+                gr.update(value=strings["review_recheck"]),
+                "",
+                gr.update(value=strings["review_recheck"], visible=can_recheck_case(as_sent(case_id))))
 
     try:                                         # what the page shows before its load reads it again
         first_lines, first_items, first_strip = lines_now(), items_now(), strip_read("nl")
@@ -2848,6 +3654,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         app.group_saver = group_saver                # the saver of a point of an unpaired line (P25), for its block and the tests
         wanted = gr.State(None)                      # the write of the query to undo, selected when its case is shown
         listed = gr.State(None)                      # the case list as queue_ticked sent it last
+        place_for = gr.State(None)    # the document the field that places a document was filled for (placing_shown)
         ticker = gr.Timer(TICK_SECONDS)              # the strip, the count and the case list read again (see the module docstring)
         with gr.Row(elem_id="page-head"):            # the tool's name, and the language switch on its right (see the module docstring)
             title = gr.Markdown(f"# {first['title']}", elem_classes=["page-title"])
@@ -2872,7 +3679,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     elem_id="review-strip")
                     if acting:
                         strip_action = gr.Button(first_strip.action or "", visible=first_strip.action is not None, size="sm", scale=0,
-                                                 min_width=240, elem_id="review-strip-action")
+                                                 min_width=0, elem_id="review-strip-action")
                 # Layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): one row of three columns under the strip, the case
                 # list, the documents and the decision panel; while no case is chosen the view without a case stands where the
                 # documents and the panel stand (REVIEW_CSS of aid/review/look.py shows each by what the page holds). Each part keeps
@@ -2900,14 +3707,25 @@ def _page(gr, deps: Deps, tab: _Tab):
                         with gr.Accordion(first_strip.fold, open=True, elem_id="review-all") as fold:
                             fold_table = gr.HTML(first_strip.table, apply_default_css=False, js_on_load=None, elem_id="review-all-table",
                                                  elem_classes=["ia-scroll", "ia-fade"])
+                            if acting:
+                                with gr.Row(elem_id="review-recheck-row"):
+                                    recheck_pick = gr.Dropdown(choices=recheck_choices("nl"), value=None,
+                                                               label=first["review_recheck_pick"], scale=3, elem_id="review-recheck-pick")
+                                    recheck_all_btn = gr.Button(first["review_recheck"], variant="secondary", size="sm", scale=0,
+                                                                min_width=180, elem_id="review-all-recheck")
+                                recheck_note = gr.Markdown("", elem_id="review-recheck-note", elem_classes=["answer"],
+                                                           latex_delimiters=[])
                     with gr.Column(scale=1, min_width=0, elem_id="review-docs"):
                         with gr.Column(visible=False, elem_id="review-evidence") as evidence_part:
                             documents_title = gr.Markdown(f"## {first['documents']}")
+                            gr.HTML('<button type="button" class="ia-review-link" id="review-return-point" hidden></button>',
+                                    elem_id="review-evidence-tools", apply_default_css=False, container=False, padding=False,
+                                    js_on_load=None)
                             with gr.Column(elem_id="review-documents"):           # the purchase order above, the supplier's document below
                                 po_gallery = gr.Gallery(label=first["po_document"], columns=1, height="100%", object_fit="contain",
-                                                        elem_classes=["doc-view"])
+                                                        elem_classes=["doc-view", "ia-evidence-order"])
                                 doc_gallery = gr.Gallery(label=first["document"], columns=1, height="100%", object_fit="contain",
-                                                         elem_classes=["doc-view"])
+                                                         elem_classes=["doc-view", "ia-evidence-supplier"])
                             # the three lists in one closed fold under the documents, its label counting them (comparison_counted)
                             with gr.Accordion(first["record"], open=False, elem_id="review-comparison") as comparison:
                                 with gr.Column(elem_id="review-record") as record_part:          # each list, or one sentence in its place
@@ -2925,20 +3743,28 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     matches_empty = gr.Markdown("", visible=False, elem_id="review-matches-empty", elem_classes=["empty-line"])
                                     matches_table = gr.Dataframe(value=tables(empty, "nl")[1], interactive=False, wrap=True,
                                                                  column_widths=COLUMN_WIDTHS, max_height=360)
-                    # The decision panel, a frame that scrolls inside itself: the line of a case that left the list, the case title,
-                    # what the buyer decides, and at its foot the close with its answer, which stays in view (REVIEW_CSS). The case's
-                    # part shows while a case is chosen (case_framed); the close's part always stands, so that the answer of a close
-                    # stays on the screen once the case's parts have closed.
+                    # The decisions scroll between the case title and the close controls. The answer of a close stays after the case.
                     with gr.Column(scale=0, min_width=0, elem_id="review-panel", elem_classes=["ia-scroll"]):
                         gone = gr.Markdown("", visible=False, elem_id="review-gone")
                         case_title = gr.Markdown("", elem_id="review-case-title")
-                        # the case's part and the close's part neither grow nor claim a width of their own (scale and min_width 0),
-                        # so that the panel stacks them and the close stands at its foot (REVIEW_CSS)
-                        with gr.Column(visible=False, scale=0, min_width=0, elem_id="review-case") as case_part:
+                        with gr.Column(visible=False, scale=1, min_width=0, elem_id="review-case") as case_part:
                             banner = gr.Markdown(f"**{first['banner']}**", visible=False, elem_classes=["notice", "attention"])
                             hint = gr.Markdown("", visible=False, elem_id="review-hint", elem_classes=["notice"])
                             entered_line = gr.Markdown("", visible=False, elem_id="review-entered", elem_classes=["notice"])
                             failed_notice = gr.Markdown("", visible=False, elem_id="review-failed", elem_classes=["notice", "attention"])
+                            if acting:
+                                case_recheck_btn = gr.Button(first["review_recheck"], variant="secondary", size="sm", visible=False,
+                                                             elem_id="review-case-recheck")
+                            # package P31, Task 7: the order that a document left to the buyer belongs to, to choose and place
+                            with gr.Column(visible=False, scale=0, min_width=0, elem_id="review-place") as place_part:
+                                place_choice = gr.Dropdown(choices=[], value=None, label=first["place_choice"], info=first["place_info"],
+                                                           allow_custom_value=True, elem_id="review-place-choice")
+                                place_why = gr.HTML("", visible=False, apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                                    elem_id="review-place-why")
+                                place_warn = gr.Markdown("", visible=False, elem_id="review-place-warn", elem_classes=["notice", "attention"])
+                                place_button = gr.Button(first["place_go"], elem_id="review-place-go")
+                            replies_block = gr.HTML("", visible=False, apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                                    elem_id="review-replies")
                             decisions_title = gr.Markdown(f"## {first['decisions']}")
 
                             @gr.render(inputs=[state, language])
@@ -2951,8 +3777,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 # one block per point (P25, point_groups), numbered as the marks on the documents are: the items of
                                 # a line that could not be paired as one block (group_rows), every other item as its own row
                                 for group in point_groups(rows, current):
+                                    evidence = current.get("evidence", {}).get(group.number, ())
+                                    required = current.get("required_items", set()).intersection(group.item_ids)
+                                    classes = ["decision-row", *(["ia-decision-required"] if required else [])]
                                     if group.cause is not None:
-                                        group_rows(current, language_now, group)
+                                        group_rows(current, language_now, group, classes, evidence)
                                         continue
                                     number, row = group.number, by_item[group.item_ids[0]]
                                     chosen = current["decisions"].get(row.item_id, {})
@@ -2960,10 +3789,13 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     # heading, state word, values, reason and sources, _point_html), under it the choice in short
                                     # words, and under the choice the tick of the article price beside the row's note, which answers
                                     # the choice in the row; the style rules stack the two columns of the row
-                                    with gr.Row(elem_classes=["decision-row"]):
+                                    found = current.get("help")           # package P31, part 12c: the help beside a point
+                                    with gr.Row(elem_classes=classes):
                                         with gr.Column(scale=2, min_width=0):
-                                            gr.HTML(_point_html(row, language_now, number), apply_default_css=False, container=False,
-                                                    padding=False, js_on_load=None, elem_classes=["decision-what"])
+                                            gr.HTML(_point_html(row, language_now, number, evidence,
+                                                                found.earlier.get(row.item_id) if found else None),
+                                                    apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                                    elem_classes=["decision-what"])
                                         again = row.item_id in current.get("again", ())
                                         with gr.Column(scale=3, min_width=0):
                                             # interactive given: the browser takes a rendered component that holds a value, and whose
@@ -2990,6 +3822,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                         preprocess=False, queue=False)
                                     tick.input(saver(current["case_id"], row.item_id),
                                                inputs=[radio, tick, language, state], outputs=[note, hint], show_progress="hidden")
+                                    help_row(current, language_now, row)
                                 # under the points, the prices compared under a basis their line did not state that have no point
                                 # here (P29), which only the column Reden in the closed fold "Vergelijking" names (basis_note)
                                 noted = basis_note(current["lists"], set(by_item), language_now)
@@ -2997,7 +3830,34 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     gr.HTML(noted, apply_default_css=False, container=False, padding=False, js_on_load=None,
                                             elem_classes=["ia-basis-note"])
 
-                            def group_rows(current: dict, language_now: str, group: PointGroup) -> None:
+                            def help_row(current: dict, language_now: str, row: FlagRow) -> None:
+                                """The field and the press under a point "no lead time known for the supplier" or "no address for the
+                                supplier" (package P31, part 12c, rows 4.28 and 4.38; aid/review/point_help.py), inside decision_rows, a
+                                row of its own after the point's (class decision-help): a line that names the supplier and what to do, the
+                                field (the lead time in days; the address, filled with the sender of the e-mail the confirmation came in
+                                when the case kept it) with its button, and the note of the press (help_saver). Only on the page of this PC
+                                with its settings file, as the settings tab offers nothing else, and only while the settings, as they are
+                                now, hold no value for the case's supplier (offered). The field is plain text and keyed by the point."""
+                                found, kind = current.get("help"), point_help.kind_of(row.reason)
+                                if (not acting or found is None or kind not in ("lead_time", "address")
+                                        or not point_help.offered(kind, found.supplier, live.now().settings)):
+                                    return
+                                strings, key = STRINGS[language_now], f"{current['case_id']}-{row.item_id}"
+                                with gr.Row(elem_classes=["decision-help"]):
+                                    gr.HTML(point_help.help_html(kind, found.supplier, found.sender, language_now), apply_default_css=False,
+                                            container=False, padding=False, js_on_load=None, elem_classes=["decision-help-text"])
+                                    with gr.Row(elem_classes=["decision-help-field"]):
+                                        field = gr.Textbox(value=(found.sender or "") if kind == "address" else "", max_lines=1, interactive=True,
+                                                           label=strings["settings_supplier_lead_time" if kind == "lead_time" else "settings_supplier_email"],
+                                                           key=f"help-{key}")
+                                        button = gr.Button(strings["help_lead_save" if kind == "lead_time" else "help_address_save"], size="sm",
+                                                           scale=0, min_width=120)
+                                    note = gr.Markdown("", elem_classes=["row-note"], key=f"note-help-{key}", preserved_by_key=None)
+                                gr.on(triggers=[button.click, field.submit], fn=help_saver(current["case_id"], kind, ""), inputs=[field, language],
+                                      outputs=note, show_progress="hidden")
+
+                            def group_rows(current: dict, language_now: str, group: PointGroup, classes: list[str],
+                                           evidence: Sequence[EvidenceTarget]) -> None:
                                 """The block of the point of a line that could not be paired (P25 points 2 and 3, design of round 2,
                                 section 6), inside decision_rows: what is decided on top (_group_html: its number, its heading, its
                                 state word, the sentence of its cause and the two candidate lines), under it the choice in the short
@@ -3013,11 +3873,12 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 chosen = next(iter(standing)) if len(standing) == 1 else None
                                 chosen = chosen if chosen in GROUP_DECISIONS else None
                                 settled = chosen is None and all(item_id in current["decisions"] for item_id in group.item_ids)
-                                with gr.Row(elem_classes=["decision-row", "decision-group", *(["decision-settled"] if settled else [])]):
+                                with gr.Row(elem_classes=[*classes, "decision-group", *(["decision-settled"] if settled else [])]):
                                     with gr.Column(scale=2, min_width=0):
                                         rows = [row for name in ("flags", "uncompared") for row in current["lists"][name]
                                                 if row.item_id in group.item_ids]
-                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows), apply_default_css=False,
+                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows, evidence),
+                                                apply_default_css=False,
                                                 container=False, padding=False, js_on_load=None, elem_classes=["decision-what"])
                                     with gr.Column(scale=3, min_width=0):
                                         radio = gr.Radio(choices=[(strings[f"short:{decision}"], decision) for decision in GROUP_DECISIONS],
@@ -3037,6 +3898,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 close_button = gr.Button(first["close"], variant="primary", visible=False)
                                 handled = gr.Button(first["handled_go"], variant="primary", visible=False, elem_id="review-handled")
                             left_line = gr.Markdown("", elem_id="review-left")
+                            gr.HTML('<button type="button" class="ia-review-link" id="review-next-point" hidden></button>',
+                                    elem_id="review-point-nav", apply_default_css=False, container=False, padding=False, js_on_load=None)
                             with gr.Row(elem_id="review-answer-row"):
                                 with gr.Column(elem_id="review-answer-text"):
                                     status = gr.Markdown("", elem_classes=["answer"])
@@ -3063,7 +3926,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                 # its five sections (None on a public link and without a settings file), which an action on another tab can select
                 sections = _settings_tab(gr, app, language, settings_tab, live, tab, accounts, ticker=ticker)
 
-        view = [banner, doc_gallery, po_gallery, flags_table, matches_table, uncompared_table, undo_choice, state, hint, entered_line]
+        view = [banner, doc_gallery, po_gallery, flags_table, matches_table, uncompared_table, undo_choice, state, hint, entered_line,
+                replies_block]
         follow = dict(fn=case_list_followed, inputs=[case_choice, language], outputs=case_list, show_progress="hidden", preprocess=False,
                       queue=False)
         loaded = app.load(opened, inputs=language, outputs=[case_choice, wanted, tabs])
@@ -3074,7 +3938,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         relabelled = language.change(relabel, inputs=[language, case_choice, state],
                         outputs=[title, language, case_choice, refresh, banner, doc_gallery, po_gallery, flags_title, flags_table, decisions_title,
                                  matches_title, matches_table, uncompared_title, uncompared_table, close_button, undo_choice, undo_button,
-                                 hint, entered_line], preprocess=False, queue=False)
+                                 hint, entered_line, replies_block], preprocess=False, queue=False)
         closed = close_button.click(close, inputs=[case_choice, language], outputs=[status, case_choice])
         undo_button.click(do_undo, inputs=[case_choice, undo_choice, language], outputs=[status, undo_choice]).then(
             undo_shown, inputs=case_choice, outputs=undo_part, show_progress="hidden")       # the part closes with the last write
@@ -3097,17 +3961,32 @@ def _page(gr, deps: Deps, tab: _Tab):
         opened_oldest = gr.on(triggers=[oldest.click, next_case.click], fn=oldest_opened, inputs=language, outputs=case_choice,
                               show_progress="hidden")
         marked = handled.click(handled_marked, inputs=[case_choice, language], outputs=[status, case_choice], show_progress="hidden")
+        # package P31, Task 7: the field that places a document left to the buyer follows the case chosen, the language and its own
+        # change, and its button opens the case; each takes the case as the browser sent it (preprocess=False), as the timer does
+        case_choice.change(place_cleared, inputs=None, outputs=[place_choice, place_warn, place_for, place_why],
+                           show_progress="hidden", queue=False)
+        case_choice.change(placing_shown, inputs=[case_choice, language], outputs=[place_part, place_choice, place_warn, po_gallery, place_for, place_why],
+                           show_progress="hidden", preprocess=False, queue=False)
+        place_choice.change(place_picked, inputs=[place_choice, case_choice, language], outputs=[po_gallery, place_warn],
+                            show_progress="hidden", preprocess=False, queue=False)
+        language.change(placing_relabelled, inputs=[language, case_choice, place_choice], outputs=[place_choice, place_warn, place_button, place_why],
+                        show_progress="hidden", preprocess=False, queue=False)
+        placed = place_button.click(item_placed, inputs=[place_choice, case_choice, language, place_for], outputs=[status, case_choice],
+                                    show_progress="hidden")
         # a close, or a failed case noted as handled, clears the closed case's parts and changes the counts: frame_after_close hides
         # the closed case's block at once without waiting for the queue or the view, and the strip, the fold, the case list, the
         # label of each tab with a count and the next-case preview and button beside the answer follow at once alongside it
-        for pressed in (closed, marked):
+        for pressed in (closed, marked, placed):
             pressed.then(frame_after_close, inputs=[case_choice, language],
                          outputs=[pick_row, pick, oldest, gone, failed_notice, close_button, handled, decisions_title, case_part, evidence_part,
                                   next_preview, next_case, undo_part, state],
                          show_progress="hidden", queue=False)
-            pressed.then(strip_after_close, inputs=language, outputs=[strip, *([strip_action] if acting else []), fold, fold_table],
-                         show_progress="hidden", queue=False).then(cases_foot_shown, inputs=[language, strip], outputs=[all_open, cases_meta],
-                                                                   show_progress="hidden", queue=False)
+            foot_after = pressed.then(strip_after_close, inputs=language, outputs=[strip, *([strip_action] if acting else []), fold, fold_table],
+                                      show_progress="hidden", queue=False).then(cases_foot_shown, inputs=[language, strip],
+                                                                                outputs=[all_open, cases_meta], show_progress="hidden",
+                                                                                queue=False)
+            if acting:
+                foot_after.then(recheck_choices_refreshed, inputs=language, outputs=recheck_pick, show_progress="hidden", queue=False)
             pressed.then(queue_after_close, inputs=[language, case_choice, listed],
                          outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden", preprocess=False,
                          queue=False).then(**follow)
@@ -3128,7 +4007,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         # follows the strip. Each takes the case as the browser sent it, as the timer does, and skips the queue.
         case_list.input(case_list_picked, inputs=case_list, outputs=case_choice, show_progress="hidden", queue=False)
         case_choice.change(**follow)
-        for feeding in (loaded, refreshed_list, relabelled, ticked, closed, opened_oldest, marked):
+        for feeding in (loaded, refreshed_list, relabelled, ticked, closed, opened_oldest, marked, placed):
             feeding.then(**follow)
         all_open.click(all_cases_opened, inputs=None, outputs=case_choice, show_progress="hidden", queue=False)
         titled = dict(fn=case_titled, inputs=[case_choice, state, language], outputs=case_title, show_progress="hidden", preprocess=False,
@@ -3142,9 +4021,14 @@ def _page(gr, deps: Deps, tab: _Tab):
         # the title of a case on screen that left the list (a failed case noted as handled in another browser tab) says so after the
         # timer and "Lijst vernieuwen", as the case list does
         ticked.then(**titled)
-        language.change(review_b_relabelled, inputs=[language, case_choice, state], outputs=[cases_title, case_title, comparison, left_line],
+        language.change(review_b_relabelled, inputs=[language, case_choice, state],
+                        outputs=[cases_title, case_title, comparison, left_line,
+                                 *([recheck_pick, recheck_all_btn, recheck_note, case_recheck_btn] if acting else [])],
                         show_progress="hidden", preprocess=False, queue=False)
-        strip_read_again.then(cases_foot_shown, inputs=[language, strip], outputs=[all_open, cases_meta], show_progress="hidden", queue=False)
+        foot_read = strip_read_again.then(cases_foot_shown, inputs=[language, strip], outputs=[all_open, cases_meta],
+                                          show_progress="hidden", queue=False)
+        if acting:
+            foot_read.then(recheck_choices_refreshed, inputs=language, outputs=recheck_pick, show_progress="hidden", queue=False)
         if sections is not None:      # the rail and the chip: at the load, the tab chosen, the switch, the timer and after a save
             framed = [rail_style_element, test_chip]
             gr.on(triggers=[app.load, settings_tab.select, language.change, ticker.tick], fn=sections.rail_filled, inputs=language,
@@ -3156,6 +4040,37 @@ def _page(gr, deps: Deps, tab: _Tab):
                 None, js=_PRICELIST_PART3_JS, show_progress="hidden")
         if acting:              # bound once all tabs are made, as its outputs are the page's Tabs and the sections of Instellingen
             sections.read_after(strip_action.click(strip_acted, inputs=language, outputs=[tabs, sections.tabs], show_progress="hidden"))
+            case_choice.change(case_recheck_shown, inputs=[case_choice, language], outputs=case_recheck_btn,
+                               show_progress="hidden", queue=False)
+            rechecked_case = case_recheck_btn.click(case_rechecked, inputs=[case_choice, language], outputs=[status, case_choice],
+                                                    show_progress="hidden")
+            rechecked_case.then(frame_after_close, inputs=[case_choice, language],
+                                outputs=[pick_row, pick, oldest, gone, failed_notice, close_button, handled, decisions_title, case_part,
+                                         evidence_part, next_preview, next_case, undo_part, state],
+                                show_progress="hidden", queue=False)
+            rechecked_case.then(strip_after_close, inputs=language, outputs=[strip, strip_action, fold, fold_table],
+                                show_progress="hidden", queue=False).then(cases_foot_shown, inputs=[language, strip],
+                                                                          outputs=[all_open, cases_meta], show_progress="hidden",
+                                                                          queue=False).then(recheck_choices_refreshed, inputs=language,
+                                                                                            outputs=recheck_pick, show_progress="hidden",
+                                                                                            queue=False)
+            rechecked_case.then(queue_after_close, inputs=[language, case_choice, listed],
+                                outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden",
+                                preprocess=False, queue=False).then(**follow)
+            rechecked_case.then(next_offered, inputs=[case_choice, language], outputs=[next_preview, next_case],
+                                show_progress="hidden", queue=False)
+            rechecked_case.then(**follow)
+            rechecked_all = recheck_all_btn.click(all_case_rechecked, inputs=[recheck_pick, language], outputs=[recheck_note, recheck_pick],
+                                                  show_progress="hidden", preprocess=False)
+            rechecked_all.then(strip_after_close, inputs=language, outputs=[strip, strip_action, fold, fold_table],
+                               show_progress="hidden", queue=False).then(cases_foot_shown, inputs=[language, strip],
+                                                                         outputs=[all_open, cases_meta], show_progress="hidden",
+                                                                         queue=False).then(recheck_choices_refreshed, inputs=language,
+                                                                                           outputs=recheck_pick, show_progress="hidden",
+                                                                                           queue=False)
+            rechecked_all.then(queue_after_close, inputs=[language, case_choice, listed],
+                               outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden",
+                               preprocess=False, queue=False).then(**follow)
     return app
 
 
@@ -4374,8 +5289,16 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
 
 # --- the tab "Bestanden" ---
 
+def kinds_key(key: str, settings: Settings) -> str:
+    """The key of a text of the tab "Bestanden" that names the kinds of file it takes, by the settings as they are now: `key` with
+    "_export" behind it while the columns of the export are set, and "_pictures" behind that while scan_reading is on (the scan reads a
+    JPEG or a TIFF file only then), for the keys "files_intro", "files_refused:type" and "other_drop_types"."""
+    return key + ("_export" if settings.export_columns else "") + ("_pictures" if settings.scan_reading else "")
+
+
 def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root: Path, ticker, words=None) -> None:
-    """The content of the tab "Bestanden" and its events, inside the tab (see the module docstring): the title, the intro, the upload
+    """The content of the tab "Bestanden" and its events, inside the tab (see the module docstring): the title, the intro (which names the
+    pictures, JPEG and TIFF beside PNG, while scan_reading is on: kinds_key), the upload
     field with "Aan de assistent geven" and a note, then the heading "Laatst verwerkt" with "Lijst vernieuwen" and the table of what the
     runner did with the last files (aid/review/intake.py), with a sentence in its place while it has no line (files-empty). files_tab
     is the tab itself; ticker is the page's gr.Timer, whose tick reads the table again (files_ticked) and gives nothing else. A file
@@ -4393,6 +5316,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         language.change(lambda language_now: (STRINGS[language_now][key], gr.update(label=STRINGS[language_now]["files_tab"])),
                         inputs=language, outputs=[notice, files_tab])
         return
+    from aid.review import recheck
 
     def headers(language_now: str) -> list[str]:
         return [STRINGS[language_now][f"files_column:{column}"] for column in ("time", "file", "what")]
@@ -4402,8 +5326,9 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         return {"headers": headers(language_now), "data": intake.rows(cases_root, language_now, reader=live.settings().reader)}
 
     def intro(language_now: str) -> str:
-        """The intro, which names the export from Exact only while its columns are set in the settings as they are now."""
-        return STRINGS[language_now]["files_intro_export" if live.settings().export_columns else "files_intro"]
+        """The intro, which names the export from Exact only while its columns are set in the settings as they are now, and the
+        pictures (a scan or a photo as PNG, JPEG or TIFF) only while scan_reading is on (kinds_key)."""
+        return STRINGS[language_now][kinds_key("files_intro", live.settings())]
 
     def files_opened(language_now: str, kept: dict) -> tuple:
         """The page loaded, the tab selected, or "Lijst vernieuwen" pressed: (the intro, the table read again, the note, what the tab
@@ -4432,10 +5357,11 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         else:
             path, settings = Path(upload), live.settings()
             try:
-                given = intake.accept(path, path.name, settings.watched_folder, exports=bool(settings.export_columns))
+                given = intake.accept(path, path.name, settings.watched_folder, exports=bool(settings.export_columns),
+                                      pictures=settings.scan_reading)
             except intake.NotAccepted as refused:
-                reason = "type_export" if refused.reason == "type" and settings.export_columns else refused.reason
-                note = strings[f"files_refused:{reason}"].format(name=_literal(refused.name))
+                note = strings[kinds_key("files_refused:type", settings) if refused.reason == "type" else f"files_refused:{refused.reason}"
+                               ].format(name=_literal(refused.name))
             except Exception as error:
                 note = strings["settings_failed"].format(code=type(error).__name__)
             else:
@@ -4449,6 +5375,52 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
     def file_chosen(upload: str | None) -> dict:
         """The field changed: "Aan de assistent geven" is active while a file is chosen, and only then."""
         return gr.update(interactive=bool(upload))
+
+    def file_duplicate_checked(upload: str | None, language_now: str) -> tuple:
+        """The field changed: when a chosen PDF or PNG matches an existing confirmation case, show "Opnieuw controleren" and inform the
+        buyer without disturbing any confirmation note when the field is cleared."""
+        if not upload:
+            return gr.update(visible=False), gr.update()
+        path = Path(upload)
+        if path.suffix.lower() not in DOCUMENT_SUFFIXES:
+            return gr.update(visible=False), ""
+        try:
+            matches = recheck.existing_confirmation_cases(cases_root, path)
+        except (OSError, ValueError):
+            matches = []
+        if not matches:
+            return gr.update(visible=False), ""
+        active = [case for case in matches if not replaced(case)]
+        latest = (active or matches)[-1]
+        strings = STRINGS[language_now]
+        text = (strings["files_duplicate_found"].format(number=_literal(latest.po_number)) if latest.po_number
+                else strings["files_duplicate_found_unknown"])
+        return gr.update(value=strings["files_recheck"], visible=True), text
+
+    def file_rechecked(upload: str | None, language_now: str, kept: dict) -> tuple:
+        """"Opnieuw controleren": open a fresh confirmation case from an already-checked confirmation upload, clear the field, hide
+        the button and refresh "Laatst verwerkt" immediately."""
+        strings = STRINGS[language_now]
+        if not upload:
+            return strings["files_recheck_none"], gr.update(), gr.update(), gr.update(), gr.update(visible=False), kept
+        key = _upload_key(upload)
+        try:
+            new = recheck.recheck_from_upload(cases_root, Path(upload), now=live.now().clock(), language=language_now)
+        except (ValueError, FileNotFoundError):
+            return strings["files_recheck_none"], gr.update(), gr.update(), gr.update(), gr.update(visible=False), kept
+        except Exception as error:
+            return (strings["settings_failed"].format(code=type(error).__name__), gr.update(), gr.update(), gr.update(),
+                    gr.update(visible=False), kept)
+        note_text = (strings["files_recheck_started"].format(number=_literal(new.po_number)) if new.po_number
+                     else strings["files_recheck_started_unknown"])
+        try:
+            listed_now = table(language_now)
+            lines = bool(listed_now["data"])
+            listed_upd = gr.update(value=listed_now, visible=lines)
+            empty_upd = gr.update(value=strings["files_empty"], visible=not lines)
+        except Exception:
+            listed_upd, empty_upd = gr.update(), gr.update()
+        return note_text, listed_upd, empty_upd, gr.update(value=None), gr.update(visible=False), {"last": key, "failed": False}
 
     def files_ticked(language_now: str) -> tuple:
         """The page's timer ticked, or the table is read again otherwise (the page loaded, the tab selected, "Lijst vernieuwen" or
@@ -4474,7 +5446,8 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         except Exception as error:
             listed, note, failed = gr.update(), strings["settings_failed"].format(code=type(error).__name__), True
         return (gr.update(label=strings["files_tab"]), f"## {strings['files_title']}", intro(language_now),
-                gr.update(label=strings["files_choose"]), gr.update(value=strings["files_give"]), note, f"## {strings['files_done']}",
+                gr.update(label=strings["files_choose"]), gr.update(value=strings["files_give"]),
+                gr.update(value=strings["files_recheck"]), note, f"## {strings['files_done']}",
                 gr.update(value=strings["refresh"]), listed, {**kept, "failed": failed})
 
     def files_words_styled(language_now: str) -> str:
@@ -4485,10 +5458,9 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         only while its columns are set in the settings as they are now, as the intro does."""
         strings = STRINGS[language_now]
         try:
-            exports = bool(live.settings().export_columns)
+            types = strings[kinds_key("other_drop_types", live.settings())]
         except Exception:
-            exports = False
-        types = strings["other_drop_types_export" if exports else "other_drop_types"]
+            types = strings["other_drop_types"]
         return (f'<style>#files-upload, #pricelist-list {{ --ia-files-drop: {_css_string(strings["other_drop"])}; }} '
                 f'#files-upload {{ --ia-files-types: {_css_string(types)}; }}</style>')
 
@@ -4501,9 +5473,10 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
             upload = gr.File(label=first["files_choose"], type="filepath", height=120, elem_id="files-upload")
         with gr.Column(scale=1, min_width=232, elem_id="files-give-part"):
             give = gr.Button(first["files_give"], variant="primary", elem_id="files-give", interactive=False)
+            recheck_btn = gr.Button(first["files_recheck"], variant="secondary", visible=False, elem_id="files-recheck")
     note = gr.Markdown("", elem_id="files-note", elem_classes=["answer"], latex_delimiters=[])    # a name shown as it is: no formula either
     with gr.Row():                                   # in columns, whose scale a row keeps, as it does not keep a Markdown's
-        with gr.Column(scale=4):
+        with gr.Column(scale=4, min_width=0):
             done = gr.Markdown(f"## {first['files_done']}", elem_id="files-done")
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"], elem_id="files-refresh")
@@ -4516,9 +5489,11 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
     gr.on(triggers=[app.load, files_tab.select, refresh.click], fn=files_opened, inputs=[language, kept],
           outputs=[intro_text, listed, note, kept])
     give.click(file_given, inputs=[upload, language, kept], outputs=[note, listed, upload, kept])
+    recheck_btn.click(file_rechecked, inputs=[upload, language, kept], outputs=[note, listed, empty, upload, recheck_btn, kept])
     upload.change(file_chosen, inputs=upload, outputs=give)
+    upload.change(file_duplicate_checked, inputs=[upload, language], outputs=[recheck_btn, note], show_progress="hidden", queue=False)
     language.change(files_relabel, inputs=[language, kept],
-                    outputs=[files_tab, title, intro_text, upload, give, note, done, refresh, listed, kept], queue=False)
+                    outputs=[files_tab, title, intro_text, upload, give, recheck_btn, note, done, refresh, listed, kept], queue=False)
     # the table on the page's timer, and with every other read of it, never the field, the note or what the tab keeps
     gr.on(triggers=[app.load, ticker.tick, files_tab.select, refresh.click, give.click, language.change], fn=files_ticked, inputs=language,
           outputs=[listed, empty], show_progress="hidden", queue=False)

@@ -12,7 +12,7 @@ import pytest
 import requests
 
 import aid.runner
-from aid.case import open_case
+from aid.case import load_case, open_case
 from aid.connections.microsoft import MicrosoftAccount
 from aid.connections.secrets import SecretStore
 from aid.decider import LlmDecider, NoDecider
@@ -134,6 +134,51 @@ def test_a_case_already_run_is_left_alone(tmp_path, madeup_out):
     assert (case.root / "steps" / "08_result.json").read_bytes() == result
     assert (case.root / "dispositions.csv").read_bytes() == dispositions
     assert not (d.settings.cases_root / "runner.log").exists()
+
+
+def test_an_image_only_confirmation_is_read_and_compared_with_its_stored_order(tmp_path, madeup_out):
+    from aid.readers.llm_client import LlmResponse
+
+    d = loop_deps(tmp_path, madeup_out)
+    scan = d.settings.watched_folder / "supplier-scan.pdf"
+    shutil.copy(madeup_out / "MU05_conf.pdf", scan)
+    assert aid.runner._first_page_text(scan) == ""
+    pdf = scan.read_bytes()
+    order = d.store.candidates("250105", "confirmation")[0].document
+    stop = tmp_path / "STOP"
+    run_loop(d, stop, poll_seconds=0, max_passes=1)
+    assert not list(d.settings.cases_root.glob("250105_*"))
+    review_log = d.settings.cases_root / "review_items.jsonl"
+    first_review = review_log.read_bytes()
+    assert json.loads(first_review)["reason"] == "no text layer; class unknown"
+    requests, read = [], []
+
+    class Vision:
+        def complete(self, request):
+            requests.append(request)
+            return LlmResponse(json.dumps({"text": "Order confirmation\nYour PO: 250105"}), "recorded", 0, 0, 0)
+
+    def read_document(path, kind):
+        read.append(path.name)
+        return order.model_copy(update={"kind": kind, "source_file": path.name})
+
+    d = d.model_copy(update={"scan_text": aid.runner.scan_text_reader(Vision()), "reader": read_document})
+    shutil.copy(madeup_out / "MU05_conf.pdf", scan)
+    run_loop(d, stop, poll_seconds=0, max_passes=1)
+    [saved] = d.settings.cases_root.glob("250105_*")
+    case = load_case(d.settings.cases_root, saved.name)
+    result = case.read_step("result")
+    [request] = requests
+    assert request.pdf == pdf and read == [scan.name]
+    assert case.po_found_by == "scan text"
+    assert result["version"]["version"] is not None and result["findings"]["matches"]
+    assert result["status"] == "review" and result["write_entries"] == [] and result["messages"] == []
+    assert review_log.read_bytes() == first_review
+
+    shutil.copy(madeup_out / "MU05_conf.pdf", scan)
+    run_loop(d, stop, poll_seconds=0, max_passes=1)
+    assert requests == [request] and read == [scan.name]
+    assert list(d.settings.cases_root.glob("250105_*")) == [saved]
 
 
 def test_without_a_mailer_the_digest_is_written_to_files_with_the_duplicate_skipped(tmp_path, madeup_out):
@@ -777,6 +822,125 @@ def test_a_document_copilot_refuses_three_times_is_finished_as_failed(tmp_path, 
     assert not (case.root / "steps" / "08_result.json").exists()
     run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1)
     assert case.read_step("result")["error"] == "ReaderError: Copilot could not read this document: Copilot ended the conversation: disengagedForRai"
+
+
+# --- templates_after_service_failure: a case Copilot keeps failing is read by its layout template (Task 12b of P31, row 2.3) ---
+
+def with_templates_after_failure(d, on: bool = True):
+    """d with the setting templates_after_service_failure set, in the settings the runner reads. The setting is one the settings know:
+    model_copy would take any name."""
+    from aid.settings import Settings
+    assert "templates_after_service_failure" in Settings.model_fields
+    return d.model_copy(update={"settings": d.settings.model_copy(update={"templates_after_service_failure": on})})
+
+
+def failing_passes(d, tmp_path, passes: int = 3) -> None:
+    """The passes of the loop, one at a time, as the test of the third failure makes them."""
+    for _ in range(passes):
+        run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1)
+
+
+def test_a_case_copilot_keeps_failing_is_read_by_its_template_when_the_setting_is_on(tmp_path, madeup_out):
+    """MU01's chat always answers 500, as in the test of the third failure. With templates_after_service_failure on, the third
+    failure, which gives the case up, does not fail it: the layout template table_nl reads MU01, and the case is compared and closed
+    as it is with the parser. The finishing run asks Copilot nothing, the case is reported and its dispositions are recorded, its step
+    and its audit record say that the service failed and what it said, the state no longer keeps it among the cases Copilot failed,
+    and runner.log says that a template read it, where it says "finished as failed" without the setting."""
+    from aid.tests.helpers import answer_from_spec
+    session = copilot_session(failing_for("250101", answer_from_spec("MU02")))
+    d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session))
+    first, second = opened(d, madeup_out, "MU01", "250101"), opened(d, madeup_out, "MU02", "250102")
+    chats = lambda: [c for c in session.calls if c["url"].endswith("/chat")]  # noqa: E731
+    failing_passes(d, tmp_path, 2)
+    assert not (first.root / "steps" / "08_result.json").exists() and len(chats()) == 3
+    failing_passes(d, tmp_path, 1)
+    result = first.read_step("result")
+    assert result["status"] == "closed" and result["error"] is None and len(chats()) == 4        # the finishing run asked Copilot nothing
+    assert first.read_step("read_document")["reader"] == "parser:table_nl" and (first.root / "dispositions.csv").exists()
+    failure = "Copilot could not read this document: Copilot refused: 500 no code"
+    assert first.read_step("template_after_failure") == {"service_failure": failure, "read_by": "template", "template": "table_nl", "reason": None}
+    record = json.loads((first.root / "audit.json").read_text(encoding="utf-8"))
+    assert record["calls"] == [] and record["errors"] == [] and record["settings"]["templates_after_service_failure"] is True
+    state = json.loads((d.settings.cases_root / "digest_state.json").read_text(encoding="utf-8"))
+    assert first.case_id in state["reported"] and "copilot_cases" not in state and "copilot" not in state
+    log = (d.settings.cases_root / "runner.log").read_text(encoding="utf-8")
+    assert "finished as failed" not in log and f"{first.case_id}: read by a layout template after 3 failures of the AI service: {failure}" in log
+
+
+def test_the_finishing_run_does_not_ask_the_order_check_either(tmp_path, madeup_out):
+    """Second reading of P31, finding 5: the run that finishes a case after the third failure of the service replaces the reader and
+    the decider, and its docstring says that it asks the service nothing else, but the check with the order in hand (deps.checker, which
+    asks the service about the confirmation and the order) stayed in the Deps and was asked again. A checker that counts its calls and
+    refuses (so that the reading is the parser's, as it is without a service) is asked once by each of the three runs that fail, the
+    ordinary run of the third pass included, and not by the run that finishes the case: after the third pass it has been asked three
+    times, not four, and the case is read by its template and closed."""
+    from aid.tests.helpers import answer_from_spec
+    session = copilot_session(failing_for("250101", answer_from_spec("MU02")))
+    d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session))
+    asked = []
+
+    def checker(path, ordered):
+        asked.append(path.name)
+        raise ReaderError("made-up: the service is not to be asked")
+    d = d.model_copy(update={"checker": checker})
+    first = opened(d, madeup_out, "MU01", "250101")
+    opened(d, madeup_out, "MU02", "250102")
+    failing_passes(d, tmp_path, 3)
+    assert first.read_step("result")["status"] == "closed" and first.read_step("read_document")["reader"] == "parser:table_nl"
+    mu01 = [name for name in asked if name == first.input_files[0].name]
+    assert len(mu01) == 3, mu01
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_a_case_no_template_fits_is_finished_as_failed_with_the_setting_on_as_with_it_off(tmp_path, madeup_out, monkeypatch, on):
+    """The templates hold none that fits MU01. The third failure of Copilot finishes the case as failed, with the error and the line
+    in runner.log it has without the setting; with the setting on the templates were tried first, which the case's step records."""
+    from aid.tests.helpers import answer_from_spec
+    monkeypatch.setattr(aid.pipeline, "load_templates", lambda: [])
+    session = copilot_session(failing_for("250101", answer_from_spec("MU02")))
+    d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session), on)
+    first, second = opened(d, madeup_out, "MU01", "250101"), opened(d, madeup_out, "MU02", "250102")
+    failing_passes(d, tmp_path)
+    result = first.read_step("result")
+    assert result["status"] == "failed" and result["error"] == "ReaderError: Copilot could not read this document: Copilot refused: 500 no code"
+    assert (first.root / "steps" / "02_template_after_failure.json").exists() is on and (first.root / "dispositions.csv").exists()
+    assert "finished as failed after 3 failures: Copilot could not read this document: Copilot refused: 500 no code" in (
+        d.settings.cases_root / "runner.log").read_text(encoding="utf-8")
+    state = json.loads((d.settings.cases_root / "digest_state.json").read_text(encoding="utf-8"))
+    assert first.case_id in state["reported"] and "copilot_cases" not in state
+
+
+def test_the_service_is_not_asked_for_a_decision_on_a_case_its_template_read(tmp_path, madeup_out, monkeypatch):
+    """Copilot has failed MU01 three times, so the run that its template reads does not ask it for a decision either: the decider of
+    that run is the one that makes none (as with the parser), and a question only a model could answer goes to the buyer. Here the
+    version choice of every case asks the decider, and Copilot answers 500 to what concerns MU01, its reading and its question: the
+    case is still finished, with its result, in the pass that gave it up, and Copilot is asked nothing more than the three failed
+    chats of MU01 and the reading of MU02 (whose own question gets an answer that is no decision, which is none)."""
+    from aid.decider import Decision
+    from aid.tests.fakes import copilot_answer, sent_text
+    from aid.tests.helpers import answer_from_spec
+    real = aid.pipeline.select_version
+
+    def asking(doc, versions, decider):
+        decider.decide(Decision(kind="version", options=[], context={"po": versions[0].po_number}))
+        return real(doc, versions, decider)
+    monkeypatch.setattr(aid.pipeline, "select_version", asking)
+
+    def about_mu01(request) -> bool:
+        data = json.loads(request["data"])
+        return "250101" in data["message"]["text"] or any("250101" in entry["text"] for entry in data.get("additionalContext", []))
+
+    def chat(request):
+        return FakeResponse(500) if about_mu01(request) else copilot_answer(answer_from_spec("MU02"), sent_text(request))
+    session = copilot_session(chat)
+    d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session))
+    first, second = opened(d, madeup_out, "MU01", "250101"), opened(d, madeup_out, "MU02", "250102")
+    failing_passes(d, tmp_path)
+    result = first.read_step("result")
+    assert result["status"] != "failed" and first.read_step("read_document")["reader"] == "parser:table_nl"
+    chats = [c for c in session.calls if c["url"].endswith("/chat")]
+    assert len(chats) == 5 and sum(about_mu01(c) for c in chats) == 3                 # MU01's three failures; MU02's reading and its question
+    assert "decider" not in {model["role"] for model in json.loads((first.root / "audit.json").read_text(encoding="utf-8"))["model"]}
 
 
 def test_an_outage_never_finishes_a_case(tmp_path, madeup_out):
@@ -2289,8 +2453,10 @@ def test_a_guessed_case_without_a_version_says_that_nothing_was_compared(tmp_pat
     """Ruling N29 and the checkers' replay_guess_no_version.py and replay_guess_no_version_close.py: the number recognition knows "PO"
     and "Bestelling" only, so MU03's confirmation ("Uw inkooporder 250103, versie 1") is linked by its held number to PO 250103, whose
     version 2 alone the store holds. No version is selected, so the case's review keeps R09's item "Geen versie van de inkooporder
-    gekozen" beside the guess's item: the page shows the two items and no order, with no hint, and no count lists the case. "Bevestigen"
-    on the guess's item and the close leave the case in review with nothing written: the item of R09 is decided as any other."""
+    gekozen" beside the guess's item: the page shows the two items and, beside the document, the order of its PO number as the store
+    holds it (its version 2, unmarked: package P31, Task 7, where it showed no order before), with no hint, and no count lists the
+    case. "Bevestigen" on the guess's item and the close leave the case in review with nothing written: the item of R09 is decided as
+    any other."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"po_number_pattern": pattern_from("PO, Bestelling", "6", "8", "nl")[0]})})
@@ -2303,8 +2469,8 @@ def test_a_guessed_case_without_a_version_says_that_nothing_was_compared(tmp_pat
     assert found_by(case_root) == FOUND_HELD_NUMBER and (result.status, result.version.version, result.findings) == ("review", None, None)
     assert [(item.item_id, item.finding_id, item.reason) for item in result.review_items] == [("RI1", None, GUESSED_PO), ("RI2", None, NO_VERSION)]
     view = load_case_view(load_case(root, case_root.name), d.store)
-    assert view.po_pages == [] and [row[5] for row in page_rows(view.flags, "nl")] == [STRINGS["nl"][f"reason:{GUESSED_PO}"],
-                                                                                         "Geen versie van de inkooporder gekozen"]
+    assert len(view.po_pages) == 1 and view.po_marks == [] and [row[5] for row in page_rows(view.flags, "nl")] == [
+        STRINGS["nl"][f"reason:{GUESSED_PO}"], "Geen versie van de inkooporder gekozen"]
     assert waiting_for_po(load_case(root, case_root.name)) is None and cases_waiting_for_po(root) == []
     decide(load_case(root, case_root.name), "RI1", "confirm")
     closed = close_case(load_case(root, case_root.name), d)
@@ -2515,6 +2681,7 @@ def test_the_runner_writes_one_intake_line_per_event_and_an_error_file_once(tmp_
     run_loop(d, stop, poll_seconds=0, max_passes=2)
     assert intake_lines(d)[6:] == [("bad.pdf", "case", "250102_20261112T091200")] and not (inbox / "bad.pdf").exists()
     assert "intake" not in json.loads((root / "digest_state.json").read_text(encoding="utf-8"))
+    # with stuck_files_to_review off (its default) bad.pdf, an error for the three passes of its first run, became no review item
     assert sorted(path.name for path in root.iterdir() if path.is_file()) == ["digest_state.json", INTAKE_FILE, "runner.log"]
 
 
@@ -3366,3 +3533,452 @@ def test_in_the_test_mode_the_runner_asks_no_supplier_outside_ones_own_addresses
     assert lines[lines.index("Wacht op u") + 2] == "- Bericht niet verzonden (ontbrekende of extra regel, regel 3)"
     [line] = (root / "runner.log").read_text(encoding="utf-8").splitlines()
     assert " digest: " in line and "@" not in line
+
+
+# --- follow_up_messages: the passes follow up the messages (Task 12d of P31, rows 4.39 to 4.41 of its table) ---
+
+from aid.messaging import OwnOnly  # noqa: E402
+from aid.tests.test_pipeline import Counting, Flaky  # noqa: E402
+
+THURSDAY = datetime(2026, 11, 12, 9, 0)                   # MU11 is asked at this time, in the passes below; its wait is three working days
+
+
+def following_deps(tmp_path, madeup_out, now: list, mailer, **changes):
+    """loop_deps with follow_up_messages on, the clock at now[0], which the test moves on, the mailer given, and an address for S11
+    (the supplier of MU11, whose question is about a quantity)."""
+    d = loop_deps(tmp_path, madeup_out, mailer=mailer)
+    settings = {"supplier_emails": {"S11": "s11@example.com"}, "follow_up_messages": True} | changes
+    return d.model_copy(update={"clock": lambda: now[0], "settings": d.settings.model_copy(update=settings)})
+
+
+def one_pass(d, tmp_path):
+    assert run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1) == 1
+
+
+def templates_in(folder) -> list[str]:
+    """The templates of the messages about cases that the file mailer wrote into the folder (the X-Aid-Template header), in no order:
+    the digests the same mailer wrote are left out."""
+    from email import message_from_bytes, policy
+    heads = [message_from_bytes(path.read_bytes(), policy=policy.default)["X-Aid-Template"] for path in folder.glob("*.eml")]
+    return sorted(str(head) for head in heads if head and str(head) != "digest")
+
+
+def the_case(d, prefix="250111"):
+    [case] = d.settings.cases_root.glob(f"{prefix}_*")
+    return case
+
+
+def result_json(case) -> dict:
+    return json.loads((case / "steps" / "08_result.json").read_text(encoding="utf-8"))
+
+
+def test_a_pass_sends_again_a_question_that_the_pass_before_could_not_send(tmp_path, madeup_out):
+    """With follow_up_messages on, the pass that runs MU11 asks S11 about the quantity, and the mailbox cannot be reached: the case
+    waits and nothing comes to the buyer. The same pass does not try again; the next pass sends the question, and the case goes on
+    waiting for the answer, which is no change to the pass after that."""
+    now, out = [THURSDAY], tmp_path / "prepared"
+    mailer = Flaky(out, failures=1, clock=lambda: now[0])
+    d = following_deps(tmp_path, madeup_out, now, mailer)
+    shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+    one_pass(d, tmp_path)
+    case = the_case(d)
+    result = result_json(case)
+    assert mailer.tries == 1 and result["status"] == "waiting" and result["review_items"] == [] and len(result["unsent"]) == 1
+    assert not list(out.glob("*.eml")) and [m["status"] for m in result["messages"]] == ["not sent (MailerError)"]
+    now[0] = THURSDAY + timedelta(minutes=1)
+    one_pass(d, tmp_path)
+    result = result_json(case)
+    assert mailer.tries == 2 and result["status"] == "waiting" and "unsent" not in result and [m["status"] for m in result["messages"]] == ["sent"]
+    assert templates_in(out) == ["quantity_unit"] and (case / "messages" / "sent.jsonl").exists()
+    now[0] = THURSDAY + timedelta(minutes=2)
+    one_pass(d, tmp_path)
+    assert mailer.tries == 2 and result_json(case) == result
+    assert [line["kind"] for line in json.loads((case / "audit.json").read_text(encoding="utf-8"))["follow_ups"]] == ["retry"]
+
+
+def test_a_pass_brings_a_case_to_the_buyer_after_three_tries_again_and_reports_it(tmp_path, madeup_out):
+    """A mailbox that stays out of reach: the passes that follow the one that ran the case try the question three times, and the third
+    pass brings the case to the buyer with "message not sent", which the next digest reports. No pass after that tries again."""
+    now, state = [THURSDAY], tmp_path / "cases" / "digest_state.json"
+    mailer = Flaky(tmp_path / "prepared", failures=99, clock=lambda: now[0])
+    d = following_deps(tmp_path, madeup_out, now, mailer)
+    shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+    one_pass(d, tmp_path)
+    case = the_case(d)
+    for minute in (1, 2):
+        now[0] = THURSDAY + timedelta(minutes=minute)
+        one_pass(d, tmp_path)
+        assert mailer.tries == 1 + minute and result_json(case)["status"] == "waiting"
+    reported = json.loads(state.read_text(encoding="utf-8"))
+    assert case.name in reported["reported"]
+    state.write_text(json.dumps(reported | {"reported": []}), encoding="utf-8")        # the digest names it again once the case is back
+    now[0] = THURSDAY + timedelta(minutes=3)
+    one_pass(d, tmp_path)
+    result = result_json(case)
+    assert mailer.tries == 4 and result["status"] == "review" and [item["reason"] for item in result["review_items"]] == ["message not sent"]
+    assert "unsent" not in result and json.loads(state.read_text(encoding="utf-8"))["reported"] == [case.name]
+    now[0] = THURSDAY + timedelta(minutes=4)
+    one_pass(d, tmp_path)
+    assert mailer.tries == 4 and result_json(case) == result
+
+
+def test_a_pass_sends_one_reminder_at_half_the_wait_and_the_case_still_comes_back_at_the_end_of_it(tmp_path, madeup_out):
+    """MU11 is asked on Thursday at 9:00 and waits three working days. The pass on Friday at 20:59 sends nothing, and the pass at 21:01
+    sends one reminder to the supplier; the passes after it send no second. On Tuesday after 9:00 the case comes back to the buyer with
+    "no answer in 3 working days", as it does without the setting."""
+    now, out = [THURSDAY], tmp_path / "prepared"
+    mailer = Flaky(out, failures=0, clock=lambda: now[0])
+    d = following_deps(tmp_path, madeup_out, now, mailer)
+    shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+    one_pass(d, tmp_path)
+    case = the_case(d)
+    for moment, asked in ((datetime(2026, 11, 13, 20, 59), ["quantity_unit"]), (datetime(2026, 11, 13, 21, 1), ["quantity_unit", "reminder"]),
+                          (datetime(2026, 11, 14, 12, 0), ["quantity_unit", "reminder"]), (datetime(2026, 11, 16, 12, 0), ["quantity_unit", "reminder"])):
+        now[0] = moment
+        one_pass(d, tmp_path)
+        assert templates_in(out) == asked and result_json(case)["status"] == "waiting", moment
+    now[0] = datetime(2026, 11, 17, 9, 1)
+    one_pass(d, tmp_path)
+    result = result_json(case)
+    assert result["status"] == "review" and [item["reason"] for item in result["review_items"]] == ["no answer in 3 working days"]
+    assert templates_in(out) == ["quantity_unit", "reminder"]
+
+
+def test_a_pass_sends_a_bounced_question_once_more_to_the_sender_the_case_kept(tmp_path, madeup_out):
+    """The case of MU11 keeps the sender of its e-mail. The question to the supplier's address bounces: the next pass, which files the
+    bounce, sends the question once more to the sender before the digest could name the case, and the case goes on waiting."""
+    now, out = [THURSDAY], tmp_path / "prepared"
+    mailer = Flaky(out, failures=0, clock=lambda: now[0])
+    d = following_deps(tmp_path, madeup_out, now, mailer, sender_as_supplier_address=True)    # the sender is kept, and written to, only with it on
+    open_case(d.settings.cases_root, "confirmation", [madeup_out / "MU11_conf.pdf"], "250111", THURSDAY, sender="verkoop@s11.example.com")
+    one_pass(d, tmp_path)
+    case = the_case(d)
+    [first] = [json.loads(line) for line in (case / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert first["to"] == ["s11@example.com"]
+    now[0] = THURSDAY + timedelta(hours=1)
+    (d.settings.watched_folder / "bounce.eml").write_bytes(
+        ("From: postmaster@example.com\nTo: aid@example.com\nSubject: Undeliverable: Vraag over orderbevestiging PO 250111\n"
+         f"In-Reply-To: <{first['message_id']}@example.com>\n\nuser unknown\n").encode())
+    one_pass(d, tmp_path)
+    sent = [json.loads(line) for line in (case / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [record["to"] for record in sent] == [["s11@example.com"], ["verkoop@s11.example.com"]] and sent[1]["resends"] == first["message_id"]
+    assert (case / "messages" / "bounces" / "bounce.eml").exists() and result_json(case)["status"] == "waiting" and mailer.tries == 2
+    now[0] = THURSDAY + timedelta(hours=2)
+    one_pass(d, tmp_path)
+    assert mailer.tries == 2 and result_json(case)["status"] == "waiting"
+
+
+def test_with_follow_up_messages_off_the_passes_follow_nothing_up(tmp_path, madeup_out):
+    """The same mailbox that cannot be reached at the first try, and the same later passes, with the setting on and off. On, the case
+    waits and the question is sent at the next pass; off, the case comes to the buyer with "message not sent" at once, as it did, no
+    pass tries the question again, and nothing of the follow-up is written. And a question that did go out gets its reminder at half
+    the wait only with the setting on."""
+    for on in (True, False):
+        base = tmp_path / ("on" if on else "off")
+        now, out = [THURSDAY], base / "prepared"
+        mailer = Flaky(out, failures=1, clock=lambda: now[0])
+        d = following_deps(base, madeup_out, now, mailer, follow_up_messages=on)
+        shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+        one_pass(d, base)
+        case = the_case(d)
+        first = result_json(case)
+        now[0] = THURSDAY + timedelta(minutes=1)
+        one_pass(d, base)
+        if on:
+            assert first["status"] == "waiting" and result_json(case)["status"] == "waiting" and templates_in(out) == ["quantity_unit"] and mailer.tries == 2
+            continue
+        assert first["status"] == "review" and [item["reason"] for item in first["review_items"]] == ["message not sent"] and "unsent" not in first
+        assert mailer.tries == 1 and result_json(case) == first and not list(out.glob("*.eml")) and not (case / "messages" / "follow_up.jsonl").exists()
+    for on in (True, False):
+        base = tmp_path / ("reminded" if on else "unreminded")
+        now, out = [THURSDAY], base / "prepared"
+        d = following_deps(base, madeup_out, now, Flaky(out, failures=0, clock=lambda: now[0]), follow_up_messages=on)
+        shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+        one_pass(d, base)
+        now[0] = datetime(2026, 11, 13, 21, 30)
+        one_pass(d, base)
+        assert templates_in(out) == (["quantity_unit", "reminder"] if on else ["quantity_unit"])
+
+
+def test_in_the_test_mode_a_pass_never_sends_around_the_guard(tmp_path, madeup_out):
+    """The test mode with no own address for the supplier, and follow_up_messages on. A message that failed for another reason is
+    sent again at the next pass; but the guard refuses the question, the case comes to the buyer at once with "message not sent",
+    no pass asks the mailer again, no file is written, and nothing is kept for a later try."""
+    now, base = [THURSDAY], tmp_path / "contrast"
+    flaky = Flaky(base / "prepared", failures=1, clock=lambda: now[0])
+    d = following_deps(base, madeup_out, now, flaky)
+    shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+    one_pass(d, base)
+    now[0] = THURSDAY + timedelta(minutes=1)
+    one_pass(d, base)
+    assert flaky.tries == 2 and templates_in(base / "prepared") == ["quantity_unit"]
+    out = tmp_path / "prepared"
+    now[0] = THURSDAY
+    counting = Counting(FileMailer(out, sender="aid@example.com", clock=lambda: now[0], guard=OwnOnly(["owner@example.org"])))
+    d = following_deps(tmp_path, madeup_out, now, counting, test_mode=True, own_addresses=["owner@example.org"])
+    shutil.copy(madeup_out / "MU11_conf.pdf", d.settings.watched_folder)
+    one_pass(d, tmp_path)
+    case = the_case(d)
+    result = result_json(case)
+    assert result["status"] == "review" and "unsent" not in result and [(m["status"], m["cause"]) for m in result["messages"]] == [
+        ("not sent (test mode: not your own address)", "test_mode")]
+    for minute in (1, 2, 3, 4):
+        now[0] = THURSDAY + timedelta(minutes=minute)
+        one_pass(d, tmp_path)
+    assert counting.tries == 1 and not list(out.glob("*.eml")) and result_json(case) == result
+
+
+# --- reread_missing_lines: the lines a reading left out, asked once more (Task 12e of P31, row 4.2 of its table) ---
+
+def reread_mu04_answer(madeup_out, first: int = 0, last: int | None = None) -> str:
+    """The template parser's reading of MU04 as the answer of a service, with its lines `first` up to `last` only."""
+    doc = read_with_parser(madeup_out / "MU04_conf.pdf", "confirmation")
+    return doc.model_copy(update={"lines": doc.lines[first:last]}).model_dump_json()
+
+
+def test_build_deps_gives_an_ai_reader_a_reader_of_lines_over_its_client_and_the_parser_none(tmp_path, madeup_out):
+    """The parser asks no service, so the Deps it gets have no reader of lines and nothing is ever asked once more. With reader "llm" the reader of lines asks the very client that
+    reads, here Copilot over the fake sign-in: the request for the lines of two codes of MU01 goes out as one chat whose message names the codes, and what comes back is the reading
+    it was given with those two lines added, with the response of that request."""
+    from aid.readers.llm_client import LlmResponse
+    from aid.tests.helpers import answer_from_spec
+    (tmp_path / "parser").mkdir()
+    parser, _ = settings_file(tmp_path / "parser")
+    assert build_deps(parser, {}).lines_reader is None
+    (tmp_path / "llm").mkdir()
+    settings, _ = settings_file(tmp_path / "llm", reader="llm", ms_tenant_id=TENANT_ID, ms_client_id=CLIENT_ID)
+    answer = json.loads(answer_from_spec("MU01"))
+    first, rest = json.dumps(answer | {"lines": answer["lines"][:1]}), json.dumps(answer | {"lines": answer["lines"][1:]})
+    session = copilot_session(rest)
+    built = build_deps(settings, {}, account=copilot_account(tmp_path), session=session)
+    read = LlmResponse(text=first, model="microsoft-365-copilot", input_tokens=0, output_tokens=0, seconds=0.0)
+    merged, response = built.lines_reader(madeup_out / "MU01_conf.pdf", "confirmation", read, ["KM-1002", "KM-1003"])
+    assert [line.item_code.value for line in merged.lines] == ["KM-1001", "KM-1002", "KM-1003"] and merged.reader == "llm:microsoft-365-copilot:v2"
+    assert response.request_id == "made-up-conversation-0001" and response.text == rest
+    [message] = [json.loads(call["data"])["message"]["text"] for call in session.calls if call["url"].endswith("/chat")]
+    assert "- KM-1002\n- KM-1003" in message and "KM-1001" not in message
+
+
+def test_a_failure_of_the_ai_service_while_the_lines_are_asked_for_leaves_the_case_for_the_next_pass(tmp_path, madeup_out):
+    """reread_missing_lines on, and Copilot reads MU04 twice as 5 of its 32 lines and then answers 503 to the request for the other 27: that is a failure of the AI service, as at
+    the second reading, so the case keeps no result and no audit record, one line of runner.log names the error, and the next pass, with the service back, reads the case again,
+    asks for the lines and adds them: the case closes with its 32 lines."""
+    busy = FakeResponse(503, headers={"Retry-After": "1"})
+    first = reread_mu04_answer(madeup_out, 0, 5)
+    (tmp_path / "settings").mkdir()
+    settings, _ = settings_file(tmp_path / "settings", reader="llm", ms_tenant_id=TENANT_ID, ms_client_id=CLIENT_ID, reread_missing_lines=True)
+    built = build_deps(settings, {}, account=copilot_account(tmp_path), session=copilot_session(first, first, busy))
+    built.decider.client.sleep = lambda seconds: None
+    d = loop_deps(tmp_path, madeup_out)
+    d = d.model_copy(update={"reader": built.reader, "decider": built.decider, "lines_reader": built.lines_reader,
+                             "settings": d.settings.model_copy(update={"reread_missing_lines": True})})
+    case = opened(d, madeup_out, "MU04", "250104")
+    assert run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1) == 1
+    root = d.settings.cases_root
+    assert not (case.root / "steps" / "08_result.json").exists() and not (case.root / "audit.json").exists()
+    [line] = (root / "runner.log").read_text(encoding="utf-8").splitlines()
+    assert line.endswith(f"{case.case_id}: CopilotError: Copilot refused: 503 no code") and ACCESS_TOKEN not in line
+    assert json.loads((root / "digest_state.json").read_text(encoding="utf-8"))["reported"] == []
+    back = copilot_session(first, first, reread_mu04_answer(madeup_out, 5))
+    built.decider.client.session = back
+    assert run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1) == 1
+    result = case.read_step("result")
+    assert result["status"] == "closed" and len(case.read_step("read_document")["lines"]) == 32 and len(back.calls) == 6
+    assert case.read_step("completeness")["lines_asked"]["merged"] is True
+
+
+# --- P31, Task 12a, row 1.7: a file that stays in the watched folder as an error for three passes becomes a review item ---
+
+from aid.review import status as aid_status  # noqa: E402
+from aid.sources.mailbox import REVIEW_ITEMS_FILE, STUCK  # noqa: E402
+
+
+def review_lines(d) -> list[dict]:
+    """The lines of <cases_root>/review_items.jsonl, in the order they were written."""
+    path = d.settings.cases_root / REVIEW_ITEMS_FILE
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+
+
+def stuck_deps(tmp_path, madeup_out, now: list):
+    """waiting_deps with the setting stuck_files_to_review on, which row 1.7 is behind (off by default, as every P31 behaviour)."""
+    d = waiting_deps(tmp_path, madeup_out, now)
+    return d.model_copy(update={"settings": d.settings.model_copy(update={"stuck_files_to_review": True})})
+
+
+def passes(loop, now: list, minutes: range) -> None:
+    """One pass of the loop at each of these minutes after NINE."""
+    for minute in minutes:
+        now[0] = NINE + timedelta(minutes=minute)
+        _pass(loop)
+
+
+def test_a_file_that_stays_as_an_error_for_three_passes_becomes_a_review_item_once(tmp_path, madeup_out):
+    """Row 1.7. The runner counts the passes at which a file is left in the watched folder as an error: at the third the buyer gets a
+    review item for it ("Zelf bekijken", its own kind "stuck" and its own words), once. Two passes make none. The item is a line of
+    review_items.jsonl, as the scan writes those: the time of the pass, the file's name, the reason and the sha256 of its content; a
+    pass after the third, and every one after it, writes nothing more, and the item stays a review item (it waits for the buyer, listed
+    whatever its age) when the file is set aside after STAY_DAYS days, which is the file's own matter."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    root, inbox = d.settings.cases_root, d.settings.watched_folder
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    loop = _Loop(d)
+    passes(loop, now, range(0, 2))                                              # two passes: the file is an error, no item yet
+    assert review_lines(d) == [] and not (root / REVIEW_ITEMS_FILE).exists() and aid_status.review_items(root, now[0]) == []
+    passes(loop, now, range(2, 3))
+    digest = sha256_file(inbox / "kapot.pdf")
+    assert review_lines(d) == [{"time": "2026-11-12T09:02:00", "file": "kapot.pdf", "reason": STUCK, "sha256": digest}]
+    passes(loop, now, range(3, 8))                                              # five more passes: still one line
+    assert len(review_lines(d)) == 1 and intake_lines(d) == [("kapot.pdf", "error", "")]
+    [item] = aid_status.review_items(root, now[0])
+    assert (item.file, item.reason, item.state, item.sha256, item.handled_at) == ("kapot.pdf", "stuck", "look", digest, None)
+    assert STUCK == "file stays as an error for three passes" and aid_status.LOOK_REASONS[STUCK] == "stuck"
+    assert aid_status.look_text("stuck", "nl") == ("het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van "
+                                                   "de assistent")
+    assert aid_status.look_text("stuck", "en") == ("the file could not be read in three passes in a row and is still in the folder of the "
+                                                   "assistant")
+    now[0] = NINE + 31 * DAY                                                    # the file is set aside after STAY_DAYS days
+    _pass(loop)
+    assert (inbox / "processed" / "kapot.pdf").is_file() and not (inbox / "kapot.pdf").exists()
+    assert len(review_lines(d)) == 1 and aid_status.look_item(root, item.item_id).state == "look"
+    assert [(waiting.file, waiting.state) for waiting in aid_status.review_items(root, now[0])] == [("kapot.pdf", "look")]
+
+
+def test_a_file_that_is_an_error_for_two_passes_only_is_no_review_item(tmp_path, madeup_out):
+    """The count is of passes in a row at which the file is an error: a file that errors at two passes and is then read (put right,
+    replaced by a confirmation) is no review item, at the third pass or later, and its error leaves its record."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    root, inbox = d.settings.cases_root, d.settings.watched_folder
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    loop = _Loop(d)
+    passes(loop, now, range(0, 2))
+    shutil.copy(madeup_out / "MU02_conf.pdf", inbox / "kapot.pdf")                # the error put right
+    passes(loop, now, range(2, 6))
+    assert not (root / REVIEW_ITEMS_FILE).exists() and intake_lines(d)[-1] == ("kapot.pdf", "case", "250102_20261112T090200")
+    assert intake_record(d) == {} and not (inbox / "kapot.pdf").exists()
+
+
+def test_the_count_starts_anew_for_a_file_with_another_content(tmp_path, madeup_out):
+    """A file replaced under its name by another content is another file: the passes it was an error for do not count for it, so a
+    review item comes at the third pass of the new content, and holds its sha256."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    inbox = d.settings.watched_folder
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    loop = _Loop(d)
+    passes(loop, now, range(0, 2))
+    (inbox / "kapot.pdf").write_bytes(b"still not a PDF")
+    passes(loop, now, range(2, 4))
+    assert review_lines(d) == []                                                  # two passes of the new content
+    passes(loop, now, range(4, 5))
+    [line] = review_lines(d)
+    assert (line["time"], line["sha256"]) == ("2026-11-12T09:04:00", sha256_file(inbox / "kapot.pdf"))
+    (inbox / "kapot.pdf").write_bytes(b"and again not a PDF")                     # another content: its own item after its own three passes
+    passes(loop, now, range(5, 8))
+    assert [(line["file"], line["time"][11:16]) for line in review_lines(d)] == [("kapot.pdf", "09:04"), ("kapot.pdf", "09:07")]
+
+
+def test_a_restart_of_the_runner_does_not_write_the_item_again(tmp_path, madeup_out):
+    """The runner may be started again while the file stays: its count of passes starts anew, but the item that stands for this stay of
+    the file (its name, its content, written since the file's first line as a staying file) is found in review_items.jsonl, and no
+    second one is written, however many passes the new run makes. A file with the same name and content that stays anew, after it left
+    the folder, gets an item of its own."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    inbox, stop = d.settings.watched_folder, tmp_path / "STOP"
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    for start in (0, 10, 20):                                                    # three runs of the loop, each of four passes (the clock
+        now[0] = NINE + timedelta(minutes=start)                                 # of a run stands still: its passes are at one time)
+        run_loop(d, stop, poll_seconds=0, max_passes=4)
+    assert [(line["file"], line["time"][11:16]) for line in review_lines(d)] == [("kapot.pdf", "09:00")]
+    (inbox / "kapot.pdf").unlink()                                               # it leaves the folder, and is given anew later
+    now[0] = NINE + timedelta(minutes=30)
+    run_loop(d, stop, poll_seconds=0, max_passes=1)
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    for start in (40, 50):
+        now[0] = NINE + timedelta(minutes=start)
+        run_loop(d, stop, poll_seconds=0, max_passes=3)
+    assert [(line["file"], line["time"][11:16]) for line in review_lines(d)] == [("kapot.pdf", "09:00"), ("kapot.pdf", "09:40")]
+
+
+def test_an_e_mail_with_a_failing_attachment_becomes_one_item_named_by_the_e_mail(tmp_path, madeup_out):
+    """The file that stays is the e-mail: its attachment that raised is what the error line names, but the review item names the file
+    in the folder, as the file set aside after STAY_DAYS days is named; the attachment that was handled is no item."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    root, inbox = d.settings.cases_root, d.settings.watched_folder
+    mail = EmailMessage()
+    mail["From"], mail["To"], mail["Subject"] = "s01@example.com", "aid@example.com", "Orderbevestiging"
+    mail.set_content("Bijgaand onze orderbevestiging.")
+    mail.add_attachment((madeup_out / "MU01_conf.pdf").read_bytes(), maintype="application", subtype="pdf", filename="MU01_conf.pdf")
+    mail.add_attachment(b"not a PDF", maintype="application", subtype="pdf", filename="kapot.pdf")
+    (inbox / "m.eml").write_bytes(bytes(mail))
+    loop = _Loop(d)
+    passes(loop, now, range(0, 6))
+    [line] = review_lines(d)
+    assert (line["file"], line["reason"], line["sha256"]) == ("m.eml", STUCK, sha256_file(inbox / "m.eml"))
+    assert [(item.file, item.reason) for item in aid_status.review_items(root, now[0])] == [("m.eml", "stuck")]
+
+
+def test_a_file_that_cannot_be_moved_is_no_error_and_never_an_item(tmp_path, madeup_out, monkeypatch):
+    """A file that stays because the aid handled it and another program holds it, so that it cannot be moved to processed/, has no
+    error: the pass it stays at counts for nothing, so that no review item stands for what became a case."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    inbox = d.settings.watched_folder
+    shutil.copy(madeup_out / "MU01_po_v1.pdf", inbox / "Inkooporder 250101.pdf")
+    rename = Path.rename
+
+    def refused(self, target):
+        if self.name == "Inkooporder 250101.pdf" and self.parent == inbox:
+            raise PermissionError(13, "made-up: the file is in use by another program")
+        return rename(self, target)
+    monkeypatch.setattr(Path, "rename", refused)
+    loop = _Loop(d)
+    passes(loop, now, range(0, 6))
+    assert (inbox / "Inkooporder 250101.pdf").exists() and not (d.settings.cases_root / REVIEW_ITEMS_FILE).exists()
+
+
+def test_an_item_that_cannot_be_written_is_tried_again_at_the_next_pass_and_logged_once(tmp_path, madeup_out):
+    """A review_items.jsonl that cannot be written (a folder in its place here; another program could hold it) is logged once in a run
+    of the loop as the stage "review item", with the class of the error and never a path, and the pass goes on; the item is written at
+    the first later pass at which the file is still an error and the file can be written, once."""
+    now = [NINE]
+    d = stuck_deps(tmp_path, madeup_out, now)
+    root, inbox = d.settings.cases_root, d.settings.watched_folder
+    (root / REVIEW_ITEMS_FILE).mkdir(parents=True)
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    loop = _Loop(d)
+    passes(loop, now, range(0, 6))
+    log = [line.split(" ", 1)[1].replace("PermissionError", "IsADirectoryError") for line in (root / "runner.log").read_text(encoding="utf-8").splitlines()
+           if " review item: " in line]
+    assert log == ["review item: IsADirectoryError: the review item of a file that stays could not be written; it is tried again at the next pass"]
+    (root / REVIEW_ITEMS_FILE).rmdir()
+    passes(loop, now, range(6, 9))
+    [line] = review_lines(d)
+    assert (line["file"], line["time"][11:16]) == ("kapot.pdf", "09:06")
+    log = (root / "runner.log").read_text(encoding="utf-8")
+    assert "review item: ran after an earlier failure" in log and str(root) not in " ".join(
+        line for line in log.splitlines() if " review item: " in line)
+
+
+def test_with_stuck_files_to_review_off_a_file_that_stays_makes_no_item_and_no_new_key(tmp_path, madeup_out):
+    """The setting is off by default (rule: every new behaviour is a setting, off until the buyer's company decides): a file that
+    stays in the watched folder as an error for many passes more than three makes no review item, writes no review_items.jsonl, and
+    the loop's own record of the file and the state's copy of it hold the keys they held before package P31 and no "passes" and no
+    "reviewed". The same folder with the setting on makes the item at the third pass and the record then holds both keys."""
+    now = [NINE]
+    d = waiting_deps(tmp_path, madeup_out, now)
+    root, inbox = d.settings.cases_root, d.settings.watched_folder
+    (inbox / "kapot.pdf").write_bytes(b"not a PDF")
+    loop = _Loop(d)
+    passes(loop, now, range(0, 8))
+    assert not (root / REVIEW_ITEMS_FILE).exists() and aid_status.review_items(root, now[0]) == []
+    assert set(loop.intake.record["kapot.pdf"]) == {"sha256", "since", "written", "waiting"}
+    assert set(intake_record(d)["kapot.pdf"]) == {"sha256", "since", "written"}
+    on = d.model_copy(update={"settings": d.settings.model_copy(update={"stuck_files_to_review": True, "cases_root": tmp_path / "on_cases"})})
+    loop = _Loop(on)
+    passes(loop, now, range(10, 14))
+    assert [line["file"] for line in review_lines(on)] == ["kapot.pdf"]
+    assert set(loop.intake.record["kapot.pdf"]) == {"sha256", "since", "written", "waiting", "passes", "reviewed"}

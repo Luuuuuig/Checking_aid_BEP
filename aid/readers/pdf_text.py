@@ -8,6 +8,10 @@ A PDF that holds only a scanned image has no words and so no lines.
 
 Page and line numbers start at 1 everywhere in the aid (SourceRef.page, SourceRef.line, TextLine, render_page).
 
+PDFium, the library that draws a page (render_page here, the readers of aid/readers/ocr_text.py), is not safe across threads: the intake,
+the reader and the review page each run in a thread of their own. RENDER_LOCK is the one lock that every call into PDFium holds in
+this package, so that two threads never use it at the same moment. The text layer is read with pdfplumber, which needs no lock.
+
 Words. pdfplumber joins characters less than 3 points apart into one word, so two cells that a PDF prints close together, a price
 and its basis for one, are one word. extract_rows(cut_cells=True), which the PO layout reader uses, cuts such a word again: where
 the gap between two of its characters is wider than the spacing of its letters (the lower median of its gaps) by more than CELL_GAP.
@@ -15,6 +19,7 @@ A word printed with ordinary letter spacing, or with its letters spread evenly, 
 which has one gap only. The other readers keep pdfplumber's words.
 """
 import io
+import threading
 import unicodedata
 from pathlib import Path
 from typing import BinaryIO
@@ -25,6 +30,7 @@ from pydantic import BaseModel
 
 LINE_TOLERANCE = 3.0         # points: a word joins the line of the first word above it when their tops differ by at most this
 CELL_GAP = 1.0               # points: with cut_cells, a gap this much wider than the spacing of a word's letters cuts the word
+RENDER_LOCK = threading.RLock()   # held by every call into PDFium, which is not safe across threads (see the module docstring)
 
 
 class TextLine(BaseModel):
@@ -139,8 +145,8 @@ def page_count(pdf: Path) -> int:
 
 def render_page(pdf: Path, page: int, dpi: int = 150) -> bytes:
     """Page `page` (counted from 1) of the PDF as the bytes of a PNG image at `dpi` dots per inch. A scanned PDF renders like any other.
-    Raises ValueError for a page the PDF does not have."""
-    with pdfium.PdfDocument(pdf) as document:
+    Raises ValueError for a page the PDF does not have. PDFium is used under RENDER_LOCK."""
+    with RENDER_LOCK, pdfium.PdfDocument(pdf) as document:
         if not 1 <= page <= len(document):
             raise ValueError(f"{Path(pdf).name} has no page {page}: its pages are 1 to {len(document)}")
         image = document[page - 1].render(scale=dpi / 72).to_pil()

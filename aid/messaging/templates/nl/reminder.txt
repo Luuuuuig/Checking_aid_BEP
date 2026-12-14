@@ -1,0 +1,17 @@
+Geachte heer, mevrouw,
+
+Hartelijk dank voor uw orderbevestiging van onze inkooporder PO {{ po }}.
+Bij de controle stelden wij u {{ "een vraag" if count == 1 else "vragen" }}, waarop wij nog geen antwoord hebben ontvangen:
+
+{% for question in asked %}
+- {{ question.subject }}, verstuurd op {{ question.sent_on }}
+{% endfor %}
+
+Wilt u {{ "die vraag" if count == 1 else "die vragen" }} alsnog beantwoorden door op {{ "die e-mail" if count == 1 else "die e-mails" }} te reageren? Hebt u al geantwoord, dan kunt u deze herinnering negeren.
+
+Met vriendelijke groet,
+
+Inkoop
+{% if buyer_name %}
+{{ buyer_name }}
+{% endif %}

@@ -1,0 +1,11 @@
+file,class,po_number,to_buyer,reason,item_code,quantity,unit,price,date
+p01_column.pdf,confirmation,253101,no,,KM-3101,100,pc,2.00,2026-11-16
+p02_description.pdf,confirmation,253102,no,,KM-3102,100,pc,2.00,2026-11-16
+p03_sentence.pdf,confirmation,253103,no,,KM-3103,100,pc,2.00,2026-11-16
+p04_none.pdf,confirmation,253104,yes,the pack size is printed nowhere: unknown unit conversion,KM-3104,4,box,50.00,2026-11-16
+p05_two_sizes.pdf,confirmation,253105,yes,two pack sizes for one article: the pack size is in doubt,KM-3105,2,box,50.00,2026-11-16
+p05_two_sizes.pdf,confirmation,253105,yes,two pack sizes for one article: the pack size is in doubt,KM-3105,2,box,40.00,2026-11-16
+p06_half_box.pdf,confirmation,253106,yes,"4,5 boxes of 25 is no whole number of pieces",KM-3106,4.5,box,50.00,2026-11-16
+p07_not_exact.pdf,confirmation,253107,yes,"50,00 for 3 pieces is no exact price per piece",KM-3107,10,box,50.00,2026-11-16
+p08_amount.pdf,confirmation,253108,yes,the line amount disagrees with the quantity in boxes: the pack size is in doubt,KM-3108,100,box,50.00,2026-11-16
+p09_differs.pdf,confirmation,253109,yes,"the price differs: 2,10 per piece against 2,00",KM-3109,100,pc,2.10,2026-11-16

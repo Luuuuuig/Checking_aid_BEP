@@ -171,7 +171,7 @@ HEADER = ("po_reference", "version_hint", "document_date", "supplier", "currency
 PAGE_LINES = 60                                  # the lines of page 1 the table shows
 PASSES = 120                                     # seconds: two passes of the runner, which makes one every 60 (aid/runner.py)
 _ASKED = dict(zip(HEADER, ("po_label", "version_label", "date_label", "supplier_label", "currency_label", "incoterm_label")))   # their labels
-_CELLS = tuple(field for field in DocLine.model_fields if field != "line_id")          # the cells of an order line, in their order
+_CELLS = tuple(name for name, field in DocLine.model_fields.items() if field.annotation is DocValue)      # the cells of an order line, in their order
 _NUMBERS = ("quantity", "unit_price", "price_basis", "discount_pct", "net_price")       # the cells that hold a number
 _SENDERS = TypeAdapter(Settings.model_fields["po_senders"].annotation)                 # the setting's own rule for its entries
 _WHOLE = re.compile(r"[0-9]+")

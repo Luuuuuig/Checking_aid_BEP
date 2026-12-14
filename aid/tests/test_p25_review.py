@@ -5,9 +5,10 @@ and the marks on the two documents with the number of their point and a dashed e
 (Task 3 part B) the block of such a line in the decision panel of layout B, its three choices, and the count of a block as one point.
 
 The case of these tests is MU10 (purchase order 250110) run on the recorded reading with the quote of line 1 changed by one digit,
-as MU10 was read before the repair of the quoted line (0659a2c): every value of line 1, its item code too, is then unsure, so line
-1 is paired with no line of the purchase order and gives five items "match uncertain". Made-up data only; the AI service is a
-stand-in client, and nothing leaves the PC."""
+as MU10 was read before the repair of the quoted line (0659a2c), and with the item code of line 1 marked unsure by the reader
+itself: since the repair of 7 December 2026 the aid finds a value that is printed once without its quote, so a wrong quote alone
+no longer makes the code unsure. The item code of line 1 is then unsure, so line 1 is paired with no line of the purchase order
+and gives five items "match uncertain". Made-up data only; the AI service is a stand-in client, and nothing leaves the PC."""
 import io
 import json
 import math
@@ -56,7 +57,9 @@ def mu10(tmp_path, madeup_out, client):
 
 def unsure_case(tmp_path, madeup_out):
     """MU10 with the code of line 1 unsure (see the module docstring)."""
-    return mu10(tmp_path, madeup_out, StandIn(quoting_line_1(recorded_answer(madeup_out), PRINTED.replace("20,00", "21,00"), "5 %")))
+    answer = json.loads(quoting_line_1(recorded_answer(madeup_out), PRINTED.replace("20,00", "21,00"), "5 %"))
+    answer["lines"][0]["item_code"]["uncertain"] = True
+    return mu10(tmp_path, madeup_out, StandIn(json.dumps(answer)))
 
 
 def shown(d, c) -> tuple:

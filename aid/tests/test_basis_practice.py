@@ -279,7 +279,7 @@ def test_the_screen_finds_no_miss_in_the_values_beside_the_basis(case):
     doc, score = read_printed(case, basis_on_the_line_only=True)
     assert [error for error in score.errors if error["field"] != "price_basis"] == []
     values = [getattr(doc, name) for name in ("po_reference", "version_hint", "supplier", "document_date", "currency", "incoterm")]
-    values += [getattr(line, name) for line in doc.lines for name in type(line).model_fields if name not in ("line_id", "price_basis")]
+    values += [getattr(line, name) for line in doc.lines for name in type(line).model_fields if name not in ("line_id", "price_basis", "pack")]
     assert [value.text for value in values if value.uncertain] == []
 
 

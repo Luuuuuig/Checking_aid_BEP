@@ -111,7 +111,8 @@ def test_recent_gives_the_newest_first_and_passes_a_damaged_line_over(tmp_path):
                         *(json.dumps({"time": "2026-11-18T10:33:00", "file": "x.pdf", "outcome": outcome, "detail": detail})
                           for outcome, detail in (("po", "250108"), ("po", "250108 vx"), ("export", "3"), ("export", "3 x"),
                                                   ("case", "250108"), ("guess", "250108_gisteren"), ("answer", "x"),
-                                                  ("recheck", "a/b_20261118T103205"), ("bounce", ""), ("auto", "250117"),
+                                                  ("recheck", "a/b_20261118T103205"), ("recheck_manual", "a/b_20261118T103205"),
+                                                  ("bounce", ""), ("auto", "250117"),
                                                   ("unread", ""), ("unread", "250116"), ("own", "250117"),
                                                   ("set_aside", "dertig"), ("set_aside", "-3")))):
             f.write(damaged + "\n")
@@ -156,8 +157,21 @@ LABELS = [  # (outcome, detail, Dutch, English): every outcome, and every reason
     ("answer", "250117_20261116T080000", "Antwoord van een leverancier bij de zaak gelegd", "A supplier's answer filed with its case"),
     ("recheck", "250101_20261112T090200", "Inkooporder 250101 is binnen: de wachtende zaak is opnieuw gecontroleerd",
      "Purchase order 250101 is in: the waiting case was checked again"),
+    ("recheck_manual", "250101_20261112T090200", "Opnieuw ter controle aangeboden voor inkooporder 250101",
+     "Submitted again for purchase order 250101"),
+    ("recheck_manual", "unknown_20261112T090200", "Opnieuw ter controle aangeboden (inkoopordernummer onbekend)",
+     "Submitted again (purchase order number unknown)"),
     ("skipped", "duplicate", "Al eerder ontvangen: niets gedaan", "Received before: nothing done"),
-    ("skipped", "invoice", "Geen inkooporder of orderbevestiging: niets gedaan", "No purchase order or order confirmation: nothing done"),
+    ("skipped", "invoice", "Herkend als een factuur: geen inkooporder of orderbevestiging, niets gedaan",
+     "Recognised as an invoice: no purchase order or order confirmation, nothing done"),
+    # a document skipped by its class says whether OCR or the decider gave the class (P31, Task 12a, row 1.4)
+    ("skipped", "packing_slip:ocr", "Herkend als een pakbon, aan de woorden die tekstherkenning (OCR) uit de scan las: geen inkooporder of "
+     "orderbevestiging, niets gedaan", "Recognised as a packing slip, by the words text recognition (OCR) read from the scan: no purchase "
+     "order or order confirmation, nothing done"),
+    ("skipped", "quotation:decider", "Door de assistent gekozen als een offerte: geen inkooporder of orderbevestiging, niets gedaan",
+     "Chosen by the assistant as a quotation: no purchase order or order confirmation, nothing done"),
+    ("skipped", "other", "Herkend als een ander soort document: geen inkooporder of orderbevestiging, niets gedaan",
+     "Recognised as another kind of document: no purchase order or order confirmation, nothing done"),
     ("skipped", "unsupported file type: .docx", "Dit soort bestand leest de assistent niet", "The assistant does not read this kind of file"),
     ("skipped", "unsupported file type: no extension", "Dit soort bestand leest de assistent niet",
      "The assistant does not read this kind of file"),
@@ -193,6 +207,19 @@ LABELS = [  # (outcome, detail, Dutch, English): every outcome, and every reason
     # the buyer's own message that names a question (the review round of Task 44)
     ("own", "250117_20261116T080000", "Uw eigen bericht bij de zaak gelegd; dit telt niet als antwoord van de leverancier",
      "Your own message filed with the case; this does not count as the supplier's answer"),
+    # a scan read with OCR that the intake leaves to the buyer (P31, Task 4)
+    ("skipped", "scan: PO number without an item code of its order",
+     "Scan met een inkoopordernummer zonder artikelcode van die order: bekijk dit document zelf",
+     "A scan with a purchase order number without an item code of that order: look at this document yourself"),
+    ("skipped", "scan: order of another supplier than the sender's",
+     "Scan met een inkooporder van een andere leverancier dan de afzender: bekijk dit document zelf",
+     "A scan with a purchase order of another supplier than the sender: look at this document yourself"),
+    # a number that may be a misreading, and a document of too many scanned pages (P31, fix A)
+    ("skipped", "scan: PO number read without enough certainty",
+     "Scan met een inkoopordernummer dat de assistent niet zeker kon lezen: bekijk dit document zelf",
+     "A scan with a purchase order number the assistant could not read with certainty: look at this document yourself"),
+    ("skipped", "scan: too many scanned pages to read", "Te veel gescande pagina's om te lezen: bekijk dit document zelf",
+     "Too many scanned pages to read: look at this document yourself"),
 ]
 
 
@@ -204,10 +231,32 @@ def test_each_outcome_has_its_label_in_both_languages(outcome, detail, dutch, en
 
 def test_every_outcome_and_every_class_has_a_label():
     """Every outcome of the intake file has its label, and so has every class the scan skips a document by (all but a PO and a
-    confirmation, which it files): a document of another class is no purchase order or confirmation."""
+    confirmation, which it files): a document of another class is no purchase order or confirmation, and the label names the class
+    (row 1.4: a pakbon, a factuur, an offerte, another kind of document), with who gave it behind it when OCR or the decider did."""
     assert set(intake.OUTCOMES) == {outcome for outcome, *_ in LABELS}
-    for doc_class in set(get_args(DocClass)) - {"po_pdf", "confirmation"}:
-        assert shown({"outcome": "skipped", "detail": doc_class}, "nl") == "Geen inkooporder of orderbevestiging: niets gedaan", doc_class
+    names = {"packing_slip": "een pakbon", "invoice": "een factuur", "quotation": "een offerte", "other": "een ander soort document"}
+    assert set(names) == set(get_args(DocClass)) - {"po_pdf", "confirmation"}
+    for doc_class, name in names.items():
+        assert shown({"outcome": "skipped", "detail": doc_class}, "nl") == f"Herkend als {name}: geen inkooporder of orderbevestiging, niets gedaan"
+        assert shown({"outcome": "skipped", "detail": f"{doc_class}:ocr"}, "nl").startswith(f"Herkend als {name}, aan de woorden die")
+        assert shown({"outcome": "skipped", "detail": f"{doc_class}:decider"}, "nl").startswith(f"Door de assistent gekozen als {name}:")
+
+
+def test_a_skip_by_class_never_shows_the_text_of_the_document_or_a_source_it_does_not_know():
+    """The label of a document skipped by its class is a fixed sentence of the page (the class and who gave it): whatever follows the
+    colon of its detail, a text that is no source (the document's own words, a made-up source) is never shown, and the label is then
+    that of the class alone, in both languages; a class the table does not know has the label of any reason it does not know."""
+    for language in ("nl", "en"):
+        plain = shown({"outcome": "skipped", "detail": "invoice"}, language)
+        for detail in ("invoice:Factuur 2026 van S01", "invoice:", "invoice:ocr:ocr", "invoice:OCR", "invoice: decider"):
+            assert shown({"outcome": "skipped", "detail": detail}, language) == plain, detail
+        assert shown({"outcome": "skipped", "detail": "contract:decider"}, language) == shown({"outcome": "skipped", "detail": "x"}, language)
+        assert shown({"outcome": "skipped", "detail": "po_pdf:ocr"}, language) == shown({"outcome": "skipped", "detail": "x"}, language)
+        assert shown({"outcome": "skipped", "detail": "confirmation"}, language) == shown({"outcome": "skipped", "detail": "x"}, language)
+    from aid.review.i18n import STRINGS
+    for key in ("files_skipped:class", "files_skipped:class_ocr", "files_skipped:class_decider", *(f"files_class:{c}" for c in (
+            "packing_slip", "invoice", "quotation", "other"))):
+        assert key in STRINGS["nl"] and key in STRINGS["en"] and "\u2014" not in STRINGS["nl"][key] + STRINGS["en"][key], key
 
 
 def skip_reasons() -> list[ast.expr]:
@@ -238,6 +287,7 @@ def test_every_reason_the_scan_skips_a_document_for_has_its_own_label():
     assert {reason.split(":")[0] for reason in reasons} >= {"duplicate", "no attachment", "unsupported file type", NOT_AN_EXPORT,
                                                             TRYOUT_OUTSIDE, "no text layer; class unknown", "more than one PO number",
                                                             NO_ORDER_LINES}
+    assert {"scan: PO number without an item code of its order", "scan: order of another supplier than the sender's"} <= set(reasons)
     for reason in reasons:
         for language in ("nl", "en"):
             assert shown({"outcome": "skipped", "detail": reason}, language) != shown({"outcome": "skipped", "detail": "?"}, language), reason
@@ -320,20 +370,14 @@ def test_the_texts_of_the_tab_in_both_languages():
     table does not know."""
     from aid.review.i18n import STRINGS
     nl, en = STRINGS["nl"], STRINGS["en"]
-    texts = {"files_tab": ("Bestanden", "Files"), "files_title": ("Een bestand aan de assistent geven", "Give a file to the assistant"),
-             "files_intro": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf of e-mail); de assistent verwerkt het "
-                             "binnen een minuut.",
-                             "Give a purchase order from Exact (PDF) or an order confirmation (PDF or e-mail) here; the assistant handles it "
-                             "within a minute."),
-             "files_intro_export": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf of e-mail) of een export uit Exact "
-                                    "(Excel of csv); de assistent verwerkt het binnen een minuut.",
-                                    "Give a purchase order from Exact (PDF), an order confirmation (PDF or e-mail) or an export from Exact "
-                                    "(Excel or CSV) here; the assistant handles it within a minute."),
+    texts = {"files_tab": ("Bestanden", "Files"), "files_title": ("Bestand toevoegen", "Add a file"),
+             "files_intro": ("Kies een inkooporder of orderbevestiging en geef het bestand aan de assistent.",
+                             "Choose a purchase order or order confirmation, then give the file to the assistant."),
+             "files_intro_export": ("Kies een inkooporder, orderbevestiging of export uit Exact en geef het bestand aan de assistent.",
+                                    "Choose a purchase order, order confirmation or Exact export, then give the file to the assistant."),
              "files_choose": ("Kies een bestand", "Choose a file"), "files_give": ("Aan de assistent geven", "Give to the assistant"),
-             "files_accepted": ("{name} is aangenomen. De assistent leest het bij de volgende ronde, binnen een minuut; wat ermee "
-                                "gebeurt, komt dan vanzelf in Laatst verwerkt.",
-                                "{name} was accepted. The assistant reads it at its next pass, within a minute; what happens to it then "
-                                "appears under Handled last by itself."),
+             "files_accepted": ("{name} staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.",
+                                "{name} is queued. The result appears under Handled last after processing."),
              "files_refused:type": ("{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml).",
                                     "{name} was not accepted: the assistant reads PDF, PNG and e-mail (.eml)."),
              "files_refused:type_export": ("{name} is niet aangenomen: de assistent leest pdf, png, e-mail (.eml) en een export uit Exact "
@@ -392,6 +436,7 @@ def test_a_line_that_opened_a_case_says_what_the_case_is_now(tmp_path, madeup_ou
     tryout.write_step(8, "result", case_result(tryout.case_id, "closed", supplier="S08"))
     events = [*((f"{state}.pdf", "case", case_id) for state, case_id in made.items()),
               ("gissing.pdf", "guess", made["failed"]), ("opnieuw.pdf", "recheck", made["closed_itself"]),
+              ("handmatig.pdf", "recheck_manual", made["closed_itself"]),
               ("PROEF orderbevestiging 250108.pdf", "case", tryout.case_id), ("weg.pdf", "case", "250199_20261118T090000"),
               ("antwoord.eml", "answer", made["closed_by_you"]), ("scan.pdf", "unread", made["failed"]),
               ("PO.eml/Inkooporder.pdf", "po", "250105 v1"), ("dubbel.pdf", "skipped", "duplicate")]
@@ -410,6 +455,7 @@ def test_a_line_that_opened_a_case_says_what_the_case_is_now(tmp_path, madeup_ou
         "waiting_po.pdf": "Zaak geopend voor inkooporder 250111",
         "gissing.pdf": "Zaak geopend voor inkooporder 250105, afgeleid: kijk de zaak na. Nu: mislukt.",
         "opnieuw.pdf": "Inkooporder 250102 is binnen: de wachtende zaak is opnieuw gecontroleerd. Nu: vanzelf afgesloten.",
+        "handmatig.pdf": "Opnieuw ter controle aangeboden voor inkooporder 250102. Nu: vanzelf afgesloten.",
         "PROEF orderbevestiging 250108.pdf": "Zaak geopend voor inkooporder 250108 (proefdocument). Nu: vanzelf afgesloten.",
         "weg.pdf": "Zaak geopend voor inkooporder 250199",
         "antwoord.eml": "Antwoord van een leverancier bij de zaak gelegd",
@@ -417,13 +463,14 @@ def test_a_line_that_opened_a_case_says_what_the_case_is_now(tmp_path, madeup_ou
         "PO.eml/Inkooporder.pdf": "Inkooporder 250105 opgenomen (versie 1)",
         "dubbel.pdf": "Al eerder ontvangen: niets gedaan"}
     en = {row[1]: row[2] for row in intake.rows(root, "en", limit=50)}
-    assert (en["failed.pdf"], en["handled.pdf"], en["PROEF orderbevestiging 250108.pdf"], en["review.pdf"]) == (
+    assert (en["failed.pdf"], en["handled.pdf"], en["PROEF orderbevestiging 250108.pdf"], en["review.pdf"], en["handmatig.pdf"]) == (
         "Case opened for purchase order 250105. Now: failed.", "Case opened for purchase order 250106. Now: failed, handled by you.",
-        "Case opened for purchase order 250108 (try-out document). Now: closed by itself.", "Case opened for purchase order 250110")
+        "Case opened for purchase order 250108 (try-out document). Now: closed by itself.", "Case opened for purchase order 250110",
+        "Submitted again for purchase order 250102. Now: closed by itself.")
     for language in ("nl", "en"):
         rows = {row[1]: row[2] for row in intake.rows(root, language, limit=50)}
         for event in events:
-            if event[1] not in ("case", "guess", "recheck") or event[0] in ("review.pdf", "waiting_po.pdf", "weg.pdf"):
+            if event[1] not in ("case", "guess", "recheck", "recheck_manual") or event[0] in ("review.pdf", "waiting_po.pdf", "weg.pdf"):
                 assert rows[event[0]] == shown({"outcome": event[1], "detail": event[2]}, language), event
     assert {key: STRINGS["nl"][key] for key in STRINGS["nl"] if key.startswith("files_now")} == {
         "files_now": "{label}. Nu: {state}.", "files_now:failed": "mislukt", "files_now:handled": "mislukt, door u afgehandeld",
@@ -445,3 +492,55 @@ def test_a_purchase_order_of_the_folder_for_orders_is_shown_as_filed_with_the_ma
         [f"20261112T080030_0123456789ab.eml/{order}", "Inkooporder 250102 opgenomen (versie 1)"],
         [order, "Inkooporder 250101 opgenomen (versie 1) (uit de map voor inkooporders)"]]
     assert intake.rows(tmp_path, "en")[2][2] == "Purchase order 250101 filed (version 1) (from the folder for purchase orders)"
+
+
+# --- P31, Task 12a, row 1.5: the upload takes the picture kinds while scan_reading is on ---
+
+def test_the_upload_takes_the_picture_kinds_only_while_scan_reading_is_on(tmp_path):
+    """The scan reads a .jpg, .jpeg, .tif and .tiff file only with scan_reading on (PICTURE_DOCUMENTS of aid/sources/mailbox.py), so
+    the upload refuses them as a file of a type that is not read, as it does today, unless it is told the setting is on (`pictures`):
+    then it takes them, under their own names made safe, in whatever case their extension is written, and nothing else more: a Word
+    file is still refused, and a PNG is taken either way. ACCEPTED, the types taken without the setting, stays as it was."""
+    assert intake.PICTURES == (".jpg", ".jpeg", ".tif", ".tiff") and ACCEPTED == (".pdf", ".png", ".eml", ".xlsx", ".csv")
+    watched = tmp_path / "inbox"
+    for name in ("foto.jpg", "foto.JPEG", "scan.tif", "scan.TIFF"):
+        with pytest.raises(NotAccepted) as refused:
+            accept(given(tmp_path, name), name, watched)
+        assert (refused.value.name, refused.value.reason) == (name, "type")
+        assert not (watched / name).exists()                                  # nothing is written for a file that is refused
+        assert accept(given(tmp_path, name), name, watched, pictures=True) == watched / name
+    assert sorted(path.name for path in watched.iterdir()) == ["foto.JPEG", "foto.jpg", "scan.TIFF", "scan.tif"]
+    assert accept(given(tmp_path, "pagina.png"), "pagina.png", watched).name == "pagina.png"
+    assert accept(given(tmp_path, "pagina.png"), "pagina.png", watched, pictures=True).name == "pagina_2.png"
+    for name, data, reason in (("notes.docx", b"made-up", "type"), ("mail.msg", b"made-up", "type"), ("leeg.tif", b"", "empty"),
+                               ("Orderregels.xlsx", b"PK made-up", "export")):
+        with pytest.raises(NotAccepted) as refused:
+            accept(given(tmp_path, name, data), name, watched, pictures=True)
+        assert refused.value.reason == reason, name
+    assert accept(given(tmp_path, "Orderregels.csv", b"a;b"), "Orderregels.csv", watched, exports=True, pictures=True).name == "Orderregels.csv"
+    assert accept(given(tmp_path, "a:b?.jpg"), "a:b?.jpg", watched, pictures=True).name == "a_b_.jpg"       # the type as the scan will judge it
+
+
+def test_the_texts_of_the_upload_say_what_it_takes_with_and_without_scan_reading():
+    """The tab says which kinds of file it takes: with scan_reading on it names the pictures (JPEG and TIFF beside PNG) in its intro, in
+    the note of a file it refuses and in the words of its drop zone, each in a key of its own beside today's, which are as they were;
+    with the columns of the export set as well, the export is named too. Both languages have every key, and no text has a dash."""
+    from aid.review.i18n import STRINGS
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    keys = ("files_intro_pictures", "files_intro_export_pictures", "files_refused:type_pictures", "files_refused:type_export_pictures",
+            "other_drop_types_pictures", "other_drop_types_export_pictures")
+    for key in keys:
+        assert key in nl and key in en and nl[key] != en[key], key
+        assert "\u2014" not in nl[key] + en[key] and "\u2013" not in nl[key] + en[key], key
+    assert nl["files_refused:type_pictures"] == "{name} is niet aangenomen: de assistent leest pdf, png, jpeg, tiff en e-mail (.eml)."
+    assert en["files_refused:type_pictures"] == "{name} was not accepted: the assistant reads PDF, PNG, JPEG, TIFF and e-mail (.eml)."
+    assert nl["files_refused:type_export_pictures"] == ("{name} is niet aangenomen: de assistent leest pdf, png, jpeg, tiff, e-mail (.eml) en een "
+                                                        "export uit Exact (Excel of csv).")
+    assert nl["other_drop_types_pictures"] == "pdf, png, jpeg, tiff of e-mail (.eml), één bestand"
+    assert en["other_drop_types_export_pictures"] == "pdf, png, jpeg, tiff, e-mail (.eml) or an export from Exact (Excel or CSV), one file"
+    for strings in (nl, en):
+        for key in ("files_intro_pictures", "files_intro_export_pictures"):
+            assert "foto" in strings[key].lower() or "photo" in strings[key].lower() or "scan" in strings[key].lower(), key
+        assert "export" not in strings["files_intro_pictures"].lower()
+        assert "export" in strings["files_intro_export_pictures"].lower()
+    assert nl["files_intro"].count("jpeg") == 0 and nl["files_refused:type"] == "{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml)."

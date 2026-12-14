@@ -1,0 +1,14 @@
+file,class,po_number,to_buyer,reason,item_code,quantity,unit,price,date
+a01_total_equals.pdf,confirmation,253120,no,,KM-3120,6,pc,27.90,2026-11-16
+a01_total_equals.pdf,confirmation,253120,no,,KM-3121,500,pc,4.50,2026-11-16
+a02_one_cent_off.pdf,confirmation,253121,yes,"the total 167,41 is not 6 x 27,90 = 167,40: the price is not proven, a total only",KM-3122,6,pc,,2026-11-16
+a02_one_cent_off.pdf,confirmation,253121,no,,KM-3123,4,pc,12.50,2026-11-16
+a03_scan.pdf,confirmation,253122,no,,KM-3124,5,pc,84.20,2026-11-16
+a03_scan.pdf,confirmation,253122,no,,KM-3125,8,pc,3.15,2026-11-16
+a04_total_below.pdf,confirmation,253123,yes,"no price on the document: the total 73,20 stands on a row of its own and not on the line",KM-3126,4,pc,,2026-11-16
+t01_transport_of_one.pdf,confirmation,253124,no,,KM-3127,10,pc,12.50,2026-11-16
+t01_transport_of_one.pdf,confirmation,253124,no,,,1,pc,45.00,2026-11-16
+t02_transport_of_two.pdf,confirmation,253125,no,,KM-3128,8,pc,3.15,2026-11-16
+t02_transport_of_two.pdf,confirmation,253125,yes,"the charge states no quantity and no unit and the order line is of 2 pieces: the aid does not guess for how much of it the 45,00 is",,,,45.00,2026-11-16
+t03_transport_price_differs.pdf,confirmation,253126,no,,KM-3129,5,pc,3.20,2026-11-16
+t03_transport_price_differs.pdf,confirmation,253126,yes,"the price 52,00 differs from the 45,00 of the order line",,1,pc,52.00,2026-11-16

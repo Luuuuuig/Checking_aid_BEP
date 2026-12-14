@@ -194,3 +194,23 @@ def test_case_json_holds_the_sender_only_when_one_is_given(tmp_path):
     meta = json.loads((plain.root / "case.json").read_text(encoding="utf-8")) | {"sender": ["not", "text"]}
     (plain.root / "case.json").write_text(json.dumps(meta), encoding="utf-8")
     assert load_case(tmp_path / "cases", plain.case_id).sender is None
+
+
+def test_open_case_copies_the_record_of_a_searchable_copy_beside_it_and_lists_it_nowhere(tmp_path):
+    """P31: the searchable copy of a scan (aid/readers/ocr_text.py) has its record beside it, <the copy without .pdf>.ocr.json, and
+    a case that holds the copy must hold the record beside it, or the copy would pass for a PDF with a text layer of its own, whose
+    lines need no confidence. open_case copies the record into input/ with the copy, before case.json is written, and case.json
+    lists the copy and the original only. A case opened again from the input files of another (the runner does it for a case that
+    waited for its PO) keeps the record, and a file with no record beside it gets nothing more."""
+    copy = put(tmp_path, "scan.searchable.pdf", b"%PDF-1.4 made-up copy")
+    record = put(tmp_path, "scan.searchable.ocr.json", b'{"original": "scan.pdf", "sha256": "0", "lines": []}\n')
+    original = put(tmp_path, "scan.pdf", b"%PDF-1.4 made-up scan")
+    case = open_case(tmp_path / "cases", "confirmation", [copy, original], "250123", NOW)
+    assert sorted(path.name for path in (case.root / "input").iterdir()) == ["scan.pdf", "scan.searchable.ocr.json", "scan.searchable.pdf"]
+    assert (case.root / "input" / "scan.searchable.ocr.json").read_bytes() == record.read_bytes()
+    assert [path.name for path in case.input_files] == ["scan.searchable.pdf", "scan.pdf"]
+    assert [entry["name"] for entry in json.loads((case.root / "case.json").read_text(encoding="utf-8"))["files"]] == ["scan.searchable.pdf", "scan.pdf"]
+    again = open_case(tmp_path / "cases", "confirmation", case.input_files, "250124", NOW)
+    assert sorted(path.name for path in (again.root / "input").iterdir()) == ["scan.pdf", "scan.searchable.ocr.json", "scan.searchable.pdf"]
+    plain = open_case(tmp_path / "cases", "confirmation", [original], "250125", NOW)
+    assert [path.name for path in (plain.root / "input").iterdir()] == ["scan.pdf"]

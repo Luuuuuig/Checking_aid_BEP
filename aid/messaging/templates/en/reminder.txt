@@ -1,0 +1,17 @@
+Dear Sir or Madam,
+
+Thank you for your order confirmation of our purchase order PO {{ po }}.
+When we checked it, we asked you {{ "a question" if count == 1 else "questions" }}, to which we have not yet received an answer:
+
+{% for question in asked %}
+- {{ question.subject }}, sent on {{ question.sent_on }}
+{% endfor %}
+
+Could you still answer {{ "it" if count == 1 else "them" }} by replying to {{ "that e-mail" if count == 1 else "those e-mails" }}? If you have already answered, please ignore this reminder.
+
+Kind regards,
+
+Purchasing
+{% if buyer_name %}
+{{ buyer_name }}
+{% endif %}

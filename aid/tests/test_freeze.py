@@ -66,7 +66,8 @@ def test_the_freeze_record_in_a_git_checkout(settings_file, repo, monkeypatch):
     assert record["settings"]["authorization_limit"] == "set" and record["settings"]["model"] == settings.model == record["model"]
     assert record["settings"]["price_pct"] == str(settings.price_pct)
     prompts = {prompt["path"]: prompt for prompt in record["prompts"]}
-    assert sorted(prompts) == ["aid/readers/prompts/decide.md", "aid/readers/prompts/read_document.md"]
+    assert sorted(prompts) == ["aid/readers/prompts/check_form.md", "aid/readers/prompts/check_order.md", "aid/readers/prompts/decide.md",
+                               "aid/readers/prompts/read_document.md"]
     assert prompts["aid/readers/prompts/read_document.md"] == {
         "path": "aid/readers/prompts/read_document.md", "marker": "<!-- read_document v2 -->", "version": "v2",
         "sha256": hashlib.sha256((REPO_ROOT / PROMPTS / "read_document.md").read_bytes()).hexdigest()}

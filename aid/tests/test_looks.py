@@ -788,3 +788,11 @@ def test_grootboek_bar_drops_its_navy_in_forced_colours():
     selectors = ('html:root[data-look="grootboek"] body #page-head#page-head',
                  'html:root[data-look="grootboek"] body .page-tabs > .tab-wrapper:not(#ia-still)')
     assert forced[", ".join(selectors)] == {"border-image": "none"}
+
+
+def test_the_chosen_order_of_the_field_that_places_a_document_never_runs_under_the_arrow():
+    """Found in the browser look of P31 (Task 11): the field "Bij welke inkooporder hoort dit?" holds the order and its reason in one long text, which
+    the closed field clipped at its edge under the arrow of the dropdown ("... in het d" with the arrow on the last letters). The text of the field
+    leaves room for the arrow and ends in an ellipsis where it is cut; the opened list wraps the whole reason, as it did."""
+    [body] = [text for selector, text in rules(look.REVIEW_CSS) if selector == "#review-place-choice input"]
+    assert "text-overflow: ellipsis" in body and re.search(r"padding-right: (3[2-9]|[4-9]\d)px", body)

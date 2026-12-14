@@ -2,19 +2,22 @@
 
 scan_folder looks at the files that lie directly in the folder, in the order of their names. It does not look at the folders in
 it, so it never touches processed/. It runs no pipeline: it reads the first page of a document and, for a confirmation without a
-PO number, the quick parser read that the PO store needs, and it opens the case or files the PO.
+PO number, the quick parser read that the PO store needs, and it opens the case or files the PO. A configured scan reader can
+recognize a confirmation that otherwise has no class or text layer. A PO linked using its transcription is presented for review.
 
 Unpacking. An .eml file is opened with the standard library's email package (extract_eml). Its text is the subject and the body,
 and each attachment, at whatever depth the e-mail packs it, is handled as a file of its own, with the text of the e-mail as context.
-An attached e-mail is one attachment and is not opened. A .pdf or .png file is handled as it is. A .csv or .xlsx file is an export
-of the ERP when the setting export_columns is not empty and one of its rows holds every column title of that map (is_export of
-aid/readers/po_export.py; see "Exports" below). While export_columns is set, any other .csv or .xlsx file is skipped as
+An attached e-mail is one attachment and is not opened. A .pdf or .png file is handled as it is, and with the setting scan_reading
+on so is a .jpg, .jpeg, .tif or .tiff file (PICTURE_DOCUMENTS; see "Scans" below). A .csv or .xlsx file is an export of the ERP when the setting
+export_columns is not empty and one of its rows holds every column title of that map (is_export of aid/readers/po_export.py; see
+"Exports" below). While export_columns is set, any other .csv or .xlsx file is skipped as
 "spreadsheet without the export's column titles" (NOT_AN_EXPORT): no row of it holds every title of the map, a price list for one,
 or it cannot be read as a table at all, a damaged workbook or a CSV file in an encoding the export reader does not read; so the
 digest says why the file was not read. With export_columns empty every spreadsheet is a file of another type. A file or an
 attachment of another type is skipped as an unsupported file type, and an e-mail without attachments as "no attachment". In the
 list of skipped items an attachment is named "<e-mail>/<attachment>", and a file that is not in an e-mail by its own name; the list
-is by file, and an e-mail's attachments are in their order in the e-mail. The attachments are written into a folder of the scan's
+is by file, and an e-mail's attachments are in their order in the e-mail. With the setting body_as_confirmation on, an e-mail without an
+attachment may be read as the confirmation itself (see "The body of an e-mail" below). The attachments are written into a folder of the scan's
 own under <cases_root>/tmp/work (work_copy_folder of aid/case.py), made when the scan has an e-mail and removed when the scan is
 done, and never into the system's temporary folder, outside the aid's folders.
 
@@ -38,12 +41,12 @@ forwarded it) or of po_senders, or whose reply address is not one address with n
 aid/settings.py) or cannot be written as UTF-8 (a header in raw 8-bit bytes); the case then opens without a sender.
 
 Duplicates. A document whose sha256 is already an input file of a case is skipped as "duplicate", whatever it would have been. The
-cases are searched for it once for each file, before the classification, so that a file that is sent again costs no decision and is a
-duplicate also when the decider cannot be reached. A copy of a confirmation in the same scan, which has no case yet when it is
-classed, is found when its turn comes, by the hashes of the confirmations that this scan has opened a case for. Three kinds of
-document are not searched for: an export of the ERP, which is told apart before the search, a PDF that the layout of the settings
-makes a PO PDF (see "A PO layout in the settings" below), and a purchase order of the folder for orders, a PO PDF by its name (see "A
-purchase order of the folder for orders" below).
+cases are searched for it once for each file, before the classification (and before a scan is read with OCR), so that a file that is
+sent again costs no decision and no reading and is a duplicate also when the decider cannot be reached. A copy of a confirmation in
+the same scan, which has no case yet when it is classed, is found when its turn comes, by the hashes of the confirmations that this
+scan has opened a case for. Three kinds of document are not searched for: an export of the ERP, which is told apart before the
+search, a PDF that the layout of the settings makes a PO PDF (see "A PO layout in the settings" below), and a purchase order of the
+folder for orders, a PO PDF by its name (see "A purchase order of the folder for orders" below).
 
 Exports. An export of the ERP, the order lines saved from an overview, gives a cart pre-check its PO side (aid/readers/po_export.py).
 It is filed with PoStore.from_export and the three export settings: each of its POs whose rows differ from those of the PO's latest
@@ -75,11 +78,12 @@ on the first page, in lower case and without accents ("Factuuradres" is not "fac
 3. Otherwise the keywords of the other classes count anywhere on the page, class by class in the order of KEYWORDS: packing_slip,
    invoice, quotation.
 When no keyword is found the decider is asked, if there is one: a "document_type" decision with the classes as options and the file
-name, the first page and the text of the e-mail as context. Its choice counts when its confidence is at least MIN_CONFIDENCE.
+name, the first page and the text of the e-mail as context, and, for a scan read with OCR, the picture of its first page (see "Scans"
+below). Its choice counts when its confidence is at least MIN_CONFIDENCE.
 Otherwise the class is "other". A document without a text layer (a scan, a PNG) has no first page to read, so only the decider can
-class it. When it cannot, the document is skipped as "no text layer; class unknown" and a review item is written. When it classes the
-document as "other" with confidence, the document is skipped as "other" and no review item is written: the aid then knows that it is
-not a document it handles, a signature image for one.
+class it, unless scan_reading is on (see "Scans" below). When it cannot, the document is skipped as "no text layer; class unknown" and a
+review item is written. When it classes the document as "other" with confidence, the document is skipped as "other" and no review item
+is written: the aid then knows that it is not a document it handles, a signature image for one.
 
 A PO layout in the settings. With settings.po_layout set, the layout of the PO PDF that the ERP e-mails, the first page of every PDF
 is first held against that layout, as the layout reader reads it (layout_first_page and fits of aid/readers/po_pdf.py: the whole
@@ -138,7 +142,8 @@ What happens to a document, by class:
           template does not fit the PDF, no PO or several) the case is opened with no PO number, which the routing sends to review
           because no version can be chosen. The pipeline's own reader may still read the file in full. po_without_number gives this
           PO of a document, so that the runner links a case without a number as the scan would link its document.
-  The case is opened with the document as its only input file. Cases of one PO opened in the same second would get one case id, so a
+  The case is opened with the document as its only input file (a scan read with OCR: the searchable copy, then the document; see
+  "Scans" below). Cases of one PO opened in the same second would get one case id, so a
   later case is opened one second after the earlier one, and so on, until its id is free (open_free). A PO found otherwise than as the
   pattern's one number, a held number among several numbers of the pattern, a held number or the lines, is the aid's guess: its case
   is opened with po_found_by in its case.json saying how (FOUND_AMONG_NUMBERS, FOUND_HELD_NUMBER, FOUND_BY_LINES), and the pipeline
@@ -167,6 +172,85 @@ regard to case and accents, with no letter, digit or underscore touching them. T
 of page 1 of extract_lines of aid/readers/pdf_text.py, as _first_page_text joins them), and a PO number holds a digit in both readers
 of the store.
 
+The body of an e-mail (package P31, Task 12a, row 1.6 of the table of the design). With the setting body_as_confirmation on, an e-mail
+that has no attachment is not skipped at once as "no attachment" but its body is looked at (body_of: the plain-text part, else the HTML
+part with its tags taken off, a line to each line of text, without the subject). When that text names exactly one PO number that the
+store holds, as a token of its own, with an item code of that PO standing in the same text (held_numbers, as for a number the pattern
+does not find), and its words are no other kind of document's (the keywords class it as a confirmation or as nothing: a body that says
+"factuur" or "pakbon", or that begins with the title of a purchase order, is none, and a purchase order is never filed from a body), the
+aid writes the text as a PDF with a text layer (_write_body_pdf: reportlab in its invariant mode, a standard font, A4, a text line of
+the PDF for each line of the body, a line wider than the page broken after a word, as many pages as it takes) in a folder of the scan's
+own work folder, <cases_root>/tmp/work, named <the e-mail's name without .eml>.body.pdf (_body_pdf), and handles it as a document that
+came as an attachment of that e-mail: listed as "<e-mail>/<e-mail>.body.pdf", searched for as a duplicate by its sha256 (the same body
+gives the same bytes, so the same text sent twice is a duplicate), a confirmation without being classed (the decider is not asked)
+and never read with OCR, and placed by the PO numbers of the e-mail and of the text as any confirmation is: a case whose po_found_by
+says how the PO was found when not as the pattern's one number, which the pipeline then sends to the buyer. The e-mail moves to
+processed/ as any file that was handled. An e-mail whose body names no held order, or no item code of it, or two held orders each
+with an item code (nobody can say which it confirms), or whose words are another kind of document's, and an e-mail with an attachment
+of any type, is handled as before: skipped as "no attachment", or by its attachments. With the setting off the body is never looked at.
+
+Scans (package P31). With the setting scan_reading on, a page that is a picture is read with text recognition on the PC (OCR;
+aid/readers/ocr_text.py), and the scan takes .jpg, .jpeg, .tif and .tiff files as documents as well, which a phone saves a photo as and
+a scanner a document of several pages (a TIFF file has a page for each frame). With it off, which
+is the default, nothing of what follows happens: no document is looked at for pictures, no page is read and a .jpg file is a file of a
+type that is not read. A document has a picture page when picture_pages says so of one of its pages (a PNG, JPEG or TIFF file; a PDF page
+whose pictures cover at least half of it and that holds at most five visible words over them, so that a scanner's own invisible text
+counts for nothing), and it is a scan when its first page is one. A PDF with text on every page, with a small logo on it or not, is
+never read with OCR, and neither is a PO PDF that is known by now: an order file, or a PDF that fits the PO layout of the settings.
+A document with a picture page is handled as its searchable copy. unpack has the copy made (searchable_copy), after the search for a
+duplicate and before the first page is read, in a folder of the scan's own under <cases_root>/tmp/work, aid_copies_<mark>/<the first 16
+hex digits of the sha256 of the document>/<the name without its extension>.searchable.pdf, with its record beside it
+(<the copy without .pdf>.ocr.json); two files with the same bytes in one scan share one copy, and the folder goes with what it holds when
+the scan is done, so that the only copy that stays is the one a case holds. The copy is then the document for everything that reads a
+first page: the class (the keywords; and the decider, which is given the name the file came with and the first page of the copy), the PO
+numbers of the e-mail and of the page, the PO numbers the store holds with an item code of their PO on the page, and the quick read by
+lines. The sha256 of the document stays that of the file as it came: the search for a duplicate, the confirmations this scan has opened a
+case for and the sha256 of a review item all hold it, so that a scan that is sent again costs no reading. A case from such a document
+opens with two input files, the copy first, since every step reads the first, and the document as it came second; open_case of
+aid/case.py copies the record beside the copy, so that input/ of the case holds the copy, its record and the document side by side
+(a reader finds the record by the copy's name and the document by the name the record gives, and a copy without its record would
+pass for a PDF with a text layer of its own), and a case opened again from its files, as the runner does for a case that waited for
+its PO, keeps all three. A document whose first page has text and that has a picture page behind it (a text page and a scanned page) is
+classed and placed by the text of its first page as any PDF with text is, and gets a copy for its later pages.
+The decider is shown the scan. When no keyword classes a scan and a decider is asked, the decision carries the picture of the first
+page of the copy as its images (Decision.images of aid/decider.py; _first_page_picture: a PNG of the page as the copy draws it, at
+150 dpi, or at the first of 100, 70 and 50 at which it is no larger than PICTURE_BYTES), beside the text of the copy and the name the
+file came with. An LlmDecider sends the picture only over a route that takes pictures, which its client says (takes_images of
+aid/readers/llm_client.py): Azure OpenAI and Foundry do, and Copilot, which refuses a request with an image, does not, so that a
+decider over Copilot gets the text of the copy only, as it gets that of any PDF. Only a scan carries a picture: the question about a
+document whose first page has text, a PDF with a picture page behind it included, holds that text and no picture, and with scan_reading
+off no question holds one.
+A scan, a document whose first page is a picture, has a text that is a reading, so it is held to five rules that a PDF with text is not:
+- Its one PO number, whether the page or the e-mail gives it, counts only when _coded holds for it: the store holds that PO, and one of
+  its item codes stands on the page as a word of its own, as a number among several must have one. Otherwise the scan is skipped as
+  SCAN_NUMBER, "scan: PO number without an item code of its order", and a review item is written: a digit read wrong would place the scan
+  on another order, and the rules would prepare its changes and could write to that order's supplier. An item code is not enough, since
+  one supplier gets many orders for one article (250101 and 250102 may both hold KM-0501, and a 1 misread as a 2 would pass). However the
+  number was found, it places a scan only when _number_firm holds for it (package P31, fix A, finding 1 of the second reader): (a) every
+  line of the copy that holds the number was read by OCR at a confidence of at least MIN_CONFIDENCE of aid/readers/ocr_text.py (0.90);
+  and (b) no other order that the store holds, whose number differs from it in one digit (one digit replaced, dropped or added), has an
+  item code that stands on the page as well. A number that stands in the text of the e-mail is typed, not read, and needs neither. A scan
+  that fails is skipped as SCAN_NUMBER_UNFIRM, "scan: PO number read without enough certainty", a review item is written, and the review
+  page shows the likely orders of the page,
+  the candidates, with the other order of the pair beside the first (aid/review/placing.py). A PDF with a text layer is held to neither
+  rule: its number is exact.
+- Its PO, however it was found, is not of another supplier than the e-mail names (amendment 5 of the plan of P31). The supplier of an
+  e-mail is the one whose address in supplier_emails is the address of its From header or of its Reply-To header (the whole address,
+  without regard to case, as the sender of P26 is kept). When the store holds the PO as the order of another supplier, the scan is
+  skipped as SCAN_SUPPLIER, "scan: order of another supplier than the sender's", and a review item is written. Nothing is known, and
+  nothing is held against the scan, for a file that is no e-mail, for an address that no supplier has or two suppliers have, for a
+  header that cannot be read and for a PO that names no supplier.
+- It is read only when it has at most MAX_PICTURE_PAGES (20) picture pages: a page takes seconds, and the intake waits for it. A document with
+  more is not read with OCR at all, and is skipped as TOO_MANY_PAGES, "scan: too many scanned pages to read", with a review item (package P31,
+  fix A, finding 3 of the second reader), and nothing else about the document changes.
+- It is never filed as a PO. A scan whose class comes out as po_pdf, by the keywords or by the decider, is skipped as "no text layer;
+  class unknown" and a review item is written: what OCR read proves nothing, and every confirmation is held against the PO store.
+- A scan that nobody could class (no keyword in its copy, and the decider none or not sure) is skipped as "no text layer; class
+  unknown" and a review item is written, as before, though its copy has text, where a PDF with text that nobody could class is
+  skipped as "other".
+A file that raises while it is read, the OCR models missing from the package or a fault of the engine for one, is an error like any
+other: it stays in the folder, listed as "error: <message>", and the next pass tries it again.
+
 Filing. A file that was handled, whatever came of it, moves to processed/ in the folder under its own name, or with _2, _3 and so on
 before the extension when processed/ holds that name already (to_processed). A file that raised an exception (a PDF that cannot be
 read, an export that the store refuses, a decider that cannot be reached) stays where it is and is skipped as "error: <message>"; the
@@ -177,10 +261,13 @@ its attachments raised, and the attachments that were handled are then handled a
 
 Review items. cases_root/review_items.jsonl has one JSON line for each item that the buyer must look at, appended:
 {"time": <the scan's time>, "file": <the name used in the list of skipped items>, "reason": <the reason>, "sha256": <the sha256 of
-the document's bytes: of the file, or of the attachment as extract_eml writes it>}. The review page offers each to the buyer and shows
-its document from processed/, an attachment from its e-mail there by attachment_of, which gives the attachment that extract_eml writes
-under a name: of the files of that name there, the one whose bytes have that sha256, so that a later document of the same name is
-never shown in its place, whatever the times of the files.
+the document's bytes: of the file, or of the attachment as extract_eml writes it, never of a searchable copy>}. The reasons are "no text
+layer; class unknown", "more than one PO number" and, of a scan read with OCR, SCAN_NUMBER, SCAN_NUMBER_UNFIRM, SCAN_SUPPLIER and TOO_MANY_PAGES; and STUCK, which the
+runner writes (write_review_item, called from aid/runner.py) for a file that stays in the folder as an error for three passes in a row.
+The review page offers each to the buyer and shows its document from processed/, an attachment from its e-mail there by attachment_of,
+which gives the attachment that extract_eml writes under a name: of the files of that name there, the one whose bytes have that sha256,
+so that a later document of the same name is never shown in its place, whatever the times of the files. The document of a file that
+stays as an error (STUCK) lies in the watched folder under its own name, and in processed/ once the runner has set it aside.
 
 Events. ScanResult.events says what became of each document, for the tab "Bestanden" of the review page (aid/review/intake.py, where
 the runner appends them to <cases_root>/intake.jsonl): (the name as the list of skipped items names it, the outcome, the detail), by
@@ -192,7 +279,12 @@ file and an e-mail's attachments in their order, as the skipped list is. The out
 - "answer": an e-mail filed as the answer to a question of the aid, with the id of its case; "bounce" for a bounce of a message of
   the aid, "auto" for an automatic reply and "own" for a message of the aid's own side (the buyer's own reply to all, which is no
   supplier's answer), as file_reply of aid/messaging sorts them (answer_outcome);
-- "skipped": a document left alone, with the reason of the list of skipped items. A file the scan filed before is "skipped" with the
+- "skipped": a document left alone, with the reason of the list of skipped items; of a document skipped by its class (a packing slip, an
+  invoice, a quotation, anything else) the class, with ":ocr" behind it when the keywords found it in the text that OCR read from a scan,
+  and ":decider" when the decider chose it, both only with scan_reading on (package P31, Task 12a, row 1.4; with it off the detail is the
+  class alone, as before P31): the keywords of a text layer give the class alone, as does a
+  document that nobody could class (the class "other" by default), and the list of skipped items, which the digest shows, holds the
+  class alone in every case. A file the scan filed before is "skipped" with the
   reason "duplicate" as well: a confirmation by the duplicate search, a PO PDF that the store holds already (PoStore.add files it as
   the version it is, which files nothing) and an export file that the store has taken before (it files nothing more). Those two are
   listed in stored_pos and stored_exports all the same, and not in the list of skipped items. An export that holds the column titles
@@ -212,7 +304,8 @@ import os
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from functools import partial
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from email import policy
@@ -220,9 +313,12 @@ from email.message import EmailMessage
 from email.parser import BytesParser
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Callable, Literal, get_args
 
 from pydantic import BaseModel
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfgen.canvas import Canvas
 
 from aid.case import TEMPORARY, WORK, Case, find_case_by_hash, open_case, sha256_file, work_copy_folder
 from aid.decider import MIN_CONFIDENCE, Decider, Decision
@@ -230,7 +326,10 @@ from aid.messaging import kind_of
 from aid.pipeline import file_answer
 from aid.po_store import PoStore, VersionHeld
 from aid.po_store import _item_codes            # the item codes of a PO's Document, as find_by_lines takes them
-from aid.readers.pdf_text import extract_lines, extract_rows
+from aid.readers.ocr_text import MAX_PICTURE_PAGES, PICTURE_SUFFIXES, TooManyPicturePages, ocr_record, picture_pages, searchable_copy
+from aid.readers.ocr_text import MIN_CONFIDENCE as OCR_CONFIDENCE
+from aid.readers.ocr_text import _writable as _font_text      # the text a standard PDF font can write, which the PDF of a body is written in
+from aid.readers.pdf_text import extract_lines, extract_rows, render_page
 from aid.readers.po_export import EXPORT_SUFFIXES, ExportRefused, _DEVICES, is_export, is_folder_name
 from aid.readers.po_layout import PoLayout
 from aid.readers.po_pdf import fits, header_lines, layout_first_page
@@ -240,6 +339,9 @@ from aid.settings import Settings, is_own_address
 from aid.tryout_mark import TRYOUT_OUTSIDE, is_tryout_text, offers_tryouts
 
 DocClass = Literal["po_pdf", "confirmation", "packing_slip", "invoice", "quotation", "other"]
+# Who gave a document its class (see "Events" in the module docstring): the keywords in its text layer ("text"), the keywords in the text
+# OCR read from a scan ("ocr"; scan_reading on, a document whose first page is a picture) or the decider ("decider").
+Given = Literal["text", "ocr", "decider"]
 EXPORT = "export"                                # the kind of an export of the ERP: told apart before the classes, and none of them
 # Why a .csv or .xlsx file is skipped while export_columns is set: is_export does not take it, because no row of it holds every column
 # title of the map or it cannot be read as a table (see the module docstring).
@@ -265,6 +367,26 @@ TITLE_CLASSES = ("po_pdf",)                      # the classes whose keywords co
 REVIEW_ITEMS_FILE = "review_items.jsonl"
 PROCESSED_FOLDER = "processed"
 DOCUMENT_SUFFIXES = (".pdf", ".png")             # the types of file that are classified; an .eml is opened for its attachments
+# The types of file that are classified while scan_reading is on: those above and the picture files that OCR reads (a phone saves a photo
+# as a JPEG).
+PICTURE_DOCUMENTS = (*DOCUMENT_SUFFIXES, *(suffix for suffix in PICTURE_SUFFIXES if suffix not in DOCUMENT_SUFFIXES))
+COPY_SUFFIX = ".searchable.pdf"                  # the end of the name of a searchable copy: <the name without its extension>.searchable.pdf
+BODY_SUFFIX = ".body.pdf"                        # the end of the name of the PDF of the body of an e-mail: <the e-mail's name without .eml>.body.pdf
+BODY_FONT, BODY_SIZE, BODY_LEADING, BODY_MARGIN = "Helvetica", 10, 14, 40     # the PDF of a body: a standard font, in points; the page is A4
+# The picture of the first page of a scan that a decider is shown: the first of these resolutions at which its PNG is no larger than
+# PICTURE_BYTES, so that a big photo does not outgrow what a service takes of an image.
+PICTURE_DPI = (150, 100, 70, 50)
+PICTURE_BYTES = 3_500_000
+# The reasons of two review items that only a scan read with OCR gives (see "Scans" in the module docstring); aid/review/status.py knows
+# each by its kind (LOOK_REASONS) and aid/review/intake.py by its label (SKIPPED).
+SCAN_NUMBER = "scan: PO number without an item code of its order"
+SCAN_SUPPLIER = "scan: order of another supplier than the sender's"
+SCAN_NUMBER_UNFIRM = "scan: PO number read without enough certainty"   # a number that may be a misreading (_number_firm): see the rules of a scan
+TOO_MANY_PAGES = "scan: too many scanned pages to read"          # a document of more than MAX_PICTURE_PAGES picture pages is not read with OCR
+# The reason of a review item that the runner writes, not the scan (aid/runner.py, _intake): a file that stays in the watched folder as an
+# error for STUCK_PASSES passes in a row. aid/review/status.py knows it by its kind (LOOK_REASONS).
+STUCK = "file stays as an error for three passes"
+STUCK_PASSES = 3
 CONTEXT_CHARS = 4000                             # the most of the e-mail text, and of the first page, that a decision is given
 CASE_ID_TRIES = 1000                             # how many seconds after the time of the scan a free case id is looked for
 HELD_CHARS = 4                                   # the fewest characters of a PO number that held_numbers looks for
@@ -273,6 +395,7 @@ _DIGIT = re.compile(r"\d")                       # a digit right after a number 
 # How the PO of a case was found when not by the one number the pattern found (case.json's po_found_by; ruling N18): a held number
 # chosen among several numbers of the pattern, a held number when the pattern found none, the quick read by lines.
 FOUND_AMONG_NUMBERS, FOUND_HELD_NUMBER, FOUND_BY_LINES = "held number among the pattern's numbers", "held number", "lines"
+FOUND_IN_SCAN = "scan text"
 NAME_BYTES = 200                                 # the longest name, in UTF-8 bytes, that an attachment is written under
 RESOURCE_TYPES = ("image", "text", "audio", "video", "font")      # what a multipart/related holds besides its body: its pictures and styles
 ORDER_SUFFIX = ".order.pdf"                      # the end of the name of a purchase order of the folder for orders (order_file_name)
@@ -314,18 +437,23 @@ def classify_attachment(path: Path, text: str | None, decider: Decider | None = 
     `text` is the text of the first page; None reads it from the file, which is "" for a file that is not a PDF and for a scan.
     `email_text` is the text of the e-mail that carried the file, if any; only the decider's question holds it. The decider is not
     asked when a keyword settles the class, and it is asked at most once."""
-    return _classify(Path(path), text, decider, email_text) or "other"
+    return _classify(Path(path), text, decider, email_text)[0] or "other"
 
 
-def _classify(path: Path, text: str | None, decider: Decider | None, email_text: str | None) -> DocClass | None:
-    """classify_attachment, but None where it would say "other" for want of an answer, so that a scan that the decider
-    could not class differs from one that it classed as "other"."""
+def _classify(path: Path, text: str | None, decider: Decider | None, email_text: str | None,
+              picture: Callable[[], bytes] | None = None) -> tuple[DocClass | None, Given | None]:
+    """classify_attachment, but with None where it would say "other" for want of an answer, so that a scan that the decider
+    could not class differs from one that it classed as "other", and with who gave the class: "text" when the keywords found it in the
+    text, "decider" when the decider chose it, None when there is no class. `picture` makes the PNG of the first page of a scan, which
+    the question to the decider carries; it is called only when the decider is asked."""
     if text is None:
         text = _first_page_text(path)
     doc_class = _by_keywords(text)
-    if doc_class is None and decider is not None:
-        doc_class = _ask(decider, path, text, email_text)
-    return doc_class
+    if doc_class is not None:
+        return doc_class, "text"
+    if decider is not None and (doc_class := _ask(decider, path, text, email_text, picture)) is not None:
+        return doc_class, "decider"
+    return None, None
 
 
 def _by_keywords(text: str) -> DocClass | None:
@@ -351,15 +479,16 @@ def titled_confirmation(text: str, layout: PoLayout) -> bool:
     return any(_has_word(_fold(line), _fold(word)) for line in header_lines(text, layout) for word in KEYWORDS["confirmation"])
 
 
-def _ask(decider: Decider, path: Path, text: str, email_text: str | None) -> DocClass | None:
-    """The class that the decider chooses with enough confidence, or None."""
+def _ask(decider: Decider, path: Path, text: str, email_text: str | None, picture: Callable[[], bytes] | None = None) -> DocClass | None:
+    """The class that the decider chooses with enough confidence, or None. The decision carries the picture of the first page, the
+    PNG that `picture` makes, when there is one (a scan read with OCR; see "Scans" in the module docstring)."""
     options = list(get_args(DocClass))
     context: dict = {"file_name": path.name, "what_the_options_mean": _OPTIONS_MEAN}
     if email_text and email_text.strip():
         context["email_text"] = email_text[:CONTEXT_CHARS]
     if text.strip():
         context["first_page"] = text[:CONTEXT_CHARS]
-    answer = decider.decide(Decision(kind="document_type", options=options, context=context))
+    answer = decider.decide(Decision(kind="document_type", options=options, context=context, images=[] if picture is None else [picture()]))
     return answer.choice if answer.choice in options and answer.confidence >= MIN_CONFIDENCE else None
 
 
@@ -369,6 +498,74 @@ def _first_page_text(path: Path) -> str:
     if path.suffix.lower() != ".pdf":
         return ""
     return "\n".join(line.text for line in extract_lines(path) if line.page == 1)
+
+
+def _first_page_picture(copy: Path) -> bytes:
+    """The picture of the first page of a searchable copy as the bytes of a PNG, which the decider is shown: the page as the copy draws
+    it, the scan turned upright and without the invisible text, at the first of PICTURE_DPI whose PNG is no larger than PICTURE_BYTES,
+    the last of them when none is."""
+    for dpi in PICTURE_DPI:
+        picture = render_page(copy, 1, dpi)
+        if len(picture) <= PICTURE_BYTES:
+            break
+    return picture
+
+
+def body_of(eml: Path) -> str:
+    """The text of the body of the e-mail file as extract_eml reads it (the plain-text part, else the HTML part with its tags taken
+    off, a line to each line of text, without the subject), "" for an e-mail with no text. An e-mail that cannot be parsed raises."""
+    return _body_text(BytesParser(policy=policy.default).parsebytes(Path(eml).read_bytes()))
+
+
+def _write_body_pdf(text: str, dest: Path) -> None:
+    """Write the text as a PDF with a text layer at `dest` (reportlab, a standard font, A4, as aid/practice/make.py writes text): a text
+    line of the PDF for each line of the text, a line that is wider than the page broken after a word, as many pages as it takes. The
+    text is written as the standard font can write it (_writable of aid/readers/ocr_text.py: a letter it lacks comes out as the letter
+    without its mark). The PDF is written in reportlab's invariant mode, so that the same text gives the same bytes at every pass."""
+    width, height = A4
+    room, per_page = width - 2 * BODY_MARGIN, int((height - 2 * BODY_MARGIN) // BODY_LEADING)
+    rows = [row for line in text.splitlines() for row in _wrapped(_font_text(line), room)]
+    canvas = Canvas(str(dest), pagesize=A4, invariant=1)
+    for number, row in enumerate(rows):
+        place = number % per_page
+        if number and place == 0:
+            canvas.showPage()
+        canvas.setFont(BODY_FONT, BODY_SIZE)
+        canvas.drawString(BODY_MARGIN, height - BODY_MARGIN - BODY_SIZE - place * BODY_LEADING, row)
+    canvas.save()
+
+
+def _wrapped(line: str, room: float) -> list[str]:
+    """The line as rows no wider than `room` points in the font of the body's PDF, broken after a word; a word wider than a row is cut
+    into rows of full width (_chunks). An empty line gives no row."""
+    rows, current = [], ""
+    for word in line.split():
+        if stringWidth(word, BODY_FONT, BODY_SIZE) > room:           # a word that fills a row by itself: its full rows, then what is left
+            if current:
+                rows.append(current)
+            *full, word = _chunks(word, room)
+            rows.extend(full)
+            current = ""
+        candidate = f"{current} {word}" if current else word
+        if stringWidth(candidate, BODY_FONT, BODY_SIZE) <= room:
+            current = candidate
+        else:
+            rows.append(current)
+            current = word
+    return rows + ([current] if current else [])
+
+
+def _chunks(word: str, room: float) -> list[str]:
+    """The word cut into pieces, each as wide as fits `room` points in the font of the body's PDF (at least one letter), in one pass over
+    its letters, so that a very long word (a link, an encoded blob) costs no more than its length."""
+    pieces, start, used = [], 0, 0.0
+    for place, letter in enumerate(word):
+        width = stringWidth(letter, BODY_FONT, BODY_SIZE)
+        if used + width > room and place > start:
+            pieces.append(word[start:place])
+            start, used = place, 0.0
+        used += width
+    return pieces + [word[start:]]
 
 
 # --- the purchase orders of the folder for orders ---
@@ -507,6 +704,19 @@ def _coded(store: PoStore, number: str, page: str) -> bool:
     word of its own."""
     standing = store.as_it_stands(number)
     return standing is not None and any(_has_word(page, _fold(code)) for code in _item_codes(standing.document))
+
+
+def near_numbers(number: str, held: Iterable[str]) -> list[str]:
+    """The numbers of `held` that differ from `number` in one digit: one character replaced (the same length), dropped or added."""
+    return [other for other in held if other != number and _one_edit(number, other)]
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """Whether the two different texts differ by one character replaced, or by one character dropped from the longer."""
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long = sorted((a, b), key=len)
+    return len(long) - len(short) == 1 and any(long[:at] + long[at + 1:] == short for at in range(len(long)))
 
 
 def po_without_number(path: Path, text: str, first_page: str, store: PoStore,
@@ -860,7 +1070,8 @@ def _unpacking(cases_root: Path, files: list[Path]) -> Iterator[Path | None]:
 
 
 def scan_folder(folder: Path, store: PoStore, cases_root: Path, settings: Settings, now: datetime,
-                decider: Decider | None = None, own: Iterable[str | None] = ()) -> ScanResult:
+                decider: Decider | None = None, own: Iterable[str | None] = (), *,
+                scan_text: Callable[[Path], str] | None = None) -> ScanResult:
     """Handle every file in the folder as the module docstring says, and return what came of it.
 
     Exports and PO PDFs go into `store`, cases are opened under `cases_root`, `settings` gives the PO number pattern and the export
@@ -874,8 +1085,8 @@ def scan_folder(folder: Path, store: PoStore, cases_root: Path, settings: Settin
         key=lambda path: path.name,
     )
     modified = {path: _modified(path) for path in files}
-    scan = _Scan(folder, store, Path(cases_root), settings, now, decider, own)
-    with _unpacking(Path(cases_root), files) as scratch:          # the attachments of the e-mails, until the scan is done
+    scan = _Scan(folder, store, Path(cases_root), settings, now, decider, own, scan_text)
+    with _unpacking(Path(cases_root), files) as scratch, scan.closing:      # the attachments and the copies, until the scan is done
         documents = [document for number, path in enumerate(files) for document in scan.unpack(number, path, scratch)]
         # The exports first, by the time of their file (of its e-mail for an attachment), then the PO PDFs, then the rest; within
         # each the order of the files, which also breaks a tie of times.
@@ -907,6 +1118,13 @@ def _arrived(path: Path) -> datetime | None:
     return datetime.fromtimestamp(max(stat.st_mtime, getattr(stat, "st_birthtime", stat.st_ctime)))
 
 
+def _copy_name(file: Path) -> str:
+    """The name of the searchable copy of a document: the name of the file without its extension, cut where it must be so that the
+    whole stays within NAME_BYTES bytes, and COPY_SUFFIX. It is never the name of the file itself, whose extension is not COPY_SUFFIX,
+    so a case can hold both."""
+    return file.stem.encode()[:NAME_BYTES - len(COPY_SUFFIX.encode())].decode(errors="ignore") + COPY_SUFFIX
+
+
 Place = tuple[int, int]                          # (the number of the file in the folder's order, the number of the attachment in its e-mail)
 
 
@@ -918,16 +1136,21 @@ class _Document:
     path: Path                                   # where it is read from
     sha256: str
     email_text: str                              # "" for a file that is not an e-mail
-    text: str                                    # its first page; "" for an export
+    text: str                                    # its first page; "" for an export; with a copy, the first page of the copy
     kind: DocClass | Literal["export"] | None    # EXPORT: an export of the ERP; None: nobody could class it
+    copy: Path | None = None                     # its searchable copy, when scan_reading is on and it has a page that is a picture
+    scan: bool = False                           # its first page is a picture, so that its text, and its PO number, are what OCR read
+    given: Given | None = None                   # who gave it its class; None when nobody did (kind None)
+    from_scan: bool = False                      # its first page was transcribed from an image
 
 
 class _Scan:
     """One pass over the folder: the arguments of scan_folder, what has come of the files so far and which files must stay."""
 
     def __init__(self, folder: Path, store: PoStore, cases_root: Path, settings: Settings, now: datetime, decider: Decider | None,
-                 own: Iterable[str | None] = ()):
+                 own: Iterable[str | None], scan_text: Callable[[Path], str] | None):
         self.folder, self.store, self.cases_root, self.settings, self.now, self.decider = folder, store, cases_root, settings, now, decider
+        self.scan_text = scan_text
         self.own = (settings.buyer_email, settings.aid_email, settings.mailbox, *own)    # the addresses of the aid's own side
         self.outcome = ScanResult()
         self.skips: list[tuple[Place, str, str]] = []    # (place, name, reason)
@@ -935,6 +1158,10 @@ class _Scan:
         self.kept: set[Path] = set()                     # the files that stay in the folder
         self.opened: set[str] = set()                    # the sha256 of the confirmations that a case was opened for in this scan
         self.templates: list[LayoutTemplate] | None = None
+        self.suffixes = PICTURE_DOCUMENTS if settings.scan_reading else DOCUMENT_SUFFIXES   # the types of file that are classified
+        self.made: dict[str, Path] = {}                  # the searchable copy of each document made in this scan, by its sha256
+        self.copies: Path | None = None                  # the folder of those copies, made at the first one (_copies_folder)
+        self.closing = ExitStack()                       # removes that folder when the scan is done
 
     def unpack(self, number: int, path: Path, scratch: Path | None) -> list[_Document]:
         """The documents of a file: the file itself, or the attachments of an e-mail, each classed unless it is a duplicate; none for
@@ -942,7 +1169,12 @@ class _Scan:
         stay and are skipped as an error. An export of the ERP is told apart first, before the classes and the duplicate search;
         then a bare file named as a purchase order of the folder for orders (is_order_file) is a PO PDF by its name, and, with a PO
         layout in the settings, a PDF that fits it is classed by the fit, both before the cases are searched (see the module
-        docstring). The attachments of an e-mail are written into `scratch` (see _unpacking)."""
+        docstring). The attachments of an e-mail are written into `scratch` (see _unpacking). With scan_reading on, a document that has
+        a page that is a picture is then made into its searchable copy (_searchable), which is classed and read for its PO numbers in
+        the place of the document (see "Scans" in the module docstring). With body_as_confirmation on, an e-mail without an attachment
+        whose body meets the rule of _body_pdf is its own document: the body written as a PDF in `scratch` (see "The body of an
+        e-mail" in the module docstring)."""
+        body: Path | None = None                                 # the PDF of the body of an e-mail without an attachment (_body_pdf)
         try:
             if path.suffix.lower() == ".eml":
                 if (case_id := file_answer(self.cases_root, path, self.now, language=self.settings.language, own=self.own)) is not None:
@@ -955,7 +1187,11 @@ class _Scan:
                 email_text, attachments = extract_eml(path, scratch)
                 parts = [((number, n), f"{path.name}/{attachment.name}", attachment) for n, attachment in enumerate(attachments, 1)]
                 if not parts:
-                    self.skip((number, 0), path.name, "no attachment")
+                    body = self._body_pdf(path, scratch) if self.settings.body_as_confirmation else None
+                    if body is None:
+                        self.skip((number, 0), path.name, "no attachment")
+                    else:
+                        parts = [((number, 1), f"{path.name}/{body.name}", body)]
             else:
                 email_text, parts = "", [((number, 0), path.name, path)]
         except Exception as error:
@@ -971,12 +1207,16 @@ class _Scan:
                     else:
                         self.skip(place, label, NOT_AN_EXPORT)
                     continue
-                if file.suffix.lower() not in DOCUMENT_SUFFIXES:
+                if file.suffix.lower() not in self.suffixes:
                     self.skip(place, label, f"unsupported file type: {file.suffix.lower() or 'no extension'}")
                     continue
                 digest = sha256_file(file)
                 kind, fitted = None, False
-                if file == path and is_order_file(path.name):
+                if file == body:
+                    # The body of an e-mail written as a PDF is a confirmation by the rule that wrote it (_body_pdf), never classed
+                    # again and never a purchase order.
+                    kind, fitted = "confirmation", True
+                elif file == path and is_order_file(path.name):
                     # A purchase order of the folder for orders, a bare file: a PO PDF whatever its page says, never classed again.
                     kind, fitted = "po_pdf", True
                 elif layout is not None and file.suffix.lower() == ".pdf":
@@ -990,10 +1230,24 @@ class _Scan:
                 if kind != "po_pdf" and find_case_by_hash(self.cases_root, digest) is not None:
                     self.skip(place, label, "duplicate")
                     continue
-                text = _first_page_text(file)
+                # With scan_reading on, a document with a page that is a picture is read as its searchable copy, and so is classed and
+                # placed by the text of the copy; a purchase order known by now (an order file, a layout that fits) is never read so.
+                try:
+                    copy, scanned = self._searchable(file, digest) if self.settings.scan_reading and kind != "po_pdf" else (None, False)
+                except TooManyPicturePages:
+                    self.skip(place, label, TOO_MANY_PAGES, review=True, sha256=digest)
+                    continue
+                text = _first_page_text(copy or file)
+                given = "text" if fitted else None
+                from_scan = False
                 if not fitted:
-                    kind = _classify(file, text, self.decider, email_text)
-                documents.append(_Document(place, path, label, file, digest, email_text, text, kind))
+                    kind, given = _classify(file, text, self.decider, email_text, partial(_first_page_picture, copy) if scanned else None)
+                    given = "ocr" if given == "text" and scanned else given        # the words of a scan are what OCR read of it
+                    if kind is None and not text.strip() and self.scan_text is not None:
+                        transcribed = self.scan_text(file)
+                        if _by_keywords(transcribed) == "confirmation":
+                            kind, text, from_scan, given = "confirmation", transcribed, True, "text"
+                documents.append(_Document(place, path, label, file, digest, email_text, text, kind, copy, scanned, given, from_scan))
             except Exception as error:
                 self.fail(place, path, label, error)
         return documents
@@ -1007,6 +1261,28 @@ class _Scan:
             return True
         sender = sender_of(path)
         return sender is not None and _sent_by(sender, senders)
+
+    def _body_pdf(self, eml: Path, scratch: Path | None) -> Path | None:
+        """The body of the e-mail `eml`, which has no attachment, written as a PDF with a text layer (_write_body_pdf) in a folder of the
+        scan's own work folder, named <the e-mail's name without its extension>.body.pdf, when the body is a confirmation by this rule:
+        the plain text of the body names exactly one PO number that the store holds, as a token of its own, with an item code of that
+        PO standing in the same text (held_numbers), and its words are no other kind of document's (the keywords class it as a
+        confirmation or as nothing: a body that says "factuur" or "pakbon", or that begins with the title of a purchase order, is
+        none). None, and nothing written, for every other body: a body that names no held order or no item code of it, one that names two
+        held orders each with an item code (nobody can say which it confirms), an empty body and an e-mail whose body cannot be read."""
+        if scratch is None:
+            return None
+        try:
+            body = body_of(eml)
+        except (AttributeError, ValueError, LookupError, UnicodeError):
+            return None
+        if not body.strip() or len(held_numbers(body, body, self.store)) != 1 or _by_keywords(body) not in (None, "confirmation"):
+            return None
+        folder = scratch / hashlib.sha256(eml.read_bytes()).hexdigest()[:12]
+        folder.mkdir(parents=True, exist_ok=True)
+        pdf = folder / safe_name(f"{eml.stem}{BODY_SUFFIX}", f"message{BODY_SUFFIX}")
+        _write_body_pdf(body, pdf)
+        return pdf
 
     def handle(self, document: _Document) -> None:
         """File the export or the PO, open the case or skip the document, by its class; a try-out document while the settings take
@@ -1026,6 +1302,10 @@ class _Scan:
                     self.event(document, "skipped", "duplicate")
                 else:
                     self.event(document, EXPORT, f"{len(numbers)} {len(filed)}")
+            elif document.kind == "po_pdf" and document.scan:
+                # A purchase order is filed from a PDF with a text layer: what OCR read from a picture proves nothing, and a PO in the
+                # store is what every confirmation is held against. The scan is left to the buyer, as one nobody could class.
+                self.skip(document.place, document.label, "no text layer; class unknown", review=True, sha256=document.sha256)
             elif document.kind == "po_pdf":
                 filed = []
                 version = self.store.add(document.path, self.settings.po_layout, filed, _arrived(document.origin))
@@ -1036,10 +1316,10 @@ class _Scan:
                     self.event(document, "skipped", "duplicate")
             elif document.kind == "confirmation":
                 self._confirmation(document)
-            elif document.kind is None and not document.text.strip():
+            elif document.kind is None and (document.scan or not document.text.strip()):
                 self.skip(document.place, document.label, "no text layer; class unknown", review=True, sha256=document.sha256)
             else:
-                self.skip(document.place, document.label, document.kind or "other")
+                self.skip(document.place, document.label, document.kind or "other", given=document.given)
         except Exception as error:
             self.fail(document.place, document.origin, document.label, error)
 
@@ -1059,13 +1339,42 @@ class _Scan:
             found_by = FOUND_AMONG_NUMBERS
         if numbers:
             po_number = numbers[0]
+            if document.scan and found_by is None and not _coded(self.store, po_number, _fold(document.text)):
+                # The one number of a scan is a reading, and a digit misread would place the scan on another order: it counts only with
+                # an item code of that order on the page, as a number among several does.
+                self.skip(document.place, document.label, SCAN_NUMBER, review=True, sha256=document.sha256)
+                return
         else:
-            po_number, found_by = po_without_number(document.path, "\n".join(part for part in (document.email_text, document.text) if part),
+            po_number, found_by = po_without_number(document.copy or document.path,
+                                                    "\n".join(part for part in (document.email_text, document.text) if part),
                                                     document.text, self.store, self._templates)
-        case_id = self._open_case(document.path, po_number, found_by, self._sender(document.origin)).case_id
+        if document.scan and po_number is not None and found_by != FOUND_BY_LINES and not self._number_firm(po_number, document):
+            self.skip(document.place, document.label, SCAN_NUMBER_UNFIRM, review=True, sha256=document.sha256)
+            return
+        if document.scan and po_number is not None and self._other_supplier(document.origin, po_number):
+            self.skip(document.place, document.label, SCAN_SUPPLIER, review=True, sha256=document.sha256)
+            return
+        if document.from_scan and po_number is not None:
+            found_by = FOUND_IN_SCAN             # the buyer verifies the PO read from the image before actions are applied
+        files = [document.path] if document.copy is None else [document.copy, document.path]      # the copy first: every step reads it
+        case_id = self._open_case(files, po_number, found_by, self._sender(document.origin)).case_id
         self.outcome.new_cases.append(case_id)
         self.opened.add(document.sha256)
         self.event(document, "guess" if found_by is not None else "case", case_id)
+
+    def _number_firm(self, number: str, document: _Document) -> bool:
+        """Whether the PO `number` may place the scan `document` (see the module docstring, "A scan ... is held to five rules"): a number
+        typed in the e-mail's text always may; a number the copy gives must stand on lines that OCR read at OCR_CONFIDENCE or more, and no
+        other order of the store with a number one digit away (near_numbers) may have an item code on the page too, since the digit that
+        tells the two orders apart is the one that OCR misreads most easily. A copy whose record cannot be read is a ValueError."""
+        if _stands_apart(_fold(document.email_text), _fold(number)):
+            return True
+        record = ocr_record(document.copy) if document.copy is not None else None
+        if record is not None and any(line.page == 1 and line.confidence < OCR_CONFIDENCE and _stands_apart(_fold(line.text), _fold(number))
+                                      for line in record.lines):
+            return False
+        page = _fold(document.text)
+        return not any(_coded(self.store, other, page) for other in near_numbers(number, held_pos(self.store)))
 
     def _templates(self) -> list[LayoutTemplate]:
         """The layout templates of the quick read, read at their first use in the scan."""
@@ -1073,10 +1382,61 @@ class _Scan:
             self.templates = load_templates()
         return self.templates
 
-    def _open_case(self, path: Path, po_number: str | None, found_by: str | None, sender: str | None = None) -> Case:
+    def _open_case(self, files: list[Path], po_number: str | None, found_by: str | None, sender: str | None = None) -> Case:
         """open_case at the time of the scan, or at the first second after it that gives the case an id no case has (open_free), with
-        how its PO was found when not as the pattern's one number, and the sender the case keeps (_sender)."""
-        return open_free(self.cases_root, "confirmation", [path], po_number, self.now, found_by, sender)
+        `files` as its input files (the document; the searchable copy of a scan and then the document), how its PO was found when not
+        as the pattern's one number, and the sender the case keeps (_sender)."""
+        return open_free(self.cases_root, "confirmation", files, po_number, self.now, found_by, sender)
+
+    def _searchable(self, file: Path, digest: str) -> tuple[Path | None, bool]:
+        """The searchable copy of the document `file` (aid/readers/ocr_text.py) and whether its first page is a picture; (None, False)
+        for a document with no page that is a picture, which is never read with OCR. The copy is made in the folder of the copies of
+        this scan, once for each document (a second file with the same bytes takes the first one's copy), and under a name of its own
+        (_copy_name), its record beside it. An error of the reading, the OCR models missing from the package for one, is not caught:
+        the document stays in the folder as an error and is tried again at the next pass. A document with more than MAX_PICTURE_PAGES picture
+        pages is not read: TooManyPicturePages, which the collection of the documents turns into a review item (TOO_MANY_PAGES)."""
+        pictures = picture_pages(file)
+        if not pictures:
+            return None, False
+        if len(pictures) > MAX_PICTURE_PAGES:                # a page takes seconds: no document is read page by page without an end
+            raise TooManyPicturePages(file.name, len(pictures))
+        if digest not in self.made:
+            copy = self._copies_folder() / digest[:16] / _copy_name(file)
+            searchable_copy(file, copy)
+            self.made[digest] = copy
+        return self.made[digest], 1 in pictures
+
+    def _copies_folder(self) -> Path:
+        """The folder for the searchable copies of this scan: one of its own under <cases_root>/tmp/work (work_copy_folder of
+        aid/case.py), made at the first copy and removed with what it holds when the scan is done, so that a case holds the only
+        copy that stays."""
+        if self.copies is None:
+            self.copies = self.closing.enter_context(work_copy_folder(self.cases_root / TEMPORARY / WORK, "aid_copies_"))
+        return self.copies
+
+    def _other_supplier(self, origin: Path, po_number: str) -> bool:
+        """Whether the order `po_number` as the store holds it is of another supplier than the one the address of the e-mail `origin`
+        names (_senders_supplier). False when either is not known: a file that is no e-mail has no sender, and a PO may name no
+        supplier."""
+        supplier = self._senders_supplier(origin)
+        if supplier is None:
+            return False
+        standing = self.store.as_it_stands(po_number)
+        return standing is not None and standing.supplier is not None and standing.supplier != supplier
+
+    def _senders_supplier(self, origin: Path) -> str | None:
+        """The supplier of the settings that the e-mail `origin` came from: the one whose address in supplier_emails is the address of its
+        From header or of its Reply-To header, the whole address and without regard to case, as P26's sender is kept. None for a file
+        that is no e-mail, for an address that no supplier has or two suppliers have, and when the headers cannot be read: nothing is
+        known then."""
+        if origin.suffix.lower() != ".eml" or not self.settings.supplier_emails:
+            return None
+        try:
+            addresses = {sender_of(origin), reply_address(origin)} - {None}
+        except (AttributeError, ValueError, IndexError, LookupError):
+            return None
+        names = {name for name, address in self.settings.supplier_emails.items() if address.strip().lower() in addresses}
+        return next(iter(names)) if len(names) == 1 else None
 
     def _sender(self, origin: Path) -> str | None:
         """The address a question about the confirmation may go to, which its case keeps (P26; see "The sender" in the module
@@ -1104,14 +1464,16 @@ class _Scan:
         """Note what became of the document (see "Events" in the module docstring)."""
         self.events.append((document.place, document.label, outcome, detail))
 
-    def skip(self, place: Place, label: str, reason: str, review: bool = False, sha256: str | None = None) -> None:
+    def skip(self, place: Place, label: str, reason: str, review: bool = False, sha256: str | None = None, given: Given | None = None) -> None:
         """Note that the item is left alone. A review item, with the sha256 of the document's bytes (see "Review items" in the module
-        docstring), is written first, so that a failure to write it is an error and not a skip."""
+        docstring), is written first, so that a failure to write it is an error and not a skip. `given` says who gave the class that
+        is the reason of a document skipped by its class: the event's detail then has ":ocr" or ":decider" behind the class (see "Events"
+        in the module docstring), and ":decider" only with scan_reading on: with it off the detail is the class alone, exactly as before P31
+        (a run's analysis may count these details); the list of skipped items holds the reason alone."""
         if review:
-            _append_line(self.cases_root / REVIEW_ITEMS_FILE, {"time": self.now.isoformat(), "file": label, "reason": reason,
-                                                               "sha256": sha256})
+            write_review_item(self.cases_root, self.now, label, reason, sha256)
         self.skips.append((place, label, reason))
-        self.events.append((place, label, "skipped", reason))
+        self.events.append((place, label, "skipped", f"{reason}:{given}" if given == "ocr" or (given == "decider" and self.settings.scan_reading) else reason))
 
     def fail(self, place: Place, origin: Path, label: str, error: Exception, event: bool = True) -> None:
         """Note an exception: the file stays where it is, and the item is skipped as an error. Its event holds the detail that
@@ -1167,6 +1529,14 @@ def to_processed(path: Path) -> Path:
     target = processed / _free_name(path.name, lambda candidate: (processed / candidate).exists())
     path.rename(target)
     return target
+
+
+def write_review_item(cases_root: Path, now: datetime, file: str, reason: str, sha256: str | None) -> None:
+    """Add the line of a review item to <cases_root>/review_items.jsonl (see "Review items" in the module docstring): the time `now`, the
+    `file` as the list of skipped items names it, the `reason` and the sha256 of the document's bytes (None while they cannot be read).
+    The scan writes one for a document it leaves to the buyer, and the runner for a file that stays as an error (STUCK). An OSError is
+    not caught."""
+    _append_line(Path(cases_root) / REVIEW_ITEMS_FILE, {"time": now.isoformat(), "file": file, "reason": reason, "sha256": sha256})
 
 
 def _append_line(path: Path, item: dict) -> None:

@@ -310,6 +310,15 @@ def test_normalize_unit_of_nothing_is_none(text): assert normalize_unit(text) is
 def test_normalize_unit_reads_stck_and_ea_as_pieces(text, expected): assert normalize_unit(text) == expected
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("each", "pc"), ("Each", "pc"), ("EACH.", "pc"),
+    ("meters", "m"), ("metres", "m"), ("Meters", "m"),
+    ("kilo", "kg"), ("kilos", "kg"), ("Kilos", "kg"),
+    ("liters", "l"), ("litres", "l"), ("Litres", "l"),
+])
+def test_normalize_unit_reads_plural_and_common_aliases(text, expected): assert normalize_unit(text) == expected
+
+
 # --- dates ---
 
 @pytest.mark.parametrize("text,expected", [
@@ -322,10 +331,68 @@ def test_normalize_date_numeric_formats(text, expected): assert normalize_date(t
 
 @pytest.mark.parametrize("text", [
     "", "abc", "31.02.2026", "29.02.2027", "13-13-2026", "11/16/2026", "2026-13-01",       # not a date: day first, so 11/16 has no month 16
-    "16-11-26", "16.11.", "16-11.2026", "16.11.2026 10:30", "week",                       # two-digit year, no year, mixed marks, a time, no number
+    "16.11.", "16-11.2026", "16.11.2026 10:30", "week",                                   # no year, mixed marks, a time, no number
     "week 100", "KW 47/26", "2026-W47-2025", "week 47 and more", "47",                    # three-digit week, two-digit year, two years, trailing words, no week word
 ])
 def test_normalize_date_refuses_what_it_cannot_read(text): assert normalize_date(text, date(2026, 11, 3)) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    # The second finding of 7 December 2026: a confirmation printed each delivery date with the name of its month ("3 Feb 2027").
+    # That read as no date, so no delivery date of the confirmation was compared and every line went to the buyer.
+    ("3 Feb 2027", "2027-02-03"), ("10 February 2027", "2027-02-10"), ("03 feb 2027", "2027-02-03"), ("3 Feb. 2027", "2027-02-03"),
+    ("3 FEB 2027", "2027-02-03"), ("  3  Feb   2027 ", "2027-02-03"), ("3-Feb-2027", "2027-02-03"), ("03FEB2027", "2027-02-03"),
+    ("3 februari 2027", "2027-02-03"), ("3 febr. 2027", "2027-02-03"), ("3. Februar 2027", "2027-02-03"),          # Dutch and German
+    ("1 jan 2027", "2027-01-01"), ("1 januari 2027", "2027-01-01"), ("1. Januar 2027", "2027-01-01"), ("1 January 2027", "2027-01-01"),
+    ("3 mrt 2027", "2027-03-03"), ("3 maart 2027", "2027-03-03"), ("3 Mar 2027", "2027-03-03"), ("3 March 2027", "2027-03-03"),
+    ("3. M\u00e4rz 2027", "2027-03-03"), ("3. Ma\u0308rz 2027", "2027-03-03"), ("3. Maerz 2027", "2027-03-03"),   # the a umlaut, composed or not
+    ("4 apr 2027", "2027-04-04"), ("4 April 2027", "2027-04-04"), ("2 mei 2027", "2027-05-02"), ("2 May 2027", "2027-05-02"),
+    ("2. Mai 2027", "2027-05-02"), ("6 jun 2027", "2027-06-06"), ("6 juni 2027", "2027-06-06"), ("6 June 2027", "2027-06-06"),
+    ("7 jul 2027", "2027-07-07"), ("7 juli 2027", "2027-07-07"), ("7 July 2027", "2027-07-07"), ("8 aug 2027", "2027-08-08"),
+    ("8 augustus 2027", "2027-08-08"), ("8 August 2027", "2027-08-08"), ("9 sep 2027", "2027-09-09"), ("9 Sept 2027", "2027-09-09"),
+    ("9 september 2027", "2027-09-09"), ("7 okt 2027", "2027-10-07"), ("7 Oct 2027", "2027-10-07"), ("7 oktober 2027", "2027-10-07"),
+    ("7 October 2027", "2027-10-07"), ("5 nov 2027", "2027-11-05"), ("5 November 2027", "2027-11-05"), ("24 dec 2027", "2027-12-24"),
+    ("24 Dez 2027", "2027-12-24"), ("24 december 2027", "2027-12-24"), ("24. Dezember 2027", "2027-12-24"),
+    ("Feb 3, 2027", "2027-02-03"), ("February 3 2027", "2027-02-03"), ("Sept. 9, 2027", "2027-09-09"),             # the month first
+    ("3rd Feb 2027", "2027-02-03"), ("1st March 2027", "2027-03-01"), ("February 22nd, 2027", "2027-02-22"), ("29 Feb 2028", "2028-02-29"),
+])
+def test_normalize_date_reads_a_month_by_its_name(text, expected): assert normalize_date(text, None) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "31 Feb 2027", "29 Feb 2027", "0 Feb 2027", "32 Jan 2027",          # a day that does not exist
+    "3 Feb 27", "3 Feb", "Feb 2027", "Feb 3",                            # a two-digit year, no year, no day
+    "3 Feber 2027", "3 Febx 2027", "3 M 2027", "3 Ma 2027",              # no name of a month
+    "3 Feb 2027 10:30", "Wed 3 Feb 2027", "3 Feb 2027 - 5 Feb 2027",     # a time, a weekday, a range with names: not read
+    "3 Feb/2027", "Feb 3 , 2027x",
+])
+def test_normalize_date_refuses_a_month_name_it_cannot_read(text): assert normalize_date(text, date(2026, 11, 3)) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    # Found on 7 December 2026 by reading every confirmation of the unseen set perfectly: three more ways a supplier prints a
+    # delivery date that read as no date. A year of two digits, day first, is a year of this century.
+    ("03/02/27", "2027-02-03"), ("03.02.27", "2027-02-03"), ("16-11-26", "2026-11-16"), ("3/2/27", "2027-02-03"), ("29.02.28", "2028-02-29"),
+    # A range whose first day has no year takes the year of its last day, and the year before when it would else come after it.
+    ("03.02.-05.02.2027", "2027-02-03/2027-02-05"), ("03.02. - 05.02.2027", "2027-02-03/2027-02-05"),
+    ("03-02 t/m 05-02-2027", "2027-02-03/2027-02-05"), ("3-2 t/m 5-2-2027", "2027-02-03/2027-02-05"), ("03.02 - 05.02.2027", "2027-02-03/2027-02-05"),
+    ("29.12.-03.01.2027", "2026-12-29/2027-01-03"), ("03.02.-05.02.27", "2027-02-03/2027-02-05"), ("03/02 - 05/02/2027", "2027-02-03/2027-02-05"),
+    # The words between the two days of a range, in Dutch, German and English.
+    ("03-02-2027 t/m 05-02-2027", "2027-02-03/2027-02-05"), ("03-02-2027 tot en met 05-02-2027", "2027-02-03/2027-02-05"),
+    ("03-02-2027 tot 05-02-2027", "2027-02-03/2027-02-05"), ("03.02.2027 bis 05.02.2027", "2027-02-03/2027-02-05"),
+    ("03/02/2027 to 05/02/2027", "2027-02-03/2027-02-05"), ("03-02 tot en met 05-02-2027", "2027-02-03/2027-02-05"),
+    ("03.02. bis 05.02.2027", "2027-02-03/2027-02-05"), ("03-02-27 t/m 05-02-27", "2027-02-03/2027-02-05"),
+])
+def test_normalize_date_reads_a_short_year_and_a_short_range(text, expected): assert normalize_date(text, None) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "05.02.-03.02.2027x", "03.13.-05.02.2027", "31.02.-05.03.2027", "03.02.-05.02.", "03.02.-05.02",      # no date in it, or no year at all
+    "05.02.-03.02.2027", "01.07.-30.06.2027",                                                              # the first after the last, and no short range over the new year
+    "05-02-2027 t/m 03-02-2027", "03-02 t/m 05-02", "t/m 05-02-2027", "03-02 t/m", "03-02 and 05-02-2027",  # the first after the last, half a range, another word
+    "16-11-2", "1-2-3", "16-11-026", "2026-11-6-1", "27-02-03 10:30", "KW 47/26",                          # no year of two or four digits; a week keeps its rule
+])
+def test_normalize_date_refuses_a_short_form_it_cannot_read(text): assert normalize_date(text, date(2026, 11, 3)) is None
 
 
 @pytest.mark.parametrize("text", ["week 47", "Week 47", "wk 47", "wk47", "WK. 47", "KW 47", "kw47", "KW-47", "CW 47", "cw47", "W47", "w 47"])
@@ -390,7 +457,7 @@ def test_normal_forms_are_unchanged_by_a_second_pass():
 # --- currency ---
 
 @pytest.mark.parametrize("text,expected", [
-    ("€", "EUR"), ("EUR", "EUR"), ("euro", "EUR"), ("Euro", "EUR"), (" eur ", "EUR"),
+    ("€", "EUR"), ("EUR", "EUR"), ("euro", "EUR"), ("Euro", "EUR"), ("euros", "EUR"), ("Euros.", "EUR"), (" eur ", "EUR"),
     ("$", "USD"), ("USD", "USD"), ("£", "GBP"), ("GBP", "GBP"), ("gbp.", "GBP"),
 ])
 def test_normalize_currency(text, expected): assert normalize_currency(text) == expected
@@ -425,9 +492,9 @@ def objects(node):
 
 def test_every_object_in_the_schema_is_strict():
     schema = document_schema()
-    assert set(schema["$defs"]) == {"BasisDoubt", "DocLine", "DocValue", "SourceRef"}
+    assert set(schema["$defs"]) == {"BasisDoubt", "DocLine", "DocValue", "PackSize", "SourceRef"}
     found = list(objects(schema))
-    assert len(found) == 5                                      # Document, DocLine, DocValue, SourceRef, BasisDoubt
+    assert len(found) == 6                                      # Document, DocLine, DocValue, SourceRef, BasisDoubt, PackSize
     for obj in found:
         assert obj["additionalProperties"] is False
         assert obj["required"] == list(obj["properties"])       # every property is required, in the model's order

@@ -27,7 +27,7 @@ from aid.review import status
 from aid.review.close import finish_replaced
 from aid.review.i18n import STRINGS
 from aid.review.intake import SKIPPED
-from aid.sources.mailbox import REVIEW_ITEMS_FILE, scan_folder
+from aid.sources.mailbox import REVIEW_ITEMS_FILE, STUCK, scan_folder
 from aid.tests.conftest import REPO_ROOT, SETTINGS, deps
 from aid.tests.fakes import CLIENT_ID, TENANT_ID, case_result
 from aid.versioning import VersionChoice
@@ -181,6 +181,46 @@ def test_a_failed_case_says_why_in_words_and_never_its_error_text(tmp_path, made
         assert status.fail_text(reason, "nl") == nl and status.fail_text(reason, "en") == en
 
 
+def test_a_failed_case_names_the_step_it_failed_at_from_its_audit_record_and_nothing_of_the_error(tmp_path, madeup_out):
+    """failed_step gives the step of the last error of the case's audit record (audit.json: the name the pipeline gives the step it
+    was in), one of STEPS, and nothing of the error's text; none for a case without an audit record, one that cannot be read, one that
+    records no error or whose errors are no list, an error without a step and a step the page has no words for. fail_step_text gives
+    the step in words in the language, which never name the step as the code does."""
+    root = tmp_path / "cases"
+    d = deps(tmp_path, madeup_out)                       # the made-up failure: the parser has no template for MU05's scan
+    case = open_case(d.settings.cases_root, "confirmation", [madeup_out / "MU05_conf.pdf"], "250105", NOW)
+    assert run_case(case, d).status == "failed"
+    assert status.failed_step(root, case.case_id) == "read_document"
+    audit = case.root / "audit.json"
+    record = json.loads(audit.read_text(encoding="utf-8"))
+    assert [error["step"] for error in record["errors"]] == ["read_document"]
+    for errors, expected in (([{"step": "version", "message": "x"}, {"step": "execute", "message": "y"}], "execute"),     # the last counts
+                             ([{"step": "po_versions", "message": "x"}], "po_versions"), ([], None), (None, None), ("read_document", None),
+                             ([{"step": "somewhere else", "message": "x"}], None), ([{"message": "x"}], None), ([{"step": 7}], None),
+                             ([{"step": ["read_document"]}], None), (["x"], None)):
+        audit.write_text(json.dumps(record | {"errors": errors}), encoding="utf-8")
+        assert status.failed_step(root, case.case_id) == expected, errors
+    audit.write_text("{not json", encoding="utf-8")
+    assert status.failed_step(root, case.case_id) is None
+    audit.write_text(json.dumps([record]), encoding="utf-8")
+    assert status.failed_step(root, case.case_id) is None
+    audit.unlink()
+    assert status.failed_step(root, case.case_id) is None and status.failed_step(root, "no-such-case") is None
+    assert status.failed_step(tmp_path / "nothing", "x") is None
+    for step in status.STEPS:
+        words = status.fail_step_text(step, "nl"), status.fail_step_text(step, "en")
+        assert all(text and "_" not in text and text != step for text in words) and words[0] != words[1], step
+
+
+def test_the_steps_a_failure_is_told_by_are_the_steps_of_the_pipeline():
+    """STEPS holds the names that the pipeline gives the steps of a run in its audit record: the step a run is in before its first
+    (start) and each name that a run begins (aid/pipeline.py), but "cut_off", the run of a case cut off after its writes, which ends in
+    review and never fails."""
+    begun = set(re.findall(r'self\.begin\("(\w+)"\)', Path("aid/pipeline.py").read_text(encoding="utf-8")))
+    assert begun - {"cut_off"} == set(status.STEPS) - {"start"} and status.STEPS[0] == "start"
+    assert 'self.step, self.started = "start", time.monotonic()' in Path("aid/pipeline.py").read_text(encoding="utf-8")
+
+
 def test_the_status_reads_no_unchanged_result_twice(tmp_path, monkeypatch):
     """A tick of the review page reads every case folder: a result that did not change is read once, and one that was rewritten
     (another size, or the same size at another time) is read again, and so is the line of a case whose mark changed beside it."""
@@ -264,13 +304,47 @@ def test_a_document_left_to_the_buyer_is_read_and_named_in_words_never_by_its_re
                       "it is a scan without readable text, and the assistant could not tell what kind of document it is"),
              "many": ("het noemt meer dan één inkooporder, en de assistent kon niet kiezen bij welke het hoort",
                       "it names more than one purchase order, and the assistant could not choose which one it belongs to"),
-             "other": ("de assistent kon het niet plaatsen", "the assistant could not place it")}
+             "other": ("de assistent kon het niet plaatsen", "the assistant could not place it"),
+             "unsure": ("het is een scan, en het nummer van de inkooporder dat de assistent las staat er zonder een artikelcode van die order",
+                        "it is a scan, and the purchase order number the assistant read stands there without an item code of that order"),
+             "supplier": ("het is een scan, en de inkooporder die de assistent las is van een andere leverancier dan de leverancier van het "
+                          "adres waarvandaan het is verstuurd",
+                          "it is a scan, and the purchase order the assistant read is of another supplier than the supplier of the address "
+                          "it was sent from"),
+             "unfirm": ("het is een scan, en het nummer van de inkooporder dat de assistent las is niet zeker: de regel is slecht gelezen, of een andere "
+                        "order waarvan het nummer één cijfer afwijkt heeft ook een artikelcode van deze pagina",
+                        "it is a scan, and the purchase order number the assistant read is not certain: its line was read badly, or another order whose "
+                        "number differs by one digit has an item code of this page too"),
+             "pages": ("te veel gescande pagina's om te lezen", "too many scanned pages to read"),
+             "stuck": ("het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van de assistent",
+                       "the file could not be read in three passes in a row and is still in the folder of the assistant")}
     for reason, (nl, en) in words.items():
         assert status.look_text(reason, "nl") == nl and status.look_text(reason, "en") == en
     for state, nl, en in (("look", "Zelf bekijken", "To look at yourself"), ("looked", "Door u afgehandeld", "Handled by you")):
         assert status.state_text(state, "nl") == nl and status.state_text(state, "en") == en
-    assert {SKIPPED[reason] for reason in status.LOOK_REASONS} == {"scan", "numbers"}     # the scan's reasons, as the tab Bestanden knows them
+    # the reasons of the scan are those the tab Bestanden knows as skips; the one the runner writes for a file that stays as an error (P31,
+    # Task 12a, row 1.7) is no skip of the scan, so that the tab has no skip label for it
+    assert {SKIPPED[reason] for reason in status.LOOK_REASONS if reason != STUCK} == {"scan", "numbers", "scan_number", "scan_unfirm", "scan_pages", "scan_supplier"}
+    assert STUCK in status.LOOK_REASONS and STUCK not in SKIPPED
     assert status.review_items(tmp_path / "nothing", NOW) == []
+
+
+def test_a_scan_left_to_the_buyer_for_its_number_or_its_supplier_has_a_kind_of_its_own(tmp_path):
+    """P31, Task 4: with scan_reading on, the intake leaves a scan to the buyer when the PO number it read has no item code of that
+    order beside it ("unsure"), and when the order it names is of another supplier than the sender's address names ("supplier"). Each
+    is a document left to the buyer like the others: its id and its time as before, its reason by kind, never the scan's own words."""
+    root = tmp_path / "cases"
+    root.mkdir()
+    digest = hashlib.sha256(b"a made-up scan").hexdigest()
+    lines = [{"time": NOW.isoformat(), "file": "a.pdf", "reason": "scan: PO number without an item code of its order", "sha256": digest},
+             {"time": NOW.isoformat(), "file": "m.eml/b.pdf", "reason": "scan: order of another supplier than the sender's"}]
+    (root / REVIEW_ITEMS_FILE).write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    items = status.review_items(root, NOW)
+    assert [(item.file, item.reason, item.state, item.sha256) for item in items] == [
+        ("a.pdf", "unsure", "look", digest), ("m.eml/b.pdf", "supplier", "look", None)]
+    assert [item.item_id for item in items] == [status.item_id(NOW.isoformat(), "a.pdf"), status.item_id(NOW.isoformat(), "m.eml/b.pdf")]
+    assert not re.search(r"item code|scan:|another", " ".join(item.reason for item in items))
+    assert set(status.LOOK_REASONS.values()) == {"scan", "many", "unsure", "unfirm", "pages", "supplier", "stuck"}
 
 
 def test_a_document_left_to_the_buyer_carries_the_sha256_its_line_holds(tmp_path):

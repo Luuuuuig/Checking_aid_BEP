@@ -24,7 +24,7 @@ from aid.capture_server import MAX_BODY, _line_order, find_po, main, page_host, 
 from aid.madeup.generate import PoLine as MadeUpPoLine
 from aid.madeup.generate import load_specs, pdf_bytes, po_pages
 from aid.messaging import FileMailer
-from aid.pipeline import GUESSED_CART, GUESSED_PO, Deps, run_case
+from aid.pipeline import CUT_OFF, GUESSED_CART, GUESSED_PO, Deps, run_case
 from aid.readers.cart import read_cart_html
 from aid.execution.ops import WriteOp
 from aid.execution.writer import PreparedWriter, RetryingWriter, WriterError
@@ -1193,14 +1193,31 @@ def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(tmp_path, ma
         assert word not in outbox.given[1].body
 
 
-def test_a_reason_without_a_label_is_a_fixed_sentence(capture_server, madeup_out):
-    """A case cut off after its writes (its result removed) is finished as review with a reason the labels do not know."""
+def test_a_reason_without_a_label_is_a_fixed_sentence(capture_server, madeup_out, monkeypatch):
+    """A case cut off after its writes (its result removed) is finished as review with a reason that the labels do not know: the
+    label of a run that was cut off (package P31, part 12c, row 4.57) is taken out for the test, so that the reason is one without a
+    label, whichever reason that is."""
+    for language in ("nl", "en"):
+        monkeypatch.delitem(STRINGS[language], f"reason:{CUT_OFF}")
     html = page(madeup_out, "CART01.html", texts={"€ 4,10": "€ 4,15"})
     first = post(capture_server, html)[1]
     (capture_server.settings.cases_root / first["case_id"] / "steps" / "08_result.json").unlink()
     again = post(capture_server, html)[1]
     assert again["case_id"] == first["case_id"] and again["verdict"] == "differences"
     assert "zie de zaak voor de reden" in texts_of(again, ("review",)) and not any("write log" in t for t in texts_of(again))
+
+
+def test_a_run_that_was_cut_off_says_its_own_label(capture_server, madeup_out):
+    """The same case, with the labels as they are (package P31, part 12c, row 4.57): the reason of a run that was cut off after its
+    writes has a label of its own, which the entry of the cart check says as every label is said (its first letter in lower case), and
+    never the raw reason."""
+    html = page(madeup_out, "CART01.html", texts={"€ 4,10": "€ 4,15"})
+    first = post(capture_server, html)[1]
+    (capture_server.settings.cases_root / first["case_id"] / "steps" / "08_result.json").unlink()
+    again = post(capture_server, html)[1]
+    label = STRINGS["nl"][f"reason:{CUT_OFF}"]
+    assert again["case_id"] == first["case_id"] and texts_of(again, ("review",)) == [label[:1].lower() + label[1:]]
+    assert not any("write log" in t or "zie de zaak voor de reden" in t for t in texts_of(again))
 
 
 def test_a_write_in_a_case_in_review_says_what_was_prepared(capture_server, madeup_out):

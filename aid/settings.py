@@ -68,6 +68,17 @@ and the service reads only when no template fits or the template's reading is no
 With reader "parser" it changes nothing. While it is false it is left out of a dump of the settings, so that the audit record of a
 case is what it was before the setting existed. The settings tab writes it with its tick box under the choice of the reader.
 
+templates_after_service_failure (package P31, design of 7 December 2026, row 2.3 of its table) is off by default, and is left out of a
+dump of the settings while it is, as template_first and the settings of P26 are, so that the audit record and the freeze record of a
+case are what they were before the setting existed. The settings tab does not write it: the installation sets it in the file. On, a
+confirmation PDF with a text layer whose reading failed because the AI service could not read the document (the case that the review
+page calls "Copilot kon het document niet lezen": the runner gave it up after the failures of the service, or the guard of an
+exploration reader refused it) is offered to the layout templates before the case fails, as template_first offers a document before
+the service reads it. A template that fits and reads it whole is the reading of the case, which is then compared and routed as any
+case; when no template fits, or its reading is not whole, the case fails as it did ("Templates after a failure of the service" in
+aid/pipeline.py). A failure that is none of the service's, a scan, a PDF with a page that is a picture, a cart page and a file that
+is no PDF go as they went.
+
 The rules of package P26 (design of 4 December 2026) are off by default, and each is left out of a dump of the settings while it
 is, so that the audit record and the freeze record of a case are what they were before the settings existed:
 - always_take_delivery_date: a later delivery date is taken over, also beyond the supplier's lead time plus
@@ -84,6 +95,78 @@ is, so that the audit record and the freeze record of a case are what they were 
   first. No sender is kept of an e-mail from the aid's own side (a forwarded one) or from a sender of po_senders.
 The suppliers of the two lists are named as the PO names them, and compared exactly, as those of review_suppliers are. The settings
 tab writes all four.
+
+The two settings of package P31 (design of 7 December 2026) are off by default as well, and each is left out of a dump of the settings
+while it is, so that the audit record and the freeze record of a case are what they were before the settings existed:
+- scan_reading: a page that is a picture (a scan inside a PDF, or a PNG or JPEG file) is read with text recognition on the PC. The
+  intake makes a searchable copy of such a document, places it and reads it as it does a confirmation with text, and the reader
+  proves each value on a line of that copy; a value it cannot prove goes to the buyer, and so does the whole case of a scan whose page is
+  cut off at its bottom edge (rule C01 of aid/pipeline.py), of a scan with a page that is read badly (C02), of a scan whose lines do not
+  add up to the total it prints (C03) and of a photo that text recognition cannot turn upright (C04). Off: a scan is a review item, as
+  before.
+- pack_size_conversion: a confirmation line stated in packs ("1 BOX = 25 PCS") is converted to the unit of its purchase order line
+  before the comparison, when the document prints the pack size and the conversion is exact; a pack size that is missing or in doubt
+  leaves the line with the buyer. Off: a line in packs goes to the buyer for its unit, as before.
+The settings tab does not show them: the settings file sets them (the manual, section 3.2).
+combined_lines (package P31, Task 13 of its plan, Yijie's decision of 7 December 2026) is off by default, and is left out of a dump of the
+settings while it is, as the two settings above are. On, a confirmation line that states the sum of the quantities of two or more lines
+of the purchase order for one article ("verdicht": the supplier confirms order lines 1 and 2 on one line) is split before the lines are
+matched, into one part for each of those order lines, when the article, the unit and the price per price basis of those order lines are
+the same and nothing else on the document carries the article (aid/combined_lines.py; "Two order lines confirmed as one line" in
+aid/pipeline.py). Each part is then paired with its own order line and compared with it, so that the line counts as matched when all of
+it agrees, and a difference, such as a date that is too late for one of the lines only, is a difference on that order line alone. Off:
+such a line is an uncertain pair, "match uncertain", and its case goes to the buyer, as before. The settings tab does not show it: the
+settings file sets it (the manual, section 3.2).
+body_as_confirmation (package P31, Task 12a, row 1.6 of the table of the design) is off by default too, and is left out of a dump while
+it is, for the same reason. On, an e-mail without an attachment is no longer skipped at once as "no attachment": when the plain text of
+its body names an order the PO store holds, as a token of its own, and an item code of that order stands in the same text, the aid
+writes the body as a PDF with a text layer, in its work folder, and opens a case for it as it does for a confirmation that came as an
+attachment (aid/sources/mailbox.py, "The body of an e-mail"). A body that names no held order, or no item code of it, or names two
+held orders with item codes, or that its words class as another kind of document, is skipped as "no attachment", as before. The
+settings tab does not show it: the settings file sets it.
+proven_by_amounts (package P31, Task 14 of its plan, the reviewer's sweep of 7 December 2026) is off by default, and is left out of a dump of the
+settings while it is, as the settings above are. On, the aid checks two sums between the matching of the lines and their comparison
+(aid/proven_amounts.py; "A price proven by its line total, and a transport charge" in aid/pipeline.py): a confirmation line that prints a line
+total and no unit price, which the comparison leaves as "total only", gets the price of its order line when its quantity times that price,
+per the order's price basis, is the printed total to the cent and the total stands on the line's own row of the document; and a transport
+charge that the matching paired with the order's free-text line for transport and that states no quantity and no unit gets that order line's
+quantity and unit when the order line's quantity is 1, so that its price is compared as any price. The aid never takes a price from a total
+that is not exactly that sum, and never one that differs from the order's. Off: a line with a total only, and such a charge, go to the buyer, as
+before. The settings tab does not show it: the settings file sets it (the manual, section 3.2).
+stuck_files_to_review (package P31, Task 12a, row 1.7 of the table of the design, made a setting after the second reading of the package) is
+off by default, and is left out of a dump of the settings while it is, as the settings above are. On, a file that stays in the watched
+folder as an error for three passes in a row becomes a review item of the tab "Beoordelen" as well, once (aid/runner.py, _leave_stuck),
+and the runner's record of the file then holds the keys "passes" and "reviewed". Off: the runner writes no such item and its records
+hold no such keys, as before the package; the file is set aside after STAY_DAYS days all the same. The settings tab does not show it:
+the settings file sets it (the manual, section 3.2).
+follow_up_messages (package P31, design of 7 December 2026, rows 4.39 to 4.41 of its table) is off by default, and is left out of a
+dump of the settings while it is, as the settings of P26 are, so that the audit record and the freeze record of a case are what they
+were before the setting existed. The settings tab does not write it: the installation sets it in the file. On, the runner follows its
+messages up (follow_up of aid/pipeline.py, which each pass of the runner calls after it has run its new cases):
+- a question or a request that could not be sent (the mailer raised, or nothing can send it: no mailbox connected, the mail server's
+  password not set) does not come to the buyer at once. The case waits, and at each of the next passes of the runner the message is
+  sent again, three times at most; only when all three fail does the case come to the buyer with "message not sent". Each attempt
+  stands in the case's audit record, under "follow_ups". A message that the guard of the test mode refuses, one about a try-out
+  document and a question without an address are not tried again, and come to the buyer at once, as they did;
+- a question that bounced is sent once more, to the address the case keeps as the sender of the e-mail its confirmation came in
+  (Case.sender, kept with sender_as_supplier_address on), when that address is another than the one that bounced. Only when that
+  question bounces too, or the case keeps no such address, does the case come to the buyer with "message bounced";
+- one reminder goes to the supplier, to the address of the question, when half the wait of ask_wait_working_days has passed without
+  an answer. The case still comes to the buyer at the end of the wait, with "no answer in <n> working days", as it does without
+  the setting.
+Every check that keeps a message from a supplier is as it was, for these messages too: no message goes around the guard of the
+test mode, none goes about a try-out document, and a supplier on messages_off_suppliers gets no reminder and no question sent once more.
+
+reread_missing_lines (package P31, design of 7 December 2026, row 4.2 of its table) is off by default, and is left out of a dump of the
+settings while it is, as the settings of P26 are, so that the audit record and the freeze record of a case are what they were before
+the setting existed. The settings tab does not write it: the installation sets it in the file. A reading by an AI service that left out
+lines whose item codes stand on the document is read once more as a whole, as it always was. On, a reading that still leaves lines out
+after that is followed by one request to the service for those lines only, with their item codes named in it. What it gives is added
+to the reading, and each value of those lines is worked out and proven as any value is (for a scan, on the lines of its searchable
+copy), so that the case goes on as one whose reading was whole. An answer that still leaves one of those codes out, or that holds a
+line that carries none of the codes asked for, changes nothing, and the case goes to the buyer by rule I01, as it does without the
+setting ("An incomplete reading" in aid/pipeline.py). The runner asks (llm_lines_reader of aid/runner.py); a run with no AI reader (the
+parser) asks nothing, whatever the setting says. Off: the reading used stays as it was, and the case goes to the buyer, as before.
 
 own_addresses are the owner's own e-mail addresses for the test mode, one address to each entry, with no name around it, no second
 address, no comma and no colon (a mail program reads "x:y@example.org" as a group that holds y@example.org, and the SMTP mailer would
@@ -175,6 +258,9 @@ class Settings(BaseModel):
     # P26: a question to a supplier without an address goes to the sender of the e-mail its confirmation came in (see the docstring).
     # Left out of a dump while false.
     sender_as_supplier_address: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31: the runner follows its messages up (see the docstring): a message that could not be sent is sent again at the next passes,
+    # a bounced question once more to the sender the case kept, and one reminder goes at half the wait. Left out of a dump while false.
+    follow_up_messages: bool = Field(default=False, exclude_if=lambda value: not value)
     po_number_pattern: str = r"(?i:PO|Inkooporder|Bestelling|Bestellung|Order)[\s:#-]*(\d{6,8})"
     cases_root: Path
     po_store_root: Path
@@ -185,6 +271,29 @@ class Settings(BaseModel):
     # With an AI reader, a confirmation PDF that a layout template fits is read by the template first (see the docstring). Left out
     # of a dump of the settings while false.
     template_first: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31: a confirmation PDF whose reading failed because the AI service could not read it is offered to the layout templates before
+    # its case fails (see the docstring). Left out of a dump of the settings while false.
+    templates_after_service_failure: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31: a page that is a picture is read with text recognition on the PC, and a confirmation line stated in packs is converted to the
+    # unit of its purchase order line (see the docstring). Each left out of a dump while false.
+    scan_reading: bool = Field(default=False, exclude_if=lambda value: not value)
+    pack_size_conversion: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31, Task 13: a confirmation line that states the sum of the quantities of several lines of the purchase order for one article is
+    # split into one part for each of those order lines before the lines are matched (see the docstring). Left out of a dump while false.
+    combined_lines: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31: a reading that still leaves out lines whose item codes stand on the document after its second reading is followed by one request
+    # for those lines only, and what it gives is added to the reading (see the docstring). Left out of a dump while false.
+    reread_missing_lines: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31, Task 12a: an e-mail without an attachment whose body names a held order and an item code of it is read as the confirmation
+    # (see the docstring). Left out of a dump while false.
+    body_as_confirmation: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31, Task 14: a line that prints a line total and no unit price gets the price of its order line when the total is exactly its
+    # quantity times that price, and a transport charge that states no quantity and no unit gets the quantity and the unit of its order
+    # line of one, before the lines are compared (see the docstring). Left out of a dump while false.
+    proven_by_amounts: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P31, Task 12a, row 1.7: a file that stays as an error for three passes in a row becomes a review item (see the docstring). Left out
+    # of a dump while false.
+    stuck_files_to_review: bool = Field(default=False, exclude_if=lambda value: not value)
     model: str = "claude-opus-5-5"
     effort: Literal["low", "medium", "high"] = "medium"
     # The two exploration services that the settings tab offers as readers (aid/readers/exploration.py): addresses and deployments,

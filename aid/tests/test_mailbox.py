@@ -16,13 +16,20 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 from openpyxl import Workbook
+from PIL import Image, ImageChops
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfgen.canvas import Canvas
 
 from aid.case import find_case_by_hash, load_case, sha256_file
-from aid.decider import NoDecider
+from aid.decider import LlmDecider, NoDecider
 from aid.madeup.generate import TRYOUT_EXPORT_COLUMNS, Row, Text, confirmation_pages, export_csv, load_specs, pdf_bytes, po_pages
 from aid.po_store import PoStore
-from aid.readers.pdf_text import extract_lines
+from aid.practice.make import SCANS, expected
+from aid.readers import ocr_text
+from aid.readers.ocr_text import Reading, Segment, ocr_record
+from aid.readers.llm_client import LlmResponse
+from aid.readers.pdf_text import extract_lines, render_page
 from aid.readers.po_pdf import fits
 from aid.readers.supplier_parser import load_templates
 from aid.sources import mailbox
@@ -2709,3 +2716,1154 @@ def test_sender_of_still_raises_on_a_from_header_the_parser_cannot_read(tmp_path
     with pytest.raises(IndexError):
         sender_of(tmp_path / "m.eml")
     assert reply_address(tmp_path / "m.eml") is None
+
+
+# --- scans: a page that is a picture, read with text recognition on the PC when scan_reading is on (package P31, Task 4) ---
+
+PRACTICE = REPO_ROOT / "aid" / "practice" / "scans"
+SCAN_ON = SETTINGS.model_copy(update={"scan_reading": True})
+SUPPLIERS = {"S01": "sales@s01.example.com", "S02": "sales@s02.example.com"}
+UNSURE = "scan: PO number without an item code of its order"          # the reason of a review item for a number nothing else supports
+OTHER_SUPPLIER = "scan: order of another supplier than the sender's"    # the reason of one for an order of another supplier than the sender's
+
+
+class Replaying:
+    """The real engine of aid/readers/ocr_text.py, asked once for each picture in the test session and answering from memory after
+    that: a page takes seconds to read, and these tests read the same practice scans again and again. What it gives back is what the
+    real engine said, so nothing is made up but the speed. `engine` is the function that makes the real one."""
+
+    def __init__(self, said: dict, engine):
+        self.said, self.engine = said, engine
+
+    def read(self, image):
+        key = (image.size, hashlib.sha1(image.tobytes()).hexdigest())
+        if key not in self.said:
+            self.said[key] = self.engine().read(image)
+        return self.said[key]
+
+
+@pytest.fixture(scope="session")
+def said() -> dict:
+    return {}
+
+
+@pytest.fixture
+def ocr(monkeypatch, said) -> Replaying:
+    """The real engine, replayed (Replaying): the aid reads the practice scans and MU05 with it as it would with the real one."""
+    engine = Replaying(said, ocr_text._engine)
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    return engine
+
+
+class Forbidden:
+    """A stand-in for the engine that fails the test when a page is read with it. The intake catches the error of a file that raises
+    and lists it as an error, so a test also holds `reads` at 0: a reading cannot go unseen."""
+
+    def __init__(self):
+        self.reads = 0
+
+    def read(self, image):
+        self.reads += 1
+        raise AssertionError("a page was read with OCR")
+
+
+def forbid(monkeypatch) -> Forbidden:
+    """The engine of the test is a Forbidden one."""
+    engine = Forbidden()
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    return engine
+
+
+class Misreading:
+    """An engine that reads as another does, with some text wrong, as a blurred digit is read wrong: in every box, each text of
+    `wrong` is replaced by the one it maps to."""
+
+    def __init__(self, engine, wrong: dict[str, str]):
+        self.engine, self.wrong = engine, wrong
+
+    def read(self, image):
+        reading = self.engine.read(image)
+        texts = []
+        for segment in reading.segments:
+            text = segment.text
+            for right, wrong in self.wrong.items():
+                text = text.replace(right, wrong)
+            texts.append(segment._replace(text=text))
+        return reading._replace(segments=texts)
+
+
+class Says:
+    """A stand-in for the engine that reads the lines a test chose, one box to a line from the top of the picture down, whatever
+    the picture holds, each at a confidence of 0.99."""
+
+    def __init__(self, *lines: str):
+        self.lines, self.reads = lines, 0
+
+    def read(self, image):
+        self.reads += 1
+        boxes = [((100, 150 + 60 * n), (100 + 20 * len(text), 150 + 60 * n), (100 + 20 * len(text), 190 + 60 * n), (100, 190 + 60 * n))
+                 for n, text in enumerate(self.lines)]
+        return Reading([Segment(corners, text, 0.99) for corners, text in zip(boxes, self.lines, strict=True)], 0, 0)
+
+
+def blank_picture(path: Path) -> Path:
+    """A white picture of a page at 200 dpi that has nothing on it, for an engine that says what it reads (Says)."""
+    Image.new("RGB", (1200, 1600), "white").save(path)
+    return path
+
+
+def store_with(folder: Path, madeup_out: Path, *cases: str) -> PoStore:
+    """The PO store of the test (the folder `store` in `folder`, where scan() looks) holding the first PDF version of the made-up PO
+    of each case."""
+    store = PoStore(folder / "store")
+    for case_id in cases:
+        store.add(madeup_out / f"{case_id}_po_v1.pdf")
+    return store
+
+
+def logo_confirmation(path: Path, source: Path) -> Path:
+    """The text of the first page of a made-up confirmation drawn again with a small picture (a logo of 40 by 20 points) in the
+    corner: a PDF with a text layer on its page and a picture on it, which is no scan."""
+    canvas, logo = Canvas(str(path), invariant=1), io.BytesIO()
+    Image.new("RGB", (80, 40), (20, 30, 120)).save(logo, format="PNG")
+    canvas.drawImage(ImageReader(logo), 40, 790, width=40, height=20)
+    top = 760
+    for line in extract_lines(source):
+        if line.page == 1:
+            canvas.drawString(40, top, line.text)
+            top -= 14
+    canvas.save()
+    return path
+
+
+def test_a_scan_opens_its_case_with_its_copy_when_scan_reading_is_on(tmp_path, madeup_out, ocr):
+    """The made-up scan MU05, a picture without a text layer, for its PO 250105, which the store holds: with scan_reading on the intake
+    makes the searchable copy (aid/readers/ocr_text.py) in the work folder, the keywords class the copy, and its PO number places it,
+    since an item code of that PO stands on the copy as well. The case opens with the copy first and the original second, and the
+    record of the copy stands beside the copy in the case, so that every later step knows the copy for what it is. The PO is found as
+    any one number is (no po_found_by), the original moves to processed/, the copy and its folder are gone with the scan, and
+    nothing is left to the buyer. A case opened again from the files of this one, as the runner does for a case that waited for its
+    PO, keeps the record."""
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+    assert r.events == [("MU05_conf.pdf", "case", "250105_20261116T080000")]
+    case = load_case(tmp_path / "cases", r.new_cases[0])
+    assert (case.kind, case.po_number, case.po_found_by) == ("confirmation", "250105", None)
+    copy, original = case.input_files
+    assert (copy.name, original.name) == ("MU05_conf.searchable.pdf", "MU05_conf.pdf")
+    assert sha256_file(original) == sha256_file(madeup_out / "MU05_conf.pdf")
+    record = ocr_record(copy)
+    assert record is not None and (record.original, record.sha256) == ("MU05_conf.pdf", sha256_file(original))
+    assert "Uw inkooporder 250105" in [line.text for line in extract_lines(copy)]
+    assert (inbox / "processed" / "MU05_conf.pdf").is_file() and not (tmp_path / "cases" / "tmp").exists()
+    again = open_free(tmp_path / "cases", "confirmation", case.input_files, "250105", NOW + timedelta(hours=1))
+    assert [path.name for path in again.input_files] == [copy.name, original.name] and ocr_record(again.input_files[0]) == record
+
+
+def test_a_scan_stays_with_the_buyer_when_scan_reading_is_off(tmp_path, madeup_out, monkeypatch):
+    """With scan_reading off, as it is by default, nothing of the intake changes: a scan is a review item ("no text layer; class
+    unknown"), a JPEG file is a file of a type that is not read, no document is looked at for pictures, and no page is read with OCR."""
+    def looked_at(path):
+        raise AssertionError("a document was looked at for pictures")
+    monkeypatch.setattr("aid.sources.mailbox.picture_pages", looked_at)
+    engine = forbid(monkeypatch)
+    store_with(tmp_path, madeup_out, "MU05", "MU01", "MU10")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    put(inbox, PRACTICE / "s01_sharp_MU01.pdf")
+    put(inbox, PRACTICE / "s05_photo_MU10.jpg")
+    r = scan(tmp_path, inbox)
+    assert r.new_cases == [] and r.skipped == [("MU05_conf.pdf", "no text layer; class unknown"),
+                                               ("s01_sharp_MU01.pdf", "no text layer; class unknown"),
+                                               ("s05_photo_MU10.jpg", "unsupported file type: .jpg")]
+    assert [item["file"] for item in review_items(tmp_path)] == ["MU05_conf.pdf", "s01_sharp_MU01.pdf"] and case_names(tmp_path) == []
+    assert sorted(path.name for path in (inbox / "processed").iterdir()) == ["MU05_conf.pdf", "s01_sharp_MU01.pdf", "s05_photo_MU10.jpg"]
+    assert not (tmp_path / "cases" / "tmp").exists() and engine.reads == 0
+
+
+@pytest.mark.parametrize("wrong", ["250102", "259999"], ids=["another held order", "no order held"])
+def test_a_scan_whose_number_has_no_item_code_of_its_order_stays_with_the_buyer(tmp_path, madeup_out, ocr, monkeypatch, wrong):
+    """Review focus 2. The practice scan of MU01 (order 250101, its item codes KM-1001 to KM-1003), read with one digit wrong in the
+    number: 250102, the order of another supplier that the store holds with other item codes, or 259999, which no order is. OCR may
+    misread a digit, and a case on the order a misread number names would be handled, and perhaps written to, as that order's. The
+    number counts only when an item code of that order stands on the page as well, so the scan is a review item with a reason of its
+    own and opens no case. Read right, the same scan places on 250101."""
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox = inbox_of(tmp_path)
+    scan_file = put(inbox, PRACTICE / "s01_sharp_MU01.pdf")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Misreading(ocr, {"250101": wrong}))
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [(scan_file.name, UNSURE)] and case_names(tmp_path) == []
+    assert r.events == [(scan_file.name, "skipped", UNSURE)]
+    [item] = review_items(tmp_path)
+    assert (item["file"], item["reason"], item["sha256"]) == (scan_file.name, UNSURE, sha256_file(PRACTICE / scan_file.name))
+    assert (inbox / "processed" / scan_file.name).is_file()
+    monkeypatch.setattr(ocr_text, "_engine", lambda: ocr)                                              # the same scan, read right
+    shutil.move(inbox / "processed" / scan_file.name, inbox / scan_file.name)
+    assert scan(tmp_path, inbox, settings=SCAN_ON, now=NOW + timedelta(hours=1)).new_cases == ["250101_20261116T090000"]
+
+
+@pytest.mark.parametrize("lines, placed", [
+    (("S05", "Orderbevestiging", "1 KM-0501 Filterelement 10 micron 6 st 27,90"), True),         # an item code of 250105 on the page
+    (("S05", "Orderbevestiging", "1 KM-9999 Filterelement 10 micron 6 st 27,90"), False),        # none of them
+], ids=["with an item code", "without one"])
+def test_the_number_in_the_e_mail_places_a_scan_only_with_an_item_code_of_its_order_on_the_page(tmp_path, madeup_out, monkeypatch, lines, placed):
+    """A scan with no number on it, in an e-mail that names the PO: the one number counts as for any confirmation, but for a scan
+    only when an item code of that PO as the store holds it stands on the copy of the scan."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says(*lines))
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging PO 250105", attachments=[blank_picture(tmp_path / "bevestiging.png")])
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    if placed:
+        assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+        assert [path.name for path in load_case(tmp_path / "cases", r.new_cases[0]).input_files] == ["bevestiging.searchable.pdf", "bevestiging.png"]
+    else:
+        assert r.new_cases == [] and r.skipped == [("m.eml/bevestiging.png", UNSURE)] and [i["reason"] for i in review_items(tmp_path)] == [UNSURE]
+
+
+def test_a_jpeg_photo_is_taken_with_scan_reading_on_only(tmp_path, madeup_out, ocr):
+    """The practice photo of MU10 (a JPEG, order 250110): with scan_reading off a file of a type that is not read, as today; with it on
+    a picture file like a PNG, whatever the case of its extension, whose copy is a PDF of one page (the case's first file) beside
+    the photo as it came."""
+    photo = PRACTICE / "s05_photo_MU10.jpg"
+    off = tmp_path / "off"
+    off.mkdir()
+    store_with(off, madeup_out, "MU10")
+    r = scan(off, put(inbox_of(off), photo).parent)
+    assert r.new_cases == [] and r.skipped == [("s05_photo_MU10.jpg", "unsupported file type: .jpg")] and review_items(off) == []
+    on = tmp_path / "on"
+    on.mkdir()
+    store_with(on, madeup_out, "MU10")
+    r = scan(on, put(inbox_of(on), photo, "foto.JPEG").parent, settings=SCAN_ON)
+    assert r.new_cases == ["250110_20261116T080000"] and r.skipped == [] and review_items(on) == []
+    copy, original = load_case(on / "cases", r.new_cases[0]).input_files
+    assert (copy.name, original.name) == ("foto.searchable.pdf", "foto.JPEG") and original.read_bytes() == photo.read_bytes()
+    assert "Ihre Bestellung 250110" in [line.text for line in extract_lines(copy)]
+
+
+def test_a_text_pdf_is_never_read_with_ocr(tmp_path, madeup_out, monkeypatch):
+    """With scan_reading on, a PDF with a text layer, a confirmation with a small logo on it among them, is a document as it is with
+    the setting off: no page is read with OCR, no copy is made, no work folder is made for one, and the case holds the file alone.
+    The outcome of the pass is the same as with the setting off."""
+    def never(*args, **kwargs):
+        raise AssertionError("a copy was made")
+    engine = forbid(monkeypatch)
+    monkeypatch.setattr("aid.sources.mailbox.searchable_copy", never)
+    logo = logo_confirmation(tmp_path / "logo.pdf", madeup_out / "MU01_conf.pdf")
+    outcomes = []
+    for name, settings in (("off", SETTINGS), ("on", SCAN_ON)):
+        folder = tmp_path / name
+        folder.mkdir()
+        inbox = inbox_of(folder)
+        for source in (madeup_out / "MU01_po_v1.pdf", madeup_out / "MU02_conf.pdf", logo):
+            put(inbox, source)
+        r = scan(folder, inbox, settings=settings)
+        assert len(r.new_cases) == 2 and r.stored_pos == ["250101"] and r.skipped == [] and not (folder / "cases" / "tmp").exists()
+        outcomes.append((r.new_cases, r.events, [[path.name for path in load_case(folder / "cases", case).input_files] for case in r.new_cases]))
+    assert outcomes[0] == outcomes[1] and outcomes[1][2] == [["MU02_conf.pdf"], ["logo.pdf"]] and engine.reads == 0
+
+
+def test_a_packing_slip_scan_is_skipped_as_a_packing_slip(tmp_path, madeup_out, ocr):
+    """The practice scan of a packing slip of S01 for 250101: the copy has "Pakbon" in its title line, so the keywords class it as a
+    packing slip, which the intake leaves alone as it does one with a text layer: skipped with its class, no review item, no case."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    put(inbox, PRACTICE / "s09_packing_slip_S01.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("s09_packing_slip_S01.pdf", "packing_slip")] and review_items(tmp_path) == []
+    assert r.events == [("s09_packing_slip_S01.pdf", "skipped", "packing_slip:ocr")] and case_names(tmp_path) == []      # OCR gave the class (row 1.4)
+    assert (inbox / "processed" / "s09_packing_slip_S01.pdf").is_file() and not (tmp_path / "cases" / "tmp").exists()
+
+
+@pytest.mark.parametrize("sender, reply_to, placed", [
+    ("Verkoop <Sales@S02.example.com>", None, False),                  # the address of S02, which is not the supplier of order 250101
+    ("someone@example.com", "sales@s02.example.com", False),           # a reply to it goes to the address of S02
+    ("sales@s01.example.com", None, True),                             # the address of S01 itself
+    ("someone@example.com", None, True),                               # an address that names no supplier of the settings
+    (None, None, True),                                                # no e-mail: a file in the folder has no sender
+], ids=["from S02", "reply to S02", "from S01", "from nobody known", "no e-mail"])
+def test_a_scan_is_not_placed_on_an_order_of_another_supplier_than_the_one_the_senders_address_names(tmp_path, madeup_out, ocr, sender, reply_to, placed):
+    """Plan amendment 5. The settings know which supplier writes from which address (supplier_emails). The practice scan of MU01 reads
+    as 250101, an order of S01 that the store holds, and its item codes stand on it, so the number alone would place it. When the
+    e-mail came from the address of S02, or asks for a reply to it, the scan is not placed: it is a review item with a reason of its
+    own, for the buyer to look at. From the address of S01, from an address the settings do not know (nothing is known then) and as a
+    file with no e-mail (no sender), it is placed as before."""
+    settings = SCAN_ON.model_copy(update={"supplier_emails": SUPPLIERS})
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox, scan_file = inbox_of(tmp_path), PRACTICE / "s01_sharp_MU01.pdf"
+    if sender is None:
+        put(inbox, scan_file)
+    else:
+        write_eml(inbox / "m.eml", subject="Bevestiging", attachments=[scan_file], sender=sender, reply_to=reply_to)
+    name = scan_file.name if sender is None else f"m.eml/{scan_file.name}"
+    r = scan(tmp_path, inbox, settings=settings)
+    if placed:
+        assert r.new_cases == ["250101_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+    else:
+        assert r.new_cases == [] and r.skipped == [(name, OTHER_SUPPLIER)] and r.events == [(name, "skipped", OTHER_SUPPLIER)]
+        [item] = review_items(tmp_path)
+        assert (item["file"], item["reason"], item["sha256"]) == (name, OTHER_SUPPLIER, sha256_file(scan_file)) and case_names(tmp_path) == []
+
+
+def test_a_confirmation_with_a_text_layer_is_placed_whoever_sent_it(tmp_path, madeup_out, ocr):
+    """The check of the sender's supplier is for a scan, whose number is a reading and may be wrong. A confirmation with a text layer
+    prints its number as it is: from the address of S02 it is placed on the order of S01 that it names, as before, while the scan of
+    the same order from the same address is not."""
+    settings = SCAN_ON.model_copy(update={"supplier_emails": SUPPLIERS})
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "a.eml", subject="Bevestiging", attachments=[madeup_out / "MU01_conf.pdf"], sender="sales@s02.example.com")
+    write_eml(inbox / "b.eml", subject="Bevestiging", attachments=[PRACTICE / "s01_sharp_MU01.pdf"], sender="sales@s02.example.com")
+    r = scan(tmp_path, inbox, settings=settings)
+    assert r.new_cases == ["250101_20261116T080000"] and r.skipped == [("b.eml/s01_sharp_MU01.pdf", OTHER_SUPPLIER)]
+    assert [path.name for path in load_case(tmp_path / "cases", r.new_cases[0]).input_files] == ["MU01_conf.pdf"]
+
+
+def test_every_practice_scan_of_a_confirmation_is_placed_on_its_order(tmp_path, madeup_out, ocr):
+    """aid/practice/scans/expected.csv says which PO each practice scan belongs to. With scan_reading on, the intake places each scan
+    of a confirmation on that PO by what the real engine reads on it (a sharp scan, one turned a quarter, one slanted, a blurred one,
+    a photo, two pages, a head of text over a picture, one cut off, one under a copier's own text layer, a phone photo, one cropped close
+    under its last line) and opens its case with the copy and the original, whose record stands beside the copy; the scan whose first
+    page is text and whose second is a picture is placed by its text as before, and gets a copy too. The PO of each case was found as
+    any one number is."""
+    wanted = {row["file"]: row["po_number"] for row in expected(SCANS) if row["class"] == "confirmation"}
+    assert len(wanted) == 12
+    store_with(tmp_path, madeup_out, "MU01", "MU04", "MU10")
+    inbox = inbox_of(tmp_path)
+    for name in wanted:
+        put(inbox, PRACTICE / name)
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.skipped == [] and review_items(tmp_path) == [] and len(r.new_cases) == len(wanted)
+    got = {}
+    for case_id in r.new_cases:
+        case = load_case(tmp_path / "cases", case_id)
+        copy, original = case.input_files
+        record = ocr_record(copy)
+        assert copy.name == f"{original.stem}.searchable.pdf" and record is not None and record.original == original.name
+        assert sorted(path.name for path in (case.root / "input").iterdir()) == sorted([original.name, copy.name, f"{original.stem}.searchable.ocr.json"])
+        assert case.po_found_by is None
+        got[original.name] = case.po_number
+    assert got == wanted
+
+
+def test_a_scan_that_reads_as_a_purchase_order_is_never_filed_in_the_store(tmp_path, monkeypatch):
+    """A purchase order is filed from a PDF with a text layer, and what OCR read from a picture proves nothing: a scan whose copy the
+    keywords class as a purchase order (its title line begins with "Inkooporder") is left to the buyer as a scan nobody could class,
+    and the store holds nothing of it."""
+    engine = Says("S05", "Inkooporder 250105", "Pos Artikel Omschrijving Aantal Eenheid Prijs", "1 KM-0501 Filterelement 10 micron 6 st 27,90")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    inbox = inbox_of(tmp_path)
+    blank_picture(inbox / "order.png")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert engine.reads == 1                                                      # the picture was read, and its copy classed as a purchase order
+    assert r.stored_pos == [] and r.new_cases == [] and r.skipped == [("order.png", "no text layer; class unknown")]
+    assert [item["file"] for item in review_items(tmp_path)] == ["order.png"] and PoStore(tmp_path / "store").versions("250105") == []
+
+
+@pytest.mark.parametrize("decider", [None, FakeDecider(None, 0.0)], ids=["no decider", "a decider that cannot tell"])
+def test_a_scan_that_nothing_classes_stays_a_review_item_though_its_copy_has_text(tmp_path, monkeypatch, decider):
+    """A scan whose copy no keyword classes, and that the decider cannot class either, is left to the buyer as it is with the setting
+    off, and not skipped as "other" as a PDF with text that nobody could class is: the scan is a picture the aid cannot read."""
+    engine = Says("Wij bevestigen uw bestelling", "Uw referentie 250105")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    inbox = inbox_of(tmp_path)
+    blank_picture(inbox / "bevestiging.png")
+    r = scan(tmp_path, inbox, decider, settings=SCAN_ON)
+    assert engine.reads == 1                                                      # the picture was read: its copy has text, no keyword in it
+    assert r.new_cases == [] and r.skipped == [("bevestiging.png", "no text layer; class unknown")]
+    assert [item["file"] for item in review_items(tmp_path)] == ["bevestiging.png"]
+
+
+def test_a_scan_that_the_decider_classes_goes_to_it_with_the_name_of_the_file_and_the_text_of_its_copy(tmp_path, monkeypatch):
+    """The decider is asked for a scan that no keyword classes, with the name the sender gave the file (not the copy's) and the first
+    page of the copy as the page, where a scan had none before; its answer opens the case, which holds the copy and the original."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("Wij bevestigen uw bestelling", "Uw referentie 250105"))
+    inbox = inbox_of(tmp_path)
+    blank_picture(inbox / "bevestiging.png")
+    decider = FakeDecider("confirmation", 0.9)
+    r = scan(tmp_path, inbox, decider, settings=SCAN_ON)
+    [decision] = decider.decisions
+    assert decision.context["file_name"] == "bevestiging.png" and decision.context["first_page"] == "Wij bevestigen uw bestelling\nUw referentie 250105"
+    assert r.new_cases == ["unknown_20261116T080000"] and r.skipped == []
+    assert [path.name for path in load_case(tmp_path / "cases", r.new_cases[0]).input_files] == ["bevestiging.searchable.pdf", "bevestiging.png"]
+
+
+def test_a_scan_that_is_sent_again_is_a_duplicate_before_it_is_read(tmp_path, madeup_out, ocr, monkeypatch):
+    """The cases are searched for the hash of the original before any copy is made, so a scan that is sent again, as a file and in an
+    e-mail, costs no reading: it is skipped as a duplicate of the case that holds the original."""
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    assert len(scan(tmp_path, inbox, settings=SCAN_ON).new_cases) == 1
+    engine = forbid(monkeypatch)
+    put(inbox, madeup_out / "MU05_conf.pdf", "again.pdf")
+    write_eml(inbox / "again.eml", attachments=[madeup_out / "MU05_conf.pdf"])
+    r = scan(tmp_path, inbox, settings=SCAN_ON, now=NOW + timedelta(hours=1))
+    assert r.new_cases == [] and r.skipped == [("again.eml/MU05_conf.pdf", "duplicate"), ("again.pdf", "duplicate")] and review_items(tmp_path) == []
+    assert engine.reads == 0
+
+
+def test_two_copies_of_a_scan_in_one_pass_are_read_once(tmp_path, madeup_out, ocr, monkeypatch):
+    """A copy of a scan that has no case yet when it is classed is read once: the second file takes the copy of the first, and is
+    found a duplicate when its turn comes."""
+    made, make = [], mailbox.searchable_copy
+    monkeypatch.setattr("aid.sources.mailbox.searchable_copy", lambda src, dest: made.append(src.name) or make(src, dest))
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf", "a.pdf")
+    put(inbox, madeup_out / "MU05_conf.pdf", "b.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [("b.pdf", "duplicate")] and made == ["a.pdf"]
+
+
+def test_a_scan_that_cannot_be_read_stays_in_the_folder_as_an_error(tmp_path, madeup_out, monkeypatch):
+    """A scan that OCR cannot read (the models missing from the package, a fault of the engine) is an error like any file that
+    raises: it stays in the folder, nothing is left to the buyer, the copy's folder is gone, and the next pass tries it again."""
+    class Broken:
+        def read(self, image):
+            raise RuntimeError("the OCR models are not whole")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Broken())
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("MU05_conf.pdf", "error: the OCR models are not whole")]
+    assert r.events == [("MU05_conf.pdf", "error", "")] and (inbox / "MU05_conf.pdf").is_file() and review_items(tmp_path) == []
+    assert not (tmp_path / "cases" / "tmp").exists()
+
+
+@pytest.mark.parametrize("sender, placed", [("sales@s01.example.com", True), ("sales@s02.example.com", False)], ids=["from S01", "from S02"])
+def test_a_scan_placed_by_a_held_number_is_held_to_the_suppliers_rule_too(tmp_path, madeup_out, monkeypatch, sender, placed):
+    """The rule of the sender's supplier is for a scan placed however it is placed. The page here names its PO by a word the pattern
+    does not know ("Uw referentie 250101"), so the PO is the held number that stands on it with an item code of its PO, a guess of
+    the aid (po_found_by "held number"): placed when the e-mail came from the address of S01, not placed from that of S02."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("S01", "Orderbevestiging", "Uw referentie 250101", "1 KM-1001 Hydraulische slang 10 st 12,50"))
+    settings = SCAN_ON.model_copy(update={"supplier_emails": SUPPLIERS})
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging", attachments=[blank_picture(tmp_path / "bevestiging.png")], sender=sender)
+    r = scan(tmp_path, inbox, settings=settings)
+    if placed:
+        assert r.new_cases == ["250101_20261116T080000"] and r.events == [("m.eml/bevestiging.png", "guess", "250101_20261116T080000")]
+        assert load_case(tmp_path / "cases", r.new_cases[0]).po_found_by == FOUND_HELD_NUMBER
+    else:
+        assert r.new_cases == [] and r.skipped == [("m.eml/bevestiging.png", OTHER_SUPPLIER)] and case_names(tmp_path) == []
+
+
+def test_two_suppliers_with_one_address_name_no_supplier(tmp_path, madeup_out, ocr):
+    """An address that two suppliers of the settings have names none of them: nothing is known of the sender's supplier, and the scan
+    is placed on the order its number and its item codes name."""
+    settings = SCAN_ON.model_copy(update={"supplier_emails": {"S01": "orders@example.com", "S02": "orders@example.com"}})
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging", attachments=[PRACTICE / "s01_sharp_MU01.pdf"], sender="orders@example.com")
+    assert scan(tmp_path, inbox, settings=settings).new_cases == ["250101_20261116T080000"]
+
+
+def text_and_picture(path: Path, lines: tuple[str, ...] = ("S05", "Orderbevestiging", "Uw inkooporder 250105", "Datum: 21-10-2026")) -> Path:
+    """A PDF of two pages: the first holds `lines` as text (by default those of a confirmation, a PO number and no item code), the
+    second is a picture of a page and nothing else."""
+    canvas, picture = Canvas(str(path), invariant=1), io.BytesIO()
+    for number, line in enumerate(lines):
+        canvas.drawString(40, 780 - 14 * number, line)
+    canvas.showPage()
+    Image.new("RGB", (1240, 1754), "white").save(picture, format="PNG")
+    canvas.drawImage(ImageReader(picture), 0, 0, width=595, height=842)
+    canvas.showPage()
+    canvas.save()
+    return path
+
+
+def test_a_document_whose_first_page_has_text_is_placed_by_it_and_gets_a_copy_for_its_scanned_page(tmp_path, monkeypatch):
+    """A document with text on its first page and a picture behind it is no scan: its PO number is the text of its first page, which
+    places the case as it places any PDF with a text layer, whether the store holds that PO or not (it holds none here); and the case
+    holds a copy for the page that is a picture, read with OCR, beside the document."""
+    engine = Says("1 KM-0501 Filterelement 10 micron 6 st 27,90")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    inbox = inbox_of(tmp_path)
+    text_and_picture(inbox / "bevestiging.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+    assert engine.reads == 1                                                          # the page that is a picture, and no other
+    case = load_case(tmp_path / "cases", r.new_cases[0])
+    copy, original = case.input_files
+    assert (copy.name, original.name) == ("bevestiging.searchable.pdf", "bevestiging.pdf")
+    assert sorted(path.name for path in (case.root / "input").iterdir()) == ["bevestiging.pdf", "bevestiging.searchable.ocr.json", "bevestiging.searchable.pdf"]
+    assert ocr_record(copy) is not None
+    lines = extract_lines(copy)
+    assert [line.text for line in lines if line.page == 2] == ["1 KM-0501 Filterelement 10 micron 6 st 27,90"]
+    assert "Uw inkooporder 250105" in [line.text for line in lines if line.page == 1]
+
+
+def test_an_order_file_is_never_read_with_ocr(tmp_path, monkeypatch):
+    """A bare file named as a purchase order of the folder for orders is a PO PDF whatever its page says, and is never classed again:
+    with scan_reading on it is not read with OCR either, though its page is a picture. The store refuses it as it refuses a scan with
+    the setting off, and it stays in the folder as an error."""
+    engine = forbid(monkeypatch)
+    inbox = inbox_of(tmp_path)
+    data = (PRACTICE / "s01_sharp_MU01.pdf").read_bytes()
+    name = mailbox.order_file_name("20261116T080000_0123456789ab", data)
+    (inbox / name).write_bytes(data)
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.stored_pos == [] and [file for file, _ in r.skipped] == [name] and r.skipped[0][1].startswith("error: ")
+    assert (inbox / name).is_file() and review_items(tmp_path) == [] and not (tmp_path / "cases" / "tmp").exists() and engine.reads == 0
+
+
+def test_a_picture_file_that_cannot_be_opened_is_left_to_the_buyer_as_before(tmp_path, monkeypatch):
+    """A .jpg file that is no picture has no picture page, so no copy is made and nothing is read: it is a file with no text that
+    nobody could class, a review item, as a damaged PNG is with the setting off."""
+    engine = forbid(monkeypatch)
+    inbox = inbox_of(tmp_path)
+    (inbox / "foto.jpg").write_bytes(b"this is no picture")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("foto.jpg", "no text layer; class unknown")] and engine.reads == 0
+    assert [item["file"] for item in review_items(tmp_path)] == ["foto.jpg"]
+
+
+def test_a_po_that_arrives_with_its_scan_is_filed_before_the_scan_is_placed(tmp_path, madeup_out, ocr):
+    """The PO PDFs of a pass are filed before its confirmations are matched, a scan among them: the store is empty when the pass
+    starts, and the scan of MU05 is placed on 250105 by the number it shows and the item code of that PO that stands on it, though
+    the PO came in the same pass."""
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_po_v1.pdf")
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.stored_pos == ["250105"] and r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+
+
+# --- the decider is shown the scan (design section 6.2) ---
+
+PNG = b"\x89PNG\r\n\x1a\n"                                   # how a PNG file begins
+
+
+class DecidingClient:
+    """The client of a decider that answers each question "confirmation" with a confidence of 0.9 and keeps the requests it is given.
+    `takes_images` says whether its route takes pictures, as the Azure OpenAI and Foundry clients do and the Copilot client does not."""
+    name = "fake-client"
+
+    def __init__(self, takes_images: bool):
+        self.takes_images, self.requests = takes_images, []
+
+    def complete(self, req):
+        self.requests.append(req)
+        answer = {"choice": "confirmation", "confidence": 0.9, "rationale": "the made-up answer"}
+        return LlmResponse(text=json.dumps(answer), model="fake-model", input_tokens=1, output_tokens=1, seconds=0.0)
+
+
+class Watching:
+    """A decider that keeps the Decisions it is asked and hands each on to another decider."""
+
+    def __init__(self, decider):
+        self.decider, self.name, self.decisions = decider, decider.name, []
+
+    def decide(self, decision):
+        self.decisions.append(decision)
+        return self.decider.decide(decision)
+
+
+def test_a_scans_document_type_question_carries_the_picture_of_its_first_page_over_a_route_that_takes_pictures(tmp_path, monkeypatch):
+    """With scan_reading on, the decider that is asked about a scan is shown the scan: the practice scan of MU01, read as a text that
+    no keyword classes (the stand-in for the engine says so), goes to the decider, and over a route that takes pictures its request
+    holds one image, the PNG of the first page as its copy shows it: the page at 150 dpi, and the pixels of the scan to the loss of
+    a JPEG. The text of the copy goes with it as the first page, and the file's name is the one it came with."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("Wij bevestigen uw bestelling", "Uw referentie 250105"))
+    client, scan_file = DecidingClient(takes_images=True), PRACTICE / "s01_sharp_MU01.pdf"
+    inbox = inbox_of(tmp_path)
+    put(inbox, scan_file)
+    r = scan(tmp_path, inbox, LlmDecider(client), settings=SCAN_ON)
+    assert r.new_cases == ["unknown_20261116T080000"] and r.skipped == []
+    [request] = client.requests
+    [picture] = request.images
+    assert picture.startswith(PNG) and request.pdf is None
+    seen, page = Image.open(io.BytesIO(picture)), Image.open(io.BytesIO(render_page(scan_file, 1, 150)))
+    assert seen.size == page.size
+    difference = ImageChops.difference(seen.convert("L"), page.convert("L")).histogram()
+    assert sum(level * count for level, count in enumerate(difference)) / (page.width * page.height) < 3
+    assert "Wij bevestigen uw bestelling\\nUw referentie 250105" in request.user_text and "s01_sharp_MU01.pdf" in request.user_text
+
+
+@pytest.mark.parametrize("scenario", ["setting off", "text pdf", "text page and picture page"])
+def test_the_question_of_a_document_that_is_no_scan_carries_no_picture(tmp_path, monkeypatch, scenario):
+    """Over a route that takes pictures, the question of a scan with scan_reading off is as it was (by its name, with no page), that
+    of a PDF with a text layer that no keyword classes holds its first page as text and no picture, and so does that of a PDF whose
+    first page is text and whose second is a picture, since its first page is in the question as text: the picture is of a first page
+    that is a picture."""
+    lines = ("Wij bevestigen uw bestelling", "Uw referentie 250105")
+    engine = Says(*lines)
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    client, inbox = DecidingClient(takes_images=True), inbox_of(tmp_path)
+    settings = SETTINGS if scenario == "setting off" else SCAN_ON
+    if scenario == "setting off":
+        put(inbox, PRACTICE / "s01_sharp_MU01.pdf")
+    elif scenario == "text pdf":
+        drawn(inbox / "tekst.pdf", page_of(*lines))
+    else:
+        text_and_picture(inbox / "tekst.pdf", lines)
+    decider = Watching(LlmDecider(client))
+    r = scan(tmp_path, inbox, decider, settings=settings)
+    [request], [decision] = client.requests, decider.decisions
+    assert request.images == [] and decision.images == [] and r.skipped == []
+    assert ("first_page" in request.user_text) == (scenario != "setting off") and (engine.reads == 1) == (scenario == "text page and picture page")
+
+
+def test_a_decider_over_a_route_without_pictures_gets_the_text_of_the_copy_only(tmp_path, monkeypatch):
+    """Copilot's route takes no picture: the decider asked about a scan gets the text of its copy and no image, which is what it
+    gets for a PDF with text. The Decision of the intake holds the picture all the same, since which route takes it is the decider's
+    own business: a decider that records the question sees it with the setting on, and none with the setting off."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("Wij bevestigen uw bestelling", "Uw referentie 250105"))
+    blind, seeing, off = DecidingClient(takes_images=False), FakeDecider("confirmation", 0.9), FakeDecider("confirmation", 0.9)
+    for name, decider, settings in (("blind", LlmDecider(blind), SCAN_ON), ("seeing", seeing, SCAN_ON), ("off", off, SETTINGS)):
+        folder = tmp_path / name
+        folder.mkdir()
+        scan(folder, put(inbox_of(folder), PRACTICE / "s01_sharp_MU01.pdf").parent, decider, settings=settings)
+    [request] = blind.requests
+    assert request.images == [] and "Wij bevestigen uw bestelling" in request.user_text
+    [decision] = seeing.decisions
+    assert len(decision.images) == 1 and decision.images[0].startswith(PNG) and decision.context["first_page"].startswith("Wij bevestigen")
+    assert [decision.images for decision in off.decisions] == [[]]
+
+
+def test_the_picture_of_a_scan_is_made_smaller_while_it_is_too_big(monkeypatch):
+    """The picture of a scan's first page, which a decider is shown, is made at 150 dpi, and at the first of 100, 70 and 50 dpi at which
+    its PNG is no larger than PICTURE_BYTES, so that a big photo does not outgrow what a service takes of an image; when none is small
+    enough, the smallest is the picture."""
+    sizes, asked = {150: 4_000_000, 100: 3_600_000, 70: 3_000_000, 50: 2_000_000}, []
+
+    def render(copy, page, dpi):
+        asked.append((page, dpi))
+        return b"x" * sizes[dpi]
+    monkeypatch.setattr("aid.sources.mailbox.render_page", render)
+    assert mailbox.PICTURE_DPI == (150, 100, 70, 50) and mailbox.PICTURE_BYTES == 3_500_000
+    assert len(mailbox._first_page_picture(Path("copy.pdf"))) == 3_000_000 and asked == [(1, 150), (1, 100), (1, 70)]
+    asked.clear()
+    sizes.update({70: 4_000_000, 50: 4_000_000})
+    assert len(mailbox._first_page_picture(Path("copy.pdf"))) == 4_000_000 and asked == [(1, 150), (1, 100), (1, 70), (1, 50)]
+
+
+def test_the_picture_of_a_scan_is_made_only_when_the_decider_is_asked(tmp_path, madeup_out, ocr, monkeypatch):
+    """A scan that a keyword classes (MU05 prints "Orderbevestiging") never reaches the decider, and no picture is made of it."""
+    def render(*args):
+        raise AssertionError("a picture was made")
+    monkeypatch.setattr("aid.sources.mailbox.render_page", render)
+    client, inbox = DecidingClient(takes_images=True), inbox_of(tmp_path)
+    store_with(tmp_path, madeup_out, "MU05")
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    r = scan(tmp_path, inbox, LlmDecider(client), settings=SCAN_ON)
+    assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and client.requests == []
+
+
+def test_the_case_folder_of_a_placed_scan_holds_the_copy_the_original_and_the_record_side_by_side(tmp_path, madeup_out, ocr):
+    """The reader finds the record of a scan's OCR by the file beside the copy in the case's own input folder, and the original by the
+    name the record gives, beside it: the case of a placed scan holds all three in input/, the copy, the original and the record, so
+    that ocr_record of the case's copy is a record and the copy is never read as a PDF with a text layer of its own. case.json lists
+    the copy and the original only, and a case opened again from the files of this one (the runner's check of a case that waited for
+    its PO) holds all three as well."""
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    case = load_case(tmp_path / "cases", r.new_cases[0])
+    names = ["MU05_conf.pdf", "MU05_conf.searchable.ocr.json", "MU05_conf.searchable.pdf"]
+    assert sorted(path.name for path in (case.root / "input").iterdir()) == names
+    copy, original = case.input_files
+    record = ocr_record(copy)
+    assert record is not None and record.original == original.name and record.lines
+    assert (copy.parent / record.original).is_file() and sha256_file(copy.parent / record.original) == record.sha256
+    assert [entry["name"] for entry in json.loads((case.root / "case.json").read_text(encoding="utf-8"))["files"]] == [copy.name, original.name]
+    again = open_free(tmp_path / "cases", "confirmation", case.input_files, "250105", NOW + timedelta(hours=1))
+    assert sorted(path.name for path in (again.root / "input").iterdir()) == names and ocr_record(again.input_files[0]) == record
+
+
+# --- P31, Task 12a, row 1.5: a TIFF file is a picture document while scan_reading is on ---
+
+def tiff_scan(path: Path, source: Path = PRACTICE / "s01_sharp_MU01.pdf") -> Path:
+    """The first page of a practice scan drawn at 200 dpi and saved as a TIFF file (LZW, one frame), as a scanner or a fax machine
+    saves a page: the same picture as the scan, so that the real engine reads it as it reads the scan."""
+    Image.open(io.BytesIO(render_page(source, 1, dpi=200))).convert("RGB").save(path, compression="tiff_lzw")
+    return path
+
+
+def test_a_tiff_file_is_taken_as_a_picture_document_with_scan_reading_on_only(tmp_path, madeup_out, ocr, monkeypatch):
+    """A .tif or .tiff file, in whatever case its extension is written: with scan_reading off a file of a type that is not read, as
+    today (no page is read, nothing is left to the buyer); with it on a picture file like a PNG or a JPEG, whose copy is a PDF of
+    one page (the case's first file) beside the TIFF file as it came. The picture is the scan s01 of the practice documents, which
+    the engine reads as it reads that scan: order 250101 by its number and the item codes of its order."""
+    assert mailbox.PICTURE_DOCUMENTS == (".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff") and mailbox.DOCUMENT_SUFFIXES == (".pdf", ".png")
+    off = tmp_path / "off"
+    off.mkdir()
+    store_with(off, madeup_out, "MU01")
+    engine = forbid(monkeypatch)                                 # the setting is off: not one page may be read
+    inbox = inbox_of(off)
+    tiff_scan(inbox / "scan.tif")
+    tiff_scan(inbox / "scan2.TIFF")
+    r = scan(off, inbox)
+    assert r.new_cases == [] and r.skipped == [("scan.tif", "unsupported file type: .tif"), ("scan2.TIFF", "unsupported file type: .tiff")]
+    assert review_items(off) == [] and engine.reads == 0 and sorted(p.name for p in (inbox / "processed").iterdir()) == ["scan.tif", "scan2.TIFF"]
+    monkeypatch.setattr(ocr_text, "_engine", lambda: ocr)
+    on = tmp_path / "on"
+    on.mkdir()
+    store_with(on, madeup_out, "MU01")
+    inbox = inbox_of(on)
+    tiff_scan(inbox / "bevestiging.TIFF")
+    r = scan(on, inbox, settings=SCAN_ON)
+    assert r.new_cases == ["250101_20261116T080000"] and r.skipped == [] and review_items(on) == []
+    assert r.events == [("bevestiging.TIFF", "case", "250101_20261116T080000")]
+    case = load_case(on / "cases", r.new_cases[0])
+    copy, original = case.input_files
+    assert (copy.name, original.name, case.po_found_by) == ("bevestiging.searchable.pdf", "bevestiging.TIFF", None)
+    assert sha256_file(original) == sha256_file(inbox / "processed" / "bevestiging.TIFF")
+    record = ocr_record(copy)
+    assert record is not None and (record.original, record.sha256) == ("bevestiging.TIFF", sha256_file(original))
+    lines = [line.text for line in extract_lines(copy)]
+    assert "Uw inkooporder 250101" in lines and any("KM-1001" in line for line in lines) and not (on / "cases" / "tmp").exists()
+
+
+def test_a_tiff_of_several_pages_is_one_document_whose_copy_has_every_page(tmp_path, madeup_out, monkeypatch):
+    """A scanner saves a document of several pages as one TIFF file with a frame for each. The copy of such a file has a page for each
+    frame, and the lines of every page are the text of the document: the confirmation is placed by its number and an item code on its
+    first page, as any scan is, and the case holds the copy of both pages."""
+    pages = [("S05", "Orderbevestiging", "Uw inkooporder 250105", "1 KM-0501 Filterelement 10 micron 6 st 27,90"), ("Totaal 167,40",)]
+    seen = []
+
+    class PerPage:
+        def read(self, image):
+            seen.append(image.size)
+            return Says(*pages[len(seen) - 1]).read(image)
+
+    monkeypatch.setattr(ocr_text, "_engine", lambda: PerPage())
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    frames = [Image.new("RGB", (1200, 1600), "white"), Image.new("RGB", (1000, 1400), "white")]
+    frames[0].save(inbox / "twee.tif", save_all=True, append_images=frames[1:], compression="tiff_lzw")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert seen == [(1200, 1600), (1000, 1400)] and r.new_cases == ["250105_20261116T080000"] and r.skipped == []
+    copy, original = load_case(tmp_path / "cases", r.new_cases[0]).input_files
+    assert [(line.page, line.text) for line in extract_lines(copy)] == [
+        (1, "S05"), (1, "Orderbevestiging"), (1, "Uw inkooporder 250105"), (1, "1 KM-0501 Filterelement 10 micron 6 st 27,90"),
+        (2, "Totaal 167,40")]
+    assert original.name == "twee.tif" and ocr_record(copy).original == "twee.tif"
+
+
+def test_a_tiff_attached_to_an_e_mail_is_a_picture_document_too(tmp_path, madeup_out, monkeypatch):
+    """A TIFF attachment is told apart by its name or by its type (image/tiff, which gives it a name with an extension of its own when
+    the e-mail names none), and handled as any picture: with scan_reading on it opens its case under the label "<e-mail>/<attachment>",
+    with it off it is a file of a type that is not read."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("S05", "Orderbevestiging", "Uw inkooporder 250105", "1 KM-0501 Filterelement 10 micron 6 st 27,90"))
+    store_with(tmp_path, madeup_out, "MU05")
+    inbox = inbox_of(tmp_path)
+    picture = tmp_path / "scan.tiff"
+    Image.new("RGB", (1200, 1600), "white").save(picture, compression="tiff_lzw")
+    write_eml(inbox / "off.eml", subject="Bevestiging", attachments=[picture])
+    r = scan(tmp_path, inbox)
+    assert r.new_cases == [] and r.skipped == [("off.eml/scan.tiff", "unsupported file type: .tiff")]
+    write_eml(inbox / "on.eml", subject="Bevestiging", attachments=[(None, picture.read_bytes(), "image/tiff")])
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    [label] = [label for label, outcome, detail in r.events if outcome == "case"]
+    assert label.startswith("on.eml/attachment_1.") and label.rpartition(".")[2] in ("tif", "tiff") and r.skipped == []
+    assert r.new_cases == ["250105_20261116T080000"]
+
+
+def test_a_damaged_tiff_is_left_to_the_buyer_as_a_damaged_jpeg_is(tmp_path, monkeypatch):
+    """A .tif file that is no picture has no picture page, so no copy is made and nothing is read: it is a file with no text that
+    nobody could class, a review item (the damage of the file makes no warning of the picture library reach the aid)."""
+    engine = forbid(monkeypatch)
+    inbox = inbox_of(tmp_path)
+    (inbox / "scan.tif").write_bytes(b"II*\x00\x08\x00\x00\x00 this is no picture")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("scan.tif", "no text layer; class unknown")] and engine.reads == 0
+    assert [item["file"] for item in review_items(tmp_path)] == ["scan.tif"]
+
+
+# --- P31, Task 12a, row 1.6: the body of an e-mail without an attachment read as the confirmation (body_as_confirmation) ---
+
+BODY_ON = SETTINGS.model_copy(update={"body_as_confirmation": True})
+BODY_250101 = ("Beste inkoper,\n"
+               "Hierbij bevestigen wij uw order 250101.\n"
+               "1 KM-1001 Hydraulische slang 10 mm, 2 m 10 st 12,50 16-11-2026\n"
+               "2 KM-1002 Klephuis DN25 4 st 12,50 16-11-2026\n"
+               "3 KM-1003 O-ringset 6 st 12,50 16-11-2026\n"
+               "Met vriendelijke groet,\n"
+               "Verkoop S01")
+
+
+def test_the_body_of_an_e_mail_that_names_a_held_order_and_an_item_code_of_it_is_read_as_its_confirmation(tmp_path, madeup_out, monkeypatch):
+    """Row 1.6. With body_as_confirmation on, an e-mail without an attachment whose body names an order the PO store holds (as a token
+    of its own) and an item code of that order is read as the confirmation: its body is written as a PDF with a text layer, one text
+    line for each line of the body, in the work folder of the scan (under <cases_root>/tmp/work, which goes with the scan), named
+    <e-mail>.body.pdf, and a case opens for that order as it would for the same text in an attachment: the e-mail is the file in the
+    folder, the PDF its document, listed as "<e-mail>/<e-mail>.body.pdf", and the e-mail moves to processed/ like any handled file."""
+    seen = []
+    real = mailbox.open_free
+    monkeypatch.setattr(mailbox, "open_free", lambda root, kind, files, *args: (seen.append(list(files)), real(root, kind, files, *args))[1])
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging", body=BODY_250101)
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    assert r.new_cases == ["250101_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
+    assert r.events == [("m.eml/m.body.pdf", "case", "250101_20261116T080000")]
+    case = load_case(tmp_path / "cases", r.new_cases[0])
+    assert (case.kind, case.po_number, case.po_found_by) == ("confirmation", "250101", None)
+    [document] = case.input_files
+    assert document.name == "m.body.pdf" and [line.text for line in extract_lines(document)] == BODY_250101.splitlines()
+    assert {line.page for line in extract_lines(document)} == {1} and (inbox / "processed" / "m.eml").is_file()
+    [[written]] = seen                                                   # the file the case was opened from stood in the work folder
+    assert written.parents[2].parts[-3:] == ("cases", "tmp", "work") and written.name == "m.body.pdf"
+    assert not (tmp_path / "cases" / "tmp").exists() and not written.exists()          # the work folder went with the scan
+    assert list(inbox.iterdir()) == [inbox / "processed"]
+
+
+@pytest.mark.parametrize("body, found_by", [
+    ("Uw referentie 250101.\n1 KM-1001 Hydraulische slang 10 mm, 2 m 10 st 12,50", "held number"),     # a number the pattern does not find
+    ("Wij leveren op order 250101: KM-1002 Klephuis DN25, 4 st.", None),                                  # the pattern's one number
+], ids=["a held number", "the one number"])
+def test_a_body_is_placed_as_any_confirmation_is(tmp_path, madeup_out, body, found_by):
+    """The body is a confirmation like any: the PO number the pattern finds as the one number gives a case with no po_found_by, and a
+    held number that the pattern does not find (a reference under another word) the aid's guess, with how it was found, as for a
+    document: the pipeline then sends it to the buyer."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bericht", body=body)
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    assert r.new_cases == ["250101_20261116T080000"]
+    assert load_case(tmp_path / "cases", r.new_cases[0]).po_found_by == found_by
+    assert r.events == [("m.eml/m.body.pdf", "case" if found_by is None else "guess", "250101_20261116T080000")]
+
+
+def test_the_html_body_of_an_e_mail_is_read_as_its_text(tmp_path, madeup_out):
+    """An e-mail with an HTML body only is read as its text with the tags taken off, as extract_eml reads it: a row of a table is a
+    line of the PDF."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    html = ("<html><body><p>Uw <b>order</b> 250101 is bevestigd.</p><table><tr><td>1</td><td>KM-1001</td><td>10 st</td><td>12,50</td></tr>"
+            "<tr><td>2</td><td>KM-1002</td><td>4 st</td><td>12,50</td></tr></table></body></html>")
+    write_eml(inbox / "m.eml", subject="Bevestiging", body=None, html=html)
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    [document] = load_case(tmp_path / "cases", r.new_cases[0]).input_files
+    assert [line.text for line in extract_lines(document)] == ["Uw order 250101 is bevestigd.", "1 KM-1001 10 st 12,50", "2 KM-1002 4 st 12,50"]
+
+
+@pytest.mark.parametrize("body", [
+    "Uw order 250101 is bevestigd.",                                                       # a held order, no item code
+    "KM-1001 en KM-1002 zijn op voorraad.",                                                # item codes, no order
+    "Uw order 250199 is bevestigd: 1 KM-1001 10 st.",                                      # an order the store does not hold
+    "Uw order 250101 is bevestigd: 1 KM-0501 6 st.",                                       # an item code of another held order only
+    "Uw order 2501011 is bevestigd: 1 KM-1001 10 st.",                                     # a number inside a longer number is none
+    "Uw order 250101 en 250105 zijn bevestigd: 1 KM-1001 10 st en 2 KM-0501 6 st.",        # two held orders, each with an item code
+    "Factuur bij uw order 250101: 1 KM-1001 10 st 12,50.",                                 # the words of an invoice
+    "Pakbon bij uw order 250101: 1 KM-1001 10 st.",                                        # the words of a packing slip
+    "Inkooporder 250101\n1 KM-1001 10 st 12,50",                                            # the words of a purchase order: never filed
+    "",                                                                                    # no body at all
+], ids=["no item code", "no order", "order not held", "code of another order", "longer number", "two orders", "invoice", "packing slip",
+        "purchase order", "empty"])
+def test_a_body_that_does_not_meet_the_rule_is_skipped_as_before(tmp_path, madeup_out, body):
+    """The e-mail body that names no held order, or no item code of the held order it names, is skipped as "no attachment", as today,
+    with the setting on: no case, no review item, no PO in the store, nothing written in the work folder that stays, the e-mail in
+    processed/. So are the body that names two held orders (nobody can say which it confirms), and the body whose words are those of
+    another kind of document (an invoice, a packing slip, a purchase order, which is never filed from a body)."""
+    store_with(tmp_path, madeup_out, "MU01", "MU05")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bericht", body=body)
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    assert r.new_cases == [] and r.skipped == [("m.eml", "no attachment")] and r.events == [("m.eml", "skipped", "no attachment")]
+    assert review_items(tmp_path) == [] and case_names(tmp_path) == [] and r.stored_pos == []
+    assert (inbox / "processed" / "m.eml").is_file() and not (tmp_path / "cases" / "tmp").exists()
+
+
+def test_the_same_body_with_the_setting_off_is_skipped_as_it_is_today(tmp_path, madeup_out, monkeypatch):
+    """body_as_confirmation is off by default: the e-mail that the setting would read is skipped as "no attachment", nothing is
+    written in the work folder, and the body is never even looked at for an order."""
+    def never(*args, **kwargs):
+        raise AssertionError("the body was looked at")
+    monkeypatch.setattr(mailbox, "held_numbers", never)
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging", body=BODY_250101)
+    r = scan(tmp_path, inbox)                                                          # the default settings
+    assert r.new_cases == [] and r.skipped == [("m.eml", "no attachment")] and r.events == [("m.eml", "skipped", "no attachment")]
+    assert case_names(tmp_path) == [] and not (tmp_path / "cases" / "tmp").exists() and (inbox / "processed" / "m.eml").is_file()
+
+
+def test_an_e_mail_with_an_attachment_is_handled_as_before_whatever_its_body_says(tmp_path, madeup_out):
+    """The body counts only for an e-mail without an attachment: one whose only attachment is of a type that is not read is skipped
+    for that attachment, with the body naming a held order and an item code, and one with a confirmation attached opens the case of
+    that attachment and no case for its body."""
+    store_with(tmp_path, madeup_out, "MU01", "MU02")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "a.eml", subject="Bevestiging", body=BODY_250101, attachments=[("lijst.docx", b"made-up", "application/msword")])
+    write_eml(inbox / "b.eml", subject="Bevestiging", body=BODY_250101, attachments=[madeup_out / "MU02_conf.pdf"])
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    assert r.skipped == [("a.eml/lijst.docx", "unsupported file type: .docx")] and r.new_cases == ["250102_20261116T080000"]
+    assert [load_case(tmp_path / "cases", case).input_files[0].name for case in r.new_cases] == ["MU02_conf.pdf"]
+
+
+def test_the_pdf_of_a_body_is_written_whole_and_the_same_body_is_the_same_document(tmp_path, madeup_out, monkeypatch):
+    """The PDF is made in reportlab's invariant mode, so that a body gives the same bytes at every pass and in every e-mail: the same
+    body sent twice is a duplicate of the case it opened ("a document whose sha256 is already an input file of a case"), also under
+    the name of another e-mail. A long line is wrapped at the page's width on word boundaries, a body of many lines runs over more
+    pages, a character the standard font cannot write is written as its letter, and every line stays one text line."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    long_line = " ".join(["Hierbij bevestigen wij met genoegen uw order 250101 en de levering van"] * 3) + " KM-1001"
+    many = [f"Regel {n} van de brief" for n in range(80)]
+    body = "\n".join([long_line, "Łódź, café: 1 KM-1001 10 st 12,50", *many])
+    write_eml(inbox / "a.eml", subject="Bevestiging", body=body)
+    write_eml(inbox / "b.eml", subject="Anders", body=body)
+    r = scan(tmp_path, inbox, settings=BODY_ON)
+    assert r.new_cases == ["250101_20261116T080000"] and r.skipped == [("b.eml/b.body.pdf", "duplicate")]
+    [document] = load_case(tmp_path / "cases", r.new_cases[0]).input_files
+    lines = extract_lines(document)
+    assert max(line.page for line in lines) == 2
+    assert all(stringWidth(line.text, "Helvetica", 10) <= 595.28 - 2 * 40 + 0.01 for line in lines)       # none wider than A4 less its margins
+    assert len([line for line in lines if line.page == 1]) == 54 and len([line for line in lines if line.line == 1]) == 2
+    assert " ".join(line.text for line in lines if line.page == 1)[:200].startswith("Hierbij bevestigen wij met genoegen uw order 250101")
+    assert "Lódz, café: 1 KM-1001 10 st 12,50" in [line.text for line in lines]       # Ł and ź come out as L and z, ó and é stay
+    assert [line.text for line in lines][-1] == "Regel 79 van de brief"
+    assert " ".join(" ".join(line.text for line in lines).split()).count("KM-1001") == 2
+    again = tmp_path / "again.pdf"
+    mailbox._write_body_pdf(body, again)
+    assert again.read_bytes() == document.read_bytes()
+
+
+def test_a_word_wider_than_a_row_is_cut_into_rows_in_one_pass(tmp_path):
+    """A body may hold a word that no row holds (a link, an encoded blob of a hundred thousand letters): it is cut into rows of full
+    width in one pass over its letters, so that it costs no more than its length, every row is within the page, and no letter is lost."""
+    import time
+    blob = "x" * 100_000
+    started = time.monotonic()
+    path = tmp_path / "blob.pdf"
+    mailbox._write_body_pdf(f"Uw order 250101: KM-1001 {blob} einde", path)
+    assert time.monotonic() - started < 60
+    lines = [line.text for line in extract_lines(path)]
+    assert all(stringWidth(text, "Helvetica", 10) <= 595.28 - 2 * 40 + 0.01 for text in lines)
+    assert "".join(lines).count("x") == 100_000 and lines[0] == "Uw order 250101: KM-1001" and lines[-1].endswith("einde")
+    assert mailbox._wrapped("", 100.0) == [] and mailbox._wrapped("aa bb", 1000.0) == ["aa bb"]
+    assert mailbox._chunks("abc", 1000.0) == ["abc"] and "".join(mailbox._chunks("a" * 500, 100.0)) == "a" * 500
+
+
+def test_a_body_is_never_read_with_ocr_and_asks_no_decider(tmp_path, madeup_out, monkeypatch):
+    """The PDF of a body has a text layer of its own, so with scan_reading on as well no page of it is read with OCR and no copy is
+    made; and it is a confirmation by the rule, not by a question: the decider is never asked about it."""
+    engine = forbid(monkeypatch)
+    asked = []
+
+    class Deciding:
+        name = "made-up"
+
+        def decide(self, decision):
+            asked.append(decision)
+            raise AssertionError("the decider was asked about the body of an e-mail")
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    write_eml(inbox / "m.eml", subject="Bevestiging", body=BODY_250101)
+    r = scan(tmp_path, inbox, settings=BODY_ON.model_copy(update={"scan_reading": True}), decider=Deciding())
+    assert r.new_cases == ["250101_20261116T080000"] and engine.reads == 0 and asked == []
+    assert [path.name for path in load_case(tmp_path / "cases", r.new_cases[0]).input_files] == ["m.body.pdf"]
+
+
+# --- P31, Task 12a, row 1.4: a document skipped by its class says whether OCR or the decider gave the class ---
+
+def test_the_event_of_a_document_skipped_by_its_class_says_when_ocr_or_the_decider_gave_the_class(tmp_path, madeup_out, ocr, monkeypatch):
+    """The event of a document that is skipped by its class (an invoice, a packing slip, a quotation, anything else) holds the class,
+    and behind it ":ocr" when the keywords found the class in the text that OCR read from a scan (scan_reading on), or ":decider" when
+    the decider chose it: the keywords of a text layer, and a document that nobody could class (the decider gave none, or too
+    unsure: the class "other" by default), have the class alone, as before. The list of skipped items, which the digest shows, holds
+    the class alone in every case: the digest has no words for more. Only with scan_reading on: with it off the detail is the class
+    alone, as it was before P31 (test_the_event_of_a_skip_by_class_has_no_decider_mark_while_scan_reading_is_off)."""
+    inbox = inbox_of(tmp_path)
+    drawn(inbox / "a_factuur.pdf", page_of("S01", "Factuur 123"))                           # the keywords of a text layer
+    drawn(inbox / "b_blad.pdf", page_of("Blad met gegevens", "Afmetingen"))                  # no keyword: the decider is asked
+    drawn(inbox / "c_blad.pdf", page_of("Ander blad", "Kleuren"))
+    drawn(inbox / "d_blad.pdf", page_of("Derde blad", "Maten"))
+    decider = FakeDecider("quotation", 0.9)
+    r = scan(tmp_path, inbox, decider, settings=SCAN_ON)
+    assert r.skipped == [("a_factuur.pdf", "invoice"), ("b_blad.pdf", "quotation"), ("c_blad.pdf", "quotation"), ("d_blad.pdf", "quotation")]
+    assert r.events == [("a_factuur.pdf", "skipped", "invoice"), ("b_blad.pdf", "skipped", "quotation:decider"),
+                        ("c_blad.pdf", "skipped", "quotation:decider"), ("d_blad.pdf", "skipped", "quotation:decider")]
+    assert [decision.context["file_name"] for decision in decider.decisions] == ["b_blad.pdf", "c_blad.pdf", "d_blad.pdf"]
+    for name in ("b_blad.pdf", "c_blad.pdf"):                                                # again, with other deciders
+        shutil.move(inbox / "processed" / name, inbox / name)
+    r = scan(tmp_path, inbox, FakeDecider("other", 0.95), settings=SCAN_ON, now=NOW + timedelta(minutes=1))
+    assert r.events == [("b_blad.pdf", "skipped", "other:decider"), ("c_blad.pdf", "skipped", "other:decider")]
+    for name in ("b_blad.pdf", "c_blad.pdf"):
+        shutil.move(inbox / "processed" / name, inbox / name)
+    r = scan(tmp_path, inbox, FakeDecider("invoice", 0.5), settings=SCAN_ON, now=NOW + timedelta(minutes=2))      # asked, and too unsure
+    assert r.skipped == [("b_blad.pdf", "other"), ("c_blad.pdf", "other")]
+    assert r.events == [("b_blad.pdf", "skipped", "other"), ("c_blad.pdf", "skipped", "other")]
+    for name in ("b_blad.pdf", "c_blad.pdf"):
+        shutil.move(inbox / "processed" / name, inbox / name)
+    assert scan(tmp_path, inbox, None, settings=SCAN_ON, now=NOW + timedelta(minutes=3)).events == [("b_blad.pdf", "skipped", "other"), ("c_blad.pdf", "skipped", "other")]
+
+
+def test_the_event_of_a_skip_by_class_has_no_decider_mark_while_scan_reading_is_off(tmp_path, madeup_out):
+    """With scan_reading off the event of a document skipped by its class holds the class alone, also for a document that the decider
+    classed, as it did before P31: a run's analysis may count these details. The mark ":decider" belongs to scan_reading on."""
+    inbox = inbox_of(tmp_path)
+    drawn(inbox / "b_blad.pdf", page_of("Blad met gegevens", "Afmetingen"))
+    drawn(inbox / "c_blad.pdf", page_of("Ander blad", "Kleuren"))
+    r = scan(tmp_path, inbox, FakeDecider("quotation", 0.9))
+    assert r.skipped == [("b_blad.pdf", "quotation"), ("c_blad.pdf", "quotation")]
+    assert r.events == [("b_blad.pdf", "skipped", "quotation"), ("c_blad.pdf", "skipped", "quotation")]
+    off = tmp_path / "off"
+    off.mkdir()
+    put(inbox_of(off), madeup_out / "CART02.png")
+    r = scan(off, off / "inbox", FakeDecider("other", 0.95))
+    assert r.events == [("CART02.png", "skipped", "other")]
+
+
+def test_the_class_of_a_scan_is_marked_ocr_when_its_keywords_found_it_and_decider_when_the_decider_chose_it(tmp_path, madeup_out, ocr, monkeypatch):
+    """With scan_reading on the practice scan of a packing slip is classed by the keywords in its copy (the words OCR read from it):
+    its event says "packing_slip:ocr". A scan whose copy holds no keyword goes to the decider, and a class it chooses is the
+    decider's: "invoice:decider". With scan_reading off the event holds the class alone (the next test).
+    The list of skipped items holds the class alone."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    put(inbox, PRACTICE / "s09_packing_slip_S01.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.skipped == [("s09_packing_slip_S01.pdf", "packing_slip")] and r.events == [("s09_packing_slip_S01.pdf", "skipped", "packing_slip:ocr")]
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("Gegevensblad", "Afmetingen en gewicht"))
+    blank_picture(inbox / "blad.png")
+    r = scan(tmp_path, inbox, FakeDecider("invoice", 0.9), settings=SCAN_ON, now=NOW + timedelta(minutes=1))
+    assert r.skipped == [("blad.png", "invoice")] and r.events == [("blad.png", "skipped", "invoice:decider")]
+    off = tmp_path / "off"
+    off.mkdir()
+    put(inbox_of(off), madeup_out / "CART02.png")
+    r = scan(off, off / "inbox", FakeDecider("other", 0.95))
+    assert r.skipped == [("CART02.png", "other")] and r.events == [("CART02.png", "skipped", "other")]
+
+
+def test_a_document_with_text_on_its_first_page_and_a_scanned_page_behind_it_is_classed_by_its_text(tmp_path, monkeypatch):
+    """A document whose first page has text is classed by the keywords of that text, as any PDF with text is: its class is no
+    reading of OCR, which reads its scanned page behind it for its copy only."""
+    monkeypatch.setattr(ocr_text, "_engine", lambda: Says("Achterkant", "Algemene voorwaarden"))
+    inbox = inbox_of(tmp_path)
+    put(inbox, PRACTICE / "s10_text_and_scan_MU04.pdf")
+    drawn(inbox / "x.pdf", page_of("Pakbon 5"))
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert ("x.pdf", "skipped", "packing_slip") in r.events and not [event for event in r.events if event[2].endswith(":ocr")]
+
+
+# --- P31, fix A, finding 1 of the second reader: a number read by OCR places a scan only when it is firm ---
+
+class SaysAt(Says):
+    """Says, with a confidence of its own for the lines whose text holds a word of `weak`: `weak` maps a word to the confidence of the line."""
+
+    def __init__(self, weak: dict[str, float], *lines: str):
+        super().__init__(*lines)
+        self.weak = weak
+
+    def read(self, image):
+        reading = super().read(image)
+        return reading._replace(segments=[segment._replace(score=next((score for word, score in self.weak.items() if word in segment.text), segment.score))
+                                          for segment in reading.segments])
+
+
+UNFIRM = "scan: PO number read without enough certainty"          # the reason of a review item for a number that may be a misreading
+
+
+def number_page(number: str) -> tuple[str, ...]:
+    """The lines of a scan of the made-up confirmation of order 250105, with `number` as the PO number it prints."""
+    return ("S05", "Orderbevestiging", f"Uw inkooporder {number}", "1 KM-0501 Filterelement 10 micron 6 st 27,90")
+
+
+def store_of_orders(folder: Path, madeup_out: Path, *others: tuple[str, str]) -> PoStore:
+    """The store of the test, holding the made-up order 250105 (item code KM-0501) and, for each (case, number) of `others`, the first version of that
+    case's made-up PO drawn with `number` as its PO number: with MU05 for the case, an order of one supplier that holds KM-0501 too."""
+    store = store_with(folder, madeup_out, "MU05")
+    for case_id, number in others:
+        store.add(drawn_po(folder / f"{case_id}_{number}.pdf", case_id, f"Inkooporder {number}"))
+    return store
+
+
+def placed_by_scan(tmp_path: Path, monkeypatch, engine) -> ScanResult:
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    inbox = inbox_of(tmp_path)
+    blank_picture(inbox / "bevestiging.png")
+    return scan(tmp_path, inbox, settings=SCAN_ON)
+
+
+@pytest.mark.parametrize("printed", ["first", "second"], ids=["prints the first", "prints the second"])
+@pytest.mark.parametrize("first, second", [("250105", "250106"), ("250105", "250104"), ("250105", "250115"), ("250105", "250005"),
+                                           ("250105", "2501055"), ("250105", "2501005")],
+                         ids=["next number", "number before", "other tens", "other hundreds", "digit added at the end", "digit added inside"])
+def test_a_number_that_another_order_with_the_same_item_code_nearly_has_does_not_place_a_scan(tmp_path, madeup_out, monkeypatch, printed, first, second):
+    """Review focus 2, the case the reader found. A supplier gets many orders for one article: the store holds the orders `first` and `second`, both with
+    KM-0501, and the scan prints KM-0501. A page that prints one number that OCR read as the other is placed on the wrong order when the number and any item
+    code of its order are enough. When another order of the store, whose number differs from the number the scan gives in one digit (one digit replaced,
+    dropped or added), also has an item code that stands on the page, the number does not place the scan: it stays with the buyer, with a review item, and
+    opens no case. This holds for the number as the page prints it as well, since a reading cannot tell the right number from the misread one."""
+    store_of_orders(tmp_path, madeup_out, ("MU05", second))
+    r = placed_by_scan(tmp_path, monkeypatch, Says(*number_page(first if printed == "first" else second)))
+    assert r.new_cases == [] and case_names(tmp_path) == [] and r.skipped == [("bevestiging.png", UNFIRM)]
+    assert [item["reason"] for item in review_items(tmp_path)] == [UNFIRM]
+
+
+@pytest.mark.parametrize("other, case_id, why", [
+    ("250106", "MU02", "the other order has no item code of the page"),
+    ("250206", "MU05", "the number differs by two digits"),
+    ("260205", "MU05", "the number differs by two other digits"),
+], ids=["other codes", "two digits", "two digits again"])
+def test_a_number_without_a_near_order_that_shares_an_item_code_still_places_a_scan(tmp_path, madeup_out, monkeypatch, other, case_id, why):
+    """The guard is no more than it says: an order one digit away places the scan when no item code of that order stands on the page, and an order two
+    digits away is not near. (`why` is the reason of the case.)"""
+    store_of_orders(tmp_path, madeup_out, (case_id, other))
+    r = placed_by_scan(tmp_path, monkeypatch, Says(*number_page("250105")))
+    assert r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == [], why
+
+
+@pytest.mark.parametrize("score, placed", [(0.99, True), (0.95, True), (0.90, True), (0.85, False), (0.46, False)])
+def test_a_number_read_below_the_confidence_does_not_place_a_scan(tmp_path, madeup_out, monkeypatch, score, placed):
+    """The line that holds the PO number must have been read at MIN_CONFIDENCE (0.90) or more, though the store holds the order and its item code stands
+    on the page: a number read at 0.85 is a guess, and a scan is not placed by a guess. A scan with such a number stays with the buyer."""
+    store_of_orders(tmp_path, madeup_out)
+    r = placed_by_scan(tmp_path, monkeypatch, SaysAt({"inkooporder": score}, *number_page("250105")))
+    if placed:
+        assert r.new_cases == ["250105_20261116T080000"] and review_items(tmp_path) == []
+    else:
+        assert r.new_cases == [] and r.skipped == [("bevestiging.png", UNFIRM)] and [item["reason"] for item in review_items(tmp_path)] == [UNFIRM]
+
+
+def test_a_text_pdf_is_placed_by_its_number_beside_an_order_one_digit_away(tmp_path, madeup_out, monkeypatch):
+    """A PDF with a text layer prints its number exactly, so the guard against a misread number is for a scan alone: the made-up confirmation of order
+    250101 is placed on it, though the store holds 250102 with the same item codes."""
+    store = store_with(tmp_path, madeup_out, "MU01")
+    store.add(drawn_po(tmp_path / "MU01_250102.pdf", "MU01", "Inkooporder 250102"))
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU01_conf.pdf")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == ["250101_20261116T080000"] and review_items(tmp_path) == []
+
+
+# --- P31, fix A, finding 3 of the second reader: a document of too many scanned pages is left to the buyer ---
+
+TOO_MANY = "scan: too many scanned pages to read"          # the reason of a review item for a document of more than MAX_PICTURE_PAGES picture pages
+
+
+def tiff_pages(path: Path, pages: int) -> Path:
+    """A TIFF file of `pages` white pictures, as a scanner saves a document of several pages."""
+    frames = [Image.new("RGB", (100, 120), "white") for _ in range(pages)]
+    frames[0].save(path, save_all=True, append_images=frames[1:])
+    return path
+
+
+def test_a_document_of_too_many_scanned_pages_is_left_to_the_buyer_and_is_not_read(tmp_path, madeup_out, monkeypatch):
+    """A scanned document of 200 pages would hold the intake thread for many minutes. With scan_reading on, a document with more than MAX_PICTURE_PAGES
+    (20) picture pages is not read by OCR at all: it is skipped with a reason of its own, "scan: too many scanned pages to read", a review item is
+    written with the sha256 of the document, it moves to processed like any document that is left to the buyer, and nothing else changes: the document
+    of exactly 20 pages is read (here nobody can class its blank pages, so it is left to the buyer for that reason)."""
+    engine = forbid(monkeypatch)
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    many = tiff_pages(inbox / "boek.tif", 21)
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("boek.tif", TOO_MANY)] and r.events == [("boek.tif", "skipped", TOO_MANY)] and engine.reads == 0
+    [item] = review_items(tmp_path)
+    assert (item["file"], item["reason"], item["sha256"]) == ("boek.tif", TOO_MANY, sha256_file(inbox / "processed" / "boek.tif"))
+    assert (inbox / "processed" / "boek.tif").is_file() and not many.exists() and case_names(tmp_path) == []
+    exactly = tiff_pages(inbox / "twintig.tif", 20)
+    engine = Says("S01", "Gegevensblad", "Afmetingen en gewicht")
+    monkeypatch.setattr(ocr_text, "_engine", lambda: engine)
+    r = scan(tmp_path, inbox, settings=SCAN_ON, now=NOW + timedelta(minutes=1))
+    assert r.skipped == [("twintig.tif", "no text layer; class unknown")] and engine.reads == 20 and exactly.name == "twintig.tif"      # read, but nobody classed it

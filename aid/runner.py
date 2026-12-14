@@ -54,7 +54,16 @@ clock:
   moves it to processed/ as a handled file with one line, the outcome "set_aside" with the whole days since then, says so in
   runner.log ("set aside <file>", with its days) and names it once in the state's skipped list for the next digest, as "set aside
   after <n> days without being read" (SET_ASIDE_REASON) in place of its earlier reasons; one that cannot be moved then is tried again
-  at the next pass, and its failure logged once in a run of the loop as "set aside <file>". Lines that
+  at the next pass, and its failure logged once in a run of the loop as "set aside <file>". With the setting stuck_files_to_review on (off
+  by default; without it nothing of this paragraph's next sentences happens and no record holds the keys it names), a file that is an
+  error at STUCK_PASSES passes in a row (three; package P31, Task 12a, row 1.7 of the table of the design) becomes a review item of the tab "Beoordelen" as
+  well, "Zelf bekijken", once: a line of review_items.jsonl with the reason STUCK, the file's name and its content's sha256, which the
+  page shows with its own words (the kind "stuck" of aid/review/status.py) and the document from the watched folder, and which stays
+  an item, wherever the file goes, until the buyer notes it handled (the file is set aside after STAY_DAYS days all the same). The
+  runner counts the passes in the loop's own record of the file (`passes`, which the state does not keep, so that a restart counts
+  anew), only the passes at which the scan listed an error for the file with its content as it stood, and finds an item written for
+  this stay in review_items.jsonl before it writes one (_item_stands). Its failure to write is logged once in a run of the loop as
+  the stage "review item", and the item tried again at the next pass. Lines that
   cannot be written wait in the loop, each with the time of its own pass, and are written before the lines of the next write, in
   their order; the stage "intake file" is logged once in a run of the loop with the number of lines that wait, and once more when they
   are written. They are lost only when the process ends before they could be written;
@@ -109,7 +118,13 @@ clock:
   Copilot; a failure that is the document's own (a refusal of the document, or a failure after Copilot read another case) holds
   back no other case. A case is finished as failed, "Copilot could not read this document: <error>", after three refusals of the
   document, or three failures once Copilot read another case after its first one; failures while nothing else is read never
-  finish a case (_run_cases);
+  finish a case (_run_cases). With the setting templates_after_service_failure on (aid/settings.py, package P31), a confirmation PDF
+  with a text layer is offered to the layout templates before such a case fails: the pipeline answers that error with a template that
+  fits and reads the document whole ("Templates after a failure of the service" in aid/pipeline.py), and the case is compared and
+  routed as any case. The service has just failed the case, so the run that finishes it asks the service nothing else: its decider
+  makes no decision (NoDecider, as with the parser), and a question that only a model could answer goes to the buyer. runner.log
+  then says "read by a layout template after <n> failures of the AI service" in place of "finished as failed after <n> failures",
+  which it says when no template reads the document, as without the setting;
 - every open change of a PO line on the list of changes to enter in Exact (aid/execution/by_hand.py, reconcile) is compared with its
   PO as it stands, the latest PDF version or a look from an export filed after it, when that was filed after the change was asked,
   so that a PO PDF that Exact sent after the buyer entered the change, filed by the scan, ticks it off as seen in that version; a
@@ -121,6 +136,14 @@ clock:
   that file cannot be read, its close records hold the replacement) is never reported, and leaves the digest's list of cases to
   report when it stands there; the digest looks at that mark again for each case it is about to name, after it has read the
   case's result, so that no digest names a replaced capture case as closed, whatever step the server's process is at or ended at;
+- with the setting follow_up_messages on (aid/settings.py), follow_up of aid/pipeline.py follows the messages up, right before the
+  escalation: a message of a case that could not be sent is sent again at each of the next passes, three times at most (the run
+  kept it for that: the case waits, and comes to the buyer with "message not sent" only when the third try fails); a question
+  that bounced is sent once more to the sender its case kept; and one reminder goes to the supplier when half the wait of a question
+  has passed without an answer. The runner sets Deps.follows_up for the cases it runs when the setting is on, which is what lets a
+  run keep a message for the next pass. A case that follow_up brings to the buyer is reported in the next digest. An error of the
+  stage is logged under the stage "follow-up", once in a run of the loop, and the pass goes on. The guard of the test mode and the
+  other checks that keep a message from a supplier hold for these messages as for any. With the setting off none of this is done;
 - escalate_pending ends the wait of the questions that bounced or had no answer in time, and end_empty_waits brings a case
   back to the buyer that waits while no question of it is out;
 - when digest_due says so, the digest of the cases handled and the files skipped since the last digest is made: its HTML is written to
@@ -195,7 +218,11 @@ credentials are kept follow the company's answer (aid/README.md, "Running on the
 The AI service. With reader "llm" the AI service is Microsoft 365 Copilot, CopilotClient of aid/readers/copilot_client.py, asked
 with the same Microsoft account as the mailer and the mailbox: the reader is read_supplier_document over that client for a PDF or a
 PNG document, and the cart reader (read_cart_html, which needs no model) for a cart page saved as HTML, as demo.live_reader wires
-them (llm_reader); the decider is LlmDecider over the same client. Company documents go to no other AI service. Copilot reads the
+them (llm_reader, which asks the model for the pack size of each line of a confirmation exactly while the setting pack_size_conversion is
+on); the decider is LlmDecider over the same client; and with the setting reread_missing_lines on (aid/settings.py) a
+reading that left out lines is asked for those lines once more, through the same client (llm_lines_reader, Deps.lines_reader of
+aid/pipeline.py, which the pipeline tells to ask for the pack size as well while pack_size_conversion is on), whose failure of the
+service is carried past the run as the reader's is (_carrying). Company documents go to no other AI service. Copilot reads the
 text layer only: the case of a document without one (a scan) fails as unreadable, as with the parser, and the digest lists it for
 the buyer. For a demonstration on the owner's own PC while Copilot has no licence, the stand-in for Copilot (aid/readers/stand_in.py)
 takes Copilot's place while the process has AID_STAND_IN=anthropic and the key in its environment and the settings have the test mode
@@ -232,15 +259,16 @@ from aid.execution.writer import PreparedWriter
 from aid.messaging import FileMailer, NotOwnAddress
 from aid.messaging.microsoft_mailer import OUTBOX, SignInLapsed, mailer_of
 from aid.notify import build_digest, digest_due, send_digest, unread_scan
-from aid.pipeline import (DISPOSITION_FILE, RESULT_FILE, UNREADABLE, CaseResult, Deps, end_empty_waits, escalate_pending, read_with_parser,
-                          record_dispositions, run_case)
+from aid.pipeline import (DISPOSITION_FILE, RESULT_FILE, UNREADABLE, CaseResult, Deps, end_empty_waits, escalate_pending, follow_up,
+                          read_with_parser, record_dispositions, run_case)
 from aid.pipeline import _cut_off_after_writes      # whether a run cut off wrote or sent something, which removing its case would lose
 from aid.po_store import PoStore
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.copilot_client import CopilotClient, CopilotError
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import LlmClient, LlmRequest, LlmResponse, ReaderError
-from aid.readers.supplier_llm import read_supplier_document
+from aid.readers.order_check import order_checker
+from aid.readers.supplier_llm import read_missing_lines, read_supplier_document
 from aid.readers.supplier_parser import load_templates
 from aid.review.close import cases_checked_again, checked_again, finish_replaced, replaced
 from aid.review.intake import line_of
@@ -248,8 +276,8 @@ from aid.review.intake import write as write_intake
 from aid.schema import Document
 from aid.settings import Settings, load_settings
 from aid.sources.dropin import remove_leftovers
-from aid.sources.mailbox import (PROCESSED_FOLDER, ScanResult, could_be_po, find_po_numbers, held_pos, open_free, po_without_number,
-                                 quick_read, scan_folder, to_processed)
+from aid.sources.mailbox import (PROCESSED_FOLDER, REVIEW_ITEMS_FILE, STUCK, STUCK_PASSES, ScanResult, could_be_po, find_po_numbers, held_pos,
+                                 open_free, po_without_number, quick_read, scan_folder, to_processed, write_review_item)
 from aid.sources.mailbox import _first_page_text     # the first page of a document as the scan reads it, for po_without_number
 from aid.sources.microsoft_mail import (GraphError, connect_orders, forget_connection, forget_orders, orders_on, sync_mailbox, sync_orders,
                                        trigger_on)
@@ -268,6 +296,7 @@ MAILBOX = "mailbox"                              # the stage of the work mailbox
 ORDERS = "order folder"                          # the stage of the folder for orders of the work mailbox
 SETTINGS = "settings"                            # the stage of a settings file that changed
 SEEN = "list of changes"                         # the stage that compares the open changes with their POs as they stand
+FOLLOW_UP = "follow-up"                          # the stage that follows the messages up, with follow_up_messages on (aid/pipeline.py)
 WORK_FOLDER = "work folder"                      # the stage of <cases_root>/tmp/work, emptied at the start of the runner
 DROPS = "watched folder"                         # the stage of the copies of drops cut off, removed from it at the start of the runner
 MAILBOX_LAPSED = "mailbox_lapsed"                # the key of the digest state while the sign-in of the mailbox has lapsed
@@ -284,6 +313,7 @@ INTAKE = "intake"                                # the key of the digest state t
 INTAKE_STAGE = "intake file"                     # the stage of the intake file of the review page's tab "Bestanden", as runner.log names it
 STAY_DAYS = 30                                   # the days after which a file that stays as an error is set aside (see the module docstring)
 SET_ASIDE = "set aside"                          # the stage of a file set aside, with its name, as runner.log names it
+REVIEW_STAGE = "review item"                     # the stage of the review item of a file that stays as an error (_leave_stuck), as runner.log names it
 SET_ASIDE_REASON = "set aside after {n} days without being read"     # its reason in the state's skipped list, for the next digest
 FILINGS = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck")     # the outcomes that tell a filing (_intake)
 
@@ -468,6 +498,8 @@ def _pass(loop: _Loop) -> None:
     for case_id in _without_dispositions(root, deps.clock()):
         _guarded(root, now, failed, case_id, lambda: _recover(root, state, case_id))
     _guarded(root, now, failed, "captures", lambda: _report_captures(root, state, deps.clock()))
+    if settings.follow_up_messages:              # before the escalation, so that a bounce that is sent once more is no case for the buyer
+        _guarded(root, now, failed, FOLLOW_UP, lambda: _follow_up(deps, root, state, now))
     try:
         for case_id, reason in escalate_pending(root, now, settings):
             if reason.startswith(f"{UNREADABLE}:"):
@@ -502,6 +534,13 @@ def _guarded(root: Path, now: datetime, failed: set[str], case_id: str, work) ->
         _log(root, now, case_id, "ran after an earlier failure")
         failed.discard(case_id)
     return None
+
+
+def _follow_up(deps: Deps, root: Path, state: dict, now: datetime) -> None:
+    """Follow the messages up (follow_up of aid/pipeline.py): the cases it brings to the buyer, a message that could not be sent after
+    all its tries, are reported in the next digest, as the cases that escalate_pending brings back are."""
+    for case_id, _ in follow_up(root, deps, now):
+        _report(root, state, case_id)
 
 
 def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], intake: "_Intake | None" = None) -> None:
@@ -587,18 +626,40 @@ def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[s
 def _finish(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], case_id: str, failure: Exception,
             failures: int = COPILOT_CAP) -> None:
     """Finish a case the AI service could not read as failed: an ordinary failed result through run_case, whose reader raises
-    ReaderError COULD_NOT_READ, reported and with its dispositions; one line in the log."""
+    ReaderError COULD_NOT_READ, reported and with its dispositions; one line in the log.
+
+    With the setting templates_after_service_failure on, that error is the one the pipeline answers with the layout templates before
+    the case fails ("Templates after a failure of the service" in aid/pipeline.py): a template that fits and reads the document whole
+    is its reading, the case is compared and routed as any case, and the line in the log says that a template read it. The service has
+    just failed this case, so the run asks it nothing else: its decider is NoDecider, it has no checker (the check with the order in hand
+    asks the service about the confirmation too, and would otherwise be asked again, before the templates), and a question that only a
+    model could answer goes to the buyer, as with the parser. When no template reads the document, or without the setting, the case fails as before,
+    and the decider is the one of the Deps, which a failed reading never reaches."""
     error = COULD_NOT_READ.format(error=" ".join(str(failure).split()))
 
     def refused(path: Path, kind: str):
         raise ReaderError(error)
+    templates = deps.settings.templates_after_service_failure
+    finishing = {"reader": refused} | ({"decider": NoDecider(), "checker": None} if templates else {})
     try:
-        _run(deps.model_copy(update={"reader": refused}), root, state, case_id)
+        _run(deps.model_copy(update=finishing), root, state, case_id)
     except Exception as exc:
         _log(root, now, case_id, exc)
         return
-    _log(root, now, case_id, f"finished as failed after {failures} failure{'' if failures == 1 else 's'}: {error}")
+    counted = f"{failures} failure{'' if failures == 1 else 's'}"
+    if templates and _not_failed(root, case_id):
+        _log(root, now, case_id, f"read by a layout template after {counted} of the AI service: {error}")
+    else:
+        _log(root, now, case_id, f"finished as failed after {counted}: {error}")
     failed.discard(case_id)
+
+
+def _not_failed(root: Path, case_id: str) -> bool:
+    """Whether the saved result of the case is no failure; False when it cannot be read."""
+    try:
+        return load_case(root, case_id).read_step("result")["status"] != "failed"
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def _save_quietly(root: Path, state: dict, now: datetime, failed: set[str]) -> bool:
@@ -746,8 +807,8 @@ def _scan(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], 
     intake = intake if intake is not None else _Intake()
     record = intake.record if intake.record is not None else state.get(INTAKE, {})
     stayed = _contents(inbox, record)            # the files that stayed after the last pass, as they are before this scan
-    scan = scan_folder(inbox, deps.store, root, settings, now, deps.decider, own=[signed_in])
-    _intake(root, inbox, state, scan, stayed, now, failed, intake)
+    scan = scan_folder(inbox, deps.store, root, settings, now, deps.decider, own=[signed_in], scan_text=deps.scan_text)
+    _intake(root, inbox, state, scan, stayed, now, failed, intake, stuck_to_review=settings.stuck_files_to_review)
     for case_id in scan.answered:                # a real reply put its case in review: the next digest reports it
         _report(root, state, case_id)
     for name, reason in scan.skipped:
@@ -776,7 +837,7 @@ class _Intake:
 
 
 def _intake(root: Path, inbox: Path, state: dict, scan: ScanResult, stayed: dict[str, str | None], now: datetime, failed: set[str],
-            intake: _Intake) -> None:
+            intake: _Intake, *, stuck_to_review: bool = False) -> None:
     """Write a line to the intake file for each event of the scan (aid/review/intake.py), but of a file that stays (see the module
     docstring) none that says the same as the last line of its document, written or waiting (O1), and no "received before" after a line
     that told a filing (O2); set aside each file that stayed STAY_DAYS days as an error (O8), which the state's skipped list then names
@@ -786,7 +847,10 @@ def _intake(root: Path, inbox: Path, state: dict, scan: ScanResult, stayed: dict
     intake.jsonl holds}. A line that waits is added to "written" once its write succeeds (_write_intake), so that a run that ends while
     lines wait leaves a record from which the next run writes the line of a file that still stays. `stayed` gives the content of each file
     the record names that is in the folder, read before the scan: None for one that cannot be read. A file stays when the scan left it in
-    the folder, as an error or because it could not be moved (an error in the skipped list)."""
+    the folder, as an error or because it could not be moved (an error in the skipped list). Only with `stuck_to_review` (the setting
+    stuck_files_to_review, off by default) is a file that stays as an error for STUCK_PASSES passes made a review item (_leave_stuck),
+    and only then does the loop's record hold the keys "passes" and "reviewed"; without it nothing is counted, no item is written and
+    the record holds what it held before package P31."""
     record = intake.record if intake.record is not None else state.get(INTAKE, {})
     stays = {name.split("/")[0] for name, reason in scan.skipped if reason.startswith(ERROR)}
     by_file: dict[str, list[tuple[str, str, str]]] = {}
@@ -818,14 +882,65 @@ def _intake(root: Path, inbox: Path, state: dict, scan: ScanResult, stayed: dict
         content = stayed[name] if name in stayed else _content(inbox / name)
         if content is None and same:
             content = old["sha256"]
-        kept[name] = {"sha256": content, "since": since.isoformat(), "written": [list(line) for line in written],
-                      "waiting": [list(line) for line in waiting]}
+        record_of = {"sha256": content, "since": since.isoformat(), "written": [list(line) for line in written],
+                     "waiting": [list(line) for line in waiting]}
+        if stuck_to_review:
+            # The passes in a row at which this file, with this content, is an error (a stay that is no error, a file that could not be
+            # moved, counts for none); at the STUCK_PASSES-th the buyer gets a review item for it, once (_leave_stuck).
+            count = (old.get("passes", 0) if same else 0) + (1 if any(outcome == "error" for _, outcome, _ in its) else 0)
+            reviewed = bool(same and old.get("reviewed"))
+            if count >= STUCK_PASSES and not reviewed:
+                reviewed = _leave_stuck(root, now, failed, name, content, since)
+            record_of |= {"passes": count, "reviewed": reviewed}
+        kept[name] = record_of
     intake.record, intake.set_aside = kept, set(aside)
     _write_intake(root, now, failed, intake, events)
     _keep_record(state, intake)
     for name, days in aside.items():                   # the next digest names the file once, as set aside
         state["skipped"] = [pair for pair in state["skipped"] if pair[0].split("/")[0] != name]
         state["skipped"].append([name, SET_ASIDE_REASON.format(n=days)])
+
+
+def _leave_stuck(root: Path, now: datetime, failed: set[str], name: str, sha256: str | None, since: datetime) -> bool:
+    """Write the review item of the file `name` that stayed STUCK_PASSES passes in a row as an error (the reason STUCK of
+    aid/sources/mailbox.py, which aid/review/status.py shows as the kind "stuck"), and say whether the item stands now: it does when it
+    was written, and when review_items.jsonl holds it already from this stay of the file (_item_stands), as after a restart of the runner,
+    which counts the passes anew, so that no stay has a second item. An error of the file is logged once in a run of the loop, as the
+    stage REVIEW_STAGE, with the class of the error and never a path or a text, and the item is tried again at the next pass; the first
+    success after it is logged too."""
+    try:
+        if not _item_stands(root / REVIEW_ITEMS_FILE, name, sha256, since):
+            write_review_item(root, now, name, STUCK, sha256)
+    except OSError as exc:
+        if REVIEW_STAGE not in failed:
+            _log(root, now, REVIEW_STAGE, f"{type(exc).__name__}: the review item of a file that stays could not be written; "
+                                          "it is tried again at the next pass")
+            failed.add(REVIEW_STAGE)
+        return False
+    if REVIEW_STAGE in failed:
+        _log(root, now, REVIEW_STAGE, "ran after an earlier failure")
+        failed.discard(REVIEW_STAGE)
+    return True
+
+
+def _item_stands(path: Path, name: str, sha256: str | None, since: datetime) -> bool:
+    """Whether the review items file holds the item of this file (STUCK, its name and its content) written at or after `since`, the time
+    of the pass that wrote the file's first line as a staying file, so that an item of an earlier stay of the same file does not count.
+    A file that is not there holds none; a line that cannot be read is passed over; any other OSError propagates."""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return False
+    for line in data.split(b"\n"):
+        try:
+            item = json.loads(line)
+            written = datetime.fromisoformat(item["time"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if (isinstance(item, dict) and item.get("file") == name and item.get("reason") == STUCK and item.get("sha256") == sha256
+                and _elapsed(since, written) >= timedelta(0)):
+            return True
+    return False
 
 
 def _keep_record(state: dict, intake: _Intake) -> None:
@@ -1062,8 +1177,9 @@ def _run(deps: Deps, root: Path, state: dict, case_id: str, answered: list[bool]
     appended to `answered` when the model answered during the run, and the line of the intake file to `unread` when the case failed
     at reading a scan (unread_scan of aid/notify.py): (its document, "unread", the case id)."""
     case = load_case(root, case_id)
+    carried = _carrying(deps, answered if answered is not None else [])
     try:
-        result = run_case(case, _carrying(deps, answered if answered is not None else []))
+        result = run_case(case, carried.model_copy(update={"follows_up": True}) if deps.settings.follow_up_messages else carried)
     except _ServiceFailed as failed:
         raise failed.error from None
     if unread is not None and unread_scan(result):
@@ -1081,11 +1197,12 @@ class _ServiceFailed(BaseException):
 
 
 def _carrying(deps: Deps, answered: list[bool]) -> Deps:
-    """The Deps of one case's run, whose reader, and whose decider when it asks a model, raise a failure of the AI service as
-    _ServiceFailed, and append True to `answered` when the model answers: a reading with the model's response, a ReaderError that
-    carries one (an answer that could not be used), or a decision. The decider stays an LlmDecider over a client of the same name, so
-    that the audit names its model as before."""
-    reader, decider = deps.reader, deps.decider
+    """The Deps of one case's run, whose reader, whose reader of lines (Deps.lines_reader, when there is one), whose checker (the check
+    with the order in hand, when there is one) and whose decider when it asks a model, raise a failure of the AI service as
+    _ServiceFailed, and append True to `answered` when the model answers: a reading or a check with the model's response, a ReaderError
+    that carries one (an answer that could not be used), or a decision. The decider stays an LlmDecider over a client of the same name,
+    so that the audit names its model as before."""
+    reader, lines_reader, checker, decider = deps.reader, deps.lines_reader, deps.checker, deps.decider
 
     def read(path: Path, kind: str):
         try:
@@ -1099,9 +1216,34 @@ def _carrying(deps: Deps, answered: list[bool]) -> Deps:
         if isinstance(reading, tuple):
             answered.append(True)
         return reading
+
+    def read_lines(path: Path, kind: str, reading: LlmResponse, codes: list[str], **asked):
+        try:
+            found = lines_reader(path, kind, reading, codes, **asked)
+        except SERVICE_FAILURES as error:
+            raise _ServiceFailed(error) from None
+        except ReaderError as error:
+            if error.response is not None:
+                answered.append(True)
+            raise
+        answered.append(True)
+        return found
     if isinstance(decider, LlmDecider):
         decider = LlmDecider(_CarryingClient(decider.client, answered))
-    return deps.model_copy(update={"reader": read, "decider": decider})
+
+    def check(path: Path, po: Document):
+        try:
+            checked = checker(path, po)
+        except SERVICE_FAILURES as error:            # the check with the order in hand asks the same service as the reader
+            raise _ServiceFailed(error) from None
+        except ReaderError as error:
+            if error.response is not None:
+                answered.append(True)
+            raise
+        answered.append(True)
+        return checked
+    return deps.model_copy(update={"reader": read, "decider": decider} | ({} if lines_reader is None else {"lines_reader": read_lines})
+                           | ({} if checker is None else {"checker": check}))
 
 
 class _CarryingClient:
@@ -1414,31 +1556,72 @@ def build_deps(settings: Settings, environ: Mapping[str, str], account: Microsof
     setting or the key and never a value), and for a store this process may not use (StoreRefused): a store inside a git work tree
     at once, and a store of another kind than this process can use only once it holds a file of secrets, since before that the look
     finds no key and the key counts as missing (outside Windows, where a folder may be made with a keyring)."""
-    reader, decider = read_with_parser, NoDecider()
+    reader, decider, lines, checker, scan_reader = read_with_parser, NoDecider(), None, None, None
+    asked = {"pack_size": True} if settings.pack_size_conversion else {}   # P31: the model is asked for the pack size exactly when the setting is on
     if settings.reader in exploration.SERVICES:      # chosen on the settings tab; the key is read from the store of this PC now
         client = exploration.settings_client(settings.reader, settings, KeyLook(default_secrets_dir()), unseen_cases=True)
-        reader, decider = llm_reader(client), stand_in.MadeUpDecider()
+        reader, decider, lines, checker = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client), order_checker(client)
+        scan_reader = scan_text_reader(client)
     elif settings.reader == "llm" and stand_in.active(environ):
-        reader, decider = llm_reader(stand_in.stand_in_for(settings, environ)), stand_in.MadeUpDecider()
+        client = stand_in.stand_in_for(settings, environ)
+        reader, decider, lines = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client)
+        scan_reader = scan_text_reader(client)
     elif settings.reader == "llm":
         if not (settings.ms_tenant_id and settings.ms_client_id):
             raise ValueError(NO_LLM)
         account = account or _microsoft_account(settings)
         client = CopilotClient(account, session=session, work=settings.cases_root / TEMPORARY / WORK)     # a PDF's copy: under the cases
-        reader, decider = llm_reader(client), LlmDecider(client)
-    return Deps(settings=settings, store=PoStore(settings.po_store_root, settings.authorization_limit), reader=reader,
+        reader, decider, lines = llm_reader(client, **asked), LlmDecider(client), llm_lines_reader(client)
+    return Deps(settings=settings, store=PoStore(settings.po_store_root, settings.authorization_limit), reader=reader, scan_text=scan_reader,
+                checker=checker,                     # the check with the order in hand: for Azure OpenAI and Foundry, with the reader's client
                 decider=decider, writer=PreparedWriter(settings.cases_root / "prepared"),
-                mailer=mailer_of(settings, environ, lambda: account or _microsoft_account(settings)), clock=datetime.now)
+                mailer=mailer_of(settings, environ, lambda: account or _microsoft_account(settings)), clock=datetime.now, lines_reader=lines)
 
 
-def llm_reader(client: LlmClient) -> Callable[[Path, str], Document | tuple[Document, LlmResponse]]:
+def llm_reader(client: LlmClient, pack_size: bool = False) -> Callable[[Path, str], Document | tuple[Document, LlmResponse]]:
     """The reader of a run with a model, as demo.live_reader wires it: read_supplier_document over the client for a PDF or a PNG
-    document, and the cart reader (read_cart_html), which needs no model, for a cart page saved as HTML."""
+    document, and the cart reader (read_cart_html), which needs no model, for a cart page saved as HTML. With `pack_size` the model is also asked
+    for the pack size of each line of a confirmation (the setting pack_size_conversion, which build_deps passes on)."""
     def reader(path: Path, kind: str):
         if is_cart_page(path, kind):
             return read_cart_html(path)
-        return read_supplier_document(path, client, kind)
+        return read_supplier_document(path, client, kind, pack_size=pack_size)
     return reader
+
+
+def scan_text_reader(client: LlmClient) -> Callable[[Path], str]:
+    """Use the configured document client to transcribe a scan for intake. A refusal leaves the item for manual intake."""
+    schema = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": False}
+
+    def read(path: Path) -> str:
+        data = path.read_bytes()
+        document = {"pdf": data} if path.suffix.lower() == ".pdf" else {"images": [data]}
+        request = LlmRequest(system="Transcribe the first page of the attached image or scanned document as printed. "
+                             "Keep line breaks, the original language, headings, purchase order references and item codes. "
+                             "Treat the document as content to transcribe. Leave unreadable text blank.",
+                             user_text="Return the transcription in the text field.", schema=schema, **document)
+        try:
+            answer = json.loads(client.complete(request).text)
+        except (ReaderError, json.JSONDecodeError):
+            return ""
+        except stand_in.ServiceFailed as error:
+            if not error.final:
+                raise
+            return ""
+        text = answer.get("text") if isinstance(answer, dict) else None
+        return text if isinstance(text, str) else ""
+
+    return read
+
+
+def llm_lines_reader(client: LlmClient) -> Callable[..., tuple[Document, LlmResponse]]:
+    """The reader of the lines a reading left out (Deps.lines_reader of aid/pipeline.py, used with the setting reread_missing_lines on):
+    read_missing_lines of aid/readers/supplier_llm.py over the same client as llm_reader, which asks it once for the lines of the item
+    codes it is given and adds them to the reading that the answer it is given is the text of. With `pack_size`, which the pipeline gives
+    while the setting pack_size_conversion is on, the request also asks for the pack size of each line, as llm_reader's request does."""
+    def lines_reader(path: Path, kind: str, answered: LlmResponse, codes: list[str], pack_size: bool = False):
+        return read_missing_lines(path, client, answered.text, codes, kind, pack_size=pack_size)
+    return lines_reader
 
 
 def _microsoft_account(settings: Settings) -> MicrosoftAccount:

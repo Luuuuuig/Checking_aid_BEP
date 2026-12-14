@@ -26,7 +26,11 @@ finished the case as failed (COULD_NOT_READ of aid/runner.py), "parser" for a do
 and "other" for any other failure. Every case that is not done is listed whatever its age, a failed case the buyer has not noted as
 handled among them; a case closed, or failed and handled, only when it was opened in the last `days` days. The cases that need the
 buyer (NEEDS) come first, then the others, each newest first. case_states gives the state of the cases named by their ids, whatever
-their age, for the tab "Bestanden". state_text and fail_text give the state and the reason in words.
+their age, for the tab "Bestanden". state_text and fail_text give the state and the reason in words. failed_step gives the step a
+failed case failed at, one of STEPS, from the last error of its audit record (<case folder>/audit.json), which the pipeline records
+with the step it was in (aid/pipeline.py); nothing of the error's text is read, and a case whose audit record is missing, cannot be
+read or names no step the page knows has none. fail_step_text gives the step in words (package P31, row 2.4 of the table of its
+design).
 
 The cache. A tick of the review page reads the state of every case again, so case_lines keeps what it read of each case folder with
 the size and the modification time of every file its state is told by (_WATCHED: case.json, the result, steps/09_close.json,
@@ -38,8 +42,11 @@ The documents left to the buyer. The scan of the watched folder writes a line to
 buyer must look at himself, which opens no case (aid/sources/mailbox.py): {"time", "file", "reason", "sha256"}. review_items gives
 each as a LookItem: its id (item_id: ITEM_PREFIX and the first 12 hex digits of the sha1 of "<time>|<file>", which no case id
 resembles), its time, the file as the list of skipped items names it ("PO.eml/scan.pdf" for an attachment of an e-mail), its reason by
-kind ("scan" for a scan without a text layer that nobody could class, "many" for a confirmation that names more than one PO, by
-LOOK_REASONS, and "other" for any other), never the scan's own text, when the buyer marked it handled, and the sha256 of the
+kind ("scan" for a scan without a text layer that nobody could class, "many" for a confirmation that names more than one PO, and,
+with the setting scan_reading, "unsure" for a scan whose one PO number has no item code of its order beside it and "supplier" for a
+scan whose order is of another supplier than the address it came from names, and "stuck" for a file that stays in the watched folder as
+an error for three passes in a row, which the runner leaves to the buyer, by LOOK_REASONS, and "other" for any other), never the
+scan's own text, when the buyer marked it handled, and the sha256 of the
 document's bytes, by which the review page tells it from another file of the same name (none for a line written before the scan
 noted it). A mark is a line of
 <cases_root>/review_items_handled.jsonl (HANDLED_ITEMS_FILE), {"id", "file", "time", "at"}, which the review page appends in one write
@@ -125,7 +132,17 @@ STATES = ("review", "waiting_po", "failed", "handled", "copilot_wait", "reading"
 NEEDS = ("review", "failed")                     # the states of a case that waits for the buyer
 DONE = ("handled", "closed_itself", "closed_by_you")    # the states of a case that is listed for DAYS days only
 REASONS = ("unread", "copilot", "parser", "other")      # why a case failed
-LOOK_REASONS = {"no text layer; class unknown": "scan", "more than one PO number": "many"}     # the scan's reasons of a review item
+# The step a failed case failed at, by the name the audit record gives it (the begin() calls of aid/pipeline.py, and "start" for the
+# run before its first step); the tests hold them equal to the pipeline's. "cut_off" is the run of a case cut off after its writes,
+# which ends in review and never fails.
+STEPS = ("start", "po_versions", "read_document", "version", "entered", "match", "compare", "route", "execute", "result")
+# the reasons of a review item, each with its kind; "unsure", "unfirm", "supplier" and "pages" are those of a scan read with OCR (SCAN_NUMBER, SCAN_NUMBER_UNFIRM,
+# SCAN_SUPPLIER and TOO_MANY_PAGES of aid/sources/mailbox.py), and "stuck" that of a file that stays in the watched folder as an error for three passes (STUCK of
+# aid/sources/mailbox.py), which the runner writes and not the scan
+LOOK_REASONS = {"no text layer; class unknown": "scan", "more than one PO number": "many",
+                "scan: PO number without an item code of its order": "unsure", "scan: order of another supplier than the sender's": "supplier",
+                "scan: PO number read without enough certainty": "unfirm", "scan: too many scanned pages to read": "pages", "file stays as an error for three passes": "stuck"}
+STUCK_KIND = "stuck"                             # the kind of a file that stays in the watched folder as an error: no document to place on an order
 CAUSES = ("sign_in", "unreachable", "code", "other")    # the causes of Copilot's failure as a whole
 PROBLEMS = ("stopped", "given_up", "no_pass_ever", "no_pass", "store", "lapsed", "copilot_down", "copilot_refused", "service_wait")
 SERVICE_READERS = ("azure_openai", "foundry")   # the readers of the settings that are an exploration service (SERVICES of
@@ -157,7 +174,7 @@ class LookItem(NamedTuple):
     time: datetime                               # when the scan left it, in the local time of this PC
     written: str                                 # that time as review_items.jsonl holds it, of which the id is made
     file: str                                    # the document as the list of skipped items names it
-    reason: str                                  # "scan", "many" or "other"
+    reason: str                                  # "scan", "many", "unsure", "supplier", "stuck" or "other"
     handled_at: datetime | None                  # when the buyer marked it handled; None while it waits for him
     sha256: str | None = None                    # of the document's bytes, as its line holds it; None for a line without one
 
@@ -314,6 +331,24 @@ def fail_text(reason: str, language: str) -> str:
     return STRINGS[language][f"fail:{reason}"]
 
 
+def failed_step(root: Path, case_id: str) -> str | None:
+    """The step the case failed at, one of STEPS: the step of the last error that the audit record of the case (audit.json in its
+    folder under the cases root) holds, which the pipeline records with the step it was in when a step raised. None for a case without
+    an audit record, one that cannot be read, one whose errors are no list or that records none, an error without a step, and a step
+    that is none of STEPS. Only the step's name is read, never the error's text."""
+    try:
+        errors = json.loads((Path(root) / case_id / "audit.json").read_text(encoding="utf-8"))["errors"]
+        step = errors[-1]["step"]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+    return step if isinstance(step, str) and step in STEPS else None
+
+
+def fail_step_text(step: str, language: str) -> str:
+    """A step of STEPS a case failed at, in words in the language, as the end of the sentence "failed_step"."""
+    return STRINGS[language][f"fail_step:{step}"]
+
+
 def _stats(folder: Path) -> tuple | None:
     """The size and the modification time of each file of _WATCHED in the folder, None for one that is not there; None for a folder
     without a case.json, which is no case."""
@@ -433,7 +468,8 @@ def handled_mark(item: LookItem, at: datetime) -> dict:
 
 
 def look_text(reason: str, language: str) -> str:
-    """Why the intake left a document to the buyer ("scan", "many", "other") in words in the language, never the scan's own reason."""
+    """Why the intake left a document to the buyer ("scan", "many", "unsure", "supplier", "stuck", "other") in words in the language, never
+    the scan's own reason."""
     return STRINGS[language][f"look:{reason}"]
 
 

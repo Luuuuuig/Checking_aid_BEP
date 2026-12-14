@@ -19,13 +19,13 @@ def _names(node) -> list[str]:
 
 
 def test_page_css_holds_the_round2_constants_in_order():
-    """PAGE_CSS ends with the constants of round 1 and then the constant of each lane of round 2, in the order of the plan, joined
+    """PAGE_CSS includes the constants of round 1 and then the constant of each lane of round 2, in the order of the plan, joined
     by one "PAGE_CSS +=" of their own after that of round 1; each lane's constant is a string defined in a block of its own after
     STATE_CSS, under a comment that names its lane, at least five unchanged lines from the next, so that two lanes at work at the
     same time change different lines of look.py."""
     assert all(isinstance(getattr(look, name), str) for name in LANES)
     joined = "".join(getattr(look, name) for name in ROUND1 + LANES)
-    assert look.PAGE_CSS.endswith(joined)
+    assert look.PAGE_CSS.endswith(joined + look.BUYER_WORKSPACE_CSS)
     source = (REVIEW / "look.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     lines = source.splitlines()
@@ -42,7 +42,7 @@ def test_page_css_holds_the_round2_constants_in_order():
         assert where[after][0] - 1 - where[before][1] >= 5, (before, after)
     joins = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
              and node.target.id == "PAGE_CSS"]
-    assert [_names(node.value) for node in joins] == [list(ROUND1), list(LANES)]
+    assert [_names(node.value) for node in joins] == [list(ROUND1), [*LANES, "BUYER_WORKSPACE_CSS"]]
     assert joins[1].lineno > where["OTHER_CSS"][1] > joins[0].lineno
 
 

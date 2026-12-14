@@ -17,27 +17,42 @@ buyer.
   is a valid outcome, so neither raises. The client's other errors, such as no connection, are not caught, because an
   unreachable service is not an answer. Each answer carries what its call took (tokens, seconds, cost, request id) for
   the audit record and the cost per case, an unusable or refused one too; they are None when no response came.
+
+A decision may carry pictures (Decision.images, PNG bytes; package P31). The intake gives the question about the kind of a scan,
+with scan_reading on, the picture of its first page (aid/sources/mailbox.py), so that the model is shown the scan and not only the
+text that OCR read from it. An LlmDecider sends them as the images of its request (LlmRequest.images) only over a route that takes
+pictures (takes_images of aid/readers/llm_client.py): the Azure OpenAI and Foundry clients do, and the Copilot client, which says
+takes_images = False and refuses a request with an image, does not, so that a decider over Copilot is asked the text of the page and
+nothing else, as it always was. The user text then adds PICTURES_TEXT, and the request of a decision with no picture, or one put over a
+route without pictures, is what it was before decisions could carry any, byte for byte.
 """
 import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
-from aid.readers.llm_client import LlmClient, LlmRequest, LlmResponse, ReaderError
+from aid.readers.llm_client import LlmClient, LlmRequest, LlmResponse, ReaderError, takes_images
 from aid.schema import make_strict
 
 MIN_CONFIDENCE = 0.8
 NONE = "none"                                    # the choice of no option
 PROMPT = Path(__file__).resolve().parent / "readers" / "prompts" / "decide.md"
 USER_TEXT = "The question: {kind}\nThe options: {options}\n\nThe context:\n{context}"
+# What the user text says more when pictures go with the question: they are the first page of the file, and the first_page of the
+# context is what a program read from it.
+PICTURES_TEXT = ("\n\nThe first page of the file is attached as a picture. A first_page in the context is the text that a program read "
+                 "from the picture, and it may hold mistakes.")
 
 
 class Decision(BaseModel):
     kind: Literal["version", "line_match", "document_type"]
     options: list[str]
     context: dict
+    # PNG pictures the question can be answered from: of a document_type question about a scan, the first page of the file. A decider
+    # sends them only over a route that takes pictures (see the module docstring); none is the question as it always was.
+    images: list[bytes] = Field(default_factory=list)
 
 
 class DecisionAnswer(BaseModel):
@@ -74,15 +89,19 @@ class Answer(BaseModel):
     rationale: str
 
 
-def decision_request(d: Decision) -> LlmRequest:
+def decision_request(d: Decision, pictures: bool = False) -> LlmRequest:
     """The request that puts the decision to the model: the prompt, the decision as the user text, and the schema of
-    Answer made strict, its choice limited to the options and "none"."""
+    Answer made strict, its choice limited to the options and "none". With `pictures`, the route takes pictures, and the pictures of
+    the decision are the images of the request, with PICTURES_TEXT behind the user text; without them, or for a decision that carries
+    none, the request is the same as it was before a decision could carry a picture."""
     schema = Answer.model_json_schema()
     schema["properties"]["choice"]["enum"] = [*d.options, NONE]
     make_strict(schema)
     user_text = USER_TEXT.format(kind=d.kind, options=json.dumps(d.options, ensure_ascii=False),
                                  context=json.dumps(d.context, indent=2, ensure_ascii=False, default=str))
-    return LlmRequest(system=PROMPT.read_text(encoding="utf-8").strip(), user_text=user_text, schema=schema)
+    images = list(d.images) if pictures else []
+    return LlmRequest(system=PROMPT.read_text(encoding="utf-8").strip(), user_text=user_text + (PICTURES_TEXT if images else ""),
+                      schema=schema, images=images)
 
 
 class LlmDecider:
@@ -95,7 +114,7 @@ class LlmDecider:
 
     def decide(self, d: Decision) -> DecisionAnswer:
         try:
-            response = self.client.complete(decision_request(d))
+            response = self.client.complete(decision_request(d, takes_images(self.client)))
         except ReaderError as error:
             return DecisionAnswer(choice=None, confidence=0.0, rationale=f"no usable answer: {error}", **self._call(error.response))
         call = self._call(response)

@@ -132,7 +132,10 @@ def launch_options(page, share: bool) -> dict:
     passes too, read from the page once gradio has made the link. The page has the look of aid/review/look.py: its theme, its
     style rules and its load script, which gradio takes at the launch and not in gr.Blocks(), and no footer, whose links lead off
     the PC (footer_links empty). After today's style rules come those of the looks of aid/review/looks.py, and the head of the page
-    holds the script that sets the look chosen in this browser before the page's components are drawn (LOOK_HEAD)."""
+    holds the script that sets the look chosen in this browser before the page's components are drawn (LOOK_HEAD). The page
+    library's run history is off (run_history False): with it on, the library keeps the inputs and outputs of up to 100 calls in
+    the browser's storage, values of the open case among them, and reads and rewrites that history at every call, which slows
+    each click (docs/process/Aid_Unused_Code_and_Page_Speed_2026-12-07.md, section 3.5, option S1)."""
     from starlette.middleware import Middleware             # with gradio, which the page was built with
 
     from aid.review.look import PAGE_CSS, PAGE_JS, page_theme
@@ -141,7 +144,8 @@ def launch_options(page, share: bool) -> dict:
 
     link = (lambda: urlsplit(getattr(page, "share_url", None) or "").hostname) if share else None
     return {"server_name": "127.0.0.1", "share": share, "ssr_mode": False, "app_kwargs": {"middleware": [Middleware(OwnHost, share_host=link)]},
-            "theme": page_theme(import_gradio()), "css": PAGE_CSS + LOOK_CSS, "js": PAGE_JS, "head": LOOK_HEAD, "footer_links": []}
+            "theme": page_theme(import_gradio()), "css": PAGE_CSS + LOOK_CSS, "js": PAGE_JS, "head": LOOK_HEAD, "footer_links": [],
+            "run_history": False}
 
 
 def company_values(settings: Settings) -> list[str]:

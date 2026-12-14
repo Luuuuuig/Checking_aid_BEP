@@ -19,12 +19,14 @@ from typing import get_args
 
 import pytest
 
+from aid import pipeline
 from aid.case import load_case
 from aid.comparison import Detail, Findings, Flag, Reason
 from aid.execution.writer import PreparedWriter, RetryingWriter, UnknownWrite, UnverifiedWrite, WriteLog, WriteLogEntry, WriterError
 from aid.messaging import FileMailer, NoRoute
 from aid.pipeline import CaseResult, ReviewItem, escalate_pending, run_case
 from aid.po_store import PoStore
+from aid.readers.llm_client import ReaderError
 from aid.readers.pdf_text import render_page
 from aid.review.__main__ import company_values
 from aid.review.__main__ import main as review_main
@@ -32,6 +34,7 @@ from aid.review.app import (CaseSummary, FlagRow, build_app, close_case, decide,
                             undo)
 from aid.review.i18n import STRINGS
 from aid.review.page import _Live, _article_items, _decision_choices, close_text, undo_text
+from aid.runner import COULD_NOT_READ
 from aid.schema import DocValue
 from aid.settings import load_settings
 from aid.sources.upload import open_upload_case
@@ -410,7 +413,8 @@ def test_the_page_shows_labels_and_no_code(tmp_path, madeup_out):
                "write made, not verified: check in Exact", "write outcome not known: check in Exact",
                "not applied: an earlier change waits for a look in Exact (rule R01, set_status)",
                "no address for the supplier", "message not sent", "message bounced", "no answer in 3 working days",
-               "supplier answered: read the reply", "no question is open", "price basis in doubt"]
+               "supplier answered: read the reply", "no question is open", "price basis in doubt",
+               "run cut off after writes: check the write log"]
     for language in ("nl", "en"):
         labels = [row[5] for row in page_rows([FlagRow(item_id="RI1", field="price", line="1", po_value="", doc_value="", po_source="",
                                                        doc_source="", thumbnail=None, reason=reason) for reason in reasons], language)]
@@ -599,9 +603,13 @@ def test_the_article_box_is_ticked_for_a_waiting_article_price(tmp_path, madeup_
 
 # --- review round 2 ---
 
-@pytest.mark.parametrize("module", ["aid.review.app", "aid.review.close", "aid.review.page", "aid.review.i18n", "aid.review.__main__"])
+@pytest.mark.parametrize("module", ["aid.review.app", "aid.review.close", "aid.review.page", "aid.review.i18n", "aid.review.__main__",
+                                    "aid.review.placing", "aid.review.point_help", "aid.review.row_notes"])
 def test_each_module_of_the_review_page_imports_on_its_own(module):
-    """In a fresh interpreter, from the repository root: close.py and page.py build on app.py, which re-exports them."""
+    """In a fresh interpreter, from the repository root: close.py and page.py build on app.py, which re-exports them; placing.py is
+    imported by the page and imports the page's status module only when it needs it (package P31, Task 7); point_help.py, which the
+    page imports as well, imports neither app.py nor page.py (package P31, part 12c); row_notes.py, which app.py imports, imports neither
+    app.py nor page.py (package P31, Task 8)."""
     done = subprocess.run([sys.executable, "-B", "-c", f"import {module}"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
 
@@ -800,7 +808,8 @@ def test_the_page_reads_the_query_on_load(tmp_path, madeup_out):
     assert choice["value"] == closed.case_id and closed.case_id in [value for _, value in choice["choices"]] and wanted == entry_id
     assert selected == {"__type__": "update"}                  # the tab of the review stays the one shown
     choice, wanted, selected = opened("nl", SimpleNamespace(query_params={}))
-    assert choice["value"] is None and wanted is None and selected == {"__type__": "update"}
+    # A response to an ordinary load can arrive after the buyer has already picked a case.
+    assert "value" not in choice and wanted is None and selected == {"__type__": "update"}
 
 
 def test_prepared_entries_are_not_offered_for_undo(tmp_path, madeup_out):
@@ -1829,6 +1838,343 @@ def answer(d, tmp_path, message_id: str, name: str = "antwoord.eml", at: datetim
     reply.write_bytes(f"From: sales@supplier.example.com\nTo: aid@example.com\nSubject: Re: Vraag over orderbevestiging\n"
                       f"In-Reply-To: <{message_id}@example.com>\n\nHet klopt zo.\n".encode())
     return file_answer(d.settings.cases_root, reply, at)
+
+
+# --- the supplier's reply on the page (package P31, Task 9, row 4.42 of the table of every way a document ends with the buyer) ---
+
+from datetime import timezone  # noqa: E402
+from email.message import EmailMessage  # noqa: E402
+from email.utils import format_datetime  # noqa: E402
+from html import unescape  # noqa: E402
+
+from aid.review.replies import REPLY_CHARS, plain_text, read_reply, replies_of  # noqa: E402
+
+REPLY_SENT = datetime(2026, 11, 12, 10, 45, tzinfo=timezone(timedelta(hours=1)))     # the Date of a made-up reply: 12 November, 10:45 at +01:00
+A_PDF = b"%PDF-1.4\n% a made-up attachment\n"
+OWN_TAGS = {"div", "p", "strong", "span", "ul", "li"}      # the tags that the block of the replies makes itself
+
+
+def shown_time(moment: datetime) -> str:
+    """A time as the page shows it: dd-mm-yyyy HH:MM in the local time of this PC."""
+    return moment.astimezone().strftime("%d-%m-%Y %H:%M")
+
+
+def supplier_mail(path: Path, message_id: str | None = None, *, text: str | None = "Het klopt zo.", html: str | None = None,
+                  sender: str = "Sales S07 <sales@s07.example.com>", sent: datetime | None = REPLY_SENT, attachments: tuple = ()) -> Path:
+    """A made-up e-mail of a supplier, written with the standard library's message class: from `sender`, sent at `sent` (no Date
+    header for None), with the plain text `text` and the HTML `html` as its forms (the form that is None is left out), each of
+    `attachments` (a name and its bytes) as a PDF and, given a message id, the In-Reply-To header that makes it the answer to that
+    question. Written to `path`, which it returns."""
+    mail = EmailMessage()
+    mail["From"], mail["To"], mail["Subject"] = sender, "aid@example.com", "Re: Vraag over orderbevestiging PO 250107"
+    if sent is not None:
+        mail["Date"] = format_datetime(sent)
+    if message_id is not None:
+        mail["In-Reply-To"] = f"<{message_id}@example.com>"
+    if text is None and html is not None:
+        mail.set_content(html, subtype="html")
+    else:
+        mail.set_content(text or "")
+        if html is not None:
+            mail.add_alternative(html, subtype="html")
+    for name, data in attachments:
+        mail.add_attachment(data, maintype="application", subtype="pdf", filename=name)
+    path.write_bytes(bytes(mail))
+    return path
+
+
+def waiting_for_the_supplier(tmp_path, madeup_out):
+    """MU07 asked from the page and closed, so that its question is out and the case waits: the Deps, the case and the message id
+    of the question."""
+    d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox")
+    c = asked_on_the_page(d, madeup_out)
+    assert close_case(c, d).status == "waiting"
+    return d, c, sent_lines(c)[0]["message_id"]
+
+
+def supplier_answers(d, c, message_id: str, tmp_path, name: str, at: datetime, **mail) -> None:
+    """A made-up reply of the supplier (supplier_mail) filed with the case as the scan of the watched folder files it, at `at`."""
+    assert file_answer(d.settings.cases_root, supplier_mail(tmp_path / name, message_id, **mail), at) == c.case_id
+
+
+def replies_block(page, case, language: str = "nl") -> dict:
+    """What the page's show gives the block of the replies when the case is chosen."""
+    show = handler_of(page, "show")
+    return show.fn(case.case_id, language)[[getattr(block, "elem_id", None) for block in show.outputs].index("review-replies")]
+
+
+def block_texts(markup: str, cls: str, tag: str = "div") -> list[str]:
+    """The text of each element of that tag and class in the block of the replies, as a browser shows it (its bold and span tags and
+    the escapes undone)."""
+    return [unescape(re.sub(r"</?strong>|</?span[^>]*>", "", found))
+            for found in re.findall(rf'<{tag} class="{cls}">(.*?)</{tag}>', markup, re.S)]
+
+
+def test_the_reply_of_a_supplier_stands_on_the_page(tmp_path, madeup_out):
+    """Row 4.42 of the table of P31: a case that is back with "De leverancier heeft geantwoord: lees het antwoord" shows the reply
+    itself on the tab "Beoordelen", above its decisions: who sent it, when (the Date of the e-mail, in the local time of this PC),
+    what it says in plain text and the names of its attachments, in the language of the page. The language switch gives the words
+    of the other language from the state of the view and reads no file again. A case without a reply shows no block. The block
+    stands in the case's part of the panel after the notices and before the title of the decisions."""
+    gr = import_gradio()
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    d, c, question = waiting_for_the_supplier(tmp_path, madeup_out)
+    page = build_app(d)
+    show, relabel = handler_of(page, "show"), handler_of(page, "relabel")
+    assert load_case_view(c).replies == [] and replies_of(c) == []
+    assert replies_block(page, c) == {"__type__": "update", "value": "", "visible": False}
+    text = "Beste inkoper,\n\nde prijs van regel 1 is 14,00 per stuk.\n\nMet vriendelijke groet,\nSales S07"
+    supplier_answers(d, c, question, tmp_path, "antwoord.eml", NOW + timedelta(hours=2), text=text,
+                     attachments=[("bevestiging_250107_v2.pdf", A_PDF)])
+    assert items(c)[-1] == ("RI2", "supplier answered: read the reply")
+
+    def markup(strings: dict[str, str]) -> str:
+        return (f'<div class="ia-replies"><p class="ia-replies-head"><strong>{strings["replies_title_one"]}</strong></p>'
+                f'<div class="ia-reply"><p class="ia-reply-head">{strings["replies_from"]} '
+                f'<strong>Sales S07 &lt;sales@s07.example.com&gt;</strong> <span class="ia-reply-time">· {shown_time(REPLY_SENT)}</span></p>'
+                f'<div class="ia-reply-text">{text}</div><p class="ia-reply-files-head">{strings["replies_attachments"]}</p>'
+                f'<ul class="ia-reply-files"><li>bevestiging_250107_v2.pdf</li></ul></div></div>')
+    [reply] = load_case_view(c).replies
+    assert (reply.file, reply.readable, reply.sender, reply.text, reply.attachments) == (
+        "antwoord.eml", True, "Sales S07 <sales@s07.example.com>", text, ["bevestiging_250107_v2.pdf"])
+    assert reply.at == REPLY_SENT.astimezone().replace(tzinfo=None)
+    shown = show.fn(c.case_id, "nl")
+    where = [getattr(block, "elem_id", None) for block in show.outputs].index("review-replies")
+    assert shown[where] == {"__type__": "update", "value": markup(nl), "visible": True}
+    assert (nl["replies_title_one"], nl["replies_from"], nl["replies_attachments"]) == ("Antwoord van de leverancier", "Van", "Bijlagen")
+    assert (en["replies_title_one"], en["replies_from"], en["replies_attachments"]) == ("Reply from the supplier", "From", "Attachments")
+    state = shown[[type(block).__name__ for block in show.outputs].index("State")]
+    (c.root / "messages" / "replies" / "antwoord.eml").unlink()                  # the switch reads no file again
+    again = [getattr(block, "elem_id", None) for block in relabel.outputs].index("review-replies")
+    assert relabel.fn("en", c.case_id, state)[again] == {"__type__": "update", "value": markup(en), "visible": True}
+    assert relabel.fn("en", None, None)[again] == {"__type__": "update", "value": "", "visible": False}
+    assert show.fn(None, "nl")[where] == {"__type__": "update", "value": "", "visible": False}
+    parts = by_elem_id(page)
+    block = parts["review-replies"]
+    assert isinstance(block, gr.HTML) and block.visible is False
+    [title] = [found for found in page.blocks.values() if isinstance(found, gr.Markdown) and found.value == f"## {nl['decisions']}"]
+    [renderable] = page.default_config.renderables
+    above = [parts["review-hint"], parts["review-entered"], parts["review-failed"], block, title, renderable.container]
+    assert [found for found in laid_out(parts["review-case"]) if found in above] == above        # above the decisions
+
+
+def test_a_reply_with_marks_and_html_is_shown_as_text(tmp_path, madeup_out):
+    """Review focus 5 of P31: what a supplier writes is shown as the text it is. The plain text of one reply holds the marks of
+    Markdown (bold, emphasis, code, a heading, a quote, a list, a link), the tags and an entity of HTML (a bold tag, an image that
+    would run a script, a script element) and what a template would take (a dollar sign with braces, double braces); the name of its
+    sender and the name of its attachment hold marks too. All of it stands in the block as the same text, escaped, so that the
+    browser shows each mark as it was typed, and the block holds no tag but its own. A reply with no plain text, only HTML, is shown
+    as the text of that HTML: no tag, nothing of its head, its styles or its scripts, a line where the page breaks one, and its
+    entities as the characters they stand for."""
+    d, c, question = waiting_for_the_supplier(tmp_path, madeup_out)
+    marks = ("**vet** _schuin_ `code` # kop\n> aangehaald\n- lijst\n1. een\n[link](https://example.com/x) <b>vet</b> <img src=x onerror=alert(1)>\n"
+             "&amp; &lt;i&gt; ${7*7} {{7*7}} <script>alert(1)</script>")
+    only_html = ("<html><head><title>Titel</title><style>p { color: red }</style></head><body><p>Hallo <b>wereld</b>,</p><script>alert(1)</script>"
+                 "<p>Regel&nbsp;twee &amp; &lt;drie&gt;<br>vier</p><ul><li>een</li><li>twee</li></ul>"
+                 "<table><tr><td>A</td><td>B</td></tr></table></body></html>")
+    supplier_answers(d, c, question, tmp_path, "marks.eml", NOW + timedelta(hours=2), text=marks,
+                     sender='"Sales <b>*S07*</b>" <sales@s07.example.com>', attachments=[("**x** <b>.pdf", A_PDF)])
+    supplier_answers(d, c, question, tmp_path, "html.eml", NOW + timedelta(hours=3), text=None, html=only_html,
+                     sent=REPLY_SENT + timedelta(hours=1))
+    markup = replies_block(build_app(d), c)["value"]
+    assert set(re.findall(r"<([a-zA-Z][a-zA-Z0-9]*)", markup)) <= OWN_TAGS         # no tag of the e-mail is a tag of the page
+    assert block_texts(markup, "ia-reply-text") == ["Hallo wereld,\n\nRegel twee & <drie>\nvier\n\neen\ntwee\n\nA  B", marks]
+    assert block_texts(markup, "ia-reply-head", "p")[1] == (f'{STRINGS["nl"]["replies_from"]} "Sales <b>*S07*</b>" <sales@s07.example.com>'
+                                                            f' · {shown_time(REPLY_SENT)}')
+    assert [unescape(name) for name in re.findall(r"<li>(.*?)</li>", markup)] == ["**x** <b>.pdf"]
+    for raw in ("<b>", "<img", "<script", "<a ", "<i>", "<style", "<title", "<table", "<td"):
+        assert raw not in markup, raw
+    for escaped in ("&lt;b&gt;vet&lt;/b&gt;", "&lt;img src=x onerror=alert(1)&gt;", "&lt;script&gt;alert(1)&lt;/script&gt;", "**vet**", "`code`",
+                    "[link](https://example.com/x)", "${7*7} {{7*7}}", "&amp;amp; &amp;lt;i&amp;gt;"):
+        assert escaped in markup, escaped
+    for left_out in ("Titel", "color: red"):
+        assert left_out not in markup, left_out
+
+
+def test_a_reply_that_cannot_be_read_is_named_and_nothing_of_it_is_shown(tmp_path, madeup_out, monkeypatch):
+    """A file of the case's replies folder that cannot be read as an e-mail is named by one sentence, with its file name and
+    nothing else of it: a file that holds no e-mail (no header at all), an empty file, and an e-mail that another program holds at
+    the moment. The sender, the time and the text of such a file stand nowhere, and the readable reply beside them is shown as
+    ever, each in its place by the time it was filed (its file's own time when the audit record has none). The name of a file is
+    shown as the text it is, with the marks of HTML that it holds."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    d, c, question = waiting_for_the_supplier(tmp_path, madeup_out)
+    supplier_answers(d, c, question, tmp_path, "antwoord.eml", NOW + timedelta(hours=2), text="Het klopt zo.", sent=None)
+    folder = c.root / "messages" / "replies"
+    (folder / "kapot.eml").write_bytes(b"\x00\x01 geen e-mail, maar het woord GEHEIM\xff\xfe")
+    (folder / "leeg.eml").write_bytes(b"")
+    (folder / "geen&lt;b&gt;mail.eml").write_bytes(b"\x00\x01 ook geen e-mail")
+    supplier_mail(folder / "gesloten.eml", text="NIETTONEN", sender="Sales Gesloten <gesloten@example.com>")
+    for name, hours in (("kapot.eml", 3), ("leeg.eml", 4), ("gesloten.eml", 1), ("geen&lt;b&gt;mail.eml", 5)):
+        stamp = (NOW + timedelta(hours=hours)).timestamp()
+        os.utime(folder / name, (stamp, stamp))
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        if self.name == "gesloten.eml":
+            raise PermissionError(13, "made-up: the file is in use by another program")
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    assert [(reply.file, reply.readable) for reply in replies_of(c)] == [
+        ("geen&lt;b&gt;mail.eml", False), ("leeg.eml", False), ("kapot.eml", False), ("antwoord.eml", True), ("gesloten.eml", False)]
+    assert all((reply.sender, reply.text, reply.attachments) == ("", "", []) for reply in replies_of(c) if not reply.readable)
+    page = build_app(d)
+    for language, strings in (("nl", nl), ("en", en)):
+        markup = replies_block(page, c, language)["value"]
+        sentence = strings["replies_unreadable"]
+        assert block_texts(markup, "ia-replies-head", "p") == [strings["replies_title_many"].format(n=5)]
+        assert block_texts(markup, "ia-reply ia-reply-unreadable", "p") == [
+            sentence.format(file=name) for name in ("geen&lt;b&gt;mail.eml", "leeg.eml", "kapot.eml", "gesloten.eml")]
+        assert "geen&amp;lt;b&amp;gt;mail.eml" in markup
+        assert block_texts(markup, "ia-reply-text") == ["Het klopt zo."]
+        for hidden in ("GEHEIM", "NIETTONEN", "gesloten@example.com", "Sales Gesloten"):
+            assert hidden not in markup, hidden
+    assert nl["replies_unreadable"] == "Een antwoord van de leverancier kan niet worden gelezen ({file}). Kijk in uw postvak."
+    assert en["replies_unreadable"] == "A reply from the supplier cannot be read ({file}). Look in your mailbox."
+
+
+def test_two_replies_stand_on_the_page_the_newest_first(tmp_path, madeup_out):
+    """Several replies stand one under the other, the newest first, under a heading that counts them: by the Date of each e-mail,
+    else by the time the aid filed it. Only the replies folder counts: an automatic reply and a bounce are filed in folders of their
+    own and are no reply of the supplier."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    d, c, question = waiting_for_the_supplier(tmp_path, madeup_out)
+    second = REPLY_SENT + timedelta(days=1)
+    supplier_answers(d, c, question, tmp_path, "tweede.eml", NOW + timedelta(days=1, hours=1), text="Tweede antwoord.", sent=second,
+                     sender="Sales S07 <sales@s07.example.com>")
+    supplier_answers(d, c, question, tmp_path, "eerste.eml", NOW + timedelta(hours=2), text="Eerste antwoord.", sender="Inkoop S07 <inkoop@s07.example.com>")
+    supplier_answers(d, c, question, tmp_path, "zonder.eml", NOW + timedelta(days=2), text="Zonder datum.", sent=None)
+    auto = tmp_path / "afwezig.eml"
+    auto.write_bytes(f"From: sales@s07.example.com\nTo: aid@example.com\nSubject: Automatic reply: vraag\nAuto-Submitted: auto-replied\n"
+                     f"In-Reply-To: <{question}@example.com>\n\nIk ben afwezig.\n".encode())
+    assert file_answer(d.settings.cases_root, auto, NOW + timedelta(days=2, hours=1)) == c.case_id
+    assert sorted(path.name for path in (c.root / "messages" / "auto").iterdir()) == ["afwezig.eml"]
+    assert [reply.file for reply in replies_of(c)] == ["zonder.eml", "tweede.eml", "eerste.eml"]
+    page = build_app(d)
+    for language, strings in (("nl", nl), ("en", en)):
+        markup = replies_block(page, c, language)["value"]
+        assert block_texts(markup, "ia-replies-head", "p") == [strings["replies_title_many"].format(n=3)]
+        assert block_texts(markup, "ia-reply-text") == ["Zonder datum.", "Tweede antwoord.", "Eerste antwoord."]
+        assert [text.split(" · ")[-1] for text in block_texts(markup, "ia-reply-head", "p")] == [
+            shown_time(NOW + timedelta(days=2)), shown_time(second), shown_time(REPLY_SENT)]
+        assert [text.split(" · ")[0].removeprefix(strings["replies_from"] + " ") for text in block_texts(markup, "ia-reply-head", "p")] == [
+            "Sales S07 <sales@s07.example.com>", "Sales S07 <sales@s07.example.com>", "Inkoop S07 <inkoop@s07.example.com>"]
+        assert "Ik ben afwezig" not in markup
+    assert nl["replies_title_many"] == "{n} antwoorden van de leverancier, het nieuwste eerst"
+    assert en["replies_title_many"] == "{n} replies from the supplier, the newest first"
+
+
+def test_a_long_reply_is_cut_at_four_thousand_characters_with_an_ellipsis(tmp_path):
+    """The text of a reply stands in at most 4000 characters, the "…" of a cut text among them; a text of 4000 characters stands whole."""
+    cut = read_reply(supplier_mail(tmp_path / "long.eml", text="a" * 3999 + "b" * 100))
+    assert REPLY_CHARS == 4000 and cut.text == "a" * 3999 + "…" and len(cut.text) == 4000
+    whole = "c" * 4000
+    assert read_reply(supplier_mail(tmp_path / "whole.eml", text=whole)).text == whole
+
+
+def test_the_style_rules_of_the_replies_keep_their_line_breaks_and_break_long_words():
+    """The text of a reply stands in its own element, whose style rule keeps the line breaks of the e-mail (white-space: pre-wrap) and
+    breaks a word that is longer than the panel, as every other text of a reply, a name of an attachment and a sender do, so that nothing
+    of an e-mail pushes the panel wider; the rules take the colours and the corner of the style variables, as the bans of the lane say."""
+    from aid.review import look
+    from aid.tests.test_round2_frame import _blocks
+    rules = {head: body for found in _blocks(look.REVIEW_CSS).values() for head, body in found}
+    assert rules["#review-panel .ia-reply-text"] == {"white-space": "pre-wrap"}
+    assert rules["#review-panel .ia-reply-time"] == {"white-space": "nowrap"}               # a time is not broken in two lines
+    wrapped = ("#review-panel .ia-reply-text, #review-panel .ia-reply-none, #review-panel .ia-reply-unreadable", "#review-panel .ia-reply-head",
+               "#review-panel .ia-reply-files")
+    assert all(rules[head]["overflow-wrap"] == "break-word" for head in wrapped)
+    reply = rules["#review-panel .ia-reply"]
+    assert (reply["background"], reply["border-radius"], reply["border-left"]) == ("var(--ia-tint)", "var(--ia-radius-s)", "4px solid var(--ia-control)")
+
+
+def test_the_texts_of_a_reply_lose_control_characters_and_the_marks_that_turn_a_name_around(tmp_path):
+    """A name or a text of an e-mail comes from outside. Its control characters (but the tab and the line break), the marks that turn
+    the direction of a text, with which "fdp.exe" can be made to read "exe.pdf", and a lone surrogate are taken out of the sender,
+    the text, the names of the attachments and the name of a file that cannot be read, so that none of them reaches the page."""
+    flip, nul, bell = "\N{RIGHT-TO-LEFT OVERRIDE}", "\x00", "\x07"
+    mail = supplier_mail(tmp_path / "bijlage.eml", text=f"regel een{nul}\tmet tab{bell}\n{flip}regel twee",
+                         sender=f"Sales {flip}S07 <sales@s07.example.com>", attachments=[(f"factuur_{flip}fdp.exe", A_PDF)])
+    reply = read_reply(mail)
+    assert (reply.sender, reply.text, reply.attachments) == ("Sales S07 <sales@s07.example.com>", "regel een\tmet tab\nregel twee",
+                                                             ["factuur_fdp.exe"])
+    odd = read_reply(tmp_path / ("x" + chr(0xDCFF) + ".eml"))             # a name with a byte that is no text: no file, and no fault
+    assert (odd.file, odd.readable) == ("x.eml", False)
+
+
+def test_the_text_of_a_reply_is_its_plain_part_else_its_html_part(tmp_path):
+    """The e-mail is read with the standard library's parser and its default policy: the plain text part first, else the HTML
+    part turned into plain text. A plain part that holds nothing but blank space gives way to the HTML part. A text in a character set that
+    Python does not know is read as UTF-8, with the replacement mark where that fails, so that the reply is still read, and an
+    e-mail with no text at all is read and has none."""
+    both = read_reply(supplier_mail(tmp_path / "both.eml", text="Gewone tekst", html="<p>De <b>HTML</b>-tekst</p>"))
+    assert (both.readable, both.text, both.sender, both.at) == (True, "Gewone tekst", "Sales S07 <sales@s07.example.com>",
+                                                                REPLY_SENT.astimezone().replace(tzinfo=None))
+    assert read_reply(supplier_mail(tmp_path / "blank.eml", text=" \n\n ", html="<p>De <b>HTML</b>-tekst</p>")).text == "De HTML-tekst"
+    assert read_reply(supplier_mail(tmp_path / "html.eml", text=None, html="<p>De <b>HTML</b>-tekst</p>")).text == "De HTML-tekst"
+    odd = tmp_path / "odd.eml"
+    odd.write_bytes(b"From: Sales S07 <sales@s07.example.com>\nSubject: Re: vraag\nContent-Type: text/plain; charset=x-made-up\n\n"
+                    b"De prijs is \xe2\x82\xac 12,50 en \xff.\n")
+    assert read_reply(odd).text == "De prijs is \N{EURO SIGN} 12,50 en \N{REPLACEMENT CHARACTER}."
+    nothing = read_reply(supplier_mail(tmp_path / "nothing.eml", text="", attachments=[("bevestiging.pdf", A_PDF)]))
+    assert (nothing.readable, nothing.text, nothing.attachments) == (True, "", ["bevestiging.pdf"])
+    bare = tmp_path / "bare.eml"
+    bare.write_bytes(b"Subject: Re: Vraag\r\n\r\nDe eenheid is per stuk.\r\n")                # a reply put there by hand: no sender, no date
+    unnamed = read_reply(bare)
+    assert (unnamed.readable, unnamed.sender, unnamed.text) == (True, "", "De eenheid is per stuk.")
+
+
+@pytest.mark.parametrize("markup, text", [
+    ("<p>een</p><p>twee</p>", "een\n\ntwee"),
+    ("een<br>twee<br><br>drie", "een\ntwee\n\ndrie"),
+    ("<ul><li>een</li><li>twee</li></ul>", "een\ntwee"),
+    ("<div>een</div>twee", "een\ntwee"),
+    ("<table><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table>", "A  B\nC  D"),
+    ("<pre>  een\n  twee</pre>", "  een\n  twee"),
+    ("<b>een</b> <i>twee</i>   drie\n\nvier", "een twee drie vier"),
+    ("een<script>x = 1</script> twee<style>p {}</style> drie<title>vier</title>", "een twee drie"),
+    ("een &amp; twee &lt;drie&gt; &nbsp;vier &#8364;", "een & twee <drie> vier \N{EURO SIGN}"),
+    ("<p>een <a href='https://example.com/x'>twee</a> <img alt='drie' src='x'></p>", "een twee"),
+    ("<div><p>een</p></div><div><p>twee</p></div>", "een\n\ntwee"),
+    ("<p>een<p>twee <b>drie", "een\n\ntwee drie"),
+    ("", ""),
+], ids=["paragraphs", "line breaks", "list", "block then text", "table", "pre", "inline", "left out", "entities", "link and image", "nested", "unclosed", "empty"])
+def test_an_html_part_becomes_plain_text_without_any_tag(markup, text):
+    """The HTML part of a reply as plain text: the text between the tags with a new line or a blank line where the page would break
+    one, a table's cells apart by two spaces, nothing of the head's title, of styles and of scripts, the entities as the characters
+    they stand for, and the layout of a pre block as it stands."""
+    assert plain_text(markup) == text
+
+
+def test_the_attachments_of_a_reply_are_named_without_the_pictures_of_its_body(tmp_path):
+    """The names of the attachments of the e-mail, in the order they stand in it: a picture that the body shows from inside the
+    e-mail (inline, with a Content-ID, as a signature's logo) is no attachment, and a part with no name has none to give. An e-mail
+    that is nothing but one attachment names it."""
+    mail = EmailMessage()
+    mail["From"], mail["Subject"] = "Sales S07 <sales@s07.example.com>", "Re: vraag"
+    mail.set_content("Zie de bijlagen.")
+    mail.add_alternative('<p>Zie de bijlagen. <img src="cid:logo"></p>', subtype="html")
+    mail.add_attachment(A_PDF, maintype="application", subtype="pdf", filename="bevestiging.pdf")
+    mail.add_attachment(b"made up", maintype="application", subtype="octet-stream")
+    mail.add_attachment(A_PDF, maintype="application", subtype="pdf", filename="prijzen caf\u00e9.pdf")
+    path = tmp_path / "bijlagen.eml"
+    path.write_bytes(bytes(mail))
+    assert (read_reply(path).attachments, read_reply(path).text) == (["bevestiging.pdf", "prijzen caf\u00e9.pdf"], "Zie de bijlagen.")
+    path = tmp_path / "logo.eml"                  # a mail program's own form: the picture stands beside the body, in a multipart/related
+    path.write_bytes(("From: Sales S07 <sales@s07.example.com>\nSubject: Re: vraag\nMIME-Version: 1.0\n"
+                      'Content-Type: multipart/related; boundary="R"\n\n--R\nContent-Type: multipart/alternative; boundary="A"\n\n'
+                      "--A\nContent-Type: text/plain; charset=utf-8\n\nTekst\n"
+                      "--A\nContent-Type: text/html; charset=utf-8\n\n<p>Tekst <img src='cid:logo'></p>\n--A--\n"
+                      "--R\nContent-Type: image/png; name=image001.png\nContent-Disposition: inline; filename=image001.png\n"
+                      "Content-ID: <logo@example.com>\nContent-Transfer-Encoding: base64\n\niVBORw0KGgo=\n--R--\n").encode())
+    assert [part.get_filename() for part in message_from_bytes(path.read_bytes(), policy=policy.default).iter_attachments()] == ["image001.png"]
+    assert (read_reply(path).attachments, read_reply(path).text) == ([], "Tekst")
+    alone = EmailMessage()
+    alone["From"] = "ERP S07 <erp@s07.example.com>"
+    alone.set_content(A_PDF, maintype="application", subtype="pdf", filename="bevestiging.pdf")
+    path = tmp_path / "alleen.eml"
+    path.write_bytes(bytes(alone))
+    assert (read_reply(path).attachments, read_reply(path).text) == (["bevestiging.pdf"], "")
 
 
 @pytest.mark.parametrize("answered", [0, 1], ids=["the first question answered", "the second question answered"])
@@ -3887,7 +4233,7 @@ def test_the_clear_of_the_answer_of_a_close_is_the_first_request_of_a_language_s
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     language = handler_of(page, "review_texts").inputs[0]
     unqueued = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (language._id, "change") in f.targets and not f.queue]
-    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 36          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, and pricelist_record_shown and pricelist_tier_shown of package P27
+    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 37          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, pricelist_record_shown and pricelist_tier_shown of package P27, and placing_relabelled of package P31
 
 
 def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, madeup_out):
@@ -3912,9 +4258,9 @@ def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, 
         names = [getattr(f.fn, "__name__", "") for f in chain]
         assert names == ["frame_after_close", "strip_after_close", "queue_after_close", "hand_label_read", "next_offered",
                          *(["<lambda>"] if name == "close" else []), "case_list_followed"], name
-        # nothing waits for another, but the foot of the case list of layout B after the strip, and its list after the case list
+        # nothing waits for another, but the foot of the case list of layout B and its recheck choices after the strip, and its list after the case list
         assert [[getattr(f.fn, "__name__", "") for f in chain_after(page, f)] for f in chain] == [
-            [], ["cases_foot_shown"], ["case_list_followed"], [], [], *([[]] if name == "close" else []), []], name
+            [], ["cases_foot_shown", "recheck_choices_refreshed"], ["case_list_followed"], [], [], *([[]] if name == "close" else []), []], name
         after_frame, after_strip, after_queue, label, offered = chain[:5]
         assert after_frame.inputs == handler_of(page, "case_framed").inputs, name
         assert after_strip.inputs == strip.inputs and after_strip.outputs == strip.outputs, name
@@ -4236,8 +4582,8 @@ def test_a_failed_case_is_offered_with_why_and_can_be_marked_handled(tmp_path, m
     assert [summary.case_id for summary in offered_cases(root)] == [review.case_id]
     assert selection_from_query(root, {"case": failed.case_id}) == (None, None)
     framed = called(page, "case_framed", failed.case_id, "nl")
-    notice = nl["failed_notice"].format(reason=nl["fail:parser"])
-    assert notice.startswith("**De assistent kon deze zaak niet afmaken:** de assistent herkent de opmaak van dit document niet. Bekijk")
+    notice = nl["failed_notice"].format(reason=nl["fail:parser"], step=" Het ging mis tijdens het lezen van het document.")   # row 2.4 of P31
+    assert notice.startswith("**De assistent kon deze zaak niet afmaken:** de assistent herkent de opmaak van dit document niet. Het ging mis")
     assert framed["review-failed"] == {"__type__": "update", "value": notice, "visible": True}
     assert framed["Zaak afsluiten"] == framed["## Besluiten"] == {"__type__": "update", "visible": False}
     assert framed["review-handled"] == {"__type__": "update", "visible": True}
@@ -4245,12 +4591,14 @@ def test_a_failed_case_is_offered_with_why_and_can_be_marked_handled(tmp_path, m
     assert other["review-failed"] == {"__type__": "update", "value": "", "visible": False} and other["review-handled"] == {"__type__": "update", "visible": False}
     assert other["Zaak afsluiten"] == other["## Besluiten"] == {"__type__": "update", "visible": True}
     english = called(page, "failed_relabel", "en", failed.case_id)
-    assert english == {"review-failed": {"__type__": "update", "value": en["failed_notice"].format(reason=en["fail:parser"])},
+    assert english == {"review-failed": {"__type__": "update", "value": en["failed_notice"].format(
+        reason=en["fail:parser"], step=" It went wrong while reading the document.")},
                        "review-handled": {"__type__": "update", "value": en["handled_go"]}}
     assert called(page, "failed_relabel", "nl", review.case_id)["review-failed"] == {"__type__": "update", "value": "", "visible": False}
     assert bound(page, "failed_relabel") == ([("Taal", "change")], ["Taal", "Zaak"], ["review-failed", "review-handled"])
     shown = handler_of(page, "show").fn(failed.case_id, "nl")
-    assert shown[-1] == "" and len(shown[1]) == 1 and shown[2] == NO_ORDER_PAGES and shown[3]["data"] == []     # the supplier's document, no rows
+    # the supplier's document with the order of its PO number beside it (package P31, Task 7), and no rows
+    assert shown[-1] == "" and len(shown[1]) == 1 and shown[2]["visible"] is True and len(shown[2]["value"]) == 1 and shown[3]["data"] == []
     assert bound(page, "handled_marked") == ([("review-handled", "click")], ["Zaak", "Taal"], ["Markdown", "Zaak"])
     before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
     marked = called(page, "handled_marked", failed.case_id, "nl")
@@ -4268,6 +4616,149 @@ def test_a_failed_case_is_offered_with_why_and_can_be_marked_handled(tmp_path, m
     assert "Mislukt" not in strip["review-strip"]
     assert [row[2:] for row in table_rows(strip["review-all-table"])[1:] if row[1] == "Inkooporder 250105 (S05)"] == [[nl["state:handled"], nl["todo:nothing"]]]
     assert [summary.case_id for summary in offered_cases(root)] == [review.case_id] and selection_from_query(root, {"case": failed.case_id}) == (None, None)
+
+
+# --- row 2.4 of the table of P31: a failed case names the step that failed, from its audit record ---
+
+# The step each failure was made at (the names the audit record gives the steps of the pipeline), with the words of the page for it.
+STEP_WORDS = {"start": ("het openen van de bestanden van de zaak", "opening the files of the case"),
+              "po_versions": ("het ophalen van de inkooporder", "fetching the purchase order"),
+              "read_document": ("het lezen van het document", "reading the document"),
+              "version": ("het kiezen van de versie van de inkooporder", "choosing the version of the purchase order"),
+              "entered": ("het meenemen van wat u in Exact invoerde", "taking over what you entered in Exact"),
+              "match": ("het koppelen van de regels van het document aan die van de inkooporder",
+                        "pairing the lines of the document with those of the purchase order"),
+              "compare": ("het vergelijken van het document met de inkooporder", "comparing the document with the purchase order"),
+              "route": ("het bepalen wat er met de verschillen gebeurt", "deciding what happens with the differences"),
+              "execute": ("het klaarzetten van wijzigingen en het versturen van berichten", "preparing the changes and sending the messages")}
+
+
+class Boom:
+    """A write route that raises an error of its own at every change, with the text "boom"."""
+    name = "boom"
+
+    def apply(self, op, case_id, rule_id, evidence, now):
+        raise RuntimeError("boom")
+
+
+def failed_at(d, madeup_out, monkeypatch, step: str, now: datetime = NOW):
+    """MU01 run as a case that fails at `step`, the name the audit record gives it, with an error whose text is "boom": the case and
+    its result. The input file is gone (start), the store fails (po_versions), the reader or the writer raises, or a function of the
+    pipeline does."""
+    case = open_upload_case(d.settings.cases_root, [madeup_out / "MU01_conf.pdf"], "250101", "confirmation", now)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    def unreadable(self, *args, **kwargs):
+        raise RuntimeError("boom")                # no OSError or ValueError: the page asks the store for the order of the case as well
+    given = d
+    if step == "start":
+        case.input_files[0].unlink()
+    elif step == "po_versions":
+        monkeypatch.setattr(PoStore, "candidates", unreadable)
+    elif step == "read_document":
+        given = d.model_copy(update={"reader": boom})
+    elif step == "execute":
+        given = d.model_copy(update={"writer": Boom()})
+    else:
+        monkeypatch.setattr(pipeline, {"version": "select_version", "entered": "as_entered", "match": "match_lines", "compare": "compare",
+                                       "route": "route"}[step], boom)
+    return case, run_case(case, given)
+
+
+@pytest.mark.parametrize("step", list(STEP_WORDS))
+def test_a_failed_case_names_the_step_that_failed_in_words_in_both_languages(tmp_path, madeup_out, monkeypatch, step):
+    """A case that failed at a step of the pipeline says so in its notice, from the step the audit record names for the failure: "Het
+    ging mis tijdens het lezen van het document." and "It went wrong while reading the document.", in the language of the page, after
+    the reason in words and before what the buyer does. It never names the error's own text ("boom") or the name of the step in the
+    code; the language switch brings the other words."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    assert "{step}" in nl["failed_notice"] and "{step}" in en["failed_notice"]            # the notice has a place for the step
+    path, d, page, _ = sending_page(tmp_path, madeup_out)
+    failed, result = failed_at(d, madeup_out, monkeypatch, step)
+    assert result.status == "failed" and (step == "start" or "boom" in result.error)
+    assert [error["step"] for error in audit(failed)["errors"]] == [step]
+    dutch, english = STEP_WORDS[step]
+    in_dutch, in_english = f" Het ging mis tijdens {dutch}.", f" It went wrong while {english}."
+    framed = called(page, "case_framed", failed.case_id, "nl")["review-failed"]
+    assert framed == {"__type__": "update", "value": nl["failed_notice"].format(reason=nl["fail:other"], step=in_dutch), "visible": True}
+    switched = called(page, "failed_relabel", "en", failed.case_id)["review-failed"]
+    assert switched == {"__type__": "update", "value": en["failed_notice"].format(reason=en["fail:other"], step=in_english)}
+    for text in (framed["value"], switched["value"]):
+        assert "boom" not in text and "RuntimeError" not in text and "OSError" not in text and "_" not in text
+    shown = handler_of(page, "show").fn(failed.case_id, "nl")                   # the case opens whatever failed, with the document
+    assert len(shown[1]) == (0 if step == "start" else 1)
+    assert framed["value"].index("niet afmaken:") < framed["value"].index("Het ging mis") < framed["value"].index("Bekijk het document")
+    assert switched["value"].index("not finish this case:") < switched["value"].index("It went wrong") < switched["value"].index("Look at the supplier")
+
+
+def test_the_step_of_a_failed_case_reads_in_literal_words(tmp_path, madeup_out):
+    """The words of the page, as the buyer reads them. MU05, whose scan the parser has no template for, fails at the reading: the
+    notice gives the reason, the step and what to do, in Dutch and in English."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    path, d, page, _ = sending_page(tmp_path, madeup_out)
+    failed, result = run(d, madeup_out, "MU05", "250105")
+    assert result.status == "failed" and [error["step"] for error in audit(failed)["errors"]] == ["read_document"]
+    assert called(page, "case_framed", failed.case_id, "nl")["review-failed"]["value"] == (
+        "**De assistent kon deze zaak niet afmaken:** de assistent herkent de opmaak van dit document niet. Het ging mis tijdens het lezen "
+        "van het document. Bekijk het document van de leverancier en handel de bevestiging zelf af in Exact. Druk daarna op Als afgehandeld "
+        "noteren; de zaak gaat dan van de lijst.")
+    assert called(page, "failed_relabel", "en", failed.case_id)["review-failed"]["value"] == (
+        "**The assistant could not finish this case:** the assistant does not recognise the layout of this document. It went wrong while "
+        "reading the document. Look at the supplier's document and handle the confirmation yourself in Exact. Then press Mark as handled; "
+        "the case then leaves the list.")
+    assert (nl["failed_step"], en["failed_step"]) == ("Het ging mis tijdens {step}.", "It went wrong while {step}.")
+    assert set(aid_status.STEPS) - {"result"} == set(STEP_WORDS)
+    assert all((nl[f"fail_step:{step}"], en[f"fail_step:{step}"]) == STEP_WORDS[step] for step in STEP_WORDS)
+    assert {key for key in nl if key.startswith("fail_step:")} == {f"fail_step:{step}" for step in aid_status.STEPS}
+
+
+def test_a_failed_case_whose_audit_record_names_no_step_shows_the_notice_as_before(tmp_path, madeup_out):
+    """A failed case with no audit record, one that cannot be read, one that records no error, one whose last error is of a step the
+    page has no words for, or one whose errors are no list: the notice is what it was, with no line of the step and nothing in its
+    place."""
+    nl = STRINGS["nl"]
+    path, d, page, _ = sending_page(tmp_path, madeup_out)
+    failed, _ = run(d, madeup_out, "MU05", "250105")
+    kept = (failed.root / "audit.json").read_text(encoding="utf-8")
+    plain = nl["failed_notice"].format(reason=nl["fail:parser"], step="")
+    assert plain.startswith("**De assistent kon deze zaak niet afmaken:** de assistent herkent de opmaak van dit document niet. Bekijk")
+    for damaged in (None, "{not json", json.dumps(audit(failed) | {"errors": []}), json.dumps(audit(failed) | {"errors": "read_document"}),
+                    json.dumps(audit(failed) | {"errors": [{"step": "somewhere else", "message": "x"}]}),
+                    json.dumps(audit(failed) | {"errors": [{"message": "x"}]})):
+        if damaged is None:
+            (failed.root / "audit.json").unlink()
+        else:
+            (failed.root / "audit.json").write_text(damaged, encoding="utf-8")
+        assert called(page, "case_framed", failed.case_id, "nl")["review-failed"]["value"] == plain, damaged
+        assert called(page, "failed_relabel", "nl", failed.case_id)["review-failed"]["value"] == plain, damaged
+    (failed.root / "audit.json").write_text(kept, encoding="utf-8")
+    assert "Het ging mis tijdens het lezen van het document." in called(page, "case_framed", failed.case_id, "nl")["review-failed"]["value"]
+
+
+def test_a_case_the_service_could_not_read_names_why_the_step_and_shows_its_order(tmp_path, madeup_out):
+    """MU05, a scan, with templates_after_service_failure on and the AI service unable to read it (the runner gave the case up): no
+    layout template can read a scan, so the case fails as it did. The page names the reason ("Copilot kon het document niet lezen"),
+    the step (the reading) and what to do, shows the supplier's document, and shows the order of the PO number beside it, from the
+    store, as the order of any failed case."""
+    nl, en = STRINGS["nl"], STRINGS["en"]
+    path, d, page, _ = sending_page(tmp_path, madeup_out, templates_after_service_failure=True)
+
+    def gave_up(path, kind):
+        raise ReaderError(COULD_NOT_READ.format(error="Copilot refused: 500 no code"))
+    assert d.settings.templates_after_service_failure is True
+    failed, result = run(d.model_copy(update={"reader": gave_up}), madeup_out, "MU05", "250105")
+    assert (result.status, result.error) == ("failed", "ReaderError: Copilot could not read this document: Copilot refused: 500 no code")
+    framed = called(page, "case_framed", failed.case_id, "nl")["review-failed"]["value"]
+    assert framed == nl["failed_notice"].format(reason="Copilot kon het document niet lezen", step=" Het ging mis tijdens het lezen van het document.")
+    assert called(page, "failed_relabel", "en", failed.case_id)["review-failed"]["value"] == en["failed_notice"].format(
+        reason="Copilot could not read the document", step=" It went wrong while reading the document.")
+    pdf = d.store.versions("250105")[-1].pdf_path
+    view = load_case_view(failed, d.store)
+    assert view.po_pages == [render_page(pdf, 1, dpi=100)] and len(view.doc_pages) == 1
+    shown = handler_of(page, "show").fn(failed.case_id, "nl")
+    assert shown[2]["visible"] is True and len(shown[2]["value"]) == 1 and len(shown[1]) == 1
 
 
 # --- the documents the intake left to the buyer, on the tab "Beoordelen" (finding 9 of the owner's test) ---
@@ -4391,7 +4882,13 @@ def test_a_document_left_to_the_buyer_shows_why_and_its_pages_where_the_scan_put
     for file, document in ((SCAN, madeup_out / "MU05_conf.pdf"), (MANY, madeup_out / "MU01_conf.pdf"), (PHOTO, madeup_out / "CART02.png")):
         shown = show(ids[file], "nl")
         assert [image.tobytes() for image in shown[1]] == images_of(document), file
-        assert shown[0] == {"__type__": "update", "visible": False} and shown[2] == NO_ORDER_PAGES and [table["data"] for table in shown[3:6]] == [[], [], []]
+        # beside the document the order that is likely first (package P31, Task 7): the e-mail that names two orders and the photo of
+        # an e-mail of S07 have one, the scan that names nothing has none
+        # (the pages of the document come first and its order in the next step, placing_shown: the second reader's finding 5)
+        beside = called(page, "placing_shown", ids[file], "nl")["Inkooporder"]
+        assert shown[2] == NO_ORDER_PAGES and (beside == NO_ORDER_PAGES) == (file == SCAN)
+        assert file == SCAN or beside["visible"] is True and len(beside["value"]) == 1
+        assert shown[0] == {"__type__": "update", "visible": False} and [table["data"] for table in shown[3:6]] == [[], [], []]
         assert shown[6] == {"__type__": "update", "choices": [], "value": None} and shown[7] is None and shown[-1] == ""
         assert shown[8] == {"__type__": "update", "value": "", "visible": False} == shown[9]
     assert not (d.settings.cases_root / "tmp").exists()                       # an attachment's copy for its pages went again
@@ -4794,7 +5291,8 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     "Uw regels" and "Sluiten" of the supplier form in the other language. Package P27 adds two to the tab "Prijslijst", each a read of
     the aid's own files that asks Microsoft nothing: the block of the record above the supplier (pricelist_record_shown) and the line
     of the price column kept for the supplier (pricelist_tier_shown); both skip the queue on the switch, and their reads after a press
-    of the tab keep it."""
+    of the tab keep it. Package P31 (Task 7) adds one, placing_relabelled, which gives the field that places a document left to the
+    buyer its words, its choices and its warning in the other language and skips the queue."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)                  # the page of this PC, with its settings file: every tab
     language = handler_of(page, "review_texts").inputs[0]
     on_switch = [(getattr(f.fn, "__name__", ""), f) for f in page.fns.values() if (language._id, "change") in f.targets]
@@ -4808,12 +5306,14 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
                 "review_b_relabelled"]                                                            # round 2 of 4 December 2026: Beoordelen in layout B
     round2 = ["files_words_styled"]                  # round 2 of the redesign (plan of 4 December 2026), at most one per lane: the other tabs
     p27 = ["pricelist_record_shown", "pricelist_tier_shown"]                # package P27: the record and the price column of the tab Prijslijst
+    p31 = ["placing_relabelled"]                    # package P31, Task 7: the field that places a document left to the buyer
     assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign,
-                                                                           *round2, *p27])
+                                                                           *round2, *p27, *p31])
     queued = [(name, f) for name, f in on_switch if f.queue]
     assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "reader_shown",
                                                   "sections_relabelled", "settings_relabel"]
-    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) and [name for name, f in queued if f.renderable is not None] == ["apply"]
+    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) + len(p31)
+    assert [name for name, f in queued if f.renderable is not None] == ["apply"]
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.label == STRINGS["nl"]["review_tab"]]
     assert [f.outputs[0] is review_tab for name, f in on_switch if name == "<lambda>"] == [False, True]      # the settings tab's own stays queued
     assert [f.queue for name, f in on_switch if name == "<lambda>"] == [True, False]
@@ -5003,7 +5503,7 @@ def test_only_a_pdf_whose_page_images_are_as_large_as_its_pages_gets_marks(tmp_p
 def test_a_line_outside_its_page_is_not_marked_and_the_case_is_still_shown(tmp_path, madeup_out):
     """Finding 10. The text layer of a page can hold a line that lies outside the page's image, printed above or beside the page as
     hidden or cut-off text, which extract_lines numbers as any other line and a source can cite: it gets no mark, so that a mark
-    never stands in the wrong place, and show gives its 11 outputs with the page as the view renders it, the message empty. _marked
+    never stands in the wrong place, and show gives its 12 outputs with the page as the view renders it, the message empty. _marked
     itself draws nothing for a box outside its image, nor for a box that is no number, and raises nothing."""
     d = deps(tmp_path, madeup_out)
     pdf = printed(tmp_path / "outside.pdf", [(60, 880), (60, 700), (620, 650)])        # above the page, on it, beside it
@@ -5015,7 +5515,7 @@ def test_a_line_outside_its_page_is_not_marked_and_the_case_is_still_shown(tmp_p
         cited(made, None, (1, line))
         view = load_case_view(made, d.store)
         shown = show.fn(made.case_id, "nl")
-        assert len(view.doc_marks) == marks and len(shown) == 11 and shown[-1] == "", line
+        assert len(view.doc_marks) == marks and len(shown) == 12 and shown[-1] == "", line
         if not marks:
             assert [image.convert("RGB").tobytes() for image in shown[1]] == [
                 Image.open(io.BytesIO(png)).convert("RGB").tobytes() for png in view.doc_pages], line
@@ -5031,15 +5531,15 @@ def test_the_page_marks_the_cited_lines_on_both_documents_and_changes_nothing_el
     """Finding 10. show draws each mark of the view on the page image it shows: the line's box, 3 pixels wider on every side, keeps
     its ink and takes the tint of attention as its ground, edged with 2 pixels in the mark colour of attention (#FFFBEB and #B45309,
     the tokens of aid/review/look.py); every pixel outside that box and the disc of its point's number left of it (round 2, P25) is
-    as the view renders it. show keeps the number and the kind of
-    its outputs, and a case without marks shows its pages as they are."""
+    as the view renders it. show keeps the kind of its outputs, with the block of the replies of the suppliers (P31, Task 9, an HTML
+    block) added before its message, and a case without marks shows its pages as they are."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
     plain, _ = run(d, madeup_out, "MU06", "250106", now=LATER)                  # no difference: no mark
     page = build_app(d)
     show = handler_of(page, "show")
     assert [type(block).__name__ for block in show.outputs] == ["Markdown", "Gallery", "Gallery", "Dataframe", "Dataframe", "Dataframe",
-                                                                "Dropdown", "State", "Markdown", "Markdown", "Markdown"]
+                                                                "Dropdown", "State", "Markdown", "Markdown", "HTML", "Markdown"]
     shown = show.fn(c.case_id, "nl")
     view = load_case_view(c, d.store)
     tint, edge = (ImageColor.getrgb(look.TONES["attention"].tint), ImageColor.getrgb(look.TONES["attention"].mark))
@@ -5354,10 +5854,10 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     [row] = state["lists"]["flags"]
     po_text, doc_text = (source.split(": ", 1)[1] for source in (row.po_source, row.doc_source))
     shown = {language: decision_rows(page, state, language)["RI1"] for language in ("nl", "en")}
-    assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel\n\n"
+    assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → Leverancier 14,00 · Prijsverschil boven de drempel\n\n"
                                       f"Gelezen op de inkooporder (pagina 1, tekstregel 8): {po_text}\n\n"
                                       f"Gelezen bij de leverancier (pagina 1, tekstregel 8): {doc_text}")
-    assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → supplier 14.00 · Price difference above the threshold\n\n"
+    assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → Supplier 14.00 · Price difference above the threshold\n\n"
                                       f"Read on the purchase order (page 1, text line 8): {po_text}\n\n"
                                       f"Read in the supplier's document (page 1, text line 8): {doc_text}")
     assert "1 KM-0701 Klephuis DN25 3 st 12,50 1 16-11-2026" in shown["nl"].what.value
@@ -5367,7 +5867,7 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert [(mark.page, mark.box) for mark in view.po_marks] == [(1, pytest.approx(boxed(po_pdf, 1, 8)))]
     assert [(mark.page, mark.box) for mark in view.doc_marks] == [(1, pytest.approx(boxed(c.input_files[0], 1, 8)))]
     found = shown["nl"]
-    assert found.row.elem_classes == ["decision-row"] and isinstance(found.row, gradio.Row)
+    assert "decision-row" in found.row.elem_classes and isinstance(found.row, gradio.Row)
     assert found.what.elem_classes == ["decision-what"] and isinstance(found.what, gradio.HTML)
     assert isinstance(found.left, gradio.Column) and found.left.scale == 2 and isinstance(found.right, gradio.Column) and found.right.scale == 3
     assert found.foot.elem_classes == ["decision-foot"] and isinstance(found.foot, gradio.Row) and found.radio.label == nl["decision"]
@@ -5379,8 +5879,8 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert (nl["source_po"], nl["source_doc"], nl["source_place"]) == ("Gelezen op de inkooporder", "Gelezen bij de leverancier", "pagina {page}, tekstregel {line}")
     # a delivery date in the day form of both languages; a row without values; a row of an item about the whole case
     dated, _ = run(d, madeup_out, "MU15", "250115", now=LATER)
-    for language, words in (("nl", "Inkooporder 16-11-2026 → leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
-                            ("en", "Purchase order 16-11-2026 → supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
+    for language, words in (("nl", "Inkooporder 16-11-2026 → Leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
+                            ("en", "Purchase order 16-11-2026 → Supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
         assert said(decision_rows(page, shown_state(page, dated), language)["RI1"].what.value).split("\n\n")[1] == words
     bare, _ = run(d, madeup_out, "MU12", "250112", now=LATER + timedelta(minutes=1))
     rows = decision_rows(page, shown_state(page, bare))
@@ -5672,14 +6172,18 @@ def test_a_request_that_still_carries_a_case_the_page_just_closed_is_answered(tm
     else:
         assert answer == {"review-failed": {"__type__": "update", "value": "", "visible": False},
                           "review-handled": {"__type__": "update", "value": en["handled_go"], "visible": False}}
-    # and queue_after_close (twice: after a close and after "Als afgehandeld noteren"), which answers as queue_ticked does
-    # and those of layout B (round 2 of the redesign) that take "Zaak", each with as_sent: the case list, its title (after show and
-    # after the timer) and what is left
+    # and queue_after_close (five times: after a close, after "Als afgehandeld noteren", after case_rechecked, after
+    # all_case_rechecked and after "Als bevestiging bij deze inkooporder openen" of package P31), which answers as queue_ticked does,
+    # and all_case_rechecked (the recheck dropdown under "Alle zaken van de laatste 7 dagen"), and those of layout B that take "Zaak"
     unchecked = sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if not f.preprocess)
     layout_b = ("case_list_followed", "case_titled", "left_counted", "review_b_relabelled")
-    assert [name for name in unchecked if name not in layout_b] == [
-        "failed_relabel", "queue_after_close", "queue_after_close", "queue_ticked", "relabel"]
-    assert [unchecked.count(name) for name in layout_b] == [10, 2, 1, 1]
+    placing = ("place_picked", "placing_relabelled", "placing_shown")     # package P31, Task 7: the field that places a document, each with as_sent
+    assert [name for name in unchecked if name not in layout_b + placing] == [
+        "all_case_rechecked", "failed_relabel", "queue_after_close", "queue_after_close", "queue_after_close", "queue_after_close",
+        "queue_after_close", "queue_ticked", "relabel"]
+    # the case list follows fifteen listeners: ten at first, three more for the repeat of a case, and two more after the placing
+    # press (its own, and the one chained after queue_after_close)
+    assert [unchecked.count(name) for name in layout_b] == [15, 2, 1, 1] and [unchecked.count(name) for name in placing] == [1, 1, 1]
     for press, values in (("close", [case.case_id, "en"]), ("handled_marked", [case.case_id, "en"])):
         other = SessionState(page)                   # a session of its own, whose list is empty as well: the case is not offered
         with pytest.raises(gradio.Error, match="is not in the list of choices"):
@@ -5730,11 +6234,12 @@ def test_the_handlers_that_take_the_case_unchecked_treat_a_value_that_is_no_case
 
 def test_the_purchase_order_frame_shows_only_while_the_case_has_pages_of_a_purchase_order(tmp_path, madeup_out):
     """Known limit 3 of the redesign's build record: the empty frame. A case without pages of a purchase order showed the frame
-    "Inkooporder" all the same, 560 px high and empty: a case that failed before its order was chosen, a document the intake left
-    to the buyer, a cart matched against an export from Exact, and a case whose decisions file cannot be read. show now gives that
-    frame its pages and whether it shows, and it shows only while it has a page: the next case with pages brings it back, with no
-    case chosen it is hidden, and the step after a close gives the same. The supplier's document keeps its frame, and the language
-    switch gives the frame its label and nothing else, so that it does not bring an empty frame back."""
+    "Inkooporder" all the same, 560 px high and empty: a document the intake left to the buyer that no order is likely for, a cart
+    matched against an export from Exact, and a case whose decisions file cannot be read. show now gives that frame its pages and
+    whether it shows, and it shows only while it has a page: the next case with pages brings it back, with no case chosen it is
+    hidden, and the step after a close gives the same. The supplier's document keeps its frame, and the language switch gives the
+    frame its label and nothing else, so that it does not bring an empty frame back. A case that failed before its order was chosen
+    is no longer one of them: it shows the order of its PO number (package P31, Task 7, aid/tests/test_placing.py)."""
     from aid.review.app import DECISIONS_FILE
     from aid.tests.helpers import EXPORT_COLUMNS
     path, d, page, _ = sending_page(tmp_path, madeup_out)
@@ -5749,8 +6254,9 @@ def test_the_purchase_order_frame_shows_only_while_the_case_has_pages_of_a_purch
     assert frame == 2 and isinstance(show.outputs[frame], gradio.Gallery) and name_of(show.outputs[1]) == "Document van de leverancier"
     shown = show.fn(with_pages.case_id, "nl")
     assert shown[frame]["visible"] is True and len(shown[frame]["value"]) == 1 and shown[frame]["__type__"] == "update"
-    assert load_case_view(failed, d.store).po_pages == [] == load_case_view(cart, d.store).po_pages
-    for case_id in (failed.case_id, ids[SCAN], cart.case_id, None, ""):
+    assert len(load_case_view(failed, d.store).po_pages) == 1 and load_case_view(cart, d.store).po_pages == []     # the failed case shows its order
+    assert show.fn(failed.case_id, "nl")[frame]["visible"] is True and len(show.fn(failed.case_id, "nl")[frame]["value"]) == 1
+    for case_id in (ids[SCAN], cart.case_id, None, ""):
         assert show.fn(case_id, "nl")[frame] == NO_ORDER_PAGES, case_id
     assert len(show.fn(failed.case_id, "nl")[1]) == 1 and len(show.fn(ids[SCAN], "nl")[1]) == 1       # the supplier's document stands
     again = show.fn(with_pages.case_id, "en")                                    # a case with pages after one without: shown again

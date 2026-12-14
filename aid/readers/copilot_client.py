@@ -104,8 +104,11 @@ class CopilotClient:
     """Microsoft 365 Copilot through the Chat API with the account's sign-in (see the module docstring), an LlmClient. `session` is
     the requests session that Graph is called through (None: requests itself), and `sleep` waits the seconds before a request is
     sent again. `work` is the folder for the copy of a PDF while its text layer is read: the runner gives <cases_root>/tmp/work, so
-    that the copy lies under the cases and never in the system's temporary folder; without one the PDF is read from memory."""
+    that the copy lies under the cases and never in the system's temporary folder; without one the PDF is read from memory. `takes_images`
+    is False: the route takes text only, and the LLM reader (aid/readers/supplier_llm.py) asks a client that says so for the searchable copy of a
+    scan as a PDF, whose text layer is the lines OCR read, and not for the pictures of the scan."""
     name = "microsoft-365-copilot"
+    takes_images = False
 
     def __init__(self, account: MicrosoftAccount, time_zone: str = "Europe/Amsterdam", session=None,
                  sleep: Callable[[float], None] = time.sleep, work: Path | None = None):

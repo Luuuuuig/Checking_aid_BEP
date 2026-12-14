@@ -83,6 +83,18 @@ def test_record_writes_the_file_the_replay_reads(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["cost_eur"] is None
 
 
+def test_a_recorded_answer_keeps_the_keys_it_has_always_had_and_never_the_prompt_of_its_request(tmp_path):
+    """A response names the system prompt of the request it answers once the reader has read it (LlmResponse.system), and that text is no part of a recorded answer: the
+    file holds the keys of an answer as it did before the field was there, so that the recorded answers of the made-up set and the ones recorded later are of one form, and
+    a file without the key is read all the same."""
+    req = LlmRequest(system="s", user_text="u", schema={})
+    named = LlmResponse(text="{}", model="m", input_tokens=1, output_tokens=2, seconds=0.5, request_id="r", system="the instructions")
+    path = RecordedClient(tmp_path).record(req, named)
+    assert sorted(json.loads(path.read_text(encoding="utf-8"))) == sorted(["text", "model", "input_tokens", "output_tokens", "seconds", "cost_eur", "request_id", "attempts"])
+    replayed = RecordedClient(tmp_path).complete(req)
+    assert replayed == named and replayed.system is None
+
+
 # --- the Anthropic client ---
 
 def stub(monkeypatch, stream_request_id=None, **reply) -> dict:

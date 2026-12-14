@@ -209,14 +209,25 @@ def checked_again(case: Case, result: CaseResult | None = None) -> str | None:
     (decisions.jsonl), no record in steps/09_close.json (a close, an undo, a replacement), and no case of the capture server
     (capture.json). A case whose result or whose records cannot be read is not checked again. `result` is the saved result when the
     caller has read it already; else it is read here."""
-    if case.kind != "confirmation" or (case.root / CAPTURE_FILE).exists() or (case.root / MESSAGES / SENT_FILE).exists():
+    if not untouched(case):
         return None
     try:
-        if _written(case.root / LOG_FILE) or _written(case.root / DECISIONS_FILE) or _records(case):
-            return None
         return waits_for_po(result if result is not None else _saved_result(case))
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def untouched(case: Case) -> bool:
+    """Whether nothing was done on the case that the runner or the buyer would lose by checking it again, or by replacing it: it is a
+    confirmation with no line in its write log, no message sent (messages/sent.jsonl), no decision of the buyer (decisions.jsonl), no
+    record in steps/09_close.json (a close, an undo, a replacement) and no case of the capture server (capture.json). A case whose
+    records cannot be read counts as one that was touched."""
+    if case.kind != "confirmation" or (case.root / CAPTURE_FILE).exists() or (case.root / MESSAGES / SENT_FILE).exists():
+        return False
+    try:
+        return not (_written(case.root / LOG_FILE) or _written(case.root / DECISIONS_FILE) or _records(case))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def cases_waiting_for_po(cases_root: Path) -> list[tuple[Case, str]]:

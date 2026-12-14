@@ -771,6 +771,32 @@ def test_a_basis_the_reader_could_not_read_is_replaced_by_the_title_when_it_stan
     assert bases(settle(doc, rows)) == [DocValue(value="100", text="per 100", source=source(rows, 7), origin="title")]
 
 
+@pytest.mark.parametrize("amounts", [False, True])
+def test_a_title_that_states_no_basis_given_as_the_basis_is_no_basis(tmp_path, amounts):
+    """The reader gives the title of the price column, "Prijs", as the basis of every line, as the prompt lets it for a basis printed
+    once for a column. "Prijs" states no basis and no other title does, so the document states none: the lines, priced per 100, are
+    proven per 100 by their amounts, or assumed per one without them, as when the reader gives no basis at all. Found on 7 December
+    2026 by reading every confirmation of the unseen set perfectly: such a price went to the buyer as unreadable."""
+    rows = drawn(tmp_path, "prijs_as_the_basis", a_unit_price_over_a_number("nl", "Prijs", "Pagina 1/2", amounts))
+    lines = [line(rows, pos, 8 + n, code, quantity, each, unit="st", price_basis=cited(rows, "Prijs", 6))
+             for n, (pos, code, _, quantity, each, _) in enumerate(UNIT_PRICE_LINES)]
+    doc = read(rows, lines, "nl")
+    assert all(basis.uncertain and basis.value is None for basis in bases(doc))
+    settled = bases(settle(doc, rows))
+    assert [(basis.value, basis.origin, basis.uncertain) for basis in settled] == (
+        [("100", "amount", False)] * 2 if amounts else [("1", "assumed", False)] * 2)
+
+
+def test_a_text_that_states_no_basis_and_is_found_on_no_row_stays_as_it_is(tmp_path):
+    """The same text with a quote that no row holds: the aid cannot tell where the reader saw it, so the basis stays uncertain and
+    the price goes to the buyer, as before."""
+    rows = drawn(tmp_path, "prijs_nowhere", a_unit_price_over_a_number("nl", "Prijs", "Pagina 1/2", True))
+    nowhere = {"text": "Prijs", "source": SourceRef(page=1, line=6, text="not printed anywhere").model_dump(), "uncertain": False}
+    lines = [line(rows, pos, 8 + n, code, quantity, each, unit="st", price_basis=nowhere)
+             for n, (pos, code, _, quantity, each, _) in enumerate(UNIT_PRICE_LINES)]
+    assert all(basis.uncertain and basis.value is None and basis.origin is None for basis in bases(settle(read(rows, lines, "nl"), rows)))
+
+
 def test_a_basis_the_reader_could_not_read_on_its_own_line_stays_as_it_is(tmp_path):
     """"doos" in the Per column is no basis the aid reads: the price goes to the buyer as before, never assumed per one."""
     rows = drawn(tmp_path, "doos", per_column([("10", "PB-1201", "Plug 6 mm", "20", "8,40", "doos", "")], amounts=False))
@@ -973,6 +999,28 @@ def test_a_basis_equal_to_the_quantity_is_confirmed_by_no_amount_but_can_be_its_
     assert bases(settle(doc, rows))[0].doubt == BasisDoubt(basis="100", by="amount", text="4,80", source=source(rows, 7))
 
 
+@pytest.mark.parametrize("amount", ["15,48", "15,49", "15,50"])
+def test_a_line_amount_from_a_rounded_discounted_net_price_still_proves_the_basis(tmp_path, amount):
+    """500 pieces at 3,33 less 7 % per 100: exact net is 3,0969 (amount 15,48), rounded to 3 decimals is 3,097 (15,49), and
+    rounded to 2 decimals is 3,10 (15,50). Each proves per 100."""
+    titles = Row([Text(0, "Pos", BOLD), Text(25, "Artikel", BOLD), Text(85, "Omschrijving", BOLD), right(255, "Aantal", BOLD),
+                  Text(262, "Eenheid", BOLD), Text(310, "Prijs", BOLD), Text(360, "Korting", BOLD), Text(405, "Bedrag", BOLD),
+                  Text(455, "Leverdatum", BOLD)], gap=GAP, rule=True)
+    pages = [header(*DUTCH) + [titles, Row([Text(0, "10"), Text(25, "PB-2501"), Text(85, "Bout M8"), right(255, "500"),
+                                            Text(262, "st"), right(350, "3,33"), right(395, "7 %"), right(445, amount),
+                                            Text(455, "15-12-2026")])]]
+    rows = drawn(tmp_path, f"rounded_{amount.replace(',', '_')}", pages)
+    doc = read(rows, [line(rows, "10", 7, "PB-2501", "500", "3,33", discount_pct=cited(rows, "7 %", 7))])
+    assert bases(settle(doc, rows)) == [DocValue(value="100", text=amount, source=source(rows, 7), origin="amount")]
+
+
+def test_the_line_amount_proves_per_10_for_a_line_that_states_no_basis(tmp_path):
+    """50 pieces at 12,50 per 10 make 62,50, which proves per 10 when no basis is stated."""
+    rows = drawn(tmp_path, "per_10", per_column([("10", "PB-2502", "Klem M8", "50", "12,50", "", "62,50")], amounts=True))
+    doc = read(rows, [line(rows, "10", 7, "PB-2502", "50", "12,50")])
+    assert bases(settle(doc, rows)) == [DocValue(value="10", text="62,50", source=source(rows, 7), origin="amount")]
+
+
 # --- 1. on the line, and lines left alone ---
 
 def test_a_basis_on_the_line_that_its_amount_confirms_is_kept_as_it_is(tmp_path):
@@ -985,7 +1033,7 @@ def test_a_line_without_a_price_or_with_an_unverified_one_is_left_alone(tmp_path
     """Nothing to settle: the basis stays as read, empty, and is not assumed."""
     rows = drawn(tmp_path, "carried", per_column(CARRIED, amounts=False))
     doc = read(rows, [line(rows, "10", 7, "PB-0801", "200", "", unit_price=NOTHING),
-                      line(rows, "20", 8, "PB-0802", "200", "0,22", unit_price=cited(rows, "0,22", 8, line=6))])
+                      line(rows, "20", 8, "PB-0802", "200", "0,22", unit_price=cited(rows, "0,22", 6))])   # quotes a row that does not hold it
     assert doc.lines[1].unit_price.uncertain
     assert bases(settle(doc, rows)) == [DocValue(), DocValue()]
 
