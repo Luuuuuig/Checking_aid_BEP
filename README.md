@@ -13,6 +13,26 @@ python3 -m pytest aid/tests -q
 
 The test suite runs offline: no test makes a network call or calls an AI service. The documents the tests use are a made-up set under `aid/madeup/`; a test that needs an AI answer replays a recorded one, made on those documents.
 
+### Verify the buyer workflow
+
+Run these commands from the repository root with Microsoft Edge installed.
+
+```bash
+python -m pip install -r aid/requirements.txt playwright==1.62.0
+python -B -m aid.tests.verify_buyer_page
+```
+
+The check starts a temporary demo, uploads the made-up confirmation `MU07_conf.pdf` through Bestanden, and runs one pass. It checks that PO 250107 version 1 reaches Beoordelen with one price difference on line 1 (€12.50 on the PO and €14.00 on the confirmation). It also checks the two document highlights, keyboard navigation, and selection during a slow page load. GitHub runs this check on pull requests that change the aid.
+
+The default replays the repository's synthetic AI answer. To use Chromium, run `python -m playwright install chromium`, then add `--browser chromium` to the verification command. To check a live service, add one of these options using your local sign-in or environment. The command always uploads the same made-up confirmation.
+
+| Option | Local service configuration |
+| --- | --- |
+| `--reader copilot --copilot-settings path/to/settings.json` | An existing Microsoft 365 Copilot sign-in. The command reads the tenant and client IDs from this file. |
+| `--reader azure_openai` | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_KEY` |
+| `--reader foundry` | `ANTHROPIC_FOUNDRY_RESOURCE` or `ANTHROPIC_FOUNDRY_BASE_URL`, `AID_FOUNDRY_DEPLOYMENT`, `ANTHROPIC_FOUNDRY_API_KEY` |
+| `--reader anthropic` | `ANTHROPIC_API_KEY` |
+
 ## Try it out
 
 ```bash
@@ -20,7 +40,7 @@ python3 -m aid.demo --out demo
 python3 -m aid.review --settings demo/settings.json
 ```
 
-The first command writes a settings file and a case list for the 22 made-up cases, files their purchase orders, runs every case with the template parser (no AI) and prints the statuses; look at `demo/summary.csv`, a case folder under `demo/cases/` and `demo/cases/prepared/prepared_changes.csv`, the changes the aid prepares for the buyer to enter in the ERP system. The second serves the review page on http://127.0.0.1:7860: the cases for the buyer, with the documents, the findings, the decisions, close and undo, in Dutch with an English switch. Its tab "Beoordelen" opens with a strip that counts the cases by their state and says what is wrong with the aid, keeps itself up to date every 30 seconds, and also lists the cases the aid could not finish and the documents it could not place, for the buyer to handle by hand. A case opens with its decisions first, each in its own row that says what the purchase order and the supplier's document say and where each was read, with "Zaak afsluiten" right under them; the two documents follow side by side, with the lines a difference was read from marked on both. The runner loop watches an inbox folder (`python3 -m aid.runner --settings demo/settings.json --poll-seconds 5 --max-passes 3` after copying a made-up confirmation from `aid/madeup/out/` into `demo/inbox/`) and writes the digest under `demo/cases/digests/`. `python3 -m aid.demo --out demo2 --prepare-only` writes a folder in which no case has run yet and whose settings write every message as a file, to watch the runner work. `--reader recorded` replays the recorded AI answers; `--reader anthropic` reads the made-up documents live through the Anthropic client, with the key in the environment variable `ANTHROPIC_API_KEY` (never in a file). The full guide, the settings, the other commands and what the demo does not do are in [aid/README.md](aid/README.md). How to use the aid day to day, run it on the company side, maintain it and solve problems is in [aid/MANUAL.md](aid/MANUAL.md), with a one-page Dutch guide for the buyer at its end.
+The first command writes a settings file and a case list for the 22 made-up cases, files their purchase orders, runs every case with the template parser (no AI) and prints the statuses; look at `demo/summary.csv`, a case folder under `demo/cases/` and `demo/cases/prepared/prepared_changes.csv`, the changes the aid prepares for the buyer to enter in the ERP system. The second serves the review page on http://127.0.0.1:7860: the cases for the buyer, with the documents, the findings, the decisions, close and undo, in Dutch with an English switch. Its tab "Beoordelen" opens with a strip that counts the cases by their state and says what is wrong with the aid, keeps itself up to date every 30 seconds, and also lists the cases the aid could not finish and the documents it could not place, for the buyer to handle by hand. A case opens with the case list on the left, the purchase order and supplier document stacked in the middle, and the decision panel on the right. Use "Toon op documenten" to find the marked lines and "Volgend open punt" to jump to a decision still to make. The decision list scrolls above "Zaak afsluiten". The runner loop watches an inbox folder (`python3 -m aid.runner --settings demo/settings.json --poll-seconds 5 --max-passes 3` after copying a made-up confirmation from `aid/madeup/out/` into `demo/inbox/`) and writes the digest under `demo/cases/digests/`. `python3 -m aid.demo --out demo2 --prepare-only` writes a folder in which no case has run yet and whose settings write every message as a file, to watch the runner work. `--reader recorded` replays the recorded AI answers; `--reader anthropic` reads the made-up documents live through the Anthropic client, with the key in the environment variable `ANTHROPIC_API_KEY` (never in a file). The full guide, the settings, the other commands and what the demo does not do are in [aid/README.md](aid/README.md). How to use the aid day to day, run it on the company side, maintain it and solve problems is in [aid/MANUAL.md](aid/MANUAL.md), with a one-page Dutch guide for the buyer at its end.
 
 ## Start it once, then it runs by itself
 
