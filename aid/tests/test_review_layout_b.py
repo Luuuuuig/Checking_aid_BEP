@@ -494,3 +494,29 @@ def test_review_css_keeps_the_bans(name):
                     assert value.startswith("var(--ia-") or value in ("none", "transparent", "inherit"), (head, key, value)
             if media:
                 assert not head.startswith((".gradio-container", ":root", "html", "body")), head
+
+
+def test_a_delivery_week_shows_its_days_and_the_check_in_the_point_and_the_table_row():
+    """A delivery date that is a week shows its days where the page shows a value: in the point's block of the decision panel
+    (_point_html) and in the row of a table of the tab Beoordelen (page_rows); and where the order's date stands beside it, one
+    sentence says whether it falls in the week, as a paragraph of the block (ia-point-check, after the basis, pack and scan
+    sentences) and as the last note of the row's notes column. A row whose values are no delivery dates has none."""
+    from aid.review.page import _point_html, page_rows
+    row = FlagRow(item_id="RI1", field="delivery_date", line="1", po_value="2027-01-18", doc_value="2027-W04", po_source="", doc_source="",
+                  thumbnail=None, reason="")
+    html = _point_html(row, "nl", 1)
+    assert "<strong>18-01-2027</strong>" in html and "<strong>week 4 (2027): 25-01-2027 t/m 29-01-2027</strong>" in html
+    assert '<p class="ia-point-check">18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor.</p>' in html
+    assert ('<p class="ia-point-check">18-01-2027 does not fall in week 4 (2027): 7 days before.</p>' in _point_html(row, "en", 1)
+            and "week 4 (2027): 25-01-2027 to 29-01-2027" in _point_html(row, "en", 1))
+    inside = row.model_copy(update={"po_value": "2027-01-27"})
+    assert '<p class="ia-point-check">27-01-2027 valt in week 4 (2027).</p>' in _point_html(inside, "nl", 1)
+    for language, said, days in (("nl", "18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor.", "25-01-2027 t/m 29-01-2027"),
+                                 ("en", "18-01-2027 does not fall in week 4 (2027): 7 days before.", "25-01-2027 to 29-01-2027")):
+        cells = page_rows([row], language)[0]
+        assert cells[3] == "18-01-2027" and cells[4] == f"week 4 (2027): {days}"
+        assert cells[5].split(" · ")[-1] == said
+    printed = row.model_copy(update={"doc_value": "eind november"})
+    assert "ia-point-check" not in _point_html(printed, "nl", 1) and "valt" not in page_rows([printed], "nl")[0][5]
+    price = row.model_copy(update={"field": "price"})
+    assert "ia-point-check" not in _point_html(price, "nl", 1)                                     # only a delivery date is checked

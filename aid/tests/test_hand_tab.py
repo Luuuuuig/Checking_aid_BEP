@@ -37,7 +37,7 @@ NL, EN = STRINGS["nl"], STRINGS["en"]
 LIST_HANDLERS = {"list_opened", "changes_entered", "changes_dropped", "block_entered", "hand_relabel", "copies_opened", "done_opened", "change_reopened",
                  "change_put_back"}
 ROWS = ["Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70",
-        "Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026)",
+        "Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026",
         "artikel KM-0801: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging)"]
 
 
@@ -636,7 +636,7 @@ def test_an_undo_through_the_manuals_recipe_cancels_a_change_not_entered_and_ask
     for language, rows in (("nl", ["Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,70 → 12,50", ROWS[1],
                                    "artikel KM-0801: inkoopprijs 12,70 terugzetten naar de prijs van daarvoor"]),
                            ("en", ["Purchase order 250108 (S08), line 1 (KM-0801): price 12.70 → 12.50",
-                                   "Purchase order 250114 (S14), line 1 (KM-1401): delivery date 16-11-2026 → week 48 (2026)",
+                                   "Purchase order 250114 (S14), line 1 (KM-1401): delivery date 16-11-2026 → week 48 (2026): 23-11-2026 to 27-11-2026",
                                    "article KM-0801: purchase price 12.70 back to the price before it"])):
         listed = shown(entered, "list_opened", language)
         assert [text for text, _ in listed["rows"]["choices"]] == rows, language
@@ -837,7 +837,7 @@ def test_a_tick_and_a_drop_are_taken_back_and_a_seen_change_is_not(tmp_path, mad
     sections = done_of(page, "done_opened", "nl", None)
     assert sections["done"] == ("**Afgehandeld in de laatste 14 dagen**\n\n"
                                 "- Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 12-11-2026)\n"
-                                "- Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026) (niet ingevoerd, op 12-11-2026)")
+                                "- Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026 (niet ingevoerd, op 12-11-2026)")
     assert [value for _, value in sections["done_choice"]["choices"]] == [price, date] and sections["done_choice"]["label"] == "Afgehandelde wijziging"
     again = done_of(page, "change_reopened", chosen_of(sections, "prijs 12,50"), "nl")
     assert again["done_note"] == "De regel staat weer op de lijst." and again["tab"]["label"] == "In Exact invoeren (2)"

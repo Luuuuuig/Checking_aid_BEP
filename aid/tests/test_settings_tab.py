@@ -6735,7 +6735,7 @@ def test_the_manual_names_each_refusal_and_limit_of_the_tab_with_what_to_do():
     assert "the test mode is off, so the runner reads without AI from this pass; tick the test mode on the settings tab" in part
 
 
-@pytest.mark.skipif(not (Path("docs/Thesis_Attention_Points.md").is_file() and Path("Remy").is_dir()),
+@pytest.mark.skipif(not (Path("docs/Thesis_Attention_Points.md").is_file() and Path("docs/company-documentation/it-description").is_dir()),
                     reason="the records for the thesis and for IT are not in this repository")
 def test_the_records_for_the_thesis_and_for_it_say_what_the_tab_now_offers():
     """The gate's E1, E2, E3 and E5. The thesis attention points say, as dated corrections, that the evaluation run reads through
@@ -6751,10 +6751,10 @@ def test_the_records_for_the_thesis_and_for_it_say_what_the_tab_now_offers():
     assert "(Copilot, Azure OpenAI and Foundry for made-up documents in the test mode only" not in points
     assert ("(Copilot or the parser without AI, and Azure OpenAI and Foundry for made-up documents in the test mode only)"
             in points)
-    functional = Path("Remy/Functionele_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
+    functional = Path("docs/company-documentation/it-description/Functionele_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
     assert ("de API-sleutels van Azure OpenAI en Foundry die op het tabblad Instellingen zijn opgeslagen (versleuteld per "
             "Windows-gebruiker)") in functional
-    technical = Path("Remy/Technische_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
+    technical = Path("docs/company-documentation/it-description/Technische_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
     assert "Een scan wordt geweigerd door de parser en door Copilot; de testlezers lezen hem wel." in technical
     assert "<br>Een scan wordt geweigerd. |" not in technical
 

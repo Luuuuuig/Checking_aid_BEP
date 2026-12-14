@@ -1034,7 +1034,7 @@ REVIEW_CSS = """
 #review-panel .decision-what .ia-point-basis { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
 /* What a point says of how its values were found (P31, Task 8): the pack size that converted its line, and a value read from a scan with the two
    readings of a value that the proof of the scan refused; text of a document, so a long word breaks at the edge. */
-#review-panel .decision-what .ia-point-pack, #review-panel .decision-what .ia-point-scan { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-pack, #review-panel .decision-what .ia-point-scan, #review-panel .decision-what .ia-point-check { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
 /* The field that places a document (P31, Task 11): the order and its reason are one long text; room for the arrow, and an ellipsis where it is cut. */
 #review-place-choice input { text-overflow: ellipsis; padding-right: 36px; }
 #review-panel p.ia-basis-note { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 18px; overflow-wrap: break-word; color: var(--ia-ink); }

@@ -92,7 +92,7 @@ price comes as "Bron onleesbaar of niet gecontroleerd" (when the amount proves a
 How a row's values were found, beside the row (package P31, Task 8; aid/review/row_notes.py has the records and the rules). Three kinds of note
 stand with a row, in the block of its point in the decision panel as a paragraph each after the basis (ia-point-pack, ia-point-scan, escaped as
 HTML), in the block of a line that could not be paired (_group_html: the scan notes of its items, each once), and in the column Reden of the three
-lists after the reason and the basis (note_texts, plain text): a line converted by its pack size reads "4 doos × 25 = 100 st, omgerekend met de
+lists after the reason and the basis (note_texts, plain text, with the check of a delivery date beside a week, check_text): a line converted by its pack size reads "4 doos × 25 = 100 st, omgerekend met de
 verpakking op regel 3 (1 BOX = 25 PCS)" (pack_text), a line with a pack size that was left reads "Niet omgerekend met de verpakking op regel 3
 (1 BOX = 25 PCS): <the reason>", the reason in the language where it has one of the fixed forms of refusal in aid/readers/pack_size.py and as it
 stands behind a Dutch lead where it is a doubt (pack_reason); a price that a line total proved reads "bewezen met het regelbedrag 167,40"
@@ -1006,7 +1006,7 @@ def page_rows(rows: list[FlagRow], language: str) -> list[list[str]]:
 def entered_text(entered: list[EnteredValue], unread: bool, language: str) -> str:
     """The line above the lists of a case, as Markdown in the language (see the module docstring): the values entered in Exact that
     the case was compared with, each named by its line and its kind, with its value as the tab "In Exact invoeren" shows a value (a
-    price or a quantity with the decimal mark of the language, a day as dd-mm-yyyy, a week by its number), joined by semicolons; for
+    price or a quantity with the decimal mark of the language, a day as dd-mm-yyyy, a week by its number and its days, "week 47 (2026): 16-11-2026 t/m 20-11-2026"), joined by semicolons; for
     a case that ran while the list could not be read (unread), the sentence that says so; "" for any other case."""
     strings = STRINGS[language]
     if unread:
@@ -1235,10 +1235,20 @@ def _of_line(strings: dict[str, str], line_id: str, sentence: str, several: bool
     return f"{head}: {sentence}" if head else sentence
 
 
+def check_text(row: FlagRow, language: str) -> list[str]:
+    """What a row says of whether the order's delivery date falls in the document's, as plain text in the language: one sentence, "18-01-2027
+    valt niet in week 4 (2027): 7 dagen ervoor." or "27-01-2027 valt in week 4 (2027).", for a delivery date row where either value is a week
+    (hand_list.delivery_check, which uses the comparison's own date_matches and date_span); none for any other row and for values that cannot
+    be read as delivery dates. For the page only: nothing that the aid reads, compares, decides or records takes it."""
+    if row.field != "delivery_date":
+        return []
+    return [sentence] if (sentence := hand_list.delivery_check(row.po_value, row.doc_value, language)) else []
+
+
 def note_texts(row: FlagRow, language: str) -> list[str]:
     """Everything a row says of how its values were found besides its price basis (basis_text), as plain text in the language: the pack size (pack_text),
-    a line total (total_text) and a scan (scan_text), in that order."""
-    return [*pack_text(row, language), *total_text(row, language), *scan_text(row, language)]
+    a line total (total_text), a scan (scan_text) and the check of a delivery date against a week (check_text), in that order."""
+    return [*pack_text(row, language), *total_text(row, language), *scan_text(row, language), *check_text(row, language)]
 
 
 def _field(strings: dict[str, str], field: str) -> str:
@@ -1670,7 +1680,7 @@ def _local(moment: datetime) -> datetime:
 def _formed(value: str, field: str, language: str) -> str:
     """A value of a row in the form of the language, as the tab "In Exact invoeren" shows a value (hand_list._value): a price or a
     quantity in normal form (aid/schema.py) with the decimal mark of the language, 12,50 in Dutch and 12.50 in English, and a day, a
-    week or a range of days as 16-11-2026, "week 47 (2026)" or its two days joined by "/", in both languages; the unit for pieces
+    week or a range of days as 16-11-2026, "week 47 (2026): 16-11-2026 t/m 20-11-2026" ("to" in English) or its two days joined by "/"; the unit for pieces
     by its label. Leave a value that the reader could not read or that has no label as it is."""
     if field in ("price", "quantity") and _NUMBER.fullmatch(value):
         return hand_list._value(value, "po_line_price", language)
@@ -1743,7 +1753,8 @@ def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[Evi
     the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
     the one that the point's choice gives, the page's script naming the decision taken in the second); the values in the form of the
     language (_formed), with the purchase order first; the reason by its label when the head does not say it; what a price
-    row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, so that the buyer sees it beside the
+    row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, and after the pack and scan sentences the check of a
+    delivery date beside a week (check_text, "18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor."), so that the buyer sees it beside the
     price without opening a fold; a closed fold of the other prices of the article of a point "price above threshold" (`earlier`,
     the history of aid/review/point_help.py, left out while the aid knows no other price), before the fold "Bron"; and that fold
     "Bron" with where each value was read (_place), the lines whose marks the documents show. Every text is escaped."""
@@ -1768,6 +1779,7 @@ def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[Evi
     parts += [f'<p class="ia-point-basis">{escape(sentence)}</p>' for sentence in basis_text(row, language, place=True, markdown=False)]
     parts += [f'<p class="ia-point-pack">{escape(sentence)}</p>' for sentence in pack_text(row, language)]
     parts += [f'<p class="ia-point-scan">{escape(sentence)}</p>' for sentence in scan_text(row, language)]
+    parts += [f'<p class="ia-point-check">{escape(sentence)}</p>' for sentence in check_text(row, language)]
     parts += [point_help.earlier_html(earlier, language)] if earlier is not None and earlier.entries else []
     sources = [f"<p>{escape(strings[key])}{escape(_place_plain(source, strings))}</p>"
                for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source)) if source]

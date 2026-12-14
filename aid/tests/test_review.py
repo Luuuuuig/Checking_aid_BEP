@@ -1400,10 +1400,10 @@ def test_the_line_of_the_entered_values_in_both_languages():
     values = [EnteredValue(line="1", field="price", value="12.70"), EnteredValue(line="2", field="delivery_date", value="2026-W48"),
               EnteredValue(line="2", field="quantity", value="60.5"), EnteredValue(line="10", field="delivery_date", value="2026-11-20")]
     assert entered_text(values, False, "nl") == ("Sinds deze inkooporder is opgenomen, is in Exact ingevoerd: regel 1: prijs 12,70; regel 2: "
-                                                "leverdatum week 48 (2026); regel 2: aantal 60,5; regel 10: leverdatum 20-11-2026. De "
+                                                "leverdatum week 48 (2026): 23-11-2026 t/m 27-11-2026; regel 2: aantal 60,5; regel 10: leverdatum 20-11-2026. De "
                                                 "assistent vergelijkt met deze waarden.")
     assert entered_text(values, False, "en") == ("Since this purchase order was filed, this was entered in Exact: line 1: price 12.70; line "
-                                                "2: delivery date week 48 (2026); line 2: quantity 60.5; line 10: delivery date 20-11-2026. "
+                                                "2: delivery date week 48 (2026): 23-11-2026 to 27-11-2026; line 2: quantity 60.5; line 10: delivery date 20-11-2026. "
                                                 "The assistant compares with these values.")
     assert entered_text(values[:1], False, "nl") == ENTERED["nl"] and entered_text(values[:1], False, "en") == ENTERED["en"]
     assert entered_text([], True, "nl") == LIST_UNREAD["nl"] and entered_text(values, True, "en") == LIST_UNREAD["en"]
@@ -5923,7 +5923,8 @@ def test_the_lists_show_numbers_and_days_in_the_language_form(tmp_path, madeup_o
     week = printed.model_copy(update={"field": "delivery_date", "po_value": "2026-W47", "doc_value": "eind november"})
     for language in ("nl", "en"):
         assert page_rows([printed], language)[0][3:5] == ["1.234,50", "12,50 EUR"]              # as printed: not read as a value
-    assert page_rows([week], "nl")[0][3:5] == ["week 47 (2026)", "eind november"] and page_rows([week], "en")[0][3] == "week 47 (2026)"
+    assert page_rows([week], "nl")[0][3:5] == ["week 47 (2026): 16-11-2026 t/m 20-11-2026", "eind november"]
+    assert page_rows([week], "en")[0][3] == "week 47 (2026): 16-11-2026 to 20-11-2026"
     assert page_rows([printed.model_copy(update={"field": "quantity", "po_value": "2.5", "doc_value": "-1.25"})], "nl")[0][3:5] == ["2,5", "-1,25"]
     units = printed.model_copy(update={"field": "unit", "po_value": "kg", "doc_value": "doos"})
     for language in ("nl", "en"):

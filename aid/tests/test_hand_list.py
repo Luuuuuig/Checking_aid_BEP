@@ -126,14 +126,14 @@ def test_values_in_dutch_and_in_english(tmp_path, madeup_out):
                article("KM-1001", "12.70", po="250101"), article("KM-1002", "12.7", old="12.50", po="250101"))
     texts = {language: [row_text(change, asking.root, language) for change in asking.open()] for language in ("nl", "en")}
     assert texts["nl"] == ["regel 1 (KM-1001): prijs 1234,50 → 1240,00", "regel 1 (KM-1001): aantal 2,5 → 3",
-                           "regel 1 (KM-1001): leverdatum 16-11-2026 → week 47 (2026)",
+                           "regel 1 (KM-1001): leverdatum 16-11-2026 → week 47 (2026): 16-11-2026 t/m 20-11-2026",
                            "regel 2 (KM-1002): leverdatum 16-11-2026 → 16-11-2026/20-11-2026",
-                           "regel 3 (KM-1003): leverdatum week 7 (2026) → 13-02-2026",
+                           "regel 3 (KM-1003): leverdatum week 7 (2026): 09-02-2026 t/m 13-02-2026 → 13-02-2026",
                            "artikel KM-1001: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging)", "artikel KM-1002: inkoopprijs 12,50 → 12,7"]
     assert texts["en"] == ["line 1 (KM-1001): price 1234.50 → 1240.00", "line 1 (KM-1001): quantity 2.5 → 3",
-                           "line 1 (KM-1001): delivery date 16-11-2026 → week 47 (2026)",
+                           "line 1 (KM-1001): delivery date 16-11-2026 → week 47 (2026): 16-11-2026 to 20-11-2026",
                            "line 2 (KM-1002): delivery date 16-11-2026 → 16-11-2026/20-11-2026",
-                           "line 3 (KM-1003): delivery date week 7 (2026) → 13-02-2026",
+                           "line 3 (KM-1003): delivery date week 7 (2026): 09-02-2026 to 13-02-2026 → 13-02-2026",
                            "article KM-1001: new purchase price 12.70 (no previous price recorded for this change)", "article KM-1002: purchase price 12.50 → 12.7"]
     assert (STRINGS["nl"]["hand_unknown"], STRINGS["en"]["hand_unknown"]) == ("onbekend", "unknown")
     assert ids_of("e1+e2") == ["e1", "e2"] and ids_of("e1") == ["e1"] and ids_of("") == []
@@ -346,14 +346,14 @@ def test_the_done_rows_say_how_the_aid_knows(tmp_path, madeup_out):
                                               datetime(2026, 11, 9, 9, 0)).entry_id
     mark(prepared, [exported], "seen", datetime(2026, 11, 10, 10, 0), by="export")
     rows = done_rows(changes(prepared)[0], LATER, "nl", store=d.store, cases_root=d.settings.cases_root)
-    assert rows == [("Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026) (gezien in versie 2 van de inkooporder)",
+    assert rows == [("Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026 (gezien in versie 2 van de inkooporder)",
                      "+".join(date.ids)),
                     ("artikel KM-0801: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging) (niet ingevoerd, op 18-11-2026)", "+".join(article.ids)),
                     ("Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 18-11-2026)", "+".join(price.ids)),
                     ("Inkooporder 250108 (S08), regel 2 (KM-0802): leverdatum 16-11-2026 → 23-11-2026 (gezien in een export uit Exact)", exported)]
     english = done_rows(changes(prepared)[0], LATER, "en", store=d.store, cases_root=d.settings.cases_root)
     assert [text for text, _ in english] == [
-        "Purchase order 250114 (S14), line 1 (KM-1401): delivery date 16-11-2026 → week 48 (2026) (seen in version 2 of the purchase order)",
+        "Purchase order 250114 (S14), line 1 (KM-1401): delivery date 16-11-2026 → week 48 (2026): 23-11-2026 to 27-11-2026 (seen in version 2 of the purchase order)",
         "article KM-0801: new purchase price 12.70 (no previous price recorded for this change) (not entered, on 18-11-2026)",
         "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.70 (ticked by you on 18-11-2026)",
         "Purchase order 250108 (S08), line 2 (KM-0802): delivery date 16-11-2026 → 23-11-2026 (seen in an export from Exact)"]
@@ -1376,3 +1376,77 @@ def test_intro_omits_nothing_to_enter_when_unreadable_rows_exist():
         assert strings["hand_nothing"] not in partial_many and strings["hand_unreadable_many"].format(n=3) in partial_many
         complete_empty = intro([], passed=0, language=lang)
         assert strings["hand_nothing"] in complete_empty
+
+
+WEEKS = [("2027-W04", "week 4 (2027)", "25-01-2027", "29-01-2027"),
+         ("2026-W53", "week 53 (2026)", "28-12-2026", "01-01-2027"),         # the week that turns the year: it ends in the next one
+         ("2027-W01", "week 1 (2027)", "04-01-2027", "08-01-2027")]
+
+
+def test_a_week_shows_the_days_the_comparison_counts_for_it():
+    """A delivery date that is a week shows its first and its last day as the comparison counts them (date_span of aid/comparison.py:
+    Monday to Friday of the ISO week), in the words of the language, and a day, a range, a week that does not exist and a value that
+    is no date stay as they were. The days of a week at the turn of the year are those of the ISO calendar, not of the year."""
+    from aid.review.hand_list import _day_or_week, _value
+    for week, name, first, last in WEEKS:
+        assert _day_or_week(week, "nl") == f"{name}: {first} t/m {last}"
+        assert _day_or_week(week, "en") == f"{name}: {first} to {last}"
+        assert _value(week, "po_line_date", "nl") == f"{name}: {first} t/m {last}"
+        assert _value(week, "po_line_date", "en") == f"{name}: {first} to {last}"
+    for language in ("nl", "en"):
+        assert _day_or_week("2027-01-25", language) == "25-01-2027"
+        assert _value("2027-01-25/2027-01-29", "po_line_date", language) == "25-01-2027/29-01-2027"
+        assert _day_or_week("2027-W54", language) == "week 54 (2027)"                  # date_span refuses it: the text as before
+        assert _day_or_week("eind november", language) == "eind november"
+
+
+def test_the_check_says_whether_the_order_date_falls_in_the_week():
+    """Where a delivery date of the order stands beside one of the document and either is a week, one sentence says whether the order's
+    date lies within the document's (date_matches) and, when it does not, on which side and by how many calendar days: before the
+    first day of the document's date, or after its last. The sentence is in both languages; a value that is no delivery date gives
+    none, and nothing raises."""
+    from aid.review.hand_list import delivery_check
+    said = {("2027-01-27", "2027-W04"): ("27-01-2027 valt in week 4 (2027).", "27-01-2027 falls in week 4 (2027)."),
+            ("2027-01-25", "2027-W04"): ("25-01-2027 valt in week 4 (2027).", "25-01-2027 falls in week 4 (2027)."),
+            ("2027-01-29", "2027-W04"): ("29-01-2027 valt in week 4 (2027).", "29-01-2027 falls in week 4 (2027)."),
+            ("2027-01-18", "2027-W04"): ("18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor.",
+                                         "18-01-2027 does not fall in week 4 (2027): 7 days before."),
+            ("2027-01-24", "2027-W04"): ("24-01-2027 valt niet in week 4 (2027): 1 dag ervoor.",
+                                         "24-01-2027 does not fall in week 4 (2027): 1 day before."),
+            ("2027-02-02", "2027-W04"): ("02-02-2027 valt niet in week 4 (2027): 4 dagen erna.",
+                                         "02-02-2027 does not fall in week 4 (2027): 4 days after."),
+            ("2027-01-30", "2027-W04"): ("30-01-2027 valt niet in week 4 (2027): 1 dag erna.",
+                                         "30-01-2027 does not fall in week 4 (2027): 1 day after."),
+            ("2026-12-31", "2026-W53"): ("31-12-2026 valt in week 53 (2026).", "31-12-2026 falls in week 53 (2026)."),
+            ("2027-01-05", "2027-W01"): ("05-01-2027 valt in week 1 (2027).", "05-01-2027 falls in week 1 (2027)."),
+            ("2027-W04", "2027-01-27"): ("week 4 (2027) valt niet in 27-01-2027: 2 dagen ervoor.",
+                                         "week 4 (2027) does not fall in 27-01-2027: 2 days before."),
+            ("2027-W05", "2027-W04"): ("week 5 (2027) valt niet in week 4 (2027): 7 dagen erna.",
+                                       "week 5 (2027) does not fall in week 4 (2027): 7 days after.")}
+    for (po, doc), (nl, en) in said.items():
+        assert (delivery_check(po, doc, "nl"), delivery_check(po, doc, "en")) == (nl, en), (po, doc)
+    for language in ("nl", "en"):
+        # no week on either side, a value that is no delivery date, a week that does not exist, and nothing at all: no sentence
+        for po, doc in [("2027-01-18", "2027-01-25"), ("2027-01-18", "2027-01-18/2027-01-22"), ("eind november", "2027-W04"),
+                        ("2027-01-18", "wk 4"), ("2027-01-18", "2027-W54"), ("2027-W54", "2027-W04"), ("", "2027-W04"), ("2027-01-18", ""),
+                        ("2027-01-29/2027-01-25", "2027-W04")]:
+            assert delivery_check(po, doc, language) == "", (po, doc)
+
+
+def test_an_open_row_that_notes_a_date_says_whether_it_falls_in_the_week(tmp_path, madeup_out, monkeypatch):
+    """The note "Exact toont nu ..." of a row that asked for a week says in the same words whether the day Exact shows falls in that
+    week (delivery_check). The note is made from the values of the print only for the page: nothing the aid decides or records reads
+    it. A change that asked for a day gets no sentence."""
+    from aid.review import hand_list
+    d, prepared, _ = ran(tmp_path, madeup_out, "MU14")                                               # asks for 2026-W48 on line 1
+    date = one(prepared, "po_line_date")
+    assert date.new_value == "2026-W48"
+    monkeypatch.setattr(hand_list, "note_value", lambda change, store, cases_root: "2026-11-16")
+    root = d.settings.cases_root
+    assert hand_list._noted_by_prints(date, d.store, root, "nl") == (
+        "regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026. Exact toont nu 16-11-2026. "
+        "16-11-2026 valt niet in week 48 (2026): 7 dagen ervoor.")
+    assert hand_list._noted_by_prints(date, d.store, root, "en").endswith(
+        "Exact now shows 16-11-2026. 16-11-2026 does not fall in week 48 (2026): 7 days before.")
+    asked_day = date.model_copy(update={"new_value": "2026-11-24"})
+    assert hand_list._noted_by_prints(asked_day, d.store, root, "nl").endswith("Exact toont nu 16-11-2026.")

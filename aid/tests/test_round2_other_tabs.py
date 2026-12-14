@@ -77,7 +77,7 @@ def test_the_hand_table_holds_one_row_per_choice_with_its_value(tmp_path, madeup
     assert [row["name"] for row in rows] == [text for text, _ in listed["rows"]["choices"]]       # the tick box named as today's
     assert [row["cells"] for row in rows] == [
         ["250108", "S08", "1", "KM-0801", "Prijs", "12,50", "→", "12,70"],
-        ["250114", "S14", "1", "KM-1401", "Leverdatum", "16-11-2026", "→", "week 48 (2026)"],
+        ["250114", "S14", "1", "KM-1401", "Leverdatum", "16-11-2026", "→", "week 48 (2026): 23-11-2026 t/m 27-11-2026"],
         ["Artikelprijs", "S08", "", "KM-0801", "Inkoopprijs", "onbekend", "→", "12,70"]]
     assert [row["copies"] for row in rows] == [["250108", "KM-0801", "12,70"], ["250114", "KM-1401"], ["KM-0801", "12,70"]]
     assert [row["note"] for row in rows] == ["", "", ""] and not any(row["ticked"] for row in rows)

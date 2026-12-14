@@ -14,8 +14,9 @@ joined by "+" (ids_of splits it again).
 row_text shows the line, the item code of that line in the version the change's case was compared with (step 01 of the case: of the
 newest case that holds the change's version, "onbekend" when none does), the kind of the value, and the old and the new value in the
 page's language: a price or a quantity with the decimal comma in Dutch and the point in English, a day as dd-mm-yyyy, a week as
-"week 47 (2026)", a range as its two days joined by "/", and "onbekend" for a value the aid does not know, such as the old purchase
-price of an article that it never read. An article price shows its article code. The undo of an entered article price whose price
+"week 47 (2026): 16-11-2026 t/m 20-11-2026" (its first and its last day as the comparison counts them, Monday to Friday, with "to" in
+English; _day_or_week), a range as its two days joined by "/", and "onbekend" for a value the aid does not know, such as the old
+purchase price of an article that it never read. An article price shows its article code. The undo of an entered article price whose price
 before it the aid never read (its new value unknown) reads "artikel KM-0801: inkoopprijs 12,70 terugzetten naar de prijs van
 daarvoor": the buyer puts back the price that Exact held before. The put-back of a write that a program made in Exact into a field
 that was empty before it reads "... → leeg": the buyer empties the field (_emptied). No rule code is shown. A change of try-out
@@ -35,7 +36,9 @@ A row that puts a change back in Exact (linked by the mark puts_back, aid/execut
 "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,50" among the tick boxes. An open row of a PO line whose
 line shows, in the print of its order that the aid was given last (the latest PDF version or the latest look from an export),
 given after the change was asked, neither its old nor its new value has the note of what Exact shows now after it: "... prijs
-12,50 → 12,70. Exact toont nu 12,80." (note_value of by_hand). A row whose tick a print ended (Change.ended of by_hand: the buyer
+12,50 → 12,70. Exact toont nu 12,80." (note_value of by_hand); for a delivery date that is, or is shown beside, a week, a sentence follows
+that says whether the day Exact shows falls in the week ("... Exact toont nu 18-01-2027. 18-01-2027 valt niet in week 4 (2027): 7
+dagen ervoor.", delivery_check). A row whose tick a print ended (Change.ended of by_hand: the buyer
 had ticked it, and a print given after the tick contradicts it) says that in the place of that note, with the value the print
 showed, whatever it is: "... U vinkte dit af, maar de inkooporder die daarna binnenkwam toont 12,50. Voer de wijziging in Exact
 in, of vink opnieuw af als zij er al in staat."; or, when the line could not be found in that print, that it could not. When the
@@ -104,6 +107,7 @@ from datetime import datetime, timedelta
 from pathlib import Path, PureWindowsPath
 
 from aid.case import load_case, names_a_folder
+from aid.comparison import date_matches, date_span
 from aid.execution.by_hand import (ARTICLE_KIND, EXPORT, FOLDER, KINDS, LINE_KINDS, Change, changes, item_code, link_put_back,
                                    newest_version, note_given, note_value, place_of, prepared_rows, put_back_of, put_back_state, reopen,
                                    same_value, shown_now)
@@ -425,7 +429,7 @@ def _noted_since(change: Change, store: PoStore, cases_root: Path, language: str
     text, noted = row_text(change, cases_root, language), note_given(change, store, cases_root)
     if noted is None or since is None or noted[1].timestamp() <= since.timestamp():
         return text
-    return f"{text}. {STRINGS[language]['hand_exact_shows'].format(value=_value(noted[0], change.kind, language))}"
+    return _shows_now(text, change, noted[0], language)
 
 
 def _noted_by_prints(change: Change, store: PoStore, cases_root: Path, language: str) -> str:
@@ -438,7 +442,16 @@ def _noted_by_prints(change: Change, store: PoStore, cases_root: Path, language:
             return f"{text}. {strings[f'hand_tick_ended_unfound{suffix}']}"
         return f"{text}. {strings[f'hand_tick_ended{suffix}'].format(value=_value(shown, change.kind, language))}"
     other = note_value(change, store, cases_root)
-    return text if other is None else f"{text}. {strings['hand_exact_shows'].format(value=_value(other, change.kind, language))}"
+    return text if other is None else _shows_now(text, change, other, language)
+
+
+def _shows_now(text: str, change: Change, shown: str, language: str) -> str:
+    """The row's text with the note of what Exact shows now ("... Exact toont nu 16-11-2026."), and, for a delivery date where either
+    that day or the date the change asks for is a week, the sentence of delivery_check after it: whether the day Exact shows falls in
+    the week. Display only: the value of the note is note_value of aid/execution/by_hand.py, which this does not touch."""
+    note = f"{text}. {STRINGS[language]['hand_exact_shows'].format(value=_value(shown, change.kind, language))}"
+    check = delivery_check(shown, change.new_value, language) if change.kind == "po_line_date" and change.new_value else ""
+    return f"{note} {check}" if check else note
 
 
 def _heading(po_number: str, changes: list[Change], store: PoStore, cases_root: Path, strings: dict[str, str]) -> str:
@@ -482,12 +495,52 @@ def _value(value: str | None, kind: str, language: str) -> str:
 
 
 def _day_or_week(text: str, language: str) -> str:
-    """A day as dd-mm-yyyy, a week as "week 47 (2026)", anything else as it is."""
+    """A day as dd-mm-yyyy, a week as its name and its days, "week 47 (2026): 16-11-2026 t/m 20-11-2026" ("to" in English), anything
+    else as it is. The days of a week are those the comparison counts for it (date_span of aid/comparison.py: Monday to Friday of
+    the ISO week), so that the page never shows other days than the aid compares with; a week that date_span refuses (one that does
+    not exist) shows by its name alone, as it did before the days were shown. Every delivery date of the page goes through here."""
     if day := _DAY.fullmatch(text):
         return f"{day[3]}-{day[2]}-{day[1]}"
     if week := _WEEK.fullmatch(text):
-        return STRINGS[language]["hand_week"].format(week=int(week[2]), year=week[1])
+        name = STRINGS[language]["hand_week_name"].format(week=int(week[2]), year=week[1])
+        try:
+            first, last = date_span(text)
+        except ValueError:
+            return name
+        return STRINGS[language]["hand_week"].format(week=int(week[2]), year=week[1], first=f"{first:%d-%m-%Y}", last=f"{last:%d-%m-%Y}")
     return text
+
+
+def _named(value: str, language: str) -> str:
+    """A delivery date as the sentence of delivery_check names it: a day as dd-mm-yyyy, a week by its name alone ("week 4 (2027)", the
+    days being shown beside it elsewhere), a range as its two days joined by "/"."""
+    return "/".join(STRINGS[language]["hand_week_name"].format(week=int(week[2]), year=week[1]) if (week := _WEEK.fullmatch(part))
+                    else _day_or_week(part, language) for part in value.split("/"))
+
+
+def delivery_check(po_value: str, doc_value: str, language: str) -> str:
+    """The check of a delivery date of the order against one of the document, in one sentence of the language, where either of them is
+    a week: "27-01-2027 valt in week 4 (2027)." when the days of the order's date lie within those of the document's (date_matches
+    of aid/comparison.py, the comparison's own function), and otherwise "18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor."
+    ("... 7 days before."): the order's date lies before the first day of the document's date, counted from its own first day, or
+    after the last day of the document's, counted from its own last day, in calendar days (date_span). For a day, the usual order's
+    date, both are the same day. "" when neither value is a week, or either cannot be read as a delivery date in normal form: nothing
+    is raised. The sentence is for the page only; nothing the aid reads, compares or records takes it."""
+    if not any(_WEEK.fullmatch(value) for value in (po_value, doc_value)):
+        return ""
+    try:
+        po_first, po_last = date_span(po_value)
+        doc_first, doc_last = date_span(doc_value)
+        within = date_matches(po_value, doc_value)
+    except ValueError:
+        return ""
+    strings, names = STRINGS[language], {"po": _named(po_value, language), "doc": _named(doc_value, language)}
+    if within:
+        return strings["date_check:in"].format(**names)
+    before = po_first < doc_first
+    count = (doc_first - po_first).days if before else (po_last - doc_last).days
+    days = strings["date_check:day" if count == 1 else "date_check:days"].format(n=count)
+    return strings["date_check:before" if before else "date_check:after"].format(days=days, **names)
 
 
 def _natural(text: str) -> tuple:
