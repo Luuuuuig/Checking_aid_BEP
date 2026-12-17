@@ -821,7 +821,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                          "niets opgenomen."),
         "pricelist_refused:heading": ("De kolomtitels moeten in de eerste rij van het bestand staan: haal de regels erboven weg en geef het "
                                       "bestand opnieuw."),
-        "pricelist_list": "Prijslijst (Excel of csv)",
+        "pricelist_list": "Prijslijst (Excel, csv of pdf)",
         "pricelist_column:item_code": "Kolom met de artikelcode",
         "pricelist_column:price": "Kolom met de prijs",
         "pricelist_column:basis": "Kolom met de prijs per (mag leeg)",
@@ -2553,7 +2553,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                          "filed."),
         "pricelist_refused:heading": ("The column titles must stand in the first row of the file: remove the lines above them and give the "
                                       "file again."),
-        "pricelist_list": "Price list (Excel or CSV)",
+        "pricelist_list": "Price list (Excel, CSV or PDF)",
         "pricelist_column:item_code": "Column with the item code",
         "pricelist_column:price": "Column with the price",
         "pricelist_column:basis": "Column with the price per (may be empty)",

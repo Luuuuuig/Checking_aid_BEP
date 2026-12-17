@@ -415,7 +415,7 @@ stands under that row (removal_shown), never with the note of the export far low
 of csv)" with "Inkoopprijzen opnemen" (prices_filed), active only while a file is chosen, which stores the export's prices for its
 supplier (store_current: the supplier the export's supplier column names, else the supplier chosen, without whom nothing is stored)
 and leaves every other supplier's prices as they are, and a note of what was stored or why not; and, shown only for a supplier
-with stored prices, the price list: the field "Prijslijst (Excel of csv)", five column fields that offer the titles of the list's
+with stored prices, the price list: the field "Prijslijst (Excel, csv of pdf)", five column fields that offer the titles of the list's
 first row and are filled from the columns kept for the supplier, else from the titles that equal the aid's own (pricelist_file_chosen),
 under them one line that says to point out the column for what a price is per when the list has one, "Bekijken"
 (pricelist_shown), the table of the list's rows with their outcomes, at most 320 px high, the count line, and "Op de lijst In
@@ -4702,6 +4702,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             intro = gr.Markdown(first["hand_intro_route" if route is not None else "hand_intro"], elem_id="hand-intro")
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"])
+    from aid.review import price_review as price_review_tasks
+    bind_checks = price_review_tasks.panel(gr, app, hand_tab, refresh, language, cases_root)
     # shown by the timer while changes came in that the list does not show, in the look of every standing message
     new_rows = gr.Markdown("", visible=False, elem_id="hand-new", elem_classes=["notice"])
     with gr.Column(elem_id="hand-actions"):          # the pair and its answer, which the page's style keeps in view while the list scrolls
@@ -4804,6 +4806,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                     block_button.click, pricelist_button.click, reopen_button.click, put_back_button.click,
                     *([written_above.click] if route is not None else [])],
           fn=hand_new_cleared, outputs=new_rows, show_progress="hidden", queue=False)
+    bind_checks()
     return hand_label_read
 
 
@@ -4846,6 +4849,8 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         language.change(lambda language_now: (STRINGS[language_now][key], gr.update(label=STRINGS[language_now]["pricelist_tab"])),
                         inputs=language, outputs=[notice, pricelist_tab])
         return None
+    from aid.review import price_review as pr
+    article_map = {}
     columns_of = pricelist_page.LIST_COLUMNS
 
     def stored_now() -> tuple[dict, bool]:
@@ -4884,13 +4889,15 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         """The choices of a column field: the choice for no column, then the titles of the list."""
         return [(strings["exact_export_no_column"], ""), *[(title, title) for title in titles]]
 
-    def fields(list_now: str | None, name: str, language_now: str) -> tuple[list, str]:
+    def fields(list_now: str | None, name: str, language_now: str, detailed=False) -> tuple[list, str]:
         """The five column fields for the list chosen and the supplier (pricelist_page.columns_for, with the map kept for the supplier
         beside the stored article prices: kept_columns of aid/pricelist.py, never the settings file), and the note of a list that
         the tab refuses ("" for none). Without a list, and for a list refused, the fields are emptied. Kept columns that cannot
         be opened leave the fields as for a first list."""
         strings = STRINGS[language_now]
         emptied = [gr.update(choices=offered([], strings), value="") for _ in columns_of]
+        if pr.pdf(list_now):
+            return emptied, "Klik op Bekijken om de pdf te vergelijken." if language_now=="nl" else "Click View to compare the PDF."
         if not list_now:
             return emptied, ""
         path = Path(list_now)
@@ -4905,6 +4912,8 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         except OSError:                                  # the kept columns are a help: without them the fields come as for a first list
             kept = {}
         filled = pricelist_page.columns_for(titles, kept.get(supplier_named(name, kept)))
+        if detailed:
+            filled = pr.auto(titles, filled)
         return [gr.update(choices=offered(titles, strings), value=filled[column]) for column in columns_of], ""
 
     def unviewed(language_now: str, note: str = "") -> tuple:
@@ -4924,13 +4933,13 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return (notice_of(readable, strings), gr.update(visible=True), gr.update(choices=list(stored), value=name or None),
                 state_of(name, stored, language_now), gr.update(visible=name in stored))
 
-    def pricelist_supplier_chosen(supplier_now: str | None, list_now: str | None, language_now: str) -> tuple:
+    def pricelist_supplier_chosen(supplier_now: str | None, list_now: str | None, language_now: str, detailed=False) -> tuple:
         """Another supplier chosen or typed: (the state of its stored prices, the part of the price list, the five column fields
         filled for it, the table emptied, the note, the press inactive, no view kept). A view belongs to the supplier it was made
         for."""
         stored, _ = stored_now()
         name = supplier_named(supplier_now, stored)
-        filled, refusal = fields(list_now, name, language_now)
+        filled, refusal = fields(list_now, name, language_now, detailed)
         return (state_of(name, stored, language_now), gr.update(visible=name in stored), *filled, *unviewed(language_now, refusal))
 
     def pricelist_export_chosen(upload: str | None) -> dict:
@@ -4972,6 +4981,14 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 note = strings["settings_failed"].format(code=type(error).__name__)
         stored, readable = stored_now()
         typed = typed if is_supplier_name(typed) else ""         # a name that is none is no supplier chosen
+        if filed:
+            with pr.LOCK:
+                for vendor in filed:
+                    article_map.pop(vendor, None)
+                    try:
+                        article_map[vendor]=pr.crosswalk(path, columns, settings.article_decimal_comma, stored[vendor], vendor)
+                    except Exception:
+                        note += " Controleer de kolommen van de export." if language_now=="nl" else " Check the export columns."
         name = filed[0] if filed is not None and len(filed) == 1 else supplier_named(typed, stored)
         return (note, gr.update(value=None), gr.update(choices=list(stored), value=name or None), state_of(name, stored, language_now),
                 gr.update(visible=name in stored), key, notice_of(readable, strings) if columns else gr.update())
@@ -4992,6 +5009,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             return (strings["pricelist_remove_changed"], *[gr.update()] * 8)
         try:
             name = remove_stored(cases_root, asked_for)
+            article_map.pop(name, None)
         except Exception as error:
             return (strings["settings_failed"].format(code=type(error).__name__), *[gr.update()] * 8)
         if name is None:
@@ -5040,10 +5058,10 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return (gr.update(visible=False), "", gr.update(value=strings["pricelist_remove_yes"]), gr.update(value=strings["pricelist_remove_no"]),
                 "", None)
 
-    def pricelist_file_chosen(list_now: str | None, supplier_now: str | None, language_now: str) -> tuple:
+    def pricelist_file_chosen(list_now: str | None, supplier_now: str | None, language_now: str, detailed=False) -> tuple:
         """A price list chosen, or taken away: (the five column fields filled for it, the table emptied, the note, the press inactive,
         no view kept). A list that the tab refuses is named by its sentence."""
-        filled, refusal = fields(list_now, supplier_named(supplier_now, stored_now()[0]), language_now)
+        filled, refusal = fields(list_now, supplier_named(supplier_now, stored_now()[0]), language_now, detailed)
         return (*filled, *unviewed(language_now, refusal))
 
     def pricelist_column_chosen() -> tuple:
@@ -5093,7 +5111,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return {"upload": _upload_key(list_now), "supplier": found.name, "columns": found.columns, "current": found.current, "plan": plan,
                 "shared": {row[0]: found.shared.get(row[0], []) for row in plan if row[1:] == [pricelist_page.SHARED]}}
 
-    def pricelist_shown(list_now: str | None, supplier_now: str | None, *values) -> tuple:
+    def simple_shown(list_now: str | None, supplier_now: str | None, *values) -> tuple:
         """"Bekijken": the price list compared with the supplier's current prices, with nothing written anywhere: (the table, the count
         line, the press active, the view kept), or the table emptied and the note of why there is nothing to view. The count line is
         followed by the line of the articles that Exact does not know and the warning of an older price, when there are such."""
@@ -5106,7 +5124,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return (table_of(pricelist_page.shown(found.result, found.current, language_now, found.shared), language_now),
                 " ".join(line for line in lines if line), gr.update(interactive=True), view_of(list_now, found))
 
-    def pricelist_carried_out(list_now: str | None, supplier_now: str | None, *values) -> tuple:
+    def simple_carried_out(list_now: str | None, supplier_now: str | None, *values) -> tuple:
         """"Op de lijst In Exact invoeren zetten": the view that the page showed carried out (pricelist_page.carry_out), and the
         list's columns kept for the supplier beside the stored article prices (keep_columns): (the table, the note, the press
         inactive, no view kept). Without a view nothing happens, the note and the table included: one view is carried out once.
@@ -5149,6 +5167,59 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         notes += [line for line in [pricelist_page.unknown_line(done, language_now, _literal),
                                     pricelist_page.older_line(found.older, language_now, _literal)] if line]
         return table, " ".join(notes), gr.update(interactive=False), None
+
+    def review_prices(list_now, supplier_now, chosen, lang):
+        if not list_now: raise LookupError(STRINGS[lang]["files_choose_first"])
+        held, _ = stored_now()
+        vendor = supplier_named(supplier_now, held)
+        columns = {}
+        if not pr.pdf(list_now):
+            pricelist_page.list_titles(Path(list_now))
+            columns, problems=pricelist_page.column_map(dict(zip(columns_of,chosen)),lang,_literal)
+            if columns is None: raise LookupError(" ".join(problems))
+            pricelist_page.checked_columns(Path(list_now),columns)
+        return pr.inspect_list(Path(list_now),vendor,held,article_map,columns,cases_root,live.now().clock(),lang)
+
+    def pricelist_shown(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False):
+        chosen = (code, price, basis, start, end)
+        if not detailed and not pr.pdf(list_now):
+            return simple_shown(list_now, supplier_now, *chosen, lang)
+        try:
+            with pr.LOCK:
+                result, message, state=review_prices(list_now,supplier_now,chosen,lang)
+            return result,message,gr.update(interactive=False),state
+        except (pricelist_page.ListRefused,ExportRefused) as refused:
+            reason=pricelist_page.refusal_text(refused,_literal(Path(list_now).name),lang,_literal)
+        except LookupError as error:
+            reason=str(error) if type(error)==LookupError else pr.BAD[lang]
+        except Exception as error:
+            reason=pr.BAD[lang] if pr.pdf(list_now) else STRINGS[lang]["settings_failed"].format(code=type(error).__name__)
+        return unviewed(lang,reason)
+
+    def pricelist_carried_out(list_now, supplier_now, code, price, basis, start, end, prior, lang,
+                              picks=None, checks=None, approved=False):
+        chosen = (code, price, basis, start, end)
+        if isinstance(prior, dict) and "plan" in prior and not pr.pdf(list_now):
+            return simple_carried_out(list_now, supplier_now, *chosen, prior, lang)
+        if not isinstance(prior,dict):
+            return gr.update(),gr.update(),gr.update(interactive=False),None
+        try:
+            with pr.LOCK:
+                _,_,state=review_prices(list_now,supplier_now,chosen,lang)
+                if state!=prior:
+                    return unviewed(lang,STRINGS[lang]["pricelist_changed"])
+                result,message=pr.prepare(Path(list_now),cases_root,state,picks or [],checks or [],approved,live.now().clock(),lang)
+            return result,message,gr.update(interactive=False),None
+        except Exception as error:
+            return unviewed(lang, STRINGS[lang]["settings_failed"].format(code=type(error).__name__)+" "+STRINGS[lang]["pricelist_changed"])
+
+    def options_enabled(state,picks,checks,approved):
+        if not state or "eligible" not in state: return gr.update(interactive=False)
+        valid=bool(picks or checks) and (not picks or approved) and set(picks or [])<=set(state["eligible"]) and set(checks or [])<=set(state["checks"])
+        return gr.update(interactive=bool(valid))
+
+    def toggle_controls(path):
+        return tuple(gr.update(visible=not pr.pdf(path)) for _ in range(4))
 
     def pricelist_table_shown(data, language_now: str) -> tuple:
         """The comparison table changed or opened: show the table while it holds rows, or the empty-state line in its place."""
@@ -5214,6 +5285,23 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             unset = False
         return gr.update(visible=unset, value=STRINGS[language_now]["other_setup"])
 
+    gr.HTML("", head="""<style>
+    #pricelist-result > #pricelist-table { flex: none !important; min-height: 250px !important; }
+    #list-selected-prices, #list-selected-checks, #price-todo-items {max-height:205px;overflow:auto;}
+    #list-selection, #price-todo {gap:8px; padding: 8px; border: 1px solid var(--ia-line);border-radius:8px;}
+    #price-todo {flex:0 0 auto;max-height:250px;overflow:auto;}
+    #price-todo-items {max-height:128px;}
+    #list-selection label, #price-todo label {overflow-wrap:anywhere; font-size:14px;}
+    #pricelist-body:has(#pricelist-table) #pricelist-aside {display:none;}
+    #pricelist-note .prose {max-width:none;}
+    #pricelist-note .prose p {margin:0 0 5px;}
+    @media(min-width:1100px){
+      #pricelist-body#pricelist-body:has(#pricelist-table) #pricelist-result#pricelist-result {
+        contain:none; align-self:start; grid-row:1 / span 20 !important;
+      }
+      #pricelist-body:has(#pricelist-table) #pricelist-tier {display:none;}
+    }
+    </style>""", container=False,padding=False,js_on_load=None)
     with gr.Row(elem_id="pricelist-empty"):           # round 2: the notice with "Instellen" beside it (pricelist_setup_shown)
         notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
         setup = gr.Button(first["other_setup"], visible=False, variant="primary", scale=0, min_width=120, elem_id="pricelist-setup")
@@ -5241,12 +5329,20 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         export_note = gr.Markdown("", elem_id="pricelist-export-note", elem_classes=["answer"], latex_delimiters=[])
         with gr.Column(visible=False, elem_id="pricelist-list-part") as list_part:
             list_file = gr.File(label=first["pricelist_list"], type="filepath", elem_id="pricelist-list", height=64)    # any file, as the export's
-            with gr.Row(elem_id="pricelist-columns-row"):
+            with gr.Row(elem_id="pricelist-columns-row") as list_columns_row:
                 chosen = [gr.Dropdown(choices=offered([], first), value="", label=first[f"pricelist_column:{column}"],
                                       elem_id=f"pricelist-column-{column}") for column in columns_of]
             hint = gr.Markdown(first["pricelist_columns_hint"], elem_id="pricelist-columns-hint")
             tier = gr.Markdown("", elem_id="pricelist-tier", latex_delimiters=[])                    # a name as it is
+            modes = {"nl": "Valuta en ontbrekende artikelen controleren (uitzetten bij gelijke valuta en artikelcodes)",
+                     "en": "Check currencies and missing items (turn off for matching currencies and item codes)"}
+            detailed = gr.Checkbox(value=True, label=modes["nl"], elem_id="list-detailed")
             view = gr.Button(first["pricelist_view"], elem_id="pricelist-view")
+            with gr.Column(visible=False,elem_id="list-selection") as selection:
+                all_prices = gr.Button("Alle prijswijzigingen kiezen",elem_id="list-all-prices",size="sm")
+                selected_prices = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-prices")
+                confirmed = gr.Checkbox(value=False,elem_id="list-confirmed")
+                selected_checks = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-checks")
             with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
                 table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
                 table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table",
@@ -5259,7 +5355,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
 
     opened = gr.on(triggers=[app.load, pricelist_tab.select], fn=pricelist_opened, inputs=[supplier, language],
                    outputs=[notice, body, supplier, state, list_part])
-    supplier.change(pricelist_supplier_chosen, inputs=[supplier, list_file, language],
+    supplier.change(pricelist_supplier_chosen, inputs=[supplier, list_file, language, detailed],
                     outputs=[state, list_part, *chosen, table, note, carry, viewed])
     export.change(pricelist_export_chosen, inputs=export, outputs=file_button)
     filed = file_button.click(prices_filed, inputs=[export, supplier, language, given],
@@ -5270,11 +5366,21 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                                outputs=[export_note, supplier, state, list_part, table, note, carry, viewed, notice]).then(
         removal_shown, inputs=export_note, outputs=[confirm, remove_note, export_note, asked_remove], show_progress="hidden")
     gr.on(triggers=[no_button.click, supplier.change], fn=remove_kept, outputs=[confirm, asked_remove], show_progress="hidden")
-    list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language], outputs=[*chosen, table, note, carry, viewed])
-    gr.on(triggers=[field.input for field in chosen], fn=pricelist_column_chosen, outputs=[carry, viewed])
-    view.click(pricelist_shown, inputs=[list_file, supplier, *chosen, language], outputs=[table, note, carry, viewed]).then(
+    language.change(lambda lang: gr.update(label=modes[lang]), inputs=language, outputs=detailed, show_progress="hidden")
+    list_file.change(toggle_controls,inputs=[list_file],outputs=[list_columns_row,hint,tier,detailed],queue=False,show_progress="hidden")
+    viewed.change(lambda s,l:pr.choices(gr,s,l),inputs=[viewed,language],
+                  outputs=[selection,selected_prices,selected_checks,confirmed,all_prices],show_progress="hidden")
+    all_prices.click(lambda s:(list((s or {}).get("eligible",{})),False,gr.update(interactive=False)),inputs=[viewed],
+                     outputs=[selected_prices,confirmed,carry],show_progress="hidden")
+    selected_prices.input(lambda state,picks,checks:(False,options_enabled(state,picks,checks,False)),
+                          inputs=[viewed,selected_prices,selected_checks],outputs=[confirmed,carry],show_progress="hidden")
+    gr.on(triggers=[selected_checks.input,confirmed.input],
+          fn=options_enabled,inputs=[viewed,selected_prices,selected_checks,confirmed],outputs=carry,show_progress="hidden")
+    list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language, detailed], outputs=[*chosen, table, note, carry, viewed])
+    gr.on(triggers=[field.input for field in [*chosen, detailed]], fn=pricelist_column_chosen, outputs=[carry, viewed])
+    view.click(pricelist_shown, inputs=[list_file, supplier, *chosen, language, detailed], outputs=[table, note, carry, viewed]).then(
         None, js=_COUNT_INTO_VIEW, show_progress="hidden")                     # the count line and the press under it into view
-    carried = carry.click(pricelist_carried_out, inputs=[list_file, supplier, *chosen, viewed, language], outputs=[table, note, carry, viewed])
+    carried = carry.click(pricelist_carried_out, inputs=[list_file, supplier, *chosen, viewed, language, selected_prices, selected_checks, confirmed], outputs=[table, note, carry, viewed])
     if hand_label_read is not None:                  # the label of "In Exact invoeren" follows the press at once, not at the timer
         carried.then(hand_label_read, inputs=language, outputs=hand_tab, show_progress="hidden", queue=False)
     gr.on(triggers=[table.change, pricelist_tab.select], fn=pricelist_table_shown, inputs=[table, language],

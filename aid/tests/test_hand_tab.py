@@ -355,6 +355,8 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     order = [name(block) for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.CheckboxGroup, gr.Dropdown))]
     entered, dropped, whole, refresh = (f"button {NL[key]}" for key in ("hand_entered", "hand_dropped", "hand_block_entered", "refresh"))
     chooser = "Inkooporder of artikelprijzen"                                   # the dropdown of the blocks
+    assert order[2:5] == ["price-todo-summary", "price-todo-items", "button Gekozen controles afronden"]
+    order = order[:2] + order[5:]
     assert order[:9] == ["hand-intro", refresh, "hand-new", entered, dropped, "hand-note", "hand-rows", chooser,
                          whole]                                               # the pair above with its answer, and none under the rows
     assert order[9:11] == ["Prijslijst", f"button {NL['hand_pricelist_entered']}"]                   # the press for one price list (Task 42)
@@ -367,7 +369,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("block_entered") == ([(whole, "click")], [chooser, "seen", "language"], listed)
     assert bound("hand_relabel") == ([("language", "change")], ["language", "hand-rows", chooser],
                                      [*listed, refresh, entered, dropped, whole])
-    [rows] = [block for block in inside(tab) if isinstance(block, gr.CheckboxGroup)]
+    [rows] = [block for block in inside(tab) if isinstance(block, gr.CheckboxGroup) and block.elem_id == "hand-rows"]
     assert rows.show_label is False and rows.choices == [] and isinstance(tab.parent, gr.Tabs) and rows.elem_classes == ["hand-rows"]
     # one tick box under the other: a style rule given to the page through the head of an HTML block of the tab, for the group's class
     # (the other HTML block of the tab carries the copy buttons of the rows: test_each_row_has_its_copy_buttons_on_the_page)
@@ -1240,7 +1242,7 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
         assert any(output is note for output in press.outputs), name
     # the confirmations before the handled changes, and the style block last
     assert [block.elem_id for block in inside(tab) if isinstance(block, gr.Markdown)] == [
-        "hand-intro", "hand-new", "hand-note", "hand-confirmations", "hand-done", "hand-done-note"]
+        "hand-intro", "price-todo-summary", "hand-new", "hand-note", "hand-confirmations", "hand-done", "hand-done-note"]
     [*_, style] = [child for child in children if not isinstance(child, gr.State)]           # the two states of the tab show nothing
     assert isinstance(style, gr.HTML) and ".hand-rows .wrap" in style.head
     # the section of the confirmations: its heading, the line that counts them, then a line each
@@ -2249,7 +2251,7 @@ def test_one_press_marks_the_article_prices_of_one_list(tmp_path, madeup_out):
     [row] = [block for block in inside(tab) if isinstance(block, gr.Row) and block.elem_id == "hand-pricelists"]
     assert button in inside(row) and choice in inside(row) and row.visible is False      # shown only while a price list has rows to enter
     order = [block for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.Dropdown))]
-    assert [getattr(block, "elem_id", None) or getattr(block, "label", None) or block.value for block in order][6:11] == [
+    assert [getattr(block, "elem_id", None) or getattr(block, "label", None) or block.value for block in order][8:13] == [
         "Inkooporder of artikelprijzen", NL["hand_block_entered"], "Prijslijst", NL["hand_pricelist_entered"], "hand-confirmations"]
     [press] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_entered"]
     [fill] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "list_opened"]

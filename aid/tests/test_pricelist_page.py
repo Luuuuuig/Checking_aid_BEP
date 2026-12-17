@@ -568,8 +568,8 @@ def test_a_price_list_the_tab_cannot_view_is_named_by_a_sentence(tmp_path, madeu
     assert field.file_types is None
     emptied = [{"__type__": "update", "choices": [("(staat niet in het bestand)", "")], "value": ""}] * 5
     for name, data, dutch, english in (
-            ("lijst.pdf", b"%PDF-1.4", "lijst\\.pdf is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv.",
-             "lijst\\.pdf was not accepted: the assistant reads Excel (.xlsx) and CSV here."),
+            ("lijst.doc", b"no document", "lijst\\.doc is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv.",
+             "lijst\\.doc was not accepted: the assistant reads Excel (.xlsx) and CSV here."),
             ("[x](y) lijst.xls", b"a;b", "\\[x\\]\\(y\\) lijst\\.xls is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv.",
              "\\[x\\]\\(y\\) lijst\\.xls was not accepted: the assistant reads Excel (.xlsx) and CSV here."),
             ("leeg.csv", b"", "leeg\\.csv is niet aangenomen: het bestand is leeg.", "leeg\\.csv was not accepted: the file is empty."),
@@ -736,12 +736,12 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert order == ["pricelist-notice", "pricelist-setup", "pricelist-intro", "pricelist-record", "pricelist-supplier", "pricelist-remove",
                      "pricelist-remove-ask", "pricelist-remove-yes", "pricelist-remove-no", "pricelist-remove-note", "pricelist-state",
                      "pricelist-export", "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
-                     "pricelist-tier", "pricelist-view", "pricelist-table-empty",
+                     "pricelist-tier", "pricelist-view", "list-all-prices", "pricelist-table-empty",
                      "pricelist-table", "pricelist-note", "pricelist-carry-out"]
     assert bound("pricelist_opened") == ([("page", "load"), ("tab", "select")], ["pricelist-supplier", "language"],
                                          ["pricelist-notice", "pricelist-body", "pricelist-supplier", "pricelist-state", "pricelist-list-part"])
     after_view = ["pricelist-table", "pricelist-note", "pricelist-carry-out", "viewed"]
-    assert bound("pricelist_supplier_chosen") == ([("pricelist-supplier", "change")], ["pricelist-supplier", "pricelist-list", "language"],
+    assert bound("pricelist_supplier_chosen") == ([("pricelist-supplier", "change")], ["pricelist-supplier", "pricelist-list", "language", "list-detailed"],
                                                   ["pricelist-state", "pricelist-list-part", *columns, *after_view])
     assert bound("pricelist_export_chosen") == ([("pricelist-export", "change")], ["pricelist-export"], ["pricelist-file-prices"])
     assert bound("prices_filed") == ([("pricelist-file-prices", "click")], ["pricelist-export", "pricelist-supplier", "language", "given"],
@@ -752,12 +752,13 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                                         "pricelist-notice"])
     beside = by_id["pricelist-remove"].parent                                         # one row holds the supplier's field and the press
     assert isinstance(beside, gr.Row) and by_id["pricelist-supplier"] in inside(beside) and by_id["pricelist-state"] not in inside(beside)
-    assert bound("pricelist_file_chosen") == ([("pricelist-list", "change")], ["pricelist-list", "pricelist-supplier", "language"],
+    assert bound("pricelist_file_chosen") == ([("pricelist-list", "change")], ["pricelist-list", "pricelist-supplier", "language", "list-detailed"],
                                               [*columns, *after_view])
-    assert bound("pricelist_column_chosen") == (sorted((column, "input") for column in columns), [], ["pricelist-carry-out", "viewed"])
-    assert bound("pricelist_shown") == ([("pricelist-view", "click")], ["pricelist-list", "pricelist-supplier", *columns, "language"], after_view)
+    assert bound("pricelist_column_chosen") == (sorted((column, "input") for column in [*columns, "list-detailed"]), [], ["pricelist-carry-out", "viewed"])
+    assert bound("pricelist_shown") == ([("pricelist-view", "click")], ["pricelist-list", "pricelist-supplier", *columns, "language", "list-detailed"], after_view)
     assert bound("pricelist_carried_out") == ([("pricelist-carry-out", "click")],
-                                              ["pricelist-list", "pricelist-supplier", *columns, "viewed", "language"], after_view)
+                                              ["pricelist-list", "pricelist-supplier", *columns, "viewed", "language",
+                                               "list-selected-prices", "list-selected-checks", "list-confirmed"], after_view)
     assert bound("pricelist_relabel") == ([("language", "change")], ["language", "pricelist-supplier", "pricelist-list"],
                                           ["tab", "pricelist-notice", "pricelist-intro", "pricelist-supplier", "pricelist-remove", "pricelist-state", "pricelist-export",
                                            "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
@@ -769,7 +770,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert (supplier.label, supplier.info, supplier.allow_custom_value, supplier.choices) == (
         "Leverancier", "Kies de leverancier, of typ de naam bij een nieuwe leverancier.", True, [])
     assert (by_id["pricelist-export"].label, by_id["pricelist-list"].label) == ("Export van de artikelen uit Exact (Excel of csv)",
-                                                                                "Prijslijst (Excel of csv)")
+                                                                                "Prijslijst (Excel, csv of pdf)")
     assert (by_id["pricelist-file-prices"].value, by_id["pricelist-view"].value, by_id["pricelist-carry-out"].value) == (
         "Inkoopprijzen opnemen", "Bekijken", "Op de lijst In Exact invoeren zetten")
     assert by_id["pricelist-remove"].value == "Inkoopprijzen van deze leverancier weghalen"
@@ -786,7 +787,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert english["tab"] == {"__type__": "update", "label": "Price list"} and english["notice"] == {"__type__": "update", "value": "", "visible": False}
     assert english["intro"] == EN["pricelist_intro"] and english["state"].startswith("Purchase prices of S01 filed on 20-11-2026 09:15 from")
     assert english["supplier"] == {"__type__": "update", "label": "Supplier", "info": "Choose the supplier, or type the name for a new supplier."}
-    assert (english["export"]["label"], english["list"]["label"]) == ("Export of the articles from Exact (Excel or CSV)", "Price list (Excel or CSV)")
+    assert (english["export"]["label"], english["list"]["label"]) == ("Export of the articles from Exact (Excel or CSV)", "Price list (Excel, CSV or PDF)")
     assert (english["file_button"]["value"], english["view"]["value"]) == ("File purchase prices", "View")
     assert english["remove"] == {"__type__": "update", "value": "Remove this supplier's purchase prices"}
     assert english["carry"] == {"__type__": "update", "value": "Put on the list Enter in Exact", "interactive": False}
@@ -2175,7 +2176,7 @@ TEXTS = {
     "pricelist_refused:columns": ("De kolommen van dit bestand zijn anders dan ingesteld: controleer Instellingen, Koppeling met Exact, deel 3.",
                                   "The columns of this file differ from those set: check Settings, Connection to Exact, part 3."),
     "pricelist_refused:supplier": ("Kies eerst de leverancier van wie deze artikelen zijn.", "First choose the supplier whose articles these are."),
-    "pricelist_list": ("Prijslijst (Excel of csv)", "Price list (Excel or CSV)"),
+    "pricelist_list": ("Prijslijst (Excel, csv of pdf)", "Price list (Excel, CSV or PDF)"),
     "pricelist_column:item_code": ("Kolom met de artikelcode", "Column with the item code"),
     "pricelist_column:price": ("Kolom met de prijs", "Column with the price"),
     "pricelist_column:basis": ("Kolom met de prijs per (mag leeg)", "Column with the price per (may be empty)"),
@@ -2998,3 +2999,21 @@ def test_the_price_column_and_a_record_that_cannot_be_read_are_shown_safely(tmp_
     shown_now = the(page, "pricelist_record_shown")("nl")["value"].split("\n\n")
     assert shown_now == [f"**Nog in Exact in te voeren.** S01 (20-11-2026 09:25): 2 prijzen. Voer deze prijzen in Exact in en vink ze af op "
                          "het tabblad In Exact invoeren.", "**Geen nieuwe prijslijst in 2026.** S02 (nog geen prijslijst)."]
+
+def test_pdf_and_detailed_spreadsheet_checks(tmp_path, madeup_out):
+    page, d, _ = pricelist_page(tmp_path, madeup_out)
+    filed(page, tmp_path, "S01")
+    broken = uploaded(tmp_path, "broken.pdf", b"%PDF-1.4")
+    refused = viewed(page, broken, "S01")
+    assert refused["carry"] == INACTIVE and "pdf" in refused["note"]
+    listed = price_list(tmp_path, "supplier.csv", [("KM-1001", "15"), ("KM-1003", "7")], titles=("SKU", "Price"))
+    fields = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", "nl", True)
+    columns = [fields[name]["value"] for name in COLUMN_FIELDS]
+    assert columns[:2] == ["SKU", "Price"]
+    view = called(page, "pricelist_shown", PRICELIST_SHOWN, listed, "S01", *columns, "nl", True)
+    state = view["viewed"]
+    assert view["carry"] == INACTIVE and set(state["eligible"]) == {"KM-1001"}
+    assert len(state["checks"]) == 2 and "+20,00%" in view["table"]["data"][0][3]
+    saved = called(page, "pricelist_carried_out", CARRIED_OUT, listed, "S01", *columns, state, "nl",
+                   ["KM-1001"], list(state["checks"]), True)
+    assert "1 prijswijziging" in saved["note"] and "2" in saved["note"]
