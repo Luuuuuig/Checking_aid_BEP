@@ -5062,6 +5062,9 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         """A price list chosen, or taken away: (the five column fields filled for it, the table emptied, the note, the press inactive,
         no view kept). A list that the tab refuses is named by its sentence."""
         filled, refusal = fields(list_now, supplier_named(supplier_now, stored_now()[0]), language_now, detailed)
+        if list_now and live.settings().reader != "parser" and (pr.pdf(list_now) or not refusal):
+            refusal = ("Bekijken stuurt de gekozen leverancierslijst naar de AI-dienst. Dit kan API-tegoed kosten. De Exact-export blijft lokaal."
+                       if language_now == "nl" else "View sends the supplier list to the AI service and may use API credit. The Exact export stays local.")
         return (*filled, *unviewed(language_now, refusal))
 
     def pricelist_column_chosen() -> tuple:
@@ -5168,7 +5171,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                                     pricelist_page.older_line(found.older, language_now, _literal)] if line]
         return table, " ".join(notes), gr.update(interactive=False), None
 
-    def review_prices(list_now, supplier_now, chosen, lang):
+    def review_prices(list_now, supplier_now, chosen, lang, prior=None):
         if not list_now: raise LookupError(STRINGS[lang]["files_choose_first"])
         held, _ = stored_now()
         vendor = supplier_named(supplier_now, held)
@@ -5178,11 +5181,12 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             columns, problems=pricelist_page.column_map(dict(zip(columns_of,chosen)),lang,_literal)
             if columns is None: raise LookupError(" ".join(problems))
             pricelist_page.checked_columns(Path(list_now),columns)
-        return pr.inspect_list(Path(list_now),vendor,held,article_map,columns,cases_root,live.now().clock(),lang)
+        return pr.inspect_list(Path(list_now), vendor, held, article_map, columns, cases_root, live.now().clock(), lang,
+                               settings=pr.read_setting(live, lang), keys=_keys, preview_state=prior)
 
     def pricelist_shown(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False):
         chosen = (code, price, basis, start, end)
-        if not detailed and not pr.pdf(list_now):
+        if not detailed and not pr.pdf(list_now) and live.settings().reader == "parser":
             return simple_shown(list_now, supplier_now, *chosen, lang)
         try:
             with pr.LOCK:
@@ -5200,12 +5204,14 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                               picks=None, checks=None, approved=False):
         chosen = (code, price, basis, start, end)
         if isinstance(prior, dict) and "plan" in prior and not pr.pdf(list_now):
+            if live.settings().reader != "parser":
+                return unviewed(lang, STRINGS[lang]["pricelist_changed"])
             return simple_carried_out(list_now, supplier_now, *chosen, prior, lang)
         if not isinstance(prior,dict):
             return gr.update(),gr.update(),gr.update(interactive=False),None
         try:
             with pr.LOCK:
-                _,_,state=review_prices(list_now,supplier_now,chosen,lang)
+                _,_,state=review_prices(list_now,supplier_now,chosen,lang,prior)
                 if state!=prior:
                     return unviewed(lang,STRINGS[lang]["pricelist_changed"])
                 result,message=pr.prepare(Path(list_now),cases_root,state,picks or [],checks or [],approved,live.now().clock(),lang)
@@ -5301,7 +5307,25 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
       }
       #pricelist-body:has(#pricelist-table) #pricelist-tier {display:none;}
     }
-    </style>""", container=False,padding=False,js_on_load=None)
+    
+    #list-selection#list-selection {padding:12px!important;gap:10px!important;min-width:0;}
+    #list-selection #missing-tools {gap:8px!important;flex-wrap:wrap!important;}
+    #list-selection #missing-tools button {font-size:15px!important;line-height:1.3!important;min-height:40px!important;white-space:normal!important;}
+    #list-selection #missing-all {background:#006854!important;color:white!important;border-color:#006854!important;}
+    #list-selection #missing-clear {background:white!important;color:#163444!important;border:1px solid #89a1aa!important;}
+    #list-selection #list-selected-checks,#list-selection #list-selected-prices {max-height:320px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable;min-width:0!important;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) .wrap,
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) div:has(> label input[type=checkbox]) {
+        display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:0!important;width:100%!important;min-width:0!important;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input[type=checkbox]) {
+        display:flex!important;align-items:center!important;justify-content:flex-start!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+        flex:0 0 auto!important;gap:12px!important;min-height:42px!important;padding:9px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid #d6e0e5!important;border-radius:0!important;background:white!important;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input[type=checkbox]) span {
+        font-size:16px!important;line-height:1.45!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#152f40!important;font-variant-numeric:tabular-nums;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) input[type=checkbox] {flex:none!important;width:18px!important;height:18px!important;margin:0!important;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input:checked) {background:#e2f5ef!important;}
+    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input):hover {background:#eef5f8!important;}
+</style>""", container=False,padding=False,js_on_load=None)
     with gr.Row(elem_id="pricelist-empty"):           # round 2: the notice with "Instellen" beside it (pricelist_setup_shown)
         notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
         setup = gr.Button(first["other_setup"], visible=False, variant="primary", scale=0, min_width=120, elem_id="pricelist-setup")
@@ -5342,6 +5366,9 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 all_prices = gr.Button("Alle prijswijzigingen kiezen",elem_id="list-all-prices",size="sm")
                 selected_prices = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-prices")
                 confirmed = gr.Checkbox(value=False,elem_id="list-confirmed")
+                with gr.Row(visible=False,elem_id="missing-tools") as missing_tools:
+                    missing_all = gr.Button("Alles selecteren",elem_id="missing-all",min_width=130,scale=1)
+                    missing_clear = gr.Button("Selectie wissen",elem_id="missing-clear",min_width=130,scale=1)
                 selected_checks = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-checks")
             with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
                 table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
@@ -5368,8 +5395,28 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     gr.on(triggers=[no_button.click, supplier.change], fn=remove_kept, outputs=[confirm, asked_remove], show_progress="hidden")
     language.change(lambda lang: gr.update(label=modes[lang]), inputs=language, outputs=detailed, show_progress="hidden")
     list_file.change(toggle_controls,inputs=[list_file],outputs=[list_columns_row,hint,tier,detailed],queue=False,show_progress="hidden")
-    viewed.change(lambda s,l:pr.choices(gr,s,l),inputs=[viewed,language],
-                  outputs=[selection,selected_prices,selected_checks,confirmed,all_prices],show_progress="hidden")
+    def show_price_choices(s,lang):
+        updates=list(pr.choices(gr,s,lang))
+        total=len((s or {}).get("checks",{}))
+        nl=lang=="nl"
+        updates[2]["label"]=("Ontbrekende artikelen en prijzen" if nl else "Missing items and prices")+f" ({total})"
+        return (*updates,gr.update(visible=bool(total)),
+                gr.update(value=f"Alles selecteren ({total})" if nl else f"Select all ({total})"),
+                gr.update(value="Selectie wissen" if nl else "Clear selection"))
+
+    viewed.change(show_price_choices,inputs=[viewed,language],
+                  outputs=[selection,selected_prices,selected_checks,confirmed,all_prices,missing_tools,missing_all,missing_clear],show_progress="hidden")
+
+    def missing_controls(s,picks,approved,choose):
+        if not s or "checks" not in s:
+            return [],gr.update(interactive=False)
+        checked=list(s["checks"]) if choose else []
+        return checked,options_enabled(s,picks,checked,approved)
+
+    missing_all.click(lambda s,p,a:missing_controls(s,p,a,True),
+                      inputs=[viewed,selected_prices,confirmed],outputs=[selected_checks,carry],show_progress="hidden")
+    missing_clear.click(lambda s,p,a:missing_controls(s,p,a,False),
+                        inputs=[viewed,selected_prices,confirmed],outputs=[selected_checks,carry],show_progress="hidden")
     all_prices.click(lambda s:(list((s or {}).get("eligible",{})),False,gr.update(interactive=False)),inputs=[viewed],
                      outputs=[selected_prices,confirmed,carry],show_progress="hidden")
     selected_prices.input(lambda state,picks,checks:(False,options_enabled(state,picks,checks,False)),

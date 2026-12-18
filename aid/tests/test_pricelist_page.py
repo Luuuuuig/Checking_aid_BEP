@@ -736,7 +736,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert order == ["pricelist-notice", "pricelist-setup", "pricelist-intro", "pricelist-record", "pricelist-supplier", "pricelist-remove",
                      "pricelist-remove-ask", "pricelist-remove-yes", "pricelist-remove-no", "pricelist-remove-note", "pricelist-state",
                      "pricelist-export", "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
-                     "pricelist-tier", "pricelist-view", "list-all-prices", "pricelist-table-empty",
+                     "pricelist-tier", "pricelist-view", "list-all-prices", "missing-all", "missing-clear", "pricelist-table-empty",
                      "pricelist-table", "pricelist-note", "pricelist-carry-out"]
     assert bound("pricelist_opened") == ([("page", "load"), ("tab", "select")], ["pricelist-supplier", "language"],
                                          ["pricelist-notice", "pricelist-body", "pricelist-supplier", "pricelist-state", "pricelist-list-part"])
