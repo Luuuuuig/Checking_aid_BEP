@@ -308,14 +308,14 @@ def test_without_a_route_the_tab_has_no_button_and_never_reads_the_routes_log(tm
     names = {getattr(f.fn, "__name__", "") for f in page.fns.values()}
     assert WRITE not in names
     buttons = [block.value for block in inside(hand_tab(page)) if isinstance(block, gr.Button)]
-    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 7
+    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 12       # with the five of 18 December 2026
 
 
 # --- the page with a route: the button and its press ---
 
 def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the_other_presses(tmp_path, madeup_out):
-    """The button stands first in the row of buttons above the list, the tab's one filled button; the two buttons for what the buyer
-    types themselves stay beside it. Its press takes the rows ticked and the language and gives the list as every press of the tab
+    """The button stands first of the buttons that act on the ticked rows, after the two that tick every row or none, and is the
+    tab's one filled button; the two buttons for what the buyer types themselves stay beside it. Its press takes the rows ticked and the language and gives the list as every press of the tab
     gives it, followed by the same reads (the handled changes, the price lists, the copy buttons) and clearing the line of new
     changes. The language switch relabels it through the tab's own relabel, as its last output, so that no listener is added to the
     switch and the outputs before it keep their places; nothing of it is on the page's timer."""
@@ -326,25 +326,26 @@ def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the
     tab = hand_tab(page)
     [actions] = [block for block in inside(tab) if getattr(block, "elem_id", None) == "hand-actions"]
     pair = actions.children[0]
-    assert [(button.value, button.variant) for button in pair.children] == [(NL["hand_exact"], "primary"), (NL["hand_entered"], "secondary"),
-                                                                           (NL["hand_dropped"], "secondary")]
-    assert [button for button in inside(tab) if isinstance(button, gr.Button) and button.variant == "primary"] == pair.children[:1]
+    assert [(button.value, button.variant) for button in pair.children] == [
+        (NL["hand_tick_all"], "secondary"), (NL["hand_tick_none"], "secondary"),
+        (NL["hand_exact"], "primary"), (NL["hand_entered"], "secondary"), (NL["hand_dropped"], "secondary")]
+    assert [button for button in inside(tab) if isinstance(button, gr.Button) and button.variant == "primary"] == pair.children[2:3]
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [fill] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "list_opened"]
     [press] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == WRITE]
     rows = [block for block in inside(tab) if isinstance(block, gr.CheckboxGroup)][0]
-    assert press.targets == [(pair.children[0]._id, "click")] and press.inputs == [rows, language] and press.outputs == fill.outputs
+    assert press.targets == [(pair.children[2]._id, "click")] and press.inputs == [rows, language] and press.outputs == fill.outputs
     key = next(key for key, f in page.fns.items() if f is press)
     after = {getattr(f.fn, "__name__", "") for f in page.fns.values() if f.trigger_after == key}
     assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn"}        # the last: round 2's table, drawn after every press of the tab
     [cleared] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_new_cleared"]
-    assert (pair.children[0]._id, "click") in cleared.targets and len(cleared.targets) == 10
+    assert (pair.children[2]._id, "click") in cleared.targets and len(cleared.targets) == 10
     [relabel] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_relabel"]
     [plain_relabel] = [f for f in plain.fns.values() if getattr(f.fn, "__name__", "") == "hand_relabel"]
-    assert relabel.outputs[-1] is pair.children[0] and len(relabel.outputs) == len(plain_relabel.outputs) + 1
+    assert relabel.outputs[-1] is pair.children[2] and len(relabel.outputs) == len(plain_relabel.outputs) + 1
     english = relabel.fn("en", [], None)
     assert len(english) == len(relabel.outputs) and english[-1] == {"__type__": "update", "value": EN["hand_exact"]}
-    assert english[6:10] == plain_relabel.fn("en", [], None)[6:10]
+    assert english[6:12] == plain_relabel.fn("en", [], None)[6:12]             # the two that tick every row or none included
 
     def on_switch(one) -> list[str]:
         one_language = [block for block in one.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
@@ -1305,7 +1306,7 @@ def test_a_tick_the_aid_made_that_a_print_ended_says_that_the_aid_put_it_into_ex
 @pytest.mark.parametrize("kind", ["not_verified", "not_known", "handed_over"])
 def test_a_press_clears_the_ticks_of_the_rows_it_leaves_in_doubt(tmp_path, madeup_out, monkeypatch, kind):
     """P10: after a press the rows it left in doubt (not sure, handed over, or passed over because an earlier press left them in
-    doubt) are no longer ticked, so that "Aangevinkte regels zijn ingevoerd" beside it cannot mark them without the look in Exact;
+    doubt) are no longer ticked, so that "In Exact invoeren" beside it cannot mark them without the look in Exact;
     the rows passed over for any other reason, not put in, or in Exact but not ticked off keep their ticks."""
     from aid.review import page as page_module
     route = StandIn(outcome(kind, "made_up"), outcome("not_made", "refused"))
@@ -1355,8 +1356,8 @@ def test_a_tick_that_a_print_ended_before_a_write_in_doubt_does_not_settle_it(tm
 
 
 def test_a_write_in_doubt_dropped_and_put_on_the_list_again_stays_in_doubt(tmp_path, madeup_out):
-    """P7 (b): only the marks "entered" and "seen" settle a write in doubt. A row in doubt (09:01) dropped with "Aangevinkte regels
-    niet invoeren" (09:02) and put back with "Weer op de lijst zetten" (09:03) is still in doubt: its row says so, and the press of
+    """P7 (b): only the marks "entered" and "seen" settle a write in doubt. A row in doubt (09:01) dropped with "Niet invoeren"
+    (09:02) and put back with "Weer op de lijst zetten" (09:03) is still in doubt: its row says so, and the press of
     09:04 passes it over."""
     route = StandIn(outcome("not_known", "no_answer"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))

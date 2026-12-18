@@ -1009,7 +1009,7 @@ def test_a_change_on_the_list_stays_when_another_supplier_comes_to_hold_its_arti
         assert rows_of(page) == ["artikel KM-1001: inkoopprijs 12,50 → 12,70"]                # A's change, as it stood
     [change] = open_changes(root / "prepared")
     assert change.case_ids == [f"pricelist_A_{pressed:%Y%m%dT%H%M%S}"] and len(change.ids) == 1
-    assert tick_all(page, clock) == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert tick_all(page, clock) == "1 wijziging verwerkt in de werklijst."
     assert current_prices(root, "A")[0] == {"KM-1001": "12.70"} and current_prices(root, "B")[0] == {"KM-1001": "11.90"}
 
 
@@ -1025,7 +1025,7 @@ def test_a_put_back_is_no_row_of_a_price_list(tmp_path, madeup_out):
     assert carried(page, listed, "S01", viewed(page, listed, "S01")["viewed"])["note"] == "2 prijswijzigingen staan op de lijst In Exact invoeren."
     clock.later(5)
     first = [value for text, value in hand.shown(page, "list_opened", "nl")["rows"]["choices"] if "KM-1001" in text]
-    assert hand.shown(page, "changes_entered", first, "nl")["note"] == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert hand.shown(page, "changes_entered", first, "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     clock.later(5)
     under = hand.done_of(page, "done_opened", "nl", None)
     back = hand.done_of(page, "change_put_back", hand.chosen_of(under, "KM-1001"), "nl")
@@ -1035,7 +1035,7 @@ def test_a_put_back_is_no_row_of_a_price_list(tmp_path, madeup_out):
     [(label, case_id)] = offered["choice"]["choices"]
     assert label == "S01 (20-11-2026 09:25)" and len(offered["kept"][case_id]) == 1               # the list's own open change only
     clock.later(5)
-    assert hand.shown(page, "pricelist_entered", case_id, offered["kept"], "nl")["note"] == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert hand.shown(page, "pricelist_entered", case_id, offered["kept"], "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     assert rows_of(page) == ["Terugzetten: artikel KM-1001: inkoopprijs 12,70 → 12,50"]          # the put-back is still to do
     assert current_prices(root, "S01")[0] == {"KM-1001": "12.70", "KM-1002": "8.40"}             # Exact holds the entered price until then
     after = lists_offered(page)
@@ -1061,7 +1061,7 @@ def test_what_the_view_shows_as_changing_can_be_put_on_the_list(tmp_path, madeup
     clock.later(10)
     november = price_list(tmp_path, "lijst nov.csv", LISTED)
     assert carried(page, november, "S01", viewed(page, november, "S01")["viewed"])["note"] == "2 prijswijzigingen staan op de lijst In Exact invoeren."
-    assert tick_all(page, clock) == "2 wijzigingen genoteerd als ingevoerd in Exact."
+    assert tick_all(page, clock) == "2 wijzigingen verwerkt in de werklijst."
     clock.later(20 * 24 * 60)                                                                 # 20 days: Exact was changed outside the aid
     filed(page, tmp_path, "S01", "artikelen dec.csv", [["KM-1001", "Slang", "12,60"], ["KM-1002", "Klem", "8,40"]])
     clock.later(10)
@@ -1083,7 +1083,7 @@ def test_what_the_view_shows_as_changing_can_be_put_on_the_list(tmp_path, madeup
     view = viewed(page, december, "S01")
     assert view["table"]["data"][0] == ["KM-1001", "12,60", "12,70", "prijs verandert"]
     assert carried(page, december, "S01", view["viewed"])["note"] == ONE_LISTED and len(rows_of(page)) == 1
-    assert tick_all(page, clock) == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert tick_all(page, clock) == "1 wijziging verwerkt in de werklijst."
     clock.later(5)
     assert viewed(page, december, "S01")["table"]["data"][0] == ["KM-1001", "12,70", "12,70", "ongewijzigd"]
     # the tick was early: a newer export that still holds the old price asks the price again as well
@@ -1193,7 +1193,7 @@ def test_a_suppliers_name_is_a_name_never_a_path_and_never_a_cost(tmp_path, made
             assert len(rows_of(page)) == (1 if n == 1 else 19) and len(lists_offered(page)["choice"]["choices"]) == (1 if n == 1 else 19)
             hand.done_of(page, "done_opened", "nl", None)
             first = hand.shown(page, "list_opened", "nl")["rows"]["choices"][0][1]
-            assert hand.shown(page, "changes_entered", [first], "nl")["note"] == "1 wijziging genoteerd als ingevoerd in Exact."
+            assert hand.shown(page, "changes_entered", [first], "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     assert current_prices(root, name)[0]["KM-1001"] == "12.70"
     assert not [path for path in tmp_path.rglob("*") if "pricelist_Hansen" in path.name]       # and the name made no folder anywhere
     # a name that is no name: refused wherever the tab takes one, and nothing stored
@@ -1241,7 +1241,7 @@ def test_a_case_id_that_is_no_folder_name_is_never_looked_up(tmp_path, madeup_ou
     [(label, case_id, values)] = price_lists(open_changes(root / "prepared"), root, "nl")
     assert label == f"{long} (20-11-2026 09:15)" and values == [done.updated[0].entry_id]
     assert [value for _, value in lists_offered(page)["choice"]["choices"]] == [case_id]
-    assert tick_all(page, clock) == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert tick_all(page, clock) == "1 wijziging verwerkt in de werklijst."
     clock.later(1)
     back = hand.done_of(page, "change_put_back", hand.chosen_of(hand.done_of(page, "done_opened", "nl", None), "KM-1001"), "nl")
     assert "Terugzetten: artikel KM-1001: inkoopprijs 12,70 → 12,50" in back["done_note"]
@@ -1255,7 +1255,7 @@ def test_a_case_id_that_is_no_folder_name_is_never_looked_up(tmp_path, madeup_ou
     filed(page, tmp_path, "S02", "s02.csv", [["KM-2001", "Bout", "3,10"]])                    # a second supplier comes to hold the article
     [value] = [value for text, value in hand.shown(page, "list_opened", "nl")["rows"]["choices"] if "KM-2001" in text]
     clock.later(5)
-    assert hand.shown(page, "changes_entered", [value], "nl")["note"] == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert hand.shown(page, "changes_entered", [value], "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     assert current_prices(root, wide)[0] == {"KM-2001": "3.30"} and current_prices(root, "S02")[0] == {"KM-2001": "3.10"}
 
 
@@ -1840,7 +1840,7 @@ def test_an_older_change_that_a_held_back_row_leaves_on_the_list_is_named(tmp_pa
     # once the older row is ticked, nothing of it is left on the list to name
     clock.later(1)
     older = [value for text, value in hand.shown(page, "list_opened", "nl")["rows"]["choices"] if "KM-1001" in text]
-    assert hand.shown(page, "changes_entered", older, "nl")["note"] == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert hand.shown(page, "changes_entered", older, "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     clock.later(1)
     view = viewed(page, newer, "A")
     assert view["table"]["data"][0] == ["KM-1001", "12,70", "12,90", shared_nl("B")]
@@ -1951,7 +1951,7 @@ def test_no_price_list_takes_another_suppliers_open_change_off_the_list(tmp_path
     [change] = open_changes(root / "prepared")
     assert change.case_ids == [f"pricelist_A_{pressed:%Y%m%dT%H%M%S}"] and len(change.ids) == 1
     # once A's change is ticked the list holds no open change of another supplier, and B's own price can go on the list
-    assert tick_all(other, clock) == "1 wijziging genoteerd als ingevoerd in Exact."
+    assert tick_all(other, clock) == "1 wijziging verwerkt in de werklijst."
     clock.later(5)
     second = price_list(tmp_path, "lijst B.csv", [("KM-1001", "12,10", "", "", "")])
     view = viewed(other, second, "B")
@@ -2197,7 +2197,7 @@ TEXTS = {
                           "Some rows are expired: ask the supplier for a current list."),
     "pricelist_changed": ("De gegevens zijn veranderd sinds u de lijst bekeek. Bekijk de lijst opnieuw.",
                           "The data changed since you viewed the list. View the list again."),
-    "hand_pricelist_entered": ("Alle artikelprijzen van deze prijslijst zijn ingevoerd", "All article prices of this price list have been entered"),
+    "hand_pricelist_entered": ("Prijslijst invoeren", "Enter price list"),
 }
 # The texts that the brief leaves open and the tab needs: a count of one in the singular, the sample's label, two sentences for a column
 # that is missing, three outcomes that the import has and the brief does not name, a row without an item code, the stored file that

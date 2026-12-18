@@ -1688,6 +1688,48 @@ OTHER_CSS = """
   #pricelist-body#pricelist-body > #pricelist-aside#pricelist-aside { grid-column: 1; grid-row: auto; }
   #pricelist-body#pricelist-body #pricelist-result#pricelist-result { grid-column: 1; grid-row: auto; }
 }
+/* The price lists compared with an Exact export (17 and 18 December 2026), after the rules above so that they outweigh them by
+   their place or by one id more. Prijslijst: the note under a comparison runs the full width; what a view offers to choose
+   stands at the left under "Bekijken" in a quiet frame, each choice on a line of its own with a rule under it, the chosen ones
+   in the tint of the accent, each list scrolling inside 320 px. In Exact invoeren: the head in the tint of the
+   accent with a rule at its left, since its first sentence says that nothing goes into Exact by itself; the buttons of the rows
+   on one line that wraps; the table at least 185 px high while it has rows, its cells roomier; and the tasks of the price lists
+   in a quiet frame above the two lower parts, their buttons on one line and the tasks one under the other, scrolling inside
+   155 px. */
+/* The full comparison (its tick box on, or a PDF, which has no column fields): the table is as high as its rows, from 250 px, and
+   from 1100 px the comparison takes the whole right column, the introduction and the line of the price column giving it their
+   place, so that the longer note and the choices at the left do not squeeze the table. The plain comparison keeps the rules above. */
+#pricelist-body#pricelist-body:has(#pricelist-table):is(:has(#list-detailed input:checked), :not(:has(#pricelist-columns-row))) #pricelist-result > #pricelist-table#pricelist-table { flex: none; min-height: 250px; }
+#pricelist-result #pricelist-note .prose { max-width: none; }
+#pricelist-result #pricelist-note .prose p { margin: 0 0 5px; }
+#list-selection#list-selection { gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); }
+#list-selection #missing-tools { flex-wrap: wrap; gap: 8px; }
+#list-selection #missing-tools > button { flex: 0 1 auto; width: auto; min-width: 130px; min-height: 36px; white-space: normal; }
+#list-selection #list-selected-prices, #list-selection #list-selected-checks { min-width: 0; max-height: 320px; overflow-y: auto; scrollbar-gutter: stable; }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; width: 100%; min-width: 0; }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap > label { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-start; gap: 12px; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 8px 10px; background: var(--ia-surface); border: 0; border-bottom: 1px solid var(--ia-line); border-radius: 0; box-shadow: none; }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap > label > span { font-size: 15px; line-height: 22px; white-space: normal; overflow-wrap: break-word; color: var(--ia-ink); font-variant-numeric: tabular-nums; }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap > label > input { flex: none; width: 18px; height: 18px; margin: 0; }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap > label:hover { background: var(--ia-tint); }
+:is(#list-selected-prices, #list-selected-checks, #price-todo-items) .wrap > label:has(input:checked) { background: var(--ia-accent-tint); }
+#hand-head#hand-head { box-sizing: border-box; padding: 10px 16px; background: var(--ia-accent-tint); border-left: 4px solid var(--ia-accent); border-radius: var(--ia-radius-m); }
+#hand-head #hand-intro .prose p { font-size: 16px; line-height: 24px; color: var(--ia-ink); }
+#hand-actions#hand-actions#hand-actions { gap: 8px 16px; padding: 6px 0; }
+#hand-actions#hand-actions > .row { flex-wrap: wrap; }
+#hand-actions#hand-actions > .row > button, #hand-pairs#hand-pairs > .row > button { min-height: 38px; font-size: 15px; line-height: 20px; white-space: normal; }
+#hand-table#hand-table:has(table) { min-height: 185px; }
+#hand-table .ia-hand-table td, #hand-table .ia-hand-table th { padding: 8px 10px; font-size: 15px; line-height: 22px; }
+#hand-table .ia-hand-table th { color: var(--ia-ink); background: var(--ia-tint); }
+#price-todo#price-todo { flex: 0 0 auto; gap: 6px; max-height: 300px; padding: 8px 14px; overflow-y: auto; background: var(--ia-tint); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); }
+#price-todo #price-todo-summary .prose p { margin: 0; }
+#price-todo #price-todo-buttons { flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
+#price-todo #price-todo-buttons > button { flex: 0 1 auto; width: auto; min-width: 125px; min-height: 38px; padding: 6px 14px; font-size: 15px; }
+#price-todo #price-todo-items { max-height: 155px; overflow-y: auto; }
+@media (min-width: 1100px) {
+  #pricelist-body#pricelist-body:has(#pricelist-table):is(:has(#list-detailed input:checked), :not(:has(#pricelist-columns-row))) #pricelist-result#pricelist-result#pricelist-result { grid-row: 1 / span 20; align-self: start; contain: none; }
+  #pricelist-body#pricelist-body:has(#pricelist-table):is(:has(#list-detailed input:checked), :not(:has(#pricelist-columns-row))) > #pricelist-aside#pricelist-aside { display: none; }
+  #pricelist-body#pricelist-body:has(#pricelist-table):is(:has(#list-detailed input:checked), :not(:has(#pricelist-columns-row))) #pricelist-tier#pricelist-tier { display: none; }
+}
 """
 
 

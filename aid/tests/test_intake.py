@@ -518,7 +518,8 @@ def test_the_upload_takes_the_picture_kinds_only_while_scan_reading_is_on(tmp_pa
             accept(given(tmp_path, name, data), name, watched, pictures=True)
         assert refused.value.reason == reason, name
     assert accept(given(tmp_path, "Orderregels.csv", b"a;b"), "Orderregels.csv", watched, exports=True, pictures=True).name == "Orderregels.csv"
-    assert accept(given(tmp_path, "a:b?.jpg"), "a:b?.jpg", watched, pictures=True).name == "a_b_.jpg"       # the type as the scan will judge it
+    # the upload stands under a plain name, since Windows takes no file named a:b?.jpg; the name the browser gave is what is made safe
+    assert accept(given(tmp_path, "upload.jpg"), "a:b?.jpg", watched, pictures=True).name == "a_b_.jpg"     # the type as the scan will judge it
 
 
 def test_the_texts_of_the_upload_say_what_it_takes_with_and_without_scan_reading():

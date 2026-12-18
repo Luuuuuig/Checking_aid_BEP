@@ -4233,7 +4233,7 @@ def test_the_clear_of_the_answer_of_a_close_is_the_first_request_of_a_language_s
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     language = handler_of(page, "review_texts").inputs[0]
     unqueued = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (language._id, "change") in f.targets and not f.queue]
-    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 37          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, pricelist_record_shown and pricelist_tier_shown of package P27, and placing_relabelled of package P31
+    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 39          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, pricelist_record_shown and pricelist_tier_shown of package P27, placing_relabelled of package P31, and price_tasks_shown and pricelist_mode_relabelled of the price lists compared with an export (18 December 2026)
 
 
 def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, madeup_out):
@@ -5292,7 +5292,9 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     the aid's own files that asks Microsoft nothing: the block of the record above the supplier (pricelist_record_shown) and the line
     of the price column kept for the supplier (pricelist_tier_shown); both skip the queue on the switch, and their reads after a press
     of the tab keep it. Package P31 (Task 7) adds one, placing_relabelled, which gives the field that places a document left to the
-    buyer its words, its choices and its warning in the other language and skips the queue."""
+    buyer its words, its choices and its warning in the other language and skips the queue. The price lists compared with an export
+    (18 December 2026) add two, each without the queue: the read of the tasks of the price lists on the tab "In Exact invoeren"
+    (price_tasks_shown) and the relabel of the tick box of the full comparison on the tab "Prijslijst" (pricelist_mode_relabelled)."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)                  # the page of this PC, with its settings file: every tab
     language = handler_of(page, "review_texts").inputs[0]
     on_switch = [(getattr(f.fn, "__name__", ""), f) for f in page.fns.values() if (language._id, "change") in f.targets]
@@ -5307,12 +5309,13 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     round2 = ["files_words_styled"]                  # round 2 of the redesign (plan of 4 December 2026), at most one per lane: the other tabs
     p27 = ["pricelist_record_shown", "pricelist_tier_shown"]                # package P27: the record and the price column of the tab Prijslijst
     p31 = ["placing_relabelled"]                    # package P31, Task 7: the field that places a document left to the buyer
+    lists = ["price_tasks_shown", "pricelist_mode_relabelled"]     # the price lists compared with an export (18 December 2026): the tasks, the tick box
     assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign,
-                                                                           *round2, *p27, *p31])
+                                                                           *round2, *p27, *p31, *lists])
     queued = [(name, f) for name, f in on_switch if f.queue]
     assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "reader_shown",
                                                   "sections_relabelled", "settings_relabel"]
-    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) + len(p31)
+    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) + len(p31) + len(lists)
     assert [name for name, f in queued if f.renderable is not None] == ["apply"]
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.label == STRINGS["nl"]["review_tab"]]
     assert [f.outputs[0] is review_tab for name, f in on_switch if name == "<lambda>"] == [False, True]      # the settings tab's own stays queued

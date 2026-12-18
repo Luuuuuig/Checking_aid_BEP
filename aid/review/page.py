@@ -301,9 +301,10 @@ open, and "In Exact invoeren (?)" while the list cannot be read. Its controls ar
 button outside the rows, so that each handler is one of the page's functions (the tests find them by name): the intro, with under it
 the line of the test mode while the setting test_mode is true ("Proefstand: voer deze wijzigingen alleen in het test-Exact in."), the
 hint of each order above the authorization, "Er is niets in te voeren." when nothing is open and how many lines of the list could not
-be read, and "Lijst vernieuwen" beside it; "Aangevinkte regels zijn ingevoerd", the one filled button of the tab, and "Aangevinkte
-regels niet invoeren", which mark the ticked changes as entered or as dropped (changes_entered, changes_dropped), with right under
-them the note of what a press of the list did ("Vink eerst aan wat u bedoelt." when nothing is ticked or chosen, and "Er is niets
+be read, and "Lijst vernieuwen" beside it; "Alles selecteren" and "Selectie wissen", which tick every row or none in the browser;
+"In Exact invoeren", the one filled button of the tab, and "Niet invoeren", which mark the ticked changes as entered or as dropped
+(changes_entered, changes_dropped), with right under
+them the note of what a press of the list did ("Selecteer eerst één of meer regels." when nothing is ticked or chosen, and "Er is niets
 genoteerd: ..." when no ticked row was still open; either way nothing is written), in one column (hand-actions) that the page's style
 keeps at the top of the window while the list scrolls; one group of tick boxes with every open change, one under the other (a style
 rule given to the page in the head of an HTML block, for the group's class "hand-rows"), so that the rows of one order stand together;
@@ -313,11 +314,11 @@ buttons (hand-copy: _copy_data, read by copies_opened with the list and after ea
 copies (PAGE_JS of aid/review/look.py), and the line under those two buttons, which stays in view, says what a press copied,
 "Gekopieerd: 12,70", while the pressed button itself reads "Gekopieerd" for a moment (no second pair under the rows: the pair above
 stays in view, and a list without a row is not drawn as an empty bar); the dropdown "Inkooporder of artikelprijzen"
-with "Alles hiervan is ingevoerd" (block_entered), which marks the changes of the block chosen as the page showed them when the list
+with "Groep invoeren" (block_entered), which marks the changes of the block chosen as the page showed them when the list
 was last read (kept per block in a gr.State that each read fills, with the dropdown's choices), each only while it is open, so that a
 change prepared after that read stays on the list; and under it, shown only while a price list has article prices to enter, the
-dropdown "Prijslijst" with those price lists, the newest first (hand_list.price_lists), and "Alle artikelprijzen van deze prijslijst
-zijn ingevoerd" (pricelist_entered), which marks the article prices of the list chosen as the page showed them when its price lists
+dropdown "Prijslijst" with those price lists, the newest first (hand_list.price_lists), and "Prijslijst invoeren"
+(pricelist_entered), which marks the article prices of the list chosen as the page showed them when its price lists
 were last read (pricelists_opened, which reads them when the list is read and after each press of the tab), each only while it is
 open.
 The list is read again (list_opened) when the page loads, when the tab is selected and with "Lijst vernieuwen", and after each press.
@@ -368,7 +369,7 @@ another value, or another browser tab ticked it, or a case withdrew it) or the f
 note counts what became of the rows ("1 wijziging in Exact gezet.", in Exact but not ticked off, in Exact while a newer change asks
 another value, not put in, not sure, handed over, passed over); an error nobody foresaw at one row keeps those counts and ends the
 note with a sentence of its own. The ticked rows still listed stay ticked, but the rows the press left in doubt (not sure, handed
-over, or passed over because an earlier press left them in doubt), so that "Aangevinkte regels zijn ingevoerd" beside the button
+over, or passed over because an earlier press left them in doubt), so that "In Exact invoeren" beside the button
 cannot tick them off before the buyer looked in Exact; a row that the button keeps off carries a note of why (a write in doubt, to
 look in Exact; a write in Exact not ticked off, to tick it off, without the note of a print that ended an earlier tick of the row,
 and with what a print shows only when the store was given that print after the write;
@@ -851,7 +852,7 @@ from aid.readers import exploration, stand_in
 from aid.readers.llm_client import ReaderError
 from aid.readers.ocr_text import MIN_CONFIDENCE
 from aid.readers.po_export import ExportRefused
-from aid.review import hand_list, intake, point_help, pricelist_page
+from aid.review import hand_list, intake, point_help, price_review, pricelist_page
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
                             _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items)
@@ -4106,6 +4107,11 @@ def _copy_data(buttons: dict[str, list[tuple[str, str, str]]], strings: dict[str
 # knows that the list was read again. Above the table's head stands the tick-all with its line "{n} van {m} aangevinkt", which the
 # page's script fills from the table's words (data-ticked, data-all), so that it needs no handler of its own.
 _HAND_READS = itertools.count(1)
+# What "Alles selecteren" and "Selectie wissen" of the tab "In Exact invoeren" run in the browser: the tick box above the table set
+# (__TICKED__ is true or false) and its change announced, which the page's script takes as a click on that box. Without a table
+# there is no box, and the press does nothing.
+_TICK_EVERY_ROW = ("() => { const box = document.getElementById('hand-tick-all-box'); if (box) { box.indeterminate = false; "
+                   "box.checked = __TICKED__; box.dispatchEvent(new Event('change', {bubbles: true})); } return []; }")
 _HAND_TICK_ALL = ('<div class="ia-hand-tools"><label class="ia-tick-all"><input type="checkbox" id="hand-tick-all-box">'
                   '<span id="hand-ticked-count" aria-hidden="true"></span></label></div>')
 
@@ -4277,7 +4283,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             return unread(error, language_now)
 
     def changes_entered(ticked: list[str] | None, language_now: str) -> tuple:
-        """"Aangevinkte regels zijn ingevoerd", above the rows: the ticked changes marked as entered in Exact; with nothing
+        """"In Exact invoeren", above the rows: the ticked changes marked as entered in Exact; with nothing
         ticked nothing is written."""
         try:
             return marked(ticked, "entered", language_now) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
@@ -4285,7 +4291,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             return unread(error, language_now)
 
     def changes_dropped(ticked: list[str] | None, language_now: str) -> tuple:
-        """"Aangevinkte regels niet invoeren", above the rows: the ticked changes marked as dropped, so that the aid no longer
+        """"Niet invoeren", above the rows: the ticked changes marked as dropped, so that the aid no longer
         asks for them; with nothing ticked nothing is written."""
         try:
             return marked(ticked, "dropped", language_now) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
@@ -4293,7 +4299,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             return unread(error, language_now)
 
     def block_entered(chosen: str | None, seen: dict[str, list[str]] | None, language_now: str) -> tuple:
-        """"Alles hiervan is ingevoerd": the changes of the chosen block as the page showed them when the list was last read
+        """"Groep invoeren": the changes of the chosen block as the page showed them when the list was last read
         (seen) marked as entered, each only while it is open, so that a change prepared after that read stays on the list; with no
         block chosen nothing is written."""
         try:
@@ -4319,7 +4325,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                 gr.update(value=strings["hand_pricelist_entered"]), {case_id: values for _, case_id, values in lists})
 
     def pricelist_entered(chosen: str | None, lists: dict[str, list[str]] | None, language_now: str) -> tuple:
-        """"Alle artikelprijzen van deze prijslijst zijn ingevoerd": the article prices of the price list chosen, as the page showed
+        """"Prijslijst invoeren": the article prices of the price list chosen, as the page showed
         them when its price lists were last read (lists), marked as entered, each only while it is open; with no list chosen nothing
         is written."""
         try:
@@ -4362,6 +4368,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         entered_now, dropped_now = tick_buttons(kept, language_now)
         return (*listed, gr.update(value=strings["refresh"]), entered_now, dropped_now,
                 gr.update(value=strings["hand_block_entered"]),
+                gr.update(value=strings["hand_tick_all"]), gr.update(value=strings["hand_tick_none"]),
                 *((gr.update(value=strings["hand_exact"]),) if route is not None else ()))
 
     def sections(language_now: str, note: str = "", chosen: str | None = None) -> tuple:
@@ -4467,7 +4474,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         sent nothing more from some row on, why (the rows after it count as not put in). An error nobody foresaw at one row does not
         take the place of that note: the row counts as not sure once its attempt was logged, else as not put in, and the press stops
         with a sentence of its own (hand_exact_stop:error). The rows the press left in doubt (not sure, handed over, or passed over
-        because an earlier press left them in doubt) are not kept ticked, so that "Aangevinkte regels zijn ingevoerd" beside the
+        because an earlier press left them in doubt) are not kept ticked, so that "In Exact invoeren" beside the
         button cannot tick them off before the buyer looked in Exact; every other row stays ticked: passed over, not put in, or in
         Exact but not ticked off."""
         strings = STRINGS[language_now]
@@ -4702,12 +4709,14 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             intro = gr.Markdown(first["hand_intro_route" if route is not None else "hand_intro"], elem_id="hand-intro")
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"])
-    from aid.review import price_review as price_review_tasks
-    bind_checks = price_review_tasks.panel(gr, app, hand_tab, refresh, language, cases_root)
     # shown by the timer while changes came in that the list does not show, in the look of every standing message
     new_rows = gr.Markdown("", visible=False, elem_id="hand-new", elem_classes=["notice"])
     with gr.Column(elem_id="hand-actions"):          # the pair and its answer, which the page's style keeps in view while the list scrolls
         with gr.Row():
+            # every row ticked, or none: each press sets the tick box above the table in the browser (_TICK_EVERY_ROW), which the
+            # page's script follows as it follows a click on that box, so the two buttons need no handler on the server
+            tick_all = gr.Button(first["hand_tick_all"], elem_id="hand-tick-all", min_width=120)
+            tick_none = gr.Button(first["hand_tick_none"], elem_id="hand-tick-none", min_width=120)
             # with a route into Exact its button comes first and is the one filled button of the tab; without one there is none
             written_above = gr.Button(first["hand_exact"], variant="primary") if route is not None else None
             entered_above = gr.Button(first["hand_entered"], variant="primary" if route is None else "secondary", interactive=False)
@@ -4728,6 +4737,9 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         with gr.Row(visible=False, elem_id="hand-pricelists") as pricelist_row:       # shown while a price list has article prices to enter
             pricelist = gr.Dropdown(choices=[], value=None, label=first["hand_pricelist"], scale=4)
             pricelist_button = gr.Button(first["hand_pricelist_entered"], scale=1)
+    # the tasks of the price lists, shown while one is open: the articles that an Exact export does not hold and the prices that a
+    # list does not give (price_review.panel, whose listeners are bound after the tab's own, below)
+    bind_price_tasks = price_review.panel(gr, app, hand_tab, refresh, language, cases_root)
     with gr.Row(elem_id="hand-lower"):               # round 2: the confirmations and the handled changes side by side
         with gr.Column(elem_id="hand-confirm-part"):
             confirmations = gr.Markdown("", elem_id="hand-confirmations")         # a task of every day, before the handled changes
@@ -4767,6 +4779,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
           show_progress="hidden", queue=False)
     read_list = gr.on(triggers=[app.load, hand_tab.select, refresh.click], fn=list_opened, inputs=language, outputs=listed)
     rows.change(tick_buttons, inputs=[rows, language], outputs=[entered_above, dropped_above], show_progress="hidden", queue=False)
+    for button, ticked in ((tick_all, "true"), (tick_none, "false")):
+        button.click(None, js=_TICK_EVERY_ROW.replace("__TICKED__", ticked), show_progress="hidden", queue=False)
     presses = [entered_above.click(changes_entered, inputs=[rows, language], outputs=listed),
                dropped_above.click(changes_dropped, inputs=[rows, language], outputs=listed),
                block_button.click(block_entered, inputs=[block, seen, language], outputs=listed),
@@ -4776,7 +4790,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     # the reads and the relabel that the language switch shares skip the queue (see the module docstring); a read after a press keeps it;
     # the button into Exact is relabelled last, so that the outputs before it keep their places and the switch has no listener more
     relabelled = language.change(hand_relabel, inputs=[language, rows, block],
-                                 outputs=[*listed, refresh, entered_above, dropped_above, block_button,
+                                 outputs=[*listed, refresh, entered_above, dropped_above, block_button, tick_all, tick_none,
                                           *([written_above] if route is not None else [])],
                                  queue=False)
     read_done = [gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=done_opened, inputs=[language, done_choice],
@@ -4806,7 +4820,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                     block_button.click, pricelist_button.click, reopen_button.click, put_back_button.click,
                     *([written_above.click] if route is not None else [])],
           fn=hand_new_cleared, outputs=new_rows, show_progress="hidden", queue=False)
-    bind_checks()
+    bind_price_tasks()
     return hand_label_read
 
 
@@ -4849,8 +4863,8 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         language.change(lambda language_now: (STRINGS[language_now][key], gr.update(label=STRINGS[language_now]["pricelist_tab"])),
                         inputs=language, outputs=[notice, pricelist_tab])
         return None
-    from aid.review import price_review as pr
-    article_map = {}
+    pr = price_review
+    article_map = {}                                 # {supplier: what crosswalk read of its Exact export}, for this run of the page only
     columns_of = pricelist_page.LIST_COLUMNS
 
     def stored_now() -> tuple[dict, bool]:
@@ -4897,7 +4911,8 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         strings = STRINGS[language_now]
         emptied = [gr.update(choices=offered([], strings), value="") for _ in columns_of]
         if pr.pdf(list_now):
-            return emptied, "Klik op Bekijken om de pdf te vergelijken." if language_now=="nl" else "Click View to compare the PDF."
+            return emptied, ("Klik op Bekijken om de pdf te vergelijken." if language_now == "nl"
+                             else "Click View to compare the PDF.")
         if not list_now:
             return emptied, ""
         path = Path(list_now)
@@ -4986,9 +5001,9 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 for vendor in filed:
                     article_map.pop(vendor, None)
                     try:
-                        article_map[vendor]=pr.crosswalk(path, columns, settings.article_decimal_comma, stored[vendor], vendor)
-                    except Exception:
-                        note += " Controleer de kolommen van de export." if language_now=="nl" else " Check the export columns."
+                        article_map[vendor] = pr.crosswalk(path, columns, settings.article_decimal_comma, stored[vendor], vendor)
+                    except Exception:                    # the prices are stored; only the full comparison lacks the export's codes
+                        note += " Controleer de kolommen van de export." if language_now == "nl" else " Check the export columns."
         name = filed[0] if filed is not None and len(filed) == 1 else supplier_named(typed, stored)
         return (note, gr.update(value=None), gr.update(choices=list(stored), value=name or None), state_of(name, stored, language_now),
                 gr.update(visible=name in stored), key, notice_of(readable, strings) if columns else gr.update())
@@ -5062,9 +5077,6 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         """A price list chosen, or taken away: (the five column fields filled for it, the table emptied, the note, the press inactive,
         no view kept). A list that the tab refuses is named by its sentence."""
         filled, refusal = fields(list_now, supplier_named(supplier_now, stored_now()[0]), language_now, detailed)
-        if list_now and live.settings().reader != "parser" and (pr.pdf(list_now) or not refusal):
-            refusal = ("Bekijken stuurt de gekozen leverancierslijst naar de AI-dienst. Dit kan API-tegoed kosten. De Exact-export blijft lokaal."
-                       if language_now == "nl" else "View sends the supplier list to the AI service and may use API credit. The Exact export stays local.")
         return (*filled, *unviewed(language_now, refusal))
 
     def pricelist_column_chosen() -> tuple:
@@ -5172,60 +5184,119 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return table, " ".join(notes), gr.update(interactive=False), None
 
     def review_prices(list_now, supplier_now, chosen, lang, prior=None):
-        if not list_now: raise LookupError(STRINGS[lang]["files_choose_first"])
+        """The price list compared with the supplier's export in full (price_review.inspect_list): (the table, the note, the view).
+        A spreadsheet needs its columns pointed out, as the plain comparison does; a PDF has none to point out. `prior` is the view
+        that is being carried out, whose reading is taken again. A list or a column that the tab refuses raises as it does for the
+        plain comparison, and anything the buyer must read is a LookupError with its sentence."""
+        if not list_now:
+            raise LookupError(STRINGS[lang]["files_choose_first"])
         held, _ = stored_now()
         vendor = supplier_named(supplier_now, held)
         columns = {}
         if not pr.pdf(list_now):
             pricelist_page.list_titles(Path(list_now))
-            columns, problems=pricelist_page.column_map(dict(zip(columns_of,chosen)),lang,_literal)
-            if columns is None: raise LookupError(" ".join(problems))
-            pricelist_page.checked_columns(Path(list_now),columns)
+            columns, problems = pricelist_page.column_map(dict(zip(columns_of, chosen)), lang, _literal)
+            if columns is None:
+                raise LookupError(" ".join(problems))
+            pricelist_page.checked_columns(Path(list_now), columns)
         return pr.inspect_list(Path(list_now), vendor, held, article_map, columns, cases_root, live.now().clock(), lang,
                                settings=pr.read_setting(live, lang), keys=_keys, preview_state=prior)
 
     def pricelist_shown(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False):
+        """"Bekijken": the plain comparison of a spreadsheet (simple_shown) while "Valuta en ontbrekende artikelen controleren" is
+        off, else the full comparison (review_prices), which a PDF always gets: (the table, the note, the press inactive until
+        something is chosen, the view kept), or the table emptied and the sentence of why there is nothing to view."""
         chosen = (code, price, basis, start, end)
-        if not detailed and not pr.pdf(list_now) and live.settings().reader == "parser":
+        if not detailed and not pr.pdf(list_now):
             return simple_shown(list_now, supplier_now, *chosen, lang)
         try:
             with pr.LOCK:
-                result, message, state=review_prices(list_now,supplier_now,chosen,lang)
-            return result,message,gr.update(interactive=False),state
-        except (pricelist_page.ListRefused,ExportRefused) as refused:
-            reason=pricelist_page.refusal_text(refused,_literal(Path(list_now).name),lang,_literal)
+                result, message, state = review_prices(list_now, supplier_now, chosen, lang)
+            return result, message, gr.update(interactive=False), state
+        except (pricelist_page.ListRefused, ExportRefused) as refused:
+            reason = pricelist_page.refusal_text(refused, _literal(Path(list_now).name), lang, _literal)
         except LookupError as error:
-            reason=str(error) if type(error)==LookupError else pr.BAD[lang]
+            reason = str(error) if type(error) is LookupError else pr.BAD[lang]
         except Exception as error:
-            reason=pr.BAD[lang] if pr.pdf(list_now) else STRINGS[lang]["settings_failed"].format(code=type(error).__name__)
-        return unviewed(lang,reason)
+            reason = pr.BAD[lang] if pr.pdf(list_now) else STRINGS[lang]["settings_failed"].format(code=type(error).__name__)
+        return unviewed(lang, reason)
 
     def pricelist_carried_out(list_now, supplier_now, code, price, basis, start, end, prior, lang,
                               picks=None, checks=None, approved=False):
+        """"Op de lijst In Exact invoeren zetten": the view of the plain comparison carried out as before (simple_carried_out), or of
+        the full comparison the price changes that the buyer ticked and approved and the tasks that the buyer ticked
+        (price_review.prepare): (the table, the note, the press inactive, no view kept). Without a view nothing happens. The list
+        is compared again first, and when that no longer gives the view, nothing is carried out and the note says to view the
+        list again."""
         chosen = (code, price, basis, start, end)
         if isinstance(prior, dict) and "plan" in prior and not pr.pdf(list_now):
-            if live.settings().reader != "parser":
-                return unviewed(lang, STRINGS[lang]["pricelist_changed"])
             return simple_carried_out(list_now, supplier_now, *chosen, prior, lang)
-        if not isinstance(prior,dict):
-            return gr.update(),gr.update(),gr.update(interactive=False),None
+        if not isinstance(prior, dict):
+            return gr.update(), gr.update(), gr.update(interactive=False), None
         try:
             with pr.LOCK:
-                _,_,state=review_prices(list_now,supplier_now,chosen,lang,prior)
-                if state!=prior:
-                    return unviewed(lang,STRINGS[lang]["pricelist_changed"])
-                result,message=pr.prepare(Path(list_now),cases_root,state,picks or [],checks or [],approved,live.now().clock(),lang)
-            return result,message,gr.update(interactive=False),None
+                _, _, state = review_prices(list_now, supplier_now, chosen, lang, prior)
+                if state != prior:
+                    return unviewed(lang, STRINGS[lang]["pricelist_changed"])
+                result, message = pr.prepare(Path(list_now), cases_root, state, picks or [], checks or [], approved,
+                                             live.now().clock(), lang)
+            return result, message, gr.update(interactive=False), None
+        except LookupError as error:                     # a sentence for the buyer, such as settings that changed since the view
+            return unviewed(lang, str(error) if type(error) is LookupError else STRINGS[lang]["pricelist_changed"])
         except Exception as error:
-            return unviewed(lang, STRINGS[lang]["settings_failed"].format(code=type(error).__name__)+" "+STRINGS[lang]["pricelist_changed"])
+            return unviewed(lang, STRINGS[lang]["settings_failed"].format(code=type(error).__name__) + " "
+                            + STRINGS[lang]["pricelist_changed"])
 
-    def options_enabled(state,picks,checks,approved):
-        if not state or "eligible" not in state: return gr.update(interactive=False)
-        valid=bool(picks or checks) and (not picks or approved) and set(picks or [])<=set(state["eligible"]) and set(checks or [])<=set(state["checks"])
+    def options_enabled(state, picks, checks, approved):
+        """Whether "Op de lijst In Exact invoeren zetten" is active for a view of the full comparison: something is ticked, every
+        tick is a choice of the view, and ticked price changes carry the buyer's approval."""
+        if not state or "eligible" not in state:
+            return gr.update(interactive=False)
+        valid = (bool(picks or checks) and (not picks or approved) and set(picks or []) <= set(state["eligible"])
+                 and set(checks or []) <= set(state["checks"]))
         return gr.update(interactive=bool(valid))
 
     def toggle_controls(path):
+        """A PDF has no columns to point out: the row of the column fields, its hint, the line of the price column and the tick
+        box of the full comparison are hidden while the list chosen is a PDF."""
         return tuple(gr.update(visible=not pr.pdf(path)) for _ in range(4))
+
+    def pricelist_mode_relabelled(lang):
+        """The page's language switched: the tick box of the full comparison in that language."""
+        return gr.update(label=modes[lang])
+
+    def pricelist_choices_shown(state, lang):
+        """A view arrived or went: what it offers to choose (price_review.choices), the tasks' tick boxes with their count, and
+        the row of "Alles selecteren" and "Selectie wissen" above them, shown while the view has a task."""
+        updates = list(pr.choices(gr, state, lang))
+        total = len((state or {}).get("checks", {}))
+        dutch = lang == "nl"
+        updates[2]["label"] = ("Ontbrekende artikelen en prijzen" if dutch else "Missing items and prices") + f" ({total})"
+        return (*updates, gr.update(visible=bool(total)),
+                gr.update(value=f"Alles selecteren ({total})" if dutch else f"Select all ({total})"),
+                gr.update(value="Selectie wissen" if dutch else "Clear selection"))
+
+    def pricelist_tasks_ticked(state, picks, approved, every):
+        """"Alles selecteren" or "Selectie wissen" above the tasks: every task of the view ticked, or none, and the press active
+        as options_enabled says."""
+        if not state or "checks" not in state:
+            return [], gr.update(interactive=False)
+        ticked = list(state["checks"]) if every else []
+        return ticked, options_enabled(state, picks, ticked, approved)
+
+    def pricelist_tasks_all(state, picks, approved):
+        return pricelist_tasks_ticked(state, picks, approved, True)
+
+    def pricelist_tasks_none(state, picks, approved):
+        return pricelist_tasks_ticked(state, picks, approved, False)
+
+    def pricelist_prices_all(state):
+        """"Alle prijswijzigingen kiezen": every price change of the view ticked, the approval left to the buyer."""
+        return list((state or {}).get("eligible", {})), False, gr.update(interactive=False)
+
+    def pricelist_prices_ticked(state, picks, checks):
+        """A price change ticked or unticked: the approval is asked again, so the press waits for it."""
+        return False, options_enabled(state, picks, checks, False)
 
     def pricelist_table_shown(data, language_now: str) -> tuple:
         """The comparison table changed or opened: show the table while it holds rows, or the empty-state line in its place."""
@@ -5291,41 +5362,6 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             unset = False
         return gr.update(visible=unset, value=STRINGS[language_now]["other_setup"])
 
-    gr.HTML("", head="""<style>
-    #pricelist-result > #pricelist-table { flex: none !important; min-height: 250px !important; }
-    #list-selected-prices, #list-selected-checks, #price-todo-items {max-height:205px;overflow:auto;}
-    #list-selection, #price-todo {gap:8px; padding: 8px; border: 1px solid var(--ia-line);border-radius:8px;}
-    #price-todo {flex:0 0 auto;max-height:250px;overflow:auto;}
-    #price-todo-items {max-height:128px;}
-    #list-selection label, #price-todo label {overflow-wrap:anywhere; font-size:14px;}
-    #pricelist-body:has(#pricelist-table) #pricelist-aside {display:none;}
-    #pricelist-note .prose {max-width:none;}
-    #pricelist-note .prose p {margin:0 0 5px;}
-    @media(min-width:1100px){
-      #pricelist-body#pricelist-body:has(#pricelist-table) #pricelist-result#pricelist-result {
-        contain:none; align-self:start; grid-row:1 / span 20 !important;
-      }
-      #pricelist-body:has(#pricelist-table) #pricelist-tier {display:none;}
-    }
-    
-    #list-selection#list-selection {padding:12px!important;gap:10px!important;min-width:0;}
-    #list-selection #missing-tools {gap:8px!important;flex-wrap:wrap!important;}
-    #list-selection #missing-tools button {font-size:15px!important;line-height:1.3!important;min-height:40px!important;white-space:normal!important;}
-    #list-selection #missing-all {background:#006854!important;color:white!important;border-color:#006854!important;}
-    #list-selection #missing-clear {background:white!important;color:#163444!important;border:1px solid #89a1aa!important;}
-    #list-selection #list-selected-checks,#list-selection #list-selected-prices {max-height:320px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable;min-width:0!important;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) .wrap,
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) div:has(> label input[type=checkbox]) {
-        display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:0!important;width:100%!important;min-width:0!important;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input[type=checkbox]) {
-        display:flex!important;align-items:center!important;justify-content:flex-start!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
-        flex:0 0 auto!important;gap:12px!important;min-height:42px!important;padding:9px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid #d6e0e5!important;border-radius:0!important;background:white!important;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input[type=checkbox]) span {
-        font-size:16px!important;line-height:1.45!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#152f40!important;font-variant-numeric:tabular-nums;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) input[type=checkbox] {flex:none!important;width:18px!important;height:18px!important;margin:0!important;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input:checked) {background:#e2f5ef!important;}
-    :is(#list-selected-checks,#list-selected-prices,#price-todo-items) label:has(input):hover {background:#eef5f8!important;}
-</style>""", container=False,padding=False,js_on_load=None)
     with gr.Row(elem_id="pricelist-empty"):           # round 2: the notice with "Instellen" beside it (pricelist_setup_shown)
         notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
         setup = gr.Button(first["other_setup"], visible=False, variant="primary", scale=0, min_width=120, elem_id="pricelist-setup")
@@ -5362,14 +5398,16 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                      "en": "Check currencies and missing items (turn off for matching currencies and item codes)"}
             detailed = gr.Checkbox(value=True, label=modes["nl"], elem_id="list-detailed")
             view = gr.Button(first["pricelist_view"], elem_id="pricelist-view")
-            with gr.Column(visible=False,elem_id="list-selection") as selection:
-                all_prices = gr.Button("Alle prijswijzigingen kiezen",elem_id="list-all-prices",size="sm")
-                selected_prices = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-prices")
-                confirmed = gr.Checkbox(value=False,elem_id="list-confirmed")
-                with gr.Row(visible=False,elem_id="missing-tools") as missing_tools:
-                    missing_all = gr.Button("Alles selecteren",elem_id="missing-all",min_width=130,scale=1)
-                    missing_clear = gr.Button("Selectie wissen",elem_id="missing-clear",min_width=130,scale=1)
-                selected_checks = gr.CheckboxGroup(choices=[],value=[],elem_id="list-selected-checks")
+            # what a view of the full comparison offers to choose (pricelist_choices_shown): the price changes with the buyer's
+            # approval, and the tasks for the tab "In Exact invoeren", each one under the other
+            with gr.Column(visible=False, elem_id="list-selection") as selection:
+                all_prices = gr.Button("Alle prijswijzigingen kiezen", elem_id="list-all-prices", size="sm")
+                selected_prices = gr.CheckboxGroup(choices=[], value=[], elem_id="list-selected-prices")
+                confirmed = gr.Checkbox(value=False, elem_id="list-confirmed")
+                with gr.Row(visible=False, elem_id="missing-tools") as missing_tools:
+                    missing_all = gr.Button("Alles selecteren", elem_id="missing-all", min_width=130, scale=1)
+                    missing_clear = gr.Button("Selectie wissen", elem_id="missing-clear", min_width=130, scale=1)
+                selected_checks = gr.CheckboxGroup(choices=[], value=[], elem_id="list-selected-checks")
             with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
                 table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
                 table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table",
@@ -5393,41 +5431,27 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                                outputs=[export_note, supplier, state, list_part, table, note, carry, viewed, notice]).then(
         removal_shown, inputs=export_note, outputs=[confirm, remove_note, export_note, asked_remove], show_progress="hidden")
     gr.on(triggers=[no_button.click, supplier.change], fn=remove_kept, outputs=[confirm, asked_remove], show_progress="hidden")
-    language.change(lambda lang: gr.update(label=modes[lang]), inputs=language, outputs=detailed, show_progress="hidden")
-    list_file.change(toggle_controls,inputs=[list_file],outputs=[list_columns_row,hint,tier,detailed],queue=False,show_progress="hidden")
-    def show_price_choices(s,lang):
-        updates=list(pr.choices(gr,s,lang))
-        total=len((s or {}).get("checks",{}))
-        nl=lang=="nl"
-        updates[2]["label"]=("Ontbrekende artikelen en prijzen" if nl else "Missing items and prices")+f" ({total})"
-        return (*updates,gr.update(visible=bool(total)),
-                gr.update(value=f"Alles selecteren ({total})" if nl else f"Select all ({total})"),
-                gr.update(value="Selectie wissen" if nl else "Clear selection"))
-
-    viewed.change(show_price_choices,inputs=[viewed,language],
-                  outputs=[selection,selected_prices,selected_checks,confirmed,all_prices,missing_tools,missing_all,missing_clear],show_progress="hidden")
-
-    def missing_controls(s,picks,approved,choose):
-        if not s or "checks" not in s:
-            return [],gr.update(interactive=False)
-        checked=list(s["checks"]) if choose else []
-        return checked,options_enabled(s,picks,checked,approved)
-
-    missing_all.click(lambda s,p,a:missing_controls(s,p,a,True),
-                      inputs=[viewed,selected_prices,confirmed],outputs=[selected_checks,carry],show_progress="hidden")
-    missing_clear.click(lambda s,p,a:missing_controls(s,p,a,False),
-                        inputs=[viewed,selected_prices,confirmed],outputs=[selected_checks,carry],show_progress="hidden")
-    all_prices.click(lambda s:(list((s or {}).get("eligible",{})),False,gr.update(interactive=False)),inputs=[viewed],
-                     outputs=[selected_prices,confirmed,carry],show_progress="hidden")
-    selected_prices.input(lambda state,picks,checks:(False,options_enabled(state,picks,checks,False)),
-                          inputs=[viewed,selected_prices,selected_checks],outputs=[confirmed,carry],show_progress="hidden")
-    gr.on(triggers=[selected_checks.input,confirmed.input],
-          fn=options_enabled,inputs=[viewed,selected_prices,selected_checks,confirmed],outputs=carry,show_progress="hidden")
+    language.change(pricelist_mode_relabelled, inputs=language, outputs=detailed, show_progress="hidden", queue=False)
+    list_file.change(toggle_controls, inputs=[list_file], outputs=[list_columns_row, hint, tier, detailed], queue=False, show_progress="hidden")
+    viewed.change(pricelist_choices_shown, inputs=[viewed, language],
+                  outputs=[selection, selected_prices, selected_checks, confirmed, all_prices, missing_tools, missing_all, missing_clear],
+                  show_progress="hidden")
+    missing_all.click(pricelist_tasks_all, inputs=[viewed, selected_prices, confirmed], outputs=[selected_checks, carry],
+                      show_progress="hidden")
+    missing_clear.click(pricelist_tasks_none, inputs=[viewed, selected_prices, confirmed], outputs=[selected_checks, carry],
+                        show_progress="hidden")
+    all_prices.click(pricelist_prices_all, inputs=[viewed], outputs=[selected_prices, confirmed, carry], show_progress="hidden")
+    selected_prices.input(pricelist_prices_ticked, inputs=[viewed, selected_prices, selected_checks], outputs=[confirmed, carry],
+                          show_progress="hidden")
+    gr.on(triggers=[selected_checks.input, confirmed.input], fn=options_enabled,
+          inputs=[viewed, selected_prices, selected_checks, confirmed], outputs=carry, show_progress="hidden")
     list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language, detailed], outputs=[*chosen, table, note, carry, viewed])
     gr.on(triggers=[field.input for field in [*chosen, detailed]], fn=pricelist_column_chosen, outputs=[carry, viewed])
     view.click(pricelist_shown, inputs=[list_file, supplier, *chosen, language, detailed], outputs=[table, note, carry, viewed]).then(
         None, js=_COUNT_INTO_VIEW, show_progress="hidden")                     # the count line and the press under it into view
-    carried = carry.click(pricelist_carried_out, inputs=[list_file, supplier, *chosen, viewed, language, selected_prices, selected_checks, confirmed], outputs=[table, note, carry, viewed])
+    carried = carry.click(pricelist_carried_out,
+                          inputs=[list_file, supplier, *chosen, viewed, language, selected_prices, selected_checks, confirmed],
+                          outputs=[table, note, carry, viewed])
     if hand_label_read is not None:                  # the label of "In Exact invoeren" follows the press at once, not at the timer
         carried.then(hand_label_read, inputs=language, outputs=hand_tab, show_progress="hidden", queue=False)
     gr.on(triggers=[table.change, pricelist_tab.select], fn=pricelist_table_shown, inputs=[table, language],

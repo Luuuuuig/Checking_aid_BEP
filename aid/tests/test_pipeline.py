@@ -4164,8 +4164,15 @@ def reread_outcome(r) -> tuple:
 
 
 def reread_steps(c, base) -> dict[str, bytes]:
-    """The bytes of every step file of a case, by name, with the folder `base` that the run was made in written as ROOT, so that the steps of two runs in two folders compare."""
-    return {path.name: path.read_bytes().replace(str(base).encode(), b"ROOT") for path in sorted((c.root / "steps").iterdir())}
+    """The bytes of every step file of a case, by name, with the folder `base` that the run was made in written as ROOT, so that the steps of two runs in two folders compare.
+    The folder is replaced as a step file writes it, which on Windows is with each backslash doubled, and then as it is."""
+    forms = [form.encode() for form in dict.fromkeys((json.dumps(str(base))[1:-1], str(base)))]
+
+    def rooted(data: bytes) -> bytes:
+        for form in forms:
+            data = data.replace(form, b"ROOT")
+        return data
+    return {path.name: rooted(path.read_bytes()) for path in sorted((c.root / "steps").iterdir())}
 
 
 def reread_run(tmp_path, madeup_out, *answers, **settings):

@@ -156,7 +156,7 @@ const check = (name, ok, got) => {
 
   // a row entered leaves with its buttons, and the rows left keep theirs
   await page.locator('#hand-rows label input').nth(0).check();
-  await page.getByRole('button', { name: 'Aangevinkte regels zijn ingevoerd' }).first().click();
+  await page.getByRole('button', { name: 'In Exact invoeren' }).first().click();
   await page.waitForFunction(() => {
     const labels = document.querySelectorAll('#hand-rows [data-testid="checkbox-group"] > label');
     const holders = document.querySelectorAll('#hand-rows .hand-copy');
