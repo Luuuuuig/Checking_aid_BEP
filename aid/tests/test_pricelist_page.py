@@ -3017,3 +3017,19 @@ def test_pdf_and_detailed_spreadsheet_checks(tmp_path, madeup_out):
     saved = called(page, "pricelist_carried_out", CARRIED_OUT, listed, "S01", *columns, state, "nl",
                    ["KM-1001"], list(state["checks"]), True)
     assert "1 prijswijziging" in saved["note"] and "2" in saved["note"]
+
+
+def test_filing_the_export_keeps_its_codes_on_disk_and_a_removal_takes_them_away(tmp_path, madeup_out):
+    """"Inkoopprijzen opnemen" keeps what the full comparison needs of the export beside the supplier's stored prices, so that a new
+    page (no memory of the filing) compares in full without the line about missing codes; "Ja, weghalen" takes it away with them."""
+    from aid.pricelist import remove_stored, stored_prices
+    page, d, _ = pricelist_page(tmp_path, madeup_out)
+    filed(page, tmp_path, "S01")
+    codes = stored_prices(d.settings.cases_root)["S01"].codes
+    assert codes is not None and set(codes) == set(stored_prices(d.settings.cases_root)["S01"].prices)
+    listed = price_list(tmp_path, "supplier.csv", [("KM-1001", "15"), ("KM-1003", "7")], titles=("SKU", "Price"))
+    fields = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", "nl", True)
+    columns = [fields[name]["value"] for name in COLUMN_FIELDS]
+    view = called(page, "pricelist_shown", PRICELIST_SHOWN, listed, "S01", *columns, "nl", True)
+    assert "Neem de export opnieuw op" not in view["note"] and view["viewed"] is not None
+    assert remove_stored(d.settings.cases_root, "S01") == "S01" and "S01" not in stored_prices(d.settings.cases_root)

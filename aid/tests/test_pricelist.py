@@ -1341,6 +1341,26 @@ def test_a_name_that_is_no_name_in_a_row_of_the_export_is_refused_with_its_row(t
 
 
 
+def test_the_codes_of_an_export_are_read_back_and_an_old_file_without_them_is_read_as_before(tmp_path):
+    """A file written with the codes is read back with them, a file from before them is read with codes None, and codes that are not
+    four texts for exactly the stored articles make the file one that is not read (ValueError), as any other fault of the file."""
+    from aid.pricelist import keep_codes
+    root = tmp_path / "cases"
+    store_current(root, articles(tmp_path / "a.csv", [["KM-1001", "Slang", "12,50"]]), ARTICLE_COLUMNS, True, STORED, "S01")
+    assert stored_prices(root)["S01"].codes is None
+    one = stored_prices(root)["S01"]
+    assert keep_codes(root, "s01", one, {"KM-1001": ("KM-1001", "AX-1", "EUR", "pcs")})
+    assert stored_prices(root)["S01"].codes == {"KM-1001": ("KM-1001", "AX-1", "EUR", "pcs")} and stored_prices(root)["S01"].prices == one.prices
+    with pytest.raises(ValueError):
+        keep_codes(root, "S01", one, {"KM-9999": ("a", "b", "c", "d")})                  # not the articles of the prices
+    file = root / "exact" / ARTICLES_FILE
+    data = json.loads(file.read_text(encoding="utf-8"))
+    data["suppliers"]["S01"]["codes"]["KM-1001"] = ["only", "three", "texts"]
+    file.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError):
+        stored_prices(root)
+
+
 def test_a_suppliers_stored_prices_and_kept_columns_are_removed_whole_or_not_at_all(tmp_path, monkeypatch):
     """Ruling Z19 (b): remove_stored takes away the stored prices of one supplier and the columns kept for its price list, by its
     stored name whatever the capitals and spaces of the name given, and nothing else; a name that is not stored removes nothing; and

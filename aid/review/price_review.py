@@ -18,6 +18,16 @@ UNITS = set(
     "EUR USD GBP CHF JPY CNY CAD AUD NZD DKK NOK SEK HKD SGD INR KRW TRY MXN PLN HUF CZK RON ISK BGN ILS IDR MYR PHP THB ZAR BRL AED SAR TWD RUB UAH VND PKR KWD BHD QAR EGP MAD CLP ARS COP".split()
 )
 CUR = re.compile(r"(?<![A-Z])(?:" + "|".join(sorted(UNITS)) + r"|RMB)(?![A-Z])|[€£¥$]", re.I)
+_GAP = r"[\s\-]+"
+_L = r"(?<![^\W\d_])(?:"
+_R = r")(?![^\W\d_])"
+NAMES = {
+    "EUR": r"euro(?:['\u2019]?s)?",
+    "USD": r"(?:us|u\.\s?s\.|amerikaanse|amerikanische[rsnm]?|american)" + _GAP + r"d[oö]llars?",
+    "GBP": r"(?:(?:pounds?|ponden|pond|pfund)" + _GAP + r"sterling|(?:brits[e]?|british|britische[rsnm]?)" + _GAP
+    + r"(?:pond|pounds?|pfund))",
+}
+NAME = re.compile("|".join("(?P<%s>%s)" % (code, text) for code, text in NAMES.items()).join((_L, _R)), re.I)
 CODE = set(
     "artikel artikelcode artikelnummer artikelnr artnr item itemcode itemnumber itemno part partno partnumber productcode code sku artikelcodeleverancier suppliercode supplieritemcode itemid productid artikelnrleverancier artikelnummerleverancier referentie reference ref bestelnr productnummer artno pn artikelid art".split()
 )
@@ -48,11 +58,22 @@ def cell(row, i):
     return row[i].strip() if i is not None and i < len(row) else ""
 
 
-def currency(*values):
+def bare(s):
+    """The text without its currency codes, signs and plain currency names, so that what is left can be read as a title or a number."""
+    return NAME.sub("", CUR.sub("", s))
+
+
+def currency(*values, names=True):
+    """The one currency that the texts name, as a code; "" when they name none and "?" when they name more than one. A code or a
+    sign counts, and so does the plain name of the euro, the US dollar or the pound sterling in Dutch, English or German as a
+    whole word or phrase (Euro, US-dollar, Britse pond). A bare dollar, pond, pound or Pfund names no single currency, and a word
+    that only contains a name (Europe, Eurocent) names none. With names=False only codes and signs count."""
     codes = set()
     for v in values:
         for x in CUR.findall(v):
             codes.add({"€": "EUR", "£": "GBP", "RMB": "CNY"}.get(x.upper(), x.upper()))
+        for m in NAME.finditer(v) if names else ():
+            codes.add(m.lastgroup)
     if codes & {"USD", "AUD", "CAD", "NZD", "SGD", "HKD", "MXN"}:
         codes.discard("$")
     if codes & {"JPY", "CNY"}:
@@ -61,6 +82,7 @@ def currency(*values):
 
 
 def explicit(s):
+    """The currency of one cell as a code, "?" when the cell says something that is no single known currency, "" when it is empty."""
     return currency(s) or ("?" if s.strip() else "")
 
 
@@ -85,9 +107,11 @@ def rates():
 
 
 def amount(s, whole=False):
+    """The positive amount that a cell holds beside a currency code, sign or plain name, or None when it holds no such number. With
+    whole=True a number such as 4.254 is read as whole units."""
     from aid.pricelist import normalize_number
 
-    x = CUR.sub("", s).strip()
+    x = bare(s).strip()
     if not re.fullmatch(r"\d[\d., ]*", x):
         return None
     if whole and re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", x):
@@ -96,8 +120,27 @@ def amount(s, whole=False):
     return D(v) if v and D(v) > 0 else None
 
 
+ADVICE_TITLES = re.compile(
+    r"(?:\w*advies(?:verkoop)?prij(?:s|zen)\w*|\bconsumentenprij(?:s|zen)\w*"
+    r"|\b(?:bruto|brutto)[\s-]?prij(?:s|zen)\w*|\bbrutto[\s-]?preis\w*|\bcatalogusprij(?:s|zen)\w*|\blijstprij(?:s|zen)\w*"
+    r"|\blist[\s-]?price\w*|\bretail\b|\brrp\b|\bmsrp\b|\bgross\s+price\w*|\bconsumer\s+price\w*"
+    r"|\buvp\b|\bunverbindliche\s+preisempfehlung\w*|\blistenpreis\w*|\bkatalogpreis\w*|\bendverbraucherpreis\w*"
+    r"|\bprix\s+publics?\b|\bprix\s+de\s+vente\s+conseill\w+|\bprix\s+catalogue\b|\bprix\s+brut\b"
+    r"|\bprix\s+de\s+liste\b|\bprix\s+conseill\w+)",
+    re.I,
+)
+NET_PHRASE = re.compile(r"\bnet(?:to)?[\s-]*\w+", re.I)
+ADVICE_MARK = {"nl": "adviesprijs", "en": "advisory price"}
+
+
 def retail(s):
-    return bool(re.search(r"\b(?:adviesprijs\w*|retail|list price|catalogusprijs|brutoprijs|rrp|msrp|uvp)\b", s, re.I))
+    """True when a price column's title or the text above a table names an advisory, list, gross or consumer price, in Dutch,
+    English, German or French, as a whole word or phrase in any capitals. A net or purchase price (Nettopreis, nettoprijs, net
+    price, prix net, inkoopprijs, Einkaufspreis) is not one, and the ambiguous verkoopprijs, Verkaufspreis and prix de vente are
+    left unmarked. A phrase that starts with net, netto or netto- (Netto-Listenpreis, net list price, netto lijstprijs) is a net
+    price too and is left out before the title is read. Adviesverkoopprijs and its plural count; a bare PVC does not, since it also
+    means polyvinyl chloride (PVC buis 32 mm)."""
+    return bool(ADVICE_TITLES.search(NET_PHRASE.sub(" ", s or "")))
 
 
 def tier(s):
@@ -111,6 +154,7 @@ def tier(s):
 
 
 def auto(titles, filled):
+    """Fill the column choices that are still empty with the one title that fits each, ignoring a currency in a price title."""
     for col, options in (
         ("item_code", CODE),
         ("price", PRICE),
@@ -119,7 +163,7 @@ def auto(titles, filled):
         ("valid_to", {"geldigtot", "validto"}),
     ):
         if not filled.get(col):
-            hits = [t for t in titles if key(CUR.sub("", t) if col == "price" else t) in options]
+            hits = [t for t in titles if key(bare(t) if col == "price" else t) in options]
             if len(hits) == 1:
                 filled[col] = hits[0]
     return filled
@@ -170,8 +214,64 @@ def sheet(path, cols):
         cc = currency(unitcode, cols["price"], value) if unitcode != "?" else "?"
         measure = cell(table[no - 1], unit)
         problem = tier(cols["price"]) or raw["min_quantity"] not in ("", "1", "1.0") or not piece(measure)
+        raw["list_unit"] = measure      # kept for price_basis; not a column of the aid, so it is no part of a row's terms
         items.append((raw["item_code"], amount(value), cc, str(no), raw, problem))
     return items, retail(cols["price"]), 0
+
+
+def number_text(x, nl):
+    """A decimal number as the buyer reads it: two decimals when it has no more, else all of them, with a comma in Dutch."""
+    s = format(x, ".2f") if x == x.quantize(D(".01")) else format(x, "f")
+    return s.replace(".", ",") if nl else s
+
+
+def price_basis(raw, title, problem):
+    """For how many pieces a listed price is given, as text: "1" when nothing says otherwise, a whole number such as "10" when the
+    basis column, the title of the price column or the list's own unit names one, and "?" when the list shows that the price may not
+    be per piece but not for how many (a basis that cannot be read, a price tier or a unit that is no piece, or two numbers that
+    disagree). A row without such cells (a PDF) is "?" when it was flagged for review (`problem`)."""
+    from aid.schema import normalize_basis
+
+    cell = (raw.get("basis") or "").strip()
+    unit = (raw.get("list_unit") or "").strip()
+    found = set()
+    unreadable = False
+    if cell:
+        found.add(normalize_basis(cell))
+    if title:
+        found.add(normalize_basis(title))
+        unreadable = unreadable or tier(title) and normalize_basis(title) is None
+    if unit:
+        found.add(normalize_basis(unit))
+        unreadable = unreadable or normalize_basis(unit) in (None, "1") and not piece(unit)
+    unreadable = unreadable or (not raw and bool(problem)) or (bool(cell) and normalize_basis(cell) is None)
+    numbers = found - {None, "1"}
+    if unreadable or len(numbers) > 1:
+        return "?"
+    return numbers.pop() if numbers else "1"
+
+
+def task_price(v, lang):
+    """The price of a task as the buyer reads it, in the language. A task that carries an amount (field amount, with currency and
+    basis) says the amount, the currency code or that the list names none (or that it is unclear), and for how many pieces the
+    price is given when that is not one, or that it may not be per piece; for example "28,50 EUR per 10 stuks". A task stored
+    before these fields existed shows its price as it was stored."""
+    if not v.get("amount"):
+        return v.get("price", "")
+    nl = lang == "nl"
+    cur = v.get("currency", "")
+    basis = v.get("basis", "1")
+    text = number_text(D(v["amount"]), nl) + (" " + cur if cur and cur != "?" else "")
+    if basis not in ("1", "?"):
+        text += (" per " + basis + " stuks") if nl else (" per " + basis + " pieces")
+    notes = []
+    if not cur:
+        notes.append("geen valuta op de lijst" if nl else "the list names no currency")
+    elif cur == "?":
+        notes.append("valuta onduidelijk" if nl else "currency unclear")
+    if basis == "?":
+        notes.append("prijs misschien niet per stuk" if nl else "price may not be per piece")
+    return text + (" (" + "; ".join(notes) + ")" if notes else "")
 
 
 def piece(m):
@@ -192,6 +292,10 @@ def piece(m):
 
 
 def readpdf(path):
+    """Read the price rows of a PDF with a text layer on this PC: the items, whether the list is a list of advised prices and how
+    many tables were missed. The currency of a row is a code or sign in the row, or a code, sign or plain name beside the price
+    column, else the one above the table; a currency name elsewhere in a row, as in a description, is not taken for it. In the
+    header row only a title, a code or a sign marks the price column, never a lone currency name such as Euro."""
     import pdfplumber
 
     if not 0 < path.stat().st_size <= 32 * 1024 * 1024:
@@ -214,7 +318,7 @@ def readpdf(path):
             for j, row in enumerate(lines):
                 codes = [w for w in row if key(w["text"]) in CODE]
                 prices = [w for w in row if key(CUR.sub("", w["text"])) in PRICE] or [
-                    w for w in row if currency(w["text"])
+                    w for w in row if currency(w["text"], names=False)
                 ]
                 if codes and prices:
                     headers.append((j, codes[0], prices))
@@ -267,7 +371,11 @@ def readpdf(path):
                         x = cand[0]["text"]
                         if whole or not re.fullmatch(r"\d{1,3}[.,]\d{3}", CUR.sub("", x).strip()):
                             val = amount(x, whole)
-                    marks = [w["text"] for w in row if w is not ids[0] and currency(w["text"])]
+                    marks = [
+                        w["text"]
+                        for w in row
+                        if w is not ids[0] and currency(w["text"], names=w["x1"] >= pc["x0"] - 12)
+                    ]
                     unit = currency(*marks) or cc
                     items.append((ident, val, unit, str(num), {}, tier(lead) or tier(" ".join(w["text"] for w in row))))
     if not items:
@@ -289,7 +397,26 @@ def tasks(root):
     return data
 
 
-def inspect_list(path, name, stored, mapping, cols, root, now, lang, *, settings=None, keys=None, preview_state=None):
+def keep_export_codes(root, path, columns, comma, name):
+    """Read what the full comparison needs of the Exact export at `path` for the supplier `name` (crosswalk) and keep it on disk
+    beside the supplier's stored prices (pricelist.keep_codes), where it belongs to exactly those prices. Returns whether it was
+    kept; raises when the export cannot be read for the supplier's stored articles, and then the prices stay stored without codes."""
+    from aid import pricelist as pl
+
+    held = pl.stored_prices(root)
+    one = held[pl.supplier_named(name, held)]
+    _, codes = crosswalk(path, columns, comma, one, name)
+    return pl.keep_codes(root, name, one, codes)
+
+
+def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, keys=None, preview_state=None):
+    """The price list at `path` compared in full with the Exact export of the supplier `name`: (the table, the note, the view).
+    `stored` is the stored prices of every supplier (pricelist.stored_prices). The codes and currencies of the export are read from
+    the supplier's stored prices on disk, so this works right after a start of the page. Stored prices from before the codes were
+    kept have none: they are compared by the Exact code alone, with no supplier code and no currency of Exact, and the note under
+    the table says so and how to get the supplier's own codes. A supplier without stored prices raises LookupError with its sentence. A task for an article the export lacks carries
+    the amount (as the list gives it, before any conversion), the currency, the basis and the problem flag of that article's own
+    row, not those of any other row of the list."""
     from aid import pricelist as pl
     from aid.review import pricelist_page as pp
 
@@ -299,18 +426,24 @@ def inspect_list(path, name, stored, mapping, cols, root, now, lang, *, settings
         return a if nl else b
 
     def fmt(x):
-        s = format(x, ".2f") if x == x.quantize(D(".01")) else format(x, "f")
-        return s.replace(".", ",") if nl else s
+        return number_text(x, nl)
 
-    meta = mapping.get(name)
-    if not meta or meta[0] != stored.get(name):
-        raise LookupError(
+    if name not in stored:
+        raise LookupError(pp.STRINGS[lang]["pricelist_state_none"].format(supplier=name))
+    refs = stored[name].codes
+    notes = set()
+    if refs is None:
+        refs = {code: (code, "", "", "") for code in stored[name].prices}
+        notes.add(
             t(
-                "Klik opnieuw op Inkoopprijzen opnemen met de export uit Exact.",
-                "File the Exact export again to load the codes and currency.",
+                "De inkoopprijzen zijn opgenomen zonder de codes van de export: de artikelen zijn vergeleken op de Exact-code, "
+                "zonder leverancierscode en zonder valuta uit Exact. Neem de export opnieuw op met Inkoopprijzen opnemen "
+                "voor de eigen codes van de leverancier.",
+                "The purchase prices were filed without the codes of the export: articles are matched by the Exact code alone, "
+                "with no supplier code and no Exact currency. File the export again with Inkoopprijzen opnemen to use the "
+                "supplier's own codes.",
             )
         )
-    refs = meta[1]
     current, stamp = pl.current_prices(root, name)
     prior = pp.listed(root, stamp)
     shared = pl.with_others(pl.also_held(stored, name), pl.others_asking(prior.asked, name, root))
@@ -336,20 +469,25 @@ def inspect_list(path, name, stored, mapping, cols, root, now, lang, *, settings
             continue
         groups[next(iter(keys)) if keys else ident].append(item)
     counts = defaultdict(int)
-    eligible, checks, sources, raws, info = {}, {}, {}, {}, {}
+    eligible, checks, sources, raws, info, given = {}, {}, {}, {}, {}, {}
     existing = tasks(root)
 
-    def todo(kind, code, price="", where=""):
+    def todo(kind, code, price="", where="", **fields):
+        """Keeps a task for the buyer (an article the export lacks, or a price the list lacks) unless one is open or was closed
+        before. A task from a list of advisory prices carries advisory=True; a task from any other list has no such field. `fields`
+        are the amount, currency and basis of the listed price of an article the export lacks, which the panel formats when shown."""
         k = hashlib.sha256(repr((name.casefold(), kind, code.casefold())).encode()).hexdigest()
         if existing.get(k, {}).get("closed") is None and k in existing:
             return
-        checks[k] = dict(name=name, kind=kind, code=code, price=price, where=where, file=path.name, digest=digest)
+        checks[k] = dict(name=name, kind=kind, code=code, price=price, where=where, file=path.name, digest=digest, **fields)
+        if advice:
+            checks[k]["advisory"] = True
 
     fx = None
-    notes = set()
     output = []
     for code, options in groups.items():
         ident, value, cc, location, raw, problem = options[0]
+        given[code] = (value, cc, raw, problem)
         internal, vendor, target, measure = refs.get(code, (code, "", "", ""))
         desc = internal + (" / " + vendor if vendor and vendor != internal else "")
         loc = ("p. " if pdf(path) else t("rij ", "row ")) + location
@@ -365,7 +503,7 @@ def inspect_list(path, name, stored, mapping, cols, root, now, lang, *, settings
                         i[1],
                         i[2],
                         i[5],
-                        tuple(sorted((k, v) for k, v in i[4].items() if k not in ("item_code", "price"))),
+                        tuple(sorted((k, v) for k, v in i[4].items() if k not in ("item_code", "price", "list_unit"))),
                     )
                     for i in options
                 }
@@ -445,7 +583,13 @@ def inspect_list(path, name, stored, mapping, cols, root, now, lang, *, settings
             status = t("Niet in Exact-export", "Missing from Exact export")
             if why:
                 status += " · " + why
-            todo("new", code, label, loc)
+            listed = {}
+            amount, currency, row_cells, flagged = given[code]
+            if label and amount is not None:
+                listed = dict(
+                    amount=format(amount, "f"), currency=currency, basis=price_basis(row_cells, cols.get("price", ""), flagged)
+                )
+            todo("new", code, label, loc, **listed)
         elif why or reason not in (None, "unchanged", pp.DIFFERS, pp.SHARED, pp.DROPPED, pp.TICKED):
             status = why or pp.STRINGS[lang].get(
                 "pricelist_outcome:" + pp.OUTCOMES.get(reason, ""), t("Controleren", "Check manually")
@@ -663,7 +807,8 @@ def panel(gr, app, hand_tab, refresh, language, root):
     """The tasks of the price lists on the tab "In Exact invoeren": the articles that an Exact export does not hold and the prices
     that a list does not give, as the buyer chose them on the tab "Prijslijst" (prepare). The panel is shown while a task is open:
     its heading with the count, "Alle taken selecteren", "Taakselectie wissen" and "Geselecteerde taken afronden" on one line, and
-    one tick box per task. Finishing a task closes it in the file of the tasks (todo_path) and writes nothing else: a task changes nothing in
+    one tick box per task; a task from a list of advisory prices (the field advisory) carries the mark "adviesprijs" ("advisory
+    price"), and a task stored before the mark existed shows without it. Finishing a task closes it in the file of the tasks (todo_path) and writes nothing else: a task changes nothing in
     Exact. Returns the function that binds the panel's listeners, which _hand_tab calls after its own, so that the listeners of the
     tab keep their order."""
     from aid.pricelist import _write_whole
@@ -684,7 +829,21 @@ def panel(gr, app, hand_tab, refresh, language, root):
                             held[task]["closed"] = datetime.now().isoformat()
                     _write_whole(todo_path(root), held)
                 rows = [
-                    (" · ".join(part for part in (v["code"], v["price"], words[v["kind"]], v["name"], v["where"]) if part), k)
+                    (
+                        " · ".join(
+                            part
+                            for part in (
+                                v["code"],
+                                task_price(v, language_now),
+                                words[v["kind"]],
+                                ADVICE_MARK[language_now] if v.get("advisory") else "",
+                                v["name"],
+                                v["where"],
+                            )
+                            if part
+                        ),
+                        k,
+                    )
                     for k, v in held.items()
                     if not v.get("closed")
                 ]
@@ -750,7 +909,9 @@ def choices(gr, state, lang):
     """What a view offers to choose on the tab "Prijslijst", as five updates: the part with the choices (shown while there is a
     price change or a task to choose), the tick boxes of the price changes (the article, its price now and the list's), the tick
     boxes of the tasks (an article that the export does not hold, a price that the list does not give), the tick box of the
-    buyer's approval (shown with the price changes, never ticked for the buyer) and "Alle prijswijzigingen kiezen"."""
+    buyer's approval (shown with the price changes, never ticked for the buyer) and "Alle prijswijzigingen kiezen". A price change or
+    task that comes from a list of advisory prices ends in the mark "adviesprijs" ("advisory price"), so that the buyer sees it where
+    the buyer decides."""
     nl = lang == "nl"
     state = state or {}
     options = state.get("eligible", {})
@@ -760,12 +921,14 @@ def choices(gr, state, lang):
         prev = state["current"][k]
         src = state["sources"][k]
         nums = prev + " → " + row[1] + " " + src["target"]
-        labels.append((k + " · " + (nums.replace(".", ",") if nl else nums), k))
+        label = k + " · " + (nums.replace(".", ",") if nl else nums)
+        labels.append((label + (" · " + ADVICE_MARK[lang] if src.get("retail") else ""), k))
     missing = [
         (
-            v["code"] + " · " + ("Niet in export" if nl else "Missing from export")
-            if v["kind"] == "new"
-            else v["code"] + " · " + ("Prijs opvragen" if nl else "Request price"),
+            v["code"]
+            + " · "
+            + (("Niet in export" if nl else "Missing from export") if v["kind"] == "new" else ("Prijs opvragen" if nl else "Request price"))
+            + (" · " + ADVICE_MARK[lang] if v.get("advisory") else ""),
             k,
         )
         for k, v in checks.items()

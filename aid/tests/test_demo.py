@@ -218,6 +218,29 @@ def test_the_demonstration_opens_the_price_list_tab_with_a_made_up_pair_of_files
     assert listed == {("KM-0406", "0.70"), ("KM-0424", "0.88")}
 
 
+def test_after_the_demonstration_start_the_full_comparison_of_the_made_up_list_works_without_filing_the_export(tmp_path):
+    """The steps of the folder's readme (choose S04, give the price list, press "Bekijken") hold with the tick box of the full
+    comparison on too: the demonstration start keeps the codes of the made-up export on disk with the stored prices, so a page
+    that starts afresh compares at once, with no line about missing codes."""
+    from aid.pricelist import stored_prices
+    from aid.review.page import build_app
+    from aid.tests.test_hand_tab import COLUMN_FIELDS, PRICELIST_SHOWN, SUPPLIER_CHOSEN, called
+    out = tmp_path / "demo"
+    assert main(["--out", str(out), "--demonstration"]) == 0
+    path = out / "settings.json"
+    settings = load_settings(path)
+    price_list = out / demo.SAMPLES / demo.SAMPLE_LIST
+    codes = stored_prices(settings.cases_root)["S04"].codes
+    assert codes is not None and codes["KM-0424"][0] == "KM-0424"
+    page = build_app(build_deps(settings, {}), settings_file=path)
+    chosen = called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, "S04", str(price_list), "nl")
+    fields = [chosen[name]["value"] for name in COLUMN_FIELDS]
+    view = called(page, "pricelist_shown", PRICELIST_SHOWN, str(price_list), "S04", *fields, "nl", True)
+    rows = {row[0].split(" / ")[0]: row for row in view["table"]["data"]}
+    assert "KM-0424" in rows and "KM-0400" in rows and "Neem de export opnieuw op" not in view["note"]
+    assert "Klik opnieuw" not in view["note"] and view["note"].count("prijsverschil") >= 1
+
+
 def assert_like_real_workbooks(export, price_list):
     """The two sample files look as such files look when the buyer opens them in Excel. The export of Exact holds its prices as
     number cells shown with two decimals, so Excel shows no "number stored as text" warning in it; none of them ends in a zero, as

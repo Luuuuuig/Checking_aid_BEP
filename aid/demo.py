@@ -39,8 +39,8 @@ address on example.com for each made-up supplier, so that a question has an addr
 suppliers as the own addresses of the test mode, so that its guard lets such a question be written; and the tab "Prijslijst" ready
 at once (demonstration_price_list): the columns of the export of articles (article_columns, article_decimal_comma), an installation
 step otherwise, a made-up export of the articles of S04 and S04's made-up price list in <out>/voorbeelden, the purchase prices of
-that export taken in for S04 and the columns of the price list kept, so that choosing S04, giving the price list and pressing
-"Bekijken" shows the comparison. A plain demo folder leaves article_columns empty: with it set, the review page counts the settings
+that export taken in for S04 with what the full comparison needs of it kept on disk beside them, and the columns of the price list
+kept, so that choosing S04, giving the price list and pressing "Bekijken" shows the comparison, the plain one and the full one. A plain demo folder leaves article_columns empty: with it set, the review page counts the settings
 as a company's and refuses --share, which the demonstration never uses. The batch's own run keeps the settings above, so that its
 cases are those of every other run.
 
@@ -70,6 +70,7 @@ from aid.pricelist import keep_columns, store_current
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.llm_client import AnthropicClient
 from aid.readers.supplier_llm import read_supplier_document
+from aid.review.price_review import keep_export_codes
 from aid.settings import Settings, load_settings
 
 PACKAGE = Path(__file__).resolve().parent
@@ -212,10 +213,12 @@ def demonstration_settings(path: Path) -> Path:
 def demonstration_price_list(out: Path, cases_root: Path) -> None:
     """The tab "Prijslijst" of the demonstration, ready at once (see the module docstring): the two made-up sample files in
     <out>/SAMPLES (write_samples), the purchase prices of SAMPLE_SUPPLIER taken in from the export as the tab's "Inkoopprijzen
-    opnemen" takes them in (store_current with the columns of the settings), and the columns of the supplier's price list kept as a
+    opnemen" takes them in (store_current with the columns of the settings), with what the full comparison needs of the export kept
+    beside them on disk as that press keeps it (price_review.keep_export_codes), and the columns of the supplier's price list kept as a
     press of "Op de lijst In Exact invoeren zetten" keeps them (keep_columns), so that its column fields fill themselves."""
     export, _ = write_samples(out)
     store_current(cases_root, export, ARTICLE_COLUMNS, True, datetime.now(), SAMPLE_SUPPLIER)
+    keep_export_codes(cases_root, export, ARTICLE_COLUMNS, True, SAMPLE_SUPPLIER)
     keep_columns(cases_root, SAMPLE_SUPPLIER, LIST_COLUMNS)
 
 

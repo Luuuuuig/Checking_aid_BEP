@@ -90,6 +90,13 @@ store_current keeps the prices of such an export in <cases_root>/exact/article_p
 
     {"suppliers": {"S01": {"stored_at": "2026-11-20T09:15:00", "file": "artikelen.xlsx", "prices": {"KM-1001": "12.50"}}}}
 
+What the full comparison of the tab needs of the export, the internal code, the supplier's code, the currency and the unit of each
+article (aid/review/price_review.py, crosswalk), is kept in the same entry, "codes": {"KM-1001": ["KM-1001", "AX-12", "EUR", "pcs"]},
+by keep_codes, which keeps it only while the entry still holds the very prices it was read for (the same time, file and prices). It
+belongs to those prices: a later store_current replaces the entry whole and so leaves it out until keep_codes is given the new one,
+and remove_stored takes it away with the entry. A file from before the codes were kept has no "codes" and is read as before
+(StoredPrices.codes is None), and the tab then compares by the Exact code alone.
+
 The supplier of a row is the one its supplier cell names; without a supplier column, the one the caller names. A newer export
 replaces, whole, the stored prices of each supplier it holds and leaves every other supplier's as they are, so that the export of one
 supplier's articles never takes away the prices of the others. A supplier is known by its name without regard to capitals and
@@ -547,6 +554,9 @@ class StoredPrices(NamedTuple):
     stored_at: str                               # when its export was stored: "2026-11-20T09:15:00"
     file: str                                    # the name of that export
     prices: dict[str, str]                       # item code -> the purchase price per piece, in normal form
+    codes: dict[str, tuple[str, str, str, str]] | None = None
+    # What the full comparison needs of the export, item code -> (the internal code, the supplier's code, the currency, the unit),
+    # kept with these prices by keep_codes; None for prices stored without it (an older store, or an export whose codes were not read)
 
 
 def read_articles(export: Path, columns: dict[str, str], decimal_comma: bool = False) -> Articles:
@@ -635,9 +645,8 @@ def store_current(cases_root: Path, export: Path, columns: dict[str, str], decim
             fresh.setdefault(name, {})[article.item_code] = article.price
         if fresh:
             at, file = now.isoformat(timespec="seconds"), Path(export).name
-            held.update({name: StoredPrices(at, file, prices) for name, prices in fresh.items()})
-            _write_whole(_articles_file(cases_root), {"suppliers": {name: {"stored_at": one.stored_at, "file": one.file, "prices": one.prices}
-                                                                    for name, one in held.items()}})
+            held.update({name: StoredPrices(at, file, prices) for name, prices in fresh.items()})    # the codes of the earlier export go
+            _write_whole(_articles_file(cases_root), _whole(held))
     return list(fresh), len(read.rows), sum(len(rows) for rows in read.left_out.values())
 
 
@@ -658,10 +667,53 @@ def stored_prices(cases_root: Path) -> dict[str, StoredPrices]:
             datetime.fromisoformat(at)
             if not (isinstance(file, str) and all(isinstance(value, str) for pair in prices.items() for value in pair)):
                 raise ValueError("no stored prices")
-            found[name] = StoredPrices(at, file, dict(prices))
+            found[name] = StoredPrices(at, file, dict(prices), _read_codes(one.get("codes"), prices))
     except (ValueError, TypeError, KeyError, AttributeError):         # no JSON, not UTF-8, or not the form store_current writes
         raise ValueError(f"{path.name} does not hold the stored article prices") from None
     return found
+
+
+def _whole(held: dict[str, StoredPrices]) -> dict:
+    """The content of the file of stored prices for these prices: each supplier's entry holds its prices and, when it has them, the
+    codes of the same export, so that one write keeps the two together."""
+    return {"suppliers": {name: {"stored_at": one.stored_at, "file": one.file, "prices": one.prices,
+                                 **({"codes": {code: list(refs) for code, refs in one.codes.items()}} if one.codes is not None else {})}
+                          for name, one in held.items()}}
+
+
+def _read_codes(codes: object, prices: dict[str, str]) -> dict[str, tuple[str, str, str, str]] | None:
+    """The codes of a supplier's entry as the file holds them: None for an entry without them (a file from before they were kept).
+    Anything else than four texts for each article of the entry's prices, and for no other, raises ValueError."""
+    if codes is None:
+        return None
+    if set(codes) != set(prices) or not all(isinstance(refs, list) and len(refs) == 4 and all(isinstance(x, str) for x in refs)
+                                            for refs in codes.values()):
+        raise ValueError("no stored codes")
+    return {code: tuple(refs) for code, refs in codes.items()}
+
+
+def keep_codes(cases_root: Path, supplier: str, stored: StoredPrices, codes: dict[str, tuple[str, str, str, str]]) -> bool:
+    """Keep `codes`, what the full comparison needs of the export that `stored` is the prices of (item code -> the internal code, the
+    supplier's code, the currency and the unit), in the supplier's entry of <cases_root>/exact/article_prices.json, whole or not at
+    all, one write at a time. The codes belong to those prices: they are kept only while the entry still holds exactly `stored`
+    (the same time, file and prices) and are replaced with them by the next store_current and taken away with them by remove_stored,
+    so codes of an earlier export are never used for later prices. They must be of the same articles as the prices (ValueError).
+    Returns whether they were kept: False when the supplier's stored prices are no longer `stored` or cannot be read. A write that
+    fails raises its error and leaves the file as it was."""
+    if set(codes) != set(stored.prices):
+        raise ValueError("the codes are not those of the stored articles")
+    with _STORING:
+        try:
+            held = stored_prices(cases_root)
+        except (OSError, ValueError):
+            return False
+        name = supplier_named(supplier, held)
+        one = held.get(name)
+        if one is None or (one.stored_at, one.file, one.prices) != (stored.stored_at, stored.file, stored.prices):
+            return False
+        held[name] = one._replace(codes={code: tuple(refs) for code, refs in codes.items()})
+        _write_whole(_articles_file(cases_root), _whole(held))
+    return True
 
 
 def current_prices(cases_root: Path, supplier: str) -> tuple[dict[str, str], str | None]:
@@ -804,8 +856,7 @@ def remove_stored(cases_root: Path, supplier: str) -> str | None:
         if columns_before is not None:
             _write_whole(columns_file, {"suppliers": {other: one for other, one in columns.items() if other != kept_as}})
         try:
-            _write_whole(_articles_file(cases_root), {"suppliers": {other: {"stored_at": one.stored_at, "file": one.file, "prices": one.prices}
-                                                                    for other, one in held.items() if other != name}})
+            _write_whole(_articles_file(cases_root), _whole({other: one for other, one in held.items() if other != name}))
         except BaseException:
             if columns_before is not None:
                 _write_whole(columns_file, columns_before)

@@ -4864,7 +4864,6 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                         inputs=language, outputs=[notice, pricelist_tab])
         return None
     pr = price_review
-    article_map = {}                                 # {supplier: what crosswalk read of its Exact export}, for this run of the page only
     columns_of = pricelist_page.LIST_COLUMNS
 
     def stored_now() -> tuple[dict, bool]:
@@ -4964,7 +4963,10 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     def prices_filed(upload: str | None, supplier_now: str | None, language_now: str, given: tuple | None) -> tuple:
         """"Inkoopprijzen opnemen": the article prices of the export stored for its supplier (store_current), and (the note, the field
         emptied, the supplier, the state of its stored prices, the part of the price list, the upload stored last, the notice). The
-        supplier is the one the export's supplier column names, else the one chosen, without whom nothing is stored. A file that is
+        supplier is the one the export's supplier column names, else the one chosen, without whom nothing is stored. What the full
+        comparison needs of the export (the internal and the supplier's codes, the currency and the unit) is read for each supplier
+        stored and kept on disk with its prices (price_review.keep_export_codes), so that it outlasts a start of the page; when it
+        cannot be read the prices stay stored without it and the note says to check the export columns. A file that is
         refused is named as it was given, with the reason; an error says so in the note; either way nothing is stored. One press
         stores one export: the same upload again (a double click) and a press that finds the field emptied by the press before it
         change nothing."""
@@ -4999,9 +5001,8 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         if filed:
             with pr.LOCK:
                 for vendor in filed:
-                    article_map.pop(vendor, None)
-                    try:
-                        article_map[vendor] = pr.crosswalk(path, columns, settings.article_decimal_comma, stored[vendor], vendor)
+                    try:                                 # the codes of the export are kept on disk with the stored prices
+                        pr.keep_export_codes(cases_root, path, columns, settings.article_decimal_comma, vendor)
                     except Exception:                    # the prices are stored; only the full comparison lacks the export's codes
                         note += " Controleer de kolommen van de export." if language_now == "nl" else " Check the export columns."
         name = filed[0] if filed is not None and len(filed) == 1 else supplier_named(typed, stored)
@@ -5024,7 +5025,6 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             return (strings["pricelist_remove_changed"], *[gr.update()] * 8)
         try:
             name = remove_stored(cases_root, asked_for)
-            article_map.pop(name, None)
         except Exception as error:
             return (strings["settings_failed"].format(code=type(error).__name__), *[gr.update()] * 8)
         if name is None:
@@ -5185,6 +5185,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
 
     def review_prices(list_now, supplier_now, chosen, lang, prior=None):
         """The price list compared with the supplier's export in full (price_review.inspect_list): (the table, the note, the view).
+        The codes of the export are read from the supplier's stored prices on disk, so this works right after a start of the page.
         A spreadsheet needs its columns pointed out, as the plain comparison does; a PDF has none to point out. `prior` is the view
         that is being carried out, whose reading is taken again. A list or a column that the tab refuses raises as it does for the
         plain comparison, and anything the buyer must read is a LookupError with its sentence."""
@@ -5199,7 +5200,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             if columns is None:
                 raise LookupError(" ".join(problems))
             pricelist_page.checked_columns(Path(list_now), columns)
-        return pr.inspect_list(Path(list_now), vendor, held, article_map, columns, cases_root, live.now().clock(), lang,
+        return pr.inspect_list(Path(list_now), vendor, held, columns, cases_root, live.now().clock(), lang,
                                settings=pr.read_setting(live, lang), keys=_keys, preview_state=prior)
 
     def pricelist_shown(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False):
