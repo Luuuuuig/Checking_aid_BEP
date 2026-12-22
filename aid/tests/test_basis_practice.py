@@ -108,7 +108,7 @@ def test_the_aid_reads_each_po_pdf_into_the_lines_of_its_spec_with_their_basis(t
 
 def test_the_guard_of_the_ai_services_lets_the_set_through_and_classes_its_files_by_name():
     """aid/basis_practice/out is among the made-up folders of the package (stand_in.MADE_UP_FOLDERS): the exploration readers may send
-    its documents, as the bake-off of file 03 does, and the stand-in's decider classes each file by its name, as a made-up file."""
+    its documents, as the bake-off does, and the stand-in's decider classes each file by its name, as a made-up file."""
     allowed = stand_in.made_up_digests(manifest=None)
     assert OUT in stand_in.MADE_UP_FOLDERS and all(hashlib.sha256(path.read_bytes()).hexdigest() in allowed for path in OUT.iterdir())
     assert {name: kind for name, kind in stand_in.made_up_classes().items() if name.startswith("pb")} == {
@@ -332,8 +332,8 @@ def test_the_printed_reading_settles_as_the_spec_says_but_for_a_basis_only_in_wo
 
 
 def test_the_readme_names_the_known_limits_of_the_price_basis_and_the_cases_that_show_them():
-    """The README lists where the settlement can still go wrong, as the manual does, and names the cases of the set that show it:
-    PB04's printed reading (a basis only in words) and PB07 line 4 (a basis equal to the quantity)."""
+    """The README lists where the settlement can still go wrong, as aid/MANUAL.md does, and names the cases of the set that show
+    it: PB04's printed reading (a basis only in words) and PB07 line 4 (a basis equal to the quantity)."""
     readme = (PRACTICE / "README.md").read_text(encoding="utf-8")
     limits = readme[readme.index("## Known limits of the price basis"):readme.index("## The specs")]
     assert limits.count("\n- ") == 6 and "PB04" in limits and "PB07 line 4" in limits

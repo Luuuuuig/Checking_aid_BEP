@@ -1,24 +1,24 @@
-"""A seeded property test of the lines of the intake file for the files that stay in the watched folder (Task 37's review round, ruling
-O15), on the idea of the reviewers' model-based harness: random sequences of files given, replaced, removed, held by another program for
-a while, unmovable for a pass and left for weeks, driven through the runner's scan step (_scan of aid/runner.py with what the loop keeps,
-as _pass calls it) on the real scan, PO store and disk, beside a small model of the rules of the intake file.
+"""A seeded property test of the lines of the intake file for the files that stay in the watched folder: random sequences of files
+given, replaced, removed, held by another program for a while, unmovable for a pass and left for weeks, driven through the runner's
+scan step (_scan of aid/runner.py with what the loop keeps, as _pass calls it) on the real scan, PO store and disk, beside a small
+model of the rules of the intake file.
 
 The files. A file of the watched folder is a PO PDF (filed the first time its order comes, received before after that), a broken PDF
 (an error: it stays), a Word file (skipped, and moved), or an e-mail with a confirmation and a broken attachment (it stays; the
 confirmation opens its case the first time, and is received before after that). A PDF can be held by another program, so that its
 content cannot even be read (an error that stays), and any file can be unmovable for one pass.
 
-The rules the model holds the lines of each pass against, written out from the rulings:
+The rules the model holds the lines of each pass against:
 - each document a pass handles has a line for its outcome; but while its file stays, a line equal to the last line of its document is
-  not written again, a file whose content cannot be read counting as the same file until it can be read (O1), and 'received before'
-  is kept back after a line that told a filing (O2);
+  not written again, a file whose content cannot be read counting as the same file until it can be read, and 'received before'
+  is kept back after a line that told a filing;
 - a file with another content under the same name is another file, and so is a file that left the folder and came back;
-- a file that was handled and cannot be moved keeps the line of what it became (O7);
+- a file that was handled and cannot be moved keeps the line of what it became;
 - a file that stays and is still an error at a pass STAY_DAYS days or more after the pass that wrote its first line as a staying file
-  is moved to processed/ with one line, the whole days since then (O8); when it cannot be moved then it waits for the next pass.
+  is moved to processed/ with one line, the whole days since then; when it cannot be moved then it waits for the next pass.
 After every pass the lines it wrote, their time, the files left in the folder and the record of the state are held against the model.
 
-The seeds are this test's own; the whole runs in a few seconds.
+The seeds are fixed (SEEDS); the whole runs in a few seconds.
 """
 import json
 import random

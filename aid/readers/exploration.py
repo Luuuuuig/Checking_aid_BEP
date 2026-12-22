@@ -22,37 +22,34 @@ settings tab and the runner all pass, also for a settings file edited by hand. N
 redirect (azure_client.py, foundry_client.py), so the key and the document go to that address only, and a redirect, also one to
 plain http, is a failure of the service.
 
-The test mode is the one switch (the owner's decision of 26 November): in it the settings may name a mailbox as well, so that a
-mailbox of one's own, to which only made-up mails are sent, is read together with the service. The guard below still sends no
-document but a made-up one it may send, byte for byte (a file of the package, or in the aid a document of the manifest of the
-unseen cases), also when one arrives as a mail attachment, and nothing of an
-e-mail's text goes to either service: the runner asks them to read document files only, and its decider is then MadeUpDecider,
-which asks no model to class a document. Company mail never comes to a PC outside the company: the work mailbox is never
-connected on such a PC.
+The test mode is the one switch: in it the settings may name a mailbox as well, so that a mailbox of one's own, to which only
+made-up mails are sent, is read together with the service. The guard below still sends no document but a made-up one it may
+send, byte for byte (a file of the package, or in the aid a document of the manifest of the unseen cases), also when one
+arrives as a mail attachment, and nothing of an e-mail's text goes to either service: the runner asks them to read document
+files only, and its decider is then MadeUpDecider, which asks no model to class a document. Company mail never comes to a PC
+outside the company: the work mailbox is never connected on such a PC.
 
-The settings tab offers the two services as readers as well (the owner's decision of 26 November): reader "azure_openai" or "foundry" of
-the settings (aid/settings.py), which the tab writes only once the service answered its test message, needs no AID_STAND_IN.
-settings_client builds the same client from the address and the deployment of the settings and from the key that the tab keeps in the
-secrets store of this PC (aid/connections/secrets.py, the store of the Microsoft sign-in, under the name KEYS gives), never from
-the settings file or a file of the user's, by the variables above, so that the forms, "not both" and the library are checked as for
-the environment. It is
-refused, in this order, outside the test mode, for Foundry while the process environment holds the other address variable than the
-one the settings give (the SDK reads both), and as exploration_client refuses, each with a SettingsRefused that names the setting,
-or the key by its name in the store, and never a value, except the library, whose refusal stays the ValueError NO_FOUNDRY_LIBRARY;
-the settings tab names the field in its own words (aid/review/page.py).
+The settings tab offers the two services as readers as well: reader "azure_openai" or "foundry" of the settings (aid/settings.py), which
+the tab writes only once the service answered its test message, needs no AID_STAND_IN. settings_client builds the same client from the
+address and the deployment of the settings and from the key that the tab keeps in the secrets store of this PC
+(aid/connections/secrets.py, the store of the Microsoft sign-in, under the name KEYS gives), never from the settings file or a file of
+the user's, by the variables above, so that the forms, "not both" and the library are checked as for the environment. It is refused, in
+this order, outside the test mode, for Foundry while the process environment holds the other address variable than the one the settings
+give (the SDK reads both), and as exploration_client refuses, each with a SettingsRefused that names the setting, or the key by its name
+in the store, and never a value, except the library, whose refusal stays the ValueError NO_FOUNDRY_LIBRARY; the settings tab names the
+field in its own words (aid/review/page.py).
 The key is read only after the test mode. The runner builds the same reader with reader "azure_openai" or "foundry" (build_deps
 of aid/runner.py).
 
 The client is wrapped in the stand-in's guard (guarded). A request goes out only when each of its documents is, byte for byte, a file
-of the made-up folders of the package. In the aid, on both paths (stand_in.stand_in_for, and settings_client as the runner calls
-it), a document whose sha256 stands in the manifest of the unseen cases (made_up_extra.sha256) goes out as well, as with the
-stand-in: by the owner's decision of 26 November 2026 the timed evaluation run reads evaluation/unseen_cases through Azure OpenAI.
-The one-document check (explore.py) and the bake-off leave the manifest out, since the check prints what it read and the bake-off
-scores it, and nobody may see a case before the run; so does the settings tab's test, which sends no document. A refusal begins as
-the runner's COULD_NOT_READ does and names the service. A
-failure of the service is a CopilotError that names the service and the class of the error (for Azure OpenAI a class named by
-the cause, aid/readers/azure_client.py); by stand_in.failure_kind the case then waits for a later pass, ends at once, or is tried
-again at most three times in all (the gate's G1).
+of the made-up folders of the package. In the aid, on both paths (stand_in.stand_in_for, and settings_client as the runner calls it),
+a document whose sha256 stands in the manifest of the unseen cases (made_up_extra.sha256) goes out as well, as with the stand-in,
+since the timed evaluation run reads evaluation/unseen_cases through Azure OpenAI. The one-document check (explore.py) and the
+bake-off leave the manifest out, since the check prints what it read and the bake-off scores it, and nobody may see a case before the
+run; so does the settings tab's test, which sends no document. A refusal begins as the runner's COULD_NOT_READ does and names the
+service. A failure of the service is a CopilotError that names the service and the class of the error (for Azure OpenAI a class named
+by the cause, aid/readers/azure_client.py); by stand_in.failure_kind the case then waits for a later pass, ends at once, or is tried
+again at most three times in all.
 """
 import os
 import re
@@ -208,8 +205,8 @@ def guarded(value: str, client, test_text: str | None = None, *, unseen_cases: b
     """The client behind the stand-in's guard, with the texts of its service: it sends a document only when it is byte for byte a
     file of the made-up folders of the package, and no question but the one test message `test_text` of the settings tab (StandIn).
     A document of the manifest of the unseen cases goes out only with `unseen_cases` True, which the aid alone gives, on both paths:
-    stand_in.stand_in_for, and settings_client as the runner calls it (the evaluation run, by the owner's decision of 26 November
-    2026); the one-document check and the bake-off never do, nor the settings tab, whose test sends no document."""
+    stand_in.stand_in_for, and settings_client as the runner calls it (for the evaluation run); the one-document check and the
+    bake-off never do, nor the settings tab, whose test sends no document."""
     service = SERVICES[value]
     allowed = made_up_digests() if unseen_cases else made_up_digests(manifest=None)
     return StandIn(client, test_text, allowed=allowed, not_made_up=NOT_MADE_UP.format(service=service),

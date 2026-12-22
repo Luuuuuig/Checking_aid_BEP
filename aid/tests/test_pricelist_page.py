@@ -39,7 +39,7 @@ def files_of(*folders: Path) -> dict:
 
 
 def test_a_view_writes_nothing(tmp_path):
-    """Rule 3: 'Bekijken' writes nothing anywhere: the import runs with a writer that records only, so the result names each price
+    """'Bekijken' writes nothing anywhere: the import runs with a writer that records only, so the result names each price
     that changes while no file is made or changed under the cases root or beside the list."""
     root = tmp_path / "cases"
     store_current(root, articles(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "8,00"]]), ARTICLE_COLUMNS,
@@ -59,7 +59,7 @@ def test_a_view_writes_nothing(tmp_path):
 
 
 def test_carrying_out_prepares_what_the_view_showed_and_logs_it(tmp_path):
-    """Rule 4: the press prepares exactly the changes the view showed, through the prepared writer into <cases_root>/prepared, the write
+    """The press prepares exactly the changes the view showed, through the prepared writer into <cases_root>/prepared, the write
     path of every change, and logs them in the price list's own write log as the import's command does."""
     root = tmp_path / "cases"
     listed = write_xlsx(tmp_path / "lijst.xlsx", [("KM-1001", 12.7, 1, "pc", 1, None, None), ("KM-1002", 8, 1, "pc", 1, None, None),
@@ -84,7 +84,7 @@ def test_carrying_out_prepares_what_the_view_showed_and_logs_it(tmp_path):
 
 
 def test_the_same_list_twice_adds_no_row(tmp_path):
-    """Rule 5: the same list carried out twice prepares its rows twice, and the list In Exact invoeren shows one row per article and
+    """The same list carried out twice prepares its rows twice, and the list In Exact invoeren shows one row per article and
     value. A change the buyer dropped for that value stays off the list, and the press says so by its count."""
     root = tmp_path / "cases"
     listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70"), item("KM-1004", "3.45")])
@@ -104,7 +104,7 @@ def test_the_same_list_twice_adds_no_row(tmp_path):
 
 
 def test_the_price_lists_to_tick_are_named_by_supplier_and_time_and_given_once(tmp_path):
-    """Rule 10, what the press of the tab In Exact invoeren offers: the price lists with article prices still to enter, the newest
+    """What the press of the tab In Exact invoeren offers: the price lists with article prices still to enter, the newest
     first, each named by its supplier and the time it was put on the list; the same list put on the list again holds the same rows
     and is given once, by the newest; a list all of whose rows are handled is no longer given."""
     from aid.review.hand_list import price_lists
@@ -125,7 +125,7 @@ def test_the_price_lists_to_tick_are_named_by_supplier_and_time_and_given_once(t
         mark(root / "prepared", change.ids, "dropped", NOW + timedelta(days=2))
     assert price_lists(open_changes(root / "prepared"), root, "nl") == []
     # a case folder whose name looks like a price list's is a case, and no price list: here the folder of the one list that no
-    # other list doubles, so that the look at case.json decides (ruling Z2 of the review round)
+    # other list doubles, so that the look at case.json decides
     assert [case_id for _, case_id, _ in price_lists(open_now, root, "nl")] == ["pricelist_Voorbeeld B.V._20261121T093000",
                                                                                 "pricelist_S01_20261120T093500"]
     (root / "pricelist_Voorbeeld B.V._20261121T093000").mkdir()
@@ -134,7 +134,7 @@ def test_the_price_lists_to_tick_are_named_by_supplier_and_time_and_given_once(t
 
 
 def test_the_outcomes_have_their_labels(tmp_path):
-    """Rule 8: every reason for passing a row over is shown by its label in the page's language, never by the import's own reason or a
+    """Every reason for passing a row over is shown by its label in the page's language, never by the import's own reason or a
     rule code; the count line counts what changes, what stays and what was passed over, and a list with expired rows gets the advice."""
     listed = write_csv(tmp_path / "lijst.csv", EVERY_OUTCOME)
     result = preview(listed, "S01", CURRENT, MAP, NOW)
@@ -168,7 +168,7 @@ def test_the_outcomes_have_their_labels(tmp_path):
 
 
 def test_the_columns_come_from_the_map_kept_for_the_supplier(tmp_path):
-    """Rule 9: the columns of the list are filled from the map kept for the supplier, else from the file's titles that equal the aid's.
+    """The columns of the list are filled from the map kept for the supplier, else from the file's titles that equal the aid's.
     The titles are those of the list's first filled row; a field of a kept map whose title the file lacks stays empty."""
     own = write_csv(tmp_path / "eigen.csv", [item()])
     assert list_titles(own) == list(HEADER)
@@ -201,7 +201,7 @@ def test_the_columns_come_from_the_map_kept_for_the_supplier(tmp_path):
 
 
 def test_a_file_the_tab_refuses_is_named_by_a_sentence(tmp_path):
-    """Amendment 4: each refusal of an export of articles, and of a price list, is a sentence in the page's language that names the file
+    """Each refusal of an export of articles, and of a price list, is a sentence in the page's language that names the file
     as it is given and never what a cell holds."""
     good = articles(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"]])
     for name, data, reason in (("artikelen.xls", good.read_bytes(), "type"), ("artikelen.pdf", b"%PDF-1.4", "type"), ("leeg.xlsx", b"", "empty"),
@@ -242,7 +242,7 @@ def test_a_file_the_tab_refuses_is_named_by_a_sentence(tmp_path):
 
 
 def test_the_lines_of_the_stored_prices_count_one_in_the_singular(tmp_path):
-    """Amendment 4 (d) and (e): what the tab says of the supplier chosen and of an export just stored, a count of one in the singular."""
+    """What the tab says of the supplier chosen and of an export just stored, a count of one in the singular."""
     root = tmp_path / "cases"
     store_current(root, articles(tmp_path / "artikelen.xlsx", [["KM-1001", "Slang", 12.5], ["KM-1002", "Klem", 8]]), ARTICLE_COLUMNS, False,
                   STORED, "S01")
@@ -263,10 +263,10 @@ def test_the_lines_of_the_stored_prices_count_one_in_the_singular(tmp_path):
 
 
 def test_the_articles_that_exact_does_not_know_have_a_line_of_their_own(tmp_path):
-    """Johan, 17 November (reported by Yijie): a price list sometimes holds new articles that Exact does not know. The rows that the
-    supplier's export does not hold ("artikel niet bekend in Exact") are named in a line of their own: how many articles, each item code
-    once in the order of the file, the first ten and then how many more, with what the buyer does with a new one. A row of such an
-    article that is expired is not named, its validity being checked first. No such row, no line."""
+    """A price list sometimes holds new articles that Exact does not know. The rows that the supplier's export does not hold ("artikel
+    niet bekend in Exact") are named in a line of their own: how many articles, each item code once in the order of the file, the
+    first ten and then how many more, with what the buyer does with a new one. A row of such an article that is expired is not named,
+    its validity being checked first. No such row, no line."""
     result = preview(write_csv(tmp_path / "lijst.csv", EVERY_OUTCOME), "S01", CURRENT, MAP, NOW)
     assert unknown_line(result, "nl") == ("1 artikel van deze lijst is niet bekend in Exact: KM-9999. Kijk in Exact of het er al staat, "
                                           "bijvoorbeeld bij een andere leverancier; is het nieuw, maak het dan zelf aan.")
@@ -366,7 +366,7 @@ def test_numeric_workbook_prices_show_at_least_two_decimals_on_the_page(tmp_path
 
 
 def test_two_suppliers_exports_one_after_the_other_keep_each_others_prices(tmp_path, madeup_out):
-    """Amendment 1 on the page: the export of a second supplier leaves the first supplier's prices as they are, the dropdown offers both
+    """The export of a second supplier leaves the first supplier's prices as they are, the dropdown offers both
     suppliers, and a newer export of the first replaces its own prices only."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -391,8 +391,8 @@ def test_two_suppliers_exports_one_after_the_other_keep_each_others_prices(tmp_p
 
 
 def test_each_refusal_of_the_export_is_a_sentence_and_stores_nothing(tmp_path, madeup_out):
-    """Amendments 4 (e) and 6: the field takes any file, so that the page library refuses none in its own words, and the handler refuses
-    in the page's language, the file's name shown as text and never as markup; nothing is stored. One press stores one export."""
+    """The export's field takes any file, so that the page library refuses none in its own words, and the handler refuses in the
+    page's language, the file's name shown as text and never as markup; nothing is stored. One press stores one export."""
     gr = import_gradio()
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -449,7 +449,7 @@ def test_each_refusal_of_the_export_is_a_sentence_and_stores_nothing(tmp_path, m
 
 
 def test_an_export_with_a_supplier_column_needs_no_supplier_chosen(tmp_path, madeup_out):
-    """Amendment 4 (e): with a supplier column no supplier needs to be chosen for the export, and the dropdown offers the suppliers it
+    """With a supplier column no supplier needs to be chosen for the export, and the dropdown offers the suppliers it
     named afterwards; the note counts the suppliers, and names the supplier of an export of one."""
     page, d, clock = pricelist_page(tmp_path, madeup_out, article_columns=ARTICLE_COLUMNS | {"supplier": "Leverancier"})
     titles = ("Artikel", "Leverancier", "Inkoopprijs")
@@ -469,13 +469,13 @@ def test_an_export_with_a_supplier_column_needs_no_supplier_chosen(tmp_path, mad
     assert one["state"] == "Inkoopprijzen van S04 opgenomen op 20-11-2026 09:25 uit s04\\.csv: 1 artikel."
     assert stored_prices(d.settings.cases_root)["S01"].prices == {"KM-1001": "12.50"}
     before = (d.settings.cases_root / "exact" / "article_prices.json").read_bytes()
-    assert filed(page, tmp_path, None, "leeg.csv", [], titles=titles)["export_note"] == NL["pricelist_refused:no_article"]     # ruling Z11
+    assert filed(page, tmp_path, None, "leeg.csv", [], titles=titles)["export_note"] == NL["pricelist_refused:no_article"]     # no article: refused
     assert (d.settings.cases_root / "exact" / "article_prices.json").read_bytes() == before
 
 
 def test_the_press_carries_out_the_view_or_nothing(tmp_path, madeup_out):
-    """Rule 4 as amendment 7 makes it exact: the press carries out the view the page showed. When the list file, the supplier, the
-    columns or the supplier's current prices changed since that view, it carries nothing out and says so; a view is carried out once."""
+    """The press carries out the view the page showed. When the list file, the supplier, the columns or the supplier's current prices
+    changed since that view, it carries nothing out and says so; a view is carried out once."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -613,9 +613,9 @@ def test_a_price_list_the_tab_cannot_view_is_named_by_a_sentence(tmp_path, madeu
 
 
 def test_the_columns_of_a_list_are_kept_for_the_supplier_and_filled_again(tmp_path, madeup_out):
-    """Rule 9 on the page, as ruling Z9 of the review round keeps it: carrying a list out keeps its columns for the supplier beside
-    the stored article prices, and the settings file is never written; the next list of that supplier opens with them chosen;
-    another supplier's list is filled from the titles that equal the aid's."""
+    """Carrying a list out keeps its columns for the supplier beside the stored article prices, and the settings file is never
+    written; the next list of that supplier opens with them chosen; another supplier's list is filled from the titles that equal the
+    aid's."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     path, root = tmp_path / "settings.json", d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -629,7 +629,7 @@ def test_the_columns_of_a_list_are_kept_for_the_supplier_and_filled_again(tmp_pa
     clock.later(10)
     view = viewed(page, listed, "S01", columns)
     assert view["table"]["data"] == [["KM-1001", "12,50", "12,70", "prijs verandert"],
-                                     ["KM-1002", "8,00", "", "prijs per ander aantal: niet vergeleken"]]            # rule 6: per one only
+                                     ["KM-1002", "8,00", "", "prijs per ander aantal: niet vergeleken"]]            # only prices per one are compared
     before = (path.read_bytes(), path.stat().st_mtime_ns)
     assert carried(page, listed, "S01", view["viewed"], columns)["note"] == "1 prijswijziging staat op de lijst In Exact invoeren."
     kept = {"item_code": "Artikelnummer", "price": "Nettoprijs", "basis": "Per", "valid_from": "Ingangsdatum"}
@@ -652,10 +652,10 @@ def test_the_columns_of_a_list_are_kept_for_the_supplier_and_filled_again(tmp_pa
 
 
 def test_an_article_price_of_a_case_counts_for_the_supplier_of_that_case(tmp_path, madeup_out):
-    """Amendment 2 on the page: the article price that the confirmation of PO 250108 asked counts, once it is ticked as entered, for
-    the supplier of that case (S08) and for no other supplier that holds the article; in the test mode a price list is handled as any
-    other and its rows are no try-out rows (amendment 9). Ruling Z3 of the review round: once a second supplier's stored prices hold
-    the article too, no row of a price list for it is put on the list, for either supplier, and the tick of the case stays S08's."""
+    """The article price that the confirmation of PO 250108 asked counts, once it is ticked as entered, for the supplier of that case
+    (S08) and for no other supplier that holds the article; in the test mode a price list is handled as any other and its rows are no
+    try-out rows. Once a second supplier's stored prices hold the article too, no row of a price list for it is put on the list, for
+    either supplier, and the tick of the case stays S08's."""
     page, d, clock = pricelist_page(tmp_path, madeup_out, cases=("MU08",), test_mode=True)
     root = d.settings.cases_root
     filed(page, tmp_path, "S08", "s08.csv", [["KM-0801", "Koppeling", "12,50"]])
@@ -682,7 +682,7 @@ def test_an_article_price_of_a_case_counts_for_the_supplier_of_that_case(tmp_pat
 
 
 def test_the_tab_offers_nothing_on_a_share_link(tmp_path, madeup_out):
-    """Rule 11: on a public share link and without a settings file the tab says only that it is not available, as the settings tab
+    """On a public share link and without a settings file the tab says only that it is not available, as the settings tab
     does, and none of its handlers is on the page."""
     for share, file, key in ((True, True, "settings_share"), (False, False, "settings_no_file")):
         page, prepared, d = tab_page(tmp_path / key, madeup_out, cases=(), share=share, file=file, article_columns=ARTICLE_COLUMNS)
@@ -696,11 +696,11 @@ def test_the_tab_offers_nothing_on_a_share_link(tmp_path, madeup_out):
 
 
 def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
-    """The tab stands between 'In Exact invoeren' and 'Bestanden' (amendment 4), with fixed controls only, top to bottom: the notice;
-    the introduction, the supplier with the press that asks to take its stored prices away beside it (ruling Z19), the row of that
-    question with its two presses and the answer of a removal (the redesign's B4.3), its state, the export with its button and note;
-    and the price list with its five column fields, 'Bekijken', the table, the note and the press. Each handler is one of the page's
-    functions with its trigger, inputs and outputs, and the language switch relabels everything."""
+    """The tab stands between 'In Exact invoeren' and 'Bestanden', with fixed controls only, top to bottom: the notice; the
+    introduction, the supplier with the press that asks to take its stored prices away beside it, the row of that question with its
+    two presses and the answer of a removal, its state, the export with its button and note; and the price list with its five column
+    fields, 'Bekijken', the table, the note and the press. Each handler is one of the page's functions with its trigger, inputs and
+    outputs, and the language switch relabels everything."""
     gr = import_gradio()
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     tab = pricelist_tab(page)
@@ -731,8 +731,8 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
 
     columns = [f"pricelist-column-{column}" for column in LIST_COLUMNS]
     order = [name(block) for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.File, gr.Dataframe, gr.Dropdown))]
-    # merged: round 2's "Instellen" beside the notice, and P27's block of what waits under the introduction and the line of the
-    # price column under the hint
+    # "Instellen" stands beside the notice, the block of what waits under the introduction, and the line of the price column under the
+    # hint
     assert order == ["pricelist-notice", "pricelist-setup", "pricelist-intro", "pricelist-record", "pricelist-supplier", "pricelist-remove",
                      "pricelist-remove-ask", "pricelist-remove-yes", "pricelist-remove-no", "pricelist-remove-note", "pricelist-state",
                      "pricelist-export", "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
@@ -804,7 +804,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
         "__type__": "update", "value": EN["pricelist_unset"], "visible": True}
 
 
-# --- the review round of the tab (rulings Z1 to Z12) ---
+# --- sheets and CSV files, articles that two suppliers hold, prices asked again, suppliers' names, kept columns, the table after a press ---
 
 from openpyxl import Workbook  # noqa: E402
 
@@ -815,7 +815,7 @@ from aid.pricelist import also_held, import_price_list, keep_columns  # noqa: E4
 from aid.review.page import _literal  # noqa: E402
 from aid.review.pricelist_page import BY, DIFFERS, FACTOR, SHARED, ask_again, held_back, list_table, not_prepared_line  # noqa: E402
 
-SHARED_NL = "ook bij leverancier {name}: voer deze prijs zelf in Exact in"          # ruling Z19 (a): the outcome names the other supplier
+SHARED_NL = "ook bij leverancier {name}: voer deze prijs zelf in Exact in"          # the outcome names the other supplier
 DIFFERS_NL = "wijkt sterk af: controleer de kolom \"prijs per\""
 DIFFERS_LINE = ("Een prijs die meer dan drie keer zo hoog of zo laag is, zet de assistent niet op de lijst: controleer de lijst, en voer een "
                 "echte wijziging zelf in Exact in.")
@@ -830,9 +830,9 @@ def shared_nl(names: str) -> str:
 
 
 def sheets_file(tmp_path: Path, name: str, sheets: list[tuple[str, list[list], str]]) -> str:
-    """A made-up workbook as the page library hands an upload over, with these sheets in this order: (the name of the sheet, its
-    rows, and whether it is "visible", "hidden" or "veryHidden"), each with a wrong dimension record (ruling Z24: the sheet the
-    buyer sees is read in full whatever that record says)."""
+    """A made-up workbook as the page library hands an upload over, with these sheets in this order: (the name of the sheet, its rows,
+    and whether it is "visible", "hidden" or "veryHidden"), each with a wrong dimension record (the sheet the buyer sees is read in
+    full whatever that record says)."""
     book = Workbook()
     book.remove(book.active)
     for title, rows, state in sheets:
@@ -864,7 +864,7 @@ def tick_all(page, clock) -> str:
 
 
 def test_only_the_sheet_the_buyer_sees_is_read(tmp_path, madeup_out):
-    """Ruling Z1, for the export of the articles and for the price list: a hidden sheet is never read; the one visible sheet that
+    """For the export of the articles and for the price list: a hidden sheet is never read; the one visible sheet that
     holds data is read, whatever its place; a workbook with more than one such sheet is refused by the names of those sheets, shown as
     text, and nothing is stored or compared."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -909,9 +909,9 @@ def test_only_the_sheet_the_buyer_sees_is_read(tmp_path, madeup_out):
 
 
 def test_the_command_reads_the_sheet_the_buyer_sees_as_the_tab_does(tmp_path):
-    """Rulings Z1 and Z17: the tab and, since the second review round, the command of Task 23 read the one visible sheet of a
-    workbook that holds data, never a hidden one. list_table refuses a workbook with more than one visible sheet with data by their
-    names, and a workbook without a visible sheet with data has no row."""
+    """The tab and the command of aid/pricelist.py read the one visible sheet of a workbook that holds data, never a hidden one.
+    list_table refuses a workbook with more than one visible sheet with data by their names, and a workbook without a visible sheet
+    with data has no row."""
     head = ["item_code", "price"]
     listed = Path(sheets_file(tmp_path, "lijst.xlsx", [("oud", [head, ["KM-1001", 11.11]], "hidden"), ("nieuw", [head, ["KM-1001", 12.7]], "visible")]))
     command = import_price_list(listed, "S01", CURRENT, PreparedWriter(tmp_path / "command"), NOW)
@@ -927,7 +927,7 @@ def test_the_command_reads_the_sheet_the_buyer_sees_as_the_tab_does(tmp_path):
     with pytest.raises(ValueError):
         preview(two, "S01", CURRENT, {}, NOW)
     none = Path(sheets_file(tmp_path, "geen.xlsx", [("verborgen", [head, ["KM-1001", 12.7]], "hidden"), ("leeg", [[None, " "]], "visible")]))
-    for read in (list_table, list_titles):                    # ruling Z33: only a hidden sheet holds data, and the refusal says so
+    for read in (list_table, list_titles):                    # only a hidden sheet holds data, and the refusal says so
         with pytest.raises(ListRefused) as nothing:
             read(none)
         assert nothing.value.reason == "hidden"
@@ -939,9 +939,9 @@ def test_the_command_reads_the_sheet_the_buyer_sees_as_the_tab_does(tmp_path):
 
 
 def test_an_article_that_two_suppliers_share_is_not_put_on_the_list(tmp_path, madeup_out):
-    """Ruling Z3, the seven runs of the review's probe: a row of a price list whose article the stored prices of another supplier
-    hold too is shown with an outcome of its own and its price, counts among the rows passed over, and is left out by the press. So
-    no change of one supplier takes another's off the list, and no tick counts for a supplier that did not ask it."""
+    """Seven runs with the lists of two suppliers: a row of a price list whose article the stored prices of another supplier hold too
+    is shown with an outcome of its own and its price, counts among the rows passed over, and is left out by the press. So no change
+    of one supplier takes another's off the list, and no tick counts for a supplier that did not ask it."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     runs = ([("A", "12,70", False), ("B", "12,10", False)], [("B", "12,10", False), ("A", "12,70", False)],
@@ -970,7 +970,7 @@ def test_an_article_that_two_suppliers_share_is_not_put_on_the_list(tmp_path, ma
     english = viewed(page, listed, "A", language="en")
     assert english["table"]["data"] == [["KM-1001", "12.50", "12.70", "also with supplier B: enter this price in Exact yourself"]]
     assert english["note"] == "0 prices change, 0 stay the same, 1 row passed over."
-    # an article of one supplier only goes on the list as before, beside a shared one that does not
+    # an article of one supplier only goes on the list, beside a shared one that does not
     own = price_list(tmp_path, "eigen.csv", [("KM-1009", "1,10", "", "", ""), ("KM-1001", "12,50", "", "", ""), ("KM-1001", "12,70", "", "", "")])
     view = viewed(page, own, "A")
     assert view["table"]["data"] == [["KM-1009", "1,00", "1,10", "prijs verandert"], ["KM-1001", "12,50", "12,50", "ongewijzigd"],
@@ -979,7 +979,7 @@ def test_an_article_that_two_suppliers_share_is_not_put_on_the_list(tmp_path, ma
 
 
 def test_a_change_on_the_list_stays_when_another_supplier_comes_to_hold_its_article(tmp_path, madeup_out):
-    """Ruling Z3: a change that stood on the list before a second supplier's export held its article stays there, and is its own
+    """A change that stood on the list before a second supplier's export held its article stays there, and is its own
     supplier's alone: the second supplier's list cannot replace it or join it, a tick counts for the supplier that asked it, and a
     newer export of the other supplier between a view and a press ends the view."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -1014,7 +1014,7 @@ def test_a_change_on_the_list_stays_when_another_supplier_comes_to_hold_its_arti
 
 
 def test_a_put_back_is_no_row_of_a_price_list(tmp_path, madeup_out):
-    """Ruling Z4, the review's probe: the one press for a list's article prices takes the list's own open changes and never a row
+    """The one press for a list's article prices takes the list's own open changes and never a row
     "Terugzetten", and a list is not offered for a put-back alone."""
     from aid.review.hand_list import price_lists
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -1052,7 +1052,7 @@ def test_a_put_back_is_no_row_of_a_price_list(tmp_path, madeup_out):
 
 
 def test_what_the_view_shows_as_changing_can_be_put_on_the_list(tmp_path, madeup_out):
-    """Ruling Z5, the review's two probes: when the list holds a value as entered while the supplier's newer export shows another
+    """When the list holds a value as entered while the supplier's newer export shows another
     price, the press puts that change back on the list as open, as 'Weer op de lijst zetten' does, noted as done by the assistant,
     and counts it with the others: also after more than 14 days, when the handled section no longer offers the change."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -1097,10 +1097,10 @@ def test_what_the_view_shows_as_changing_can_be_put_on_the_list(tmp_path, madeup
 
 
 def test_a_price_is_asked_again_only_when_the_export_is_the_newer_look(tmp_path):
-    """Ruling Z5, its bounds (ask_again): a mark made after the supplier's export was stored is the newer look and stays, so the row
-    that joins it stays off the list; a dropped change stays dropped; a change that the list takes as in Exact already, because an
-    earlier change of the article holds its value as entered from before the export, is asked again too; and the marks of another
-    article are left as they are."""
+    """The bounds of asking a price again (ask_again): a mark made after the supplier's export was stored is the newer look and stays,
+    so the row that joins it stays off the list; a dropped change stays dropped; a change that the list takes as in Exact already,
+    because an earlier change of the article holds its value as entered from before the export, is asked again too; and the marks of
+    another article are left as they are."""
     root, prepared = tmp_path / "cases", tmp_path / "cases" / "prepared"
     listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70"), item("KM-1004", "3.45")])
     first = carry_out(listed, "S01", CURRENT, MAP, root, NOW)
@@ -1136,7 +1136,7 @@ def test_a_price_is_asked_again_only_when_the_export_is_the_newer_look(tmp_path)
 
 
 def test_a_price_per_another_number_is_never_taken_per_piece_without_a_word(tmp_path, madeup_out):
-    """Ruling Z6, the review's probe: a first list with a price per 100 whose column for what a price is per is not pointed out. The
+    """A first list with a price per 100 whose column for what a price is per is not pointed out. The
     row is not put on the list: its price is more than three times the purchase price in Exact. The view shows it with an outcome of
     its own, it counts among the rows passed over, and the count line says why. The factor is one constant, and three times exactly,
     or a third exactly, is no strong difference."""
@@ -1159,7 +1159,7 @@ def test_a_price_per_another_number_is_never_taken_per_piece_without_a_word(tmp_
     assert english["table"]["data"][1] == ["KM-1002", "0.08", "8.40", "differs strongly: check the column \"price per\""]
     assert english["note"] == ("0 prices change, 1 stays the same, 2 rows passed over. A price more than three times as high or as low is not "
                                "put on the list by the assistant: check the list, and enter a real change in Exact yourself.")
-    # with the column pointed out the row per 100 is passed over as before, and nothing differs strongly
+    # with the column pointed out the row per 100 is passed over as a price per another number, not as one that differs strongly
     per = viewed(page, listed, "S01", ["Artikelnummer", "Nettoprijs", "Per", "", ""])
     assert [row[3] for row in per["table"]["data"]] == ["ongewijzigd", "prijs per ander aantal: niet vergeleken", DIFFERS_NL]
     # the bounds: three times, and a third, are let through; a price above nothing differs strongly; a strong difference goes
@@ -1173,7 +1173,7 @@ def test_a_price_per_another_number_is_never_taken_per_piece_without_a_word(tmp_
 
 
 def test_a_suppliers_name_is_a_name_never_a_path_and_never_a_cost(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z7, the review's probe: a supplier whose name holds a slash costs no wait at any read of the list, after 1 and after 20
+    """A supplier whose name holds a slash costs no wait at any read of the list, after 1 and after 20
     price lists (the wait of a case that cannot be read is never begun: no case can have such an id); a name longer than 100
     characters, or with a line break or a control character, is refused by the tab with a sentence, and nothing is stored."""
     import aid.tryout_mark as tryout_mark
@@ -1215,7 +1215,7 @@ def test_a_suppliers_name_is_a_name_never_a_path_and_never_a_cost(tmp_path, made
 
 
 def test_a_case_id_that_is_no_folder_name_is_never_looked_up(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z7, findings 6, 13 and 15: a case id that cannot be the name of a folder is no try-out's at once, and a price list
+    """A case id that cannot be the name of a folder is no try-out's at once, and a price list
     with such an id is a price list without asking the file system: the one press offers it and 'Oude waarde op de lijst zetten' finds its
     write log, also for a name longer than a file name may be."""
     import aid.tryout_mark as tryout_mark
@@ -1260,9 +1260,9 @@ def test_a_case_id_that_is_no_folder_name_is_never_looked_up(tmp_path, madeup_ou
 
 
 def test_a_csv_price_list_is_read_as_the_export_is(tmp_path, madeup_out):
-    """Ruling Z8: the tab reads a CSV price list in the encodings and at the separators of the export of the articles (UTF-8, UTF-16
-    with its mark, Windows-1252; comma, semicolon, tab), and refuses what it cannot read with a sentence; the command's reader
-    stays as it was."""
+    """The tab reads a CSV price list in the encodings and at the separators of the export of the articles (UTF-8, UTF-16 with its
+    mark, Windows-1252; comma, semicolon, tab), and refuses what it cannot read with a sentence; the command keeps a reader of its
+    own."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -1302,7 +1302,7 @@ def test_a_csv_price_list_is_read_as_the_export_is(tmp_path, madeup_out):
     assert list_table(tie) == [["a", "b,c"], ["1", "2,3"]]
     below = Path(uploaded(tmp_path, "lager.csv", b"\n,,\nitem_code,price\nKM-1001,12.70\n"))   # the row of titles below blank rows
     assert list_table(below)[2:] == [["item_code", "price"], ["KM-1001", "12.70"]] and list_titles(below) == ["item_code", "price"]
-    # the command's reader stays: it reads no tabs, and the tab's reading of the same file does
+    # the command's own reader reads no file cut at tabs; the page's tab reads the same file
     tabs = Path(uploaded(tmp_path, "tabs.csv", b"item_code\tprice\nKM-1001\t12,70\n"))
     with pytest.raises(ValueError):
         import_price_list(tabs, "S01", CURRENT, PreparedWriter(tmp_path / "command"), NOW)
@@ -1311,7 +1311,7 @@ def test_a_csv_price_list_is_read_as_the_export_is(tmp_path, madeup_out):
 
 
 def test_the_kept_columns_are_data_beside_the_stored_prices(tmp_path, madeup_out):
-    """Rulings Z9 and Z12: the columns kept for a supplier's list are kept under <cases_root>/exact, written whole or not at all,
+    """The columns kept for a supplier's list are kept under <cases_root>/exact, written whole or not at all,
     each supplier its own: a second supplier's list keeps its columns and leaves the first supplier's. No press of the tab changes
     the settings file."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -1356,7 +1356,7 @@ def test_the_kept_columns_are_data_beside_the_stored_prices(tmp_path, madeup_out
 
 
 def test_the_table_says_what_became_of_each_row(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z10: after the press the table is shown again with the outcome of each row, 'niet gelukt' for a change that could not
+    """After the press the table is shown again with the outcome of each row, 'niet gelukt' for a change that could not
     be prepared, and the note names the articles of those rows. When only the columns could not be kept, the changes stand on the
     list and the note says so in a sentence of its own."""
     import aid.review.page as page_module
@@ -1381,7 +1381,7 @@ def test_the_table_says_what_became_of_each_row(tmp_path, madeup_out, monkeypatc
     marked = f"{_literal('KM-1002')}, {_literal('<b>KM</b>')}"                               # an item code is shown as text
     new_nl = f" {NL['pricelist_unknown_one'].format(articles=_literal('KM-9999'))}"
     assert "<b>" not in marked.replace("\\<b\\>", "") and done["note"] == ("1 prijswijziging staat op de lijst In Exact invoeren. Niet op de lijst gezet: "
-                                                    f"{marked}. Bekijk de lijst opnieuw om het nog eens te proberen.{new_nl}")  # ruling Z25: no class
+                                                    f"{marked}. Bekijk de lijst opnieuw om het nog eens te proberen.{new_nl}")  # no class of an error
     assert rows_of(page) == ["artikel KM-1001: inkoopprijs 12,50 → 12,70"] and "made-up" not in json.dumps(done, ensure_ascii=False)
     assert not_prepared_line(preview(listed, "S01", CURRENT, MAP, NOW), "nl") == ""
     # viewed again, the rows that failed still change, and the press prepares them
@@ -1403,7 +1403,7 @@ def test_the_table_says_what_became_of_each_row(tmp_path, madeup_out, monkeypatc
         patched.setattr(page_module, "keep_columns", refuse)
         done = carried(page, listed, "S01", view["viewed"])
     assert done["note"] == ("3 prijswijzigingen staan op de lijst In Exact invoeren. De kolommen van deze lijst konden niet worden bewaard: "
-                            f"wijs ze de volgende keer opnieuw aan.{new_nl}")                # ruling Z25: the count line says the rest
+                            f"wijs ze de volgende keer opnieuw aan.{new_nl}")                # the count line says the rest
     assert [row[3] for row in done["table"]["data"]] == ["prijs verandert"] * 3 + ["artikel niet bekend in Exact"] and len(rows_of(page)) == 3
     assert EN["pricelist_columns_lost"] == "The columns of this list could not be kept: point them out again next time."
     assert "PermissionError" not in done["note"]
@@ -1419,8 +1419,8 @@ def test_the_table_says_what_became_of_each_row(tmp_path, madeup_out, monkeypatc
 
 
 def test_an_export_without_an_article_is_refused_on_the_tab(tmp_path, madeup_out):
-    """Ruling Z11: an export of the articles that gives no article stores nothing and leaves what was stored, with a sentence that
-    says so; without a supplier column too, where it used to empty the supplier's prices."""
+    """An export of the articles that gives no article stores nothing and leaves what was stored, with a sentence that says so;
+    without a supplier column too, where an earlier version emptied the supplier's prices."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -1437,8 +1437,8 @@ def test_an_export_without_an_article_is_refused_on_the_tab(tmp_path, madeup_out
 
 
 def test_a_try_outs_article_price_ticked_in_the_test_mode_never_counts(tmp_path, madeup_out):
-    """Ruling Z12 (finding 10): the article price that a case made from a try-out asked, ticked as entered in the test mode, never
-    counts as the price in Exact: the tab compares a price list with the supplier's stored price as before."""
+    """The article price that a case made from a try-out asked, ticked as entered in the test mode, never counts as the price in
+    Exact: the tab compares a price list with the supplier's stored price."""
     from aid.tryout import confirmation_pdf, made_from
     page, d, clock = pricelist_page(tmp_path, madeup_out, test_mode=True)
     root = d.settings.cases_root
@@ -1458,7 +1458,7 @@ def test_a_try_outs_article_price_ticked_in_the_test_mode_never_counts(tmp_path,
 
 
 def test_a_view_and_a_press_on_two_days(tmp_path, madeup_out):
-    """Ruling Z12 (finding 10): the press carries out the view or nothing. A row that is not valid on the day of the view and is
+    """The press carries out the view or nothing. A row that is not valid on the day of the view and is
     valid on the day of the press is not carried out without a new view."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -1476,7 +1476,7 @@ def test_a_view_and_a_press_on_two_days(tmp_path, madeup_out):
 
 
 def test_a_suppliers_name_with_marks_is_shown_as_text(tmp_path, madeup_out):
-    """Ruling Z12 (finding 10): a supplier's name is shown as it is in the state line and in the line after an export: no mark of it
+    """A supplier's name is shown as it is in the state line and in the line after an export: no mark of it
     is read as markup."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     name = "*S01* <b>x</b> [a](b) `c`"
@@ -1498,7 +1498,7 @@ def test_a_suppliers_name_with_marks_is_shown_as_text(tmp_path, madeup_out):
     assert english["export_note"] == f"Purchase prices of {shown_name} filed: 2 articles; 0 rows passed over."
 
 
-# --- the second review round of the tab (rulings Z16 to Z27) ---
+# --- refused files, the log and the reads of a press, articles that two suppliers hold, and what stays on the list ---
 
 SURPLUS_NL = ("Rij {n} van dit bestand heeft meer cellen dan de rij met kolomtitels. Meestal staat er dan een komma in een getal of in een "
               "omschrijving zonder aanhalingstekens. Sla het bestand op als Excel-bestand (.xlsx) of met puntkomma's als scheidingsteken, en "
@@ -1520,10 +1520,10 @@ HIDDEN_EN = ("This Excel file holds data on a hidden sheet only. The assistant r
 
 
 def test_a_csv_row_with_more_cells_than_the_titles_is_never_read_on_the_tab(tmp_path, madeup_out):
-    """Ruling Z16, the check's case c16: a comma file whose decimal commas stand without quotation marks. The tab read 12,70 as 12
-    ("prijs verandert") and 8,40 as 8 ("ongewijzigd"), and stored 12 and 8 from the same rows given as the export. Such a file is
-    refused whole with the row named, as the list and as the export; nothing is compared or stored. Trailing separators and a
-    quoted comma are read as before."""
+    """A comma file whose decimal commas stand without quotation marks is refused whole with the row named, as the list and as the
+    export; nothing is compared or stored. An earlier version of the tab read 12,70 as 12 ("prijs verandert") and 8,40 as 8
+    ("ongewijzigd"), and stored 12 and 8 from the same rows given as the export. A file with trailing separators or a quoted comma is
+    read."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -1532,7 +1532,7 @@ def test_a_csv_row_with_more_cells_than_the_titles_is_never_read_on_the_tab(tmp_
     rows = b"KM-1001,Slang,12,70\r\nKM-1002,Klem,8,40\r\n"
     listed = uploaded(tmp_path, "c16.csv", b"Artikelnummer,Omschrijving,Nettoprijs\r\n" + rows)
     columns = ["Artikelnummer", "Nettoprijs", "", "", ""]
-    for language, sentence in (("nl", UNEVEN_NL.format(n=2)), ("en", UNEVEN_EN.format(n=2))):      # a comma file: ruling Z30's sentence
+    for language, sentence in (("nl", UNEVEN_NL.format(n=2)), ("en", UNEVEN_EN.format(n=2))):      # a comma file: the sentence on the number of cells
         chosen = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", language)
         assert chosen["note"] == sentence and chosen["column:price"]["choices"] == [(STRINGS[language]["exact_export_no_column"], "")]
         view = viewed(page, listed, "S01", columns, language)
@@ -1549,8 +1549,8 @@ def test_a_csv_row_with_more_cells_than_the_titles_is_never_read_on_the_tab(tmp_
 
 
 def test_a_name_that_is_no_name_in_the_export_names_its_row(tmp_path, madeup_out):
-    """Ruling Z26 (the check's probe row_name.py): with a supplier column, a supplier cell of a kept row that is no name refuses the
-    export with a sentence of its own that names the row, and not with the sentence for a name the buyer typed; nothing is stored."""
+    """With a supplier column, a supplier cell of a kept row that is no name refuses the export with a sentence of its own that names
+    the row, and not with the sentence for a name the buyer typed; nothing is stored."""
     page, d, clock = pricelist_page(tmp_path, madeup_out, article_columns=ARTICLE_COLUMNS | {"supplier": "Leverancier"})
     root = d.settings.cases_root
     titles = ("Artikel", "Leverancier", "Inkoopprijs")
@@ -1569,10 +1569,9 @@ def test_a_name_that_is_no_name_in_the_export_names_its_row(tmp_path, madeup_out
 
 
 def test_a_heading_above_the_column_titles_is_told_so(tmp_path, madeup_out):
-    """Ruling Z27 (the check's probe csv_lists.py): a price list whose first filled row holds one filled cell while a later row
-    holds more has a heading above its column titles. It is refused with a sentence that says so, as a CSV file and as an Excel
-    file, in place of the sentence about the separator and of one odd title in the fields. A file of one column all the way down
-    is no such file."""
+    """A price list whose first filled row holds one filled cell while a later row holds more has a heading above its column titles.
+    It is refused with a sentence that says so, as a CSV file and as an Excel file, in place of the sentence about the separator and
+    of one odd title in the fields. A file of one column all the way down is no such file."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     filed(page, tmp_path, "S01")
     body = "Artikelnummer;Nettoprijs\nKM-1001;12,70\nKM-1002;8,40\n"
@@ -1592,13 +1591,13 @@ def test_a_heading_above_the_column_titles_is_told_so(tmp_path, madeup_out):
             assert chosen["column:item_code"]["choices"] == [(STRINGS[language]["exact_export_no_column"], "")], Path(upload).name
             view = viewed(page, upload, "S01", ["Artikelnummer", "Nettoprijs", "", "", ""], language)
             assert (view["note"], view["table"]["data"], view["viewed"]) == (sentence, [], None), Path(upload).name
-    # one column all the way down: the separator's sentence for a CSV file, one title for a workbook, as before
+    # one column all the way down: the separator's sentence for a CSV file, one title for a workbook
     column = uploaded(tmp_path, "een kolom.csv", b"Artikelnummer\nKM-1001\nKM-1002\n")
     assert called(page, "pricelist_file_chosen", LIST_CHOSEN, column, "S01", "nl")["note"] == NL["exact_export_refused:delimiter_or_encoding"]
     single = sheets_file(tmp_path, "een kolom.xlsx", [("Lijst", [["Artikelnummer"], ["KM-1001"]], "visible")])
     one = called(page, "pricelist_file_chosen", LIST_CHOSEN, single, "S01", "nl")
     assert one["note"] == "" and one["column:item_code"]["choices"][1:] == [("Artikelnummer", "Artikelnummer")]
-    # the titles in the first row, also below blank rows, are read as before
+    # the titles in the first row, also below blank rows, are read
     below = uploaded(tmp_path, "lager.csv", ("\n;;\n" + body).encode())
     assert viewed(page, below, "S01", ["Artikelnummer", "Nettoprijs", "", "", ""])["note"] == "2 prijzen veranderen, 0 blijven gelijk, 0 rijen overgeslagen."
     with pytest.raises(ListRefused) as heading:
@@ -1607,9 +1606,9 @@ def test_a_heading_above_the_column_titles_is_told_so(tmp_path, madeup_out):
 
 
 def test_a_press_whose_own_log_cannot_be_written_says_what_is_true(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z23 (the check's probe z10.py, run F3): when the price list's own write log cannot be written, the changes stand on
-    the list all the same. The press shows the table, keeps the columns, and its note is the count line followed by the sentence
-    that the aid cannot put these changes back itself later; it said "Dit is niet gelukt" and kept nothing."""
+    """When the price list's own write log cannot be written, the changes stand on the list all the same. The press shows the table,
+    keeps the columns, and its note is the count line followed by the sentence that the aid cannot put these changes back itself
+    later; an earlier version said "Dit is niet gelukt" and kept nothing."""
     import aid.review.pricelist_page as tab_module
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -1637,7 +1636,7 @@ def test_a_press_whose_own_log_cannot_be_written_says_what_is_true(tmp_path, mad
 
 
 def test_a_press_reads_the_list_a_fixed_number_of_times(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z18: the press does not read the list "In Exact invoeren" once for every change it prepares. ask_again reads the
+    """The press does not read the list "In Exact invoeren" once for every change it prepares. ask_again reads the
     changes once before its loop, and again only after it wrote a mark; a press of 50 changes opens the file of the list as often
     as a press of 2."""
     import aid.execution.by_hand as list_module
@@ -1682,7 +1681,7 @@ def test_a_press_reads_the_list_a_fixed_number_of_times(tmp_path, madeup_out, mo
 
 
 def test_a_shared_row_names_the_other_supplier(tmp_path, madeup_out):
-    """Ruling Z19 (a): the outcome of a row kept off the list as shared names the other supplier, as it is stored and as text; with
+    """The outcome of a row kept off the list as shared names the other supplier, as it is stored and as text; with
     several the first two, in the order they were first stored, and how many more."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     marked = "S02 <b>BV</b> & _Zn_"
@@ -1722,11 +1721,10 @@ def removed(page, supplier: str | None, language: str = "nl", asked_for: str | N
 
 
 def test_a_supplier_filed_under_another_spelling_can_be_taken_away(tmp_path, madeup_out, monkeypatch):
-    """Ruling Z19 (b), the check's probe typo.py: a supplier given twice under two spellings shares every article with itself, so
-    no row of its price list goes on the list. "Ja, weghalen", under the question that the press beside the supplier's field asks
-    (the redesign's B4.3), takes the stored prices and the kept columns of one name away, whole or not at all, and nothing else: no
-    row of the list In Exact invoeren changes. After that the rows of the list read "prijs verandert" and the press puts them on the
-    list."""
+    """A supplier given twice under two spellings shares every article with itself, so no row of its price list goes on the list. "Ja,
+    weghalen", under the question that the press beside the supplier's field asks, takes the stored prices and the kept columns of one
+    name away, whole or not at all, and nothing else: no row of the list In Exact invoeren changes. After that the rows of the list
+    read "prijs verandert" and the press puts them on the list."""
     import aid.pricelist as module
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -1804,7 +1802,7 @@ DROPPED_EN = "taken off the list: put the row back there if the price must be en
 
 
 def test_an_older_change_that_a_held_back_row_leaves_on_the_list_is_named(tmp_path, madeup_out):
-    """Ruling Z20, the check's probe z3.py run P1: when a row is kept off the list (shared, or differs strongly) while the list
+    """When a row is kept off the list (shared, or differs strongly) while the list
     still holds an open change of that article that an earlier price list of this supplier asked, with another price, the count
     line of the view and the note after the press name the article: the buyer would otherwise enter the older price."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -1873,11 +1871,10 @@ def test_the_line_of_the_articles_exact_does_not_know_stands_before_the_warning_
     assert done["note"] == f"{ONE_LISTED} {NL['pricelist_unknown_one'].format(articles=new)} {OLDER_NL.format(articles=both)}"
 
 def test_no_price_list_takes_another_suppliers_open_change_off_the_list(tmp_path, madeup_out):
-    """Ruling Z21 (the check's probes z3b.py run R1 and z3.py runs P2 and P4): the tab knows another supplier by an export given on
-    the tab, or by an open change on the list. A row that would change is kept off the list as shared, with that supplier named,
-    when the list holds an open change of its article that a case of another supplier or another supplier's price list asked, also
-    when no export of that supplier is stored: at another price the row would take that change off the list, and at the same price
-    it would join it, so that one tick counted for two suppliers."""
+    """The tab knows another supplier by an export given on the tab, or by an open change on the list. A row that would change is kept
+    off the list as shared, with that supplier named, when the list holds an open change of its article that a case of another
+    supplier or another supplier's price list asked, also when no export of that supplier is stored: at another price the row would
+    take that change off the list, and at the same price it would join it, so that one tick counted for two suppliers."""
     # a confirmation's case of S08 asked the article price, open on the list; no export of S08 is stored
     page, d, clock = pricelist_page(tmp_path, madeup_out, cases=("MU08",))
     root = d.settings.cases_root
@@ -1900,7 +1897,7 @@ def test_no_price_list_takes_another_suppliers_open_change_off_the_list(tmp_path
     # a supplier known by its export is named before one known by the list alone
     filed(page, tmp_path, "S14", "s14.csv", [["KM-0801", "Koppeling", "12,40"]])
     assert viewed(page, listed, "S01")["table"]["data"] == [["KM-0801", "12,50", "12,70", shared_nl("S14, S08")]]
-    # ruling Z34: the supplier's own list asked first and the case of another supplier joined that change: the newer list is kept off
+    # the supplier's own list asked first and the case of another supplier joined that change: the newer list is kept off
     joined, d, clock = pricelist_page(tmp_path / "joined", madeup_out, cases=("MU08",))
     root = d.settings.cases_root
     [case_id] = [folder.name for folder in root.iterdir() if folder.name.startswith("250108_")]
@@ -1920,7 +1917,7 @@ def test_no_price_list_takes_another_suppliers_open_change_off_the_list(tmp_path
     assert view["table"]["data"] == [["KM-1001", "12,50", "12,90", shared_nl("S08")]]
     assert view["note"] == f"0 prijzen veranderen, 0 blijven gelijk, 1 rij overgeslagen. {OLDER_NL.format(articles=_literal('KM-1001'))}"
     assert carried(joined, newer, "S01", view["viewed"])["note"].startswith(NOTHING_LISTED) and files_of(root / "prepared") == before
-    # ruling Z34: the supplier of a case is that supplier, whatever the capitals of the name on the tab
+    # the supplier of a case is that supplier, whatever the capitals of the name on the tab
     capitals, d, clock = pricelist_page(tmp_path / "capitals", madeup_out, cases=("MU08",))
     filed(capitals, tmp_path, "s08", "s08.csv", [["KM-0801", "Koppeling", "12,50"]])
     assert list(stored_prices(d.settings.cases_root)) == ["s08"]
@@ -1966,10 +1963,10 @@ def test_no_price_list_takes_another_suppliers_open_change_off_the_list(tmp_path
 
 
 def test_a_price_no_press_can_put_on_the_list_is_not_shown_as_changing(tmp_path, madeup_out):
-    """Ruling Z22, the check's probe z5.py runs Q7 and Q8: a row whose change the list holds as ticked after the supplier's export,
-    or as taken off the list, has an outcome of its own in the view and in the table after the press, counts among the rows passed
-    over, and is not prepared: the tab said "prijs verandert" and the press "0 prijswijzigingen"."""
-    # Q7: the case of another supplier asked the price and it was ticked after this supplier's export
+    """A row whose change the list holds as ticked after the supplier's export, or as taken off the list, has an outcome of its own in
+    the view and in the table after the press, counts among the rows passed over, and is not prepared. An earlier version said "prijs
+    verandert" on the tab and "0 prijswijzigingen" after the press."""
+    # the case of another supplier asked the price and it was ticked after this supplier's export
     page, d, clock = pricelist_page(tmp_path, madeup_out, cases=("MU08",))
     root = d.settings.cases_root
     filed(page, tmp_path, "S01", "s01.csv", [["KM-0801", "Koppeling", "12,50"], ["KM-1001", "Slang", "12,50"]])
@@ -1988,7 +1985,7 @@ def test_a_price_no_press_can_put_on_the_list_is_not_shown_as_changing(tmp_path,
         done = carried(page, listed, "S01", view["viewed"], language=language)
         assert (done["note"], done["table"]) == (counted, view["table"]) and len(hand.prepared_lines(root)) == before + 1
         clock.later(1)
-    assert current_prices(root, "S01")[0]["KM-0801"] == "12.50"                               # the tick is S08's, as before
+    assert current_prices(root, "S01")[0]["KM-0801"] == "12.50"                               # the tick counts for S08, the supplier of its case
     # the value ticked for the other supplier holds also after another value was asked and taken off the list in between
     between = price_list(tmp_path, "tussen.csv", [("KM-0801", "12,90", "", "", "")])
     assert carried(page, between, "S01", viewed(page, between, "S01")["viewed"])["note"] == ONE_LISTED
@@ -2002,7 +1999,7 @@ def test_a_price_no_press_can_put_on_the_list_is_not_shown_as_changing(tmp_path,
     assert viewed(page, between, "S01")["table"]["data"] == [["KM-0801", "12,50", "12,90", DROPPED_NL]]
     before = files_of(root / "prepared")
     assert carried(page, only, "S01", view["viewed"])["note"] == NOTHING_LISTED and files_of(root / "prepared") == before
-    # Q8: the buyer took the change off the list; the same price again is not asked until the row is put back there
+    # the buyer took the change off the list; the same price again is not asked until the row is put back there
     other, d, clock = pricelist_page(tmp_path / "other", madeup_out)
     root = d.settings.cases_root
     filed(other, tmp_path, "A", "a.csv", [["KM-1001", "Slang", "12,50"]])
@@ -2039,11 +2036,10 @@ def test_a_price_no_press_can_put_on_the_list_is_not_shown_as_changing(tmp_path,
     assert carried(other, first, "A", view["viewed"])["note"] == CHANGED
 
 
-def test_the_lines_that_no_test_held(tmp_path, madeup_out):
-    """Ruling Z24, three lines of the page that no test held (the check's X43 and the two survivors M33 and M62 that are not
-    equivalent). Kept columns that cannot be opened do not stop the choice of a list: the fields come as for a first list. A newer
-    export that changes only a price the list does not hold ends the view all the same: the press carries out the view or nothing.
-    And the kept columns are found by the kept supplier's name when the stored prices no longer know it."""
+def test_columns_that_cannot_be_opened_an_export_with_another_price_and_a_changed_supplier(tmp_path, madeup_out):
+    """Kept columns that cannot be opened do not stop the choice of a list: the fields come as for a first list. A newer export that
+    changes only a price the list does not hold ends the view all the same: the press carries out the view or nothing. And the kept
+    columns are found by the kept supplier's name when the stored prices no longer know it."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -2082,13 +2078,13 @@ def test_the_lines_that_no_test_held(tmp_path, madeup_out):
     assert [own[name]["value"] for name in COLUMN_FIELDS] == OWN
 
 
-# --- the third review round (rulings Z30, Z31 and Z33) ---
+# --- comma files with rows of uneven length, and workbooks whose only data stands on a hidden sheet ---
 
 def test_in_a_comma_file_the_tab_reads_a_row_only_with_the_titles_number_of_cells(tmp_path, madeup_out):
-    """Ruling Z30, the check's c16b files on the tab: "KM-1001,12,70,," under four titles was read as 12 ("prijs verandert") and
-    8,40 as 8 ("ongewijzigd"), and so were rows shorter than the titles; the export of articles stored 12 and 8. In a file cut at
-    commas a row with another number of cells than the row of titles refuses the file, with the row. A comma file whose rows all
-    have the titles' number of cells and a semicolon file with short rows are read as before."""
+    """In a file cut at commas a row with another number of cells than the row of titles refuses the file, with the row. An earlier
+    version read "KM-1001,12,70,," under four titles as 12 ("prijs verandert") and 8,40 as 8 ("ongewijzigd"), and rows shorter than
+    the titles in the same way; from an export of articles it stored 12 and 8. A comma file whose rows all have the titles' number of
+    cells and a semicolon file with short rows are read."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -2115,8 +2111,9 @@ def test_in_a_comma_file_the_tab_reads_a_row_only_with_the_titles_number_of_cell
 
 
 def test_a_workbook_with_data_on_a_hidden_sheet_only_is_told_so_on_the_tab(tmp_path, madeup_out):
-    """Ruling Z33: a workbook whose only data stands on a hidden sheet was "het bestand is leeg" as a price list and a file with
-    other columns as an export. Both fields say that the data stands on a hidden sheet, and what to do; nothing is stored."""
+    """For a workbook whose only data stands on a hidden sheet both fields, of the price list and of the export, say that the data
+    stands on a hidden sheet, and what to do; nothing is stored. An earlier version said "het bestand is leeg" of such a price list,
+    and took such an export for a file with other columns."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "S01")
@@ -2135,8 +2132,8 @@ def test_a_workbook_with_data_on_a_hidden_sheet_only_is_told_so_on_the_tab(tmp_p
 
 # --- the texts and the documents ---
 
-# Every text that the brief and its amendments give for the tab, for part 3 of the block and for the press on the tab In Exact
-# invoeren, Dutch and English, word for word.
+# The texts of the tab, of part 3 of the block Koppeling met Exact and of the press on the tab In Exact invoeren, Dutch and English,
+# word for word.
 TEXTS = {
     "exact_part_articles": ("3. Inkoopprijzen van artikelen als export uit Exact (voor de prijslijst)",
                             "3. Purchase prices of articles as an export from Exact (for the price list)"),
@@ -2199,10 +2196,10 @@ TEXTS = {
                           "The data changed since you viewed the list. View the list again."),
     "hand_pricelist_entered": ("Prijslijst invoeren", "Enter price list"),
 }
-# The texts that the brief leaves open and the tab needs: a count of one in the singular, the sample's label, two sentences for a column
-# that is missing, three outcomes that the import has and the brief does not name, a row without an item code, the stored file that
-# cannot be read, the label of the setting, and the label of the dropdown of the press.
-BEYOND = {
+# More texts of these parts: a count of one in the singular, the sample's label, two sentences for a column that is missing, three
+# more outcomes of the import, a row without an item code, the stored file that cannot be read, the label of the setting, and the
+# label of the dropdown of the press.
+FURTHER_TEXTS = {
     "exact_articles_sample": ("Voorbeeld: een export van artikelen uit Exact", "Sample: an export of articles from Exact"),
     "exact_articles_columns": ("Kolommen van de export van de artikelen", "Columns of the export of the articles"),
     "exact_articles_price": ("Inkoopprijs", "Purchase price"),
@@ -2234,9 +2231,9 @@ BEYOND = {
 }
 
 
-# The texts that the rulings of the review round give, word for word (the names of the sheets stand at {names}), and the one
-# sentence the rulings leave open: the note that names the articles whose change could not be prepared.
-RULED = {
+# The texts for a workbook with more than one sheet of data (the names of the sheets stand at {names}), the column "prijs per", a
+# price that differs strongly, a refused name of a supplier and an export without an article, word for word.
+HINT_TEXTS = {
     "exact_export_refused:several_sheets": ("Dit Excel-bestand heeft meer dan één werkblad met gegevens ({names}). De assistent leest één werkblad: sla "
                                  "het werkblad dat u bedoelt op als een eigen bestand en geef dat.",
                                  "This Excel file has more than one sheet with data ({names}). The assistant reads one sheet: save the sheet "
@@ -2257,9 +2254,11 @@ RULED = {
                                      "This export gave no article: no row has an item code and a price that can be read. Nothing was filed."),
 }
 
-# The texts of the rulings of the second review round (Z16 to Z27), word for word; a place for a value has the name the strings give
-# it ({row} for a row's number, {name} and {supplier} for a supplier's name).
-RULED_AGAIN = {
+# The texts for the other refused files, an article that two suppliers share, the removal of a supplier's prices, an older price that
+# stays on the list, a price no press can put on the list, and the notes of a press (among them the one that names the articles whose
+# change could not be prepared), word for word; a place for a value has the name the strings give it ({row} for a row's number, {name}
+# and {supplier} for a supplier's name).
+REFUSAL_TEXTS = {
     "exact_export_refused:surplus_cells": (
         "Rij {row} van dit bestand heeft meer cellen dan de rij met kolomtitels. Meestal staat er dan een komma in een getal of in een "
         "omschrijving zonder aanhalingstekens. Sla het bestand op als Excel-bestand (.xlsx) of met puntkomma's als scheidingsteken, en geef "
@@ -2291,7 +2290,7 @@ RULED_AGAIN = {
                                   "opnieuw.",
                                   "The column titles must stand in the first row of the file: remove the lines above them and give the file "
                                   "again."),
-    # the third round (rulings Z30, Z31 and Z33)
+    # rows of uneven length in a comma file, data on a hidden sheet only, and the refusals of the tab Bestanden
     "exact_export_refused:cell_count": (UNEVEN_NL.replace("{n}", "{row}"), UNEVEN_EN.replace("{n}", "{row}")),
     "exact_export_refused:hidden_sheet": (HIDDEN_NL, HIDDEN_EN),
     "files_error:cells": ("Export uit Exact niet opgenomen: een rij heeft een ander aantal cellen dan de rij met kolomtitels. Sla het bestand "
@@ -2308,9 +2307,10 @@ RULED_AGAIN = {
                                  "the file again."),
 }
 
-# The texts of the redesign of the page (its B4.3), word for word: the question that the press beside the supplier's field asks, in
-# the plural and for one price, and its two answers.
-REDESIGN = {
+# The texts of the question that the press beside the supplier's field asks, word for word: the question in the plural and for one
+# price, its two answers, and the refusal when the supplier in the field is no longer the one of the question; and the line in the
+# place of the table before the first view.
+REMOVAL_TEXTS = {
     "pricelist_remove_ask": ("De {n} opgeslagen inkoopprijzen van {supplier} worden weggehaald. De lijst In Exact invoeren blijft zoals hij is.",
                              "The {n} stored purchase prices of {supplier} will be taken away. The list Enter in Exact stays as it is."),
     "pricelist_remove_ask_one": ("De opgeslagen inkoopprijs van {supplier} wordt weggehaald. De lijst In Exact invoeren blijft zoals hij is.",
@@ -2327,8 +2327,8 @@ REDESIGN = {
     ),
 }
 
-# The line of the articles that Exact does not know (Johan, 17 November, reported by Yijie: a price list sometimes holds new articles),
-# word for word: for one article, for more, and the list of item codes that goes on after the tenth.
+# The line of the articles that Exact does not know (a price list sometimes holds new articles), word for word: for one article, for
+# more, and the list of item codes that goes on after the tenth.
 NEW_ARTICLES = {
     "pricelist_unknown_one": ("1 artikel van deze lijst is niet bekend in Exact: {articles}. Kijk in Exact of het er al staat, bijvoorbeeld bij "
                               "een andere leverancier; is het nieuw, maak het dan zelf aan.",
@@ -2342,24 +2342,23 @@ NEW_ARTICLES = {
 }
 
 
-def test_every_text_of_the_brief_and_the_amendments_stands_in_the_strings():
-    """Amendment 6: every Dutch and English text of the brief and of its amendments stands in the page's strings word for word; a
-    sentence with counts is put together from parts that give the brief's sentence for any count but one; what the amendments took out
-    of the brief is not on the page. The texts of the rulings of the two review rounds, and those of the redesign, stand there the
-    same way."""
+def test_every_text_of_the_tab_stands_in_the_strings():
+    """Every Dutch and English text of the tab, of part 3 of the block Koppeling met Exact and of the press on the tab In Exact
+    invoeren stands in the page's strings word for word; a sentence with counts is put together from parts that give the whole
+    sentence for any count but one; and the texts that were replaced or dropped are not on the page."""
     assert {key: (NL[key], EN[key]) for key in TEXTS} == TEXTS
-    assert {key: (NL[key], EN[key]) for key in BEYOND} == BEYOND
-    assert {key: (NL[key], EN[key]) for key in RULED} == RULED
-    assert {key: (NL[key], EN[key]) for key in RULED_AGAIN} == RULED_AGAIN
-    assert {key: (NL[key], EN[key]) for key in REDESIGN} == REDESIGN
+    assert {key: (NL[key], EN[key]) for key in FURTHER_TEXTS} == FURTHER_TEXTS
+    assert {key: (NL[key], EN[key]) for key in HINT_TEXTS} == HINT_TEXTS
+    assert {key: (NL[key], EN[key]) for key in REFUSAL_TEXTS} == REFUSAL_TEXTS
+    assert {key: (NL[key], EN[key]) for key in REMOVAL_TEXTS} == REMOVAL_TEXTS
     assert {key: (NL[key], EN[key]) for key in NEW_ARTICLES} == NEW_ARTICLES
-    assert {key: (NL[key], EN[key]) for key in P27_TEXTS} == P27_TEXTS
+    assert {key: (NL[key], EN[key]) for key in RECORD_TEXTS} == RECORD_TEXTS
     mine = {key for key in NL if key.startswith(("pricelist", "exact_articles", "exact_part_articles", "hand_pricelist"))}
-    assert mine == {key for key in (*TEXTS, *BEYOND, *RULED, *RULED_AGAIN, *REDESIGN, *NEW_ARTICLES, *P27_TEXTS)
+    assert mine == {key for key in (*TEXTS, *FURTHER_TEXTS, *HINT_TEXTS, *REFUSAL_TEXTS, *REMOVAL_TEXTS, *NEW_ARTICLES, *RECORD_TEXTS)
                     if key.startswith(("pricelist", "exact_articles", "exact_part_articles", "hand_pricelist"))}
     for gone in ("ook bij een andere leverancier", "also with another supplier", "De wijzigingen staan op de lijst.", "Niet op de lijst gezet ("):
-        assert not any(gone in text for text in (*NL.values(), *EN.values())), gone              # what the second round replaced
-    # the sentences with counts, as the brief and the amendments give them
+        assert not any(gone in text for text in (*NL.values(), *EN.values())), gone              # texts that were replaced
+    # the sentences with counts, written out whole
     for strings, read, state, filed_one, filed_many, counts in (
             (NL, "{n} artikelen gelezen; {k} rijen overgeslagen.", "Inkoopprijzen van {supplier} opgenomen op {time} uit {file}: {n} artikelen.",
              "Inkoopprijzen van {supplier} opgenomen: {n} artikelen; {k} rijen overgeslagen.",
@@ -2375,7 +2374,7 @@ def test_every_text_of_the_brief_and_the_amendments_stands_in_the_strings():
         assert strings["pricelist_filed"].format(supplier="{supplier}", articles=articles, passed=passed) == filed_one
         assert strings["pricelist_filed_suppliers"].format(m="{m}", articles=articles, passed=passed) == filed_many
         assert strings["pricelist_counts"].format(changes=strings["pricelist_changes_many"], same=strings["pricelist_same_many"], passed=passed) == counts
-    # what the amendments took out of the brief stands nowhere on the page
+    # texts that were replaced or dropped stand nowhere on the page
     every = "\n".join([*NL.values(), *EN.values()])
     for gone in ("Opslaan en opnemen", "Save and file", "Nog geen inkoopprijzen opgenomen.", "No purchase prices filed yet.",
                  "Neem eerst de inkoopprijzen uit Exact op", "File the purchase prices from Exact first", "Inkoopprijzen opgenomen op {"):
@@ -2392,14 +2391,14 @@ def code_blocks(text: str) -> list[str]:
 
 
 def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
-    """Amendment 5: the manual describes the tab in section 4.3 beside the command, with a pointer from section 2, whose sections keep
-    their numbers; 3.17 has part 3 and the owner's walk with two made-up files written out, which give exactly the lines the walk
-    quotes; 4.9 says that an article price is ticked by hand; the Dutch guide has the brief's sentence. The manual quotes the page's
-    texts whole where it quotes them. The rulings of the review round stand in 4.3, 2.6, 3.1, 3.2, 3.7, 3.17, 4.8 and the guide: one
-    sheet, an article that two suppliers share, a price that differs strongly, a price asked again, the kept columns as data. So do
-    those of the second round: the one sheet everywhere, a CSV row with more cells than its titles, a heading above the titles, the
-    other supplier named and known by the list too, the removal of a supplier, the two outcomes of a price no press can put on the
-    list, and the notes of a press."""
+    """The manual describes the tab in section 4.3 beside the command, with a pointer from section 2, whose sections keep their
+    numbers; 3.17 has part 3 and the owner's walk with two made-up files written out, which give exactly the lines the walk quotes;
+    4.9 says that an article price is ticked by hand; the Dutch guide says that a price list is compared on the tab Prijslijst. The
+    manual quotes the page's texts whole where it quotes them. Sections 4.3, 2.6, 3.1, 3.2, 3.7, 3.17 and 4.8 and the guide also say:
+    one sheet of a workbook is read, everywhere; an article that two suppliers share, with the other supplier named and known by the
+    list too; a price that differs strongly; a price asked again; the kept columns as data; a CSV row with more cells than its titles;
+    a heading above the titles; the removal of a supplier; the two outcomes of a price no press can put on the list; and the notes of
+    a press."""
     manual, whole = hand.manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     tab, part, press = manual["4.3"], manual["3.17"], manual["2.6"]
     assert tab.startswith("### 4.3 The price-list import and its undo\n") and "python3 -m aid.pricelist --file" in tab
@@ -2434,13 +2433,14 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
                   "writes nothing anywhere", "leaves every other supplier's prices as they are", "counts for the supplier of its case",
                   "**Two suppliers of one article.**", "--share", "In the test mode (section 3.17) a price list is handled as any other"):
         assert words in tab, words
-    # the rulings of the review round: 4.3 quotes each of their texts whole, and says what the buyer can do
+    # a price that differs strongly, the hint on the column "prijs per", a refused name, columns that could not be kept and an export
+    # without an article: 4.3 quotes each of these texts whole, and says what the buyer can do
     for key in ("pricelist_outcome:differs", "pricelist_columns_hint", "pricelist_differs", "pricelist_refused:name",
                 "pricelist_columns_lost", "pricelist_refused:no_article"):
         assert f"\"{NL[key]}\"" in tab, key
     sheets = NL["exact_export_refused:several_sheets"].format(names="Slangen, Klemmen")
     assert f"\"{sheets}\"" in tab and f"\"{sheets}\"" in part
-    # the rulings of the second round: each text quoted whole, with made-up values in its places
+    # the other notes, outcomes and refusals: each text quoted whole, with made-up values in its places
     for quote in (NL["pricelist_not_prepared"].format(articles="KM-1002"), NL["pricelist_outcome:shared"].format(name="S02"),
                   NL["pricelist_outcome:shared"].format(name=NL["pricelist_shared_more"].format(names="S02, S03", n=2)),
                   NL["pricelist_outcome:shared"].format(name="S01 B.V."), NL["pricelist_remove"], NL["pricelist_removed"].format(supplier="S01 B.V."),
@@ -2450,7 +2450,7 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
                   NL["pricelist_unknown_one"].format(articles="KM-0400"), "en nog 2"):
         assert f"\"{quote}\"" in tab, quote
     assert f"\"{NL['exact_export_refused:surplus_cells'].format(row=4)}\"" in part
-    # the third round (rulings Z30, Z31, Z33 and Z35): the comma file, the hidden sheet, the lines of the tab Bestanden, the README
+    # the comma file, the hidden sheet, the lines of the tab Bestanden, the README
     for section, row in ((tab, 3), (part, 4)):
         assert f"\"{NL['exact_export_refused:cell_count'].format(row=row)}\"" in section and f"\"{NL['exact_export_refused:hidden_sheet']}\"" in section
         assert "In a CSV file cut at commas every filled row below the column titles must have exactly their number of cells" in section
@@ -2484,7 +2484,7 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
     assert "While the columns are set, the review page's `--share` is refused, as while the columns of part 2 are set" in part
     assert "Of an Excel file part 3 reads one sheet, the one you see" in part
     assert "`article_columns`, its part 3" in manual["3.7"] and "The tab \"Prijslijst\" changes none of it" in manual["4.8"]
-    # 3.17: part 3, quoted whole, and no line of the two state lines that the amendments took out
+    # 3.17: part 3, quoted whole
     for key in ("exact_part_articles", "exact_articles_intro", "exact_articles_sample", "exact_articles_field:item_code", "exact_articles_field:price",
                 "exact_articles_field:supplier", "exact_test", "exact_articles_save", "exact_articles_problem:price", "exact_articles_problem:none",
                 "exact_articles_price", *[f"exact_articles_left:{reason}" for reason in ("no_item_code", "no_supplier", "no_price", "twice")]):
@@ -2527,7 +2527,7 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
     for key in ("pricelist_export", "pricelist_file_prices", "pricelist_list", "pricelist_view", "pricelist_carry_out", "hand_pricelist_entered",
                 "hand_entered", "exact_numbers:comma", "exact_export_no_column"):
         assert f"\"{NL[key]}\"" in walk, key
-    assert "checks A15 and A16" in walk and "python3 -m aid.demo --out live --prepare-only" in walk
+    assert "is what this walk finds out" in walk and "python3 -m aid.demo --out live --prepare-only" in walk
     # 2.6: the press; 4.9: an article price is ticked by hand, and what is not built; 3.1 and 3.2: the file and the settings
     assert f"\"{NL['hand_pricelist_entered']}\"" in press and "\"S01 (20-11-2026 09:30)\"" in press
     assert "under \"Inkooporder of artikelprijzen\"" in press
@@ -2535,14 +2535,14 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
     assert "says to enter that price in Exact yourself (section 4.3)" in press
     limits = manual["4.9"]
     assert "**An article price is ticked by hand.**" in limits and "does not tick the open article prices of that supplier off" in limits
-    assert "check A17" in limits and "nothing is built for it" in limits
+    assert "is not known yet, and nothing is built for it" in limits
     assert "exact/               article_prices.json" in manual["3.1"] and "from the tab \"Prijslijst\" or by the" in manual["3.1"]
     assert "and pricelist_columns.json, the columns of each" in manual["3.1"]
     for setting in ("article_columns", "article_decimal_comma"):
         assert f"| `{setting}` |" in manual["3.2"], setting
     assert "`article_columns` and `article_decimal_comma` (its part 3)" in manual["3.2"]
     assert "The tab \"Prijslijst\" writes no setting" in manual["3.2"] and "`cases/exact/pricelist_columns.json`" in manual["3.2"]
-    # the Dutch guide: the brief's sentence, and every quote of its paragraph is a text of the page
+    # the Dutch guide: its sentence on the tab, and every quote of its paragraph is a text of the page
     guide = manual["7"]
     assert "Een prijslijst vergelijkt u op het tabblad Prijslijst." in guide
     [paragraph] = [line for line in guide.splitlines() if line.startswith("**Prijslijst.**")]
@@ -2567,17 +2567,17 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
     assert "`pricelist_columns`" not in readme and "no press of the tab changes the settings file" in readme
 
 
-# --- the redesign of the page (chunk 4): the removal of a supplier's prices asks first, the fields stay low ---
+# --- the removal of a supplier's prices asks first, the fields stay low ---
 
 def test_taking_the_prices_away_asks_first_and_answers_under_the_row(tmp_path, madeup_out):
-    """B4.3 of the redesign: "Inkoopprijzen van deze leverancier weghalen", small and in the colour of a press that takes something
-    away, still beside the supplier's field, only asks (remove_asked): in a row right under the field it says how many stored prices
-    of which supplier go, with "Ja, weghalen" and "Niet weghalen", and it writes nothing. prices_removed, with its inputs and outputs
-    as they were, is the press of "Ja, weghalen"; after it (removal_shown) the row of the question closes, the sentence of the removal
-    stands right under the supplier's row (pricelist-remove-note) and the note of the export, far lower on the tab, is empty. "Niet
-    weghalen" closes the row and changes nothing (remove_kept), and so does another supplier chosen, so that "Ja, weghalen" never takes
-    away another supplier than the question names. The language switch closes the row as well and puts its presses in the language
-    (removal_relabelled). None of it is on a page opened on a public share link or without a settings file."""
+    """The press "Inkoopprijzen van deze leverancier weghalen", small and in the colour of a press that takes something away, stands
+    beside the supplier's field and only asks (remove_asked): in a row right under the field it says how many stored prices of which
+    supplier go, with "Ja, weghalen" and "Niet weghalen", and it writes nothing. prices_removed is the press of "Ja, weghalen"; after
+    it (removal_shown) the row of the question closes, the sentence of the removal stands right under the supplier's row
+    (pricelist-remove-note) and the note of the export, far lower on the tab, is empty. "Niet weghalen" closes the row and changes
+    nothing (remove_kept), and so does another supplier chosen, so that "Ja, weghalen" never takes away another supplier than the
+    question names. The language switch closes the row as well and puts its presses in the language (removal_relabelled). None of it
+    is on a page opened on a public share link or without a settings file."""
     gr = import_gradio()
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -2643,7 +2643,7 @@ def test_taking_the_prices_away_asks_first_and_answers_under_the_row(tmp_path, m
         other = tab_page(tmp_path / key, madeup_out, cases=(), share=share, file=file, article_columns=ARTICLE_COLUMNS)[0]
         names = {getattr(f.fn, "__name__", "") for f in other.fns.values()}
         assert not names & {"remove_asked", "remove_kept", "removal_shown", "removal_relabelled"}, key
-    assert {key: (NL[key], EN[key]) for key in REDESIGN} == REDESIGN                         # the texts, word for word
+    assert {key: (NL[key], EN[key]) for key in REMOVAL_TEXTS} == REMOVAL_TEXTS                         # the texts, word for word
     # the manual, its Dutch guide and the README say that the tab asks first
     manual = hand.manual_sections()
     assert f"\"{NL['pricelist_remove_ask'].format(n=12, supplier='S01 B.V.')}\"" in manual["4.3"]
@@ -2654,14 +2654,13 @@ def test_taking_the_prices_away_asks_first_and_answers_under_the_row(tmp_path, m
 
 
 def test_the_tab_keeps_its_fields_low_and_brings_the_count_of_a_view_into_view(tmp_path, madeup_out):
-    """2.3 of the redesign: the two drop zones are 64 px high (round 2 of the redesign; 140 px before) and the table of a view at
-    most 320 px, so that a view and its press fit the window; after "Bekijken" the page brings the count line under the table into view, with "Op de lijst In Exact invoeren
-    zetten" right under it. That is a step of the browser alone, chained after pricelist_shown, which names no address. The manual
-    says so."""
+    """The two drop zones are 64 px high and the table of a view at most 320 px, so that a view and its press fit the window; after
+    "Bekijken" the page brings the count line under the table into view, with "Op de lijst In Exact invoeren zetten" right under it.
+    That is a step of the browser alone, chained after pricelist_shown, which names no address. The manual says so."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     tab = pricelist_tab(page)
     by_id = {block.elem_id: block for block in inside(tab) if getattr(block, "elem_id", None)}
-    assert (by_id["pricelist-export"].height, by_id["pricelist-list"].height, by_id["pricelist-table"].max_height) == (64, 64, 320)   # round 2
+    assert (by_id["pricelist-export"].height, by_id["pricelist-list"].height, by_id["pricelist-table"].max_height) == (64, 64, 320)
     [(index, view)] = [(index, f) for index, f in page.fns.items() if getattr(f.fn, "__name__", "") == "pricelist_shown"]
     [scroll] = [f for f in page.fns.values() if f.trigger_after == index]
     assert scroll.fn is None and (scroll.inputs, scroll.outputs) == ([], [])
@@ -2670,7 +2669,7 @@ def test_the_tab_keeps_its_fields_low_and_brings_the_count_of_a_view_into_view(t
 
 
 def test_the_small_press_keeps_its_words_on_one_line_and_its_question_reads_as_a_notice(tmp_path, madeup_out):
-    """The style rules of aid/review/look.py for the removal (spec 2.3 and 3.5): the small press beside the supplier's field has the
+    """The style rules of aid/review/look.py for the removal: the small press beside the supplier's field has the
     width of its words, on one line (its scale is 0, so that the page library gives it no share of the row, and the rule gives it its
     own width), and stands level with the field, as every button beside a field does, rather than with the field's label and help
     line; the row of its question, with "Ja, weghalen" and "Niet weghalen", is one standing message in the look of a notice (the
@@ -2692,8 +2691,8 @@ def test_the_small_press_keeps_its_words_on_one_line_and_its_question_reads_as_a
 
 
 def test_ja_weghalen_refuses_when_supplier_field_changed_after_question(tmp_path, madeup_out):
-    """WP18 step 2: ask to remove supplier A, change the supplier field to supplier B, and press Ja, weghalen:
-    the press is refused and both suppliers stay stored."""
+    """Ask to remove supplier A, change the supplier field to supplier B, and press Ja, weghalen: the press is refused and both
+    suppliers stay stored."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     filed(page, tmp_path, "Supplier A", "a.csv", [["KM-1001", "Slang", "12,50"]])
@@ -2712,7 +2711,7 @@ def test_ja_weghalen_refuses_when_supplier_field_changed_after_question(tmp_path
 
 
 def test_pricelist_table_shows_empty_state_until_viewed(tmp_path, madeup_out):
-    """WP19 item 5: before Bekijken produces comparison rows, Prijslijst hides the empty table and shows an empty-state line
+    """Before Bekijken produces comparison rows, Prijslijst hides the empty table and shows an empty-state line
     telling the buyer what to do; once rows are present the table shows and the empty-state line hides."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     by_id = {block.elem_id: block for block in inside(pricelist_tab(page)) if getattr(block, "elem_id", None)}
@@ -2731,7 +2730,7 @@ def test_pricelist_table_shows_empty_state_until_viewed(tmp_path, madeup_out):
 
 
 def test_pricelist_five_column_fields_align_on_one_line_at_1366_px(tmp_path, madeup_out):
-    """WP19 item 6: the five column dropdowns on Prijslijst sit inside #pricelist-columns-row, styled as a five-column
+    """The five column dropdowns on Prijslijst sit inside #pricelist-columns-row, styled as a five-column
     bottom-aligned grid at 1366 px so a two-line label never pushes its dropdown below the others, with responsive wrap."""
     from aid.review import look
     gr = import_gradio()
@@ -2746,14 +2745,15 @@ def test_pricelist_five_column_fields_align_on_one_line_at_1366_px(tmp_path, mad
     assert "@media (max-width: 1024px)" in css and "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
 
 
-# --- P27: price lists with several price columns, the record of each list put on the list, the reminder and the overview ---
+# --- price lists with several price columns, the record of each list put on the list, the reminder and the overview ---
 
 from aid.pricelist import Compared, compared  # noqa: E402
 from aid.review.pricelist_page import saved_line, tier_line, to_enter_line, without_line  # noqa: E402
 
 TIERS = ("Artikel", "Brons", "Zilver", "Goud")                    # a made-up list with a price column per customer tier
-# The texts of package P27, word for word (Dutch, English): the block above the supplier and the line of the price column.
-P27_TEXTS = {
+# The texts of the record of price lists and of the price column, word for word (Dutch, English): the block above the supplier, the
+# sentence of a press that could not save the comparison, and the line of the price column.
+RECORD_TEXTS = {
     "pricelist_record_lost": ("De vergelijking kon niet worden bewaard; de wijzigingen staan wel op de lijst In Exact invoeren.",
                               "The comparison could not be saved; the changes are on the list Enter in Exact all the same."),
     "pricelist_record_to_enter": ("**Nog in Exact in te voeren.** {lists}. Voer deze prijzen in Exact in en vink ze af op het tabblad In Exact invoeren.",
@@ -2797,7 +2797,7 @@ def noted(at: datetime, supplier: str, file: str, on_list: int, column: str = "p
 
 
 def test_the_lines_of_the_record_say_what_waits_and_name_one_in_the_singular():
-    """P27, points 3 and 4 as lines: the lists whose prices still wait on the list In Exact invoeren, each with its file when the
+    """The lines of the record: the lists whose prices still wait on the list In Exact invoeren, each with its file when the
     record knows it, the first five and then how many more; the suppliers without a list this year, the first ten and then how many
     more, or that every supplier has one; the last three lists saved, the newest first; and the price column kept for a supplier.
     Each count of one in the singular, in both languages, and no rule code or dash."""
@@ -2843,11 +2843,11 @@ def test_the_lines_of_the_record_say_what_waits_and_name_one_in_the_singular():
     for language in ("nl", "en"):
         for line in (to_enter_line(waiting, language), without_line(missing, 2026, True, language), saved_line(saved, language),
                      tier_line("S01", "Zilver", language), STRINGS[language]["pricelist_tier_none"], STRINGS[language]["pricelist_record_lost"]):
-            assert not re.search(r"unknown article|\bP0?1\b|P27|—|–", line), (language, line)
+            assert not re.search(r"unknown article|\bP0?1\b|—|–", line), (language, line)
 
 
 def test_a_list_with_several_price_columns_is_compared_on_the_column_chosen_and_the_choice_is_kept(tmp_path, madeup_out):
-    """P27, point 1: a price list with a price column per customer tier. The buyer chooses under "Kolom met de prijs" which column is
+    """A price list with a price column per customer tier. The buyer chooses under "Kolom met de prijs" which column is
     compared with the purchase price in Exact's export; another choice compares another tier. Put on the list, the choice is kept for
     the supplier beside the other columns, the next list of the supplier comes with it chosen, the line under the column fields names
     it, and the record keeps the column compared."""
@@ -2876,7 +2876,7 @@ def test_a_list_with_several_price_columns_is_compared_on_the_column_chosen_and_
 
 
 def test_each_list_put_on_the_list_is_recorded_and_the_tab_reminds_and_gives_an_overview(tmp_path, madeup_out):
-    """P27, points 2 to 4 on the page. A view writes nothing, the record included (rule 3). Each press is recorded with the table it
+    """A view writes nothing, the record included. Each press is recorded with the table it
     showed, also a press that puts no price on the list. Above the supplier the tab says which lists still have prices to enter on the
     list In Exact invoeren, which suppliers with purchase prices have no list this year, and which lists were saved last."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
@@ -2966,7 +2966,7 @@ def test_the_record_and_the_price_column_are_wired_on_the_tab(tmp_path, madeup_o
                            tuple(names.get(id(component), "?") for component in f.inputs), tuple(names.get(id(component), "?") for component in f.outputs)))
         return found
 
-    # merged into round 2: the record with the introduction at the top of the right column (pricelist-aside, a child of the body)
+    # the record stands with the introduction at the top of the right column (pricelist-aside, a child of the body)
     assert by_id["pricelist-record"].parent is by_id["pricelist-aside"] and by_id["pricelist-tier"].parent is by_id["pricelist-list-part"]
     assert by_id["pricelist-aside"].parent is by_id["pricelist-body"] and by_id["pricelist-intro"].parent is by_id["pricelist-aside"]
     assert by_id["pricelist-record"].visible is False and by_id["pricelist-record"].latex_delimiters == by_id["pricelist-tier"].latex_delimiters == []
@@ -2982,7 +2982,7 @@ def test_the_record_and_the_price_column_are_wired_on_the_tab(tmp_path, madeup_o
 
 
 def test_the_price_column_and_a_record_that_cannot_be_read_are_shown_safely(tmp_path, madeup_out):
-    """The second reader's findings 2 and 3 on the page: the title of a kept price column is shown as it is, never as Markdown or
+    """The title of a kept price column is shown as it is, never as Markdown or
     HTML; and a record that cannot be read leaves out the saved comparisons only, while the reminder and the overview stay."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root

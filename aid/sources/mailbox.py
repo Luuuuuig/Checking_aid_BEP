@@ -32,9 +32,9 @@ in ScanResult.replies as (file, case id), and its case in ScanResult.answered wh
 question of the aid is unpacked as any other. A case whose saved result cannot be read leaves the e-mail in the folder as an error,
 with no copy filed.
 
-The sender (package P26). With the setting sender_as_supplier_address, the case of a confirmation that came in an e-mail keeps the
-address a reply to that e-mail goes to (reply_address: the Reply-To address, else the From address, in lower case) as the sender
-in its case.json, so that a question to a supplier without an address in supplier_emails goes to it (supplier_address of
+The sender. With the setting sender_as_supplier_address, the case of a confirmation that came in an e-mail keeps the address a
+reply to that e-mail goes to (reply_address: the Reply-To address, else the From address, in lower case) as the sender in its
+case.json, so that a question to a supplier without an address in supplier_emails goes to it (supplier_address of
 aid/pipeline.py). No sender is kept with the setting off, for a file that lies in the folder by itself, for an e-mail whose From
 address or reply address is one of the aid's own side (the buyer's, the aid's, the mailbox's, the signed-in account's: the buyer
 forwarded it) or of po_senders, or whose reply address is not one address with nothing around it (is_own_address of
@@ -172,31 +172,31 @@ regard to case and accents, with no letter, digit or underscore touching them. T
 of page 1 of extract_lines of aid/readers/pdf_text.py, as _first_page_text joins them), and a PO number holds a digit in both readers
 of the store.
 
-The body of an e-mail (package P31, Task 12a, row 1.6 of the table of the design). With the setting body_as_confirmation on, an e-mail
-that has no attachment is not skipped at once as "no attachment" but its body is looked at (body_of: the plain-text part, else the HTML
-part with its tags taken off, a line to each line of text, without the subject). When that text names exactly one PO number that the
-store holds, as a token of its own, with an item code of that PO standing in the same text (held_numbers, as for a number the pattern
-does not find), and its words are no other kind of document's (the keywords class it as a confirmation or as nothing: a body that says
-"factuur" or "pakbon", or that begins with the title of a purchase order, is none, and a purchase order is never filed from a body), the
-aid writes the text as a PDF with a text layer (_write_body_pdf: reportlab in its invariant mode, a standard font, A4, a text line of
-the PDF for each line of the body, a line wider than the page broken after a word, as many pages as it takes) in a folder of the scan's
-own work folder, <cases_root>/tmp/work, named <the e-mail's name without .eml>.body.pdf (_body_pdf), and handles it as a document that
-came as an attachment of that e-mail: listed as "<e-mail>/<e-mail>.body.pdf", searched for as a duplicate by its sha256 (the same body
-gives the same bytes, so the same text sent twice is a duplicate), a confirmation without being classed (the decider is not asked)
-and never read with OCR, and placed by the PO numbers of the e-mail and of the text as any confirmation is: a case whose po_found_by
-says how the PO was found when not as the pattern's one number, which the pipeline then sends to the buyer. The e-mail moves to
-processed/ as any file that was handled. An e-mail whose body names no held order, or no item code of it, or two held orders each
-with an item code (nobody can say which it confirms), or whose words are another kind of document's, and an e-mail with an attachment
-of any type, is handled as before: skipped as "no attachment", or by its attachments. With the setting off the body is never looked at.
+The body of an e-mail. With the setting body_as_confirmation on, an e-mail that has no attachment is not skipped at once as "no
+attachment" but its body is looked at (body_of: the plain-text part, else the HTML part with its tags taken off, a line to each line of
+text, without the subject). When that text names exactly one PO number that the store holds, as a token of its own, with an item code of
+that PO standing in the same text (held_numbers, as for a number the pattern does not find), and its words are no other kind of
+document's (the keywords class it as a confirmation or as nothing: a body that says "factuur" or "pakbon", or that begins with the title
+of a purchase order, is none, and a purchase order is never filed from a body), the aid writes the text as a PDF with a text layer
+(_write_body_pdf: reportlab in its invariant mode, a standard font, A4, a text line of the PDF for each line of the body, a line wider
+than the page broken after a word, as many pages as it takes) in a folder of the scan's own work folder, <cases_root>/tmp/work, named
+<the e-mail's name without .eml>.body.pdf (_body_pdf), and handles it as a document that came as an attachment of that e-mail: listed as
+"<e-mail>/<e-mail>.body.pdf", searched for as a duplicate by its sha256 (the same body gives the same bytes, so the same text sent twice
+is a duplicate), a confirmation without being classed (the decider is not asked) and never read with OCR, and placed by the PO numbers
+of the e-mail and of the text as any confirmation is: a case whose po_found_by says how the PO was found when not as the pattern's one
+number, which the pipeline then sends to the buyer. The e-mail moves to processed/ as any file that was handled. An e-mail whose body
+names no held order, or no item code of it, or two held orders each with an item code (nobody can say which it confirms), or whose words
+are another kind of document's, and an e-mail with an attachment of any type, is handled as before: skipped as "no attachment", or by
+its attachments. With the setting off the body is never looked at.
 
-Scans (package P31). With the setting scan_reading on, a page that is a picture is read with text recognition on the PC (OCR;
-aid/readers/ocr_text.py), and the scan takes .jpg, .jpeg, .tif and .tiff files as documents as well, which a phone saves a photo as and
-a scanner a document of several pages (a TIFF file has a page for each frame). With it off, which
-is the default, nothing of what follows happens: no document is looked at for pictures, no page is read and a .jpg file is a file of a
-type that is not read. A document has a picture page when picture_pages says so of one of its pages (a PNG, JPEG or TIFF file; a PDF page
-whose pictures cover at least half of it and that holds at most five visible words over them, so that a scanner's own invisible text
-counts for nothing), and it is a scan when its first page is one. A PDF with text on every page, with a small logo on it or not, is
-never read with OCR, and neither is a PO PDF that is known by now: an order file, or a PDF that fits the PO layout of the settings.
+Scans. With the setting scan_reading on, a page that is a picture is read with text recognition on the PC (OCR; aid/readers/ocr_text.py),
+and the scan takes .jpg, .jpeg, .tif and .tiff files as documents as well, which a phone saves a photo as and a scanner a document of
+several pages (a TIFF file has a page for each frame). With it off, which is the default, nothing of what follows happens: no document is
+looked at for pictures, no page is read and a .jpg file is a file of a type that is not read. A document has a picture page when
+picture_pages says so of one of its pages (a PNG, JPEG or TIFF file; a PDF page whose pictures cover at least half of it and that holds
+at most five visible words over them, so that a scanner's own invisible text counts for nothing), and it is a scan when its first page is
+one. A PDF with text on every page, with a small logo on it or not, is never read with OCR, and neither is a PO PDF that is known by now:
+an order file, or a PDF that fits the PO layout of the settings.
 A document with a picture page is handled as its searchable copy. unpack has the copy made (searchable_copy), after the search for a
 duplicate and before the first page is read, in a folder of the scan's own under <cases_root>/tmp/work, aid_copies_<mark>/<the first 16
 hex digits of the sha256 of the document>/<the name without its extension>.searchable.pdf, with its record beside it
@@ -226,23 +226,22 @@ A scan, a document whose first page is a picture, has a text that is a reading, 
   SCAN_NUMBER, "scan: PO number without an item code of its order", and a review item is written: a digit read wrong would place the scan
   on another order, and the rules would prepare its changes and could write to that order's supplier. An item code is not enough, since
   one supplier gets many orders for one article (250101 and 250102 may both hold KM-0501, and a 1 misread as a 2 would pass). However the
-  number was found, it places a scan only when _number_firm holds for it (package P31, fix A, finding 1 of the second reader): (a) every
-  line of the copy that holds the number was read by OCR at a confidence of at least MIN_CONFIDENCE of aid/readers/ocr_text.py (0.90);
-  and (b) no other order that the store holds, whose number differs from it in one digit (one digit replaced, dropped or added), has an
-  item code that stands on the page as well. A number that stands in the text of the e-mail is typed, not read, and needs neither. A scan
-  that fails is skipped as SCAN_NUMBER_UNFIRM, "scan: PO number read without enough certainty", a review item is written, and the review
-  page shows the likely orders of the page,
-  the candidates, with the other order of the pair beside the first (aid/review/placing.py). A PDF with a text layer is held to neither
-  rule: its number is exact.
-- Its PO, however it was found, is not of another supplier than the e-mail names (amendment 5 of the plan of P31). The supplier of an
-  e-mail is the one whose address in supplier_emails is the address of its From header or of its Reply-To header (the whole address,
-  without regard to case, as the sender of P26 is kept). When the store holds the PO as the order of another supplier, the scan is
-  skipped as SCAN_SUPPLIER, "scan: order of another supplier than the sender's", and a review item is written. Nothing is known, and
-  nothing is held against the scan, for a file that is no e-mail, for an address that no supplier has or two suppliers have, for a
-  header that cannot be read and for a PO that names no supplier.
+  number was found, it places a scan only when _number_firm holds for it: (a) every line of the copy that holds the number was read by
+  OCR at a confidence of at least MIN_CONFIDENCE of aid/readers/ocr_text.py (0.90); and (b) no other order that the store holds, whose
+  number differs from it in one digit (one digit replaced, dropped or added), has an item code that stands on the page as well. A number
+  that stands in the text of the e-mail is typed, not read, and needs neither. A scan that fails is skipped as SCAN_NUMBER_UNFIRM, "scan:
+  PO number read without enough certainty", a review item is written, and the review page shows the likely orders of the page, the
+  candidates, with the other order of the pair beside the first (aid/review/placing.py). A PDF with a text layer is held to neither rule:
+  its number is exact.
+- Its PO, however it was found, is not of another supplier than the e-mail names. The supplier of an e-mail is the one whose address
+  in supplier_emails is the address of its From header or of its Reply-To header (the whole address, without regard to capitals, as
+  reply_address gives it). When the store holds the PO as the order of another supplier, the scan is skipped as SCAN_SUPPLIER, "scan:
+  order of another supplier than the sender's", and a review item is written. Nothing is known, and nothing is held against the scan,
+  for a file that is no e-mail, for an address that no supplier has or two suppliers have, for a header that cannot be read and for a
+  PO that names no supplier.
 - It is read only when it has at most MAX_PICTURE_PAGES (20) picture pages: a page takes seconds, and the intake waits for it. A document with
-  more is not read with OCR at all, and is skipped as TOO_MANY_PAGES, "scan: too many scanned pages to read", with a review item (package P31,
-  fix A, finding 3 of the second reader), and nothing else about the document changes.
+  more is not read with OCR at all, and is skipped as TOO_MANY_PAGES, "scan: too many scanned pages to read", with a review item, and nothing
+  else about the document changes.
 - It is never filed as a PO. A scan whose class comes out as po_pdf, by the keywords or by the decider, is skipped as "no text layer;
   class unknown" and a review item is written: what OCR read proves nothing, and every confirmation is held against the PO store.
 - A scan that nobody could class (no keyword in its copy, and the decider none or not sure) is skipped as "no text layer; class
@@ -281,14 +280,13 @@ file and an e-mail's attachments in their order, as the skipped list is. The out
   supplier's answer), as file_reply of aid/messaging sorts them (answer_outcome);
 - "skipped": a document left alone, with the reason of the list of skipped items; of a document skipped by its class (a packing slip, an
   invoice, a quotation, anything else) the class, with ":ocr" behind it when the keywords found it in the text that OCR read from a scan,
-  and ":decider" when the decider chose it, both only with scan_reading on (package P31, Task 12a, row 1.4; with it off the detail is the
-  class alone, as before P31): the keywords of a text layer give the class alone, as does a
-  document that nobody could class (the class "other" by default), and the list of skipped items, which the digest shows, holds the
-  class alone in every case. A file the scan filed before is "skipped" with the
-  reason "duplicate" as well: a confirmation by the duplicate search, a PO PDF that the store holds already (PoStore.add files it as
-  the version it is, which files nothing) and an export file that the store has taken before (it files nothing more). Those two are
-  listed in stored_pos and stored_exports all the same, and not in the list of skipped items. An export that holds the column titles
-  and no order line files nothing and is skipped as NO_ORDER_LINES, and listed in stored_exports with no PO;
+  and ":decider" when the decider chose it, both only with scan_reading on (with it off the detail is the class alone, as before the
+  setting existed): the keywords of a text layer give the class alone, as does a document that nobody could class (the class "other" by
+  default), and the list of skipped items, which the digest shows, holds the class alone in every case. A file the scan filed before is
+  "skipped" with the reason "duplicate" as well: a confirmation by the duplicate search, a PO PDF that the store holds already
+  (PoStore.add files it as the version it is, which files nothing) and an export file that the store has taken before (it files nothing
+  more). Those two are listed in stored_pos and stored_exports all the same, and not in the list of skipped items. An export that holds
+  the column titles and no order line files nothing and is skipped as NO_ORDER_LINES, and listed in stored_exports with no PO;
 - "error": a document or a file that raised and stays in the folder, with the detail of error_detail: "export: <reason>" for an export
   that the store refused (ExportRefused.reason, one of REFUSALS of aid/readers/po_export.py), "version" for a PO PDF whose version
   number the store holds from another file (VersionHeld), and "" for any other error: the text of an error is never an event's. A
@@ -392,8 +390,8 @@ CASE_ID_TRIES = 1000                             # how many seconds after the ti
 HELD_CHARS = 4                                   # the fewest characters of a PO number that held_numbers looks for
 JOINERS = "-./,"                                 # the marks that join a number to the letters or digits beside it (held_numbers)
 _DIGIT = re.compile(r"\d")                       # a digit right after a number found: the number was cut short (find_po_numbers)
-# How the PO of a case was found when not by the one number the pattern found (case.json's po_found_by; ruling N18): a held number
-# chosen among several numbers of the pattern, a held number when the pattern found none, the quick read by lines.
+# How the PO of a case was found when not by the one number the pattern found (case.json's po_found_by): a held number chosen
+# among several numbers of the pattern, a held number when the pattern found none, the quick read by lines.
 FOUND_AMONG_NUMBERS, FOUND_HELD_NUMBER, FOUND_BY_LINES = "held number among the pattern's numbers", "held number", "lines"
 FOUND_IN_SCAN = "scan text"
 NAME_BYTES = 200                                 # the longest name, in UTF-8 bytes, that an attachment is written under
@@ -865,8 +863,8 @@ def sender_of(eml: Path) -> str | None:
 
 def reply_address(eml: Path) -> str | None:
     """The address a reply to the e-mail file goes to, in lower case: that of its Reply-To header, read as sender_of reads the From
-    header, else that of its From header; None when neither holds one, and when the parser cannot read the headers (P26: the
-    sender as the supplier's address; sender_of itself raises then, as it did before)."""
+    header, else that of its From header; None when neither holds one, and when the parser cannot read the headers (sender_of
+    itself raises then, as it did before). It is the address that the setting sender_as_supplier_address keeps."""
     try:
         message = BytesParser(policy=policy.default).parsebytes(Path(eml).read_bytes(), headersonly=True)
         return _address_in(message, "Reply-To") or _address_in(message, "From")
@@ -1426,8 +1424,8 @@ class _Scan:
 
     def _senders_supplier(self, origin: Path) -> str | None:
         """The supplier of the settings that the e-mail `origin` came from: the one whose address in supplier_emails is the address of its
-        From header or of its Reply-To header, the whole address and without regard to case, as P26's sender is kept. None for a file
-        that is no e-mail, for an address that no supplier has or two suppliers have, and when the headers cannot be read: nothing is
+        From header or of its Reply-To header, the whole address and without regard to capitals, as reply_address gives it. None for a
+        file that is no e-mail, for an address that no supplier has or two suppliers have, and when the headers cannot be read: nothing is
         known then."""
         if origin.suffix.lower() != ".eml" or not self.settings.supplier_emails:
             return None
@@ -1439,12 +1437,12 @@ class _Scan:
         return next(iter(names)) if len(names) == 1 else None
 
     def _sender(self, origin: Path) -> str | None:
-        """The address a question about the confirmation may go to, which its case keeps (P26; see "The sender" in the module
-        docstring): with sender_as_supplier_address, of an e-mail, the address a reply goes to (reply_address). None with the setting
-        off, for a file that is no e-mail, and for an e-mail from the aid's own side (a forwarded one: its From address is one of
-        self.own), from a sender of po_senders, or whose reply address is one of those, or no one address with nothing around it
-        (is_own_address of aid/settings.py: no comma, colon or quote, which a quoted Reply-To may hold), or holds what case.json
-        cannot hold (raw 8-bit bytes in the header, read as escape characters)."""
+        """The address a question about the confirmation may go to, which its case keeps (see "The sender" in the module docstring):
+        with sender_as_supplier_address, of an e-mail, the address a reply goes to (reply_address). None with the setting off, for a
+        file that is no e-mail, and for an e-mail from the aid's own side (a forwarded one: its From address is one of self.own),
+        from a sender of po_senders, or whose reply address is one of those, or no one address with nothing around it (is_own_address
+        of aid/settings.py: no comma, colon or quote, which a quoted Reply-To may hold), or holds what case.json cannot hold (raw
+        8-bit bytes in the header, read as escape characters)."""
         if not self.settings.sender_as_supplier_address or origin.suffix.lower() != ".eml":
             return None
         try:
@@ -1466,10 +1464,10 @@ class _Scan:
 
     def skip(self, place: Place, label: str, reason: str, review: bool = False, sha256: str | None = None, given: Given | None = None) -> None:
         """Note that the item is left alone. A review item, with the sha256 of the document's bytes (see "Review items" in the module
-        docstring), is written first, so that a failure to write it is an error and not a skip. `given` says who gave the class that
-        is the reason of a document skipped by its class: the event's detail then has ":ocr" or ":decider" behind the class (see "Events"
-        in the module docstring), and ":decider" only with scan_reading on: with it off the detail is the class alone, exactly as before P31
-        (a run's analysis may count these details); the list of skipped items holds the reason alone."""
+        docstring), is written first, so that a failure to write it is an error and not a skip. `given` says who gave the class that is the
+        reason of a document skipped by its class: the event's detail then has ":ocr" or ":decider" behind the class (see "Events" in the
+        module docstring), and ":decider" only with scan_reading on: with it off the detail is the class alone, exactly as before the
+        setting existed (a run's analysis may count these details); the list of skipped items holds the reason alone."""
         if review:
             write_review_item(self.cases_root, self.now, label, reason, sha256)
         self.skips.append((place, label, reason))

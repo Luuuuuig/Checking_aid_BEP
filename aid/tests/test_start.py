@@ -262,7 +262,7 @@ def stop_at(clock: Clock, folder: Path, when: float) -> None:
 
 
 def part(pid, state: str = "running", command: str = "aid.runner", starts: int = 1, tied: bool | None = None) -> dict:
-    """A part's record in a state file; tied None: a record of before this round, without the word."""
+    """A part's record in a state file; tied None: a record of an earlier version of the launcher, without the word."""
     record = {"command": command, "pid": pid, "started": "2026-11-10T08:00:01", "starts": starts, "given_up": state == "given up",
               "state": state}
     if tied is not None:
@@ -854,7 +854,7 @@ def test_a_start_keeps_a_leftover_stop_file_of_the_launcher_for_the_wait_and_the
     clock = Clock()
     stop_file = folder / "STOP"
     stop_file.write_text("launcher 2026-11-10T08:43:09", encoding="utf-8")
-    write_state(folder, clock.now - 300, parts={"runner": part(11)}, runner_poll=10)    # a record of before: not tied
+    write_state(folder, clock.now - 300, parts={"runner": part(11)}, runner_poll=10)    # a record without the word tied: not tied
     seen = []
     clock.hooks.append((clock.now + 1, lambda: seen.append(stop_file.read_text(encoding="utf-8"))))
     spawn = Spawn(clock)
@@ -2004,8 +2004,8 @@ def test_a_settings_file_that_cannot_be_read_ends_with_2_naming_the_field_and_no
 
 
 def test_a_settings_file_in_which_exact_base_url_is_set_ends_with_2_and_the_one_sentence(folder, monkeypatch, capsys):
-    """Ruling V10: no command builds the write route into Exact. The launcher's check of the settings refuses a file that sets
-    exact_base_url with the one sentence, on the console and in start.log, and starts nothing; with the key null it starts."""
+    """No command builds the write route into Exact. The launcher's check of the settings refuses a file that sets exact_base_url
+    with the one sentence, on the console and in start.log, and starts nothing; with the key null it starts."""
     sentence = ('exact_base_url is set, but this version of the aid writes nothing in Exact: every change is prepared for the tab '
                 '"In Exact invoeren". Remove exact_base_url from the settings file.')
     data = json.loads((REPO_ROOT / "aid" / "settings.example.json").read_text(encoding="utf-8"))
@@ -2597,13 +2597,13 @@ def test_the_cmd_file_is_ascii_when_every_character_is(tmp_path):
 def test_the_cmd_file_keeps_every_character_as_utf8_without_a_byte_order_mark(tmp_path):
     """A folder with characters the code page of the command window lacks: nothing is replaced, the file says its encoding."""
     path = tmp_path / "Inkoopassistent.cmd"
-    start._write_cmd(cmd_values("C:\\Users\\name\\OneDrive\\文档\\Bachelor-End-Project",
+    start._write_cmd(cmd_values("C:\\Users\\name\\OneDrive\\文档\\inkoopassistent",
                                 settings="C:\\Users\\Zoë\\live\\settings.json"), path)
     data = path.read_bytes()
     assert not data.startswith(b"\xef\xbb\xbf")
     lines = data.decode("utf-8").split("\r\n")
     assert lines[0] == "@echo off" and lines[1] == "chcp 65001 >nul"
-    assert 'pushd "C:\\Users\\name\\OneDrive\\文档\\Bachelor-End-Project"' in lines
+    assert 'pushd "C:\\Users\\name\\OneDrive\\文档\\inkoopassistent"' in lines
     assert lines[-2].endswith('--settings "C:\\Users\\Zoë\\live\\settings.json"')
     assert "?" not in data.decode("utf-8")
 

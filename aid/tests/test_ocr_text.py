@@ -136,8 +136,8 @@ def slanted_page(slope_degrees: float, tilt: float) -> list[Segment]:
 
 def test_the_copy_of_mu05_reads_back_line_for_line(copies):
     """The made-up scan MU05, a picture without a text layer: the lines of its copy, as extract_lines numbers them, are the lines of
-    the confirmation, each table row one line (the first trial of 7 December split each row in two), and the record keeps the same
-    numbering with the confidence of each line."""
+    the confirmation, each table row one line (an early version split each row in two), and the record keeps the same numbering with
+    the confidence of each line."""
     dest, record = copies(MU05)
     lines = extract_lines(dest)
     assert [line.text for line in lines] == [
@@ -179,11 +179,10 @@ def test_every_row_of_the_slanted_and_the_photo_scan_is_one_line(copies):
 
 
 def test_a_row_of_the_copy_starts_and_ends_where_the_printed_row_does(copies):
-    """The engine's box is wider than the print in it, 2 or 3 points on each side of a line of 10 point text, and the copy used to write each
-    word as wide as its box. Each word is now written at the width of its print: the first word of each row of the copy of the sharp
-    scan, the blurred scan and the scan of two pages starts, and its last word ends, where the first and the last word of the row of the
-    made-up PDF that was scanned do, to within a point on average and two and a half at most (the bold 14 point "S01" is the widest), and
-    not 2 or 3 points outside it on average."""
+    """The engine's box is wider than the print in it, 2 or 3 points on each side of a line of 10 point text, so each word is written at the
+    width of its print and not as wide as its box: the first word of each row of the copy of the sharp scan, the blurred scan and the scan of
+    two pages starts, and its last word ends, where the first and the last word of the row of the made-up PDF that was scanned do, to within
+    a point on average and two and a half at most (the bold 14 point "S01" is the widest), and not 2 or 3 points outside it on average."""
     for name, original in (("s01_sharp_MU01.pdf", "MU01"), ("s04_blurred_MU01.pdf", "MU01"), ("s06_two_pages_MU04.pdf", "MU04")):
         printed, copied = extract_rows(MADEUP / f"{original}_conf.pdf"), extract_rows(copies(SCANS / name)[0])
         assert len(printed) == len(copied) > 5, name
@@ -304,8 +303,9 @@ def test_a_text_page_stays_as_it_is_beside_a_scanned_page(copies):
 
 
 def test_the_record_numbers_its_lines_as_the_copy_does(copies):
-    """Task 5 finds a value's line with extract_lines and reads its confidence from the record by the same page and line: for every
-    practice copy made in this session, each line of the record is the line of the copy with that page and number, with its text."""
+    """The proof of a value (aid/readers/supplier_llm.py) finds its line with extract_lines and reads the confidence of that line
+    from the record by the same page and line: for every practice copy made in the test session, each line of the record is the line
+    of the copy with that page and number, with its text."""
     for name in ("s01_sharp_MU01.pdf", "s03_slant_MU10.pdf", "s06_two_pages_MU04.pdf", "s07_head_text_MU01.pdf", "s10_text_and_scan_MU04.pdf",
                  "s12_phone_photo_MU01.jpg"):
         dest, record = copies(SCANS / name)
@@ -422,10 +422,9 @@ def tiff_of(path: Path, *sizes: tuple[int, int], compression: str = "tiff_lzw") 
 
 
 def test_a_tiff_file_is_one_picture_page_for_each_of_its_frames(tmp_path):
-    """Row 1.5 of the table of the design (Task 12a): a TIFF file, .tif or .tiff, is a picture file like a PNG or a JPEG, found without
-    any reading: one picture page for a file of one frame, and one for each frame of a file that holds several, as a scanner saves a
-    document of several pages in one TIFF file. A file with the name of a TIFF that holds something else, and a file that cannot be read,
-    has none."""
+    """A TIFF file, .tif or .tiff, is a picture file like a PNG or a JPEG, found without any reading: one picture page for a file of one
+    frame, and one for each frame of a file that holds several, as a scanner saves a document of several pages in one TIFF file. A file
+    with the name of a TIFF that holds something else, and a file that cannot be read, has none."""
     assert ocr_text.PICTURE_SUFFIXES == (".png", ".jpg", ".jpeg", ".tif", ".tiff") and "TIFF" in ocr_text.PICTURE_FORMATS
     assert picture_pages(tiff_of(tmp_path / "one.tif", (1000, 1200))) == [1]
     assert picture_pages(tiff_of(tmp_path / "two.TIFF", (1000, 1200), (1000, 1200))) == [1, 2]
@@ -515,7 +514,7 @@ def test_a_picture_larger_than_the_cap_is_scaled_down_first(tmp_path, monkeypatc
         assert (page.width, page.height) == pytest.approx((width * 72 / DPI, height * 72 / DPI), abs=0.01)
 
 
-def test_the_cap_the_threshold_and_the_resolution_are_the_plans():
+def test_the_cap_the_threshold_and_the_resolution():
     """40 million pixels for a picture, 0.90 for a line that may prove a value, 200 dpi for the reading and for the copy."""
     assert (ocr_text.MAX_PIXELS, ocr_text.MIN_CONFIDENCE, ocr_text.DPI) == (40_000_000, 0.90, 200)
 
@@ -686,7 +685,7 @@ def test_a_rule_or_a_border_across_a_box_is_no_print(tmp_path, monkeypatch):
                          ids=["blank", "faint"])
 def test_a_box_whose_print_cannot_be_told_keeps_the_width_of_the_box(tmp_path, monkeypatch, what, kind):
     """Where the box holds no ink, or ink that is too faint to tell from the paper (less than 64 grey levels apart), the print is not
-    known and the word is written as wide as the engine's box, as before: the first trial of 7 December did so for every box."""
+    known and the word is written as wide as the engine's box (an early version did so for every box)."""
     bars = [(300, 100, 420, 122)] if kind else []
     words = written_words(tmp_path, monkeypatch, bars, [Segment(box(292, 94, 428, 128), "Omschrijving", 0.99)], **kind)
     [(_, left, right)] = words
@@ -852,11 +851,11 @@ def test_rendering_never_runs_in_two_threads_at_once(monkeypatch):
     assert errors == [] and state["peak"] == 1 and state["open"] == 0
 
 
-# --- P31, fix A: a copy is tied to its record (finding 5 of the second reader) ---
+# --- a copy is tied to its record ---
 
 def test_the_record_keeps_the_sha256_of_the_copy_it_was_written_with(copies):
-    """Nothing tied a copy to its record: a copy that was changed, or a sidecar of another run laid beside it, gave wrong confidences without an error.
-    The record keeps the sha256 of the copy, a new field `copy_sha256` of the sidecar, besides the sha256 of the original."""
+    """A copy that was changed, or a sidecar of another run laid beside it, would give wrong confidences without an error. So the record keeps the
+    sha256 of the copy, a field `copy_sha256` of the sidecar, besides the sha256 of the original."""
     dest, record = copies(SCANS / "s01_sharp_MU01.pdf")
     saved = json.loads(dest.with_suffix(".ocr.json").read_text(encoding="utf-8"))
     assert saved["copy_sha256"] == record.copy_sha256 == sha256(dest) != sha256(SCANS / "s01_sharp_MU01.pdf")
@@ -889,12 +888,12 @@ def test_a_copy_that_is_not_the_one_its_record_was_written_with_is_an_error(tmp_
         ocr_record(again)
 
 
-# --- P31, fix A: no more than MAX_PICTURE_PAGES pages are read (finding 3 of the second reader) ---
+# --- no more than MAX_PICTURE_PAGES pages are read ---
 
 def test_a_document_of_more_than_the_most_picture_pages_is_not_read(tmp_path, monkeypatch):
-    """A scanned PDF or a TIFF of 200 pages blocked the intake for many minutes. A document with more than MAX_PICTURE_PAGES (20) picture pages is not read:
-    searchable_copy raises TooManyPicturePages, a ValueError that says how many pages there are, before any page is drawn or read and with nothing written;
-    a document of exactly the most is read. Only picture pages count: a PDF of 30 pages of which 3 are pictures is read."""
+    """A scanned PDF or a TIFF of 200 pages would block the intake for many minutes. A document with more than MAX_PICTURE_PAGES (20) picture pages is not
+    read: searchable_copy raises TooManyPicturePages, a ValueError that says how many pages there are, before any page is drawn or read and with nothing
+    written; a document of exactly the most is read. Only picture pages count: a PDF of 30 pages of which 3 are pictures is read."""
     assert ocr_text.MAX_PICTURE_PAGES == 20
     engine = with_stand_in(monkeypatch, Reading([], 0, 0))
     many = tiff_of(tmp_path / "many.tif", *[(100, 120)] * 21)

@@ -35,7 +35,7 @@ def test_run_loop_handles_the_inbox_and_obeys_the_stop_file(tmp_path, madeup_out
     stop.write_text(""); assert run_loop(d, stop, poll_seconds=0) == 0
 
 
-# The tests below cover what the rulings of the task add to the one above.
+# --- the loop part by part: its start, cases left without a result, the digest, and the failures it logs ---
 
 AFTER_DIGEST_TIME = datetime(2026, 11, 12, 17, 0)        # past the digest_time 16:30 of the settings
 
@@ -92,9 +92,9 @@ def test_the_runner_empties_the_work_folder_at_its_start(tmp_path, madeup_out, m
 
 
 def test_the_runner_removes_the_copies_of_drops_cut_off_at_its_start(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y15 of Task 33: at its start, as it empties tmp/work, also when STOP keeps it from making a pass, the runner removes from
-    the watched folder the copies that drops cut off left there (remove_leftovers of aid/sources/dropin.py): drop's own temporary files,
-    older than ten minutes. A younger one, a dot file of another program and the files to scan stay. A copy that cannot be removed is
+    """At its start, as it empties tmp/work, also when STOP keeps it from making a pass, the runner removes from the watched
+    folder the copies that drops cut off left there (remove_leftovers of aid/sources/dropin.py): drop's own temporary files, older
+    than ten minutes. A younger one, a dot file of another program and the files to scan stay. A copy that cannot be removed is
     one line in runner.log, which names no file, and the runner goes on with its passes."""
     d = loop_deps(tmp_path, madeup_out)
     inbox = d.settings.watched_folder
@@ -115,7 +115,7 @@ def test_the_runner_removes_the_copies_of_drops_cut_off_at_its_start(tmp_path, m
     lines = [line for line in (d.settings.cases_root / "runner.log").read_text(encoding="utf-8").splitlines() if " watched folder: " in line]
     assert [line.partition(" watched folder: ")[2] for line in lines] == [
         "PermissionError: 2 copies of drops cut off could not be removed from the watched folder; the runner goes on",
-        "PermissionError: 1 copy of a drop cut off could not be removed from the watched folder; the runner goes on"]       # ruling Y24
+        "PermissionError: 1 copy of a drop cut off could not be removed from the watched folder; the runner goes on"]
 
 
 def test_a_case_left_without_a_result_is_run_on_the_next_pass(tmp_path, madeup_out):
@@ -361,7 +361,7 @@ def test_a_digest_the_mailer_refuses_is_made_again_at_the_next_pass(tmp_path, ma
     assert state == {"last_sent": AFTER_DIGEST_TIME.isoformat(), "reported": [], "skipped": []}
 
 
-# --- the Deps of the command (ruling 5) ---
+# --- the Deps of the command ---
 
 def settings_file(tmp_path, **values):
     """A made-up settings file in tmp_path with relative folders; values replace those of the tests' settings."""
@@ -415,8 +415,8 @@ ROUTE = {"exact_base_url": "https://exact.example.com/api", "exact_endpoints": {
 
 
 def test_build_deps_always_gives_the_prepared_writer_and_reads_no_token(tmp_path):
-    """Ruling V10: no command builds the write route. Whatever the settings hold (here the three keys of a route, set in code, as
-    no file can hold them), the writer of the command's Deps is the prepared writer, and the token's variable is never asked for."""
+    """No command builds the write route. Whatever the settings hold (here the three keys of a route, set in code, as no file can
+    hold them), the writer of the command's Deps is the prepared writer, and the token's variable is never asked for."""
     settings, _ = settings_file(tmp_path)
     environ = Asked({"AID_MAIL_PASSWORD": "made-up-password", "AID_EXACT_TOKEN": "made-up-token"})
     d = build_deps(settings.model_copy(update=ROUTE), environ)
@@ -426,7 +426,7 @@ def test_build_deps_always_gives_the_prepared_writer_and_reads_no_token(tmp_path
 
 
 def test_the_runner_refuses_a_settings_file_in_which_exact_base_url_is_set(tmp_path, capsys):
-    """Ruling V10: the command ends with 2 and the one sentence, and writes nothing: no watched folder, no cases, no log."""
+    """The command ends with 2 and the one sentence, and writes nothing: no watched folder, no cases, no log."""
     _, path = settings_file(tmp_path)
     data = json.loads(path.read_text(encoding="utf-8")) | ROUTE
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -483,7 +483,7 @@ def test_main_runs_the_loop(tmp_path):
 
 
 
-# --- the final review (findings 1, 2 and 3) ---
+# --- a file that stays as an error, a damaged case, a run cut off after a write, and a settings file that fails ---
 
 def test_a_file_that_stays_in_the_inbox_as_an_error_is_listed_once_and_logged_once(tmp_path, madeup_out):
     """A PDF that cannot be read stays in the inbox and is tried again at each pass: the digest state lists it once and runner.log
@@ -551,7 +551,7 @@ def test_a_settings_file_that_fails_stops_the_command_without_its_values(tmp_pat
 
 
 
-# --- round 2: the answers in the runner ---
+# --- the answers of suppliers in the runner ---
 
 def answer_to_the_question(out, inbox, name="antwoord.eml", subject="Re: Vraag over orderbevestiging PO 250111", sender="s11@example.com"):
     """A made-up reply in the inbox, from this sender, to the question the file mailer wrote to `out`."""
@@ -583,7 +583,7 @@ def test_a_reply_is_reported_in_the_next_digest(tmp_path, madeup_out):
     [latest] = [path for path in digests_in(out) if "13-11-2026" in path.read_text(encoding="utf-8")]
     text = latest.read_text(encoding="utf-8")
     block = text[text.index("Wacht op u"):]
-    assert "250111" in block and "De leverancier heeft geantwoord: lees het antwoord" in block      # the reason by its label (Task 44)
+    assert "250111" in block and "De leverancier heeft geantwoord: lees het antwoord" in block      # the reason by its label
 
 
 def test_a_bounce_is_not_reported_as_an_answer(tmp_path, madeup_out):
@@ -622,7 +622,7 @@ def test_a_reply_to_a_cut_off_case_is_filed_and_the_case_finished_in_review(tmp_
     assert finished["status"] == "review" and [i["reason"] for i in finished["review_items"]] == ["run cut off after writes: check the write log"]
 
 
-# --- the AI service: Microsoft 365 Copilot (Task 27) ---
+# --- the AI service: Microsoft 365 Copilot ---
 
 def copilot_account(tmp_path, app: FakeApp | None = None) -> MicrosoftAccount:
     """The account of the fake sign-in, signed in unless another application is given."""
@@ -824,7 +824,7 @@ def test_a_document_copilot_refuses_three_times_is_finished_as_failed(tmp_path, 
     assert case.read_step("result")["error"] == "ReaderError: Copilot could not read this document: Copilot ended the conversation: disengagedForRai"
 
 
-# --- templates_after_service_failure: a case Copilot keeps failing is read by its layout template (Task 12b of P31, row 2.3) ---
+# --- templates_after_service_failure: a case Copilot keeps failing is read by its layout template ---
 
 def with_templates_after_failure(d, on: bool = True):
     """d with the setting templates_after_service_failure set, in the settings the runner reads. The setting is one the settings know:
@@ -868,12 +868,12 @@ def test_a_case_copilot_keeps_failing_is_read_by_its_template_when_the_setting_i
 
 
 def test_the_finishing_run_does_not_ask_the_order_check_either(tmp_path, madeup_out):
-    """Second reading of P31, finding 5: the run that finishes a case after the third failure of the service replaces the reader and
-    the decider, and its docstring says that it asks the service nothing else, but the check with the order in hand (deps.checker, which
-    asks the service about the confirmation and the order) stayed in the Deps and was asked again. A checker that counts its calls and
-    refuses (so that the reading is the parser's, as it is without a service) is asked once by each of the three runs that fail, the
-    ordinary run of the third pass included, and not by the run that finishes the case: after the third pass it has been asked three
-    times, not four, and the case is read by its template and closed."""
+    """The run that finishes a case after the third failure of the service replaces the reader and the decider, and asks the
+    service nothing else either. The check with the order in hand (deps.checker, which asks the service about the confirmation and
+    the order) stayed in the Deps in an earlier version and was asked again. A checker that counts its calls and refuses (so that
+    the reading is the parser's, as it is without a service) is asked once by each of the three runs that fail, the ordinary run
+    of the third pass included, and not by the run that finishes the case: after the third pass it has been asked three times, not
+    four, and the case is read by its template and closed."""
     from aid.tests.helpers import answer_from_spec
     session = copilot_session(failing_for("250101", answer_from_spec("MU02")))
     d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session))
@@ -1083,7 +1083,7 @@ def test_a_copilot_error_while_the_scan_classifies_leaves_the_file_in_the_inbox(
     assert state["skipped"] == [["MU05_conf.pdf", "error: Copilot refused: 403 Forbidden"]]
 
 
-# --- the third review round ---
+# --- what stops a pass and never counts toward the cap of three failures, and a state file that cannot be written ---
 
 class LapsesAfter(FakeApp):
     """A sign-in whose renewal Microsoft refuses (invalid_grant) from the `after`-th silent request on."""
@@ -1170,7 +1170,7 @@ def test_a_due_digest_with_a_state_file_that_cannot_be_written_goes_out_once(tmp
     assert len(log) == 1 and "digest_state.json: PermissionError" in log[0]
 
 
-# --- the line of the changes to enter in Exact (Task 34) ---
+# --- the line of the changes to enter in Exact ---
 
 def test_the_runner_passes_the_open_changes_and_open_rows_alone_make_no_per_case_digest(tmp_path, madeup_out):
     """The digest names the changes open on the list, read from <cases_root>/prepared, where the command's writer prepares them. In
@@ -1186,7 +1186,7 @@ def test_the_runner_passes_the_open_changes_and_open_rows_alone_make_no_per_case
     prepared = d.settings.cases_root / "prepared"
     d = d.model_copy(update={"writer": PreparedWriter(prepared)})                  # where build_deps has the changes prepared
     for stored in d.store.root.glob("*/*/po.json"):  # filed before the tick below, whatever day the suite runs: a print filed after a
-        os.utime(stored, (datetime(2026, 11, 1, 9, 0).timestamp(),) * 2)           # tick that shows another value ends it (Task 43, W9)
+        os.utime(stored, (datetime(2026, 11, 1, 9, 0).timestamp(),) * 2)           # tick that shows another value ends it
     link = list_link(d.settings)
 
     def texts() -> list[str]:
@@ -1216,8 +1216,8 @@ def test_the_runner_passes_the_open_changes_and_open_rows_alone_make_no_per_case
 
 
 def test_a_list_that_cannot_be_read_is_said_in_the_digest(tmp_path, madeup_out):
-    """When the list cannot be read at all (here its file is a folder), the digest says so in its line, with the link to the tab, and
-    the log names the class of the error (review round, Z4). In the per-case mode that line alone makes no digest."""
+    """When the list cannot be read at all (here its file is a folder), the digest says so in its line, with the link to the tab,
+    and the log names the class of the error. In the per-case mode that line alone makes no digest."""
     from aid.notify import list_link
 
     d = loop_deps(tmp_path, madeup_out, clock=AFTER_DIGEST_TIME)
@@ -1230,7 +1230,7 @@ def test_a_list_that_cannot_be_read_is_said_in_the_digest(tmp_path, madeup_out):
     log = (d.settings.cases_root / "runner.log").read_text(encoding="utf-8").splitlines()
     [line] = [line for line in log if " digest: " in line]
     assert ("IsADirectoryError" in line or "PermissionError" in line) and "the list of changes to enter" in line
-    [seen] = [line for line in log if " list of changes: " in line]            # the pass's comparison with the PO store (Task 35)
+    [seen] = [line for line in log if " list of changes: " in line]            # the pass's comparison with the PO store
     assert len(log) == 2 and ("IsADirectoryError" in seen or "PermissionError" in seen)
     per_case = d.model_copy(update={"settings": d.settings.model_copy(update={"digest": "per_case"}), "clock": lambda: datetime(2026, 11, 13, 9, 0)})
     run_loop(per_case, tmp_path / "STOP", poll_seconds=0, max_passes=1)        # nothing to report: no digest for the line alone
@@ -1238,8 +1238,8 @@ def test_a_list_that_cannot_be_read_is_said_in_the_digest(tmp_path, madeup_out):
 
 
 def test_a_damaged_line_that_the_csv_reader_cannot_parse_is_counted_and_the_digest_goes_out(tmp_path, madeup_out):
-    """A zero-filled stretch of prepared_changes.csv, longer than a field of the CSV reader may be, is a line passed over (review round,
-    Z3): the next day's digest is made with the line of the changes still open, and the log has no error of the digest."""
+    """A zero-filled stretch of prepared_changes.csv, longer than a field of the CSV reader may be, is a line passed over: the
+    next day's digest is made with the line of the changes still open, and the log has no error of the digest."""
     from email import message_from_bytes, policy
 
     out = tmp_path / "outbox"
@@ -1259,7 +1259,7 @@ def test_a_damaged_line_that_the_csv_reader_cannot_parse_is_counted_and_the_dige
     assert not (d.settings.cases_root / "runner.log").exists()
 
 
-# --- a confirmation that came before its purchase order is checked again (Task 36) ---
+# --- a confirmation that came before its purchase order is checked again ---
 
 from email.message import EmailMessage  # noqa: E402
 
@@ -1312,7 +1312,7 @@ def referenced(path, case_id: str = "MU01", reference: str | None = "Uw referent
 
 
 def found_by(case_root) -> str | None:
-    """How the case's PO was found when not by the one number of the pattern (ruling N18): case.json's po_found_by, else None."""
+    """How the case's PO was found when not by the one number of the pattern: case.json's po_found_by, else None."""
     return json.loads((case_root / "case.json").read_text(encoding="utf-8")).get("po_found_by")
 
 
@@ -1324,8 +1324,8 @@ def replaced_by(case_root) -> str | None:
 
 
 def scanned_pos(d, documents: list, folder) -> dict:
-    """The PO number the scan gives each document now, by its file name, against a copy of the store: where the check again must link
-    a case without a number (ruling N2)."""
+    """The PO number the scan gives each document now, by its file name, against a copy of the store: where the check again must
+    link a case without a number."""
     if d.store.root.exists():
         shutil.copytree(d.store.root, folder / "store")
     inbox = folder / "inbox"
@@ -1354,9 +1354,9 @@ def po_of(path, case_id: str, number: str):
 
 
 def test_a_confirmation_before_its_po_is_checked_again_as_a_new_case_in_the_pass_that_files_the_po(tmp_path, madeup_out):
-    """Rules 5, 6 and 7: a confirmation whose PO the store does not hold yet runs and waits in review for its PO, also through a pass
-    that files nothing. The pass that files the PO opens a new case from the same input file, at the pass's time, and runs it in the
-    same pass like any case; the old case is finished as replaced by it."""
+    """A confirmation whose PO the store does not hold yet runs and waits in review for its PO, also through a pass that files
+    nothing. The pass that files the PO opens a new case from the same input file, at the pass's time, and runs it in the same
+    pass like any case; the old case is finished as replaced by it."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1385,7 +1385,7 @@ def test_a_confirmation_before_its_po_is_checked_again_as_a_new_case_in_the_pass
 
 
 def test_a_case_checked_again_for_its_po_keeps_its_sender(tmp_path, madeup_out):
-    """P26: a confirmation that came in an e-mail before its PO keeps its sender with its case, and the case that the pass which files
+    """A confirmation that came in an e-mail before its PO keeps its sender with its case, and the case that the pass which files
     the PO opens in its place keeps that sender too, so that a question of the new case can go to it."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
@@ -1407,8 +1407,8 @@ def test_a_case_checked_again_for_its_po_keeps_its_sender(tmp_path, madeup_out):
 
 
 def test_the_old_case_is_replaced_and_not_reported_again(tmp_path, madeup_out):
-    """Rule 7: the old case leaves the digest's list of cases to report, and the digest names the new case only; its result is closed
-    with no supplier and the digest line to match, and its record of the replacement is in step 09 and in the audit record. A second
+    """The old case leaves the digest's list of cases to report, and the digest names the new case only; its result is closed with
+    no supplier and the digest line to match, and its record of the replacement is in step 09 and in the audit record. A second
     confirmation of the same PO opened in the same pass gets the next free second."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
@@ -1433,9 +1433,9 @@ def test_the_old_case_is_replaced_and_not_reported_again(tmp_path, madeup_out):
 
 
 def test_a_case_that_quoted_a_version_waits_for_that_version(tmp_path, madeup_out):
-    """Rules 5 and 6: MU03's confirmation quotes version 1 of PO 250103 while the store holds version 2 only, so it waits for version
-    1. Filing version 2 again, or another PO, leaves it waiting; the pass that files version 1 checks it again, and the new case
-    selects version 1."""
+    """MU03's confirmation quotes version 1 of PO 250103 while the store holds version 2 only, so it waits for version 1. Filing
+    version 2 again, or another PO, leaves it waiting; the pass that files version 1 checks it again, and the new case selects
+    version 1."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d.store.add(madeup_out / "MU03_po_v2.pdf")
@@ -1465,9 +1465,9 @@ def test_a_case_that_quoted_a_version_waits_for_that_version(tmp_path, madeup_ou
 
 
 def test_a_decided_or_written_case_is_left_alone(tmp_path, madeup_out):
-    """Rules 5 and 9: a case on which the buyer decided, a case with a record of a close, a case that wrote or sent anything, a case of
-    the capture server and a cart are never checked again; only the case on which nothing was done is. It is opened last of the cases
-    of its document, so that it has no successor (ruling N1) and a new case is opened for it."""
+    """A case on which the buyer decided, a case with a record of a close, a case that wrote or sent anything, a case of the
+    capture server and a cart are never checked again; only the case on which nothing was done is. It is opened last of the cases
+    of its document, so that it has no successor and a new case is opened for it."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -1496,12 +1496,12 @@ def test_a_decided_or_written_case_is_left_alone(tmp_path, madeup_out):
 
 
 def test_a_case_without_a_number_is_linked_by_its_page_and_a_case_with_one_keeps_it(tmp_path, madeup_out):
-    """Rulings N2 and N3: a case opened without a PO number (a.pdf names its PO under "Uw referentie", with the item codes) waits for
-    nothing and is not counted; the pass that files its PO links it, as held_numbers finds that PO on its first page. A case with a
-    number of its own (the pattern finds 250188 in the subject of b.eml) waits for that number and is counted, and the check again
-    never links it to another number, though its page names PO 250101 with its item codes. A case without a number whose page shows
-    the PO's number without one of its item codes (c.pdf, MU02's lines) is linked to nothing, as the scan would link it to nothing,
-    and stays in review for the buyer."""
+    """A case opened without a PO number (a.pdf names its PO under "Uw referentie", with the item codes) waits for nothing and is
+    not counted; the pass that files its PO links it, as held_numbers finds that PO on its first page. A case with a number of its
+    own (the pattern finds 250188 in the subject of b.eml) waits for that number and is counted, and the check again never links
+    it to another number, though its page names PO 250101 with its item codes. A case without a number whose page shows the PO's
+    number without one of its item codes (c.pdf, MU02's lines) is linked to nothing, as the scan would link it to nothing, and
+    stays in review for the buyer."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -1531,8 +1531,8 @@ def test_a_case_without_a_number_is_linked_by_its_page_and_a_case_with_one_keeps
 
 
 def test_the_first_pass_looks_at_every_po_of_the_store(tmp_path, madeup_out):
-    """Rule 6: at the first pass of a run of the loop every PO of the store counts as filed, so a case whose PO was filed while the
-    loop did not run (here put into the store directly) is checked again then. A later pass of the same run looks only at the POs it
+    """At the first pass of a run of the loop every PO of the store counts as filed, so a case whose PO was filed while the loop
+    did not run (here put into the store directly) is checked again then. A later pass of the same run looks only at the POs it
     files."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
@@ -1551,8 +1551,9 @@ def test_the_first_pass_looks_at_every_po_of_the_store(tmp_path, madeup_out):
 
 
 def test_a_check_again_cut_off_before_the_old_case_was_finished_opens_no_second_case(tmp_path, madeup_out, monkeypatch):
-    """Rule 7: when the runner stopped after the new case was opened and before the old one was finished as replaced, the next pass
-    finishes the old case as replaced by that new case and opens no other; the failure itself was logged with the old case's id."""
+    """When the runner stopped after the new case was opened and before the old one was finished as replaced, the next pass
+    finishes the old case as replaced by that new case and opens no other; the failure itself was logged with the old case's
+    id."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1578,10 +1579,10 @@ def test_a_check_again_cut_off_before_the_old_case_was_finished_opens_no_second_
 
 
 def test_a_po_whose_look_an_export_filed_in_the_pass_checks_its_waiting_case_again(tmp_path, madeup_out):
-    """Amendment 1: the POs whose look an export filed in the pass, new or changed, count as filed, and a confirmation of a PO known from
-    an export only is compared with that look, so it no longer waits. The same export given again files nothing, so it checks nothing
-    again: the scan of a pass gives the number of each PO whose look an export filed as new or changed, and of each PO PDF it filed,
-    also one the store held already, and nothing for an export that filed nothing."""
+    """The POs whose look an export filed in the pass, new or changed, count as filed, and a confirmation of a PO known from an
+    export only is compared with that look, so it no longer waits. The same export given again files nothing, so it checks nothing
+    again: the scan of a pass gives the number of each PO whose look an export filed as new or changed, and of each PO PDF it
+    filed, also one the store held already, and nothing for an export that filed nothing."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"export_columns": EXPORT_COLUMNS})})
@@ -1610,13 +1611,13 @@ def test_a_po_whose_look_an_export_filed_in_the_pass_checks_its_waiting_case_aga
     assert _scan(d, d.settings.cases_root, state, now[0], set()) == ["250107", "250101", "250102"]      # the PDFs, then the exports
 
 
-# --- the review round of Task 36: a replacement found by its input files and its time, the cases without a number, a number kept ---
+# --- a replacement found by its input files and its time, the cases without a number, a number kept ---
 
 def test_a_confirmation_that_waits_a_second_time_is_checked_again_until_it_is_compared(tmp_path, madeup_out):
-    """Ruling N1 and the reviewers' chain_loss.py: MU03's confirmation quotes version 1 of PO 250103. It waits for the PO; version 2 is
-    filed a pass later and checks it again, and the new case waits for version 1; version 1 is filed a pass after that and checks that
-    case again. In the end a case is compared with version 1 and no case is lost: each case before it is finished as replaced by the
-    next one, and only the last is reported."""
+    """MU03's confirmation quotes version 1 of PO 250103. It waits for the PO; version 2 is filed a pass later and checks it
+    again, and the new case waits for version 1; version 1 is filed a pass after that and checks that case again. In the end a
+    case is compared with version 1 and no case is lost: each case before it is finished as replaced by the next one, and only the
+    last is reported."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1641,8 +1642,8 @@ def chain(d) -> None:
 
 
 def test_the_chain_through_restarts(tmp_path, madeup_out):
-    """Ruling N1 and the reviewers' chain_loss_restart.py: the chain of the test above, with the two versions put into the store while
-    the runner does not run, and three starts of the runner, whose first pass looks at every PO of the store."""
+    """The chain of the test above, with the two versions put into the store while the runner does not run, and three starts of
+    the runner, whose first pass looks at every PO of the store."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     shutil.copy(madeup_out / "MU03_conf.pdf", d.settings.watched_folder)
@@ -1655,9 +1656,9 @@ def test_the_chain_through_restarts(tmp_path, madeup_out):
 
 
 def test_a_check_again_cut_off_after_its_new_case_waits_again_opens_no_second_case(tmp_path, madeup_out, monkeypatch):
-    """Ruling N1: the runner stopped after it opened the new case and before it finished the old one, and the new case waits again,
-    for the version its confirmation quotes. The next start finishes the old case as replaced by that new case, opens no other and
-    counts one waiting case; the version filed later checks the new case again."""
+    """The runner stopped after it opened the new case and before it finished the old one, and the new case waits again, for the
+    version its confirmation quotes. The next start finishes the old case as replaced by that new case, opens no other and counts
+    one waiting case; the version filed later checks the new case again."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, loop = d.settings.cases_root, _Loop(d)
@@ -1687,9 +1688,9 @@ def test_a_check_again_cut_off_after_its_new_case_waits_again_opens_no_second_ca
 
 
 def test_the_successor_is_the_newest_live_case_of_the_same_document(tmp_path, madeup_out):
-    """Ruling N1: the live successor of a waiting case is the newest case opened after it from the same input files and of the same
-    kind that is not itself finished as replaced, whatever its PO number and whether or not it waits. Besides the waiting case, the
-    same confirmation was opened by hand before it, and after it: decided on, replaced, under another PO number and not run yet,
+    """The live successor of a waiting case is the newest case opened after it from the same input files and of the same kind that
+    is not itself finished as replaced, whatever its PO number and whether or not it waits. Besides the waiting case, the same
+    confirmation was opened by hand before it, and after it: decided on, replaced, under another PO number and not run yet,
     replaced again (the newest of them), and as a cart; another confirmation was opened after all of them. The pass that files the
     waiting case's PO finishes it as replaced by the case of the other PO number, and opens no case."""
     now = [NINE]
@@ -1718,9 +1719,9 @@ def test_the_successor_is_the_newest_live_case_of_the_same_document(tmp_path, ma
 
 
 def test_a_check_again_cut_off_for_a_case_without_a_number_opens_no_second_case(tmp_path, madeup_out, monkeypatch):
-    """Rulings N1 and N2: a case opened without a PO number (MU01's confirmation names its PO under "Uw referentie") is linked when its
-    PO is filed; the runner stopped after it opened the new case of PO 250101 and before it finished the old case. The next start
-    finishes the old case as replaced by that case, whose PO number is not the old case's, and opens no other."""
+    """A case opened without a PO number (MU01's confirmation names its PO under "Uw referentie") is linked when its PO is filed;
+    the runner stopped after it opened the new case of PO 250101 and before it finished the old case. The next start finishes the
+    old case as replaced by that case, whose PO number is not the old case's, and opens no other."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     shutil.copy(referenced(tmp_path / "a.pdf"), d.settings.watched_folder)
@@ -1742,12 +1743,12 @@ def test_a_check_again_cut_off_for_a_case_without_a_number_opens_no_second_case(
 
 
 def test_a_case_without_a_number_waits_for_nothing_and_is_linked_when_its_po_is_filed(tmp_path, madeup_out):
-    """Ruling N2 and the reviewers' no_number.py: a confirmation that does not print the buyer's PO number (a webshop's, with an order
-    number of its own) is opened without a PO number. Its result waits by waits_for_po, but the case waits for nothing: waiting_for_po
-    gives None, so the review tab shows no hint and the block does not count it, and it stays in review for the buyer. The pass that
-    files its PO links it by the quick read by lines, as the scan links the same document once the PO is held: a new case of PO 250101
-    from the same file, and the old case finished as replaced. The link is the assistant's guess, so the new case goes to the buyer
-    with the reason of ruling N18, its case.json saying how its PO was found, and nothing is written for it."""
+    """A confirmation that does not print the buyer's PO number (a webshop's, with an order number of its own) is opened without a
+    PO number. Its result waits by waits_for_po, but the case waits for nothing: waiting_for_po gives None, so the review tab
+    shows no hint and the block does not count it, and it stays in review for the buyer. The pass that files its PO links it by
+    the quick read by lines, as the scan links the same document once the PO is held: a new case of PO 250101 from the same file,
+    and the old case finished as replaced. The link is the assistant's guess, so the new case goes to the buyer with the reason of
+    a guessed PO (GUESSED_PO), its case.json saying how its PO was found, and nothing is written for it."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, loop = d.settings.cases_root, _Loop(d)
@@ -1769,10 +1770,10 @@ def test_a_case_without_a_number_waits_for_nothing_and_is_linked_when_its_po_is_
 
 
 def test_the_made_up_confirmations_without_their_reference_are_linked_as_the_scan_links_them(tmp_path, madeup_out):
-    """Ruling N2 and the reviewers' noref_flow.py: the 20 made-up confirmations drawn without the row of their PO reference, given while
-    the store is empty, are 20 cases without a PO number, and none of them is counted as waiting. The pass that files every made-up PO
-    links each of them to the PO the scan gives the same document then (19 of them: MU19's merged line leaves one item code of its PO),
-    and a restart links no more."""
+    """The 20 made-up confirmations drawn without the row of their PO reference, given while the store is empty, are 20 cases
+    without a PO number, and none of them is counted as waiting. The pass that files every made-up PO links each of them to the PO
+    the scan gives the same document then (19 of them: MU19's merged line leaves one item code of its PO), and a restart links no
+    more."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, loop = d.settings.cases_root, _Loop(d)
@@ -1794,10 +1795,10 @@ def test_the_made_up_confirmations_without_their_reference_are_linked_as_the_sca
 
 
 def test_a_case_whose_number_stood_only_in_its_e_mail_is_linked_by_its_lines(tmp_path, madeup_out):
-    """Ruling N2 and the reviewers' email_only.py: the e-mail names the PO under a word the pattern does not know ("Bevestiging uw
-    referentie 250102"), and its attachment, MU02's confirmation without the row of its PO reference, names none. The case is opened
-    without a PO number and waits for nothing. It keeps the attachment only, so the check again reads its first page: the pass that
-    files PO 250102 links it by the quick read by lines, as the scan links the same attachment then."""
+    """The e-mail names the PO under a word the pattern does not know ("Bevestiging uw referentie 250102"), and its attachment,
+    MU02's confirmation without the row of its PO reference, names none. The case is opened without a PO number and waits for
+    nothing. It keeps the attachment only, so the check again reads its first page: the pass that files PO 250102 links it by the
+    quick read by lines, as the scan links the same attachment then."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, loop = d.settings.cases_root, _Loop(d)
@@ -1818,10 +1819,10 @@ def test_a_case_whose_number_stood_only_in_its_e_mail_is_linked_by_its_lines(tmp
 
 
 def test_a_case_that_names_two_held_pos_stays_with_the_buyer(tmp_path, madeup_out):
-    """Ruling N2 and the reviewers' two_held.py: the confirmation names two POs the store holds, 250101 and a repeat order 250199 of the
-    same articles, under a word the pattern does not know. The scan cannot choose and opens the case without a PO number: it waits for
-    nothing, so no hint and no count, and it stays in review for the buyer. Neither the PO given again nor a restart links it, as the
-    scan would not link the same document either."""
+    """The confirmation names two POs the store holds, 250101 and a repeat order 250199 of the same articles, under a word the
+    pattern does not know. The scan cannot choose and opens the case without a PO number: it waits for nothing, so no hint and no
+    count, and it stays in review for the buyer. Neither the PO given again nor a restart links it, as the scan would not link the
+    same document either."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -1843,9 +1844,9 @@ def test_a_case_that_names_two_held_pos_stays_with_the_buyer(tmp_path, madeup_ou
 
 
 def test_a_case_without_a_number_is_linked_only_to_a_po_filed_in_the_pass_except_at_the_first_pass(tmp_path, madeup_out):
-    """Ruling N2 (the reviewers' surviving mutation R5): a case without a number is linked only to a PO filed in that pass, by the
-    number on its first page and by the quick read by lines alike; at the first pass of a run any PO of the store counts as filed. Here
-    PO 250101 comes into the store outside a pass: a later pass that files PO 250102 links neither case, and the next start links both."""
+    """A case without a number is linked only to a PO filed in that pass, by the number on its first page and by the quick read by
+    lines alike; at the first pass of a run any PO of the store counts as filed. Here PO 250101 comes into the store outside a
+    pass: a later pass that files PO 250102 links neither case, and the next start links both."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1863,14 +1864,14 @@ def test_a_case_without_a_number_is_linked_only_to_a_po_filed_in_the_pass_except
     _pass(_Loop(d))                                                                       # the runner started again
     assert [path.name for path in cases_of(d, "250101")] == ["250101_20261112T090200", "250101_20261112T090201"]
     assert linked(d) == {"a.pdf": "250101", "b.pdf": "250101"}
-    assert [found_by(path) for path in cases_of(d, "250101")] == [FOUND_HELD_NUMBER, FOUND_BY_LINES]          # ruling N18
+    assert [found_by(path) for path in cases_of(d, "250101")] == [FOUND_HELD_NUMBER, FOUND_BY_LINES]          # how each PO was found
 
 
 def test_a_case_keeps_its_own_number(tmp_path, madeup_out):
-    """Ruling N3 and the reviewers' sweep_relink.py: the confirmation names its own new order by the pattern ("Uw inkooporder 250121")
-    and an earlier order of the same articles as a bare number ("vervangt 250101"), which the store holds with those item codes. The case
-    of 250121 waits for 250121: the check again never links it to another number, not at the first pass, not at a later pass and not at
-    a restart. The pass that files PO 250121 checks it again."""
+    """The confirmation names its own new order by the pattern ("Uw inkooporder 250121") and an earlier order of the same articles
+    as a bare number ("vervangt 250101"), which the store holds with those item codes. The case of 250121 waits for 250121: the
+    check again never links it to another number, not at the first pass, not at a later pass and not at a restart. The pass that
+    files PO 250121 checks it again."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -1893,9 +1894,8 @@ def test_a_case_keeps_its_own_number(tmp_path, madeup_out):
 
 
 def test_a_replaced_case_whose_dispositions_were_never_recorded_is_not_reported(tmp_path, madeup_out):
-    """Ruling N6 and the reviewers' recover_report.py: the process ended between run_case and record_dispositions of a waiting case. The
-    pass that files its PO replaces it, then records its dispositions as for any case and never reports it: the digest names the new
-    case only."""
+    """The process ended between run_case and record_dispositions of a waiting case. The pass that files its PO replaces it, then
+    records its dispositions as for any case and never reports it: the digest names the new case only."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     case = open_case(d.settings.cases_root, "confirmation", [madeup_out / "MU01_conf.pdf"], "250101", NINE)
@@ -1910,9 +1910,9 @@ def test_a_replaced_case_whose_dispositions_were_never_recorded_is_not_reported(
 
 
 def test_a_replaced_case_whose_record_could_not_be_added_leaves_the_digest_all_the_same(tmp_path, madeup_out):
-    """Ruling N6 and the reviewers' half_finished.py: the audit record of the waiting case cannot be read, so finish_replaced raises
-    after it closed the case's result and wrote its record in step 09. The case is closed as replaced and is not reported again, so
-    the digest names the new case only; the failure is logged."""
+    """The audit record of the waiting case cannot be read, so finish_replaced raises after it closed the case's result and wrote
+    its record in step 09. The case is closed as replaced and is not reported again, so the digest names the new case only; the
+    failure is logged."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1933,10 +1933,10 @@ def test_a_replaced_case_whose_record_could_not_be_added_leaves_the_digest_all_t
 
 
 def test_a_case_whose_check_again_fails_is_logged_once_in_a_run_of_the_loop(tmp_path, madeup_out, monkeypatch):
-    """Rulings N13 and N19: a case whose check again fails is logged once in a run of the loop, as the runner logs its other repeated
-    failures, once more after a restart, and once more when it later succeeds. A pass that files another PO (the checkers' log_noise.py)
-    does not check the case again, so it neither logs a recovery nor lets the next failure be logged again: the check again counts as
-    run only when it reached the case's link. The new case opened by the first try is the one the old case is finished by."""
+    """A case whose check again fails is logged once in a run of the loop, as the runner logs its other repeated failures, once
+    more after a restart, and once more when it later succeeds. A pass that files another PO does not check the case again, so it
+    neither logs a recovery nor lets the next failure be logged again: the check again counts as run only when it reached the
+    case's link. The new case opened by the first try is the one the old case is finished by."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -1965,7 +1965,7 @@ def test_a_case_whose_check_again_fails_is_logged_once_in_a_run_of_the_loop(tmp_
         f"2026-11-12T09:07:00 recheck {first.name}: ran after an earlier failure"]
 
 
-# --- the second review round of Task 36: a guessed link goes to the buyer, the check again is safer and cheaper ---
+# --- a guessed link goes to the buyer, the check again beside what the buyer does meanwhile, and its cost ---
 
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template  # noqa: E402
 from aid.review.close import close_case  # noqa: E402
@@ -1978,11 +1978,11 @@ class ProcessEnded(BaseException):
 
 
 def test_a_case_without_a_number_stays_with_the_buyer_once_the_recognition_finds_a_number(tmp_path, madeup_out):
-    """Ruling N17 and the checkers' recognition_then_held.py and recognition_then_lines.py: a confirmation opened without a PO number
-    before the owner added its word to the number recognition names its own new order under "Uw kenmerk", with and without the earlier
-    order of the same articles ("vervangt 250101"). Once the recognition finds a number on its first page, the check again passes over
-    the case: the earlier order 250101, filed after the change, links nothing, also at the first pass of a run; the case stays in
-    review, unlinked, for the buyer, while the scan of the same document now opens a case of its own number, 250150."""
+    """A confirmation opened without a PO number before the owner added its word to the number recognition names its own new order
+    under "Uw kenmerk", with and without the earlier order of the same articles ("vervangt 250101"). Once the recognition finds a
+    number on its first page, the check again passes over the case: the earlier order 250101, filed after the change, links
+    nothing, also at the first pass of a run; the case stays in review, unlinked, for the buyer, while the scan of the same
+    document now opens a case of its own number, 250150."""
     words = pattern_from("Uw kenmerk, PO, Inkooporder, Bestelling, Bestellung, Order", "6", "8", "nl")[0]
     for n, reference in enumerate(("Uw kenmerk 250150 (vervangt 250101)", "Uw kenmerk 250150")):
         now = [NINE]
@@ -2003,13 +2003,14 @@ def test_a_case_without_a_number_stays_with_the_buyer_once_the_recognition_finds
 
 
 def test_a_guessed_link_goes_to_the_buyer(tmp_path, madeup_out):
-    """Ruling N18: a confirmation whose PO the assistant found otherwise than by the one number its pattern found is the assistant's
-    guess, so it goes to the buyer: like R11, one REVIEW action covers the whole case, with the reason "PO found otherwise than by the
-    number recognition", nothing is written or asked, and the case is in review, never closed by itself; its case.json says how its PO
-    was found. At the scan: a held number chosen among several pattern numbers (the sequences lens's "Uw inkooporder 250121, vervangt
-    inkooporder 250101", with 250101 held: opened for 250101 with the reason, not closed), a held number when the pattern found none
-    ("Uw referentie 250101"), and the quick read by lines (a webshop's page). A confirmation with exactly one pattern number has neither
-    the reason nor the record. (The link of the check again: test_a_case_without_a_number_waits_for_nothing_and_is_linked_...)"""
+    """A confirmation whose PO the assistant found otherwise than by the one number its pattern found is the assistant's guess, so
+    it goes to the buyer: like R11, one REVIEW action covers the whole case, with the reason "PO found otherwise than by the
+    number recognition", nothing is written or asked, and the case is in review, never closed by itself; its case.json says how
+    its PO was found. At the scan: a held number chosen among several pattern numbers ("Uw inkooporder 250121, vervangt
+    inkooporder 250101", with 250101 held: opened for 250101 with the reason, not closed), a held number when the pattern found
+    none ("Uw referentie 250101"), and the quick read by lines (a webshop's page). A confirmation with exactly one pattern number
+    has neither the reason nor the record. (The link of the check again:
+    test_a_case_without_a_number_waits_for_nothing_and_is_linked_...)"""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -2033,12 +2034,11 @@ def test_a_guessed_link_goes_to_the_buyer(tmp_path, madeup_out):
 
 
 def test_a_guessed_case_makes_no_promise_and_its_replacement_stays_a_guess(tmp_path, madeup_out):
-    """Ruling N18 with N2: the number recognition knows "PO" and "Bestelling" only, so MU03's confirmation ("Uw inkooporder 250103,
-    versie 1") is linked by its held number to PO 250103, whose version 2 alone the store holds, while the document quotes version 1.
-    A guessed number is not the confirmation's own: the case is the buyer's, so it shows no hint and is not counted, though its result
-    waits for version 1; its review keeps R09's item "no version selected" beside the guess's (ruling N29). Once version 1 is filed
-    the runner checks it again all the same, and the new case, compared with version 1, is a guess as well: in review with the
-    reason."""
+    """The number recognition knows "PO" and "Bestelling" only, so MU03's confirmation ("Uw inkooporder 250103, versie 1") is
+    linked by its held number to PO 250103, whose version 2 alone the store holds, while the document quotes version 1. A guessed
+    number is not the confirmation's own: the case is the buyer's, so it shows no hint and is not counted, though its result waits
+    for version 1; its review keeps R09's item "no version selected" beside the guess's. Once version 1 is filed the runner checks
+    it again all the same, and the new case, compared with version 1, is a guess as well: in review with the reason."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"po_number_pattern": pattern_from("PO, Bestelling", "6", "8", "nl")[0]})})
@@ -2062,10 +2062,9 @@ def test_a_guessed_case_makes_no_promise_and_its_replacement_stays_a_guess(tmp_p
 
 
 def test_a_replaced_case_leaves_the_digest_before_it_is_finished(tmp_path, madeup_out, monkeypatch):
-    """Ruling N20 and the checkers' replay_n6_window.py and replay_n6_digest.py: the old case is taken out of the cases the next digest
-    reports, and the state saved, before finish_replaced rewrites its result. So no digest names the replaced case, whatever step the
-    runner's process ends at: while the next waiting case is checked again, inside finish_replaced after the result was written, or
-    right after it."""
+    """The old case is taken out of the cases the next digest reports, and the state saved, before finish_replaced rewrites its
+    result. So no digest names the replaced case, whatever step the runner's process ends at: while the next waiting case is
+    checked again, inside finish_replaced after the result was written, or right after it."""
     import aid.review.close as close
     real_open_free, real_add, real_finish = aid.runner.open_free, close._add_record, aid.runner.finish_replaced
 
@@ -2107,10 +2106,10 @@ def test_a_replaced_case_leaves_the_digest_before_it_is_finished(tmp_path, madeu
 
 
 def test_the_check_again_of_a_case_without_a_number_looks_at_the_filed_pos_first(tmp_path, madeup_out, monkeypatch):
-    """Ruling N21: the check again of a case without a number costs what one filed PO costs. It first tests only the POs filed in the
-    pass, whether one of them can be the case's PO (its number on the first page as held_numbers requires, or two of the case's item
-    codes in that PO as it stands); only then does it run the whole-store lookups, the held numbers and the quick read by lines, as the
-    scan would. A pass that files an unrelated PO runs neither; the pass that files the case's PO links it as before."""
+    """The check again of a case without a number costs what one filed PO costs. It first tests only the POs filed in the pass,
+    whether one of them can be the case's PO (its number on the first page as held_numbers requires, or two of the case's item
+    codes in that PO as it stands); only then does it run the whole-store lookups, the held numbers and the quick read by lines,
+    as the scan would. A pass that files an unrelated PO runs neither; the pass that files the case's PO links it as before."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     for pdf in ("MU02_po_v1.pdf", "MU03_po_v1.pdf", "MU07_po_v1.pdf"):
@@ -2144,11 +2143,10 @@ def test_the_check_again_of_a_case_without_a_number_looks_at_the_filed_pos_first
 
 
 def test_a_case_decided_and_closed_while_the_check_again_runs_is_left_alone(tmp_path, madeup_out, monkeypatch):
-    """Ruling N22 and the checkers' replay_race_decision.py: while the runner checks the first waiting case again, the buyer decides on
-    the second one on the page and closes it. Just before it opens the new case, and again just before it finishes the old one, the
-    check again reads the case's state from its folder, so the decided and closed case keeps its close, gets no record "replaced", and
-    no second set of writes is prepared for its PO. A decision saved while the new case is being opened leaves the old case alone and
-    removes the new case (ruling N28)."""
+    """While the runner checks the first waiting case again, the buyer decides on the second one on the page and closes it. Just
+    before it opens the new case, and again just before it finishes the old one, the check again reads the case's state from its
+    folder, so the decided and closed case keeps its close, gets no record "replaced", and no second set of writes is prepared for
+    its PO. A decision saved while the new case is being opened leaves the old case alone and removes the new case."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -2174,8 +2172,8 @@ def test_a_case_decided_and_closed_while_the_check_again_runs_is_left_alone(tmp_
     rows = [line for line in (tmp_path / "prepared_changes.csv").read_text(encoding="utf-8").splitlines() if ",250102," in line]
     assert len([line for line in rows if "set_status" in line]) == 1
     assert replaced_by(w1) is not None and result_of(w1).status == "closed"
-    # a decision saved while the new case is being opened: the second read finds it, so the old case is left alone and the new case,
-    # which has not run, is removed (ruling N28)
+    # a decision saved while the new case is being opened: the second read finds it, so the old case is left alone and the new
+    # case, which has not run, is removed
     monkeypatch.undo()
     now[0] = datetime(2026, 11, 12, 9, 2)
     shutil.copy(madeup_out / "MU07_conf.pdf", d.settings.watched_folder)
@@ -2195,10 +2193,10 @@ def test_a_case_decided_and_closed_while_the_check_again_runs_is_left_alone(tmp_
 
 
 def test_a_replacement_is_opened_after_the_case_it_replaces(tmp_path, madeup_out, monkeypatch):
-    """Ruling N23 and the checkers' replay_n1_same_second.py: three confirmations without a number come in one scan and are opened at
-    08:01:00, :01 and :02. The pass at 08:01:01 files the PO of the second; its new case is opened no earlier than one second after the
-    old case's time, at 08:01:02, and the process ends before the old case is finished. The runner started again finds that new case as
-    the old case's successor: one live case of the confirmation, opened after the case it replaces."""
+    """Three confirmations without a number come in one scan and are opened at 08:01:00, :01 and :02. The pass at 08:01:01 files
+    the PO of the second; its new case is opened no earlier than one second after the old case's time, at 08:01:02, and the
+    process ends before the old case is finished. The runner started again finds that new case as the old case's successor: one
+    live case of the confirmation, opened after the case it replaces."""
     now = [datetime(2026, 11, 12, 8, 1, 0)]
     d = waiting_deps(tmp_path, madeup_out, now)
     for n, case_id in enumerate(("MU01", "MU02", "MU07"), 1):
@@ -2229,9 +2227,9 @@ HELD_VS_LINES = ("po_number,line_id,item_code,description,quantity,unit,unit_pri
 
 
 def test_the_held_number_comes_before_the_lines_at_the_scan_and_at_the_check_again(tmp_path, madeup_out):
-    """Ruling N25 and the checkers' test_zz_held_vs_lines.py: MU01's confirmation names "Uw referentie 250199", a repeat order held as an
-    export look with one of MU01's item codes (KM-1001) beside two others, while its lines point to exactly one other PO, 250101, which
-    holds all three of its item codes. The scan and the check again both give the held number, 250199, as rule 3 and ruling N2 say."""
+    """MU01's confirmation names "Uw referentie 250199", a repeat order held as an export look with one of MU01's item codes
+    (KM-1001) beside two others, while its lines point to exactly one other PO, 250101, which holds all three of its item codes.
+    The scan and the check again both give the held number, 250199."""
     document = referenced(tmp_path / "c.pdf", reference="Uw referentie 250199")
     (tmp_path / "repeat.csv").write_text(HELD_VS_LINES, encoding="utf-8")
     now = [NINE]
@@ -2250,7 +2248,7 @@ def test_the_held_number_comes_before_the_lines_at_the_scan_and_at_the_check_aga
     assert scanned_pos(d, [document], tmp_path / "scan") == {"c.pdf": "250199"}
 
 
-# --- the third review round (rulings N28 to N33) ---
+# --- a decision of the buyer during a check again, guessed cases, a held number alone, and what the stage logs ---
 
 from aid.review.app import load_case_view, page_rows  # noqa: E402
 from aid.review.i18n import STRINGS  # noqa: E402
@@ -2264,11 +2262,11 @@ def prepared_rows(tmp_path, po_number: str) -> list[tuple[str, str]]:
 
 
 def test_a_decision_saved_while_the_new_case_is_opened_removes_the_new_case(tmp_path, madeup_out, monkeypatch):
-    """Ruling N28 and the checkers' race_opened_then_close.json: MU02's confirmation waits for its PO from 08:01, and the pass at 08:02
-    files the PO. Right after the check again opened the new case, the buyer saves "Houden" on the waiting case. The second read of
-    the case's state finds the decision: the new case, which has not run, is removed, and the old case is left alone. The buyer then
-    closes the old case, and the first pass after a restart changes nothing: one live case, one set of writes for the confirmation
-    (rule B01, the buyer's close), and the decision carried out."""
+    """MU02's confirmation waits for its PO from 08:01, and the pass at 08:02 files the PO. Right after the check again opened the
+    new case, the buyer saves "Houden" on the waiting case. The second read of the case's state finds the decision: the new case,
+    which has not run, is removed, and the old case is left alone. The buyer then closes the old case, and the first pass after a
+    restart changes nothing: one live case, one set of writes for the confirmation (rule B01, the buyer's close), and the decision
+    carried out."""
     now = [datetime(2026, 11, 12, 8, 1)]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -2300,9 +2298,9 @@ def test_a_decision_saved_while_the_new_case_is_opened_removes_the_new_case(tmp_
 
 
 def test_the_second_read_removes_the_new_case_before_the_state_is_saved(tmp_path, madeup_out, monkeypatch):
-    """Rulings N28 and N35: the second read comes before the old case leaves the digest's list. A decision saved while the new case is
-    opened is found there, so the new case is removed before the check again saves any state: a process that would end at that save
-    (a log-off, a crash) leaves no new case behind, which the next start would run beside the decided case."""
+    """The second read comes before the old case leaves the digest's list. A decision saved while the new case is opened is found
+    there, so the new case is removed before the check again saves any state: a process that would end at that save (a log-off, a
+    crash) leaves no new case behind, which the next start would run beside the decided case."""
     now = [datetime(2026, 11, 12, 8, 1)]
     d = waiting_deps(tmp_path, madeup_out, now)
     root = d.settings.cases_root
@@ -2335,12 +2333,12 @@ def test_the_second_read_removes_the_new_case_before_the_state_is_saved(tmp_path
     assert cases_of(d, "250102") == [old] and replaced_by(old) is None and result_of(old).status == "review"
 
 def test_a_decision_saved_after_the_second_read_stops_the_finish(tmp_path, madeup_out, monkeypatch):
-    """Rulings N28 and N35 and the checkers' race_reread2_decide.json: MU02's confirmation waits for its PO from 08:01, and the pass at
-    08:02 files the PO. The buyer saves "Houden" on the waiting case after the check again's second read of its state: right after
-    that read, or while the old case leaves the digest's list. The third read, right before the old case would be finished, finds the
-    decision: the new case, which has not run, is removed, and the old case is left alone with its decision, back in the digest's
-    list. The buyer then closes it, and the first pass after a restart changes nothing: one live case, one set of writes for the
-    confirmation (rule B01, the buyer's close), and the decision carried out."""
+    """MU02's confirmation waits for its PO from 08:01, and the pass at 08:02 files the PO. The buyer saves "Houden" on the
+    waiting case after the check again's second read of its state: right after that read, or while the old case leaves the
+    digest's list. The third read, right before the old case would be finished, finds the decision: the new case, which has not
+    run, is removed, and the old case is left alone with its decision, back in the digest's list. The buyer then closes it, and
+    the first pass after a restart changes nothing: one live case, one set of writes for the confirmation (rule B01, the buyer's
+    close), and the decision carried out."""
     for where in ("after_the_second_read", "while_the_state_is_saved"):
         now = [datetime(2026, 11, 12, 8, 1)]
         d = waiting_deps(tmp_path / where, madeup_out, now)
@@ -2387,12 +2385,13 @@ def test_a_decision_saved_after_the_second_read_stops_the_finish(tmp_path, madeu
 
 
 def test_a_decision_during_the_check_again_removes_a_successor_that_has_not_run(tmp_path, madeup_out, monkeypatch):
-    """Ruling N35: a confirmation waits from 08:01; the pass at 08:02 opens its new case and the process ends before the old case is
-    finished. After the restart the check again finds that new case as the old case's successor, and right then the buyer saves
-    "Houden" on the old case, so the old case is left alone. A successor that has not run (MU02's) is removed, and the old case is the
-    confirmation's one live case. A successor that has run stays: MU07's, which the pass at 08:03 ran to its result, in review with
-    nothing written (that pass could not list the cases to check again, so the old case was not checked), and MU02's, whose run that
-    pass cut off after its writes, which the runner then finishes for the buyer: removing it would lose the record of what it wrote."""
+    """A confirmation waits from 08:01; the pass at 08:02 opens its new case and the process ends before the old case is finished.
+    After the restart the check again finds that new case as the old case's successor, and right then the buyer saves "Houden" on
+    the old case, so the old case is left alone. A successor that has not run (MU02's) is removed, and the old case is the
+    confirmation's one live case. A successor that has run stays: MU07's, which the pass at 08:03 ran to its result, in review
+    with nothing written (that pass could not list the cases to check again, so the old case was not checked), and MU02's, whose
+    run that pass cut off after its writes, which the runner then finishes for the buyer: removing it would lose the record of
+    what it wrote."""
     for how, name, number in (("not_run", "MU02", "250102"), ("run", "MU07", "250107"), ("cut_off_after_writes", "MU02", "250102")):
         now = [datetime(2026, 11, 12, 8, 1)]
         d = waiting_deps(tmp_path / how, madeup_out, now)
@@ -2450,13 +2449,12 @@ def test_a_decision_during_the_check_again_removes_a_successor_that_has_not_run(
 
 
 def test_a_guessed_case_without_a_version_says_that_nothing_was_compared(tmp_path, madeup_out):
-    """Ruling N29 and the checkers' replay_guess_no_version.py and replay_guess_no_version_close.py: the number recognition knows "PO"
-    and "Bestelling" only, so MU03's confirmation ("Uw inkooporder 250103, versie 1") is linked by its held number to PO 250103, whose
-    version 2 alone the store holds. No version is selected, so the case's review keeps R09's item "Geen versie van de inkooporder
-    gekozen" beside the guess's item: the page shows the two items and, beside the document, the order of its PO number as the store
-    holds it (its version 2, unmarked: package P31, Task 7, where it showed no order before), with no hint, and no count lists the
-    case. "Bevestigen" on the guess's item and the close leave the case in review with nothing written: the item of R09 is decided as
-    any other."""
+    """The number recognition knows "PO" and "Bestelling" only, so MU03's confirmation ("Uw inkooporder 250103, versie 1") is
+    linked by its held number to PO 250103, whose version 2 alone the store holds. No version is selected, so the case's review
+    keeps R09's item "Geen versie van de inkooporder gekozen" beside the guess's item: the page shows the two items and, beside
+    the document, the order of its PO number as the store holds it (its version 2, unmarked), with no hint, and no count lists the
+    case. "Bevestigen" on the guess's item and the close leave the case in review with nothing written: the item of R09 is decided
+    as any other."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"po_number_pattern": pattern_from("PO, Bestelling", "6", "8", "nl")[0]})})
@@ -2479,10 +2477,10 @@ def test_a_guessed_case_without_a_version_says_that_nothing_was_compared(tmp_pat
 
 
 def test_each_finding_of_a_guessed_case_is_its_own_item(tmp_path, madeup_out):
-    """Ruling N30 and the checkers' n18k/consequence.py: the one REVIEW action of a guessed case lists every finding, so each finding
-    is an item of its own, each with the guess's reason. MU07's confirmation under "Ihre Referenz 250107" (a held number) has its price
-    flag, and MU06's under "Ihre Referenz 250106" its three uncompared items. "Bevestigen" on MU07's price item and the close then write
-    the supplier's price over the PO line, as on any case."""
+    """The one REVIEW action of a guessed case lists every finding, so each finding is an item of its own, each with the guess's
+    reason. MU07's confirmation under "Ihre Referenz 250107" (a held number) has its price flag, and MU06's under "Ihre Referenz
+    250106" its three uncompared items. "Bevestigen" on MU07's price item and the close then write the supplier's price over the
+    PO line, as on any case."""
     now, guessed = [NINE], {}
     for case_id, number, expected in (("MU07", "250107", [("RI1", "F1", "price")]),
                                       ("MU06", "250106", [("RI1", "U1", "price"), ("RI2", "U2", "price"), ("RI3", "U3", "price")])):
@@ -2503,10 +2501,10 @@ def test_each_finding_of_a_guessed_case_is_its_own_item(tmp_path, madeup_out):
 
 
 def test_the_check_again_links_a_case_by_a_held_number_alone(tmp_path, madeup_out):
-    """Ruling N31 and the checkers' n21c/held_only.py: MU01's confirmation under "Uw referentie 250101", a word the number recognition
-    does not know, with its line 1 alone (item code KM-1001): its lines point to no PO, and its first page holds the PO's number with
-    one of the PO's item codes. It waits without a number. The pass that files PO 250101 links it by the held number, and so does
-    the first pass of a run after the PO was filed while the loop did not run, as the scan of the same document does."""
+    """MU01's confirmation under "Uw referentie 250101", a word the number recognition does not know, with its line 1 alone (item
+    code KM-1001): its lines point to no PO, and its first page holds the PO's number with one of the PO's item codes. It waits
+    without a number. The pass that files PO 250101 links it by the held number, and so does the first pass of a run after the PO
+    was filed while the loop did not run, as the scan of the same document does."""
     pages = confirmation_pages(SPECS["MU01"])
     next(row for row in pages[0] if row.ref == "po_reference").texts[0].text = "Uw referentie 250101"
     pages[0][:] = [row for row in pages[0] if row.ref not in ("line 2", "line 3")]
@@ -2533,9 +2531,9 @@ def test_the_check_again_links_a_case_by_a_held_number_alone(tmp_path, madeup_ou
 
 
 def test_the_recheck_stage_logs_a_recovery_only_after_a_pass_that_filed_a_po(tmp_path, madeup_out, monkeypatch):
-    """Ruling N33 and the checkers' stage_recovery.py: the stage of the check again fails (the cases folder cannot be listed) in the
-    pass at 09:01, which files MU02's PO. The pass at 09:02 files nothing: the stage had nothing to do, so no recovery is logged and
-    the failure stays noted. The pass at 09:03 files MU01's PO and checks MU01's waiting case again: then the recovery is logged."""
+    """The stage of the check again fails (the cases folder cannot be listed) in the pass at 09:01, which files MU02's PO. The
+    pass at 09:02 files nothing: the stage had nothing to do, so no recovery is logged and the failure stays noted. The pass at
+    09:03 files MU01's PO and checks MU01's waiting case again: then the recovery is logged."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     shutil.copy(madeup_out / "MU01_conf.pdf", d.settings.watched_folder)
@@ -2561,7 +2559,7 @@ def test_the_recheck_stage_logs_a_recovery_only_after_a_pass_that_filed_a_po(tmp
     assert replaced_by(waiting) is not None
 
 
-# --- a change seen in a new PO PDF (Task 35) ---
+# --- a change seen in a new PO PDF ---
 
 def test_the_pass_marks_what_a_new_po_pdf_shows(tmp_path, madeup_out):
     """After the cases ran, each pass compares every open change of a PO line with the newest version of its PO: a new PO PDF that
@@ -2571,7 +2569,7 @@ def test_the_pass_marks_what_a_new_po_pdf_shows(tmp_path, madeup_out):
     from aid.tests.helpers import newer_po
 
     # The case runs on 2 November; the new PDF is filed when this test runs, after it, as Exact sends it after the change (a look
-    # counts only when it was filed after the change was asked: Task 35's review round, K1).
+    # counts only when it was filed after the change was asked).
     d = loop_deps(tmp_path, madeup_out, clock=datetime(2026, 11, 2, 9, 0))
     prepared = d.settings.cases_root / "prepared"
     d = d.model_copy(update={"writer": PreparedWriter(prepared)})                  # where build_deps has the changes prepared
@@ -2611,8 +2609,8 @@ def test_a_list_that_cannot_be_compared_is_logged_once_and_the_pass_goes_on(tmp_
 
 
 def test_the_pass_marks_a_change_seen_with_the_time_of_marking(tmp_path, madeup_out, monkeypatch):
-    """The review round of Task 43, W12 (finding 13): the list is compared with the order at the clock's time when that stage runs,
-    not at the time the pass began, so that a mark "seen" is later than every print that the pass filed before it."""
+    """The list is compared with the order at the clock's time when that stage runs, not at the time the pass began, so that a
+    mark "seen" is later than every print that the pass filed before it."""
     import aid.runner
 
     times = iter(datetime(2026, 11, 12, 9, 0) + timedelta(seconds=n) for n in range(10000))
@@ -2631,7 +2629,7 @@ def test_the_pass_marks_a_change_seen_with_the_time_of_marking(tmp_path, madeup_
     assert calls[0] > started                                                    # after the case of this pass ran
 
 
-# --- the intake file of the tab 'Bestanden' (Task 37) ---
+# --- the intake file of the tab 'Bestanden' ---
 
 from aid.case import sha256_file  # noqa: E402
 from aid.review.intake import INTAKE_FILE, recent, shown  # noqa: E402
@@ -2646,11 +2644,11 @@ def intake_lines(d) -> list[tuple[str, str, str]]:
 
 
 def test_the_runner_writes_one_intake_line_per_event_and_an_error_file_once(tmp_path, madeup_out):
-    """Rules 5 and 6 and amendment 6: each pass appends a line to the intake file for each event of its scan, at the time of the pass:
-    the file, the outcome and the detail, no more. A file that stays in the watched folder as an error is handled again at every pass
-    and gets one line, also over a restart of the runner, since the record of what was written is kept in the digest state; the same
-    name with another content is another file, with a line of its own. A file that left the folder and is given again is a new
-    arrival, with its line each time. Once the error is put right the file's new outcome gets its line and its record goes."""
+    """Each pass appends a line to the intake file for each event of its scan, at the time of the pass: the file, the outcome and
+    the detail, no more. A file that stays in the watched folder as an error is handled again at every pass and gets one line,
+    also over a restart of the runner, since the record of what was written is kept in the digest state; the same name with
+    another content is another file, with a line of its own. A file that left the folder and is given again is a new arrival, with
+    its line each time. Once the error is put right the file's new outcome gets its line and its record goes."""
     now = [NINE]
     d = loop_deps(tmp_path, madeup_out).model_copy(update={"clock": lambda: now[0]})
     inbox, root, stop = d.settings.watched_folder, d.settings.cases_root, tmp_path / "STOP"
@@ -2686,8 +2684,8 @@ def test_the_runner_writes_one_intake_line_per_event_and_an_error_file_once(tmp_
 
 
 def test_an_e_mail_that_stays_as_an_error_gets_the_lines_of_its_attachments_once(tmp_path, madeup_out):
-    """Rule 5 for an e-mail that stays in the folder because one of its attachments raised: every pass handles its attachments again,
-    and the second outcome of one that was handled, received before, is no new line, nor is the error again."""
+    """An e-mail stays in the folder because one of its attachments raised: every pass handles its attachments again, and the
+    second outcome of one that was handled, received before, is no new line, nor is the error again."""
     d = loop_deps(tmp_path, madeup_out)
     inbox = d.settings.watched_folder
     mail = EmailMessage()
@@ -2702,9 +2700,9 @@ def test_an_e_mail_that_stays_as_an_error_gets_the_lines_of_its_attachments_once
 
 
 def test_a_case_checked_again_gets_its_line(tmp_path, madeup_out):
-    """Task 36's check again writes its own line, after the lines of the scan of its pass: the document of the case that waited, the
-    outcome "recheck" and the id of the new case, shown as 'Inkooporder 250101 is binnen: de wachtende zaak is opnieuw
-    gecontroleerd'."""
+    """The check again of a waiting case writes its own line, after the lines of the scan of its pass: the document of the case
+    that waited, the outcome "recheck" and the id of the new case, shown as 'Inkooporder 250101 is binnen: de wachtende zaak is
+    opnieuw gecontroleerd'."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     loop = _Loop(d)
@@ -2723,11 +2721,11 @@ def test_a_case_checked_again_gets_its_line(tmp_path, madeup_out):
 
 
 def test_an_intake_file_that_cannot_be_written_is_logged_once_and_the_pass_goes_on(tmp_path, madeup_out):
-    """Ruling O3 (finding 3): an intake file that cannot be written (a folder in its place here; another program could hold it) is
-    logged as the stage "intake file" once in a run of the loop, with the number of lines that wait, and the cases run as before. The
-    loop keeps those lines, each with the time of its own pass, and writes them in their order before the lines of the next pass that
-    can write, which the log says too: the line of the case opened in the pass that failed is written, at the time of that pass, and a
-    file that stays has its one line."""
+    """An intake file that cannot be written (a folder in its place here; another program could hold it) is logged as the stage
+    "intake file" once in a run of the loop, with the number of lines that wait, and the cases run as before. The loop keeps those
+    lines, each with the time of its own pass, and writes them in their order before the lines of the next pass that can write,
+    which the log says too: the line of the case opened in the pass that failed is written, at the time of that pass, and a file
+    that stays has its one line."""
     now = [NINE]
     d = loop_deps(tmp_path, madeup_out).model_copy(update={"clock": lambda: now[0]})
     root = d.settings.cases_root
@@ -2746,7 +2744,7 @@ def test_an_intake_file_that_cannot_be_written_is_logged_once_and_the_pass_goes_
     waiting = "intake file: IsADirectoryError: 2 lines could not be written; they wait for the next pass"   # PermissionError on Windows
     assert intake_log() == [waiting]
     state = json.loads((root / "digest_state.json").read_text(encoding="utf-8"))
-    assert state["intake"]["bad.pdf"]["written"] == []                  # ruling O17: the line only waits, so the record names none
+    assert state["intake"]["bad.pdf"]["written"] == []                  # the line only waits, so the record names none
     (root / INTAKE_FILE).rmdir()
     now[0] = datetime(2026, 11, 12, 9, 2)
     _pass(loop)
@@ -2758,7 +2756,7 @@ def test_an_intake_file_that_cannot_be_written_is_logged_once_and_the_pass_goes_
     assert state["intake"]["bad.pdf"]["written"] == [["bad.pdf", "error", ""]]    # written now, and so in the record
 
 
-# --- the review round of the intake file (rulings O1 to O4, O7, O8 and O10) ---
+# --- the lines of a file that stays: held by another program, received before, their record, set aside after 30 days ---
 
 from datetime import timedelta  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -2792,11 +2790,11 @@ def intake_record(d) -> dict:
 
 
 def test_a_file_that_cannot_be_opened_has_one_line_until_it_can_be_read(tmp_path, madeup_out, monkeypatch):
-    """Ruling O1 (finding 1, the reviewers' probe_locked.py): a file that stays because it cannot even be opened (another program holds
-    it without sharing it; here sha256_file raises PermissionError for it) is kept in the record by its name, without a sha256, and
-    counts as the same file at every pass until its content can be read: over four passes it has one error line, and once it can be
-    read the line of what it became, its PO filed. One that is still an error once it can be read gets no second line, since a line
-    that says the same as the last line of its document is never written again, and from then on its record holds its sha256."""
+    """A file that stays because it cannot even be opened (another program holds it without sharing it; here sha256_file raises
+    PermissionError for it) is kept in the record by its name, without a sha256, and counts as the same file at every pass until
+    its content can be read: over four passes it has one error line, and once it can be read the line of what it became, its PO
+    filed. One that is still an error once it can be read gets no second line, since a line that says the same as the last line of
+    its document is never written again, and from then on its record holds its sha256."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     inbox, root = d.settings.watched_folder, d.settings.cases_root
@@ -2830,11 +2828,11 @@ def test_a_file_that_cannot_be_opened_has_one_line_until_it_can_be_read(tmp_path
 
 
 def test_received_before_is_written_after_a_line_that_told_no_filing(tmp_path, madeup_out):
-    """Ruling O2 (finding 2): while a file stays, 'received before' of one of its documents is kept back only when the last line written
-    of that document told a filing (a PO, a case, a guess, an export, an answer, a check again) or was 'received before' itself; after a
-    line that says it could not be read it is written, so that the table's last word on the document is true. The reviewers' two
-    sequences: a PO refused while the layout was wrong and given again once it is right, under a name that sorts first; and a scan
-    given twice while the decider raised, whose copy is received before once the decider answers."""
+    """While a file stays, 'received before' of one of its documents is kept back only when the last line written of that document
+    told a filing (a PO, a case, a guess, an export, an answer, a check again) or was 'received before' itself; after a line that
+    says it could not be read it is written, so that the table's last word on the document is true. Two sequences: a PO refused
+    while the layout was wrong and given again once it is right, under a name that sorts first; and a scan given twice while the
+    decider raised, whose copy is received before once the decider answers."""
     now = [NINE]
     d = waiting_deps(tmp_path / "layout", madeup_out, now)
     inbox = d.settings.watched_folder
@@ -2869,8 +2867,8 @@ def test_received_before_is_written_after_a_line_that_told_no_filing(tmp_path, m
 
 
 def test_a_check_again_whose_line_cannot_be_written_has_it_written_at_the_next_pass(tmp_path, madeup_out):
-    """Ruling O3: the line of a check again that cannot be written waits in the loop as the lines of the scan do, after them, and is
-    written at the next pass with the time of the pass that checked the case again."""
+    """The line of a check again that cannot be written waits in the loop as the lines of the scan do, after them, and is written
+    at the next pass with the time of the pass that checked the case again."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -2894,11 +2892,11 @@ def test_a_check_again_whose_line_cannot_be_written_has_it_written_at_the_next_p
 
 
 def test_the_record_lives_in_the_loop_while_the_state_cannot_be_written(tmp_path, madeup_out):
-    """Ruling O4 (finding 4, the reviewers' sequence): the record of the lines written of the files that stay is kept in the loop beside
-    the state, as a closed digest period is: within a run of the loop the loop's record decides, and the copy in the state file is what
-    a new run starts from. While digest_state.json cannot be written (a folder stands where its new copy is written) over four passes,
-    a broken PDF and an e-mail with a confirmation and a broken attachment have three lines, not fifteen; once the state can be
-    written its copy holds the record."""
+    """The record of the lines written of the files that stay is kept in the loop beside the state, as a closed digest period is:
+    within a run of the loop the loop's record decides, and the copy in the state file is what a new run starts from. While
+    digest_state.json cannot be written (a folder stands where its new copy is written) over four passes, a broken PDF and an
+    e-mail with a confirmation and a broken attachment have three lines, not fifteen; once the state can be written its copy holds
+    the record."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -2930,9 +2928,9 @@ def test_the_record_lives_in_the_loop_while_the_state_cannot_be_written(tmp_path
 
 
 def test_the_lines_of_a_scan_are_written_before_its_cases_are_reported(tmp_path, madeup_out):
-    """Ruling O4 (the reviewers' seed 100326): the intake lines of a scan are written first, before the cases that a supplier's reply
-    put in review are reported and the scan's skipped list is noted, so that a failure there (the state cannot be written, which the
-    report of a case raises) loses no line; the file that stays keeps its one line at the next pass."""
+    """The intake lines of a scan are written first, before the cases that a supplier's reply put in review are reported and the
+    scan's skipped list is noted, so that a failure there (the state cannot be written, which the report of a case raises) loses
+    no line; the file that stays keeps its one line at the next pass."""
     from aid.tests.test_mailbox import answer_eml, asked_case
     now = [NINE]
     d = loop_deps(tmp_path, madeup_out).model_copy(update={"clock": lambda: now[0]})
@@ -2950,10 +2948,9 @@ def test_the_lines_of_a_scan_are_written_before_its_cases_are_reported(tmp_path,
 
 
 def test_a_handled_file_that_cannot_be_moved_keeps_its_one_line(tmp_path, madeup_out, monkeypatch):
-    """Ruling O7 (finding 6, the reviewers' sequence): a file that the scan handled and cannot move to processed/ (on Windows another
-    program holds it; here Path.rename raises PermissionError for one pass) keeps the line of what it became as its only line; the
-    digest and runner.log name the failure of the move, as before. At the next pass it is received before, which is kept back after
-    its filing line, and it is moved."""
+    """A file that the scan handled and cannot move to processed/ (on Windows another program holds it; here Path.rename raises
+    PermissionError for one pass) keeps the line of what it became as its only line; the digest and runner.log name the failure of
+    the move, as before. At the next pass it is received before, which is kept back after its filing line, and it is moved."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -2976,11 +2973,11 @@ def test_a_handled_file_that_cannot_be_moved_keeps_its_one_line(tmp_path, madeup
 
 
 def test_a_file_that_stays_thirty_days_is_set_aside_with_one_line(tmp_path, madeup_out):
-    """Ruling O8: a file that stays is not tried for ever. Its record holds since when (the time of the pass that wrote its first line
-    as a staying file), and a pass that tries it again, finds it still an error and comes STAY_DAYS days or more after that moves it to
-    processed/ as a handled file and writes one line, the outcome "set_aside" with the whole days since then. A broken PDF and a refused
-    export, at passes 29 and 31 days after the first (the Deps' clock): nothing at day 29, set aside at day 31. The state line of the
-    unread files no longer counts them, and their record goes."""
+    """A file that stays is not tried for ever. Its record holds since when (the time of the pass that wrote its first line as a
+    staying file), and a pass that tries it again, finds it still an error and comes STAY_DAYS days or more after that moves it to
+    processed/ as a handled file and writes one line, the outcome "set_aside" with the whole days since then. A broken PDF and a
+    refused export, at passes 29 and 31 days after the first (the Deps' clock): nothing at day 29, set aside at day 31. The state
+    line of the unread files no longer counts them, and their record goes."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"export_columns": TRYOUT_EXPORT_COLUMNS, "export_decimal_comma": True})})
@@ -3006,8 +3003,8 @@ def test_a_file_that_stays_thirty_days_is_set_aside_with_one_line(tmp_path, made
 
 
 def test_a_file_read_on_day_31_is_filed_and_a_file_replaced_under_its_name_starts_anew(tmp_path, madeup_out):
-    """Ruling O8: a file read on day 31 because the layout was put right is filed, not set aside; a file with another content under the
-    same name starts anew, so a file replaced on day 20 stays until day 50, when 30 days have passed since its new first line."""
+    """A file read on day 31 because the layout was put right is filed, not set aside; a file with another content under the same
+    name starts anew, so a file replaced on day 20 stays until day 50, when 30 days have passed since its new first line."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     inbox = d.settings.watched_folder
@@ -3034,8 +3031,8 @@ def test_a_file_read_on_day_31_is_filed_and_a_file_replaced_under_its_name_start
 
 
 def test_an_e_mail_with_a_failing_attachment_is_set_aside_whole(tmp_path, madeup_out):
-    """Ruling O8: an e-mail that stays because one of its attachments is an error is set aside whole, with one line that names the
-    e-mail; the attachment it filed before is received before, which is no new line."""
+    """An e-mail that stays because one of its attachments is an error is set aside whole, with one line that names the e-mail;
+    the attachment it filed before is received before, which is no new line."""
     now = [NINE]
     d = loop_deps(tmp_path, madeup_out).model_copy(update={"clock": lambda: now[0]})
     inbox = d.settings.watched_folder
@@ -3055,8 +3052,8 @@ def test_an_e_mail_with_a_failing_attachment_is_set_aside_whole(tmp_path, madeup
 
 
 def test_a_file_to_set_aside_that_cannot_be_moved_is_tried_again_without_a_second_line(tmp_path, madeup_out, monkeypatch):
-    """Ruling O8: a file that is to be set aside and cannot be moved then (another program holds it) stays, is tried again at the next
-    pass without a second line, and has its one line "set_aside" once it is moved; the failure of the move is logged once."""
+    """A file that is to be set aside and cannot be moved then (another program holds it) stays, is tried again at the next pass
+    without a second line, and has its one line "set_aside" once it is moved; the failure of the move is logged once."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -3090,9 +3087,9 @@ def test_a_file_to_set_aside_that_cannot_be_moved_is_tried_again_without_a_secon
     {"kapot.pdf": {"sha256": None, "since": "2026-11-12T09:00:00", "written": [], "x": 1}},          # a key too many
     ["kapot.pdf"]])
 def test_a_state_whose_intake_record_has_not_its_form_starts_fresh(tmp_path, madeup_out, record):
-    """Ruling O10 (c), amendment 6: a state file whose intake record has not its form is not taken as it is: a fresh state is started,
-    with one line in the log that names the key, and the file that stays gets its line again. A record of a file that cannot be read
-    (no sha256) is a record of its form."""
+    """A state file whose intake record has not its form is not taken as it is: a fresh state is started, with one line in the log
+    that names the key, and the file that stays gets its line again. A record of a file that cannot be read (no sha256) is a
+    record of its form."""
     d = loop_deps(tmp_path, madeup_out)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
     root.mkdir(parents=True)
@@ -3109,14 +3106,14 @@ def test_a_state_whose_intake_record_has_not_its_form_starts_fresh(tmp_path, mad
     assert intake_lines(d) == [("kapot.pdf", "error", "")] and intake_record(d)["kapot.pdf"]["since"] == "2026-11-12T08:00:00"
 
 
-# --- the second review round (rulings O17 to O19 and O23) ---
+# --- a stop while lines wait, a set-aside in the log and the digest, and lines that say the same ---
 
 def test_a_runner_stopped_while_lines_wait_writes_the_line_of_a_file_that_stays_at_its_next_run(tmp_path, madeup_out):
-    """Ruling O17 (findings 2 and 5, the checkers' d_stop.py and my_stop_cmp.py): the record of a file that stays, in the loop and in the
-    state, names as written only the lines that intake.jsonl holds; a line that waits in the loop is added to it when its write
-    succeeds. So a runner that stops while lines wait loses those lines (ruling O3 allows that: here the line of the case of a
-    confirmation, which exists all the same), and the next run writes the line of the file that still stays, once, at the time of its
-    own pass. One line of the first write that failed is "1 line could not be written; it waits for the next pass" (ruling O23)."""
+    """The record of a file that stays, in the loop and in the state, names as written only the lines that intake.jsonl holds; a
+    line that waits in the loop is added to it when its write succeeds. So a runner that stops while lines wait loses those lines
+    (that is allowed: here it is the line of the case of a confirmation, which exists all the same), and the next run writes the
+    line of the file that still stays, once, at the time of its own pass. A first write that fails with one line says "1 line
+    could not be written; it waits for the next pass", in the singular."""
     now = [datetime(2026, 11, 12, 9, 1)]
     d = loop_deps(tmp_path, madeup_out).model_copy(update={"clock": lambda: now[0]})
     root, inbox, stop = d.settings.cases_root, d.settings.watched_folder, tmp_path / "STOP"
@@ -3141,11 +3138,11 @@ def test_a_runner_stopped_while_lines_wait_writes_the_line_of_a_file_that_stays_
 
 
 def test_a_file_set_aside_is_named_in_runner_log_and_once_in_the_next_digest(tmp_path, madeup_out):
-    """Ruling O18 (finding 3, the checkers' d_safe.py po_waited_for): a set-aside is told in three places: its line on the tab, a line
-    in runner.log with the file and its whole days, and once in the next digest's list of skipped files, with the reason "set aside
-    after {n} days without being read" as the digest gives its other reasons. A PO PDF that the layout of the settings does not fit,
-    and that a case waits for, with passes after the time of the daily digest: the digest of each day it stays names its error, the
-    digest of the pass that sets it aside names the file once, with the set-aside, and the next digest does not name it."""
+    """A set-aside is told in three places: its line on the tab, a line in runner.log with the file and its whole days, and once
+    in the next digest's list of skipped files, with the reason "set aside after {n} days without being read" as the digest gives
+    its other reasons. A PO PDF that the layout of the settings does not fit, and that a case waits for, with passes after the
+    time of the daily digest: the digest of each day it stays names its error, the digest of the pass that sets it aside names the
+    file once, with the set-aside, and the next digest does not name it."""
     start = datetime(2026, 11, 12, 16, 31)
     now = [start]
     d = waiting_deps(tmp_path, madeup_out, now)
@@ -3169,10 +3166,10 @@ def test_a_file_set_aside_is_named_in_runner_log_and_once_in_the_next_digest(tmp
 
 
 def test_a_document_whose_lines_go_error_skipped_error_gets_its_third_line(tmp_path, madeup_out):
-    """Ruling O19 (finding 4, the checkers' mutant M6 and my_m6.py): of a file that stays, a line is kept back only when it says the same
-    as the last line of its document, not as any line of it. An e-mail stays for a broken attachment; its scan, which only the AI
-    service can class, is an error while the service cannot be reached, then a document to look at while the service cannot class it,
-    then an error again: three lines, so that the table's last word on the scan is true."""
+    """Of a file that stays, a line is kept back only when it says the same as the last line of its document, not as any line of
+    it. An e-mail stays for a broken attachment; its scan, which only the AI service can class, is an error while the service
+    cannot be reached, then a document to look at while the service cannot class it, then an error again: three lines, so that the
+    table's last word on the scan is true."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     inbox = d.settings.watched_folder
@@ -3192,11 +3189,11 @@ def test_a_document_whose_lines_go_error_skipped_error_gets_its_third_line(tmp_p
 
 
 def test_a_file_replaced_under_its_name_while_it_cannot_be_read_gets_its_own_line_and_its_own_30_days(tmp_path, madeup_out, monkeypatch):
-    """Ruling O19 (finding 4, the checkers' mutant M14 and d_o1.py): a file whose content was read keeps that content in its record
-    while it cannot be read, so that another content under its name, which can be read a pass later, is another file: a broken file stays
-    from day 0; on day 20 it is replaced under its name by another broken file that another program holds for one pass (no new line:
-    it counts as the same file); a minute later it can be read, and as another content it gets its own error line, and its own 30 days:
-    nothing on day 30, set aside 30 days after its own line."""
+    """A file whose content was read keeps that content in its record while it cannot be read, so that another content under its
+    name, which can be read a pass later, is another file: a broken file stays from day 0; on day 20 it is replaced under its name
+    by another broken file that another program holds for one pass (no new line: it counts as the same file); a minute later it
+    can be read, and as another content it gets its own error line, and its own 30 days: nothing on day 30, set aside 30 days
+    after its own line."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     inbox = d.settings.watched_folder
@@ -3232,9 +3229,8 @@ def test_a_file_replaced_under_its_name_while_it_cannot_be_read_gets_its_own_lin
 
 
 def test_received_before_is_kept_back_after_a_guess_and_an_export(tmp_path, madeup_out, monkeypatch):
-    """Ruling O19 (finding 8, the checkers' O2-b and O2-c): a guess and an export are filings, so that "received before" of their file,
-    which cannot be moved for two passes (another program holds it), is kept back after their line: one line each, and the files move
-    once they can."""
+    """A guess and an export are filings, so that "received before" of their file, which cannot be moved for two passes (another
+    program holds it), is kept back after their line: one line each, and the files move once they can."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"export_columns": EXPORT_COLUMNS})})
@@ -3261,7 +3257,7 @@ def test_received_before_is_kept_back_after_a_guess_and_an_export(tmp_path, made
     assert sorted(path.name for path in (inbox / "processed").iterdir()) == ["orderregels.csv", "referentie.pdf"]
 
 
-# --- a question asked on the page is sent, and a reply belongs to its question (Task 44) ---
+# --- a question asked on the page is sent, and a reply belongs to its question ---
 
 from email import message_from_bytes, policy  # noqa: E402
 
@@ -3327,7 +3323,7 @@ def shape(mailer) -> tuple:
         return ("microsoft", mailer.account, mailer.mailbox, mailer.sender)
     if isinstance(mailer, SmtpMailer):
         return ("smtp", mailer.host, mailer.port, mailer.user, mailer.password_env, mailer.sender)
-    return (type(mailer).__name__, mailer.out_dir, mailer.sender, mailer.unrouted)      # with what it misses of a way to send (C12)
+    return (type(mailer).__name__, mailer.out_dir, mailer.sender, mailer.unrouted)      # with what it misses of a way to send
 
 
 @pytest.mark.parametrize("values, environ", [
@@ -3371,13 +3367,13 @@ def test_a_case_opened_from_a_scan_that_fails_at_reading_has_its_line_on_the_tab
     assert "text layer" not in digest and "ReaderError" not in digest
 
 
-# --- the review round of Task 44 (rulings S21 and S23) ---
+# --- the buyer's own reply to all, and a case that waits without a question ---
 
 def test_the_buyers_own_reply_to_all_is_filed_as_his_own_and_ends_no_wait(tmp_path, madeup_out):
-    """Ruling S21. The buyer is in copy of the question and replies to all: his e-mail names the question, and the runner files it
-    with the case as his own message, with its own line on the tab "Bestanden". The case keeps waiting, nothing is reported, and
-    when the supplier stays silent the case comes back as not answered. So does an e-mail from the signed-in account of the work
-    mailbox, whose address the settings do not hold."""
+    """The buyer is in copy of the question and replies to all: his e-mail names the question, and the runner files it with the
+    case as his own message, with its own line on the tab "Bestanden". The case keeps waiting, nothing is reported, and when the
+    supplier stays silent the case comes back as not answered. So does an e-mail from the signed-in account of the work mailbox,
+    whose address the settings do not hold."""
     now = [datetime(2026, 11, 12, 9, 0)]
     d, out, case = waiting_mu11(tmp_path, madeup_out, now)
     before = reported(d)
@@ -3398,9 +3394,9 @@ def test_the_buyers_own_reply_to_all_is_filed_as_his_own_and_ends_no_wait(tmp_pa
 
 
 def test_a_case_that_waits_without_a_question_comes_back_at_the_next_pass(tmp_path, madeup_out):
-    """Ruling S23. A reply put into the folder of a waiting case by hand answers its question and leaves nothing to wait for: the
-    next pass brings the case back to the buyer with the item of the reply, and the digest names it under "Wacht op u". A case run
-    without a mailer asked nothing, so it comes back in the pass that ran it, with "Er staat geen vraag meer open"."""
+    """A reply put into the folder of a waiting case by hand answers its question and leaves nothing to wait for: the next pass
+    brings the case back to the buyer with the item of the reply, and the digest names it under "Wacht op u". A case run without a
+    mailer asked nothing, so it comes back in the pass that ran it, with "Er staat geen vraag meer open"."""
     now = [datetime(2026, 11, 12, 9, 0)]
     d, out, case = waiting_mu11(tmp_path, madeup_out, now)
     folder = case / "messages" / "replies"
@@ -3535,7 +3531,7 @@ def test_in_the_test_mode_the_runner_asks_no_supplier_outside_ones_own_addresses
     assert " digest: " in line and "@" not in line
 
 
-# --- follow_up_messages: the passes follow up the messages (Task 12d of P31, rows 4.39 to 4.41 of its table) ---
+# --- follow_up_messages: the passes follow up the messages ---
 
 from aid.messaging import OwnOnly  # noqa: E402
 from aid.tests.test_pipeline import Counting, Flaky  # noqa: E402
@@ -3669,10 +3665,10 @@ def test_a_pass_sends_a_bounced_question_once_more_to_the_sender_the_case_kept(t
 
 
 def test_with_follow_up_messages_off_the_passes_follow_nothing_up(tmp_path, madeup_out):
-    """The same mailbox that cannot be reached at the first try, and the same later passes, with the setting on and off. On, the case
-    waits and the question is sent at the next pass; off, the case comes to the buyer with "message not sent" at once, as it did, no
-    pass tries the question again, and nothing of the follow-up is written. And a question that did go out gets its reminder at half
-    the wait only with the setting on."""
+    """The same mailbox that cannot be reached at the first try, and the same later passes, with the setting on and off. On, the
+    case waits and the question is sent at the next pass; off, the case comes to the buyer with "message not sent" at once, no
+    pass tries the question again, and nothing of the follow-up is written. And a question that did go out gets its reminder at
+    half the wait only with the setting on."""
     for on in (True, False):
         base = tmp_path / ("on" if on else "off")
         now, out = [THURSDAY], base / "prepared"
@@ -3728,7 +3724,7 @@ def test_in_the_test_mode_a_pass_never_sends_around_the_guard(tmp_path, madeup_o
     assert counting.tries == 1 and not list(out.glob("*.eml")) and result_json(case) == result
 
 
-# --- reread_missing_lines: the lines a reading left out, asked once more (Task 12e of P31, row 4.2 of its table) ---
+# --- reread_missing_lines: the lines a reading left out, asked once more ---
 
 def reread_mu04_answer(madeup_out, first: int = 0, last: int | None = None) -> str:
     """The template parser's reading of MU04 as the answer of a service, with its lines `first` up to `last` only."""
@@ -3787,7 +3783,7 @@ def test_a_failure_of_the_ai_service_while_the_lines_are_asked_for_leaves_the_ca
     assert case.read_step("completeness")["lines_asked"]["merged"] is True
 
 
-# --- P31, Task 12a, row 1.7: a file that stays in the watched folder as an error for three passes becomes a review item ---
+# --- a file that stays in the watched folder as an error for three passes becomes a review item ---
 
 from aid.review import status as aid_status  # noqa: E402
 from aid.sources.mailbox import REVIEW_ITEMS_FILE, STUCK  # noqa: E402
@@ -3800,7 +3796,7 @@ def review_lines(d) -> list[dict]:
 
 
 def stuck_deps(tmp_path, madeup_out, now: list):
-    """waiting_deps with the setting stuck_files_to_review on, which row 1.7 is behind (off by default, as every P31 behaviour)."""
+    """waiting_deps with the setting stuck_files_to_review on, which makes the review items (off by default)."""
     d = waiting_deps(tmp_path, madeup_out, now)
     return d.model_copy(update={"settings": d.settings.model_copy(update={"stuck_files_to_review": True})})
 
@@ -3813,11 +3809,11 @@ def passes(loop, now: list, minutes: range) -> None:
 
 
 def test_a_file_that_stays_as_an_error_for_three_passes_becomes_a_review_item_once(tmp_path, madeup_out):
-    """Row 1.7. The runner counts the passes at which a file is left in the watched folder as an error: at the third the buyer gets a
-    review item for it ("Zelf bekijken", its own kind "stuck" and its own words), once. Two passes make none. The item is a line of
-    review_items.jsonl, as the scan writes those: the time of the pass, the file's name, the reason and the sha256 of its content; a
-    pass after the third, and every one after it, writes nothing more, and the item stays a review item (it waits for the buyer, listed
-    whatever its age) when the file is set aside after STAY_DAYS days, which is the file's own matter."""
+    """The runner counts the passes at which a file is left in the watched folder as an error: at the third the buyer gets a
+    review item for it ("Zelf bekijken", its own kind "stuck" and its own words), once. Two passes make none. The item is a line
+    of review_items.jsonl, as the scan writes those: the time of the pass, the file's name, the reason and the sha256 of its
+    content; a pass after the third, and every one after it, writes nothing more, and the item stays a review item (it waits for
+    the buyer, listed whatever its age) when the file is set aside after STAY_DAYS days, which is the file's own matter."""
     now = [NINE]
     d = stuck_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder
@@ -3964,10 +3960,10 @@ def test_an_item_that_cannot_be_written_is_tried_again_at_the_next_pass_and_logg
 
 
 def test_with_stuck_files_to_review_off_a_file_that_stays_makes_no_item_and_no_new_key(tmp_path, madeup_out):
-    """The setting is off by default (rule: every new behaviour is a setting, off until the buyer's company decides): a file that
-    stays in the watched folder as an error for many passes more than three makes no review item, writes no review_items.jsonl, and
-    the loop's own record of the file and the state's copy of it hold the keys they held before package P31 and no "passes" and no
-    "reviewed". The same folder with the setting on makes the item at the third pass and the record then holds both keys."""
+    """The setting is off by default, until the buyer's company decides: a file that stays in the watched folder as an error for
+    many passes more than three makes no review item, writes no review_items.jsonl, and the loop's own record of the file and the
+    state's copy of it hold the keys they hold without the setting: no "passes" and no "reviewed". The same folder with the
+    setting on makes the item at the third pass and the record then holds both keys."""
     now = [NINE]
     d = waiting_deps(tmp_path, madeup_out, now)
     root, inbox = d.settings.cases_root, d.settings.watched_folder

@@ -1,46 +1,45 @@
-"""The looks of the review page (the settings redesign, plan of 3 December 2026, Task 1): today's look "standaard", which stays the
-default, and three new ones the owner chose on 2 December 2026: "grootboek" (flat and ruled, in the colours of the owner's company:
-a navy rail, bright blue for what is chosen and for focus, orange only as a small mark), "glas" (Liquid Glass light: glass on what
-floats over a quiet wallpaper, solid panels for the content) and "glas-donker" (the same at night). The tokens, sizes and contrast
-numbers come from the design's folder (docs/superpowers/specs/2026-12-02-settings-redesign: DESIGN.grootboek.md and
-DESIGN.glas.md).
+"""The looks of the review page: "standaard", which is the default, and three new ones beside it (NEW_LOOKS): "grootboek" (flat and
+ruled, in the colours of the owner's company: a navy rail, bright blue for what is chosen and for focus, orange only as a small
+mark), "glas" (Liquid Glass light: glass on what floats over a quiet wallpaper, solid panels for the content) and "glas-donker" (the
+same at night).
 
 A look changes colour, corners and surfaces only. It is one attribute on the page's root, <html data-look="...">, which the head
 script (LOOK_HEAD) sets from the browser's storage of this PC before the page's components are drawn (gradio 6.31.0 does not write
-the head into the served page: its front end adds it by a script, after a first blank frame in today's ground; the head therefore
-also holds the ground of each new look, so that a dark look does not flash light), and which the control "Uiterlijk" of the
-section "Uw regels" changes while the page runs (LOOK_CHOSEN_JS; aid/review/page.py). The choice is kept in the browser only, never
-in the settings file. A value that is no look, nothing stored, or a storage the browser refuses means "standaard". A dark Windows
-does not change the look: each look sets its values on the root and on the body too, where the page library declares its own
+the head into the served page: its front end adds it by a script, after a first blank frame in the ground of "standaard"; the head
+therefore also holds the ground of each new look, so that a dark look does not flash light), and which the control "Uiterlijk" of
+the section "Uw regels" changes while the page runs (LOOK_CHOSEN_JS; aid/review/page.py). The choice is kept in the browser only,
+never in the settings file. A value that is no look, nothing stored, or a storage the browser refuses means "standaard". A dark
+Windows does not change the look: each look sets its values on the root and on the body too, where the page library declares its own
 variables again for a dark browser.
 
-The style rules (LOOK_CSS) come after today's PAGE_CSS of aid/review/look.py in the page's style rules (launch_options of
-aid/review/__main__.py) and touch nothing of today's look: every rule names a new look by its name, so "standaard" keeps every
-token and rule of aid/review/look.py. In order:
+The style rules (LOOK_CSS) come after PAGE_CSS of aid/review/look.py in the page's style rules (launch_options of
+aid/review/__main__.py) and touch nothing of the look "standaard": every rule names a new look by its name, so "standaard" keeps
+every token and rule of aid/review/look.py. In order:
 - for each new look a block of its tokens (LOOK_TOKENS): every variable --ia-* of IA_TOKENS_CSS, the wallpaper (--ia-wall), the
   glass (--ia-glass, --ia-glass-rim, --ia-glass-blur, --ia-glass-shadow), the fill of a field (--ia-field), of a ticked box
   (--ia-check), and whether the browser's own pieces (scroll bars, the lists of a dropdown) are light or dark (--ia-scheme);
 - the mapping of those tokens onto the page library's own theme variables, by which its components take the look;
 - the ground of the page and its wallpaper, a layer fixed behind the page (a wallpaper painted as the body's fixed background is
   painted again on every scrolled frame);
-- today's rules again, each colour, shadow and card corner of them written as its variable (repaint): a value of PAGE_CSS cannot be
-  reached by a variable, so each such rule stands here once more with the weight of the looks' parent, above today's;
-- the rules of the lanes of the build (RAIL_CSS to STATE_CSS of aid/review/look.py) again in the same place, written on the variables
-  already, so that they keep their place above today's in a new look as well (a lane rule that starts with :root or
-  .gradio-container itself does not match there; it then keeps its place by its own weight);
+- the page's rules (those of PAGE_CSS before its variables) again, each colour, shadow and card corner of them written as its
+  variable (repaint): a value of PAGE_CSS cannot be reached by a variable, so each such rule stands here once more, with the weight
+  of the looks' parent, above the one of PAGE_CSS;
+- the rules of the tabs (RAIL_CSS to STATE_CSS of aid/review/look.py, the rail and the sections of the settings tab) again in the
+  same place, written on the variables already, so that they keep their place above the page's rules in a new look as well (one of
+  them that starts with :root or .gradio-container itself does not match there; it then keeps its place by its own weight);
 - the rules of Grootboek of its own (flat and ruled on one white pane: no card box, no tile on a radio choice, a rule under a
   heading of a group, no shadows, corners of 4 px) and of the two glass looks (the bar, the rail, the save bar and the bar of "In
   Exact invoeren" of glass; the page's ground transparent, so that the wallpaper shows);
-- Grootboek's navy bar on every tab (round 2, Task 7): the head and the page tabs in the navy and the colours of the rail.
+- Grootboek's navy bar on every tab: the head and the page tabs in the navy and the colours of the rail.
 
-How the page library treats these rules (gradio 6.31.0, read in its bundled script and tried on the page in the feasibility test of 2
-December): it writes each top-level rule twice, as written and with ".gradio-container.gradio-container-6-31-0 .contain" before it;
-of a rule inside @media it keeps only that second copy, and it drops @supports, @layer, @container and @property. So the rules here
-are top-level rules on the root, their second copy matching nothing; the rules inside the page are nested in one parent per look,
-":root[data-look=...] .gradio-container .contain", whose four classes weigh more than the library's prefix of three; a selector holds
-no comma inside it; nothing is an at-rule (the media rules of the looks, the fallbacks for less transparency, more contrast and
-forced colours, stand in the head, LOOK_HEAD_STYLE); and no rule sets a longhand beside its own shorthand written with a variable,
-which comes out of the library's rewriting empty. The nesting needs Edge or Chrome 120 or later.
+How the page library treats these rules (gradio 6.31.0, read in its bundled script and tried on the page): it writes each top-level
+rule twice, as written and with ".gradio-container.gradio-container-6-31-0 .contain" before it; of a rule inside @media it keeps
+only that second copy, and it drops @supports, @layer, @container and @property. So the rules here are top-level rules on the root,
+their second copy matching nothing; the rules inside the page are nested in one parent per look, ":root[data-look=...]
+.gradio-container .contain", whose four classes weigh more than the library's prefix of three; a selector holds no comma inside it;
+nothing is an at-rule (the media rules of the looks, the fallbacks for less transparency, more contrast and forced colours, stand in
+the head, LOOK_HEAD_STYLE); and no rule sets a longhand beside its own shorthand written with a variable, which comes out of the
+library's rewriting empty. The nesting needs Edge or Chrome 120 or later.
 
 Nothing here names an address: the wallpaper is gradients only, with no picture. The text of each look against its ground is
 checked by the contrast formula of WCAG 2.x (look_contrast_pairs, aid/tests/test_looks.py): text 4.5:1, a control's edge, a focus
@@ -52,20 +51,20 @@ import re
 
 from aid.review import look
 
-LOOKS = ("standaard", "grootboek", "glas", "glas-donker")      # today's look first; the order of the control "Uiterlijk"
+LOOKS = ("standaard", "grootboek", "glas", "glas-donker")      # the default first; the order of the control "Uiterlijk"
 DEFAULT = LOOKS[0]
 NEW_LOOKS = LOOKS[1:]
 STORAGE_KEY = "inkoopassistent-look"                           # the name under which the browser of this PC keeps the choice
 
-# Today's tokens, the look "standaard": the variables of IA_TOKENS_CSS with their values.
+# The tokens of the look "standaard": the variables of IA_TOKENS_CSS with their values.
 TODAY_TOKENS = dict(re.findall(r"(--ia-[\w-]+): ([^;]+);", look.IA_TOKENS_CSS))
-# the colours of the state words on the rail of the settings tab, which a new look sets (today's look takes the page's tones)
+# the colours of the state words on the rail of the settings tab, which a new look sets ("standaard" takes the page's tones)
 RAIL_TONES = ("--ia-rail-done", "--ia-rail-attention", "--ia-rail-problem", "--ia-rail-waiting")
 TOKEN_NAMES = (*TODAY_TOKENS, "--ia-wall", "--ia-glass", "--ia-glass-rim", "--ia-glass-blur", "--ia-glass-shadow", "--ia-field",
                "--ia-check", "--ia-scheme", *RAIL_TONES)
 
-# The colours of the wallpaper of a glass look: its ground and four soft fields (blue, sky, sea green, sand), as DESIGN.glas.md
-# gives them; the lightest and the darkest of them are the worst a translucent ground can lie on.
+# The colours of the wallpaper of a glass look: its ground and four soft fields (blue, sky, sea green, sand); the lightest and the
+# darkest of them are the worst a translucent ground can lie on.
 WALL_COLOURS = {"glas": ("#E6EEF3", "#C4DCF2", "#D8E8F5", "#BFE5DA", "#EFE4CD"),
                 "glas-donker": ("#0A161D", "#10304A", "#0D2535", "#0C3D3C", "#1C2A30")}
 
@@ -84,14 +83,14 @@ def _tones(done: tuple[str, str], attention: tuple[str, str], problem: tuple[str
 
 _GLASS_BLUR = "blur(16px) saturate(150%)"
 
-# The tokens of each new look, in the order of TOKEN_NAMES. Grootboek takes the colours of the owner's company (DESIGN.grootboek.md;
-# the ink is its darker navy): navy for the rail and the one filled button, bright blue for focus, links and what is chosen, orange
-# only as the mark of the chosen rail item, with no text on it. It has no glass and no shadow: its "glass" is the ground of a bar.
-# The glass looks (DESIGN.glas.md) have a translucent rail, glass and chosen rail item; a line is written solid (the mockup's line
-# at 12 to 14 percent of the ink, laid over a panel). Each new look gives the state words of the rail of the settings tab their own
-# colours (--ia-rail-<tone>, read by aid/review/rail.py): Grootboek those of DESIGN.grootboek.md, light on its navy rail; a glass
-# look its own tones, a step darker in "glas" and a step lighter in "glas-donker" than those of the page, so that each holds 4.5:1
-# on the chosen rail item too, also where that item is laid straight on the wallpaper, as the design's contrast.js measures it.
+# The tokens of each new look, in the order of TOKEN_NAMES. Grootboek takes the colours of the owner's company (the ink is its
+# darker navy): navy for the rail and the one filled button, bright blue for focus, links and what is chosen, orange only as the
+# mark of the chosen rail item, with no text on it. It has no glass and no shadow: its "glass" is the ground of a bar. The glass
+# looks have a translucent rail, glass and chosen rail item; a line is written solid (the colour of 12 to 14 percent of the ink laid
+# over a panel). Each new look gives the state words of the rail of the settings tab their own colours (--ia-rail-<tone>, read by
+# aid/review/rail.py): Grootboek light ones on its navy rail; a glass look its own tones, a step darker in "glas" and a step lighter
+# in "glas-donker" than those of the page, so that each holds 4.5:1 on the chosen rail item too, also where that item is laid
+# straight on the wallpaper.
 LOOK_TOKENS: dict[str, dict[str, str]] = {
     "grootboek": {
         "--ia-ground": "#ECECF2", "--ia-surface": "#FFFFFF", "--ia-surface-2": "#ECECF2", "--ia-tint": "#ECECF2", "--ia-ink": "#17104C",
@@ -146,14 +145,14 @@ PAGE_GROUND = {"grootboek": "--ia-surface", "glas": "--ia-ground", "glas-donker"
 
 
 def look_tokens(look_id: str) -> dict[str, str]:
-    """The tokens of a look: today's (IA_TOKENS_CSS of aid/review/look.py) for "standaard", else those of LOOK_TOKENS."""
+    """The tokens of a look: those of IA_TOKENS_CSS of aid/review/look.py for "standaard", else those of LOOK_TOKENS."""
     return dict(TODAY_TOKENS) if look_id == DEFAULT else LOOK_TOKENS[look_id]
 
 
 def look_contrast_pairs(look_id: str) -> list[tuple[str, str, float]]:
     """The pairs of a look that the contrast formula checks, as (the variable of the text or mark, the variable of its ground, the
     least ratio): text 4.5, a control's edge, a focus ring and a mark 3. The wallpaper is --ia-wall. A pair that names a variable
-    the look does not have (today's has no glass) is left out."""
+    the look does not have ("standaard" has no glass) is left out."""
     grounds = ("--ia-ground", "--ia-surface", "--ia-surface-2", "--ia-tint", "--ia-field")
     text = [("--ia-ink", ground) for ground in (*grounds, "--ia-accent-tint", "--ia-glass", "--ia-wall")]
     text += [("--ia-muted", ground) for ground in (*grounds, "--ia-accent-tint", "--ia-glass", "--ia-wall")]     # help, meta, placeholders
@@ -194,10 +193,10 @@ def _script(text: str) -> str:
     return text
 
 
-# The fallbacks of the looks (Task 7 of the plan), each in a media rule of its own, in the head: the page library keeps of a rule
-# inside @media of css= only its own copy with its prefix, which a rule on the root of a look never matches, and it does not touch the
-# head. Nothing stands outside a media rule, so that a PC that asks for none of them sees the looks as they are. Every selector starts
-# with html:root, whose weight is above that of the looks' blocks of tokens (:root[data-look=...] and its body) and above the rules of
+# The fallbacks of the looks, each in a media rule of its own, in the head: the page library keeps of a rule inside @media of css=
+# only its own copy with its prefix, which a rule on the root of a look never matches, and it does not touch the head. Nothing
+# stands outside a media rule, so that a PC that asks for none of them sees the looks as they are. Every selector starts with
+# html:root, whose weight is above that of the looks' blocks of tokens (:root[data-look=...] and its body) and above the rules of
 # the page library's components; an id named twice, or a :not() of an id no element has, lifts a rule above the looks' own rules of
 # the same element, without !important.
 # - Less transparency, or more contrast: every glass surface of a glass look is opaque. The glass and the rail take the colour of a
@@ -211,8 +210,8 @@ def _script(text: str) -> str:
 #   colour of the words, which the browser would drop as a picture) in the colour of text. Grootboek's navy bar draws no band,
 #   which the browser would leave under the theme's text.
 # - Less motion: only colours change. No animation, no transition of a size, a place or a turn, and no smooth scrolling.
-# The rules of forced colours and of less motion name no look, so they hold in standaard too, on purpose: layout 1, and so the rail,
-# is drawn in every look, and a PC that asks for forced colours or less motion asks it of the whole page.
+# The rules of forced colours and of less motion name no look, so they hold in standaard too, on purpose: the rail is drawn in every
+# look, and a PC that asks for forced colours or less motion asks it of the whole page.
 # The rules of a narrow window (the page tabs on a row of their own below 1280 px, the rail a row of tabs above the content below
 # 1100 px and so at 200 percent zoom) name no root and no look, so the page library's copy matches them in every look: they stay in
 # RAIL_CSS of aid/review/look.py.
@@ -353,22 +352,22 @@ _MAPPING = {
 }
 MAPPING_HEAD = ", ".join(f'{_scope((look_id,))}, {_scope((look_id,), " body")}' for look_id in NEW_LOOKS) + " {"
 
-# today's colours by the variable a new look sets in their place
+# the page's colours by the variable a new look sets in their place
 _BY_COLOUR = {look.GROUND: "ground", look.SURFACE: "surface", look.SURFACE_2: "surface-2", look.TINT: "tint", look.INK: "ink",
               look.INK_HOVER: "surface-2", look.MUTED: "muted", look.CONTROL: "control", look.LINE: "line", look.LINE_STRONG: "line-strong",
               look.ACCENT: "accent", look.ACCENT_HOVER: "accent-hover", look.ACCENT_TINT: "accent-tint"}
 for _name, _tone in look.TONES.items():           # a tone's mark takes the colour of its words, which holds 3:1 on its tint and more
     for _colour, _variable in ((_tone.text, _name), (_tone.tint, f"{_name}-tint"), (_tone.mark, _name)):
         _BY_COLOUR.setdefault(_colour, _variable)
-_RADII = {"6px": _var("radius-s"), "8px": _var("radius-m"), "12px": _var("radius-l")}       # today's corners: small, middle, card
+_RADII = {"6px": _var("radius-s"), "8px": _var("radius-m"), "12px": _var("radius-l")}       # the page's corners: small, middle, card
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
 
 def _variable_of(colour: str, name: str, selector: str) -> str:
-    """The variable a new look sets in the place of one of today's colours, in a declaration of a rule: as a token, except the accent
-    where it is no ground (a focus ring, a link, the words of the chosen tab: the ring of a look, Grootboek's bright blue), white as
-    words (those of a filled button), and the ground and the mark of the tone "waiting", which share today's colours of a surface and
-    of a control's edge."""
+    """The variable a new look sets in the place of one of the page's colours, in a declaration of a rule: as a token, except the
+    accent where it is no ground (a focus ring, a link, the words of the chosen tab: the ring of a look, Grootboek's bright blue),
+    white as words (those of a filled button), and the ground and the mark of the tone "waiting", which share the colours of a
+    surface and of a control's edge."""
     colour = colour.upper()
     waiting = look.TONES["waiting"]
     if ".waiting" in selector and colour in (waiting.tint, waiting.mark):
@@ -399,8 +398,9 @@ def _top_rules(css: str) -> list[tuple[str, str]]:
 
 
 def repaint(css: str) -> str:
-    """Today's rules of css again, nested in the new looks, with only their declarations that name a colour of today's tokens, today's
-    shadow of a card or one of its corners, each written as its variable: so that a new look gives each of today's colours its own."""
+    """The rules of css again, nested in the new looks, with only their declarations that name a colour of the page's tokens, the
+    page's shadow of a card or one of its corners, each written as its variable: so that a new look gives each of the page's colours
+    its own."""
     lines = []
     for selector, body in _top_rules(css):
         kept = []
@@ -417,12 +417,13 @@ def repaint(css: str) -> str:
 
 
 def _todays_rules() -> str:
-    """Today's rules of PAGE_CSS: those before the variables of the redesign and the lanes' rules."""
+    """The page's rules: those of PAGE_CSS before the variables (IA_TOKENS_CSS) and the rules of the tabs."""
     return look.PAGE_CSS[:look.PAGE_CSS.index(look.IA_TOKENS_CSS)]
 
 
 def _lanes() -> str:
-    """The rules of the lanes of the build, as aid/review/look.py joins them into PAGE_CSS after the variables."""
+    """The rules of the tabs, the rail and the sections of the settings tab, as aid/review/look.py joins them into PAGE_CSS after
+    the variables."""
     return "".join(getattr(look, name) for name in ("RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS"))
 
 
@@ -430,23 +431,23 @@ _GLASS = ("glas", "glas-donker")
 
 
 def _boxes(today: str) -> list[str]:
-    """The selectors of today's rules that draw a box: a ground with a hairline edge all round (the cards, the fold of all cases,
+    """The selectors of the page's rules that draw a box: a ground with a hairline edge all round (the cards, the fold of all cases,
     the answer, the idle card, the preview of the next case)."""
     edge = f"border: 1px solid {look.LINE}"
     return [selector.strip() for head, body in _top_rules(today) if edge in body and "background:" in body for selector in head.split(",")]
 
 
 def _flat(today: str) -> list[str]:
-    """Grootboek's own rules (DESIGN.grootboek.md): flat and ruled on one white pane. No box of today's rules keeps its edge, ground,
-    corner or shadow, no state of one lifts it, and its content stands level with the rest of the pane; the strip and the fold of all
-    cases end with a hairline; a heading of a group has a rule under it; a radio choice has no tile (on the root, LOOK_CSS); only what
-    must be a box stays one, at 6 px (the pages of the two documents; the samples and the log keep the page library's own box). No
-    shadow on a button or a field, corners of 4 px; the bar over the list of "In Exact invoeren" on the white pane; a disabled filled
-    button on the ground colour, where its muted words hold 4.5:1 (on the hairline colour they would not)."""
+    """Grootboek's own rules: flat and ruled on one white pane. No box of the page's rules keeps its edge, ground, corner or shadow,
+    no state of one lifts it, and its content stands level with the rest of the pane; the strip and the fold of all cases end with a
+    hairline; a heading of a group has a rule under it; a radio choice has no tile (on the root, LOOK_CSS); only what must be a box
+    stays one, at 6 px (the pages of the two documents; the samples and the log keep the page library's own box). No shadow on a
+    button or a field, corners of 4 px; the bar over the list of "In Exact invoeren" on the white pane; a disabled filled button on
+    the ground colour, where its muted words hold 4.5:1 (on the hairline colour they would not)."""
     return [f"{', '.join(_boxes(today))} {{ background: none; border: 0; border-radius: 0; box-shadow: none; }}",
             "#review-answer-row:has(#review-next:not(.hidden)) { box-shadow: none; }",
             # with no edge, a box's content stands at the edge of the pane, level with what lies between the boxes; the settings
-            # tab keeps its room beside its sections (the rail of Task 2)
+            # tab keeps its room beside its rail
             f"{', '.join(box for box in _boxes(today) if box != '#settings-sections > .tabitem')} {{ padding-inline: 0; }}",
             "#review-strip-row, #review-all { border-bottom: 1px solid var(--ia-line); }",
             ".prose h2, #exact-block .prose h3 { padding-bottom: 8px; border-bottom: 1px solid var(--ia-line-strong); }",
@@ -464,12 +465,12 @@ def _flat(today: str) -> list[str]:
 
 
 def _navy_bar() -> list[str]:
-    """Grootboek's bar (round 2, Task 7, the owner's request of 4 December 2026): the navy of the settings rail on every tab, so that
-    the look shows on every tab and not only in the rail. The head draws the navy from the top of the window and from side to side,
-    with no hairline under it. The list of the page tabs draws the same band: at 1280 px and wider it lies on the head's, in its
-    line, and the name (its heading as wide as its words, so that the tabs beside it keep their clicks), the chip and the
-    language switch stand above it; below 1280 px, where the tabs take a row of their own under the head (RAIL_CSS of
-    aid/review/look.py), it makes that row and the gap above it navy too, with no rule inside @media.
+    """Grootboek's bar: the navy of the settings rail on every tab, so that the look shows on every tab and not only in the rail.
+    The head draws the navy from the top of the window and from side to side, with no hairline under it. The list of the page tabs
+    draws the same band: at 1280 px and wider it lies on the head's, in its line, and the name (its heading as wide as its words, so
+    that the tabs beside it keep their clicks), the chip and the language switch stand above it; below 1280 px, where the tabs take
+    a row of their own under the head (RAIL_CSS of aid/review/look.py), it makes that row and the gap above it navy too, with no
+    rule inside @media.
     On it the rail's colours: the name and a chosen tab in the rail's ink, an unchosen tab and language in its muted ink, a tab or
     a language under the pointer on the rail's active fill; the chosen tab on that fill with the orange of the rail's mark as a bar
     of 3 px at its foot, under its words and never under text; the language switch with an edge in the muted ink and the chosen
@@ -496,7 +497,8 @@ def _navy_bar() -> list[str]:
 
 
 def build_look_css(today: str, lanes: str) -> str:
-    """The style rules of the new looks, on today's rules and the lanes' rules given (see the module docstring for their order)."""
+    """The style rules of the new looks, on the page's rules (`today`) and the rules of the tabs (`lanes`) given (see the module
+    docstring for their order)."""
     def root(looks: tuple[str, ...]) -> str:                 # the root and the body of each look named
         return ", ".join(f'{_scope((look_id,))}, {_scope((look_id,), " body")}' for look_id in looks)
 
@@ -513,9 +515,9 @@ def build_look_css(today: str, lanes: str) -> str:
     lane = _nested(NEW_LOOKS, [line for line in lanes.strip().splitlines()]) if lanes.strip() else ""
     flat = _flat(today)
     # the bar is one band of glass from the top of the window to the head's hairline, with the page tabs in its line (RAIL_CSS of
-    # aid/review/look.py); the hairline is the last pixel of the head's own image, since the shadows that draw it in today's look
-    # would show through the glass beside the head; the tabs' list draws no glass of its own, so that no second layer lies over
-    # the name and the language switch, and below 1280 px, where the tabs take a row of their own, they stand on the wallpaper
+    # aid/review/look.py); the hairline is the last pixel of the head's own image, since the shadows that draw it in "standaard"
+    # would show through the glass beside the head; the tabs' list draws no glass of its own, so that no second layer lies over the
+    # name and the language switch, and below 1280 px, where the tabs take a row of their own, they stand on the wallpaper
     glass = ["#page-head { border-image: linear-gradient(var(--ia-glass) calc(100% - 1px), var(--ia-line) calc(100% - 1px)) "
              "fill 0 // 100vmax 100vmax 0; box-shadow: none; }",
              ".page-tabs > .tab-wrapper { border-image: none; box-shadow: none; }",
@@ -530,7 +532,7 @@ def build_look_css(today: str, lanes: str) -> str:
              "box-shadow: var(--ia-glass-shadow); backdrop-filter: var(--ia-glass-blur); }"]
     return (f"\n/* the looks of aid/review/looks.py: their tokens, the page library's theme on them, the page's ground and wallpaper */"
             f"{tokens}{mapping}{page}"
-            f"/* today's rules with their colours as variables, then the lanes' rules, then the looks' own */\n"
+            f"/* the page's rules with their colours as variables, then the rules of the tabs, then the looks' own */\n"
             f"{repaint(today)}{lane}{_nested(('grootboek',), flat)}{_nested(_GLASS, glass)}{_nested(('grootboek',), _navy_bar())}")
 
 

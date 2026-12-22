@@ -62,9 +62,9 @@ class Running:
 @contextmanager
 def running(tmp_path, madeup_out, testshop=True, settings=None):
     """The capture server on 127.0.0.1 and a free port, in a daemon thread, over deps()'s settings with the made-up token, its PO
-    store holding the made-up PO PDFs and the two exports (filed through batch.file_po_dir). The store counts as filed on 1 October
-    2026, before every made-up day of these tests: whether a tick of the list came before or after a look at an order was filed
-    decides what a cart is compared with (Task 43), and must not rest on the day the suite runs."""
+    store holding the made-up PO PDFs and the two exports (filed through batch.file_po_dir). The store counts as filed on 1
+    October 2026, before every made-up day of these tests: whether a tick of the list came before or after a look at an order was
+    filed decides what a cart is compared with, and must not rest on the day the suite runs."""
     d = deps(tmp_path, madeup_out, settings=settings)
     s = d.settings.model_copy(update={"capture_token": TOKEN, "po_store_root": tmp_path / "store"})
     batch.file_po_dir(s, madeup_out)
@@ -88,7 +88,7 @@ def capture_server(tmp_path, madeup_out):
         yield r
 
 
-# The fixed last line of the bar of a match and of differences (ruling Q14), and the title of a guess that waits (ruling Q21).
+# The fixed last line of the bar of a match and of differences, and the title of a guess that waits.
 NOT_COMPARED = {"nl": "Niet vergeleken: levertijd, minimale afname of verpakkingseenheid, verzendkosten en leveringsvoorwaarden.",
                 "en": "Not compared: delivery time, minimum or pack quantity, delivery costs and delivery terms."}
 GUESS_TITLE = "Let op: kijk na of dit de goede inkooporder is (check that this is the right purchase order)"
@@ -280,10 +280,10 @@ def test_a_changed_invisible_part_answers_from_the_same_case(capture_server, mad
 
 
 def test_the_bar_says_what_a_cart_check_does_not_compare(tmp_path, madeup_out):
-    """Ruling Q14: one fixed last line under a match and under differences, also under a guess, in the settings' language: what a
-    cart check does not compare. It is an entry of the kind "flag" without a line, the one kind that every script of the extension
-    lists for both verdicts, so that a script loaded before this round shows it too; it stands after every entry of the case and
-    is counted in no sentence. The grey bar, a failed pre-check and a refusal have no such line."""
+    """One fixed last line stands under a match and under differences, also under a guess, in the settings' language: what a cart
+    check does not compare. It is an entry of the kind "flag" without a line, the one kind that every script of the extension
+    lists for both verdicts, so that a script that a browser loaded before the entry existed shows it too; it stands after every
+    entry of the case and is counted in no sentence. The grey bar, a failed pre-check and a refusal have no such line."""
     for language in ("nl", "en"):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             folder = tmp_path / language
@@ -322,11 +322,11 @@ def test_the_bar_says_what_a_cart_check_does_not_compare(tmp_path, madeup_out):
 
 
 def test_the_title_of_a_guess_that_waits_asks_to_check_the_order(tmp_path, madeup_out):
-    """Ruling Q21: the answer of a guess whose result is not closed carries a title, in the two-language form of the extension's
-    own titles, which the extension shows in place of its title of the verdict: under Q1 a guess is an everyday bar, and for a
-    cart equal to its order "the cart differs" is not so. The verdict stays "differences", so that a script loaded before this
-    round keeps its own title. Every other answer has no title: a match, differences on an order found for sure, the grey bar, a
-    failed pre-check, and a guess that the buyer closed."""
+    """The answer of a guess whose result is not closed carries a title, in the two-language form of the extension's own titles,
+    which the extension shows in place of its title of the verdict: a guess is an everyday bar, and for a cart equal to its order
+    "the cart differs" is not so. The verdict stays "differences", so that a script that a browser loaded before the title existed
+    keeps its own title. Every other answer has no title: a match, differences on an order found for sure, the grey bar, a failed
+    pre-check, and a guess that the buyer closed."""
     for language in ("nl", "en"):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             folder = tmp_path / language
@@ -379,8 +379,7 @@ def test_a_failed_case_is_not_reused(capture_server, madeup_out):
     assert post(capture_server, page(madeup_out))[1]["case_id"] == again["case_id"]
 
 
-# --- finding the PO of a cart: the number the page states, else the one order of today with exactly the cart's items, else a guess
-# (Task 41, ruling Q1 of the review round) ---
+# --- finding the PO of a cart: the number the page states, else the one order of today with exactly the cart's items, else a guess ---
 
 def test_a_page_without_a_stated_po_is_compared_with_the_order_that_holds_its_items(capture_server, madeup_out):
     """CART02 without its reference line: its order holds one line more than the cart, so the aid is not sure of it. The cart is
@@ -532,8 +531,8 @@ def prepared_rows(r: Running) -> list[str]:
 
 
 def test_the_number_the_page_states_wins(capture_server, tmp_path):
-    """Q1 (a): the PO of a cart is the number the page states when the store knows that PO, whatever other orders hold the cart's
-    items and whatever items it shares with the cart: here an order that was sent beside two of today that hold exactly the cart's
+    """The PO of a cart is the number the page states when the store knows that PO, whatever other orders hold the cart's items
+    and whatever items it shares with the cart: here an order that was sent beside two of today that hold exactly the cart's
     items. It is found, not guessed: the case has no po_found_by, the summary names the number alone, and the rules settle a small
     price difference as for any cart. So it is for an order that shares fewer than two items with the cart, and for a cart of one
     line. A number the store does not know is no order, and the items of the cart decide."""
@@ -562,11 +561,11 @@ def test_the_number_the_page_states_wins(capture_server, tmp_path):
 
 
 def test_the_one_order_of_today_with_exactly_the_carts_items_is_found(tmp_path, madeup_out):
-    """Q1 (b): the aid is sure by the items when exactly one stored order that was filed on the day of the capture holds exactly the
+    """The aid is sure by the items when exactly one stored order that was filed on the day of the capture holds exactly the
     cart's items and is not sent. The order is found: the case has no po_found_by, the rules apply (R04 prepares a small price
-    difference), capture.json says how the order was found, and the summary says behind the number that it was chosen by the items,
-    in the settings' language, for a match and for differences. One item code is enough: an order of one line is found for a cart
-    of that one item."""
+    difference), capture.json says how the order was found, and the summary says behind the number that it was chosen by the
+    items, in the settings' language, for a match and for differences. One item code is enough: an order of one line is found for
+    a cart of that one item."""
     for language, match, differ in (
             ("nl", f"Winkelwagen komt overeen met inkooporder 250931{CHOSEN_NL}; 1 regel op de inkooporder voorbereid",
              f"Inkooporder 250931{CHOSEN_NL}: 1 regel komt overeen en 1 verschil"),
@@ -595,10 +594,11 @@ def test_the_one_order_of_today_with_exactly_the_carts_items_is_found(tmp_path, 
 
 
 def test_an_order_of_an_earlier_day_is_a_guess(tmp_path, madeup_out):
-    """Q1 (b) and (c): the same order, filed on the day before the capture, is no order the aid is sure of. The cart is compared
-    with it as a guess of the kind "not sure": case.json holds how, so nothing is prepared and every difference is the buyer's (the
-    pipeline's rule G01), the banner is amber and its first line says why, in the settings' language, and the review page names
-    the guess in its own words. A cart of one line whose order was filed the day before is such a guess too, not a grey cart."""
+    """An order with exactly the cart's items that was filed on the day before the capture is no order the aid is sure of. The
+    cart is compared with it as a guess of the kind "not sure": case.json holds how, so nothing is prepared and every difference
+    is the buyer's (the pipeline's rule G01), the banner is amber and its first line says why, in the settings' language, and the
+    review page names the guess in its own words. A cart of one line whose order was filed the day before is such a guess too, not
+    a grey cart."""
     for language, sentence, label, message, line in (
             ("nl", NOT_SURE_NL, CART_GUESS_NL, "Inkooporder 250931: 1 regel komt overeen, 1 verschil en 1 reden voor de inkoper",
              "regel 1 (KM-9001): prijs 2.52 in de winkelwagen, 2.50 op de inkooporder (verschil)"),
@@ -632,9 +632,9 @@ def test_an_order_of_an_earlier_day_is_a_guess(tmp_path, madeup_out):
 
 
 def test_an_order_of_today_with_other_items_than_the_carts_is_a_guess(capture_server, tmp_path):
-    """Q1 (b): the aid is sure only of an order that holds exactly the cart's items: the same set of item codes, and no line without
-    an item code in the cart or on the order. An order of today with one item more than the cart, or one item less, is a guess; so
-    is one with the cart's item codes beside a line that states none, and so is the order of a cart that has such a line."""
+    """The aid is sure only of an order that holds exactly the cart's items: the same set of item codes, and no line without an
+    item code in the cart or on the order. An order of today with one item more than the cart, or one item less, is a guess; so is
+    one with the cart's item codes beside a line that states none, and so is the order of a cart that has such a line."""
     r = capture_server
     exported(r, tmp_path, "more.csv", {"250921": (*OWN, "KM-9003")})
     assert order_of(r, tmp_path, cart_page()) == ("250921", NOT_SURE)                      # one item more on the order
@@ -664,9 +664,9 @@ def test_an_order_of_today_with_other_items_than_the_carts_is_a_guess(capture_se
 
 
 def test_two_orders_of_today_with_exactly_the_carts_items_are_a_guess(capture_server, tmp_path):
-    """Q1 (b) and (c): two orders filed today that both hold exactly the cart's items: the aid cannot tell which is the cart's, so
-    the choice is a guess, compared with the one filed last, the later number among orders filed at the same time. So it stays when
-    one of the two is sent: the cart is then compared with the other, still as a guess."""
+    """Two orders filed today both hold exactly the cart's items: the aid cannot tell which is the cart's, so the choice is a
+    guess, compared with the one filed last, the later number among orders filed at the same time. So it stays when one of the two
+    is sent: the cart is then compared with the other, still as a guess."""
     r = capture_server
     exported(r, tmp_path, "two.csv", {"250941": OWN, "250942": OWN})
     for seconds in (10, 20):                                                   # filed at the same time: the later number
@@ -682,9 +682,9 @@ def test_two_orders_of_today_with_exactly_the_carts_items_are_a_guess(capture_se
 
 
 def test_older_orders_do_not_disturb_the_one_order_of_today(capture_server, tmp_path):
-    """Q1 (b): only the orders filed today that hold exactly the cart's items count for being sure. Older orders that are not sent
-    and share two items with the cart, also one that holds exactly the cart's items, and an order of today with other items, leave
-    the one order of today found."""
+    """Only the orders filed today that hold exactly the cart's items count for being sure. Older orders that are not sent and
+    share two items with the cart, also one that holds exactly the cart's items, and an order of today with other items, leave the
+    one order of today found."""
     r = capture_server
     exported(r, tmp_path, "old.csv", {"250951": OWN, "250952": (*OWN, "KM-9003"), "250953": ("KM-9001", "KM-9002", "KM-9004")},
              at=EIGHT - 30 * DAY)
@@ -698,10 +698,10 @@ def test_older_orders_do_not_disturb_the_one_order_of_today(capture_server, tmp_
 
 
 def test_an_order_of_today_that_is_sent_is_a_guess(tmp_path, madeup_out):
-    """Q1, the word "sent", and (c): an order is sent when the store holds a PDF version of it, whatever a later export shows, or
-    when a supplier's confirmation of it came in. The one order of today with exactly the cart's items is then no order the aid is
-    sure of: the cart is compared with it as a guess of the kind "already sent", nothing is prepared, and the banner's first line
-    says what to do when this is a new order, in the settings' language."""
+    """An order is sent when the store holds a PDF version of it, whatever a later export shows, or when a supplier's confirmation
+    of it came in. The one order of today with exactly the cart's items is then no order the aid is sure of: the cart is compared
+    with it as a guess of the kind "already sent", nothing is prepared, and the banner's first line says what to do when this is a
+    new order, in the settings' language."""
     for language, sentence, message in (("nl", SENT_NL, "Inkooporder 250961: 1 regel komt overeen, 1 verschil en 1 reden voor de inkoper"),
                                         ("en", SENT_EN, "Purchase order 250961: 1 line matches, 1 difference and 1 reason for the buyer")):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
@@ -731,11 +731,11 @@ def test_an_order_of_today_that_is_sent_is_a_guess(tmp_path, madeup_out):
 
 
 def test_only_a_suppliers_own_confirmation_makes_an_order_sent(capture_server, tmp_path):
-    """Q1, the word "sent": a case counts as a supplier's confirmation of an order when it is no cart's and no try-out's, holds the
-    order's number, found by the number recognition (no po_found_by in its case.json), and is not failed. A cart's case of the
-    order, a try-out confirmation of it, a confirmation whose number was a guess, a confirmation whose run failed and a case of
-    another order leave the order not sent: it is still found for sure. A confirmation that has no result yet is not known to have
-    failed, and counts."""
+    """A case counts as a supplier's confirmation of an order, which makes the order sent, when it is no cart's and no try-out's,
+    holds the order's number, found by the number recognition (no po_found_by in its case.json), and is not failed. A cart's case
+    of the order, a try-out confirmation of it, a confirmation whose number was a guess, a confirmation whose run failed and a
+    case of another order leave the order not sent: it is still found for sure. A confirmation that has no result yet is not known
+    to have failed, and counts."""
     r = capture_server
     carts = {"250971": ("KM-9001", "KM-9002"), "250972": ("KM-9003", "KM-9004"), "250973": ("KM-9001", "KM-9003"),
              "250974": ("KM-9002", "KM-9004"), "250975": ("KM-9001", "KM-9004"), "250976": ("KM-9002", "KM-9003"),
@@ -768,10 +768,10 @@ def test_only_a_suppliers_own_confirmation_makes_an_order_sent(capture_server, t
 
 
 def test_the_order_a_guessed_cart_is_compared_with(capture_server, tmp_path):
-    """Q1 (c): the candidates of a guess are the orders that share at least two item codes with the cart and those that hold
-    exactly the cart's items. The cart is compared with one of them, chosen in this order: those filed today, when there are any;
-    then those that hold exactly the cart's items; then those that are not sent; then those of the page's supplier; then the one
-    filed last. The guess is "already sent" when that order is sent, else "not sure"."""
+    """The candidates of a guess are the orders that share at least two item codes with the cart and those that hold exactly the
+    cart's items. The cart is compared with one of them, chosen in this order: those filed today, when there are any; then those
+    that hold exactly the cart's items; then those that are not sent; then those of the page's supplier; then the one filed last.
+    The guess is "already sent" when that order is sent, else "not sure"."""
     r = capture_server
     long_ago = EIGHT - 30 * DAY
     # only sent orders, of earlier days: the one with exactly the cart's items, although the other was filed later
@@ -799,10 +799,11 @@ def test_the_order_a_guessed_cart_is_compared_with(capture_server, tmp_path):
 
 
 def test_a_guess_prefers_the_order_not_sent_then_the_pages_supplier_then_the_one_filed_last(capture_server, tmp_path):
-    """Q1 (c), the last three steps of the choice, on orders of an earlier day. Of two orders with exactly the cart's items the one
-    that is not sent is compared with, although the other is of the page's supplier. Of orders that are not sent the one of the
-    page's supplier, also when no order holds exactly the cart's items and another was filed later. A page that names no supplier
-    prefers no order for its supplier: the one filed last. The supplier never makes the aid sure."""
+    """The last three steps of the choice of the order a guess is compared with, on orders of an earlier day. Of two orders with
+    exactly the cart's items the one that is not sent is compared with, although the other is of the page's supplier. Of orders
+    that are not sent the one of the page's supplier, also when no order holds exactly the cart's items and another was filed
+    later. A page that names no supplier prefers no order for its supplier: the one filed last. The supplier never makes the aid
+    sure."""
     r = capture_server
     old = EIGHT - 3 * DAY
     released(r, tmp_path, "250990", OWN, supplier="S22", at=old + 300)          # sent, of the page's supplier, filed last
@@ -828,7 +829,7 @@ def test_a_guess_prefers_the_order_not_sent_then_the_pages_supplier_then_the_one
 
 
 def test_today_is_the_calendar_day_of_the_clock_of_the_capture(capture_server, tmp_path):
-    """Q1, the words "filed today": the order was filed on the calendar day of the capture, by the clock of the capture. For a clock
+    """An order was filed today when it was filed on the calendar day of the capture, by the clock of the capture. For a clock
     that names its zone that is the day in that zone: an order filed at eight in the morning, local time, was filed today for a
     capture at nine and at midnight's edge of that local day, and on the day before for a clock nine hours ahead that reads the
     next day already."""
@@ -852,10 +853,10 @@ def test_today_is_the_calendar_day_of_the_clock_of_the_capture(capture_server, t
 
 
 def test_a_number_the_store_does_not_know_decides_nothing(capture_server, tmp_path):
-    """Q1 and the review's finding 2: the buyer typed the number of the new order in the cart's reference field and forgot its
-    export. The store does not know that number, so the items decide: beside an order of an earlier day with two of the cart's
-    items the cart is a guess, nothing is prepared on that other order, and once the export of the stated order is filed, the
-    reload finds it by its number: a new case is opened for it, and the guess is finished as replaced."""
+    """The buyer typed the number of the new order in the cart's reference field and forgot its export. The store does not know
+    that number, so the items decide: beside an order of an earlier day with two of the cart's items the cart is a guess, nothing
+    is prepared on that other order, and once the export of the stated order is filed, the reload finds it by its number: a new
+    case is opened for it, and the guess is finished as replaced."""
     r = capture_server
     exported(r, tmp_path, "earlier.csv", {"260001": ("KM-9001", "KM-9002", "KM-9003")}, at=EIGHT - 3 * DAY)
     html = cart_page(("KM-9001", "KM-9002", "KM-9004"), reference="260002", prices={"KM-9001": "2,52"})
@@ -876,10 +877,10 @@ def test_a_number_the_store_does_not_know_decides_nothing(capture_server, tmp_pa
 
 
 def test_a_stated_number_that_goes_on_is_not_read_and_the_items_decide(capture_server, tmp_path):
-    """Q22: a number on the page that goes on behind an underscore, a comma, a colon or an en dash with a digit is another number
-    than the order's, so the reader reads none and the items decide: the cart is checked against the one order of today with
-    exactly its items, never against the order whose number the page's number begins with. The same number with such a sign at
-    its end, or before a space, is the order's number."""
+    """A number on the page that goes on behind an underscore, a comma, a colon or an en dash with a digit is another number than
+    the order's, so the reader reads none and the items decide: the cart is checked against the one order of today with exactly
+    its items, never against the order whose number the page's number begins with. The same number with such a sign at its end, or
+    before a space, is the order's number."""
     r = capture_server
     exported(r, tmp_path, "own.csv", {"260001": OWN})
     exported(r, tmp_path, "other.csv", {"260002": ("KM-9003", "KM-9004")})
@@ -895,9 +896,9 @@ def test_a_stated_number_that_goes_on_is_not_read_and_the_items_decide(capture_s
     assert (answer["po_number"], answer["verdict"]) == ("260001", "match") and CHOSEN_NL in answer["message"]
 
 
-def test_the_reviews_states_of_doubt_are_guesses_now(tmp_path, madeup_out):
-    """The review's scenarios b, c, d and d2 (its findings 3, 4 and 5), with what they give under ruling Q1. Each was an order
-    taken as found, with a change prepared on it, although the cart may be another order's."""
+def test_four_states_of_doubt_give_a_guess_and_prepare_nothing(tmp_path, madeup_out):
+    """Four states of doubt (b, c, d and d2 below), with what they give now. In each an earlier version took an order as found and
+    prepared a change on it, although the cart may be another order's."""
     clock = [NINE]
     with running(tmp_path / "b", madeup_out) as r:      # b: an order known only from an export of two months ago, never sent
         three = ("KM-9001", "KM-9002", "KM-9003")
@@ -965,8 +966,8 @@ def test_the_version_of_a_cart_case_comes_from_its_own_step_01(capture_server, m
 
 
 def test_the_version_of_a_cart_case_on_a_po_known_from_exports_comes_from_its_own_step_01(capture_server, madeup_out, tmp_path):
-    """Rule 11 for the usual pre-check (ruling E9): PO 250201 is known from exports only. After CART01's case, the next export of the
-    PO changes the item codes of two lines. The same page sent again is answered from its case, with the item codes of the look its
+    """The usual pre-check, of a cart whose PO, 250201, is known from exports only. After CART01's case, the next export of the PO
+    changes the item codes of two lines. The same page sent again is answered from its case, with the item codes of the look its
     own step 01 holds, not those of the PO as it stands. When step 01 cannot be read, the answer takes the PO as it stands, here a
     look filed after a PDF of the PO: its item codes, not the PDF's."""
     store = capture_server.deps.store
@@ -1126,7 +1127,7 @@ def test_a_case_of_the_same_po_in_the_same_second_opens_a_second_later(capture_s
     assert (first, second) == ("250202_20261112T090000", "250202_20261112T090001")
 
 
-# --- the review round of 9 November ---
+# --- what the bar says of the rules, the buyer's decisions and the writes; odd requests; the runner beside a capture that runs ---
 
 def texts_of(answer, kinds=("flag", "uncompared", "review")):
     return [entry["text"] for entry in answer["lines"] if entry["kind"] in kinds]
@@ -1167,9 +1168,9 @@ class _Outbox(FileMailer):
     ("nl", "Inkooporder PO 250201 wordt gewijzigd, omdat de winkelwagen bij leverancier {supplier} afwijkt van de order:"),
     ("en", "Purchase order PO 250201 is being changed, because the cart at supplier {supplier} differs from the order:")])
 def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(tmp_path, madeup_out, language, reason):
-    """Ruling Q19: an order above the authorization that the pre-check changes for a cart sends the approver the request to approve
-    it again. No order confirmation exists yet, so its reason names the cart at the supplier, from the run (the rule R10) and from
-    a close on the review page, in the settings' language; the supplier is the case's."""
+    """An order above the authorization that the pre-check changes for a cart sends the approver the request to approve it again.
+    No order confirmation exists yet, so its reason names the cart at the supplier, from the run (the rule R10) and from a close
+    on the review page, in the settings' language; the supplier is the case's."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"authorization_limit": Decimal("50"), "language": language}))
     s = d.settings.model_copy(update={"po_store_root": tmp_path / "store"})
     batch.file_po_dir(s, madeup_out)
@@ -1195,8 +1196,8 @@ def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(tmp_path, ma
 
 def test_a_reason_without_a_label_is_a_fixed_sentence(capture_server, madeup_out, monkeypatch):
     """A case cut off after its writes (its result removed) is finished as review with a reason that the labels do not know: the
-    label of a run that was cut off (package P31, part 12c, row 4.57) is taken out for the test, so that the reason is one without a
-    label, whichever reason that is."""
+    label of a run that was cut off is taken out for the test, so that the reason is one without a label, whichever reason that
+    is."""
     for language in ("nl", "en"):
         monkeypatch.delitem(STRINGS[language], f"reason:{CUT_OFF}")
     html = page(madeup_out, "CART01.html", texts={"€ 4,10": "€ 4,15"})
@@ -1208,9 +1209,8 @@ def test_a_reason_without_a_label_is_a_fixed_sentence(capture_server, madeup_out
 
 
 def test_a_run_that_was_cut_off_says_its_own_label(capture_server, madeup_out):
-    """The same case, with the labels as they are (package P31, part 12c, row 4.57): the reason of a run that was cut off after its
-    writes has a label of its own, which the entry of the cart check says as every label is said (its first letter in lower case), and
-    never the raw reason."""
+    """The same case, with the labels as they are: the reason of a run that was cut off after its writes has a label of its own,
+    which the entry of the cart check says as every label is said (its first letter in lower case), and never the raw reason."""
     html = page(madeup_out, "CART01.html", texts={"€ 4,10": "€ 4,15"})
     first = post(capture_server, html)[1]
     (capture_server.settings.cases_root / first["case_id"] / "steps" / "08_result.json").unlink()
@@ -1514,8 +1514,8 @@ def test_the_runner_resumes_a_case_whose_running_file_is_old(tmp_path, madeup_ou
 
 def test_a_pass_checks_running_with_the_time_of_the_check(tmp_path, madeup_out):
     """A capture that starts while a pass scans is not run by that pass: the check reads the clock when it runs, not when the pass
-    began. The pass scans a watched folder under tmp_path, so that it writes nothing into the repository (Task 37, amendment 10: the
-    example settings' "inbox" lies beside aid/settings.example.json)."""
+    began. The pass scans a watched folder under tmp_path, so that it writes nothing into the repository (the example settings'
+    "inbox" lies beside aid/settings.example.json)."""
     d = deps(tmp_path, madeup_out)
     s = d.settings.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox"})
     batch.file_po_dir(s, madeup_out)
@@ -1567,8 +1567,8 @@ def test_the_servers_resume_of_a_found_case_writes_the_running_file(capture_serv
 
 
 def test_the_runner_reports_a_capture_case_in_its_digest_once(tmp_path, madeup_out):
-    """The runner reports a case of the capture server in its digest once. Its passes scan a watched folder under tmp_path, so that
-    the test writes nothing into the repository (Task 37, amendment 10)."""
+    """The runner reports a case of the capture server in its digest once. Its passes scan a watched folder under tmp_path, so
+    that the test writes nothing into the repository."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"digest": "per_case"}))
     s = d.settings.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox"})
     batch.file_po_dir(s, madeup_out)
@@ -1655,8 +1655,8 @@ ROUTE_SENTENCE = ('exact_base_url is set, but this version of the aid writes not
 
 
 def test_main_refuses_a_settings_file_in_which_exact_base_url_is_set(tmp_path, capsys, monkeypatch):
-    """Ruling V10: no command builds the write route into Exact. The capture server ends with 2 and the one sentence before it
-    listens or writes anything."""
+    """No command builds the write route into Exact. The capture server ends with 2 and the one sentence before it listens or
+    writes anything."""
     monkeypatch.setattr(server_module, "serve", lambda *a, **k: pytest.fail("the server was started"))
     path = _settings_file(tmp_path, capture_token=TOKEN, exact_base_url="https://exact.example.com/api")
     assert main(["--settings", str(path), "--port", "0"]) == 2
@@ -1666,8 +1666,8 @@ def test_main_refuses_a_settings_file_in_which_exact_base_url_is_set(tmp_path, c
 
 
 def test_the_capture_servers_writer_is_the_prepared_writer_whatever_the_settings_hold(tmp_path):
-    """Ruling V10: the Deps of the pre-check hold the prepared writer, also for settings that name a route (set in code, as no
-    file can hold them), and with a token in the environment."""
+    """The Deps of the pre-check hold the prepared writer, also for settings that name a route (set in code, as no file can hold
+    them), and with a token in the environment."""
     settings = load_settings(_settings_file(tmp_path, capture_token=TOKEN))
     for held in (settings, settings.model_copy(update={"exact_base_url": "https://exact.example.com/api"})):
         d = precheck_deps(held, {"AID_EXACT_TOKEN": "made-up-token"})
@@ -1717,7 +1717,7 @@ def test_the_capture_server_asks_no_model_whatever_the_reader_says(tmp_path, mon
     assert seen["settings"].reader == "llm"
 
 
-# --- the settings file read again when it changes (Task 29) ---
+# --- the settings file read again when it changes ---
 
 PRICE_ABOVE = {"€ 4,10": "€ 4,25"}           # KM-2102 at 4.25 instead of 4.10: 3.7 percent, above SETTINGS' 2 percent
 PRICE_ABOVE_TOO = {"€ 4,10": "€ 4,26"}       # another cart with a like difference: 3.9 percent, above 2 percent and within 5
@@ -1759,8 +1759,8 @@ def touch_later(path: Path, seconds: int) -> None:
 
 
 def test_a_running_server_keeps_its_settings_when_the_file_gets_exact_base_url(tmp_path, madeup_out):
-    """Ruling V10: a settings file that gets the key while the server runs is not used: the settings in use are kept, nothing is
-    rebuilt, and capture.log holds the one sentence."""
+    """A settings file that gets the key exact_base_url while the server runs is not used: the settings in use are kept, nothing
+    is rebuilt, and capture.log holds the one sentence."""
     with watching(tmp_path, madeup_out) as (r, path, rebuilt):
         data = json.loads(path.read_text(encoding="utf-8")) | {"exact_base_url": "https://exact.example.com/api"}
         path.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -1902,10 +1902,10 @@ def test_main_gives_the_server_its_settings_file_and_a_rebuild_as_main_builds_th
 
 
 def test_a_put_back_waiting_on_the_list_is_no_undo_until_it_is_entered(capture_server, madeup_out):
-    """The reviewers' sequence (Task 35's review round, K3): a cart case closed with the cart's price confirmed (B01), the change
-    ticked as entered on the list and then put back ("Oude waarde op de lijst zetten"). While the put-back waits on the list, the pre-check
-    keeps the write and says that the put-back is on the list, never "wijziging ongedaan gemaakt"; once the put-back is ticked as
-    entered, the write is undone and the line is a difference again."""
+    """A cart case closed with the cart's price confirmed (B01), the change ticked as entered on the list and then put back ("Oude
+    waarde op de lijst zetten"). While the put-back waits on the list, the pre-check keeps the write and says that the put-back is
+    on the list, never "wijziging ongedaan gemaakt"; once the put-back is ticked as entered, the write is undone and the line is a
+    difference again."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -1939,7 +1939,7 @@ def test_a_put_back_waiting_on_the_list_is_no_undo_until_it_is_entered(capture_s
     assert line_two(undone) == f"regel 2 (KM-2002): prijs 41.00 in de winkelwagen, 40.00 op de inkooporder (wijziging ongedaan gemaakt); {decided}"
 
 
-# --- the second review round of Task 35: the pre-check and the list of changes to enter (K10, K12, K15) ---
+# --- the pre-check and the list of changes to enter: put-backs, undo rows, and a list that cannot be read ---
 
 def _flag_of(answer: dict, line_id: str) -> str:
     [text] = [entry["text"] for entry in answer["lines"] if entry["kind"] == "flag" and entry["line_id"] == line_id]
@@ -1959,10 +1959,10 @@ def _cart_01(capture_server, madeup_out) -> tuple:
 
 
 def test_a_put_back_of_a_change_asked_again_waits_on_the_list_and_the_pre_check_says_so(capture_server, madeup_out):
-    """The checkers' sequence (second review round, K10): CART02's line 2 confirmed by the buyer (B01 40.00 -> 41.00) and ticked; a
-    newer change of the line that the buyer drops; then 41.00 asked once more by another document ("already"). "Oude waarde op de lijst zetten"
-    makes a put-back that stands open on the list, and until it is entered the pre-check keeps the write with "terugzetten staat op de
-    lijst In Exact invoeren", never "wijziging ongedaan gemaakt"; once it is entered, the line is a difference again."""
+    """CART02's line 2 confirmed by the buyer (B01 40.00 -> 41.00) and ticked; a newer change of the line that the buyer drops;
+    then 41.00 asked once more by another document ("already"). "Oude waarde op de lijst zetten" makes a put-back that stands open
+    on the list, and until it is entered the pre-check keeps the write with "terugzetten staat op de lijst In Exact invoeren",
+    never "wijziging ongedaan gemaakt"; once it is entered, the line is a difference again."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -1999,10 +1999,10 @@ def test_a_put_back_of_a_change_asked_again_waits_on_the_list_and_the_pre_check_
 
 
 def test_an_undo_passed_over_on_the_list_leaves_the_write_standing(capture_server, madeup_out):
-    """An undo row that the run rules pass over (state undone) undoes its write only when the write's own row was cancelled with it
-    (second review round, K10): here the operator undid a ticked change after a later document asked its value again, so the undo
-    belongs to that later run, which holds no row of its case and no tick, and is passed over; Exact still holds 4.15, and the pre-check
-    keeps the write and stays green."""
+    """An undo row that the run rules pass over (state undone) undoes its write only when the write's own row was cancelled with
+    it: here the operator undid a ticked change after a later document asked its value again, so the undo belongs to that later
+    run, which holds no row of its case and no tick, and is passed over; Exact still holds 4.15, and the pre-check keeps the write
+    and stays green."""
     from aid.execution.by_hand import changes, mark
     from aid.execution.writer import undo_entry
 
@@ -2024,10 +2024,9 @@ def test_an_undo_passed_over_on_the_list_leaves_the_write_standing(capture_serve
 
 
 def test_a_write_cancelled_with_its_undo_before_it_was_entered_is_undone(capture_server, madeup_out):
-    """K3's branch for an undo cancelled together with its write (second review round, K15): the operator undoes the case with
-    MANUAL 3.10's recipe, undo_case through the prepared writer, before the buyer entered anything; on the list the change and its
-    undo cancel each other and Exact still holds 4.10, so the pre-check of the cart at 4,15 says "wijziging ongedaan gemaakt" and is
-    not green."""
+    """An undo cancelled together with its write: the operator undoes the case with the recipe of MANUAL 3.10, undo_case through
+    the prepared writer, before the buyer entered anything; on the list the change and its undo cancel each other and Exact still
+    holds 4.10, so the pre-check of the cart at 4,15 says "wijziging ongedaan gemaakt" and is not green."""
     from aid.execution.by_hand import changes
     from aid.execution.writer import undo_case
 
@@ -2040,10 +2039,9 @@ def test_a_write_cancelled_with_its_undo_before_it_was_entered_is_undone(capture
 
 
 def test_a_write_whose_undo_the_marks_say_exact_holds_is_undone(capture_server, madeup_out):
-    """K3's branch for an undo in the state "already" (second review round, K15): the change 4.10 -> 4.15 was ticked, then another
-    document asked 4.10 again and that was ticked too, so Exact holds 4.10 by the marks, and a third asked 4.20, which was dropped;
-    the operator's undo of the write, which asks 4.10, is "already". The pre-check of the cart at 4,15 says "wijziging ongedaan
-    gemaakt" and is not green."""
+    """An undo in the state "already": the change 4.10 -> 4.15 was ticked, then another document asked 4.10 again and that was
+    ticked too, so Exact holds 4.10 by the marks, and a third asked 4.20, which was dropped; the operator's undo of the write,
+    which asks 4.10, is "already". The pre-check of the cart at 4,15 says "wijziging ongedaan gemaakt" and is not green."""
     from aid.execution.by_hand import changes, mark
     from aid.execution.writer import undo_entry
 
@@ -2066,10 +2064,10 @@ def test_a_write_whose_undo_the_marks_say_exact_holds_is_undone(capture_server, 
 
 
 def test_a_put_back_counts_as_undoing_while_the_list_cannot_be_read(capture_server, madeup_out, monkeypatch):
-    """The checkers' sequence (second review round, K12): CART01's change ticked, put back, and the put-back ticked as entered, so Exact
-    holds 4.10 again. While prepared_changes.csv or marks.jsonl cannot be read (a PermissionError, as Windows gives for a file another
-    program holds), no prepared write counts as made (fourth review round, K30): the line is a difference, "(de lijst In Exact
-    invoeren kon niet worden gelezen)", never a write that stands, and the cart is not green. So also while the put-back still waits."""
+    """CART01's change ticked, put back, and the put-back ticked as entered, so Exact holds 4.10 again. While prepared_changes.csv
+    or marks.jsonl cannot be read (a PermissionError, as Windows gives for a file another program holds), no prepared write counts
+    as made: the line is a difference, "(de lijst In Exact invoeren kon niet worden gelezen)", never a write that stands, and the
+    cart is not green. So also while the put-back still waits."""
     import pathlib
 
     from aid.execution.by_hand import changes, mark
@@ -2106,7 +2104,7 @@ def test_a_put_back_counts_as_undoing_while_the_list_cannot_be_read(capture_serv
     assert post(capture_server, html)[1]["verdict"] == "differences"
 
 
-# --- the third review round of Task 35: the pre-check judges a write by the list (K19) ---
+# --- the pre-check judges a write by the list ---
 
 def _cart_on(capture_server, madeup_out, day: int, html: str | None = None) -> tuple:
     """CART01 at 4,15 captured on that day of November at 9:00, with the prepared writer: (the page, the answer, the Deps). A page of
@@ -2119,13 +2117,12 @@ def _cart_on(capture_server, madeup_out, day: int, html: str | None = None) -> t
 
 
 def test_a_later_case_of_the_same_cart_is_judged_by_the_put_back_on_the_list(capture_server, madeup_out):
-    """The checkers' sequence (third review round, K19), as it runs since Task 43: CART01 at 4,15 on 12 November (case A, R04 4.10 ->
-    4.15), ticked; a newer value for the line dropped; the same cart on 13 November (case C) is compared with the ticked 4.15: it
-    matches through that entered value (its step 03_entered), asks nothing and has no row and no write of its own. A's change is
-    put back. The pre-check judges C's match by the list as it is (W3, _rested): while the put-back waits it says "terugzetten
-    staat op de lijst In Exact invoeren", and once the put-back is entered the line is a difference, "(wijziging ongedaan
-    gemaakt)", and the cart is not green. K19's own rule, a prepared write judged by a put-back that another case's log holds, is
-    tested by test_two_captures_before_the_tick_share_one_change_and_its_put_back."""
+    """CART01 at 4,15 on 12 November (case A, R04 4.10 -> 4.15), ticked; a newer value for the line dropped; the same cart on 13
+    November (case C) is compared with the ticked 4.15: it matches through that entered value (its step 03_entered), asks nothing
+    and has no row and no write of its own. A's change is put back. The pre-check judges C's match by the list as it is (_rested):
+    while the put-back waits it says "terugzetten staat op de lijst In Exact invoeren", and once the put-back is entered the line
+    is a difference, "(wijziging ongedaan gemaakt)", and the cart is not green. The rule that a prepared write is judged by a
+    put-back that another case's log holds is tested by test_two_captures_before_the_tick_share_one_change_and_its_put_back."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -2139,7 +2136,7 @@ def test_a_later_case_of_the_same_cart_is_judged_by_the_put_back_on_the_list(cap
     html_c, second, d = _cart_on(capture_server, madeup_out, 13)
     assert second["case_id"] != first["case_id"] and second["verdict"] == "match"
     states = [change.state for change in changes(prepared)[0] if change.kind == "po_line_price" and change.po_number == "250201"]
-    assert states == ["entered", "dropped"]         # since Task 43 case C is compared with the ticked 4.15 and asks nothing again
+    assert states == ["entered", "dropped"]         # case C is compared with the ticked 4.15 and asks nothing again
     assert load_case(prepared.parent, second["case_id"]).read_step("entered")["replaced"][0]["entered"] == "4.15"
     entered = next(change for change in changes(prepared)[0] if change.ids == a.ids)
     later = d.model_copy(update={"clock": lambda: datetime(2026, 11, 13, 10, 0)})
@@ -2156,10 +2153,10 @@ def test_a_later_case_of_the_same_cart_is_judged_by_the_put_back_on_the_list(cap
 
 
 def test_the_same_cart_on_two_days_is_judged_by_the_put_back_of_the_run(capture_server, madeup_out):
-    """The checkers' sequence (third review round, K19), as it runs since Task 43: the same cart on 12 and 13 November, with no
-    other value in between; the tick came before the second capture, so the second case matches the ticked price and the change
-    holds the entry of the first case alone. The put-back undoes that entry, and the second case's pre-check, which judges its
-    match by the list (W3), says that it waits, then, once it is entered, "(wijziging ongedaan gemaakt)"."""
+    """The same cart on 12 and 13 November, with no other value in between; the tick came before the second capture, so the second
+    case matches the ticked price and the change holds the entry of the first case alone. The put-back undoes that entry, and the
+    second case's pre-check, which judges its match by the list, says that it waits, then, once it is entered, "(wijziging
+    ongedaan gemaakt)"."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -2169,7 +2166,7 @@ def test_the_same_cart_on_two_days_is_judged_by_the_put_back_of_the_run(capture_
     mark(prepared, a.ids, "entered", datetime(2026, 11, 12, 10, 0))
     html_c, second, d = _cart_on(capture_server, madeup_out, 13)
     [run] = [change for change in changes(prepared)[0] if change.kind == "po_line_price" and change.po_number == "250201"]
-    assert len(run.case_ids) == 1 and run.state == "entered"      # since Task 43 the second case matches the ticked 4.15: no row of its own
+    assert len(run.case_ids) == 1 and run.state == "entered"      # the second case matches the ticked 4.15: no row of its own
     assert second["verdict"] == "match" and second["case_id"] != first["case_id"]
     later = d.model_copy(update={"clock": lambda: datetime(2026, 11, 13, 10, 0)})
     assert take_back(later, run, datetime(2026, 11, 13, 10, 0), "nl").startswith("Nog niet teruggedraaid in Exact.")
@@ -2180,8 +2177,7 @@ def test_the_same_cart_on_two_days_is_judged_by_the_put_back_of_the_run(capture_
     assert undone["verdict"] != "match" and "(wijziging ongedaan gemaakt)" in _flag_of(undone, "2")
 
 
-# --- the fourth review round of Task 35: a replaced row judged by its own put-back (K29), and no prepared write stands while the
-# list cannot be read (K30) ---
+# --- a replaced row judged by its own put-back, and no prepared write stands while the list cannot be read ---
 
 UNREAD = "regel 2 (KM-2102): prijs 4.15 in de winkelwagen, 4.10 op de inkooporder (de lijst In Exact invoeren kon niet worden gelezen)"
 UNDONE = "regel 2 (KM-2102): prijs 4.15 in de winkelwagen, 4.10 op de inkooporder (wijziging ongedaan gemaakt)"
@@ -2207,12 +2203,12 @@ def _blind(capture_server, monkeypatch, html: str, name: str) -> dict:
 
 
 def test_a_replaced_row_is_judged_by_the_put_back_that_replaced_it(capture_server, madeup_out):
-    """The checkers' sequence (fourth review round, K29), as it runs since Task 43: on CART01's line 2, other cases ask 4.10 -> 4.30,
-    4.30 -> 4.15 (X1), 4.15 -> 4.30 and 4.10 -> 4.15 (X3), all entered, and 4.10 -> 4.30, which is open, when the cart at 4,15 is
-    captured: case C is compared with X3's ticked 4.15, matches through it and has no row of its own. X3's put-back is entered:
-    C's match, judged by the list (W3), is amber with "(wijziging ongedaan gemaakt)". The put-back of X1, another change of the
-    same value, waits and is dropped: C stays amber, as Exact holds 4.10 all along. K29's own rule, a replaced row judged by the
-    put-back that took its value out of Exact, is tested by the list's model (test_hand_list_model.py)."""
+    """On CART01's line 2, other cases ask 4.10 -> 4.30, 4.30 -> 4.15 (X1), 4.15 -> 4.30 and 4.10 -> 4.15 (X3), all entered, and
+    4.10 -> 4.30, which is open, when the cart at 4,15 is captured: case C is compared with X3's ticked 4.15, matches through it
+    and has no row of its own. X3's put-back is entered: C's match, judged by the list, is amber with "(wijziging ongedaan
+    gemaakt)". The put-back of X1, another change of the same value, waits and is dropped: C stays amber, as Exact holds 4.10 all
+    along. The rule that a replaced row is judged by the put-back that took its value out of Exact is tested by the list's model
+    (test_hand_list_model.py)."""
     from aid.case import open_case
     from aid.execution.by_hand import changes, mark
     from aid.execution.writer import WriteLog
@@ -2257,11 +2253,11 @@ def test_a_replaced_row_is_judged_by_the_put_back_that_replaced_it(capture_serve
 
 @pytest.mark.parametrize("reask", [False, True])
 def test_no_prepared_write_stands_while_the_list_cannot_be_read(capture_server, madeup_out, monkeypatch, reask):
-    """The checkers' sequences (fourth review round, K30): CART01 at 4,15 captured on 12 November (case A) and ticked; the same cart on
-    13 November (case C), with a dropped 4.20 in between or not; A's change put back, which waits and is then entered. Case C's write
-    log holds no undo. While prepared_changes.csv or marks.jsonl cannot be read, neither case is green, the put-back waiting or
-    entered: the line shows the difference with "(de lijst In Exact invoeren kon niet worden gelezen)". Before, C was green with
-    "wijziging voorbereid" while A was amber. Once the list can be read again, the list decides (K19)."""
+    """CART01 at 4,15 captured on 12 November (case A) and ticked; the same cart on 13 November (case C), with a dropped 4.20 in
+    between or not; A's change put back, which waits and is then entered. Case C's write log holds no undo. While
+    prepared_changes.csv or marks.jsonl cannot be read, neither case is green, the put-back waiting or entered: the line shows the
+    difference with "(de lijst In Exact invoeren kon niet worden gelezen)". An earlier version showed C green with "wijziging
+    voorbereid" while A was amber. Once the list can be read again, the list decides."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -2298,12 +2294,11 @@ def test_no_prepared_write_stands_while_the_list_cannot_be_read(capture_server, 
 
 
 def test_a_replaced_row_is_judged_by_the_put_back_that_took_its_value_out_of_exact(capture_server, madeup_out):
-    """The acceptance harness of the fourth review round (seed 7330 and its kind), as it runs since Task 43: on CART01's line 2
-    another case's 4.10 -> 4.15 (X) is entered; a change to 4.30 is open when the cart at 4,15 is captured: case C is compared with
-    X's ticked 4.15, matches through it, has no row of its own, and the open 4.30, which its cart no longer asks, leaves the list
-    (W4). A newer document then asks 4.15 -> 4.10 and is dropped; X is put back, and its put-back entered: Exact holds 4.10. C's
-    match, judged by the list (W3), is amber with "(wijziging ongedaan gemaakt)", and while the put-back waits, "terugzetten staat
-    op de lijst In Exact invoeren"."""
+    """On CART01's line 2 another case's 4.10 -> 4.15 (X) is entered; a change to 4.30 is open when the cart at 4,15 is captured:
+    case C is compared with X's ticked 4.15, matches through it, has no row of its own, and the open 4.30, which its cart no
+    longer asks, leaves the list. A newer document then asks 4.15 -> 4.10 and is dropped; X is put back, and its put-back entered:
+    Exact holds 4.10. C's match, judged by the list, is amber with "(wijziging ongedaan gemaakt)", and while the put-back waits,
+    "terugzetten staat op de lijst In Exact invoeren"."""
     from aid.case import open_case
     from aid.execution.by_hand import changes, mark
     from aid.execution.writer import WriteLog
@@ -2332,8 +2327,8 @@ def test_a_replaced_row_is_judged_by_the_put_back_that_took_its_value_out_of_exa
     assert take_back(later, entered, datetime(2026, 11, 11, 10, 0), "nl").startswith("Nog niet teruggedraaid in Exact.")
     states = [(change.new_value, change.rule_id, change.state) for change in changes(prepared)[0] if change.po_number == "250201"
               and change.kind == "po_line_price"]
-    # since Task 43 case C is compared with X's ticked 4.15 and has no row of its own; the open 4.30, which C's cart no longer
-    # asks, left the list with it
+    # case C is compared with X's ticked 4.15 and has no row of its own; the open 4.30, which C's cart no longer asks, left the
+    # list with it
     assert states == [("4.15", "R04", "entered"), ("4.30", "R04", "replaced"), ("4.10", "R04", "dropped"), ("4.10", "undo", "open")]
     assert "terugzetten staat op de lijst In Exact invoeren" in _flag_of(post(capture_server, html)[1], "2")
     [put] = [change for change in changes(prepared)[0] if change.puts_back == x]
@@ -2342,13 +2337,13 @@ def test_a_replaced_row_is_judged_by_the_put_back_that_took_its_value_out_of_exa
     assert undone["verdict"] == "differences" and _flag_of(undone, "2") == UNDONE
 
 
-# --- Task 43: a cart is compared with the order as Exact holds it by the list ---
+# --- a cart is compared with the order as Exact holds it by the list ---
 
 def test_the_same_cart_after_the_tick_is_compared_with_the_entered_price(capture_server, madeup_out):
-    """Rule 7 and amendment 6 at the pre-check: CART01 at 4,15, a price within the thresholds, which the rules prepare; the buyer
-    enters it in Exact and ticks it. The same cart shown on a later day is checked against the same look at the order, filed
-    before the tick, with the entered price laid over it: it matches, the bar shows 4.15 as the order's price, nothing is prepared
-    again and the list gets no row. A cart at 4,30 is then shown against the entered price, not against the 4.10 of the export."""
+    """CART01 at 4,15, a price within the thresholds, which the rules prepare; the buyer enters it in Exact and ticks it. The same
+    cart shown on a later day is checked against the same look at the order, filed before the tick, with the entered price laid
+    over it: it matches, the bar shows 4.15 as the order's price, nothing is prepared again and the list gets no row. A cart at
+    4,30 is then shown against the entered price, not against the 4.10 of the export."""
     from aid.execution.by_hand import changes, mark
     from aid.tests.helpers import filed_on
 
@@ -2379,11 +2374,11 @@ def test_the_same_cart_after_the_tick_is_compared_with_the_entered_price(capture
 
 
 def test_a_stored_match_through_an_entered_value_is_judged_by_the_list_as_it_is(capture_server, madeup_out):
-    """The review round of Task 43, W3 (finding 2): CART01 at 4,15 on 12 November is prepared and ticked; on 13 November the same
-    cart matches through the ticked price and has no row of its own. A later capture of that cart is answered by that case only
-    after its entered value is checked against the list as it is now: once the buyer takes the tick back, or another value is
-    entered for the line, the line is a difference again and the cart is not green; with the tick back in place it matches again.
-    Before, the stored match stayed green whatever the list said."""
+    """CART01 at 4,15 on 12 November is prepared and ticked; on 13 November the same cart matches through the ticked price and has
+    no row of its own. A later capture of that cart is answered by that case only after its entered value is checked against the
+    list as it is now: once the buyer takes the tick back, or another value is entered for the line, the line is a difference
+    again and the cart is not green; with the tick back in place it matches again. An earlier version left the stored match green
+    whatever the list said."""
     from aid.execution.by_hand import changes, mark, reopen
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2410,9 +2405,9 @@ def test_a_stored_match_through_an_entered_value_is_judged_by_the_list_as_it_is(
 
 
 def test_a_cart_checked_while_the_list_cannot_be_read_goes_to_the_buyer(capture_server, madeup_out, monkeypatch):
-    """W6 at the pre-check: CART01's price is ticked; the same cart is shown on the next day while marks.jsonl cannot be read. The
-    case is compared with the order as it was filed and prepares nothing: it goes to the buyer, the bar is amber, and one line
-    without a line id says that the list could not be read, in Task 35's words."""
+    """CART01's price is ticked; the same cart is shown on the next day while marks.jsonl cannot be read. The case is compared
+    with the order as it was filed and prepares nothing: it goes to the buyer, the bar is amber, and one line without a line id
+    says that the list could not be read, in the words a prepared write gets while the list is unread."""
     from aid.execution.by_hand import changes, mark
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2429,8 +2424,7 @@ def test_a_cart_checked_while_the_list_cannot_be_read_goes_to_the_buyer(capture_
     assert _flag_of(blind, "2") == "regel 2 (KM-2102): prijs 4.15 in de winkelwagen, 4.10 op de inkooporder (verschil)"
 
 
-# --- the second review round of Task 43: a stored match is judged whole (W19), a prepared change that left the list (W21), Task
-# 35's rule for two captures that share one change (W23), and a try-out's tick (W24) ---
+# --- a stored match is judged whole, a prepared change that left the list, two captures that share one change, and a try-out's tick ---
 
 OTHER = "de lijst In Exact invoeren zegt nu iets anders"
 
@@ -2470,11 +2464,11 @@ def _ticked_cart(capture_server, madeup_out) -> tuple:
 
 
 def test_two_captures_before_the_tick_share_one_change_and_its_put_back(capture_server, madeup_out, monkeypatch):
-    """W23 (the check's finding 10): Task 35's rule K19 as it can still happen. The same cart is captured on 12 and on 13 November,
-    both before any tick: one change with the entries of two cases. The buyer ticks it and then puts it back, which writes the
-    undo into the write log of one of the two cases; the other case's log holds none. The pre-check judges each case's prepared
-    write by that put-back on the list (_put_backs_of): while it waits both pages say so, and once it is entered both are a
-    difference again, "(wijziging ongedaan gemaakt)". While the list cannot be read neither is green."""
+    """A prepared write judged by a put-back that another case's log holds, as it can still happen. The same cart is captured on
+    12 and on 13 November, both before any tick: one change with the entries of two cases. The buyer ticks it and then puts it
+    back, which writes the undo into the write log of one of the two cases; the other case's log holds none. The pre-check judges
+    each case's prepared write by that put-back on the list (_put_backs_of): while it waits both pages say so, and once it is
+    entered both are a difference again, "(wijziging ongedaan gemaakt)". While the list cannot be read neither is green."""
     from aid.execution.by_hand import changes, mark
     from aid.review.hand_list import take_back
 
@@ -2505,11 +2499,11 @@ def test_two_captures_before_the_tick_share_one_change_and_its_put_back(capture_
 
 
 def test_a_stored_match_with_the_printed_order_is_judged_by_the_list(capture_server, madeup_out):
-    """W19 (the check's finding 4, state a): CART01 as filed agrees with the printed order and is green. A confirmation then asks
-    4.16 for line 2; the buyer enters it and ticks. The same cart, shown again the same day, is answered by the case that holds
-    it, and that match is judged by the list as it is now: Exact holds 4.16, so the line is a difference and the cart is not
-    green, as a new check of the cart would find. A value ticked before the look at the order was given changes nothing: the look
-    is the newer word, and the read-only judgement ends a tick it contradicts."""
+    """CART01 as filed agrees with the printed order and is green. A confirmation then asks 4.16 for line 2; the buyer enters it
+    and ticks. The same cart, shown again the same day, is answered by the case that holds it, and that match is judged by the
+    list as it is now: Exact holds 4.16, so the line is a difference and the cart is not green, as a new check of the cart would
+    find. A value ticked before the look at the order was given changes nothing: the look is the newer word, and the read-only
+    judgement ends a tick it contradicts."""
     from aid.execution.by_hand import mark
     from aid.tests.helpers import filed_on
 
@@ -2534,9 +2528,9 @@ def test_a_stored_match_with_the_printed_order_is_judged_by_the_list(capture_ser
 
 
 def test_a_stored_match_with_a_look_that_shows_the_entered_value_stays_green(capture_server, madeup_out, tmp_path):
-    """W19, the other side: 4.15 is entered and ticked, and an export given after the tick shows it. The cart of the next day
-    agrees with that look as it was printed. Shown again, its match is judged by the list: Exact holds 4.15, which is what the look
-    shows, so the list says nothing else and the cart stays green."""
+    """The other side of a stored match that the list judges: 4.15 is entered and ticked, and an export given after the tick shows
+    it. The cart of the next day agrees with that look as it was printed. Shown again, its match is judged by the list: Exact
+    holds 4.15, which is what the look shows, so the list says nothing else and the cart stays green."""
     from aid.execution.by_hand import changes, mark
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2553,12 +2547,11 @@ def test_a_stored_match_with_a_look_that_shows_the_entered_value_stays_green(cap
 
 @pytest.mark.parametrize("rows", ["other rows", "the same rows"])
 def test_a_stored_match_does_not_wait_for_the_runner_to_end_a_tick(capture_server, madeup_out, tmp_path, rows):
-    """W19 (the check's findings 4b and 8) and W16 at the pre-check (finding 6): the cart of 13 November matched through a tick
-    given without the entry. An export given after the tick still shows 4.10; the runner files it at the start of a pass and brings
-    the list in line only after the cases of that pass. In between, the stored match is already judged by the order as it stands:
-    the tick counts as ended, in reading only, so the line is a difference and no mark is written. The same when the export has
-    the rows of the look before, which files nothing. After the runner's pass the answer is the same, and the next day's cart is
-    compared with the printed 4.10 again."""
+    """The cart of 13 November matched through a tick given without the entry. An export given after the tick still shows 4.10;
+    the runner files it at the start of a pass and brings the list in line only after the cases of that pass. In between, the
+    stored match is already judged by the order as it stands: the tick counts as ended, in reading only, so the line is a
+    difference and no mark is written. The same when the export has the rows of the look before, which files nothing. After the
+    runner's pass the answer is the same, and the next day's cart is compared with the printed 4.10 again."""
     from aid.execution.by_hand import changes, reconcile
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2582,10 +2575,9 @@ def test_a_stored_match_does_not_wait_for_the_runner_to_end_a_tick(capture_serve
 
 
 def test_no_stored_match_is_green_while_the_list_cannot_be_read(capture_server, madeup_out, monkeypatch):
-    """W19 (the check's finding 4, state c): CART01 as filed agreed with the printed order. While a file of the list cannot be
-    read, the case that holds that match cannot be judged by the list, and a new check of the cart would go to the buyer: the
-    answer is amber and says, once, that the list could not be read. So also when the list cannot be understood. Readable again,
-    the match is green again."""
+    """CART01 as filed agreed with the printed order. While a file of the list cannot be read, the case that holds that match
+    cannot be judged by the list, and a new check of the cart would go to the buyer: the answer is amber and says, once, that the
+    list could not be read. So also when the list cannot be understood. Readable again, the match is green again."""
     from aid.execution.by_hand import mark
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2613,10 +2605,10 @@ def test_no_stored_match_is_green_while_the_list_cannot_be_read(capture_server, 
 
 
 def test_a_prepared_change_that_a_case_took_off_the_list_is_no_longer_prepared(capture_server, madeup_out):
-    """W21 (the check's finding 7): 4.15 is entered and ticked. The cart at 4,20 (case X) is green with a change from 4.15 to 4.20
-    prepared. The cart at 4,15 again (case Y) names the value Exact holds, so X's open change leaves the list (W4). X's page shown
-    again is no longer green with "voorbereid": nothing asks the buyer to enter 4.20 any more, so its line is a difference again.
-    Before, the bar stayed green while the list held no row for the line."""
+    """A price of 4.15 is entered and ticked. The cart at 4,20 (case X) is green with a change from 4.15 to 4.20 prepared. The
+    cart at 4,15 again (case Y) names the value Exact holds, so X's open change leaves the list. X's page shown again is no longer
+    green with "voorbereid": nothing asks the buyer to enter 4.20 any more, so its line is a difference again. An earlier version
+    left the bar green while the list held no row for the line."""
     from aid.execution.by_hand import changes, mark
 
     prepared = capture_server.settings.cases_root / "prepared"
@@ -2639,9 +2631,9 @@ def test_a_prepared_change_that_a_case_took_off_the_list_is_no_longer_prepared(c
 
 
 def test_a_try_outs_tick_holds_no_stored_match_of_a_suppliers_cart(capture_server, madeup_out, tmp_path):
-    """W24 (the check's mutant C20): the cart of 13 November matched through the buyer's tick of 4.15. The buyer takes that tick
-    back; a change of a try-out for the same line and value is ticked. A try-out's tick counts in a case made from a try-out
-    alone: the stored match of the supplier's cart is a difference again."""
+    """The cart of 13 November matched through the buyer's tick of 4.15. The buyer takes that tick back; a change of a try-out for
+    the same line and value is ticked. A try-out's tick counts in a case made from a try-out alone: the stored match of the
+    supplier's cart is a difference again."""
     from aid.case import open_case
     from aid.execution.by_hand import changes, mark, reopen
     from aid.madeup.generate import BOLD, Row, Text
@@ -2659,11 +2651,11 @@ def test_a_try_outs_tick_holds_no_stored_match_of_a_suppliers_cart(capture_serve
     assert [(change.tryout, change.state) for change in changes(prepared)[0] if change.kind == "po_line_price"] == [(False, "open"), (True, "entered")]
     answer = post(capture_server, html_c)[1]
     assert (answer["case_id"], answer["verdict"]) == (second["case_id"], "differences") and OTHER in _flag_of(answer, "2")
-# --- which earlier case answers a cart, and the replacement of a case (Task 41, rules 2 to 5; ruling Q2 of the review round) ---
+# --- which earlier case answers a cart, and the replacement of a case ---
 
 def test_a_grey_cart_is_checked_again_once_its_order_is_filed(capture_server, tmp_path):
-    """Rule 2: an earlier case of the same page answers only while it has a PO or no PO is found now. A cart filled before the export
-    of its order was filed is grey; once the export is filed, the same page opens a new case for that order, one second after the
+    """An earlier case of the same page answers only while it has a PO or no PO is found now. A cart filled before the export of
+    its order was filed is grey; once the export is filed, the same page opens a new case for that order, one second after the
     grey one, and the grey case is finished as replaced (finish_replaced of aid/review/close.py) and marked in its capture.json.
     The same page a third time answers from the new case. So does the same cart in a page whose invisible parts changed."""
     r = capture_server
@@ -2701,8 +2693,8 @@ def test_a_grey_cart_is_checked_again_once_its_order_is_filed(capture_server, tm
 
 
 def test_while_no_order_is_found_the_earlier_answer_repeats(capture_server):
-    """Rule 4: while no PO is found, the earlier answer repeats and no new case is opened, for the same page and for the same cart in
-    a page whose invisible parts changed."""
+    """While no PO is found, the earlier answer repeats and no new case is opened, for the same page and for the same cart in a
+    page whose invisible parts changed."""
     r = capture_server
     grey = post(r, cart_page())[1]
     assert grey["verdict"] == "no_po" and post(r, cart_page())[1] == grey
@@ -2712,8 +2704,8 @@ def test_while_no_order_is_found_the_earlier_answer_repeats(capture_server):
 
 
 def test_a_replaced_case_answers_nothing(capture_server, tmp_path):
-    """Rule 3: a replaced capture case answers no capture and is not offered on the review page, also when the case that replaced it
-    is gone: the same page then opens a new case, and the same cart in another page too. The close of the review page refuses it."""
+    """A replaced capture case answers no capture and is not offered on the review page, also when the case that replaced it is
+    gone: the same page then opens a new case, and the same cart in another page too. The close of the review page refuses it."""
     r = capture_server
     html = cart_page(prices={"KM-9002": "44,00"})                              # 10 percent: a difference for the buyer
     grey = post(r, html)[1]
@@ -2796,10 +2788,10 @@ def test_an_earlier_case_whose_capture_json_cannot_be_read_is_left_as_it_is(capt
 
 
 def test_a_decision_saved_while_the_new_case_runs_stands(capture_server, tmp_path, monkeypatch):
-    """Q2 (a) and (c), with ruling N22 of Task 36: a guess is read again right before it is finished as replaced. A decision that
-    the buyer saved on it while the new case was opened and run stands: the guess is left as it is, not marked, on the review page
-    too, and the new case, which has run, answers the page from then on, and the same cart in a page of other bytes as well: of the
-    cases of the page and of the cart together, the one opened last decides."""
+    """A guess is read again right before it is finished as replaced. A decision that the buyer saved on it while the new case was
+    opened and run stands: the guess is left as it is, not marked, on the review page too, and the new case, which has run,
+    answers the page from then on, and the same cart in a page of other bytes as well: of the cases of the page and of the cart
+    together, the one opened last decides."""
     r = capture_server
     released(r, tmp_path, "250986", OWN, at=EIGHT - DAY)
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -2823,9 +2815,9 @@ def test_a_decision_saved_while_the_new_case_runs_stands(capture_server, tmp_pat
 
 
 def test_a_guessed_cart_is_checked_again_when_another_order_is_found(capture_server, tmp_path):
-    """Q2 (c): an earlier case of the same page whose order was a guess, and on which the buyer did nothing, answers only while the
-    order found now is the same order and still a guess. When another order is found for sure (the export of the cart's own order
-    was filed meanwhile), when another order is the guess now, or when the guess's own order is now found for sure, the same page
+    """An earlier case of the same page whose order was a guess, and on which the buyer did nothing, answers only while the order
+    found now is the same order and still a guess. When another order is found for sure (the export of the cart's own order was
+    filed meanwhile), when another order is the guess now, or when the guess's own order is now found for sure, the same page
     opens a new case, and the guess is finished as replaced: the bar never says what is no longer so."""
     r = capture_server
     released(r, tmp_path, "250960", OWN, at=EIGHT - DAY)
@@ -2865,7 +2857,7 @@ def test_a_guessed_cart_is_checked_again_when_another_order_is_found(capture_ser
     assert sure["message"] == f"Winkelwagen komt overeen met inkooporder 250964{CHOSEN_NL}" and texts_of(sure) == []
     assert capture_meta(r, unsure["case_id"])["replaced_by"] == sure["case_id"] and result_of(r, unsure["case_id"])["status"] == "closed"
     # the same order and still a guess, of the other kind now that its PDF came in: the earlier guess answers, with the first line
-    # of the kind found now (ruling Q12) and nothing else changed
+    # of the kind found now and nothing else changed
     duo = ("KM-9006", "KM-9007")
     exported(r, tmp_path, "duo.csv", {"250965": duo}, at=EIGHT - DAY)
     page_four = cart_page(duo)
@@ -2882,9 +2874,9 @@ def test_a_guessed_cart_is_checked_again_when_another_order_is_found(capture_ser
 
 
 def test_a_guess_the_buyer_decided_on_stands(capture_server, tmp_path):
-    """Q2 (a) and (b) with ruling Q18: a guess on which the buyer decided is never replaced and never changed. While its order is
-    still the guess it answers as it is, and once the buyer closed it the bar no longer repeats its first line: the buyer checked
-    the order. When another order is found later, a case is opened for that order beside it, and the guess keeps its files."""
+    """A guess on which the buyer decided is never replaced and never changed. While its order is still the guess it answers as it
+    is, and once the buyer closed it the bar no longer repeats its first line: the buyer checked the order. When another order is
+    found later, a case is opened for that order beside it, and the guess keeps its files."""
     r = capture_server
     other = ("KM-9003", "KM-9004")
     released(r, tmp_path, "250970", other, at=EIGHT - DAY)
@@ -2907,10 +2899,10 @@ def test_a_guess_the_buyer_decided_on_stands(capture_server, tmp_path):
 
 
 def test_the_first_line_of_a_guess_that_answers_is_that_of_the_kind_found_now(tmp_path, madeup_out):
-    """Ruling Q12: a guess answers while its own order is still the guess, and its first line is the sentence of the kind the rule
-    gives now, not that of the kind saved with the case. A cart that was "not sure" for an order whose PDF came in since says that
-    the order was sent already; the case is the same one, and nothing of it is written. The other way round: the order of a guess
-    "already sent" whose confirmation turned out to have failed is "not sure" at the next capture."""
+    """A guess answers while its own order is still the guess, and its first line is the sentence of the kind the rule gives now,
+    not that of the kind saved with the case. A cart that was "not sure" for an order whose PDF came in since says that the order
+    was sent already; the case is the same one, and nothing of it is written. The other way round: the order of a guess "already
+    sent" whose confirmation turned out to have failed is "not sure" at the next capture."""
     for language, not_sure, sent in (("nl", NOT_SURE_NL, SENT_NL), ("en", NOT_SURE_EN, SENT_EN)):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             exported(r, tmp_path / language, "earlier.csv", {"250960": OWN}, at=EIGHT - DAY)
@@ -2948,11 +2940,11 @@ def test_the_first_line_of_a_guess_that_answers_is_that_of_the_kind_found_now(tm
 
 
 def test_a_guess_the_buyer_acted_on_answers_only_while_its_order_is_still_the_guess(capture_server, tmp_path):
-    """Ruling Q18, which amends Q2 (a): for every guess, also one the buyer acted on, the rule of the cart's order is asked again
-    when its page or its cart comes. The buyer chose "Onopgelost" on a guess, gave the export of the cart's own order and reloaded:
-    a new case is opened for that order, found by the items, and its bar is shown. The guess he acted on is never replaced and
-    never changed: its files are what they were, and it is still on the review page. While the order found now is still the
-    case's guess, or none is found, the guess answers, as a guess that he confirmed and closed does."""
+    """For every guess, also one the buyer acted on, the rule of the cart's order is asked again when its page or its cart comes.
+    The buyer chose "Onopgelost" on a guess, gave the export of the cart's own order and reloaded: a new case is opened for that
+    order, found by the items, and its bar is shown. The guess he acted on is never replaced and never changed: its files are what
+    they were, and it is still on the review page. While the order found now is still the case's guess, or none is found, the
+    guess answers, as a guess that he confirmed and closed does."""
     r = capture_server
     released(r, tmp_path, "250970", OWN, at=EIGHT - DAY)                        # only an order that was sent: a guess
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -2990,10 +2982,10 @@ def test_a_guess_the_buyer_acted_on_answers_only_while_its_order_is_still_the_gu
 
 
 def test_a_press_of_the_close_button_that_closed_nothing_is_no_act(tmp_path, madeup_out):
-    """Q2 (a) and (b), the review's blocking finding: a press of the close button that left the guess in review and carried nothing
-    out, with no item decided, is no act of the buyer. The bar keeps the first line of the guess, with its reason in the summary,
-    and the guess is still checked again: once the export of the cart's own order is filed, the reload that the line itself asks
-    for opens a case for that order, and the guess is finished as replaced."""
+    """A press of the close button that left the guess in review and carried nothing out, with no item decided, is no act of the
+    buyer. The bar keeps the first line of the guess, with its reason in the summary, and the guess is still checked again: once
+    the export of the cart's own order is filed, the reload that the line itself asks for opens a case for that order, and the
+    guess is finished as replaced."""
     for language, sentence in (("nl", SENT_NL), ("en", SENT_EN)):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             released(r, tmp_path / language, "250960", OWN, at=EIGHT - DAY)
@@ -3017,11 +3009,11 @@ def test_a_press_of_the_close_button_that_closed_nothing_is_no_act(tmp_path, mad
 @pytest.mark.parametrize("act", ["nothing", "close press", "decision", "write", "message", "undo", "close that closed", "close that carried out",
                                  "close that wrote", "close that sent"])
 def test_each_act_on_a_guess_makes_it_stand(capture_server, tmp_path, act):
-    """Q2 (a), clause by clause, on a guess whose files hold one trace alone: a decision of the buyer, a line in the write log, a
+    """Each act by itself, on a guess whose files hold one trace alone: a decision of the buyer, a line in the write log, a
     message sent, an undo, a close that closed the case and a close that carried something out (an item, a write or a message in
-    its record) each make the guess stand: it is not replaced and not changed when the cart's own order is found. A guess without any of them, and one with only a press of the
-    close button that left it in review and carried nothing out, is replaced. Either way the rule is asked again and a case is
-    opened for the order found now (ruling Q18)."""
+    its record) each make the guess stand: it is not replaced and not changed when the cart's own order is found. A guess without
+    any of them, and one with only a press of the close button that left it in review and carried nothing out, is replaced. Either
+    way the rule is asked again and a case is opened for the order found now."""
     r = capture_server
     released(r, tmp_path, "250960", OWN, at=EIGHT - DAY)
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -3055,10 +3047,10 @@ def test_each_act_on_a_guess_makes_it_stand(capture_server, tmp_path, act):
 
 
 def test_a_guess_with_one_item_decided_keeps_its_line_and_is_never_replaced(tmp_path, madeup_out):
-    """Q2 (a) and (b), the review's findings 1 and 7 (its s_partial_close): the buyer decided one item of three on a guess and
-    pressed close, which left the case in review. Its first line stays in the bar while the saved result is in review, and goes
-    once the buyer closed the case. The decision is an act: the guess is never replaced and never changed, also when the cart's
-    own order is found for sure later, for which a case of its own is then opened (ruling Q18)."""
+    """The buyer decided one item of three on a guess and pressed close, which left the case in review. Its first line stays in
+    the bar while the saved result is in review, and goes once the buyer closed the case. The decision is an act: the guess is
+    never replaced and never changed, also when the cart's own order is found for sure later, for which a case of its own is then
+    opened."""
     for language, sentence, reason in (("nl", SENT_NL, "1 reden voor de inkoper"), ("en", SENT_EN, "1 reason for the buyer")):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             released(r, tmp_path / language, "260001", (*OWN, "KM-9003"), at=EIGHT - DAY)
@@ -3097,10 +3089,10 @@ def folder_bytes(r: Running, case_id: str) -> dict[str, bytes]:
 
 
 def test_a_grey_case_the_buyer_closed_is_left_as_it_is(capture_server, tmp_path, monkeypatch):
-    """Q2 (d): a case without an order is replaced only while it is in review. One that the buyer closed answers while no order is
-    found, and is left exactly as it is once the order is filed: no mark, not even for a moment, no second record, its supplier
-    kept, every file byte for byte; the new case answers from then on. A case without an order that is in review is replaced
-    whatever was decided in it: nothing was compared in it, and its files stay."""
+    """A case without an order is replaced only while it is in review. One that the buyer closed answers while no order is found,
+    and is left exactly as it is once the order is filed: no mark, not even for a moment, no second record, its supplier kept,
+    every file byte for byte; the new case answers from then on. A case without an order that is in review is replaced whatever
+    was decided in it: nothing was compared in it, and its files stay."""
     r = capture_server
     written, real = [], server_module._write_json
     monkeypatch.setattr(server_module, "_write_json", lambda path, data: written.append(path.parent.name) or real(path, data))
@@ -3135,10 +3127,10 @@ def test_a_grey_case_the_buyer_closed_is_left_as_it_is(capture_server, tmp_path,
 
 
 def test_a_grey_case_of_an_earlier_day_is_replaced_when_the_cart_finds_its_order(capture_server, tmp_path, monkeypatch):
-    """Q2 (e), the review's finding 9a: when a new case with an order is opened for a cart, the cases without an order that hold the
-    same cart and are still in review are finished as replaced, of any day, although the cart is looked for among the capture cases
-    of the day only. One that the buyer closed, one whose result cannot be read, and a case without an order of another cart, are
-    left as they are. They are looked for when a new case with an order is opened, not at every capture."""
+    """When a new case with an order is opened for a cart, the cases without an order that hold the same cart and are still in
+    review are finished as replaced, of any day, although the cart is looked for among the capture cases of the day only. One that
+    the buyer closed, one whose result cannot be read, and a case without an order of another cart, are left as they are. They are
+    looked for when a new case with an order is opened, not at every capture."""
     r = capture_server
     clock = [datetime(2026, 11, 9, 15, 0)]
     r.server.deps = r.deps.model_copy(update={"clock": lambda: clock[0]})
@@ -3174,9 +3166,9 @@ def test_a_grey_case_of_an_earlier_day_is_replaced_when_the_cart_finds_its_order
 
 
 def test_a_decision_saved_before_the_mark_takes_the_mark_back(capture_server, tmp_path, monkeypatch):
-    """Q2 (f): the replacement writes the mark and then reads the case again. A decision that the buyer saved on the guess right
-    before the mark, after the pre-check last looked at the case, is found then: the mark is taken back, capture.json holds what it
-    held, and the guess is left as it is, in review and on the review page, where its close carries the decision out."""
+    """The replacement writes the mark and then reads the case again. A decision that the buyer saved on the guess right before
+    the mark, after the pre-check last looked at the case, is found then: the mark is taken back, capture.json holds what it held,
+    and the guess is left as it is, in review and on the review page, where its close carries the decision out."""
     r = capture_server
     released(r, tmp_path, "250986", OWN, at=EIGHT - DAY)
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -3227,8 +3219,8 @@ def test_a_decision_saved_before_the_mark_takes_the_mark_back(capture_server, tm
     assert capture_meta(r, guess_two["case_id"]) == held_two and result_of(r, guess_two["case_id"])["status"] == "review"
     assert close_records(r, guess_two["case_id"]) == [] and guess_two["case_id"] in open_cases(r)
     # the same state once more, now with the case that replaced it gone and that case's order out of the store: the capture that
-    # meets the guess takes the mark back and is answered by the guess itself, whose order is the guess again (what _was_replaced
-    # returns after the mark is taken back: the check's mutant N14)
+    # meets the guess takes the mark back and is answered by the guess itself, whose order is the guess again (this rests on what
+    # _was_replaced returns after the mark is taken back)
     (case_two.root / "capture.json").write_text(json.dumps(marked), encoding="utf-8")
     shutil.rmtree(r.settings.cases_root / marked["replaced_by"])
     shutil.rmtree(r.deps.store.root / "250989")
@@ -3246,11 +3238,11 @@ def _reported(r: Running, listed: list[str]) -> list[str]:
 
 
 def test_a_number_typed_into_the_cart_leaves_no_stale_case(capture_server, tmp_path):
-    """Ruling Q13: capture.json keeps the lines digest, the cart without the number its page states. The buyer followed the bar of
-    a guess and typed the order's number in the cart's reference field: that page is another cart, found by its number, and its
-    new case replaces the guess of the same lines, which is off the review page and out of the digest. The same for a case without
-    a PO. A guess the buyer decided on stays exactly as it is. A capture.json of before this round holds no lines digest and is
-    matched by its cart digest alone, as before, so the case of such a cart with another number is not found."""
+    """The file capture.json keeps the lines digest, the cart without the number its page states. The buyer followed the bar of a
+    guess and typed the order's number in the cart's reference field: that page is another cart, found by its number, and its new
+    case replaces the guess of the same lines, which is off the review page and out of the digest. The same for a case without a
+    PO. A guess the buyer decided on stays exactly as it is. A capture.json written before the lines digest was kept holds none
+    and is matched by its cart digest alone, so the case of such a cart with another number is not found."""
     r = capture_server
     root = r.settings.cases_root
     exported(r, tmp_path, "earlier.csv", {"260001": OWN}, at=EIGHT - DAY)
@@ -3284,7 +3276,7 @@ def test_a_number_typed_into_the_cart_leaves_no_stale_case(capture_server, tmp_p
     assert (beside["po_number"], beside["case_id"]) == ("260003", "260003_20261112T090001")
     assert folder_bytes(r, decided["case_id"]) == left and "replaced_by" not in capture_meta(r, decided["case_id"])
     assert decided["case_id"] in open_cases(r)
-    # a capture.json of before this round: no lines digest, matched by its cart digest alone
+    # a capture.json written before the lines digest was kept: matched by its cart digest alone
     single = ("KM-9007",)
     exported(r, tmp_path, "single.csv", {"260004": single}, at=EIGHT - DAY)
     before = post(r, cart_page(single))[1]
@@ -3298,9 +3290,9 @@ def test_a_number_typed_into_the_cart_leaves_no_stale_case(capture_server, tmp_p
 
 
 def test_a_failed_case_of_the_same_lines_is_never_replaced(capture_server, tmp_path):
-    """Ruling Q13 beside the brief's rule that a failed case is never reused: the cases of the same lines that a new case replaces
-    are cases that could answer. A guess whose run failed, and a case without a PO whose run failed, are left exactly as they are
-    when the cart with its number typed opens its case: their failed result stays, to be looked at."""
+    """A failed case is never reused, and never replaced either: the cases of the same lines that a new case replaces are cases
+    that could answer. A guess whose run failed, and a case without a PO whose run failed, are left exactly as they are when the
+    cart with its number typed opens its case: their failed result stays, to be looked at."""
     r = capture_server
     exported(r, tmp_path, "earlier.csv", {"260001": OWN}, at=EIGHT - DAY)
     healthy = r.server.deps
@@ -3332,11 +3324,11 @@ SHOP_A, SHOP_B = "http://shop-a.example.com/cart", "http://shop-b.example.org/ca
 
 
 def test_the_cases_of_the_same_lines_are_matched_within_one_webshop(tmp_path, madeup_out):
-    """The clean-up's ruling D1 on what "one cart" is in Q13: a new case with a PO replaces a case of the same lines digest only
-    when that case's capture.json holds the host of the new case's page. The guess of a cart at one webshop stays when a cart of
-    the same lines at another webshop, which states its number, opens its case (the check's d2_basis: the two carts differ in the
-    price basis alone, which the digest leaves out); the cart with its number at the first webshop does replace it. A
-    capture.json without a host is matched as before. An empty cart table has no line, so it is never matched by its lines
+    """What counts as one cart when a new case replaces the cases of the same lines: a new case with a PO replaces a case of the
+    same lines digest only when that case's capture.json holds the host of the new case's page. The guess of a cart at one webshop
+    stays when a cart of the same lines at another webshop, which states its number, opens its case (the two carts differ in the
+    price basis alone, which the digest leaves out); the cart with its number at the first webshop does replace it. A capture.json
+    without a host is matched by its lines digest alone. An empty cart table has no line, so it is never matched by its lines
     digest: the case of an empty table stays, at another webshop and at its own."""
     clock = [NINE]
     with running(tmp_path, madeup_out) as r:
@@ -3353,7 +3345,7 @@ def test_the_cases_of_the_same_lines_are_matched_within_one_webshop(tmp_path, ma
         assert capture_meta(r, other["case_id"])["lines_digest"] == capture_meta(r, guess["case_id"])["lines_digest"]
         assert "replaced_by" not in capture_meta(r, guess["case_id"]) and result_of(r, guess["case_id"])["status"] == "review"
         assert guess["case_id"] in open_cases(r) and close_records(r, guess["case_id"]) == []
-        # a capture.json without a host: matched as before, by its lines digest alone
+        # a capture.json without a host: matched by its lines digest alone
         old = post(r, cart_page(("KM-9003", "KM-9004")), url=SHOP_A)[1]
         meta = capture_meta(r, old["case_id"])
         (root / old["case_id"] / "capture.json").write_text(json.dumps({k: v for k, v in meta.items() if k != "host"}), encoding="utf-8")
@@ -3379,9 +3371,9 @@ def test_the_cases_of_the_same_lines_are_matched_within_one_webshop(tmp_path, ma
 
 
 def test_a_case_of_the_same_lines_with_a_later_id_is_left_alone(capture_server, tmp_path):
-    """Q13 (b), the check's mutant A5: the cases of the same lines that a new case replaces are those not opened after it, by the
-    times in their ids. With a clock that stands still an untouched guess of the same lines can hold an id one second later than
-    the new case (its page was checked a second time after a run that failed): that guess is left alone."""
+    """The cases of the same lines that a new case replaces are those not opened after it, by the times in their ids. With a clock
+    that stands still an untouched guess of the same lines can hold an id one second later than the new case (its page was checked
+    a second time after a run that failed): that guess is left alone."""
     r = capture_server
     exported(r, tmp_path, "earlier.csv", {"260001": OWN, "260002": ("KM-9003", "KM-9004")}, at=EIGHT - DAY)
     healthy = r.server.deps
@@ -3402,10 +3394,9 @@ def test_a_case_of_the_same_lines_with_a_later_id_is_left_alone(capture_server, 
 
 
 def test_a_replaced_case_whose_result_says_review_is_finished_again(capture_server, tmp_path):
-    """Q11 (b), the check's mutant A17: a marked case that holds the record of its replacement is finished only when its result
-    is closed as well. When a close of the review page wrote its stale result between the finish's two writes, the result says
-    review while the replacement is the last record: the next capture that meets the case, and the server's start, close it
-    again."""
+    """A marked case that holds the record of its replacement is finished only when its result is closed as well. When a close of
+    the review page wrote its stale result between the finish's two writes, the result says review while the replacement is the
+    last record: the next capture that meets the case, and the server's start, close it again."""
     r = capture_server
     html = cart_page()
     grey = post(r, html)[1]
@@ -3428,9 +3419,9 @@ def test_a_replaced_case_whose_result_says_review_is_finished_again(capture_serv
 
 
 def test_a_refused_decision_takes_only_its_own_line_out(capture_server, tmp_path, monkeypatch):
-    """The clean-up's ruling D3: a decision that is refused after its append, because the case was marked meanwhile, takes its own
-    line out of decisions.jsonl and no other. A line that another decision appended in the same instant, after this decision
-    measured the file and before it appended, stays: the file's tail is compared with the line that was appended."""
+    """A decision that is refused after its append, because the case was marked meanwhile, takes its own line out of
+    decisions.jsonl and no other. A line that another decision appended in the same instant, after this decision measured the file
+    and before it appended, stays: the file's tail is compared with the line that was appended."""
     r = capture_server
     html = cart_page()
     grey = post(r, html)[1]
@@ -3475,13 +3466,13 @@ def test_a_refused_decision_takes_only_its_own_line_out(capture_server, tmp_path
 
 
 def test_yesterdays_untouched_guess_is_replaced_when_the_same_cart_opens_a_case_today(tmp_path, madeup_out):
-    """Ruling Q13 (b): when a new case with a PO is opened, every capture case of any day that holds the same lines and may still
-    be replaced goes with the earlier cases of the page and the cart: yesterday's guess on which the buyer did nothing is finished
-    as replaced when the same cart opens a case today, a case of an order found for sure and a case that is a guess again. A guess
-    of yesterday that the buyer acted on stays, and so does a case of other lines (the same item at another price). A capture.json
-    of before this round, without a lines digest, is matched by its cart digest, so yesterday's untouched guess of the same cart is
-    replaced as well. The page of yesterday's guess itself is answered by its own case while its order is still the guess: nothing
-    else changes in which case answers."""
+    """When a new case with a PO is opened, every capture case of any day that holds the same lines and may still be replaced goes
+    with the earlier cases of the page and the cart: yesterday's guess on which the buyer did nothing is finished as replaced when
+    the same cart opens a case today, a case of an order found for sure and a case that is a guess again. A guess of yesterday
+    that the buyer acted on stays, and so does a case of other lines (the same item at another price). A capture.json written
+    before the lines digest was kept is matched by its cart digest, so yesterday's untouched guess of the same cart is replaced as
+    well. The page of yesterday's guess itself is answered by its own case while its order is still the guess: nothing else
+    changes in which case answers."""
     clock = [datetime(2026, 11, 11, 15, 0)]
     with running(tmp_path, madeup_out) as r:
         r.server.deps = r.deps.model_copy(update={"clock": lambda: clock[0]})
@@ -3494,7 +3485,7 @@ def test_yesterdays_untouched_guess_is_replaced_when_the_same_cart_opens_a_case_
         assert all(texts_of(answer)[0].startswith("De assistent weet niet zeker") for answer in yesterday.values())
         case, items = _items(r, yesterday[duo]["case_id"])
         decide(case, items[0]["item_id"], "unresolved")                         # the buyer acted on the guess of the duo
-        old = root / yesterday[single]["case_id"] / "capture.json"              # the guess of the single item is of before this round
+        old = root / yesterday[single]["case_id"] / "capture.json"              # the single item's guess, written before the lines digest was kept
         old.write_text(json.dumps({name: value for name, value in json.loads(old.read_text(encoding="utf-8")).items()
                                    if name != "lines_digest"}), encoding="utf-8")
         left = folder_bytes(r, yesterday[duo]["case_id"]), folder_bytes(r, yesterday["other lines"]["case_id"])
@@ -3516,8 +3507,8 @@ def test_yesterdays_untouched_guess_is_replaced_when_the_same_cart_opens_a_case_
 
 
 def test_a_try_out_cart_and_a_webshops_cart_of_the_same_lines_are_never_mixed(tmp_path, madeup_out):
-    """Ruling Q13 (a): the lines digest of a try-out cart holds the try-out's mark, as its cart digest does. So the case of a
-    try-out cart never replaces the guess of a webshop's cart with the same lines, and the other way round."""
+    """The lines digest of a try-out cart holds the try-out's mark, as its cart digest does. So the case of a try-out cart never
+    replaces the guess of a webshop's cart with the same lines, and the other way round."""
     with running(tmp_path, madeup_out, settings=OPEN) as r:
         filed(r, "250201", -DAY)                                                # the order of the made-up set, filed yesterday
         po = r.deps.store.as_it_stands("250201")
@@ -3548,10 +3539,9 @@ def test_a_try_out_cart_and_a_webshops_cart_of_the_same_lines_are_never_mixed(tm
 
 
 def test_a_cart_without_an_order_is_replaced_by_a_guess_too(tmp_path, madeup_out):
-    """Q2 (c) and (e), the check's finding 5 (its mutants W5 and W1): under ruling Q1 the order that comes for a cart without one
-    is usually a guess, an order exported on an earlier day or with an item more than the cart. On the same page that guess opens
-    a new case, and the case without a PO is finished as replaced; on the next day, in other bytes, the guess of that day replaces
-    the case without a PO of the day before as well."""
+    """The order that comes for a cart without one is usually a guess: an order exported on an earlier day or with an item more
+    than the cart. On the same page that guess opens a new case, and the case without a PO is finished as replaced; on the next
+    day, in other bytes, the guess of that day replaces the case without a PO of the day before as well."""
     clock = [datetime(2026, 11, 11, 15, 0)]
     with running(tmp_path, madeup_out) as r:
         r.server.deps = r.deps.model_copy(update={"clock": lambda: clock[0]})
@@ -3581,11 +3571,10 @@ def test_a_cart_without_an_order_is_replaced_by_a_guess_too(tmp_path, madeup_out
 
 
 def test_a_marked_case_is_off_the_review_page_and_refuses_a_decision_a_close_and_an_undo(capture_server, tmp_path, monkeypatch):
-    """Q2 (f), the review's finding 6 (its s_late_decision and s_cut_same_bytes): a replacement cut off between the mark and the
-    finish leaves the earlier case marked while its result is still in review. From the mark on the review page does not offer
-    it, and a decision, a close and an undo on it are refused, so that no decision is saved on it that would be lost at the
-    finish. The page of the capture that was cut off does not finish the case: the new case holds those bytes and answers at once.
-    The same cart in a page of other bytes does."""
+    """A replacement cut off between the mark and the finish leaves the earlier case marked while its result is still in review.
+    From the mark on the review page does not offer it, and a decision, a close and an undo on it are refused, so that no decision
+    is saved on it that would be lost at the finish. The page of the capture that was cut off does not finish the case: the new
+    case holds those bytes and answers at once. The same cart in a page of other bytes does."""
     r = capture_server
     root = r.settings.cases_root
 
@@ -3641,9 +3630,9 @@ def test_a_marked_case_is_off_the_review_page_and_refuses_a_decision_a_close_and
     assert undo(holder, entry_id, r.deps) is not None and len(log.read_text(encoding="utf-8").splitlines()) == 3
 
 
-def test_the_reviews_lost_decision_is_kept_now(tmp_path, madeup_out):
-    """The review's failing sequence of its finding 6 (seed 222 of its search, minimised), with what it gives now. There, the cart's
-    own order got its PDF, another order without one was found in its place, the guess was marked and its finish cut off, and a
+def test_a_decision_saved_on_a_guess_is_carried_out_at_the_close(tmp_path, madeup_out):
+    """A sequence in which an earlier version lost a decision of the buyer, with what it gives now. In that version the cart's own
+    order got its PDF, another order without one was found in its place, the guess was marked and its finish cut off, and a
     decision saved on it meanwhile was lost. Now the guess's order is still the order the cart is compared with, as a guess, so
     the guess answers, nothing is marked, and the decision is carried out at the close."""
     clock = [datetime(2026, 11, 13, 8, 34, 35)]
@@ -3659,7 +3648,7 @@ def test_the_reviews_lost_decision_is_kept_now(tmp_path, madeup_out):
         released(r, tmp_path, "260007", four, supplier="S21", at=datetime(2026, 11, 13, 8, 34, 37).timestamp())
         clock[0] = datetime(2026, 11, 13, 8, 45, 45)
         assert order_of(r, tmp_path, html, now=clock[0]) == ("260007", ALREADY_SENT)
-        again = post(r, html)[1]                                                 # the same case, with the line of the kind found now (Q12)
+        again = post(r, html)[1]                                                 # the same case, with the line of the kind found now
         assert (again["case_id"], texts_of(again)[0]) == (guess["case_id"], SENT_EN.format(po="260007"))
         assert case_folders(r) == [guess["case_id"]] and "replaced_by" not in capture_meta(r, guess["case_id"])
         case, [item] = _items(r, guess["case_id"])
@@ -3673,10 +3662,9 @@ def test_the_reviews_lost_decision_is_kept_now(tmp_path, madeup_out):
 
 
 def test_a_standing_case_that_holds_the_page_answers_before_any_later_case_of_the_cart(tmp_path, madeup_out):
-    """Q2 (h), the review's finding 20: of the earlier cases the one opened last decides, with one exception. A standing case that
-    holds the page itself answers at once: the cart is not read, and a later case of the same cart of that day is not looked at.
-    So the page of the first day is answered by the case of the first day, and the same cart in the bytes of the second day by the
-    case of the second day."""
+    """Of the earlier cases the one opened last decides, with one exception. A standing case that holds the page itself answers at
+    once: the cart is not read, and a later case of the same cart of that day is not looked at. So the page of the first day is
+    answered by the case of the first day, and the same cart in the bytes of the second day by the case of the second day."""
     clock = [NINE]
     with running(tmp_path, madeup_out) as r:
         r.server.deps = r.deps.model_copy(update={"clock": lambda: clock[0]})
@@ -3696,8 +3684,8 @@ def test_a_standing_case_that_holds_the_page_answers_before_any_later_case_of_th
 
 
 def test_a_guess_answers_while_no_order_is_found_now(capture_server, tmp_path):
-    """Q2 (c): a guess on which nothing was done keeps answering while no order at all is found now, as when its order was changed
-    and holds none of the cart's items any more. No case without an order is opened in its place."""
+    """A guess on which nothing was done keeps answering while no order at all is found now, as when its order was changed and
+    holds none of the cart's items any more. No case without an order is opened in its place."""
     r = capture_server
     exported(r, tmp_path, "old.csv", {"250951": (*OWN, "KM-9003")}, at=EIGHT - DAY)
     html = cart_page()
@@ -3710,9 +3698,9 @@ def test_a_guess_answers_while_no_order_is_found_now(capture_server, tmp_path):
 
 
 def test_a_case_without_an_order_replaces_nothing(capture_server):
-    """Rule 2: only a case with an order replaces an earlier one. A cart without an order that comes again on a later day in other
-    bytes opens a case of that day; when the page of the first day comes then, the case opened last answers, and the case of the
-    first day is left as it is: not marked, in review."""
+    """Only a case with an order replaces an earlier one. A cart without an order that comes again on a later day in other bytes
+    opens a case of that day; when the page of the first day comes then, the case opened last answers, and the case of the first
+    day is left as it is: not marked, in review."""
     r = capture_server
     clock = [NINE]
     r.server.deps = r.deps.model_copy(update={"clock": lambda: clock[0]})
@@ -3726,9 +3714,9 @@ def test_a_case_without_an_order_replaces_nothing(capture_server):
 
 
 def test_a_case_that_is_no_capture_case_stands(capture_server, tmp_path):
-    """Rule 2: only a case of the capture server is checked again. An earlier case that holds the page and was opened otherwise (by
-    the batch or an upload: no capture.json in its folder) stands, also without an order: it answers the page, and no case is
-    opened for the order found now."""
+    """Only a case of the capture server is checked again. An earlier case that holds the page and was opened otherwise (by the
+    batch or an upload: no capture.json in its folder) stands, also without an order: it answers the page, and no case is opened
+    for the order found now."""
     r = capture_server
     html = cart_page()
     saved = tmp_path / "cart.html"
@@ -3744,9 +3732,9 @@ def test_a_case_that_is_no_capture_case_stands(capture_server, tmp_path):
 
 
 def test_a_found_case_keeps_answering_when_a_second_order_is_filed(capture_server, tmp_path):
-    """Q2 (g) and rule 2: a case whose order was found, by its number or as the one order of today with exactly the cart's items,
-    keeps answering the same cart of that day, whatever is filed later: here a second order with the same items, with which the
-    cart would now be compared as a guess. No case is opened behind the buyer, and the changes the aid prepared stay."""
+    """A case whose order was found, by its number or as the one order of today with exactly the cart's items, keeps answering the
+    same cart of that day, whatever is filed later: here a second order with the same items, with which the cart would now be
+    compared as a guess. No case is opened behind the buyer, and the changes the aid prepared stay."""
     r = capture_server
     exported(r, tmp_path, "first.csv", {"250931": OWN})
     html = cart_page(prices={"KM-9001": "2,52"})
@@ -3762,8 +3750,8 @@ def test_a_found_case_keeps_answering_when_a_second_order_is_filed(capture_serve
 
 
 def test_a_guess_whose_files_cannot_be_read_is_left_as_it_is(capture_server, tmp_path):
-    """Q2 (a): what was done on a guess is read from its files. While one of them cannot be read, the guess is left as it is: no
-    case replaces it, also not the case that is opened for the order found now (ruling Q18: the rule is asked again for every
+    """What was done on a guess is read from its files. While one of them cannot be read, the guess is left as it is: no case
+    replaces it, also not the case that is opened for the order found now (the rule of the cart's order is asked again for every
     guess). Once the file can be read again and shows that nothing was done, the next capture that meets the guess replaces it."""
     r = capture_server
     released(r, tmp_path, "250960", OWN, at=EIGHT - DAY)
@@ -3803,7 +3791,7 @@ def test_the_server_starts_beside_a_capture_json_that_cannot_be_read(capture_ser
 
 
 def test_the_banner_of_a_cart_without_an_order_says_what_to_do(tmp_path, madeup_out):
-    """Rule 5: the banner of a cart without a PO says what to do, in the language of the settings."""
+    """The banner of a cart without a PO says what to do, in the language of the settings."""
     for language, sentence in (("nl", NO_PO_NL), ("en", NO_PO_EN)):
         with running(tmp_path / language, madeup_out, settings=SETTINGS.model_copy(update={"language": language})) as r:
             status, answer = post(r, cart_page())
@@ -3815,10 +3803,10 @@ class ProcessEnded(Exception):
 
 
 def test_a_replacement_cut_off_is_finished_at_the_next_capture_or_start(capture_server, tmp_path, monkeypatch):
-    """Amendment 5 and Task 36's ruling N20: the replaced case is marked in its capture.json before finish_replaced rewrites its
-    result, so that from that moment it answers no capture and the runner reports it in no digest, whatever step the process ends
-    at. A replacement cut off after the mark is finished when the same page comes again, or when the server starts; one cut off
-    before the mark is made at the next capture of the page, which the new case answers."""
+    """The replaced case is marked in its capture.json before finish_replaced rewrites its result, so that from that moment it
+    answers no capture and the runner reports it in no digest, whatever step the process ends at. A replacement cut off after the
+    mark is finished when the same page comes again, or when the server starts; one cut off before the mark is made at the next
+    capture of the page, which the new case answers."""
     r = capture_server
     real = server_module.finish_replaced
 
@@ -3880,10 +3868,10 @@ def test_a_replacement_cut_off_is_finished_at_the_next_capture_or_start(capture_
 
 
 def test_a_decision_in_the_instant_of_the_mark_is_taken_out_again(capture_server, tmp_path, monkeypatch):
-    """Ruling Q11 (a): the review page and the capture server are two processes without a lock. A replacement that falls between
-    decide's look at the mark and its append is not seen by that look, so decide looks again after it appended: the case was
-    marked meanwhile, so it takes its line out again and refuses as for a marked case. Nothing is left in decisions.jsonl (the
-    file is gone when it held nothing before, else it holds its earlier bytes), and the case ends as replaced."""
+    """The review page and the capture server are two processes without a lock. A replacement that falls between decide's look at
+    the mark and its append is not seen by that look, so decide looks again after it appended: the case was marked meanwhile, so
+    it takes its line out again and refuses as for a marked case. Nothing is left in decisions.jsonl (the file is gone when it
+    held nothing before, else it holds its earlier bytes), and the case ends as replaced."""
     r = capture_server
     looked = app_module._saved_result
     released(r, tmp_path, "260001", OWN, at=EIGHT - DAY)                        # only an order that was sent: a guess
@@ -3915,11 +3903,10 @@ def test_a_decision_in_the_instant_of_the_mark_is_taken_out_again(capture_server
 
 
 def test_a_close_in_the_instant_of_the_mark_leaves_a_replaced_case(capture_server, tmp_path, monkeypatch):
-    """Ruling Q11 (b): close_case looks at the mark again right before it writes the result back, and refuses as for a marked case
-    when the mark is there now; nothing of the close is written. When the mark comes after that second look, the close writes its
-    stale result (in review) and its record after the replacement's: the next reading of the marked case (a capture that meets
-    it, the server's start) finishes it again, so that it ends as a replaced case: the result closed, the replacement its last
-    record."""
+    """close_case looks at the mark again right before it writes the result back, and refuses as for a marked case when the mark
+    is there now; nothing of the close is written. When the mark comes after that second look, the close writes its stale result
+    (in review) and its record after the replacement's: the next reading of the marked case (a capture that meets it, the server's
+    start) finishes it again, so that it ends as a replaced case: the result closed, the replacement its last record."""
     r = capture_server
     released(r, tmp_path, "260001", OWN, at=EIGHT - DAY)
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -4017,10 +4004,10 @@ def test_a_close_in_the_instant_of_the_mark_leaves_a_replaced_case(capture_serve
 
 
 def test_the_close_looks_at_the_mark_after_it_read_the_result_again(capture_server, tmp_path, monkeypatch):
-    """Ruling Q11 (b) together with Task 44's reading again of the saved result (its S6): in one close the saved result is read
-    again first, and the mark is looked at after that reading and right before the write. A replacement that falls while the
-    result is read again is therefore seen: the close is refused as for a marked case and writes nothing, so the case stays
-    finished as replaced. A close during which nothing replaced the case reads again and writes as before."""
+    """In one close the saved result is read again first, and the mark is looked at after that reading and right before the write.
+    A replacement that falls while the result is read again is therefore seen: the close is refused as for a marked case and
+    writes nothing, so the case stays finished as replaced. A close during which nothing replaced the case reads again and writes
+    as before."""
     r = capture_server
     released(r, tmp_path, "260001", OWN, at=EIGHT - DAY)
     html = cart_page(prices={"KM-9002": "44,00"})
@@ -4126,10 +4113,10 @@ def _ends_as_replaced(r: Running, old: str, new: str, folder: Path, now: list, s
 
 @pytest.mark.parametrize("cut", CUTS)
 def test_a_replacement_cut_off_inside_its_finish_is_finished_by_the_next_capture(tmp_path, madeup_out, monkeypatch, cut):
-    """Ruling Q15 (the check's finding of a regression): a replacement that was cut off at any point after the mark is finished by
-    the next capture that meets the earlier case, and never undone: the mark stays, the result is closed and the replacement is
-    recorded once, for a case without a PO and for a guess. A case without a PO that is marked, whose result is closed and that
-    holds no close record of the buyer, is such a cut-off, not a case the buyer closed. The digest names the new case only."""
+    """A replacement that was cut off at any point after the mark is finished by the next capture that meets the earlier case, and
+    never undone: the mark stays, the result is closed and the replacement is recorded once, for a case without a PO and for a
+    guess. A case without a PO that is marked, whose result is closed and that holds no close record of the buyer, is such a
+    cut-off, not a case the buyer closed. The digest names the new case only."""
     for earlier in ("grey", "guess"):
         folder = tmp_path / earlier
         d, s, now, html, old, new = _cut_off_inside_the_finish(folder, madeup_out, monkeypatch, cut, earlier)
@@ -4141,7 +4128,7 @@ def test_a_replacement_cut_off_inside_its_finish_is_finished_by_the_next_capture
 
 @pytest.mark.parametrize("cut", CUTS)
 def test_a_replacement_cut_off_inside_its_finish_is_finished_by_the_servers_start(tmp_path, madeup_out, monkeypatch, cut):
-    """Ruling Q15, the second reading: the server's start (finish_marked) finishes such a replacement as the next capture does."""
+    """The server's start (finish_marked) finishes such a replacement as the next capture does."""
     for earlier in ("grey", "guess"):
         folder = tmp_path / earlier
         d, s, now, html, old, new = _cut_off_inside_the_finish(folder, madeup_out, monkeypatch, cut, earlier)
@@ -4151,11 +4138,11 @@ def test_a_replacement_cut_off_inside_its_finish_is_finished_by_the_servers_star
 
 
 def test_a_cut_off_finish_is_finished_also_after_a_close_press_that_closed_nothing(capture_server, tmp_path, monkeypatch):
-    """Ruling Q15, found by the search: the buyer pressed "Zaak afsluiten" on a case without a PO with nothing decided, which left
-    it in review and is no act (Q2 (a)); its record of that press holds the status review. When the case's replacement is then cut
-    off between the closed result and the record, the closed result is the finish's, not the buyer's: the next reading finishes
-    the replacement. A case without a PO that the buyer did close holds a close record with the status closed, and keeps standing
-    as he left it, its mark taken back."""
+    """The buyer pressed "Zaak afsluiten" on a case without a PO with nothing decided, which left it in review and is no act; its
+    record of that press holds the status review. When the case's replacement is then cut off between the closed result and the
+    record, the closed result is the finish's, not the buyer's: the next reading finishes the replacement. A case without a PO
+    that the buyer did close holds a close record with the status closed, and keeps standing as he left it, its mark taken
+    back."""
     r = capture_server
     html = cart_page()
     grey = post(r, html)[1]
@@ -4192,11 +4179,11 @@ def test_a_cut_off_finish_is_finished_also_after_a_close_press_that_closed_nothi
 
 
 def test_no_digest_names_a_replaced_capture_case(tmp_path, madeup_out, monkeypatch):
-    """Amendment 5 (Task 36's ruling N20 for a capture case): a grey capture case that the runner listed for its next digest leaves
-    that list once it is replaced, and the digest names the case that replaced it, never the replaced one. So it is when the
-    replacement was cut off right after the mark, when the case is replaced after the runner looked at the capture cases and before
-    it made the digest of the same pass (the new case is then in the next digest), and when the capture.json of the replaced case
-    cannot be read at the pass: the runner then knows the replacement by the case's close record (ruling Q6)."""
+    """A grey capture case that the runner listed for its next digest leaves that list once it is replaced, and the digest names
+    the case that replaced it, never the replaced one. So it is when the replacement was cut off right after the mark, when the
+    case is replaced after the runner looked at the capture cases and before it made the digest of the same pass (the new case is
+    then in the next digest), and when the capture.json of the replaced case cannot be read at the pass: the runner then knows the
+    replacement by the case's close record."""
     def ended(case, by, at, language):
         raise ProcessEnded("after the mark, before the finish")
     for where in ("replaced", "cut off after the mark", "replaced during the pass", "replaced, its capture.json torn",
@@ -4276,8 +4263,8 @@ def test_a_case_replaced_during_the_pass_leaves_no_empty_digest_per_case(tmp_pat
 
 
 def test_the_runner_never_reports_a_replaced_case_whose_capture_json_cannot_be_read(tmp_path, madeup_out):
-    """Ruling Q6: the runner knows a replaced capture case by its close record as well. A case that was replaced and finished before
-    the runner ever saw it, and whose capture.json cannot be read at the pass, is not reported: it is in no digest, and the state
+    """The runner knows a replaced capture case by its close record as well. A case that was replaced and finished before the
+    runner ever saw it, and whose capture.json cannot be read at the pass, is not reported: it is in no digest, and the state
     never lists it among the captures reported."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"digest": "per_case"}))
     s = d.settings.model_copy(update={"po_store_root": d.store.root, "watched_folder": tmp_path / "inbox"})
@@ -4297,9 +4284,9 @@ def test_the_runner_never_reports_a_replaced_case_whose_capture_json_cannot_be_r
 
 
 def test_the_runner_recovers_a_case_finished_as_replaced_without_reporting_it(tmp_path, madeup_out):
-    """The runner's recovery (_recover) knows a replaced case by its close record as well as by its mark (the check's mutant S1):
-    a capture case finished as replaced that lacks dispositions.csv and whose capture.json cannot be read has its dispositions
-    recorded and is reported in no digest, and so is a confirmation case finished as replaced, which has no capture.json at all."""
+    """The runner's recovery (_recover) knows a replaced case by its close record as well as by its mark: a capture case finished
+    as replaced that lacks dispositions.csv and whose capture.json cannot be read has its dispositions recorded and is reported in
+    no digest, and so is a confirmation case finished as replaced, which has no capture.json at all."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"digest": "daily", "digest_time": "16:30"}))
     now = [NINE]
     s = d.settings.model_copy(update={"po_store_root": d.store.root, "watched_folder": tmp_path / "inbox"})
@@ -4360,19 +4347,19 @@ def test_the_runner_reports_no_marked_capture_case_that_it_recovers(tmp_path, ma
         assert not log.exists() or log.read_text(encoding="utf-8") == "", digest
 
 
-# --- the try-out cart: served and taken in the test mode only (Task 41, rule 6 and amendment 3) ---
+# --- the try-out cart: served and taken in the test mode only ---
 
 OPEN = SETTINGS.model_copy(update={"test_mode": True, "authorization_limit": None})       # the settings under which try-outs are offered
 TODAY = date(2026, 11, 12)
 
 
 def test_a_try_out_cart_is_served_in_the_test_mode_only_and_by_a_safe_name(tmp_path, madeup_out):
-    """Rule 6 and amendment 3: the capture server serves GET /tryout/<name>.html from <cases_root>/tryout, for a name without path
-    parts, while try-outs are offered: test_mode true and no authorization limit set, as the part "Proefdraaien" offers one, with or
-    without --testshop. Any other name is 404, also a folder of such a name and a name the file system refuses, and so is every
-    name while try-outs are not offered. The route answers this PC's own host only: a Host of 127.0.0.1 or localhost, alone or with
-    any port, as the review page's own-host check asks; any other Host, none, or more than one is 404. The settings file is read
-    again before the page is served, so that the switch of the test mode on the settings tab counts at once."""
+    """The capture server serves GET /tryout/<name>.html from <cases_root>/tryout, for a name without path parts, while try-outs
+    are offered: test_mode true and no authorization limit set, as the part "Proefdraaien" offers one, with or without --testshop.
+    Any other name is 404, also a folder of such a name and a name the file system refuses, and so is every name while try-outs
+    are not offered. The route answers this PC's own host only: a Host of 127.0.0.1 or localhost, alone or with any port, as the
+    review page's own-host check asks; any other Host, none, or more than one is 404. The settings file is read again before the
+    page is served, so that the switch of the test mode on the settings tab counts at once."""
     with running(tmp_path / "open", madeup_out, testshop=False, settings=OPEN) as r:
         folder = r.settings.cases_root / "tryout"
         po = r.deps.store.as_it_stands("250201")
@@ -4418,11 +4405,11 @@ def test_a_try_out_cart_is_served_in_the_test_mode_only_and_by_a_safe_name(tmp_p
 
 
 def test_a_try_out_cart_is_taken_in_the_test_mode_only(tmp_path, madeup_out):
-    """Amendment 3: the capture server refuses a try-out cart page while try-outs are not offered, as the scan skips a try-out
-    document: 403, no case and no copy of the page, also for a page that a case made in the test mode would answer. The answer's
-    reason, which the bar shows, is a sentence in the settings' language; the line in capture.log is the scan's reason, as it was.
-    A real cart is taken as before. In the test mode the try-out's case answers its page, and a real cart with the same lines is
-    never answered from it, nor the try-out from a real cart's case."""
+    """The capture server refuses a try-out cart page while try-outs are not offered, as the scan skips a try-out document: 403,
+    no case and no copy of the page, also for a page that a case made in the test mode would answer. The answer's reason, which
+    the bar shows, is a sentence in the settings' language; the line in capture.log is the scan's reason. A real cart is taken as
+    usual. In the test mode the try-out's case answers its page, and a real cart with the same lines is never answered from it,
+    nor the try-out from a real cart's case."""
     with running(tmp_path, madeup_out, settings=OPEN) as r:
         po = r.deps.store.as_it_stands("250201")
         tryout = cart_html(po, "none", TODAY)
@@ -4458,14 +4445,14 @@ def test_a_try_out_cart_is_taken_in_the_test_mode_only(tmp_path, madeup_out):
 
 
 def test_the_documents_say_what_the_pre_check_does_with_the_order_of_a_cart():
-    """The documents of Task 41, each by a sentence that this task wrote: no string below stood in the documents before it. The
-    manual quotes the banner's lines as the server gives them and says when the aid is sure of an order (section 2.5), names the
-    reason of a guessed cart with its labels and what helps when the order is the wrong one (2.4), the rule of the cart's order, the
-    earlier case that answers, the mark and its finish, and the try-out shop (3.13), the try-out cart with its button, its question,
-    its note and its walk (3.17), what remains a limitation (4.9), the entry of the troubleshooting (5) and the buyer's guide (7);
-    the README and the extension's README say the same in short. The second review round added what a cart check does not compare,
-    the title of a guess, the lines digest and the cases of the same lines, the guess that is never replaced once the buyer acted
-    on it, the cut-off that is finished and never undone, and one word for the assistant in the guide."""
+    """What the documents say of the pre-check and the order of a cart, each point held by a sentence of its own. The manual
+    quotes the banner's lines as the server gives them and says when the aid is sure of an order (section 2.5), names the reason
+    of a guessed cart with its labels and what helps when the order is the wrong one (2.4), the rule of the cart's order, the
+    earlier case that answers, the mark and its finish, and the try-out shop (3.13), the try-out cart with its button, its
+    question, its note and its walk (3.17), what remains a limitation (4.9), the entry of the troubleshooting (5) and the buyer's
+    guide (7); the README and the extension's README say the same in short. Held as well: what a cart check does not compare, the
+    title of a guess, the lines digest and the cases of the same lines, the guess that is never replaced once the buyer acted on
+    it, the cut-off that is finished and never undone, and one word for the assistant in the guide."""
     manual = " ".join(Path("aid/MANUAL.md").read_text(encoding="utf-8").split())
     nl = STRINGS["nl"]
     outside = "Dit is een proefwinkelwagen: de assistent controleert hem alleen in de proefstand."
@@ -4595,9 +4582,9 @@ def test_the_documents_say_what_the_pre_check_does_with_the_order_of_a_cart():
 
 @pytest.mark.parametrize("decision, verdict", [("confirm", "match"), ("keep", "differences")])
 def test_a_cart_whose_look_the_buyer_confirmed_reads_as_settled(capture_server, madeup_out, decision, verdict):
-    """The check's proof: a cart whose small price difference a route wrote and could not verify. Before the buyer decides, the
-    line is a difference with the label of the look. After "Bevestigen" and the close the write counts as made, for the review
-    page and for the banner alike: the same cart reads as a match. After "Houden" it stays a difference."""
+    """A cart whose small price difference a route wrote and could not verify. Before the buyer decides, the line is a difference
+    with the label of the look. After "Bevestigen" and the close the write counts as made, for the review page and for the banner
+    alike: the same cart reads as a match. After "Houden" it stays a difference."""
     from aid.execution.writer import PreparedWriter, RetryingWriter, WriteLog
     from aid.review.app import _saved_result, decide
     from aid.review.i18n import STRINGS
@@ -4627,9 +4614,9 @@ def test_a_cart_whose_look_the_buyer_confirmed_reads_as_settled(capture_server, 
         assert "verschil" not in again["message"] and "terugzetten" not in price["text"]
 
 
-def test_the_bar_words_the_reasons_of_p26_of_a_change_the_rules_made():
-    """Found by the second reader of P26: a price that price_taken_over_suppliers takes over on a cart has a reason of its own, which
-    the bar words as it words today's reasons, in both languages, and so does a delivery date always taken over."""
+def test_the_bar_words_the_reasons_of_a_change_the_supplier_rules_made():
+    """A price that price_taken_over_suppliers takes over on a cart has a reason of its own, which the bar words as it words the
+    other reasons of a change, in both languages, and so does a delivery date always taken over."""
     from aid.capture_server import _AUTO_REASONS
     from aid.routing import DATE_TAKEN_OVER, PRICE_TAKEN_OVER
     assert _AUTO_REASONS["nl"][PRICE_TAKEN_OVER] == "prijsverschil altijd overgenomen voor deze leverancier"

@@ -1,36 +1,36 @@
 """What the settings tab of the review page shows and writes for the buyer, without gradio, so that it is tested without a page.
 
-The fourteen settings of the form (BUYER_FIELDS) are the buyer's rules: the two price thresholds, the days a delivery date may pass the
-supplier's lead time, the first cases of a supplier that always come to the buyer, the wait for a supplier's answer, the name under
-the messages, the digest and its time, the buyer's address, the language and the approver's address, the owner's own addresses
-of the test mode, which the page shows in the test mode only, and the two switches of package P26 (BUYER_SWITCHES): the delivery date
-always taken over, and a question to a supplier without an address sent to the sender of the e-mail its confirmation came in. A
-switch is a tick: shown as True or False, read back as True only for True (or the text "true"), never a problem, and changed only when
-it was set or taken off (a tick the form lacks is off). shown gives them as the form shows them: the two price values with a
-decimal comma in Dutch and a point in English, without trailing zeros beyond two decimals ("2", "2,5"; the euro amount with two
-decimals at least, "25,00"), the whole numbers as text, the own addresses with a comma between them and the rest as it is. parse
-reads the form's texts back, all of them or the fields named only: a number with a comma or a point as its decimal mark and at most
-two decimals, so that "1.000", a thousand as a Dutch buyer writes it, is refused and not read as 1; each number in its range, the
-time as HH:MM, the two addresses by the settings' address rule, the name one line of at most 80 characters (it may be empty), and the
-own addresses as a list: the text parted at its commas, each entry trimmed, an empty one passed over and one equal to an earlier one
-without regard to capitals dropped, and each one address with nothing around it (is_own_address of aid/settings.py), else the field
-is refused; an empty text is no own address at all. It gives the values to write and a problem per refused field, a short sentence
-in the page's language from i18n.STRINGS
-("settings_problem:<kind>"), never the value itself. changed_fields gives the fields whose text differs from the text the form
-was filled with: a save writes those and no other, so that a setting the buyer did not touch is never written.
+The fourteen settings of the form (BUYER_FIELDS) are the buyer's rules: the two price thresholds, the days a delivery date may pass
+the supplier's lead time, the first cases of a supplier that always come to the buyer, the wait for a supplier's answer, the name
+under the messages, the digest and its time, the buyer's address, the language and the approver's address, the owner's own addresses
+of the test mode, which the page shows in the test mode only, and the two switches (BUYER_SWITCHES): the delivery date always taken
+over, and a question to a supplier without an address sent to the sender of the e-mail its confirmation came in. A switch is a tick:
+shown as True or False, read back as True only for True (or the text "true"), never a problem, and changed only when it was set or
+taken off (a tick the form lacks is off). shown gives them as the form shows them: the two price values with a decimal comma in
+Dutch and a point in English, without trailing zeros beyond two decimals ("2", "2,5"; the euro amount with two decimals at least,
+"25,00"), the whole numbers as text, the own addresses with a comma between them and the rest as it is. parse reads the form's texts
+back, all of them or the fields named only: a number with a comma or a point as its decimal mark and at most two decimals, so that
+"1.000", a thousand as a Dutch buyer writes it, is refused and not read as 1; each number in its range, the time as HH:MM, the two
+addresses by the settings' address rule, the name one line of at most 80 characters (it may be empty), and the own addresses as a
+list: the text parted at its commas, each entry trimmed, an empty one passed over and one equal to an earlier one without regard to
+capitals dropped, and each one address with nothing around it (is_own_address of aid/settings.py), else the field is refused; an
+empty text is no own address at all. It gives the values to write and a problem per refused field, a short sentence in the page's
+language from i18n.STRINGS ("settings_problem:<kind>"), never the value itself. changed_fields gives the fields whose text differs
+from the text the form was filled with: a save writes those and no other, so that a setting the buyer did not touch is never
+written.
 
 The suppliers are the six settings that name a supplier (SUPPLIER_FIELDS): the address for the aid's questions, the lead time in
-days, the suppliers whose every case goes to the buyer, those the aid asks nothing by itself, and the two lists of package P26: those
-whose missing Incoterm is no question, and those whose price difference above the threshold is taken over. supplier_rows lists every
-supplier any of them names and supplier_shown gives one supplier as the supplier form shows it (SUPPLIER_PARTS: its address, its lead
-time and its four ticks). supplier_update gives the six settings with the parts given of one supplier changed and its other parts
-left as the settings hold them; supplier_changes gives the parts of the form that differ from what it was filled with, so that a save
-changes those only. with_supplier sets all six parts of a supplier (or adds it), and without_supplier takes it out of all six.
-A name the settings already hold is used exactly as they hold it, also with a space around it, since it is the supplier's name as
-the purchase order gives it; any other name is a typed one and is trimmed, and must have 1 to 80 characters on one line. A name
-chosen in the page's dropdown is used as the file had it, also when the file no longer holds it at the save (another browser tab
-took the supplier out meanwhile). Names are compared exactly as written. Nothing here writes a file: the page writes the values
-with update_settings_file (aid/settings.py), which writes the keys whose value changed and keeps every other character of the file.
+days, the suppliers whose every case goes to the buyer, those the aid asks nothing by itself, those whose missing Incoterm is no
+question, and those whose price difference above the threshold is taken over. supplier_rows lists every supplier any of them names
+and supplier_shown gives one supplier as the supplier form shows it (SUPPLIER_PARTS: its address, its lead time and its four ticks).
+supplier_update gives the six settings with the parts given of one supplier changed and its other parts left as the settings hold
+them; supplier_changes gives the parts of the form that differ from what it was filled with, so that a save changes those only.
+with_supplier sets all six parts of a supplier (or adds it), and without_supplier takes it out of all six. A name the settings
+already hold is used exactly as they hold it, also with a space around it, since it is the supplier's name as the purchase order
+gives it; any other name is a typed one and is trimmed, and must have 1 to 80 characters on one line. A name chosen in the page's
+dropdown is used as the file had it, also when the file no longer holds it at the save (another browser tab took the supplier out
+meanwhile). Names are compared exactly as written. Nothing here writes a file: the page writes the values with update_settings_file
+(aid/settings.py), which writes the keys whose value changed and keeps every other character of the file.
 """
 import re
 from collections.abc import Iterable, Mapping
@@ -39,7 +39,7 @@ from decimal import Decimal, InvalidOperation
 from aid.review.i18n import STRINGS
 from aid.settings import Settings, is_address, is_own_address
 
-BUYER_SWITCHES = ("always_take_delivery_date", "sender_as_supplier_address")      # the ticks of the form (P26)
+BUYER_SWITCHES = ("always_take_delivery_date", "sender_as_supplier_address")      # the ticks of the form
 BUYER_FIELDS = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "buyer_name",
                 "digest", "digest_time", "buyer_email", "language", "approver_email", "own_addresses", *BUYER_SWITCHES)
 SUPPLIER_FIELDS = ("supplier_emails", "supplier_lead_times", "review_suppliers", "messages_off_suppliers", "incoterm_not_needed_suppliers",

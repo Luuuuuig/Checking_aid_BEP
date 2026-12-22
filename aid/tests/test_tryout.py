@@ -197,10 +197,10 @@ def test_no_change_gives_no_difference(tmp_path, madeup_out):
 
 
 def test_every_made_up_po_is_given_with_every_change_and_none_asks_a_supplier(tmp_path, madeup_out):
-    """Ruling Y1 on the whole made-up set: every change on every made-up PO (the 20 of the made-up confirmations and the two that the
-    made-up exports give, known from an export only) passes the read-back (checked_confirmation), so is still given; run as the runner
-    runs a case with the parser, no action asks a supplier (R06, R07 and R08 ask) and none asks the approver (R10), and the one flag is
-    the change on the first line, so that nothing differs but the chosen change."""
+    """The whole made-up set: every change on every made-up PO (the 20 of the made-up confirmations and the two that the made-up
+    exports give, known from an export only) passes the read-back (checked_confirmation), so is given; run as the runner runs a case
+    with the parser, no action asks a supplier (R06, R07 and R08 ask) and none asks the approver (R10), and the one flag is the change
+    on the first line, so that nothing differs but the chosen change."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     for case_id in ("CART01", "CART02"):
         d.store.from_export(madeup_out / f"{case_id}_export.csv", EXPORT_COLUMNS)
@@ -222,11 +222,11 @@ def test_every_made_up_po_is_given_with_every_change_and_none_asks_a_supplier(tm
 
 
 def test_a_text_the_font_cannot_print_is_refused_before_anything_is_drawn(tmp_path, madeup_out):
-    """Ruling Y1, findings 1 and 2 (the reviewers' s1_font.py and s12_font_more.py): the built-in font of the PDF prints only the
-    characters of its encoding, cp1252, and any other as another letter, which the routing would ask the supplier about. So a try-out
-    with such a character in any text it prints, a header row included, is refused for every change with the reason "character",
-    whose text names the row or the line and the column but not the value. That check comes first (ruling Y26): an item code that is
-    too wide as well is refused for its character. A character of the encoding, such as Ø, µ or è, prints and reads back as it is."""
+    """The built-in font of the PDF prints only the characters of its encoding, cp1252, and any other as another letter, which the
+    routing would ask the supplier about. So a try-out with such a character in any text it prints, a header row included, is refused
+    for every change with the reason "character", whose text names the row or the line and the column but not the value. That check
+    comes first: an item code that is too wide as well is refused for its character. A character of the encoding, such as Ø, µ or è,
+    prints and reads back as it is."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     variants = [("the header row of the Incoterm", with_header(po, incoterm="FCA Poznań")),
@@ -234,7 +234,7 @@ def test_a_text_the_font_cannot_print_is_refused_before_anything_is_drawn(tmp_pa
                 ("line 2, column Artikel", with_line(po, 1, item_code="KM-08Ω1")), ("line 2, column Artikel", with_line(po, 1, item_code="KM-Δ802")),
                 ("line 1, column Omschrijving", with_line(po, 0, description="Δp-meter 0-10 bar")),
                 ("line 1, column Omschrijving", with_line(po, 0, description="Manometer\tglycerine")),
-                ("line 2, column Artikel", with_line(po, 1, item_code="KM-0802-" + "Ł" * 25))]      # ruling Y26: too wide as well
+                ("line 2, column Artikel", with_line(po, 1, item_code="KM-0802-" + "Ł" * 25))]      # too wide as well
     for where, variant in variants:
         for change in CHANGES:
             with pytest.raises(TryoutRefused) as refusal:
@@ -252,11 +252,10 @@ def test_a_text_the_font_cannot_print_is_refused_before_anything_is_drawn(tmp_pa
 
 
 def test_a_line_matched_by_its_description_keeps_it_whole(tmp_path, madeup_out):
-    """Ruling Y1, finding 2 (the reviewers' s11_placeholder_code.py): whether a line is matched by its item code is decided as the
-    matcher decides it, by a code with a letter or a digit (norm_code). A line whose item code is a placeholder such as "-" or "." is
-    matched by its description, so its description is printed whole: one that fits gives a try-out with the change only, for every
-    change; one too wide for its column is refused for every change with the reason "value", and nothing is drawn. Never is such a
-    line read back as a missing and an extra line."""
+    """Whether a line is matched by its item code is decided as the matcher decides it, by a code with a letter or a digit
+    (norm_code). A line whose item code is a placeholder such as "-" or "." is matched by its description, so its description is
+    printed whole: one that fits gives a try-out with the change only, for every change; one too wide for its column is refused for
+    every change with the reason "value", and nothing is drawn. Never is such a line read back as a missing and an extra line."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     moment = NOW
@@ -283,14 +282,14 @@ def test_a_line_matched_by_its_description_keeps_it_whole(tmp_path, madeup_out):
 
 
 def test_a_try_out_the_scan_would_not_place_is_refused(tmp_path):
-    """Ruling Y1, findings 6 and 12, with Task 36's held numbers: a try-out is given only when the scan, given the try-out, finds its
-    purchase order: by the PO number pattern of the settings (six to eight digits, by default), by a held number (an order number of at
-    least four characters that the store holds, standing on the first page with one of that order's item codes), or by its lines when
-    exactly one stored order has two of its item codes. A one-line order whose number has fewer than four characters, and an order of
-    such a number with a repeat order of the same lines in the store, are refused with the reason "not_found" for every change; a
-    one-line order of six digits, a one-line order of another number of four characters or more, and a two-line order of another
-    number are given, and the scan opens their case for them. The PO in the second made-up layout, whose number has letters, is given
-    also with a repeat order of its lines in the store: its held number places it."""
+    """A try-out is given only when the scan, given the try-out, finds its purchase order: by the PO number pattern of the settings
+    (six to eight digits, by default), by a held number (an order number of at least four characters that the store holds, standing on
+    the first page with one of that order's item codes), or by its lines when exactly one stored order has two of its item codes. A
+    one-line order whose number has fewer than four characters, and an order of such a number with a repeat order of the same lines in
+    the store, are refused with the reason "not_found" for every change; a one-line order of six digits, a one-line order of another
+    number of four characters or more, and a two-line order of another number are given, and the scan opens their case for them. The PO
+    in the second made-up layout, whose number has letters, is given also with a repeat order of its lines in the store: its held
+    number places it."""
     store = PoStore(tmp_path / "store")
     export = tmp_path / "export.csv"
     export.write_text(EXPORT_TITLES + "IB5,1,KM-5001,Kogelkraan DN25,10,st,12.50,1,2026-11-16\n"
@@ -333,8 +332,8 @@ def test_a_try_out_the_scan_would_not_place_is_refused(tmp_path):
 
 
 def test_a_try_out_that_would_not_read_back_as_the_order_is_refused(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y1: a try-out whose read-back gives any difference other than the chosen change, and one the parser cannot read, is
-    refused with the reason "read_back", and nothing stays behind of the read-back."""
+    """A try-out whose read-back gives any difference other than the chosen change, and one the parser cannot read, is refused
+    with the reason "read_back", and nothing stays behind of the read-back."""
     import aid.tryout
 
     d = deps(tmp_path, madeup_out, settings=OPEN)
@@ -358,11 +357,11 @@ def test_a_try_out_that_would_not_read_back_as_the_order_is_refused(tmp_path, ma
 
 
 def test_the_read_back_settles_the_price_basis_as_the_case_does(tmp_path, madeup_out, monkeypatch):
-    """P29: the read-back reads a try-out as the runner reads it, the price basis of each line settled (aid/readers/price_basis.py),
-    and compares it with the order as the pipeline compares a confirmation, a line of the order that states no basis as per one. A
+    """The read-back reads a try-out as the runner reads it, the price basis of each line settled (aid/readers/price_basis.py), and
+    compares it with the order as the pipeline compares a confirmation, a line of the order that states no basis as per one. A
     reading that leaves out the price basis of every line is per one as assumed, as the case of the try-out will be: the try-out of a
-    made-up order, whose lines state per one, is given for every change, and the case of the one without a change finds no
-    difference and closes. The PO in the second made-up layout, whose lines state no basis, gives its try-outs so as well
+    made-up order, whose lines state per one, is given for every change, and the case of the one without a change finds no difference
+    and closes. The PO in the second made-up layout, whose lines state no basis, gives its try-outs so as well
     (test_a_po_in_the_second_made_up_layout_gives_a_try_out)."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
@@ -380,11 +379,11 @@ def test_the_read_back_settles_the_price_basis_as_the_case_does(tmp_path, madeup
 
 
 def test_an_item_code_of_up_to_about_100_points_prints_whole(tmp_path, madeup_out):
-    """Rulings Y2 and Y20: the item code column is as wide as the widest item code of the PO needs, at the cost of the description, so
-    that an item code of up to about 100 points at the document's font size prints whole and reads back, for every change, through the
-    read-back of checked_confirmation: codes of 15 characters, twenty digits and KM-08-00417-ABC-2026; the column titles stand where the
-    widths put them, which the template reads. A wider item code, such as twenty capitals or a code of capitals with dashes over 100
-    points, would leave the description less room than its title and is refused with the reason "item_code"."""
+    """The item code column is as wide as the widest item code of the PO needs, at the cost of the description, so that an item code of
+    up to about 100 points at the document's font size prints whole and reads back, for every change, through the read-back of
+    checked_confirmation: codes of 15 characters, twenty digits and KM-08-00417-ABC-2026; the column titles stand where the widths put
+    them, which the template reads. A wider item code, such as twenty capitals or a code of capitals with dashes over 100 points, would
+    leave the description less room than its title and is refused with the reason "item_code"."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     moment = NOW
@@ -401,7 +400,7 @@ def test_an_item_code_of_up_to_about_100_points_prints_whole(tmp_path, madeup_ou
             assert lines_of(doc) == expected, change
         [titles] = [row for row in extract_rows(path) if row.line.text == TITLE_ROW]
         widest = max(stringWidth(code, "Helvetica", 9) for code in (first, second))
-        assert titles.words[2].x0 - titles.words[1].x0 == pytest.approx(widest + 6, abs=0.01)     # 78 points whatever the codes before Y2
+        assert titles.words[2].x0 - titles.words[1].x0 == pytest.approx(widest + 6, abs=0.01)     # an earlier version: 78 points whatever the codes
     for code in ("ABCDEFGHIJKLMNOPQRST", "BOSCH-0-986-494-WZ12", "W" * 15):      # 20 capitals; 20 characters of 103 points; 15 wide ones
         assert stringWidth(code, "Helvetica", 9) > 100.5
         for change in CHANGES:
@@ -411,10 +410,9 @@ def test_an_item_code_of_up_to_about_100_points_prints_whole(tmp_path, madeup_ou
 
 
 def test_every_try_out_is_a_document_of_its_own(tmp_path, madeup_out):
-    """Ruling Y3, findings 3 and 7 (the reviewers' s2_twice.py and the walk of 3.17 step 2): the moment of making, to the second, is
-    the PDF's title, which the parser does not read. Two try-outs of the same order and change differ in their bytes and in nothing
-    the parser reads; given directly and five minutes later mailed as an attachment, each opens a case of its own, and neither is
-    skipped as a duplicate."""
+    """The moment of making, to the second, is the PDF's title, which the parser does not read. Two try-outs of the same order and
+    change differ in their bytes and in nothing the parser reads; given directly and five minutes later mailed as an attachment,
+    each opens a case of its own, and neither is skipped as a duplicate."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = OPEN.model_copy(update={"cases_root": tmp_path / "cases", "watched_folder": tmp_path / "inbox"})
     po = made_from(d.store, "250108")
@@ -444,9 +442,9 @@ def test_every_try_out_is_a_document_of_its_own(tmp_path, madeup_out):
 
 
 def test_a_new_price_is_rounded_to_the_decimals_the_order_prints_and_at_least_two(tmp_path, madeup_out):
-    """Ruling Y9: a price with fewer than two decimals is raised to two, and one with more keeps its decimals: 12 becomes 12.12 by 1
-    percent and 13.20 by 10, 0.125 becomes 0.126 and 0.138 (0.1375 rounded half up), and each moves at least one step of those
-    decimals (0.01 becomes 0.02). The change stays the 1 or 10 percent its label says, and the read-back finds it alone."""
+    """A price with fewer than two decimals is raised to two, and one with more keeps its decimals: 12 becomes 12.12 by 1 percent
+    and 13.20 by 10, 0.125 becomes 0.126 and 0.138 (0.1375 rounded half up), and each moves at least one step of those decimals
+    (0.01 becomes 0.02). The change stays the 1 or 10 percent its label says, and the read-back finds it alone."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     expected = {"12": ("12.12", "13.20"), "0.125": ("0.126", "0.138"), "0.01": ("0.02", "0.02"), "1250.5": ("1263.01", "1375.55")}
@@ -465,8 +463,8 @@ def test_a_new_price_is_rounded_to_the_decimals_the_order_prints_and_at_least_tw
 
 
 def test_the_header_rows_follow_what_the_order_states(tmp_path, madeup_out):
-    """Ruling Y10, rule 3 (mutant M17): the rows of the currency and the Incoterm are printed only when the PO states them, so that a PO
-    without them reads back without them, and its case finds no difference in the required information."""
+    """The rows of the currency and the Incoterm are printed only when the PO states them, so that a PO without them reads back without
+    them, and its case finds no difference in the required information."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     head = [SUPPLIER_ROW, "Orderbevestiging", "Uw inkooporder 250108, versie 1", "Datum: 12-11-2026"]
@@ -481,10 +479,9 @@ def test_the_header_rows_follow_what_the_order_states(tmp_path, madeup_out):
 
 
 def test_two_equal_line_ids_are_numbered_and_the_change_goes_on_the_first_line(tmp_path, madeup_out):
-    """Ruling Y10, rule 3 (mutant M50): a PO whose line ids are the same twice prints the places 1 and 2 in Pos, since the parser takes
-    a row for a line by its own number there, and the change goes on the first line. The comparison cannot pair the lines of such a PO
-    (it refuses a match that puts one PO line id in two pairs), so a case of it would fail: the read-back refuses the try-out with the
-    reason "read_back"."""
+    """A PO whose line ids are the same twice prints the places 1 and 2 in Pos, since the parser takes a row for a line by its own
+    number there, and the change goes on the first line. The comparison cannot pair the lines of such a PO (it refuses a match that
+    puts one PO line id in two pairs), so a case of it would fail: the read-back refuses the try-out with the reason "read_back"."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = with_line(with_line(made_from(d.store, "250108"), 0, line_id="1"), 1, line_id="1")
     doc = read_back(drawn(tmp_path, po, "price_small"))
@@ -518,8 +515,8 @@ def test_a_po_in_the_second_made_up_layout_gives_a_try_out(tmp_path):
     twelve lines over two pages. Each change reads back with the PO's values but for the change. Given into the watched folder, the
     try-out is an ordinary case: the scan opens it for the PO by its held number (the number recognition reads no number with letters),
     the run finds the change alone, and as a case whose PO the aid found otherwise than by the number recognition it goes to the buyer
-    with the guess's reason and writes nothing (Task 36's ruling N18). Once the buyer takes the price over and closes the case, the
-    change stands on the list of changes to enter."""
+    with the guess's reason and writes nothing. Once the buyer takes the price over and closes the case, the change stands on the list
+    of changes to enter."""
     settings = OPEN.model_copy(update={"cases_root": tmp_path / "cases", "po_store_root": tmp_path / "store",
                                        "watched_folder": tmp_path / "inbox", "po_layout": ANDERS_LAYOUT})
     store = PoStore(settings.po_store_root)
@@ -557,8 +554,8 @@ def test_a_po_in_the_second_made_up_layout_gives_a_try_out(tmp_path):
 def test_a_long_description_is_cut_and_the_reasons_have_their_sentences(tmp_path, madeup_out):
     """A description of a line matched by its item code that is too wide for its column is cut on its row after its last whole word
     that fits, " …" showing the cut (a single word too wide is cut inside, with "…"), and the line still reads back with the PO's
-    values but for the change. A value too wide for its column (a unit, a price basis) is refused with the reason "value" (ruling Y12,
-    finding 15), never as a bare error. Every reason has its sentence in both languages, and none names a value."""
+    values but for the change. A value too wide for its column (a unit, a price basis) is refused with the reason "value", never as a
+    bare error. Every reason has its sentence in both languages, and none names a value."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     long = "Manometer 0-10 bar met glycerinevulling, aansluiting onder G 1/4, behuizing van roestvast staal"
@@ -573,7 +570,7 @@ def test_a_long_description_is_cut_and_the_reasons_have_their_sentences(tmp_path
     expected[0] |= {"unit_price": "12.63"}
     assert lines_of(doc) == expected
     assert checked(tmp_path, d.store, wide, "price_small")
-    # finding 15: a unit, a price basis or a quantity too wide for its column, for every change
+    # a unit, a price basis or a quantity too wide for its column, for every change
     for line, column in ((with_line(po, 0, unit="verpakkingseenheid"), "Eenheid"), (with_line(po, 0, unit="doos 100 st"), "Eenheid"),
                          (with_line(po, 1, price_basis="10000"), "Per"), (with_line(po, 0, quantity="123456789.5"), "Aantal")):
         for change in CHANGES:
@@ -623,10 +620,10 @@ def test_a_po_without_lines_or_without_the_value_is_refused(tmp_path, madeup_out
 
 
 def test_known_pos_are_the_pos_as_they_stand_the_one_filed_last_first(tmp_path, madeup_out):
-    """Amendment 2 (Task 40 is merged): known_pos lists each PO as it stands (PoStore.as_it_stands), the one filed last first, at most
-    `limit` of them. A PO known from an export only is listed by its number; its try-out quotes no version, since there is no PDF
-    version to quote, and is compared with its look. A PO whose look came after its PDF is still made from its PDF version, which a
-    confirmation is matched against while its PO has one."""
+    """known_pos lists each PO as it stands (PoStore.as_it_stands), the one filed last first, at most `limit` of them. A PO known from
+    an export only is listed by its number; its try-out quotes no version, since there is no PDF version to quote, and is compared
+    with its look. A PO whose look came after its PDF is still made from its PDF version, which a confirmation is matched against
+    while its PO has one."""
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
     store.add(madeup_out / "MU08_po_v1.pdf")
@@ -665,7 +662,7 @@ def test_known_pos_are_the_pos_as_they_stand_the_one_filed_last_first(tmp_path, 
     assert (r.version.version, r.version.reason) == (1, "single version") and r.findings.uncompared == []
 
 
-# --- a case made from a try-out: the guards of aid/tryout_mark.py (ruling Y4) ---
+# --- a case made from a try-out: the guards of aid/tryout_mark.py ---
 
 SUPPLIER_ADDRESS = "orders-s08@example.com"         # a made-up address of the made-up supplier S08
 
@@ -713,11 +710,11 @@ def misreading(path: Path, kind: str):
 
 
 def test_the_scan_takes_a_try_out_only_while_try_outs_are_offered(tmp_path, madeup_out):
-    """Ruling Y4(b), finding 4 (the reviewers' s9_limit_later.py): the scan takes a try-out only while test_mode is true and no
-    authorization limit is set, as the part "Proefdraaien" offers one. A try-out made while it was offered and given after the limit
-    was set (PO 250108's total is above 50.00), or after the test mode was switched off, is skipped as "try-out document outside the
-    test mode" and moved to processed/, so that the digest says why: no case is opened and nothing reaches the approver. Given while
-    try-outs are offered, the same try-out opens its case, which the rules take over."""
+    """The scan takes a try-out only while test_mode is true and no authorization limit is set, as the part "Proefdraaien" offers
+    one. A try-out made while it was offered and given after the limit was set (PO 250108's total is above 50.00), or after the test
+    mode was switched off, is skipped as "try-out document outside the test mode" and moved to processed/, so that the digest says
+    why: no case is opened and nothing reaches the approver. Given while try-outs are offered, the same try-out opens its case,
+    which the rules take over."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path)
     po = made_from(d.store, "250108")
@@ -739,12 +736,12 @@ def test_the_scan_takes_a_try_out_only_while_try_outs_are_offered(tmp_path, made
 
 
 def test_no_message_about_a_case_made_from_a_try_out_is_sent(tmp_path, madeup_out):
-    """Ruling Y4(c) and the reviewers' notes on the reader "llm": a reader that misreads a try-out (a fake one, as a model might) makes
-    the routing ask the supplier about a quantity (R06); a try-out whose PO is above a limit that was set after it was taken asks the
-    approver (R10). Neither message is sent: the run records it, where it records the messages of a case, as "not sent (try-out
-    document: nothing is sent)", the mailer is never asked (its outbox stays empty), and each finding of the message is a review item
-    with that reason, so that the case comes to the buyer and does not wait for an answer. MU08's own confirmation, read with the same
-    reader, sends its question: the guard is the try-out's alone."""
+    """A reader that misreads a try-out (a fake one, as a model might) makes the routing ask the supplier about a quantity (R06); a
+    try-out whose PO is above a limit that was set after it was taken asks the approver (R10). Neither message is sent: the run records
+    it, where it records the messages of a case, as "not sent (try-out document: nothing is sent)", the mailer is never asked (its
+    outbox stays empty), and each finding of the message is a review item with that reason, so that the case comes to the buyer and
+    does not wait for an answer. MU08's own confirmation, read with the same reader, sends its question: the guard is the try-out's
+    alone."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path)
     give(settings, d.store, "250108", "none")
@@ -775,11 +772,11 @@ def test_no_message_about_a_case_made_from_a_try_out_is_sent(tmp_path, madeup_ou
 
 
 def test_the_review_tab_asks_the_supplier_nothing_about_a_try_out(tmp_path, madeup_out):
-    """Ruling Y4(c), the reviewers' s10_ask.py: a try-out case in review (the supplier's first cases come to the buyer). "Leverancier
-    vragen" on its price item is refused and records nothing, and the review tab answers "Dit is een proefdocument: de assistent stuurt
-    hierover niets naar een leverancier."; a decision "ask" that stands in the case's decisions all the same (written before this
-    guard) sends nothing either: the close records the question as not sent with that reason and keeps the case in review, and the
-    outbox of the review page's file mailer stays empty."""
+    """A try-out case in review (the supplier's first cases come to the buyer). "Leverancier vragen" on its price item is refused and
+    records nothing, and the review tab answers "Dit is een proefdocument: de assistent stuurt hierover niets naar een leverancier."; a
+    decision "ask" that stands in the case's decisions all the same (written by an earlier version without this guard) sends nothing
+    either: the close records the question as not sent with that reason and keeps the case in review, and the outbox of the review
+    page's file mailer stays empty."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, first_cases_review=5)
     give(settings, d.store, "250108", "price_large")
@@ -807,10 +804,10 @@ def test_the_review_tab_asks_the_supplier_nothing_about_a_try_out(tmp_path, made
 
 
 def test_the_list_marks_the_changes_of_try_out_documents(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y4(d), finding 5 (the reviewers' s3_switch_off.py): on the tab "In Exact invoeren" each change that only try-out
-    documents asked carries "(proefdocument)" behind its row, in the test mode and out of it, in the page's language; the change of a
-    supplier's own confirmation carries nothing. Ruling Y4(a): tryout_case knows a case made from a try-out by its document alone, the
-    first row of its first page, without a file in the case folder and without a change to case.json, and reads that page once."""
+    """On the tab "In Exact invoeren" each change that only try-out documents asked carries "(proefdocument)" behind its row, in the
+    test mode and out of it, in the page's language; the change of a supplier's own confirmation carries nothing. tryout_case knows a
+    case made from a try-out by its document alone, the first row of its first page, without a file in the case folder and without a
+    change to case.json, and reads that page once."""
     import aid.tryout_mark
 
     d = deps(tmp_path, madeup_out, settings=OPEN)
@@ -837,7 +834,7 @@ def test_the_list_marks_the_changes_of_try_out_documents(tmp_path, madeup_out, m
     assert (STRINGS["nl"]["hand_tryout"], STRINGS["en"]["hand_tryout"]) == ("(proefdocument)", "(try-out document)")
 
 
-# --- the second review round: the digest, the writer, the list and the first cases (rulings Y17 to Y19, Y22 and Y27) ---
+# --- a case made from a try-out in the digest, for the writer, on the list and among the first cases of a supplier ---
 
 class SystemWriter:
     """A writer standing in for one that reaches a system, as the Exact writer does: it keeps each operation it is asked to make and
@@ -864,11 +861,11 @@ def digest_texts(settings: Settings) -> list[str]:
 
 
 def test_the_digest_marks_a_try_out_and_asks_nothing_of_exact_for_it(tmp_path, madeup_out):
-    """Ruling Y17, finding 1 (the checkers' e1_digest.py and e1b_digest_after_switch.py): in the digest a case made from a try-out has
-    " (proefdocument)" behind its line, its rows say "(proefdocument)" in place of "(voorbereid)" and "(zelf in Exact doen)", and the
-    count of the changes to enter in Exact leaves its changes out: no line tells the buyer to do anything in Exact for it. So in the
-    test mode with a digest per case, and in the daily digest made after the test mode was switched off, in English too. A supplier's
-    own confirmation in the same digest keeps its words and its count: the marks are the try-out's alone."""
+    """In the digest a case made from a try-out has " (proefdocument)" behind its line, its rows say "(proefdocument)" in place of
+    "(voorbereid)" and "(zelf in Exact doen)", and the count of the changes to enter in Exact leaves its changes out: no line tells
+    the buyer to do anything in Exact for it. So in the test mode with a digest per case, and in the daily digest made after the test
+    mode was switched off, in English too. A supplier's own confirmation in the same digest keeps its words and its count: the marks
+    are the try-out's alone."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = made_from(d.store, "250108")
     tryout_file = file_name(po, NOW)
@@ -900,10 +897,10 @@ def test_the_digest_marks_a_try_out_and_asks_nothing_of_exact_for_it(tmp_path, m
 
 
 def test_a_try_out_writes_through_the_prepared_writer_only(tmp_path, madeup_out):
-    """Ruling Y18, finding 2 (the checkers' e7_rest_writer.py): a case made from a try-out writes through the prepared writer only,
-    never through a writer that reaches a system, whatever the Deps' writer is: here a chain of a writer into a system and the
-    prepared writer (RetryingWriter, which no command builds: the test hands it to the Deps), at the run, and at the close and the
-    undo of the review page. A supplier's own confirmation in the same pass writes through the system's writer as before."""
+    """A case made from a try-out writes through the prepared writer only, never through a writer that reaches a system, whatever
+    the Deps' writer is: here a chain of a writer into a system and the prepared writer (RetryingWriter, which no command builds:
+    the test hands it to the Deps), at the run, and at the close and the undo of the review page. A supplier's own confirmation in
+    the same pass writes through the system's writer."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, exact_base_url="https://exact.example.com/api/")
     system = SystemWriter()
@@ -935,11 +932,10 @@ def test_a_try_out_writes_through_the_prepared_writer_only(tmp_path, madeup_out)
 
 
 def test_a_try_out_has_a_place_of_its_own_on_the_list(tmp_path, madeup_out):
-    """Ruling Y19, finding 3 (the checkers' e4_replaced.py): the rows of a case made from a try-out are never one run with the rows of
-    other cases, and neither replaces the other, since the place of a change includes whether a try-out asked it. A supplier's own
-    change (MU08's confirmation: 12,70) stays open beside the later try-out's marked change (12,63) and survives its drop; so it does
-    when the try-out came first. Every change on the list is all from try-outs or not at all, which its mark and the count of the
-    digest follow."""
+    """The rows of a case made from a try-out are never one run with the rows of other cases, and neither replaces the other, since
+    the place of a change includes whether a try-out asked it. A supplier's own change (MU08's confirmation: 12,70) stays open beside
+    the later try-out's marked change (12,63) and survives its drop; so it does when the try-out came first. Every change on the list
+    is all from try-outs or not at all, which its mark and the count of the digest follow."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     for order in ("supplier first", "try-out first"):
         settings = tryout_settings(tmp_path / order.replace(" ", "_"))
@@ -961,10 +957,9 @@ def test_a_try_out_has_a_place_of_its_own_on_the_list(tmp_path, madeup_out):
 
 
 def test_a_version_the_aid_could_not_choose_has_a_reason_of_its_own(tmp_path, monkeypatch):
-    """Ruling Y22, finding 6 (the checkers' version_probe2.py): a try-out of a PO whose number the parser does not read (letters, as in
-    the second made-up layout) and that has two PDF versions with the same lines is found by the scan, but the aid would not know which
-    version to compare it with: it is refused with the reason "version" for every change, never as an order not found. With one
-    version the same order gives its try-out."""
+    """A try-out of a PO whose number the parser does not read (letters, as in the second made-up layout) and that has two PDF versions
+    with the same lines is found by the scan, but the aid would not know which version to compare it with: it is refused with the
+    reason "version" for every change, never as an order not found. With one version the same order gives its try-out."""
     from aid.madeup import generate
 
     store = PoStore(tmp_path / "store")
@@ -986,9 +981,9 @@ def test_a_version_the_aid_could_not_choose_has_a_reason_of_its_own(tmp_path, mo
 
 
 def test_a_try_out_is_no_suppliers_first_case(tmp_path, madeup_out):
-    """Ruling Y27 (the checkers' e9_first_cases.py): the count of a supplier's closed cases for "Eerste zaken van een leverancier"
-    passes over a case made from a try-out. With the setting at 1, a try-out of S08's order that the buyer confirmed and closed on
-    the review page leaves S08's own confirmation the supplier's first case, which comes to the buyer (R11), as without the try-out."""
+    """The count of a supplier's closed cases for "Eerste zaken van een leverancier" passes over a case made from a try-out. With the
+    setting at 1, a try-out of S08's order that the buyer confirmed and closed on the review page leaves S08's own confirmation the
+    supplier's first case, which comes to the buyer (R11), as without the try-out."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, first_cases_review=1)
     give(settings, d.store, "250108", "price_small")
@@ -1007,7 +1002,7 @@ def test_a_try_out_is_no_suppliers_first_case(tmp_path, madeup_out):
     assert own.status == "review" and [a.rule_id for a in own.actions] == ["R11"]
 
 
-# --- a failed read is never remembered, and the review tab names a try-out (rulings Y29 and Y30) ---
+# --- a failed read is never remembered, and the review tab names a try-out ---
 
 def held_once(monkeypatch, fails: int = 1) -> tuple[list[Path], list[float]]:
     """tryout_mark's read of a try-out's first page failing `fails` times, as when another program holds the file for a moment, and
@@ -1028,10 +1023,10 @@ def held_once(monkeypatch, fails: int = 1) -> tuple[list[Path], list[float]]:
 
 
 def test_a_failed_read_of_a_try_out_is_tried_again_and_never_kept(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y29 (the checkers' failopen.py): tryout_case reads a try-out's first page again, after a short pause, when the read
-    fails, as when another program holds the file for a moment; and a failed read is never kept, so that the next call reads the file
-    again. Only a call whose every try fails answers "no try-out", and only for itself. The list reads a case.json the same way: one
-    that cannot be read once is read again, and the try-out's changes keep their place and their mark."""
+    """tryout_case reads a try-out's first page again, after a short pause, when the read fails, as when another program holds the
+    file for a moment; and a failed read is never kept, so that the next call reads the file again. Only a call whose every try fails
+    answers "no try-out", and only for itself. The list reads a case.json the same way: one that cannot be read once is read again,
+    and the try-out's changes keep their place and their mark."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path)
     give(settings, d.store, "250108", "price_small")
@@ -1057,11 +1052,10 @@ def test_a_failed_read_of_a_try_out_is_tried_again_and_never_kept(tmp_path, made
 
 
 def test_a_read_that_fails_once_leaves_every_guard_in_force(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y29 (the checkers' failopen.py, F2 and F3, and failopen_page.py): a process whose first read of a try-out's first page
-    fails once keeps every guard. The runner, with the Exact writer before the prepared writer, writes the try-out's changes prepared
-    only; the review page refuses "Leverancier vragen" on a try-out and sends nothing at its close; and the page's close of a try-out
-    beside a supplier's own confirmation of the same order leaves the try-out's changes marked in a place of their own, and the
-    supplier's open."""
+    """A process whose first read of a try-out's first page fails once keeps every guard. The runner, with the Exact writer before
+    the prepared writer, writes the try-out's changes prepared only; the review page refuses "Leverancier vragen" on a try-out and
+    sends nothing at its close; and the page's close of a try-out beside a supplier's own confirmation of the same order leaves the
+    try-out's changes marked in a place of their own, and the supplier's open."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     system = SystemWriter()
     settings = tryout_settings(tmp_path / "runner", exact_base_url="https://exact.example.com/api/")
@@ -1107,9 +1101,9 @@ def test_a_read_that_fails_once_leaves_every_guard_in_force(tmp_path, madeup_out
 
 
 def test_the_review_tab_names_a_try_out(tmp_path, madeup_out):
-    """Ruling Y30 (the check's worry a): in the case dropdown of the tab "Beoordelen" a case made from a try-out has " (proefdocument)"
-    (" (try-out document)") behind its label, so that a try-out and a supplier's confirmation of the same order opened in the same
-    minute never look the same; the supplier's case keeps its label. MANUAL 2.2 says so."""
+    """In the case dropdown of the tab "Beoordelen" a case made from a try-out has " (proefdocument)" (" (try-out document)") behind
+    its label, so that a try-out and a supplier's confirmation of the same order opened in the same minute never look the same; the
+    supplier's case keeps its label. MANUAL 2.2 says so."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, first_cases_review=5)
     give(settings, d.store, "250108", "price_small")
@@ -1128,10 +1122,9 @@ def test_the_review_tab_names_a_try_out(tmp_path, madeup_out):
 
 
 def test_the_confirmations_under_the_list_mark_a_try_out(tmp_path, madeup_out):
-    """The merge with Task 35: the section "Bevestigingen om bij te voegen" under the list shows the confirmation of a try-out with
-    "(proefdocument: niet bijvoegen)" behind its line (finding T7 of 16 November), in both languages, so that it never asks the
-    buyer to attach a made-up document and set the status Bevestigd in the real Exact; a supplier's own confirmation keeps its
-    line. MANUAL 2.6 says so."""
+    """The section "Bevestigingen om bij te voegen" under the list shows the confirmation of a try-out with "(proefdocument: niet
+    bijvoegen)" behind its line, in both languages, so that it never asks the buyer to attach a made-up document and set the status
+    Bevestigd in the real Exact; a supplier's own confirmation keeps its line. MANUAL 2.6 says so."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path)
     give(settings, d.store, "250108", "price_small")
@@ -1149,10 +1142,10 @@ def test_the_confirmations_under_the_list_mark_a_try_out(tmp_path, madeup_out):
 
 
 def test_a_file_that_is_not_there_is_not_read_again(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y29 kept cheap: only a file that is there but cannot be read for a moment is read again after the pause. A case id
-    without a case folder, such as that of a price list, whose rows stand on the list for good, and a document that is not there,
-    give "no try-out" at once, without a pause, so that the list does not slow down with every price list imported. A price list's
-    change then stands on the list as before."""
+    """The second read is kept cheap: only a file that is there but cannot be read for a moment is read again after the pause. A
+    case id without a case folder, such as that of a price list, whose rows stand on the list for good, and a document that is not
+    there, give "no try-out" at once, without a pause, so that the list does not slow down with every price list imported. A price
+    list's change then stands on the list without the mark of a try-out."""
     from aid.tryout_mark import case_is_tryout, is_tryout
 
     pauses = []
@@ -1167,7 +1160,7 @@ def test_a_file_that_is_not_there_is_not_read_again(tmp_path, madeup_out, monkey
     assert pauses == []
 
 
-# --- Task 43: a try-out is made from the order as the aid compares it (amendment 4) ---
+# --- a try-out is made from the order as the aid compares it ---
 
 FILED = datetime(2026, 11, 1, 9, 0)                  # when the store filed the order: before every try-out and every tick
 TICKED = NOW + timedelta(hours=1)                    # when the owner ticked a try-out's change as entered in the test Exact
@@ -1182,12 +1175,12 @@ def tried(folder: Path, pdf: bytes) -> list[dict]:
 
 
 def test_a_second_try_out_is_made_from_the_order_with_the_entered_price(tmp_path, madeup_out):
-    """The owner's walk with two try-outs of one order in the test mode. The first has the price of the first line 1 percent up
-    (12.63); the rules take it over, and the owner enters it in the test Exact and ticks it. The next try-out is made from the
-    order as a try-out's case is compared with it, the entered price laid over the version: with "Niets" it prints 12.63 and its
-    case closes without a price item; with the price 1 percent up it prints one percent above the entered price, 12.76, and the
-    rules prepare the change from 12.63. The supplier's own confirmation of that order is compared with the order as printed:
-    nothing entered for a try-out reaches it."""
+    """Two try-outs of one order in the test mode. The first has the price of the first line 1 percent up (12.63); the rules take
+    it over, and the owner enters it in the test Exact and ticks it. The next try-out is made from the order as a try-out's case
+    is compared with it, the entered price laid over the version: with "Niets" it prints 12.63 and its case closes without a price
+    item; with the price 1 percent up it prints one percent above the entered price, 12.76, and the rules prepare the change from
+    12.63. The supplier's own confirmation of that order is compared with the order as printed: nothing entered for a try-out
+    reaches it."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path / "walk")
     prepared = settings.cases_root / "prepared"
@@ -1256,9 +1249,9 @@ def test_a_try_out_follows_the_change_marked_last_and_is_not_made_while_the_list
         with pytest.raises(PermissionError):
             checked_confirmation(po, "none", NOW, settings, d.store)
     assert sorted(path for path in tmp_path.rglob("*") if path.is_file()) == before
-    # the review round of Task 43, W9: an export filed after the ticks shows the old 12.50. The try-out is made from the order as
-    # its case will be compared: the list is brought in line with that export first, which ends the supplier's own tick (the
-    # try-out's is left), so the try-out prints the try-out's 12.63 and not the 12.70 that no longer counts
+    # an export filed after the ticks shows the old 12.50. The try-out is made from the order as its case will be compared: the
+    # list is brought in line with that export first, which ends the supplier's own tick (the try-out's is left), so the try-out
+    # prints the try-out's 12.63 and not the 12.70 that no longer counts
     export = tmp_path / "export_after.csv"
     export.write_text("po_number,line_id,item_code,description,quantity,unit,unit_price,price_basis,delivery_date\n"
                       "250108,1,KM-0801,Manometer 0-10 bar,3,st,12.50,1,2026-11-16\n250108,2,KM-0802,Zeskantbout M10 x 40,50,st,0.42,1,2026-11-16\n",
@@ -1269,7 +1262,7 @@ def test_a_try_out_follows_the_change_marked_last_and_is_not_made_while_the_list
     assert [change.state for change in changes(prepared)[0] if change.kind == "po_line_price" and not change.tryout] == ["open"]
     filed_on(d.store, "250108", "v1", TICKED + timedelta(hours=2))                # had the order been filed after the ticks
     assert tried(tmp_path / "later", checked_confirmation(po, "none", NOW, settings, d.store))[0]["unit_price"] == "12.50"
-# --- the try-out cart (Task 41, rule 6 and amendments 3 and 4) ---
+# --- the try-out cart ---
 
 CART_HEADING = "Proefwinkel (verzonnen pagina)"
 SHOP_URL = "http://127.0.0.1:7870/tryout/250108_price_small.html"      # the address the extension sends with the try-out cart of 250108
@@ -1290,8 +1283,8 @@ def capture_deps(settings: Settings, store: PoStore, writer=None) -> Deps:
 
 
 def test_the_try_out_cart_reads_back_and_a_higher_price_gives_a_difference(tmp_path, madeup_out):
-    """Rule 6: a try-out cart says in its heading that it is made up, states the number of its order as the made-up carts do, and holds
-    the lines of the PO as the store holds it with at most the one change. Read back by the cart reader it gives the PO's item codes,
+    """A try-out cart says in its heading that it is made up, states the number of its order as the made-up carts do, and holds the
+    lines of the PO as the store holds it with at most the one change. Read back by the cart reader it gives the PO's item codes,
     quantities, units, prices and price bases; with "price_small" the price of the first line is 1 percent higher (12.50 becomes
     12.63), which the comparison finds as the one difference. write_cart writes the page as <cases_root>/tryout/<PO>_<change>.html."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
@@ -1325,10 +1318,10 @@ def test_the_try_out_cart_reads_back_and_a_higher_price_gives_a_difference(tmp_p
 
 
 def test_a_try_out_cart_prints_each_value_as_the_order_holds_it(tmp_path, madeup_out):
-    """Rule 6: the lines of the PO as the store holds it. A quantity in the thousands, a price of three decimals, a price basis of 100,
-    a unit that is no piece, a description with a mark of HTML in it, a line without a unit and one without a price basis read back
-    as the order holds them, each cell only when the line states the value; a line with a discount or a net price prints the price
-    the comparison compares. A PO known from an export states no currency, and nor does its try-out cart."""
+    """A try-out cart holds the lines of the PO as the store holds it. A quantity in the thousands, a price of three decimals, a price
+    basis of 100, a unit that is no piece, a description with a mark of HTML in it, a line without a unit and one without a price basis
+    read back as the order holds them, each cell only when the line states the value; a line with a discount or a net price prints the
+    price the comparison compares. A PO known from an export states no currency, and nor does its try-out cart."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = d.store.as_it_stands("250108")
     lines = with_line(with_line(po, 0, quantity="1000", unit_price="0.125", price_basis="100", unit="doos", description="Slang <10 mm> & koppeling"),
@@ -1351,13 +1344,12 @@ def test_a_try_out_cart_prints_each_value_as_the_order_holds_it(tmp_path, madeup
 
 
 def test_a_try_out_cart_is_read_back_before_it_leaves_the_page(tmp_path, madeup_out, monkeypatch):
-    """Amendment 4 (Task 33's ruling Y1 for a cart): before the page offers the link, the aid reads the cart page back with the cart
-    reader and compares it with the order as the store holds it, which is what the pre-check will compare the cart with. It is
-    refused, with the reasons of a try-out and nothing written, when the order has no lines or no price to raise ("no_lines",
-    "no_price"), when the page would read back as anything but the order with the chosen change, or would not be known as a try-out
-    ("read_back"), and when the pre-check, asked at the moment of making, would not find its order or would only guess it
-    ("not_found"): an order whose number the cart reader does not read from the page, unless it is the one order filed that day
-    that holds exactly the cart's items and is not sent."""
+    """Before the page offers the link, the aid reads the cart page back with the cart reader and compares it with the order as the
+    store holds it, which is what the pre-check will compare the cart with. It is refused, with the reasons of a try-out and nothing
+    written, when the order has no lines or no price to raise ("no_lines", "no_price"), when the page would read back as anything
+    but the order with the chosen change, or would not be known as a try-out ("read_back"), and when the pre-check, asked at the
+    moment of making, would not find its order or would only guess it ("not_found"): an order whose number the cart reader does not
+    read from the page, unless it is the one order filed that day that holds exactly the cart's items and is not sent."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = OPEN.model_copy(update={"cases_root": tmp_path / "cases"})
     po = d.store.as_it_stands("250108")
@@ -1420,10 +1412,10 @@ def test_a_try_out_cart_is_read_back_before_it_leaves_the_page(tmp_path, madeup_
 
 
 def test_a_try_out_cart_holds_no_markup_of_its_order(tmp_path, madeup_out):
-    """The review's finding 15: every value of the order is printed as text. An item code and a description that hold a script tag
-    and a closing td, a description with an image tag, a number and a currency with a tag in them: the page holds each of them
-    escaped and holds no such tag, its table has the six cells of each line and no more, and the cart reader reads the values back
-    as the order holds them."""
+    """Every value of the order is printed as text. An item code and a description that hold a script tag and a closing td, a
+    description with an image tag, a number and a currency with a tag in them: the page holds each of them escaped and holds no
+    such tag, its table has the six cells of each line and no more, and the cart reader reads the values back as the order holds
+    them."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     po = d.store.as_it_stands("250108")
     code, description = "</td><script>window.a=1</script>", "Slang </td><td><script>window.b=1</script> 10 mm"
@@ -1444,11 +1436,11 @@ def test_a_try_out_cart_holds_no_markup_of_its_order(tmp_path, madeup_out):
 
 
 def test_a_try_out_cart_that_the_pre_check_would_check_against_another_order_is_refused(tmp_path, madeup_out):
-    """The review's finding 16, with its two stores: the read-back refuses a cart when the pre-check would compare it with another
-    order than the one it is made of, also when that other order would be found for sure. An order of another number form, known
-    from a PDF of an earlier day, beside an order of today with the same items: the cart of the first would be checked against the
-    second. An order whose number goes on after six digits, beside the order of the first six: the cart reader reads no number
-    from its page, so the items decide, and its cart is given only while it is the one order of the day with those items."""
+    """The read-back refuses a cart when the pre-check would compare it with another order than the one it is made of, also when
+    that other order would be found for sure. An order of another number form, known from a PDF of an earlier day, beside an order
+    of today with the same items: the cart of the first would be checked against the second. An order whose number goes on after
+    six digits, beside the order of the first six: the cart reader reads no number from its page, so the items decide, and its
+    cart is given only while it is the one order of the day with those items."""
     settings = OPEN.model_copy(update={"cases_root": tmp_path / "cases"})
     today = NOW.date()
 
@@ -1493,11 +1485,11 @@ def test_a_try_out_cart_that_the_pre_check_would_check_against_another_order_is_
 
 
 def test_the_case_of_a_try_out_cart_takes_its_orders_supplier_and_never_the_pages_heading(tmp_path, madeup_out):
-    """The review's findings 14 and 26: the heading of a try-out cart names the try-out shop, which is no supplier. The case takes
-    the supplier of its order, and has none when the order names none, as an order known from an export without a supplier column
-    does: the digest line and the list name no supplier then. With "Eerste zaken van een leverancier" above 0 such a case always
-    comes to the buyer, since no supplier's cases can be counted for it; at 0 the rules settle it. A webshop's own cart still takes
-    the name its page prints when its order names no supplier."""
+    """The heading of a try-out cart names the try-out shop, which is no supplier. The case takes the supplier of its order, and
+    has none when the order names none, as an order known from an export without a supplier column does: the digest line and the
+    list name no supplier then. With "Eerste zaken van een leverancier" above 0 such a case always comes to the buyer, since no
+    supplier's cases can be counted for it; at 0 the rules settle it. A webshop's own cart still takes the name its page prints
+    when its order names no supplier."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     export = tmp_path / "rows.csv"
     export.write_text(EXPORT_TITLES + "250150,1,KM-0801,Manometer 0-10 bar,3,st,12.50,1,2026-11-16\n"
@@ -1533,11 +1525,11 @@ def test_the_case_of_a_try_out_cart_takes_its_orders_supplier_and_never_the_page
 
 
 def test_the_case_of_a_try_out_confirmation_of_an_order_without_a_supplier_keeps_the_printed_name(tmp_path, madeup_out):
-    """The other side of the rule of a try-out cart's supplier (the check's mutant R1): only the heading of a try-out cart is
-    never taken for a supplier. A try-out confirmation is treated as any confirmation: the case of one whose order names no
-    supplier, an order known from an export without a supplier column, takes the name the reader read from the document. The
-    parser reads none from a try-out's first row, so the case has none; a reader that takes that row for the supplier's name, as
-    a model may, gives the case that name, as before this task."""
+    """The other side of the rule of a try-out cart's supplier: only the heading of a try-out cart is never taken for a supplier.
+    A try-out confirmation is treated as any confirmation: the case of one whose order names no supplier, an order known from an
+    export without a supplier column, takes the name the reader read from the document. The parser reads none from a try-out's
+    first row, so the case has none; a reader that takes that row for the supplier's name, as a model may, gives the case that
+    name."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     export = tmp_path / "rows.csv"
     export.write_text(EXPORT_TITLES + "250150,1,KM-0801,Manometer 0-10 bar,3,st,12.50,1,2026-11-16\n"
@@ -1560,11 +1552,11 @@ def test_the_case_of_a_try_out_confirmation_of_an_order_without_a_supplier_keeps
 
 
 def test_a_case_made_from_a_try_out_cart_has_every_guard_of_a_try_out(tmp_path, madeup_out):
-    """Amendment 3: a try-out cart is a try-out for every guard of Task 33. aid/tryout_mark.py knows a capture case made from it by the
-    first heading of its page, "Proefwinkel (verzonnen pagina)". Its order is found by the number on the page, never guessed, also
-    for an order that was sent already. It writes through the prepared writer only, whatever the Deps' writer is, and its changes
-    stand at a place of their own on the list "In Exact invoeren" with "(proefdocument)": a real cart with the same lines, checked the
-    same day, is a case of its own, written through the system's writer or listed beside the try-out's change."""
+    """Every guard of a try-out holds for a try-out cart. aid/tryout_mark.py knows a capture case made from it by the first heading of
+    its page, "Proefwinkel (verzonnen pagina)". Its order is found by the number on the page, never guessed, also for an order that was
+    sent already. It writes through the prepared writer only, whatever the Deps' writer is, and its changes stand at a place of their
+    own on the list "In Exact invoeren" with "(proefdocument)": a real cart with the same lines, checked the same day, is a case of its
+    own, written through the system's writer or listed beside the try-out's change."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, po_store_root=d.store.root, capture_token="made-up-token-for-the-tests")
     po = d.store.as_it_stands("250108")
@@ -1603,11 +1595,11 @@ def test_a_case_made_from_a_try_out_cart_has_every_guard_of_a_try_out(tmp_path, 
 
 
 def test_a_try_out_cart_page_is_known_by_its_bytes_and_its_first_heading(tmp_path, madeup_out, monkeypatch):
-    """Amendment 3: aid/tryout_mark.py knows a try-out cart by the page alone. A page saved as HTML is one when its bytes hold the
-    heading as the aid writes it and its first heading is that text, also in the copy of the page that a browser sends (other bytes
-    around it, .htm). A webshop's page, which does not hold the text, is none, and is not even read as a page: a buyer's cases hold
-    many of them, and each is asked once. A page that holds the text elsewhere, or as a later heading, is none either, and nor is a
-    page whose bytes hold the text nowhere in one piece."""
+    """aid/tryout_mark.py knows a try-out cart by the page alone. A page saved as HTML is one when its bytes hold the heading as
+    the aid writes it and its first heading is that text, also in the copy of the page that a browser sends (other bytes around it,
+    .htm). A webshop's page, which does not hold the text, is none, and is not even read as a page: a buyer's cases hold many of
+    them, and each is asked once. A page that holds the text elsewhere, or as a later heading, is none either, and nor is a page
+    whose bytes hold the text nowhere in one piece."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     page = cart_html(d.store.as_it_stands("250108"), "none", NOW.date())
     read = []
@@ -1655,9 +1647,9 @@ def test_sending_judges_a_cart_page_by_its_contents(tmp_path, monkeypatch, suffi
 
 
 def test_the_digest_marks_a_try_out_cart_and_it_is_no_suppliers_first_case(tmp_path, madeup_out):
-    """Amendment 3: the digest marks the case of a try-out cart with "(proefdocument)" and leaves its changes out of the count of the
-    changes to enter in Exact, and the case is no supplier's first case: with "Eerste zaken van een leverancier" at 1, a try-out cart
-    of S08's order that closed leaves S08's own cart the supplier's first case, which comes to the buyer."""
+    """The digest marks the case of a try-out cart with "(proefdocument)" and leaves its changes out of the count of the changes to
+    enter in Exact, and the case is no supplier's first case: with "Eerste zaken van een leverancier" at 1, a try-out cart of S08's
+    order that closed leaves S08's own cart the supplier's first case, which comes to the buyer."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path, po_store_root=d.store.root, digest="per_case")
     po = d.store.as_it_stands("250108")
@@ -1683,14 +1675,14 @@ def test_the_digest_marks_a_try_out_cart_and_it_is_no_suppliers_first_case(tmp_p
     assert "eerste zaken van deze leverancier gaan naar de inkoper" in [entry["text"] for entry in own.lines]
 
 
-# --- Task 43 meets Task 41: a try-out cart is made from the order as a try-out's case is compared with it ---
+# --- a try-out cart is made from the order as a try-out's case is compared with it ---
 
 def test_a_try_out_cart_starts_from_what_was_entered_for_an_earlier_try_out(tmp_path, madeup_out):
-    """The first round's concern 12, settled at the merge. A try-out raised the price of the first line to 12,63; the rules took it
-    over, and the owner entered it in the test Exact and ticked it. A case made from a try-out is compared with the order with that
-    value laid over it, so the next try-out cart is made from that order: with "Niets" its first line prints 12.63 and read back
-    it is the compared order without a change, and with the price 1 percent up it prints 12.76. Before, the cart printed the 12.50
-    of the order as filed, and its own case found a difference that no change of the cart had made. The store keeps the print."""
+    """A try-out raised the price of the first line to 12,63; the rules took it over, and the owner entered it in the test Exact
+    and ticked it. A case made from a try-out is compared with the order with that value laid over it, so the next try-out cart is
+    made from that order: with "Niets" its first line prints 12.63 and read back it is the compared order without a change, and
+    with the price 1 percent up it prints 12.76. In an earlier version the cart printed the 12.50 of the order as filed, and its
+    own case found a difference that no change of the cart had made. The store keeps the print."""
     d = deps(tmp_path, madeup_out, settings=OPEN)
     settings = tryout_settings(tmp_path / "walk")
     prepared = settings.cases_root / "prepared"

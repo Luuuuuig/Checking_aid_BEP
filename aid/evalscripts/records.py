@@ -1,4 +1,4 @@
-"""The records command of the evaluation: records the evaluation protocol asks for and that no other tool makes.
+"""The records command of the evaluation: the records that no other tool makes.
 
     python -m aid.evalscripts.records log    --out DIR [--events FILE ...] [--timing FILE ...] [--assignment FILE]
                                              [--case-list FILE --cases-root DIR] [--dispositions FILE ...] [--seq FILE]
@@ -29,17 +29,17 @@ its argument parser, before anything is written; it ends with 0 when the records
 log writes two records, one row per case, and its manifest (log_manifest.json). The cases are those of the assignment, in its
 order, then every other case of the timer's exports and of the case list, by its first start and its case id.
 
-timer_check.csv answers the first of the three criteria of protocol section 3 ("The timing procedure works") and keeps the three
-apart. log_complete is criterion 1 and nothing else: start, pauses and stop present (timer_log.check). consistent is said beside
-it: only steps the timer allows, the order of time, a timing row that agrees with the events, and the condition of the
-assignment; it never changes log_complete. boundaries_unambiguous and active_passive_apart are left blank: criteria 2 and 3 are
-the researcher's judgement, for which the hints give what can be seen mechanically (an assisted case with a run of the aid and
-no wait event; a case the aid closed by its rules, for which the timer's stop is still to settle; a reload or a reopening whose
-gap was counted by a choice). The file holds no seconds and no time, so that it can be made and read after every session.
+timer_check.csv answers the first of the three criteria for a timing procedure that works and keeps the three apart.
+log_complete is criterion 1 and nothing else: start, pauses and stop present (timer_log.check). consistent is said beside it:
+only steps the timer allows, the order of time, a timing row that agrees with the events, and the condition of the assignment;
+it never changes log_complete. boundaries_unambiguous and active_passive_apart are left blank: criteria 2 and 3 are the
+researcher's judgement, for which the hints give what can be seen mechanically (an assisted case with a run of the aid and no
+wait event; a case the aid closed by its rules, for which the timer's stop is still to settle; a reload or a reopening whose gap
+was counted by a choice). The file holds no seconds and no time, so that it can be made and read after every session.
 
-case_log.csv is the log of protocol section 16, in its order. The timer gives the events, the seconds (those of the timing row
-that agrees with the events) and the fallback; the assignment gives the band, the analysis band by the sparse-band rule of
-protocol 9.2 (analysis_bands), the supplier code, the session, the block and the position; the case list gives the month. With a
+case_log.csv is the per-case log. The timer gives the events, the seconds (those of the timing row
+that agrees with the events) and the fallback; the assignment gives the band, the analysis band by the sparse-band rule
+(analysis_bands), the supplier code, the session, the block and the position; the case list gives the month. With a
 case list, the case folders give the columns of the aid (aid/evalscripts/case_runs.py). A run of the aid belongs to the handling
 of a case when it started between the first start of the timer and its stop: the attempts, the seconds, the cost and the reader
 are summed over those runs only, and the status, the version with its method and the numbers of the unreviewed output are
@@ -54,7 +54,7 @@ Text that the researcher typed (the deviations and notes of the timer, the reaso
 list there is nothing to check it against: it is copied, the remarks name its column as not checked, and the terminal says so.
 
 What is withheld until handling is finished. The log is the first file that sets seconds and ratings beside the condition, and
-the protocol looks at neither until all timed handling is finished (sections 6.3 and 9.7). With an assignment, the log is not
+neither is looked at until all timed handling is finished. With an assignment, the log is not
 written while an assigned case has no stop; events that carry a session come from a timer that ran with an assignment and give
 no log without it; and --check-only writes timer_check.csv alone, for a run after each session.
 
@@ -83,9 +83,9 @@ from aid.pipeline import DISPOSITION_COLUMNS, DISPOSITION_FILE, Deps
 from aid.routing import NO_VERSION
 
 PROG = "python -m aid.evalscripts.records"
-SUBCOMMANDS = {"log": "the per-case log of protocol section 16 and the check of the timer log of each case",
+SUBCOMMANDS = {"log": "the per-case log and the check of the timer log of each case",
                "sheet": "the raw_output_scores sheet, filled in advance from the aid's unreviewed output",
-               "counts": "the counts of protocol section 8.2 per field, from a sheet"}
+               "counts": "the counts per field, from a sheet"}
 PARTIAL = ".partial"                             # what a file is called while the files of a run are not all written
 OUTSIDE = "give a new folder outside the aid's data folder"
 ALREADY = "{name} is already in {folder}: give a new folder, for example one per day"
@@ -329,7 +329,7 @@ SEQ_COLUMNS = ("seq_rating", "seq_recorded_at", "seq_status", "closed_by_rule", 
 SEQ_INPUT = ("case_id", "seq_rating", "recorded_at", "administration_status", "closed_by_rule", "reason", "note")
 ASSIGNMENT_COLUMNS = ("order", "session", "block", "case_id", "band", "supplier_group", "condition")     # of evaluation/randomise.py
 BANDS = ("1", "2 to 3", "4 or more")             # the bands of the assignment, by the number of lines (evaluation/randomise.py)
-ALL_BANDS = "all"                                # the analysis band when the bands are combined (evaluation/analyse.py)
+ALL_BANDS = "all"                                # the analysis band when the bands are combined
 CONDITIONS = timer_log.CONDITIONS
 SESSION = 8                                      # the cases of one session (evaluation/randomise.py)
 NO_TIMING_GIVEN = "no timing export was given: give --timing, so that the seconds can be compared"
@@ -362,7 +362,7 @@ FOLDER_NOTES = ("attempts abandoned on a service failure leave no record in a ca
 NOT_FINISHED = f"handling is not finished: {LOG_FILE} is not written"
 NEEDS_ASSIGNMENT = f"the events carry a session, so the timer ran with an assignment: give --assignment; {LOG_FILE} is not written"
 CRITERION = "Criterion 1 of 3 (the timer log is complete): {n} of {m} cases"
-RESEARCHERS = ("Criteria 2 and 3 (the boundaries of section 6.3 could be applied without ambiguity; active and passive time could be "
+RESEARCHERS = ("Criteria 2 and 3 (the boundaries of the timing could be applied without ambiguity; active and passive time could be "
                "told apart) are the researcher's judgement: write yes or no in the columns boundaries_unambiguous and "
                "active_passive_apart of timer_check.csv.")
 
@@ -566,11 +566,12 @@ def _log(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
 
 
 def analysis_bands(counts: Mapping[str, Mapping[str, int]]) -> dict[str, str]:
-    """The analysis band of each band of the assignment, by the sparse-band rule of protocol section 9.2, decided from the
+    """The analysis band of each band of the assignment, by the sparse-band rule, decided from the
     allocation counts (the cases per band and condition) before any timing: a band with fewer than three cases in either
     condition is merged with the 2-to-3-line band; if both outer bands are sparse, or any band is still sparse after merging, the
-    2-to-3-line band included, all bands are combined. It is sparse_merge of evaluation/analyse.py, written again here because the
-    aid's own repository does not hold that script; a test compares the two where the script is present."""
+    2-to-3-line band included, all bands are combined. It is the rule that the evaluation's analysis
+    merges by (sparse_merge of evaluation/analyse.py), written again here because this repository does not hold that script; a
+    test compares the two where the script is present."""
     low, middle, high = BANDS
     sparse = {band: min(counts[band].values()) < 3 for band in BANDS}
     if sparse[low] and sparse[high]:

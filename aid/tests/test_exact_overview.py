@@ -1,11 +1,10 @@
-"""Tests of the section "Koppeling met Exact" of the settings redesign (plan of 3 December 2026, Task 6): the section opens on an
-overview (exact-overview) with the state lines of today as rows and one row per part with its state and a button, the switch of the
-test mode in its last row; each part opens as a view of its own with a way back, and parts 1, 2 and 3 are guided in three steps
-(Voorbeeld kiezen, Kolommen aanwijzen, Testen en opslaan), one shown at a time, with the sample of part 1 beside its fields. Every
-handler of today keeps its triggers, inputs and outputs: each part's view holds its components of today, and the new parts are new
-handlers (exact_overview_shown, exact_view_opened, exact_view_back, exact_step_shown, exact_reading_shown and the one listener on the
-language switch, exact_overview_relabelled), and exact_switch_answered, which shows the answer of the switch under it in the
-overview."""
+"""Tests of the section "Koppeling met Exact" of the settings: the section opens on an overview (exact-overview) with the state lines
+of the connection as rows and one row per part with its state and a button, the switch of the test mode in its last row; each part
+opens as a view of its own with a way back, and parts 1, 2 and 3 are guided in three steps (Voorbeeld kiezen, Kolommen aanwijzen,
+Testen en opslaan), one shown at a time, with the sample of part 1 beside its fields. Each part's view holds the components of that
+part, whose handlers keep their triggers, inputs and outputs; the overview, the views and the steps have handlers of their own
+(exact_overview_shown, exact_view_opened, exact_view_back, exact_step_shown, exact_reading_shown and the one listener on the language
+switch, exact_overview_relabelled), and exact_switch_answered shows the answer of the switch under it in the overview."""
 import re
 from html import escape
 
@@ -73,7 +72,7 @@ def text_of(markup: str) -> str:
 def test_the_section_opens_on_the_overview(tmp_path, madeup_out):
     """The section shows the overview first and no part: the overview column is shown, the five views hidden, and the state of the
     view says "overview". The overview's rows are filled at the page's load, at each select of the settings tab and by "Stand
-    vernieuwen", as the state lines of today are, and again after each save of a part and after the switch of the test mode."""
+    vernieuwen", as the state lines are, and again after each save of a part and after the switch of the test mode."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     exact = section(page, "exact")
@@ -97,7 +96,7 @@ def test_the_section_opens_on_the_overview(tmp_path, madeup_out):
 
 
 def test_the_overview_rows_follow_the_state_lines(tmp_path, madeup_out):
-    """The state lines of today, each as a row: the words before its colon as the label, the words after it as the value, a line
+    """The state lines of the connection, each as a row: the words before its colon as the label, the words after it as the value, a line
     without a colon whole. The layout of the PO and the columns of the export are a state, with the icon and the word of their
     tone; the counts are values. Whatever the state lines say stands in the rows, in the page's language."""
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -108,7 +107,7 @@ def test_the_overview_rows_follow_the_state_lines(tmp_path, madeup_out):
     assert rows.count('class="ia-status-row') == 7
     assert rows.count("tone-attention") == 2 and "tone-done" not in rows
     words = text_of(rows).casefold()
-    for line in lines:                                   # every word of today's lines stands in the rows
+    for line in lines:                                   # every word of the state lines stands in the rows
         for word in re.findall(r"\w+", line):
             assert word.casefold() in words, word
     assert nl["rail_state:not_set"] in text_of(rows) and "ia-icon-attention" in rows
@@ -190,8 +189,8 @@ def test_a_part_opens_and_back_returns(tmp_path, madeup_out):
 
 
 def test_each_part_keeps_its_components_and_handlers(tmp_path, madeup_out):
-    """Each view holds the components of today of its part, so that their handlers keep their triggers, inputs and outputs; the
-    state lines of today stay in the overview as the carrier of what their handlers show, hidden by a class; and the switch of the
+    """Each view holds the components of its part, so that their handlers keep their triggers, inputs and outputs; the
+    state lines stay in the overview as the carrier of what their handlers show, hidden by a class; and the switch of the
     test mode stands in the overview's last row."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -267,9 +266,9 @@ def test_the_stepper_shows_one_step_at_a_time(tmp_path, madeup_out):
 
 
 def test_testen_shows_the_step_of_the_reading(tmp_path, madeup_out):
-    """After "Testen" of parts 1, 2 and 3 the open part shows its step 3, where the reading stands (exact_reading_shown, bound
-    after each of the three presses of today, which stay as they are), when the press gave a reading: part 1's summary or its
-    problems of the reading, the text of part 2's or part 3's trial read."""
+    """After "Testen" of parts 1, 2 and 3 the open part shows its step 3, where the reading stands (exact_reading_shown, bound after
+    each of the three presses), when the press gave a reading: part 1's summary or its problems of the reading, the text of part 2's
+    or part 3's trial read."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     followers = {getattr(page.fns[f.trigger_after].fn, "__name__", ""): f for f in page.fns.values()
                  if getattr(f.fn, "__name__", "") == "exact_reading_shown"}
@@ -322,9 +321,10 @@ def test_the_stepper_and_its_buttons_as_html():
 # --- the language switch and the timer ---
 
 def test_the_view_survives_the_language_switch(tmp_path, madeup_out):
-    """One listener of this lane on the language switch, outside the queue (exact_overview_relabelled): the overview's rows, the
-    ways back, the steppers and the buttons under the steps in the other language, each stepper on the step of its part. No
-    listener of the switch, nor of the page's timer, changes which view or step is shown, so that the part open stays open."""
+    """The overview and the steps have one listener on the language switch, outside the queue (exact_overview_relabelled): the
+    overview's rows, the ways back, the steppers and the buttons under the steps in the other language, each stepper on the step of
+    its part. No listener of the switch, nor of the page's timer, changes which view or step is shown, so that the part open stays
+    open."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     relabelled = fn_of(page, "exact_overview_relabelled")
@@ -363,8 +363,8 @@ def test_the_new_words_exist_in_both_languages():
 # --- the test mode ---
 
 def test_the_test_mode_switch_still_saves_when_toggled(tmp_path, madeup_out):
-    """The switch stands in the overview's last row with its warning sentence as today; its toggle saves as today
-    (test_mode_saved, bound to the buyer's toggle with the inputs and outputs of today), and the overview's row then says "Aan"."""
+    """The switch stands in the overview's last row with its warning sentence; its toggle saves the test mode (test_mode_saved, bound
+    to the buyer's toggle with its own inputs and outputs), and the overview's row then says "Aan"."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -382,10 +382,9 @@ def test_the_test_mode_switch_still_saves_when_toggled(tmp_path, madeup_out):
 
 def test_the_answer_of_the_switch_stands_under_it_in_the_overview(tmp_path, madeup_out):
     """Every answer of the switch stands right under it, in the overview where it stands (the try-out's own note, which
-    test_mode_saved fills as today, lies in the view of Proefdraaien, hidden while the overview shows): a new line
-    (exact-switch-note) filled after each toggle by exact_switch_answered with that note. A toggle that saves says so; one that
-    another tab or the file overtook says that the switch now shows the file; one on a settings file that cannot be read gives the
-    file's line."""
+    test_mode_saved fills, lies in the view of Proefdraaien, hidden while the overview shows): a line of its own (exact-switch-note)
+    filled after each toggle by exact_switch_answered with that note. A toggle that saves says so; one that another tab or the file
+    overtook says that the switch now shows the file; one on a settings file that cannot be read gives the file's line."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -398,7 +397,7 @@ def test_the_answer_of_the_switch_stands_under_it_in_the_overview(tmp_path, made
     place = by_id(page, "exact-overview-switch")
     shown = [block for block in inside(place) if not isinstance(block, (gr.Column, gr.layouts.Form))]
     assert [block for block in shown if not isinstance(block, gr.HTML)] == [saved.inputs[0], line]   # under the switch
-    assert [block.elem_classes for block in shown if isinstance(block, gr.HTML)] == [["ia-more-block"]]  # round 2: its help behind "?"
+    assert [block.elem_classes for block in shown if isinstance(block, gr.HTML)] == [["ia-more-block"]]  # its help behind "?"
     assert by_id(page, "tryout-note") in inside(by_id(page, "exact-view-tryout"))
     filled = fn_of(page, "tryout_opened").fn("nl")[1]
     note = saved.fn(True, filled, "nl")[-1]
@@ -471,7 +470,7 @@ def test_the_marks_of_the_overview_and_the_stepper_hold_their_contrast_in_every_
     assert contrast(tokens["--ia-ring"], tokens["--ia-surface"]) >= 4.5            # the links and the way back
 
 
-# --- the form rows of the parts (design 7.2) ---
+# --- the form rows of the parts ---
 
 SHORT = {"table_end": "exactview:short:table_end", "senders": "exactview:short:senders"}
 FULL = {"table_end": "exact_help:table_end", "senders": "exact_help:senders"}
@@ -479,10 +478,10 @@ FULL = {"table_end": "exact_help:table_end", "senders": "exact_help:senders"}
 
 def test_the_fields_of_part_1_are_form_rows_with_a_short_help_and_their_full_help_folded(tmp_path, madeup_out):
     """Each field of part 1 and of the number recognition is a form row (ia-row: the label at the left, the field at the right; a
-    number in a narrow field). The six labels and the supplier's line share one short help line above them, as the target picture
-    of part 1 shows, with today's two helps of the labels folded under it; table_end and senders show a short line of their help
-    beside their label and today's whole help right after the field. Each fold holds "Meer uitleg" and the help in both languages,
-    of which the page's language shows, so that it needs no listener and stays open through the language switch."""
+    number in a narrow field). The six labels and the supplier's line share one short help line above them, with the two whole helps
+    of the labels folded under it; table_end and senders show a short line of their help beside their label and their whole help,
+    folded, right after the field. Each fold holds "Meer uitleg" and the help in both languages, of which the page's language shows,
+    so that it needs no listener and stays open through the language switch."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -496,7 +495,7 @@ def test_the_fields_of_part_1_are_form_rows_with_a_short_help_and_their_full_hel
     for field in ("po_words", "po_digits_least", "po_digits_most"):
         assert "ia-row" in by_label[nl[f"exact_field:{field}"]].elem_classes, field
     assert {"ia-row-narrow"} <= set(by_label[nl["exact_field:po_digits_least"]].elem_classes) & set(by_label[nl["exact_field:po_digits_most"]].elem_classes)
-    assert by_label[nl["exact_field:po_words"]].info == nl["exact_help:po_words"]      # already short; the mockup keeps it verbatim
+    assert by_label[nl["exact_field:po_words"]].info == nl["exact_help:po_words"]      # already short, so shown as it is
     flat = [block for block in view if not isinstance(block, (gr.Column, gr.Row, gr.layouts.Form))]
     shared = by_id(page, "exact-labels-help")
     assert isinstance(shared, gr.HTML) and flat[flat.index(shared) + 1] is by_label[nl["exact_field:po_label"]]     # right above the labels
@@ -520,8 +519,8 @@ def test_the_fields_of_part_1_are_form_rows_with_a_short_help_and_their_full_hel
 
 
 def test_the_short_helps_are_short_and_follow_the_language_switch(tmp_path, madeup_out):
-    """The short lines exist in both languages, at most twelve words, without a dash; today's handlers of the language switch give
-    them in place of today's whole help, which stays in its fold, and give the labels none."""
+    """The short lines exist in both languages, at most twelve words, without a dash; the handlers of the language switch give
+    them in place of the whole help, which stays in its fold, and give the labels none."""
     for language in ("nl", "en"):
         for key in ("exactview:short:label", *SHORT.values()):
             words = STRINGS[language][key]

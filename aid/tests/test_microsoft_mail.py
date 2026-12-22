@@ -473,7 +473,7 @@ def test_the_pass_reads_the_mailbox_before_the_scan_so_that_a_confirmation_opens
     assert (case / "steps" / "08_result.json").exists() and (case / "input" / "MU01_conf.pdf").exists()
     assert (tmp_path / "inbox" / "processed" / eml_name("M1", received)).exists()
     assert not (root / "runner.log").exists()
-    # the e-mail the mailbox saved is a file of the watched folder: the tab 'Bestanden' names what came of its attachment (Task 37)
+    # the e-mail the mailbox saved is a file of the watched folder: the tab 'Bestanden' names what came of its attachment
     assert [(line["file"], line["outcome"], line["detail"]) for line in recent(root)] == [
         (f"{eml_name('M1', received)}/MU01_conf.pdf", "case", case.name)]
 
@@ -740,7 +740,7 @@ def test_a_digest_the_guard_stops_with_a_lapsed_sign_in_leaves_no_outbox_file_an
     """The test mode with a lapsed sign-in. The guard comes before the token, so a digest to an address that is not one's own is
     stopped before the work mailbox asks Microsoft anything, and it never reaches the outbox that a lapsed sign-in writes to: its text
     goes to cases/digests/. The lapsed account is still on the PC and counts as one's own address, so a digest to that address goes
-    the way of a lapsed sign-in, into cases/outbox/, as before."""
+    the way of a lapsed sign-in, into cases/outbox/, as without the test mode."""
     from aid.messaging.microsoft_mailer import mailer_of
     from aid.tests.fakes import FakeSession
     now = [datetime(2026, 11, 12, 17, 0)]                    # past the digest time
@@ -875,7 +875,7 @@ def holding(tmp_path: Path, *words: str) -> list[str]:
 
 
 def test_without_a_folder_for_orders_the_reading_is_as_before(tmp_path):
-    """With order_folder empty, sync_orders asks nothing and writes nothing, and the main folder asks exactly what it asked before
+    """With order_folder empty, sync_orders asks nothing and writes nothing, and the main folder asks for its own messages only
     and writes neither the files of the folder for orders nor the used marks."""
     session = FakeSession()
     assert microsoft_mail.sync_orders(signed_in_account(tmp_path), mail_settings(tmp_path), NOW, session=session) == \
@@ -1137,7 +1137,7 @@ def test_the_used_marks_are_written_right_after_each_message(tmp_path, madeup_ou
 
 def test_two_messages_with_the_same_purchase_order_pdf_both_reach_the_watched_folder_as_today(tmp_path, madeup_out):
     """The order sent twice, as two e-mails with two Message-IDs: both reach the watched folder, under two stems, and the store files
-    the second as it files the same PDF given again through the folder the aid reads (check A8 of the try list)."""
+    the second as it files the same PDF given again through the folder the aid reads."""
     po = (madeup_out / "MU01_po_v1.pdf").read_bytes()
     orders_connected(tmp_path)
     session = FakeSession({("GET", ORDERS_1): page([sent("S1"), sent("S2", "2026-11-12T09:10:00Z")], delta_link=ORDERS_2),
@@ -1404,8 +1404,8 @@ def test_a_waiting_confirmation_is_checked_again_in_the_same_pass_when_its_order
 def test_one_message_in_both_folders_is_filed_once_and_its_print_is_given_once(tmp_path, madeup_out, third):
     """The sent copy of an order e-mail is taken from the folder for orders and filed at one pass; its copy in the folder the aid reads,
     the same Message-ID, comes at the next pass and is passed over: one line on Bestanden, no "skipped duplicate", and the store notes
-    no print given again. Another e-mail with the same PDF, another Message-ID, reaches the store as today: a line "skipped duplicate"
-    and a print given again, exactly as the same two e-mails through the folder the aid reads alone give."""
+    no print given again. Another e-mail with the same PDF, another Message-ID, reaches the store: a line "skipped duplicate" and a
+    print given again, exactly as the same two e-mails through the folder the aid reads alone give."""
     from aid.po_store import GIVEN
     now = [datetime(2026, 11, 12, 9, 0)]
     alone = third == "the main folder alone"
@@ -1547,7 +1547,7 @@ def test_a_state_of_the_folder_for_orders_that_cannot_be_written_at_a_lapsed_pas
                                                                                                          monkeypatch):
     """When the connection of the folder for orders cannot be recorded at a pass whose sign-in has lapsed (a file another program
     holds), that is one line of the stage "order folder" in a run of the loop, by the class of the error and never its path; the lapse
-    of the mailbox is noted and logged as before, and the folder of the mailbox keeps its connection."""
+    of the mailbox is noted and logged all the same, and the folder of the mailbox keeps its connection."""
     now, passes = [datetime(2026, 11, 16, 9, 0)], []
     monkeypatch.setattr(aid.runner.time, "sleep", lambda seconds: passes.append(seconds))
     d = orders_deps(tmp_path, madeup_out, now)

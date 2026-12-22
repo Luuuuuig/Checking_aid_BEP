@@ -10,8 +10,8 @@ for the buyer. The address, the paths and the names of the fields are arguments 
 exact_base_url, exact_endpoints and exact_fields for them), and one write operation becomes calls to that API and the entry that
 logs it, as described below.
 
-What a builder of a route must still settle. The checks of this module found these, and they are not put right, since nothing
-builds the route:
+What a builder of a route must still settle. These four points are known and are not put right, since nothing builds the
+route:
 - A doubt that outlives its operation. The writer remembers a write whose outcome is not known for its target as long as the
   writer lives, and a writer of the runner lives across cases. A later case's call for the same change is then logged as made
   and not sure, with the first case's error and its previous value, although nothing was sent in that case. A doubt must end
@@ -100,7 +100,7 @@ import urllib3
 from aid.execution.ops import WriteOp
 from aid.execution.writer import UnknownWrite, UnverifiedWrite, WriteLogEntry, WriterError, _json_line
 
-# The field that each value operation writes, until the answer to G9 gives the real names.
+# The field that each value operation writes, until the real names are known.
 DEFAULT_FIELDS = {"po_line_price": "price", "po_line_date": "delivery_date", "po_line_quantity": "quantity", "article_price": "price",
                   "set_status": "status"}
 # The endpoints, each with the values its path must hold: without them the operations on different lines, articles or POs would

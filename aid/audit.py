@@ -1,8 +1,8 @@
 """The audit record of the checking aid: one JSON file per run, <case_root>/audit.json.
 
-An Audit collects what a run did while it goes on, and save() writes it. The record is for the researcher, IT and the thesis
-(design specification, section 6); the buyer never sees it, the digest and the review page are what the buyer sees. An Audit
-decides nothing and writes nothing but audit.json.
+An Audit collects what a run did while it goes on, and save() writes it. The record is for the researcher, IT and the
+thesis; the buyer never sees it, the digest and the review page are what the buyer sees. An Audit decides nothing and writes
+nothing but audit.json.
 
 audit.json holds these keys, in this order:
 

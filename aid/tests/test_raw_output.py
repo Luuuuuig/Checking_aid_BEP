@@ -64,9 +64,9 @@ def test_the_made_up_references_are_read_with_their_own_words():
     assert by_id["CART02-010"].cites is None                                                      # a row of a cart page, no line
 
 
-def test_the_words_of_the_scoring_manual_are_read_as_the_made_up_words():
-    """The manual says present and missing for required information, and cannot be settled from the documents; capitals and the
-    spaces around a label do not matter."""
+def test_the_words_of_the_scoring_rules_are_read_as_the_made_up_words():
+    """The scoring rules say "present" and "missing" for required information, and "cannot be settled from the documents";
+    capitals and the spaces around a label do not matter."""
     read = read_references(references(
         VERSION,
         "C01,C01-002,Line presence,1,1,Matched,line_presence, Same ,\"c.pdf, page 2, line 5\",second,yes,",
@@ -226,7 +226,7 @@ def test_an_unresolved_version_reference_is_said_and_takes_no_side():
 
 
 def test_a_label_looked_up_gives_the_class_and_a_judgement_is_left_blank_with_a_proposal():
-    """The lookup rows of scoring manual section 4 are filled. A flag on a comparable difference is the rater's to judge: its
+    """A row whose class follows from the label is filled. A flag on a comparable difference is the rater's to judge: its
     class stays blank and the note holds the proposal."""
     found = reading(flag(1, "price", "1", "1"), flag(2, "unit", "1", "1"), flag(3, "quantity", "2", "2"),
                     match("quantity", "1", "1"), match("delivery_date", "1", "1"), match("price", "2", "2"),
@@ -299,7 +299,7 @@ def test_the_proposal_for_a_flag_on_a_comparable_difference(label, detail, doc_v
 
 
 def test_a_flag_on_the_wrong_line_is_a_false_flag_and_leaves_the_difference_a_miss():
-    """Scoring manual, section 4: a flag on the right field but the wrong line is one false flag and one miss."""
+    """A flag on the right field but the wrong line is one false flag and one miss."""
     found = reading(flag(1, "price", "2", "2", po_value=said("8,00", 11), doc_value=said("8,00", 9)), match("price", "1", "1"))
     rows = sheet_rows("C01", found, [answered(), item(2, "price", "1", "different", cites=(1, 8)), item(3, "price", "2", "same")])
     assert cells(rows, "reference_item_id", "line_pair_id", "flag_id", "detection_class") == [
@@ -458,8 +458,8 @@ def test_a_reference_line_that_the_reading_does_not_hold_is_said_and_gets_no_cla
 
 
 def test_the_field_items_of_a_missing_or_an_extra_line_are_not_counted():
-    """Scoring manual, section 4: a wholly missing or extra line is one line-presence difference, and no further differences are
-    counted for it. A references file made by hand may hold field items for such a line all the same."""
+    """A wholly missing or extra line is one line-presence difference, and no further differences are counted for it. A
+    references file made by hand may hold field items for such a line all the same."""
     found = reading(flag(1, "line_presence", "2", "", "missing line", doc_value=None), pairs=(pair("1", "1"),), unmatched="2")
     items = [answered(), item(2, "line_presence", "2", "missing on the confirmation", "missing"),
              item(3, "price", "2", "missing on the confirmation", "missing"), item(4, "quantity", "2", "missing on the confirmation", ""),
@@ -591,9 +591,9 @@ def test_the_proposals_on_the_made_up_set_find_the_declared_differences_and_no_f
 
 
 def test_the_rows_of_the_made_up_confirmations_by_reference_label_and_what_the_aid_asserts(made_up):
-    """The table of the check before the build: the same items are matches, the differences are flags of the kind the case
-    declares, what cannot be settled is a could-not-compare item, and the merged line of MU19 puts four items of the aid on eight
-    reference items."""
+    """What the aid asserts for each label of the references, with the recorded reader: the same items are matches, the
+    differences are flags of the kind the case declares, what cannot be settled is a could-not-compare item, and the merged line
+    of MU19 puts four items of the aid on eight reference items."""
     rows = [row for row in made_up_rows(made_up["recorded"], "confirmation") if row["field"]]
     said = Counter((row["reference_label"].partition(" (")[0], row["note"].partition(";")[0].removeprefix("aid: "), row["detection_class"])
                    for row in rows)
@@ -614,8 +614,8 @@ def test_the_rows_of_the_made_up_confirmations_by_reference_label_and_what_the_a
 
 def test_the_flags_of_a_cart_are_true_flags_though_their_po_values_come_from_an_export(made_up):
     """The PO side of a cart is read from an export of the ERP: it has no text layer and its values no source. That side is not
-    checked, which leaves the source of the flag blank and its proposal a true flag (the fault of the first draft, which made both
-    differences of CART02 false flags and misses)."""
+    checked, which leaves the source of the flag blank and its proposal a true flag (an earlier version made both differences of
+    CART02 false flags and misses for want of that source)."""
     for reader in ("parser", "recorded"):
         flags = [row for row in made_up_rows(made_up[reader], "cart") if row["flag_id"]]
         assert [(row["case_id"], row["flag_id"], row["field"], row["line_pair_id"], row["source_traceable"], row["detection_class"])
@@ -1107,7 +1107,7 @@ def test_the_first_printed_line_names_the_set_and_the_basis_and_claims_no_more_t
         "Unscored rows: 0.",
         "Total: 5 differences, 1 detected, 4 missed (1 by abstention); 2 flags, 1 true, 1 false; recall 1 of 5; precision 1 of 2; "
         "coverage 13 of 16.",
-        "Six fields are counted where the protocol names five: it has quantity and unit as one field."]
+        "Six fields are counted: quantity and unit are counted apart."]
 
 
 def test_the_three_files_of_the_counts_are_csv_with_the_set_and_the_basis_in_every_row():
@@ -1123,9 +1123,9 @@ def test_the_three_files_of_the_counts_are_csv_with_the_set_and_the_basis_in_eve
     ("recorded", "confirmation", "13 of 13", 20, 0), ("parser", "confirmation", "12 of 13", 20, 2),
     ("recorded", "cart", "2 of 2", 2, 0), ("parser", "cart", "2 of 2", 2, 0)])
 def test_the_counts_of_the_made_up_set_by_the_mechanical_proposals(made_up, reader, kind, found, cases, failed):
-    """The figures to check before the build: 13 of the 13 declared differences of the confirmations with the recorded reader, 12
-    of 13 with the parser, whose reads of the two scans, MU05 and MU16, fail, so that the one difference of MU16 is the miss, and
-    2 of 2 for the carts with both; no false flag anywhere."""
+    """The declared differences that are found: 13 of the 13 of the confirmations with the recorded reader, 12 of 13 with the
+    parser, whose reads of the two scans, MU05 and MU16, fail, so that the one difference of MU16 is the miss, and 2 of 2 for the
+    carts with both; no false flag anywhere."""
     counted = count(read_sheet(sheet_csv(made_up_rows(made_up[reader], kind)), "raw_output_scores.csv"), "made-up", "mechanical")
     total = by_field(counted, "total")
     assert (total["recall"], total["false_flags"], total["unscored_rows"], total["cannot_be_mapped"]) == (found, 0, 0, 0)
@@ -1138,8 +1138,8 @@ def test_the_counts_of_the_made_up_set_by_the_mechanical_proposals(made_up, read
 
 
 def test_the_counting_code_loads_nothing_of_the_case_folders():
-    """The totals are derived from the item records alone (scoring manual, section 8): reading a sheet and counting it imports
-    nothing of the module that reads the case folders."""
+    """The totals are derived from the item records alone: reading a sheet and counting it imports nothing of the module that
+    reads the case folders."""
     code = ("import sys; from aid.evalscripts import raw_output as r; rows = r.read_sheet(sys.stdin.buffer.read(), 'sheet.csv'); "
             "r.counts_files(r.count(rows, 'made-up', 'mechanical')); print('aid.evalscripts.case_runs' in sys.modules)")
     done = subprocess.run([sys.executable, "-B", "-W", "error", "-c", code], input=sheet_csv(small_sheet()), capture_output=True,
@@ -1223,7 +1223,7 @@ def test_sheet_without_references_lists_the_items_of_the_aid_and_gives_no_class(
     (["--set", "made-up", "--kind", "quotation"], "invalid choice: 'quotation'"),
     (["--set", "pilot"], "invalid choice: 'pilot'"),
 ])
-def test_sheet_refuses_an_order_of_work_that_the_protocol_does_not_allow(made_up, tmp_path, command, more, sentence):
+def test_sheet_refuses_an_order_of_work_that_is_not_allowed(made_up, tmp_path, command, more, sentence):
     """For held-out cases the sheet is made only against references that are locked, which the person at the keyboard states with
     the day; for the challenge set only against references. Nothing is written."""
     root, out = made_up["recorded"], tmp_path / "records"
@@ -1235,7 +1235,7 @@ def test_the_statement_that_the_references_are_locked_goes_into_the_manifest(mad
     printed = command(*sheet_arguments(made_up["recorded"], tmp_path / "records", "--references-locked", "2026-12-01", set_name="held-out"))
     manifest = json.loads((tmp_path / "records" / "sheet_manifest.json").read_text(encoding="utf-8"))
     assert manifest["statements"] == {"references_locked": "2026-12-01"} and manifest["set"] == "held-out"
-    assert "protocol section 7.1" in printed
+    assert "only after the references are locked" in printed
 
 
 def test_a_case_without_a_run_is_refused_by_its_id_unless_it_is_allowed(copied, tmp_path, command):

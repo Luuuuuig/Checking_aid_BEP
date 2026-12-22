@@ -1,8 +1,7 @@
 """Tests of the plug point of a route into Exact (aid/execution/exact_route.py) and of the button "Aangevinkte regels in Exact zetten"
-of the tab "In Exact invoeren" (aid/review/page.py), after the design of 17 November
-(docs/superpowers/specs/2026-11-17-click-to-exact-design.md). The plug point gives no route in this version, so the page shows no button;
-the tests give build_app a made-up stand-in route, which writes nothing anywhere, and run the tab's handlers by name as
-test_hand_tab.py does: no browser, no server, no call to any service."""
+of the tab "In Exact invoeren" (aid/review/page.py). The plug point gives no route in this version, so the page shows no button; the
+tests give build_app a made-up stand-in route, which writes nothing anywhere, and run the tab's handlers by name as test_hand_tab.py
+does: no browser, no server, no call to any service."""
 import json
 import os
 import re
@@ -92,7 +91,7 @@ TEXTS = {
     "hand_reopen_written": ("Deze wijziging heeft de assistent zelf in Exact gezet. Kies Oude waarde op de lijst zetten als de oude waarde "
                             "terug moet.",
                             "The assistant put this change into Exact itself. Choose Put old value on the list if the old value must return."),
-    # the review round of 17 November: the safety items
+    # an unexpected error, a change replaced by a newer one, a row not ticked off, and the put-back that the buyer enters
     "hand_exact_stop:error": ("Er ging iets onverwachts mis: de assistent zet nu niets meer in Exact. Geef dit door aan de onderzoeker.",
                               "Something unexpected went wrong: the assistant has stopped putting changes into Exact. Pass this on to the "
                               "researcher."),
@@ -116,7 +115,7 @@ TEXTS = {
                                       "the row off."),
     "hand_put_back_source:route": ("Exact zelf (gelezen voordat de assistent de wijziging erin zette)",
                                    "Exact itself (read before the assistant put the change in)"),
-    # the review round of 17 November: the page and its texts
+    # a tick of the aid's own that a newer purchase order ended: with the value it shows, or without the line
     "hand_tick_ended_exact": ("De assistent zette dit in Exact, maar de inkooporder die daarna binnenkwam toont {value}. Voer de wijziging in "
                               "Exact in, of vink de regel af als zij er al in staat.",
                               "The assistant put this into Exact, but the purchase order that came in afterwards shows {value}. Enter the "
@@ -126,8 +125,8 @@ TEXTS = {
                                       "The assistant put this into Exact, but this line cannot be found in the purchase order that came in "
                                       "afterwards. Check in Exact whether the change is there and tick the row off, or take the row off "
                                       "the list."),
-    # the second review round of 17 November: the button writes no put-back, and the row and the note of Oude waarde op de lijst zetten say
-    # what the connection read in Exact when that is an empty field or nothing
+    # the button writes no put-back, and the row and the note of Oude waarde op de lijst zetten say what the connection read in Exact
+    # when that is an empty field or nothing
     "hand_exact_put_back_empty_row": ("Dit terugzetten voert de assistent niet zelf in Exact in. Voordat de assistent de wijziging in Exact "
                                       "zette, was dit veld in Exact leeg. Kijk in Exact welke waarde terug moet, zet die zelf terug en vink "
                                       "de regel af.",
@@ -247,8 +246,8 @@ def test_an_outcome_has_one_of_five_kinds_and_a_fixed_reason():
 
 
 def test_a_route_is_what_the_protocol_names_and_its_docstring_says_what_a_connector_must_do():
-    """A route has its target ("test" or "live", the administration it writes to), available() and write(change, now) -> Outcome.
-    The module's docstring is the brief for whoever writes a connector, without naming the token of the earlier route, which no
+    """A route has its target ("test" or "live", the administration it writes to), available() and write(change, now) -> Outcome. The
+    module's docstring tells whoever writes a connector what it must do, without naming the token of the earlier route, which no
     source outside the tests names (test_settings.py)."""
     from aid.execution import exact_route
     assert isinstance(StandIn(), exact_route.Route) and exact_route.TARGETS == ("test", "live")
@@ -263,7 +262,7 @@ def test_a_route_is_what_the_protocol_names_and_its_docstring_says_what_a_connec
 
 def test_the_review_command_gives_build_app_the_route_of_the_plug_point(tmp_path, monkeypatch):
     """aid/review/__main__.py asks route_for(settings) and gives build_app its route, by keyword, when there is one; in this version
-    there is none, and build_app is called with the options it had before (test_settings_tab.py pins them)."""
+    there is none, and build_app is called with its other options alone (test_settings_tab.py pins them)."""
     import aid.review.__main__ as review
     built, asked = [], []
 
@@ -278,18 +277,18 @@ def test_the_review_command_gives_build_app_the_route_of_the_plug_point(tmp_path
     monkeypatch.setattr(review, "launch_options", lambda page, share: {})
     path = settings_file(tmp_path)
     assert review.main(["--settings", str(path)]) == 0
-    assert "route" not in built[-1]                          # none: build_app is called as before, its route None by default
+    assert "route" not in built[-1]                          # none: build_app is called without it, its route None by default
     made = object()
     monkeypatch.setattr(review, "route_for", lambda settings: (asked.append(settings), made)[1])
     assert review.main(["--settings", str(path)]) == 0
     assert built[-1]["route"] is made and asked[0].cases_root == load_settings(path).cases_root
 
 
-# --- the page without a route: as before, control for control ---
+# --- the page without a route: no button, and no read of the route's log ---
 
 def test_without_a_route_the_tab_has_no_button_and_never_reads_the_routes_log(tmp_path, madeup_out, monkeypatch):
-    """build_app's route is None by default, the plug point's own answer: the tab then has none of the button's parts, the intro of
-    the tab as it was, and no read of the route's log, even when one lies in the folder with a write in doubt in it."""
+    """build_app's route is None by default, the plug point's own answer: the tab then has its plain intro, none of the button's parts
+    and no read of the route's log, even when one lies in the folder with a write in doubt in it."""
     from aid.execution import exact_route
     from aid.tests.test_hand_tab import tab_page
     gr = import_gradio()
@@ -308,17 +307,19 @@ def test_without_a_route_the_tab_has_no_button_and_never_reads_the_routes_log(tm
     names = {getattr(f.fn, "__name__", "") for f in page.fns.values()}
     assert WRITE not in names
     buttons = [block.value for block in inside(hand_tab(page)) if isinstance(block, gr.Button)]
-    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 12       # with the five of 18 December 2026
+    # twelve buttons: two of them tick every row or none, and three belong to the tasks of the price lists
+    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 12
 
 
 # --- the page with a route: the button and its press ---
 
 def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the_other_presses(tmp_path, madeup_out):
-    """The button stands first of the buttons that act on the ticked rows, after the two that tick every row or none, and is the
-    tab's one filled button; the two buttons for what the buyer types themselves stay beside it. Its press takes the rows ticked and the language and gives the list as every press of the tab
-    gives it, followed by the same reads (the handled changes, the price lists, the copy buttons) and clearing the line of new
-    changes. The language switch relabels it through the tab's own relabel, as its last output, so that no listener is added to the
-    switch and the outputs before it keep their places; nothing of it is on the page's timer."""
+    """The button stands first of the buttons that act on the ticked rows, after the two that tick every row or none, and is the tab's
+    one filled button; the two buttons for what the buyer types themselves stay beside it. Its press takes the rows ticked and the
+    language and gives the list as every press of the tab gives it, followed by the same reads (the handled changes, the price lists,
+    the copy buttons) and clearing the line of new changes. The language switch relabels it through the tab's own relabel, as its last
+    output, so that no listener is added to the switch and the outputs before it keep their places; nothing of it is on the page's
+    timer."""
     gr = import_gradio()
     page, prepared, d, clock = route_page(tmp_path, madeup_out, StandIn())
     from aid.tests.test_hand_tab import tab_page
@@ -337,7 +338,8 @@ def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the
     assert press.targets == [(pair.children[2]._id, "click")] and press.inputs == [rows, language] and press.outputs == fill.outputs
     key = next(key for key, f in page.fns.items() if f is press)
     after = {getattr(f.fn, "__name__", "") for f in page.fns.values() if f.trigger_after == key}
-    assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn"}        # the last: round 2's table, drawn after every press of the tab
+    # the last of the four draws the table of the open changes, after every press of the tab
+    assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn"}
     [cleared] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_new_cleared"]
     assert (pair.children[2]._id, "click") in cleared.targets and len(cleared.targets) == 10
     [relabel] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_relabel"]
@@ -436,7 +438,7 @@ def test_a_write_in_doubt_stays_with_a_note_and_a_later_press_does_not_write_it_
     assert f"{PRICE_ROW_EN}. {EN[row_note]}" in texts_of(listed_by(page, "list_opened", "en"))
     clock.later()
     again = pressed(page, [price])
-    assert again["note"] == NL["hand_exact_passed_one"] and len(route.calls) == 1 and again["rows"]["value"] == []     # P10: in doubt
+    assert again["note"] == NL["hand_exact_passed_one"] and len(route.calls) == 1 and again["rows"]["value"] == []     # in doubt: no longer ticked
     # the buyer looks in Exact and ticks it; taken back later, the row is open again and the press writes it
     clock.later()
     listed_by(page, "changes_entered", [price], "nl")
@@ -465,8 +467,8 @@ def test_a_print_that_shows_the_value_settles_a_write_in_doubt(tmp_path, madeup_
 @pytest.mark.parametrize("kind", ["not_made", "not_verified", "not_known", "handed_over"])
 def test_an_attempt_without_its_outcome_reads_as_not_sure(tmp_path, madeup_out, monkeypatch, kind):
     """An attempt whose outcome never reached the log (the page was stopped during the call, or the line could not be written) is a
-    write in doubt, whatever the route answered (R5 of the second review round): the press counts the row as not sure and clears
-    its tick, the row says so, and a later press passes it over."""
+    write in doubt, whatever the route answered: the press counts the row as not sure and clears its tick, the row says so, and a
+    later press passes it over."""
     from aid.execution import exact_route
     route = StandIn(outcome(kind, "made_up"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route)
@@ -609,9 +611,9 @@ def test_the_press_writes_nothing_outside_the_test_mode_into_the_live_exact_with
 
 
 def test_a_routes_log_that_cannot_be_written_sends_nothing(tmp_path, madeup_out, monkeypatch):
-    """The route's log can be neither read nor written (another program holds it). The failure is forced by patching (R13 of the
-    second review round), not by a folder in its place, whose error differs from one system to another: nothing is sent or marked,
-    the row stays ticked, and the list itself still reads."""
+    """The route's log can be neither read nor written (another program holds it). The failure is forced by patching, not by a folder
+    in its place, whose error differs from one system to another: nothing is sent or marked, the row stays ticked, and the list itself
+    still reads."""
     from aid.execution import exact_route
     route = StandIn()
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route)
@@ -631,7 +633,7 @@ def test_a_routes_log_that_cannot_be_written_sends_nothing(tmp_path, madeup_out,
 def test_a_mark_refused_after_a_verified_write_says_the_value_is_in_exact(tmp_path, madeup_out):
     """The route wrote and read the value back, but the mark writes nothing: another browser tab ticked the row meanwhile, or the
     runner put a newer value on the list. The note says that the value is in Exact and the row was not ticked off; for a newer value,
-    that the newer row asks another value (S4)."""
+    that the newer row asks another value."""
     def ticked_elsewhere(change):
         mark(change_folder[0], change.ids, "entered", datetime(2026, 11, 12, 9, 0, 30))
     route = StandIn(during=ticked_elsewhere)
@@ -648,15 +650,15 @@ def test_a_mark_refused_after_a_verified_write_says_the_value_is_in_exact(tmp_pa
     other, other_prepared, _, _ = route_page(tmp_path / "replaced", madeup_out, StandIn(during=replaced))
     change_folder = [other_prepared]
     result = pressed(other, [value_of(listed_by(other, "list_opened", "en"), "price 12.50")], "en")
-    assert result["note"] == EN["hand_exact_replaced_one"] and mark_lines(other_prepared) == []        # S4: the newer row asks another value
+    assert result["note"] == EN["hand_exact_replaced_one"] and mark_lines(other_prepared) == []        # the newer row asks another value
     assert "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.90" in texts_of(result)
 
 
 def test_a_mark_refused_because_the_marks_are_held_keeps_its_note(tmp_path, madeup_out, monkeypatch):
-    """The file of the marks is held by another program from the moment of the call on, at the mark and at the read of the list
-    after the press: the value is in Exact, the row is not ticked off, and the note says so, before the line that the list cannot
-    be read now. The failure is forced by patching, with an error of the test's own (R13 of the second review round), so that the
-    note does not rest on what one system or another says of a file it cannot open."""
+    """The file of the marks is held by another program from the moment of the call on, at the mark and at the read of the list after
+    the press: the value is in Exact, the row is not ticked off, and the note says so, before the line that the list cannot be read
+    now. The failure is forced by patching, with an error of the test's own, so that the note does not rest on what one system or
+    another says of a file it cannot open."""
     from aid.review import page as page_module
 
     class MarksHeld(PermissionError):
@@ -693,9 +695,9 @@ def test_the_buyers_other_ticks_are_kept(tmp_path, madeup_out):
 
 
 def test_weer_op_de_lijst_zetten_refuses_a_change_the_aid_put_into_exact_and_terugdraaien_still_prepares(tmp_path, madeup_out):
-    """A change the aid put into Exact is not put on the list again: the press says to choose "Oude waarde op de lijst zetten", which prepares
-    the old value as a row, as for a tick, and calls no route. Since the second review round (R1) the button does not put that row
-    into Exact: it passes it over, and the buyer enters it."""
+    """A change the aid put into Exact is not put on the list again: the press says to choose "Oude waarde op de lijst zetten", which
+    prepares the old value as a row, as for a tick, and calls no route. The button does not put that row into Exact: it passes it
+    over, and the buyer enters it."""
     route = StandIn()
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route)
     price = value_of(listed_by(page, "list_opened", "nl"), PRICE)
@@ -717,9 +719,9 @@ def test_weer_op_de_lijst_zetten_refuses_a_change_the_aid_put_into_exact_and_ter
     assert f"{back}. {nl_en('hand_exact_put_back_hand_row')[0]}" in texts_of(put)          # the row's note, before any press
     [change] = [one for one in open_changes(prepared) if one.ids == ids_of(value)]
     assert (change.rule_id, change.old_value, change.new_value, change.puts_back) == ("undo", "12.70", "12.50", ids_of(price)[0])
-    # P5: a put-back marked entered by "exact" is not put on the list again either, and the note does not point to Terugdraaien in
-    # Exact, which cannot put a put-back back: the old value is the buyer's to put back. Since R1 the button marks no put-back, so
-    # the mark is staged here as it would read.
+    # a put-back marked entered by "exact" is not put on the list again either, and the note does not point to Oude waarde op de lijst
+    # zetten, which cannot put a put-back back: the old value is the buyer's to put back. The button marks no put-back, so the mark is
+    # staged here as it would read.
     clock.later()
     mark(prepared, ids_of(value), "entered", clock(), by="exact")
     clock.later()
@@ -752,7 +754,7 @@ def test_the_list_shows_the_intro_of_the_button_and_the_handled_change_the_aid_p
         return [text for _, _, rows in hand_list.blocks(open_changes(prepared), d.store, root, language, doubted) for text, _ in rows]
     listed = hand_list.blocks(open_changes(prepared), d.store, root, "nl")
     assert hand_list.intro(listed, 0, "nl", routed=True) == NL["hand_intro_route"]
-    assert hand_list.intro(listed, 0, "nl") == NL["hand_intro"]                              # without a route, as before
+    assert hand_list.intro(listed, 0, "nl") == NL["hand_intro"]                              # without a route: the plain intro
     [price, article] = sorted(open_changes(prepared), key=lambda change: change.kind != "po_line_price")
     plain = rows_of()
     assert rows_of({}) == plain and rows_of({"no such entry": "not_known"}) == plain
@@ -812,7 +814,7 @@ def test_the_documents_say_what_the_button_does_once_a_connection_exists_and_tha
     assert "\"Aangevinkte regels in Exact zetten\"" in described and "only when build_app is given a route" in described
 
 
-# --- the review round of 17 November: the safety items (the triage's S1 to S10) ---
+# --- the safety of the press: try-outs, put-backs, odd values, and a step around the write that fails ---
 
 ROW_BACK = "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,50"
 ROW_BACK_EN = "Purchase order 250108 (S08), Put back: line 1 (KM-0801): price 12.70 → 12.50"
@@ -845,7 +847,7 @@ def ended_by_print(prepared: Path, ids: list[str], now: datetime, shown: str | N
 
 @pytest.mark.parametrize("how", ["held", "broken", "gone"])
 def test_a_try_out_whose_case_cannot_be_read_at_the_press_is_passed_over(tmp_path, madeup_out, monkeypatch, how):
-    """S1: the press judges the try-out itself, at the moment of the press and fail-closed, as a close judges it before it sends
+    """The press judges the try-out itself, at the moment of the press and fail-closed, as a close judges it before it sends
     (mark_for_sending): a case whose case.json is held (another program has it open) or broken, or whose folder is gone, may be a
     try-out's, so its rows are passed over, though the list, which errs the other way, no longer marks them "(proefdocument)".
     Nothing is sent, logged or marked."""
@@ -871,7 +873,7 @@ def test_a_try_out_whose_case_cannot_be_read_at_the_press_is_passed_over(tmp_pat
 
 
 def test_the_press_reads_a_try_out_cart_page_as_a_try_out_and_a_suppliers_document_as_none(tmp_path, madeup_out):
-    """S1: the press judges a case by its document as is_tryout tells a try-out, a try-out confirmation and a try-out cart page
+    """The press judges a case by its document as is_tryout tells a try-out, a try-out confirmation and a try-out cart page
     alike, as mark_for_sending does for a close. A supplier's document read now bears no mark, and a case that is not there
     cannot be judged."""
     from datetime import date
@@ -890,7 +892,7 @@ def test_the_press_reads_a_try_out_cart_page_as_a_try_out_and_a_suppliers_docume
 
 
 def test_a_price_lists_article_price_is_no_try_out_and_is_put_into_exact(tmp_path, madeup_out):
-    """S1: a price list is told from a case by the case id the price-list import gives it (list_of of aid/pricelist.py), not by a
+    """A price list is told from a case by the case id the price-list import gives it (list_of of aid/pricelist.py), not by a
     folder: it has none, and its article prices are still put into Exact."""
     from aid.pricelist import import_price_list
     route = StandIn()
@@ -909,8 +911,8 @@ def test_a_price_lists_article_price_is_no_try_out_and_is_put_into_exact(tmp_pat
 
 def written_and_put_back(tmp_path: Path, madeup_out: Path, before: str | None, by_hand: bool = False) -> tuple:
     """MU08's price row put into Exact through a stand-in route that read `before` there (or, by_hand, ticked by the buyer), and then
-    "Oude waarde op de lijst zetten" on it: (the page, the folder of the list, the route, the clock, the value of the put-back row, the note of
-    Terugdraaien)."""
+    "Oude waarde op de lijst zetten" on it: (the page, the folder of the list, the route, the clock, the value of the put-back row,
+    the note of that press)."""
     route = StandIn(outcome("verified", "read_back", before))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))
     price = value_of(listed_by(page, "list_opened", "nl"), PRICE)
@@ -930,10 +932,10 @@ def written_and_put_back(tmp_path: Path, madeup_out: Path, before: str | None, b
                                                 ("", "hand_exact_put_back_empty_row", None),
                                                 (None, "hand_exact_put_back_unread_row", None)])
 def test_the_button_never_writes_a_put_back_and_its_row_says_what_the_route_read(tmp_path, madeup_out, before, key, shown):
-    """R1 of the second review round: the button writes no put-back, whatever the route read in Exact before the aid's write of the
-    change it puts back. The put-back is passed over, and nothing is sent or logged for it. Its row says, before any press, that the
-    buyer enters it, and also what the connection read in Exact there when that differs from the put-back's value: another value,
-    an empty field or nothing. The note of Oude waarde op de lijst zetten names the same, after the note of the put-back made."""
+    """The button writes no put-back, whatever the route read in Exact before the aid's write of the change it puts back. The put-back
+    is passed over, and nothing is sent or logged for it. Its row says, before any press, that the buyer enters it, and also what the
+    connection read in Exact there when that differs from the put-back's value: another value, an empty field or nothing. The note of
+    Oude waarde op de lijst zetten names the same, after the note of the put-back made."""
     page, prepared, route, clock, back, note = written_and_put_back(tmp_path, madeup_out, before)
     lines = log_lines(prepared)
     shown_rows = [texts_of(listed_by(page, "list_opened", language)) for language in ("nl", "en")]
@@ -951,7 +953,7 @@ def test_the_button_never_writes_a_put_back_and_its_row_says_what_the_route_read
 
 @pytest.mark.parametrize("how", ["entered_by_hand", "log_gone"])
 def test_a_put_back_without_a_verified_write_before_it_is_left_to_the_buyer(tmp_path, madeup_out, how):
-    """S2: without a verified line of the route for the change it puts back (the buyer entered that change by hand, or the route's
+    """Without a verified line of the route for the change it puts back (the buyer entered that change by hand, or the route's
     log is gone), the button does not write a put-back: it is passed over and its row says to enter it by hand and tick it off."""
     page, prepared, route, clock, back, note = written_and_put_back(tmp_path, madeup_out, "12.50", by_hand=how == "entered_by_hand")
     if how == "log_gone":
@@ -967,9 +969,9 @@ def test_a_put_back_without_a_verified_write_before_it_is_left_to_the_buyer(tmp_
 
 
 def test_the_put_back_of_a_change_the_aid_wrote_is_not_written_even_when_the_route_read_its_value(tmp_path, madeup_out):
-    """R1 of the second review round (flipped from S2 of the first): the route read 12.5 in Exact before the aid wrote 12.70, the
-    value the put-back names (as a number). The button still does not write the put-back: nothing is sent or logged for it, its row
-    carries the plain note that the buyer enters it, and the note of Terugdraaien carries no sentence of the route's."""
+    """Before the aid wrote 12.70, the route read 12.5 in Exact: as a number, the value the put-back names. The button still does not
+    write the put-back: nothing is sent or logged for it, its row carries the plain note that the buyer enters it, and the note of
+    Oude waarde op de lijst zetten carries no sentence of the route's."""
     page, prepared, route, clock, back, note = written_and_put_back(tmp_path, madeup_out, "12.5")
     lines = log_lines(prepared)
     shown = [texts_of(listed_by(page, "list_opened", language)) for language in ("nl", "en")]
@@ -980,7 +982,7 @@ def test_the_put_back_of_a_change_the_aid_wrote_is_not_written_even_when_the_rou
 
 
 def test_a_verified_write_whose_outcome_cannot_be_logged_is_not_marked_and_stays_in_doubt(tmp_path, madeup_out, monkeypatch):
-    """S3: the route wrote and read the value back, but its outcome line cannot be appended to the log: the change is not marked,
+    """The route wrote and read the value back, but its outcome line cannot be appended to the log: the change is not marked,
     since the log would not hold the value read before; the attempt stands for a write in doubt, and the press counts it so."""
     from aid.execution import exact_route
     route = StandIn(outcome("verified", "read_back", "12.50"))
@@ -1002,7 +1004,7 @@ def test_a_verified_write_whose_outcome_cannot_be_logged_is_not_marked_and_stays
 
 
 def test_a_write_whose_change_a_newer_row_replaced_during_the_call_says_that_the_newer_row_asks_another_value(tmp_path, madeup_out):
-    """S4: the route put the value into Exact, but the runner replaced the change meanwhile, so the mark writes nothing: the note
+    """The route put the value into Exact, but the runner replaced the change meanwhile, so the mark writes nothing: the note
     says that the old value is in Exact and that the newer row asks another value, to enter or drop, not to tick the row off."""
     def replaced(change):                        # the runner prepares a newer value of the change's place during the call
         if change.kind == "po_line_price":
@@ -1027,7 +1029,7 @@ def test_a_write_whose_change_a_newer_row_replaced_during_the_call_says_that_the
 
 
 def test_a_verified_write_whose_mark_was_refused_is_not_written_again_and_its_row_says_to_tick_it_off(tmp_path, madeup_out, monkeypatch):
-    """S5: the route wrote and read the value back, but the file of the marks was held at the mark. The change is in Exact and not
+    """The route wrote and read the value back, but the file of the marks was held at the mark. The change is in Exact and not
     ticked off: a later press passes it over without calling the route, and its row says to tick it off; the buyer's tick settles
     it."""
     from aid.review import page as page_module
@@ -1055,7 +1057,7 @@ def test_a_verified_write_whose_mark_was_refused_is_not_written_again_and_its_ro
 
 
 def test_a_mark_made_at_the_time_of_the_verified_line_settles_it(tmp_path, madeup_out):
-    """S5: a press marks the change at the time of its own outcome line (one clock, one moment), and that mark settles the verified
+    """A press marks the change at the time of its own outcome line (one clock, one moment), and that mark settles the verified
     line ("at or after" it): once a newer print ended the aid's tick, the row is open again without a note, and a press writes it."""
     route = StandIn(outcome("verified", "read_back", "12.50"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))
@@ -1074,7 +1076,7 @@ def test_a_mark_made_at_the_time_of_the_verified_line_settles_it(tmp_path, madeu
 
 
 def test_the_press_sends_only_a_value_in_the_aids_own_normal_form(tmp_path, madeup_out):
-    """S6: the button sends a new value only in the normal form the aid's own writers give it: a plain decimal with a point (no sign,
+    """The button sends a new value only in the normal form the aid's own writers give it: a plain decimal with a point (no sign,
     no exponent, no space, no comma, no NaN) for a price or a quantity, a real day as yyyy-mm-dd for a date. Rows that a hand-edited
     or damaged list holds otherwise are passed over; the same list's normal values are written."""
     route = StandIn()
@@ -1100,7 +1102,7 @@ def test_the_press_sends_only_a_value_in_the_aids_own_normal_form(tmp_path, made
 
 
 def test_the_gate_takes_the_settings_and_their_unread_flag_from_one_look(tmp_path, madeup_out, monkeypatch):
-    """S7: the press's own look finds the settings file half written (it does not read, so the settings in use, with the test mode
+    """The press's own look finds the settings file half written (it does not read, so the settings in use, with the test mode
     on, are kept); another handler's look, just after it, reads the finished file, in which the owner turned the test mode off. The
     press judges the settings and whether they could be read from its own look alone: nothing is sent."""
     from aid.review import page as page_module
@@ -1144,7 +1146,7 @@ def test_the_gate_takes_the_settings_and_their_unread_flag_from_one_look(tmp_pat
 
 @pytest.mark.parametrize("made", ["kind", "reason", "before"])
 def test_an_outcome_that_does_not_validate_is_taken_as_not_known(tmp_path, madeup_out, made):
-    """S8: a route that hands back an Outcome built past its checks (model_construct) with an unknown kind, the text of an error as
+    """A route that hands back an Outcome built past its checks (model_construct) with an unknown kind, the text of an error as
     its reason, or a `before` that is no text is taken as not_known with the page's own reason: the error's text is kept nowhere,
     the change is not marked, and the row is a write in doubt."""
     from aid.execution.exact_route import Outcome
@@ -1166,7 +1168,7 @@ def test_an_outcome_that_does_not_validate_is_taken_as_not_known(tmp_path, madeu
 
 @pytest.mark.parametrize("where", ["before_the_attempt", "after_the_attempt"])
 def test_an_unforeseen_error_of_one_row_keeps_what_the_press_did_before_it_in_the_note(tmp_path, madeup_out, monkeypatch, where):
-    """S8: an error nobody foresaw, at the second of two rows, does not replace the press's note: the first row stays counted as put
+    """An error nobody foresaw, at the second of two rows, does not replace the press's note: the first row stays counted as put
     into Exact, the second counts as not put in when its attempt was not logged yet and as not sure once it was, and the press stops
     with a sentence of its own."""
     from aid.execution import exact_route
@@ -1194,7 +1196,7 @@ def test_an_unforeseen_error_of_one_row_keeps_what_the_press_did_before_it_in_th
 
 
 def test_the_route_gets_a_copy_of_the_change_and_the_mark_follows_the_pages_own(tmp_path, madeup_out):
-    """S9: the route is given a copy of the change: a connector that changes what it was given (here its entry ids, to those of the
+    """The route is given a copy of the change: a connector that changes what it was given (here its entry ids, to those of the
     article's price) cannot move the mark or the log onto a change that was never written."""
     moved = []
 
@@ -1214,7 +1216,7 @@ def test_the_route_gets_a_copy_of_the_change_and_the_mark_follows_the_pages_own(
 
 
 def test_an_attempt_that_cannot_be_appended_to_a_log_that_still_reads_sends_nothing(tmp_path, madeup_out, monkeypatch):
-    """S10: the route's log reads (a press before left two lines in it), but the attempt cannot be appended: nothing is sent or
+    """The route's log reads (a press before left two lines in it), but the attempt cannot be appended: nothing is sent or
     marked, and the note gives the log's sentence."""
     from aid.execution import exact_route
     route = StandIn(outcome("not_made", "refused"))
@@ -1233,10 +1235,10 @@ def test_an_attempt_that_cannot_be_appended_to_a_log_that_still_reads_sends_noth
     assert result["note"] == f"{NL['hand_exact_not_made_one']} {NL['hand_exact_stop:log']}"
 
 
-# --- the review round of 17 November: the page, its texts and its ticks (the triage's P2 to P5, P10, P11) ---
+# --- the notes of the rows and of the press, and the ticks that a press clears ---
 
 def test_a_note_of_the_button_after_a_print_note_takes_no_second_full_stop(tmp_path, madeup_out, monkeypatch):
-    """P2: a row's note of the button follows a note of the prints that ends with a full stop already (a print ended the buyer's
+    """A row's note of the button follows a note of the prints that ends with a full stop already (a print ended the buyer's
     tick; Exact shows a third value now) after one space, never after a second full stop."""
     from aid.review import hand_list
     route = StandIn(outcome("not_known", "no_answer"))
@@ -1267,7 +1269,7 @@ def test_a_note_of_the_button_after_a_print_note_takes_no_second_full_stop(tmp_p
 
 
 def test_a_list_that_cannot_be_read_at_the_press_is_named_once(tmp_path, madeup_out, monkeypatch):
-    """P3: when the list cannot be read at the press, the press sends nothing and its note names that once, also when the read of
+    """When the list cannot be read at the press, the press sends nothing and its note names that once, also when the read of
     the list after the press fails the same way."""
     from aid.review import page as page_module
     route = StandIn()
@@ -1286,7 +1288,7 @@ def test_a_list_that_cannot_be_read_at_the_press_is_named_once(tmp_path, madeup_
 
 @pytest.mark.parametrize("shown, key", [("12.50", "hand_tick_ended_exact"), (None, "hand_tick_ended_unfound_exact")])
 def test_a_tick_the_aid_made_that_a_print_ended_says_that_the_aid_put_it_into_exact(tmp_path, madeup_out, shown, key):
-    """P4: a print that ends a tick the aid made (the mark "entered" by "exact") says that the assistant put the change into Exact,
+    """A print that ends a tick the aid made (the mark "entered" by "exact") says that the assistant put the change into Exact,
     not that the buyer ticked it: by_hand keeps who made the tick that the print ended (Change.ended_by)."""
     route = StandIn(outcome("verified", "read_back", "12.50"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))
@@ -1305,7 +1307,7 @@ def test_a_tick_the_aid_made_that_a_print_ended_says_that_the_aid_put_it_into_ex
 
 @pytest.mark.parametrize("kind", ["not_verified", "not_known", "handed_over"])
 def test_a_press_clears_the_ticks_of_the_rows_it_leaves_in_doubt(tmp_path, madeup_out, monkeypatch, kind):
-    """P10: after a press the rows it left in doubt (not sure, handed over, or passed over because an earlier press left them in
+    """After a press the rows it left in doubt (not sure, handed over, or passed over because an earlier press left them in
     doubt) are no longer ticked, so that "In Exact invoeren" beside it cannot mark them without the look in Exact;
     the rows passed over for any other reason, not put in, or in Exact but not ticked off keep their ticks."""
     from aid.review import page as page_module
@@ -1335,10 +1337,10 @@ def test_a_press_clears_the_ticks_of_the_rows_it_leaves_in_doubt(tmp_path, madeu
     assert pressed(other, [value])["rows"]["value"] == [value] and len(other_route.calls) == 1
 
 
-# --- the review round of 17 November: what the earlier tests left unpinned (the triage's P7, P8, P9 and the lock per row) ---
+# --- what settles a write in doubt, the gate judged for each row, and the lock per row ---
 
 def test_a_tick_that_a_print_ended_before_a_write_in_doubt_does_not_settle_it(tmp_path, madeup_out):
-    """P7 (a): only a mark made after the line of a write in doubt settles it. The buyer ticked the row at 09:01, a print ended the
+    """Only a mark made after the line of a write in doubt settles it. The buyer ticked the row at 09:01, a print ended the
     tick at 09:02, and the press of 09:03 got no clear answer: the tick of 09:01 does not settle that doubt, so the press of 09:04
     passes the row over without calling the route."""
     route = StandIn(outcome("not_known", "no_answer"))
@@ -1356,7 +1358,7 @@ def test_a_tick_that_a_print_ended_before_a_write_in_doubt_does_not_settle_it(tm
 
 
 def test_a_write_in_doubt_dropped_and_put_on_the_list_again_stays_in_doubt(tmp_path, madeup_out):
-    """P7 (b): only the marks "entered" and "seen" settle a write in doubt. A row in doubt (09:01) dropped with "Niet invoeren"
+    """Only the marks "entered" and "seen" settle a write in doubt. A row in doubt (09:01) dropped with "Niet invoeren"
     (09:02) and put back with "Weer op de lijst zetten" (09:03) is still in doubt: its row says so, and the press of
     09:04 passes it over."""
     route = StandIn(outcome("not_known", "no_answer"))
@@ -1375,7 +1377,7 @@ def test_a_write_in_doubt_dropped_and_put_on_the_list_again_stays_in_doubt(tmp_p
 
 
 def test_the_gate_is_judged_again_for_each_row(tmp_path, madeup_out):
-    """P8: the gate is judged for each row, not once for the press: the owner turns the test mode off while the route writes the
+    """The gate is judged for each row, not once for the press: the owner turns the test mode off while the route writes the
     first of two rows, and the second is not sent."""
     folder = []
 
@@ -1396,7 +1398,7 @@ def test_the_gate_is_judged_again_for_each_row(tmp_path, madeup_out):
 
 @pytest.mark.parametrize("file", [LOG, MARKS_FILE])
 def test_a_line_that_cannot_be_read_does_not_lift_a_write_in_doubt(tmp_path, madeup_out, file):
-    """P9: the route's log and the file of the marks are read leniently: a line that cannot be read (here one cut off as no JSON)
+    """The route's log and the file of the marks are read leniently: a line that cannot be read (here one cut off as no JSON)
     is passed over, so the row in doubt still says so and a press still passes it over."""
     route = StandIn(outcome("not_known", "no_answer"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))
@@ -1452,11 +1454,11 @@ def test_two_presses_of_one_row_at_once_call_the_route_once(tmp_path, madeup_out
     assert sorted(notes) == sorted([NL["hand_exact_written_one"], NL["hand_exact_passed_one"]])
 
 
-def test_the_documents_say_what_the_review_round_of_the_button_settled():
-    """MANUAL 2.6 quotes what the button says after this round, and says that the ticks of rows in doubt go and how a try-out and a
-    value are judged; 3.10 says that the button never puts a change back (the rule of the second review round, R1 and R7), names the
-    verified write not ticked off, the try-out judged at the press and the clocks a doubt is compared by; the plug point's docstring
-    names the clocks and the page's lock during a call."""
+def test_the_documents_quote_the_button_and_say_how_a_doubt_is_judged():
+    """MANUAL 2.6 quotes the texts for a row not ticked off, a change replaced meanwhile, an unexpected error, a put-back and a tick
+    that a newer order ended, and says that the ticks of rows in doubt go and how a try-out and a value are judged; 3.10 says that the
+    button never puts a change back, names the verified write not ticked off, the try-out judged at the press and the clocks a doubt
+    is compared by; the plug point's docstring names the clocks and the page's lock during a call."""
     manual = manual_sections()
     two_six = " ".join(manual["2.6"].split())
     for key, value in (("hand_exact_unticked_row", None), ("hand_exact_replaced_one", None), ("hand_exact_stop:error", None),
@@ -1477,7 +1479,7 @@ def test_the_documents_say_what_the_review_round_of_the_button_settled():
     assert "a slow write makes a press of the button in another browser tab wait" in described
 
 
-# --- the second review round of 17 November: the button and its holds (the triage's R1, R3, R4, R5, R13 and R14) ---
+# --- put-backs told by their rows, marks that cannot be read, the last check of the gate and a change withdrawn during the call ---
 
 UNDONE_ROW = "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,70 → 12,50"           # an undo row that no mark puts_back links
 UNDONE_ROW_EN = "Purchase order 250108 (S08), line 1 (KM-0801): price 12.70 → 12.50"
@@ -1485,7 +1487,7 @@ UNDONE_ROW_EN = "Purchase order 250108 (S08), line 1 (KM-0801): price 12.70 → 
 
 @pytest.mark.parametrize("how", ["written", "entered_by_hand"])
 def test_an_undo_row_of_the_manuals_recipe_is_not_written(tmp_path, madeup_out, how):
-    """R1: MANUAL 3.10's recipe (undo_case through the runner's writer) prepares an undo row that no mark puts_back links. The button
+    """MANUAL 3.10's recipe (undo_case through the runner's writer) prepares an undo row that no mark puts_back links. The button
     judges a change by its rows as prepared_changes.csv holds them at the press, not by the rule id of its newest row: a change that
     holds an undo row, linked or not, is a put-back, and it is never written. Its row says that the buyer enters it, whether the aid
     put the change into Exact (the route having read the undo's own value there) or the buyer entered it by hand."""
@@ -1516,7 +1518,7 @@ def test_an_undo_row_of_the_manuals_recipe_is_not_written(tmp_path, madeup_out, 
 
 
 def test_a_put_back_whose_link_could_not_be_written_is_not_written(tmp_path, madeup_out, monkeypatch):
-    """R1: "Oude waarde op de lijst zetten" prepares the put-back of a change the aid put into Exact and then cannot link it (another program
+    """"Oude waarde op de lijst zetten" prepares the put-back of a change the aid put into Exact and then cannot link it (another program
     holds marks.jsonl at that moment), so the row stands on the list without the mark puts_back. The button judges it by its rows
     all the same: it holds an undo row, so nothing is sent or logged, and its row says that the buyer enters it."""
     from aid.review import hand_list
@@ -1550,12 +1552,11 @@ def test_a_put_back_whose_link_could_not_be_written_is_not_written(tmp_path, mad
 
 @pytest.mark.parametrize("before", ["12.50", "12.40", "", None])
 def test_a_put_back_of_a_change_the_buyer_ticked_after_a_print_ended_the_aids_tick_is_not_written(tmp_path, madeup_out, before):
-    """R1, the sequence of the second safety review's finding 2: the route put 12.70 into Exact, having read 12.50 there (the
-    put-back's own value), 12.40, an empty field or nothing. Version 2 of the order, filed after that write, shows 12.60 for the line,
-    so the real contradict of by_hand ends the aid's tick; the buyer then enters the change in Exact and ticks it off, as the row
-    asks, and presses Oude waarde op de lijst zetten. The put-back is not written and nothing is logged; its row carries the plain note in
-    both languages, whatever the route read before the aid's write, since the change it puts back is no longer marked entered by the
-    aid (T12 of the third review round: the condition of R1 for the row's note)."""
+    """The route put 12.70 into Exact, having read 12.50 there (the put-back's own value), 12.40, an empty field or nothing. Version 2
+    of the order, filed after that write, shows 12.60 for the line, so the real contradict of by_hand ends the aid's tick; the buyer
+    then enters the change in Exact and ticks it off, as the row asks, and presses Oude waarde op de lijst zetten. The put-back is not
+    written and nothing is logged; its row carries the plain note in both languages, whatever the route read before the aid's write,
+    since the change it puts back is no longer marked entered by the aid."""
     from aid.execution.by_hand import contradict
     from aid.tests.fakes import line
     from aid.tests.test_by_hand import filed
@@ -1587,7 +1588,7 @@ def test_a_put_back_of_a_change_the_buyer_ticked_after_a_print_ended_the_aids_ti
 
 
 def test_a_change_with_an_entry_whose_row_cannot_be_read_at_the_press_is_not_written(tmp_path, madeup_out, monkeypatch):
-    """R1: the press reads the rows of prepared_changes.csv again to judge the change by them. An entry of the change whose row that
+    """The press reads the rows of prepared_changes.csv again to judge the change by them. An entry of the change whose row that
     read does not give (its line damaged since the list was read; forced here by patching the read) may be an undo row, so the
     change is passed over: nothing is sent or logged."""
     from aid.execution import by_hand, exact_route
@@ -1607,7 +1608,7 @@ def test_a_change_with_an_entry_whose_row_cannot_be_read_at_the_press_is_not_wri
 @pytest.mark.parametrize("setup", ["in_doubt", "not_ticked_off"])
 @pytest.mark.parametrize("by", [5, [], True, {"x": 1}])
 def test_a_mark_whose_by_is_no_text_is_passed_over_by_the_list_and_by_the_button_alike(tmp_path, madeup_out, monkeypatch, setup, by):
-    """R3: the list and the button's hold read marks.jsonl through one parser of by_hand, so that they cannot disagree on a line. A
+    """The list and the button's hold read marks.jsonl through one parser of by_hand, so that they cannot disagree on a line. A
     line "entered" whose `by` is no text (no writer of the aid writes one; a hand edit or another program might) is passed over by
     both: after a write in doubt, and after a verified write whose row could not be ticked off, it settles nothing. The row keeps its
     note, the intro counts the line that cannot be read, and a press does not call the route again."""
@@ -1639,7 +1640,7 @@ def test_a_mark_whose_by_is_no_text_is_passed_over_by_the_list_and_by_the_button
 
 @pytest.mark.parametrize("read", ["changes", "mark_for_writing", "doubt_of"])
 def test_the_gate_is_judged_again_after_the_rows_own_reads(tmp_path, madeup_out, monkeypatch, read):
-    """R4: the gate is judged before the row's reads and again as the last step before the attempt is logged. The owner turns the
+    """The gate is judged before the row's reads and again as the last step before the attempt is logged. The owner turns the
     test mode off while the press reads the list, the documents of the change's cases or the route's log for its one row: nothing is
     sent or logged, and the note says why."""
     from aid.execution import exact_route
@@ -1665,7 +1666,7 @@ def test_the_gate_is_judged_again_after_the_rows_own_reads(tmp_path, madeup_out,
 
 
 def test_the_target_is_read_once_after_available_and_that_value_is_judged_and_logged(tmp_path, madeup_out):
-    """R4: the last check reads the route's target once, after available(), judges it, and gives that same value to both lines of the
+    """The last check reads the route's target once, after available(), judges it, and gives that same value to both lines of the
     log. A route whose target turns to "live" inside available() is not written to and nothing is logged; a target that turns during
     the call does not change the target the outcome line names."""
     class Turning(StandIn):
@@ -1689,7 +1690,7 @@ def test_the_target_is_read_once_after_available_and_that_value_is_judged_and_lo
 
 @pytest.mark.parametrize("answer", ["no", "coroutine"])
 def test_available_counts_as_open_only_when_it_returns_true(tmp_path, madeup_out, answer):
-    """R4: available() opens the gate only when it returns True itself. A connector outside its contract whose available() returns
+    """available() opens the gate only when it returns True itself. A connector outside its contract whose available() returns
     a text, or the coroutine of an async available() that nobody awaits, writes nothing: nothing is sent or logged, and the note
     says that the connection is not available."""
     made = []
@@ -1717,7 +1718,7 @@ def test_available_counts_as_open_only_when_it_returns_true(tmp_path, madeup_out
 
 
 def test_a_write_whose_change_a_case_withdrew_during_the_call_says_its_row_was_not_ticked_off(tmp_path, madeup_out):
-    """R14: the note "replaced" says that a newer change of the line or article stands on the list with another value, to enter or
+    """The note "replaced" says that a newer change of the line or article stands on the list with another value, to enter or
     to drop. A case that withdraws the change during the call (the mark "replaced" by "case <id>" that by_hand.withdraw writes when
     the supplier's newest document names the value Exact holds again) leaves no such change on the list: the note is the one of a
     write whose row was not ticked off."""
@@ -1737,11 +1738,11 @@ def test_a_write_whose_change_a_case_withdrew_during_the_call_says_its_row_was_n
     assert result["note"] == NL["hand_exact_unmarked_one"]
 
 
-# --- the second review round of 17 November: the texts, the notes and the documents (the triage's R6 to R10) ---
+# --- a tick that a print ended before a write, the words for the buyer, and what the documents say of put-backs ---
 
 @pytest.mark.parametrize("ticked_by", ["buyer", "exact"])
 def test_a_row_not_ticked_off_after_a_write_shows_only_the_buttons_note(tmp_path, madeup_out, monkeypatch, ticked_by):
-    """R8: a print ended a tick of the row, the buyer's or the aid's after an earlier write, and the button then put the change into
+    """A print ended a tick of the row, the buyer's or the aid's after an earlier write, and the button then put the change into
     Exact again but could not tick the row off. The print's note is older than that write, since the button writes only an open
     change, and its advice to enter the change no longer holds: the row shows only the button's note, in both languages."""
     from aid.review import page as page_module
@@ -1768,7 +1769,7 @@ def test_a_row_not_ticked_off_after_a_write_shows_only_the_buttons_note(tmp_path
 
 
 def test_a_tick_ended_before_a_verified_write_does_not_settle_it(tmp_path, madeup_out, monkeypatch):
-    """R6: a verified write is settled only by a mark "entered" or "seen" made at its time or after it. The buyer ticked the row at
+    """A verified write is settled only by a mark "entered" or "seen" made at its time or after it. The buyer ticked the row at
     09:01, a print ended that tick at 09:02, and the press of 09:03 put the change into Exact but could not tick the row off. The tick
     of 09:01 does not settle that write: the list read at 09:04 says to tick the row off, and the press of 09:05 passes the row over,
     with one call of the route in all."""
@@ -1797,7 +1798,7 @@ def test_a_tick_ended_before_a_verified_write_does_not_settle_it(tmp_path, madeu
 
 
 def test_the_english_prose_of_the_button_calls_the_buyer_they():
-    """R10: the English prose that describes the button calls the buyer "they", "them" and "themselves". The words are looked for in
+    """The English prose that describes the button calls the buyer "they", "them" and "themselves". The words are looked for in
     the plug point's module, in this file, in the docstrings of the page and of the list where they describe the button, in the
     button's paragraphs of the manual and in the English texts of the button."""
     from aid.execution import exact_route
@@ -1824,11 +1825,11 @@ def test_the_english_prose_of_the_button_calls_the_buyer_they():
 
 
 def test_the_documents_say_that_the_button_never_puts_a_change_back():
-    """The second review round: MANUAL 2.6 and 3.10 ("The plug point of the button" and "The undo"), the page's and the plug point's
-    docstrings and the dated amendment of the design say that the button never puts a change back and that the buyer enters every
-    put-back, whose row names what the connection read only while the records still speak for it (R1, R7, R9); 2.6 says that a row
-    whose answer could not be noted counts as not sure whatever the answer was (R5); 3.10 says how a put-back is told by its rows,
-    that the gate is judged again last (R4) and that the marks are read by the list's own reader (R3)."""
+    """MANUAL 2.6 and 3.10 ("The plug point of the button" and "The undo"), the page's and the plug point's docstrings say that the
+    button never puts a change back and that the buyer enters every put-back, whose row names what the connection read only while the
+    records still speak for it; 2.6 says that a row whose answer could not be noted counts as not sure whatever the answer was; 3.10
+    says how a put-back is told by its rows, that the gate is judged again last and that the marks are read by the list's own
+    reader."""
     manual = manual_sections()
     two_six = " ".join(manual["2.6"].split())
     for key, value in (("hand_exact_put_back_hand_row", None), ("hand_exact_put_back_other_row", "12,40"), ("hand_exact_not_made_one", None)):
@@ -1847,14 +1848,9 @@ def test_the_documents_say_that_the_button_never_puts_a_change_back():
     from aid.review import page as page_module
     assert "The button never writes a put-back" in " ".join(exact_route.__doc__.split())
     assert "the button never puts a change back" in " ".join(page_module.__doc__.split())
-    design = Path("docs/superpowers/specs/2026-11-17-click-to-exact-design.md")
-    if design.exists():                          # the design stands beside aid/ in the repository, not in a copy of aid/ alone
-        amended = " ".join(design.read_text(encoding="utf-8").split())
-        assert "**Amendment of 17 November 2026 (no put-back through the button).**" in amended
-        assert "the button writes no put-back" in amended and "can then be put into Exact with the button too" in amended
 
 
-# --- the third review round of 17 November: the route path (the triage's T1 to T5) ---
+# --- the two checks of the gate, an entry id on two lines, and a time in the route's log that cannot be placed ---
 
 def rewritten(path: Path, how: str, later: bool = True) -> None:
     """The settings file changed as the owner might change it: the test mode turned off ("test_mode"), the file cut off so that it is
@@ -1883,7 +1879,7 @@ def rewritten(path: Path, how: str, later: bool = True) -> None:
     pytest.param("no_json", "settings", False, id="no_json-settings-kept"),
     pytest.param("exact_base_url", "settings", False, id="exact_base_url-settings-kept")])
 def test_the_last_check_judges_the_settings_after_available(tmp_path, madeup_out, how, cause, later):
-    """T1: the last check asks available() first and judges the settings only after it, so that a settings file changed while
+    """The last check asks available() first and judges the settings only after it, so that a settings file changed while
     available() ran is seen. A connector whose available() takes a moment, during which the owner turns the test mode off, cuts the
     file off, deletes it or sets exact_base_url in it (here during its second call, the last check's): nothing is sent or logged,
     and the note says why. The file's time is moved later, or kept as it was: a rewrite that keeps the time is seen only by the last
@@ -1907,7 +1903,7 @@ def test_the_last_check_judges_the_settings_after_available(tmp_path, madeup_out
 
 @pytest.mark.parametrize("copy", ["after", "before"])
 def test_an_entry_id_on_two_lines_is_an_undo_row_when_one_of_them_is(tmp_path, madeup_out, copy):
-    """T2: an entry id that stands on two lines of prepared_changes.csv (a list edited by hand or damaged: the aid's writers give every
+    """An entry id that stands on two lines of prepared_changes.csv (a list edited by hand or damaged: the aid's writers give every
     row an entry id of its own) counts as an undo row whatever rule ids its lines give, in either order. MANUAL 3.10's recipe
     prepares the undo row of a change the aid put into Exact, and a copy of that line with the rule id "R01" is appended after it
     (the list reads the two lines as one change whose rule id is "R01") or inserted before it (the change's rule id is then the undo
@@ -1962,7 +1958,7 @@ def test_an_entry_id_on_two_lines_is_an_undo_row_when_one_of_them_is(tmp_path, m
     pytest.param("exact_base_url", "kept", "settings", id="exact_base_url-kept"),
     pytest.param("unknown_key", "kept", "settings", id="unknown_key-kept")])
 def test_the_last_check_reads_the_settings_file_itself(tmp_path, madeup_out, how, time, cause):
-    """T3: the page reads its settings file again only when the file's modification time changed, and some rewrites keep that time
+    """The page reads its settings file again only when the file's modification time changed, and some rewrites keep that time
     (a tool that keeps or restores the times of files, or a file system with coarse times). The last check reads the settings file
     itself: the owner turns the test mode off in a file that keeps its earlier time, and nothing is sent or logged; the twin, whose
     time moved later, stops as well. A file that this read cannot take, its time kept (cut off so that it is no JSON, with
@@ -1982,7 +1978,7 @@ def test_the_last_check_reads_the_settings_file_itself(tmp_path, madeup_out, how
 @pytest.mark.parametrize("at, error", [("0001-01-01T00:00:00", ValueError), ("9999-12-31T23:59:59", OverflowError)])
 def test_a_line_of_the_routes_log_at_the_edge_of_the_calendar_keeps_the_change_held(tmp_path, madeup_out, monkeypatch, kind, note, at,
                                                                                     error):
-    """T4: a line of the route's log whose time has no zone and lies at the edge of the calendar (year 1, year 9999) is read, but this
+    """A line of the route's log whose time has no zone and lies at the edge of the calendar (year 1, year 9999) is read, but this
     PC's clock cannot place it in its zone. After a write in doubt such a line is the change's last: it keeps the change held (a
     write in doubt for a line in doubt, a write not ticked off for a verified one), as a mark with such a time is passed over, and
     does not take the tab away. The list reads, the row keeps a note, and a press passes the row over without calling the route or
@@ -2014,7 +2010,7 @@ def test_a_line_of_the_routes_log_at_the_edge_of_the_calendar_keeps_the_change_h
 
 @pytest.mark.parametrize("answer", [1, "True"])
 def test_the_early_check_counts_available_as_open_only_when_it_returns_true(tmp_path, madeup_out, answer):
-    """T5: the early check, before a row's own reads, counts available() as open only when it returns True itself, as the last check
+    """The early check, before a row's own reads, counts available() as open only when it returns True itself, as the last check
     does, so that the two checks agree. A connector outside its contract whose available() returns 1 or "True" stops the press at
     its first row with the sentence of a connection that is not available, also when that row is one the button would pass over (a
     week), so that the note gives the reason. Nothing is sent or logged."""
@@ -2030,11 +2026,10 @@ def test_the_early_check_counts_available_as_open_only_when_it_returns_true(tmp_
     assert route.calls == [] and log_lines(prepared) == [] and mark_lines(prepared) == []
 
 
-# --- the third review round of 17 November: the tests the page check found missing (the triage's T9 to T13; T12 is the parametrized
-# test of finding 2 above) ---
+# --- a joined undo row, a target that turns live, a closed gate, and a newer change handled during the call ---
 
 def test_an_undo_row_joined_by_a_later_row_of_the_same_value_is_still_a_put_back(tmp_path, madeup_out):
-    """T9 (R1 of the second review round): a change is a put-back by its rows, not by the rule id of its newest row. The buyer ticked
+    """A change is a put-back by its rows, not by the rule id of its newest row. The buyer ticked
     MU08's price; MANUAL 3.10's recipe prepares its undo row (12,70 → 12,50, linked to nothing), and a later row of the same case asks
     the same value at the same place, so that the list joins the two rows into one change whose newest rule id is "R04". The button
     passes it over: nothing is sent or logged, and its row says, in both languages, that the buyer enters it."""
@@ -2064,7 +2059,7 @@ def test_an_undo_row_joined_by_a_later_row_of_the_same_value_is_still_a_put_back
 
 
 def test_a_target_that_turns_live_during_the_last_checks_available_is_not_written_to(tmp_path, madeup_out):
-    """T10 (R4 of the second review round): the last check reads the route's target once, after available(). A route whose target
+    """The last check reads the route's target once, after available(). A route whose target
     turns to "live" only during its second call of available(), the last check's (the early check's call leaves it "test"): nothing
     is sent or logged, and the note says that the connection points to the live Exact."""
     class TurnsLate(StandIn):
@@ -2086,7 +2081,7 @@ def test_a_target_that_turns_live_during_the_last_checks_available_is_not_writte
 
 @pytest.mark.parametrize("cause", ["test_mode", "live", "unavailable", "settings"])
 def test_a_closed_gate_stops_the_press_at_a_row_it_would_pass_over_and_says_why(tmp_path, madeup_out, cause):
-    """T11: the early check judges the gate before a row's own reads, so that a closed gate stops the press with its reason also at a
+    """The early check judges the gate before a row's own reads, so that a closed gate stops the press with its reason also at a
     row the button would pass over: a week ticked first, before a price, and a week alone. Nothing is sent or logged, and the note
     ends with the sentence of the cause."""
     route = StandIn(target="live" if cause == "live" else "test", up=cause != "unavailable")
@@ -2104,8 +2099,9 @@ def test_a_closed_gate_stops_the_press_at_a_row_it_would_pass_over_and_says_why(
 
 
 def test_the_gate_is_judged_again_for_a_row_the_button_would_pass_over(tmp_path, madeup_out):
-    """T11, the variant of P8 whose second row is a week: the owner turns the test mode off while the route writes the first row, and
-    the early check of the second row, a week that the button would pass over, stops the press and says why."""
+    """The gate is judged again for each row, also for a second row that is a week: the owner turns the test mode off while the route
+    writes the first row, and the early check of the second row, a week that the button would pass over, stops the press and says
+    why."""
     folder = []
 
     def test_mode_off(change):
@@ -2122,7 +2118,7 @@ def test_the_gate_is_judged_again_for_a_row_the_button_would_pass_over(tmp_path,
 
 @pytest.mark.parametrize("what", ["dropped", "entered"])
 def test_a_write_whose_newer_change_was_handled_during_the_call_says_its_row_was_not_ticked_off(tmp_path, madeup_out, what):
-    """T13 (R14 of the second review round): the note "replaced" asks to enter or drop a newer change that stands open on the list.
+    """The note "replaced" asks to enter or drop a newer change that stands open on the list.
     A newer row of the same line that the runner prepares during the call, and that is dropped (or ticked) at once, leaves none open:
     the note is the one of a write whose row was not ticked off."""
     folder = []
@@ -2143,12 +2139,12 @@ def test_a_write_whose_newer_change_was_handled_during_the_call_says_its_row_was
     assert result["note"] == NL["hand_exact_unmarked_one"]
 
 
-# --- the third review round of 17 November: the notes, the texts and the documents (the triage's T6 to T8) ---
+# --- what a print shows beside a write not ticked off, and what the documents say of a route's target and its checks ---
 
 @pytest.mark.parametrize("filed_at", ["before", "after", "equal"])
 def test_what_a_print_shows_stands_beside_a_write_not_ticked_off_only_when_the_print_came_after_it(tmp_path, madeup_out, monkeypatch,
                                                                                                   filed_at):
-    """T6: a row whose change the button put into Exact without ticking it off (UNTICKED) keeps the note of what Exact shows now
+    """A row whose change the button put into Exact without ticking it off (UNTICKED) keeps the note of what Exact shows now
     ("Exact toont nu 12,80.") only when the store was given the print that shows it after the button's verified line. Version 2 of
     the order, which shows 12.80 for the line, filed before the press showed what Exact held before the aid's write, which the
     route's read back has since replaced: the row shows the button's note alone. Filed after the press, it shows what Exact holds
@@ -2190,22 +2186,22 @@ def test_what_a_print_shows_stands_beside_a_write_not_ticked_off_only_when_the_p
         assert noted in texts_of(listed_by(page, "list_opened", language)), language
 
 
-def test_the_documents_say_what_the_third_review_round_settled():
-    """T8, and the documents of T1 to T6. The brief for a connector (the plug point's docstring and MANUAL 3.10) says that a route's
-    target is fixed for the route's life and that write() reaches no other administration; the Dutch guide (MANUAL 7) and the README
-    say that the assistant never puts a put-back into Exact; MANUAL 2.6 names a change that a newer document withdrew during the press
-    among the rows not ticked off, and says when such a row names what a print showed; 3.10 says how the two checks of the gate are
-    judged, that an entry id on two lines counts as an undo row and that a time the PC cannot place keeps a change held; the
-    docstring of "Weer op de lijst zetten" (taken_back) says why its refusal of a put-back marked by "exact" stays; and the lines this
-    branch rewrote in the README and in that docstring call the buyer "they"."""
+def test_the_documents_say_that_a_route_keeps_its_target_and_never_puts_back():
+    """The instructions for a connector (the plug point's docstring and MANUAL 3.10) say that a route's target is fixed for the
+    route's life and that write() reaches no other administration; the Dutch guide (MANUAL 7) and the README say that the assistant
+    never puts a put-back into Exact; MANUAL 2.6 names a change that a newer document withdrew during the press among the rows not
+    ticked off, and says when such a row names what a print showed; 3.10 says how the two checks of the gate are judged, that an entry
+    id on two lines counts as an undo row and that a time the PC cannot place keeps a change held; the docstring of "Weer op de lijst
+    zetten" (taken_back) says why its refusal of a put-back marked by "exact" stays; and that docstring and two lines of the README
+    ("What the demo does not do" and "One module per step of a case") call the buyer "they"."""
     import ast
 
     from aid.execution import exact_route
     from aid.review import page as page_module
     gendered = re.compile(r"\b(?:h" r"e|h" r"im|h" r"is|h" r"imself|sh" r"e|h" r"er|h" r"ers|h" r"erself)\b", re.IGNORECASE)
-    brief = " ".join(exact_route.__doc__.split())
-    assert "A route's target is fixed for the route's life: set when route_for builds it, and never read again from a file or a setting." in brief
-    assert "write() never reaches another administration than that target." in brief
+    module_text = " ".join(exact_route.__doc__.split())
+    assert "A route's target is fixed for the route's life: set when route_for builds it, and never read again from a file or a setting." in module_text
+    assert "write() never reaches another administration than that target." in module_text
     manual = manual_sections()
     three_ten = " ".join(manual["3.10"].split())
     for words in ("A route's target is fixed for the route's life: set when `route_for` builds it, and never read again from a file or a "
@@ -2231,8 +2227,7 @@ def test_the_documents_say_what_the_third_review_round_settled():
     assert len(rewritten_lines) == 2 and found == {}
 
 
-# --- the check of the third review round: the last check's own judgment of available(), the order of its causes, and a time whose
-# zone Windows cannot tell (the cases that its mutants a2, c2, b2 and f3 asked for are in the tests of T1, T3, T2 and T6 above) ---
+# --- the last check's own judgment of available(), the order of its causes, and a time whose zone Windows cannot tell ---
 
 class Answers(StandIn):
     """A stand-in whose available() gives the answers in turn, one for each call (the early check asks first, the last check second),
@@ -2265,7 +2260,7 @@ def test_a_route_that_is_not_available_at_the_last_check_is_not_written_to(tmp_p
 
 @pytest.mark.parametrize("last, cause", [(False, "unavailable"), (True, "settings")])
 def test_the_last_check_names_the_connection_first_when_the_settings_cannot_be_read_either(tmp_path, madeup_out, last, cause):
-    """The order of the last check (T1) when two causes meet there: the settings file is cut off, its time moved later, during the
+    """The order of the last check when two causes meet there: the settings file is cut off, its time moved later, during the
     early check's call of available(), and available() returns False at its second call, the last check's. The last check asks
     available() first, so the note names the connection, not the settings. The twin, whose route is still available at the last
     check, names the settings, which shows that both causes stand at that check. Nothing is sent, logged or marked."""
@@ -2298,7 +2293,7 @@ def zone_of_windows(monkeypatch) -> None:
 def test_a_line_of_the_routes_log_whose_time_raises_an_oserror_keeps_the_change_held(tmp_path, madeup_out, monkeypatch, kind, note):
     """On Windows, astimezone() of a time without a zone before 1970 can raise OSError. After a write in doubt, a line of the route's
     log with such a time (a clock set wrong, or an edit by hand) is the change's last: it keeps the change held as a line in the year
-    1 or 9999 does (T4), a line in doubt as a write in doubt and a verified one as a write not ticked off, and the list keeps its
+    1 or 9999 does, a line in doubt as a write in doubt and a verified one as a write not ticked off, and the list keeps its
     notes. The list reads, the row keeps its note, and a press passes the row over without calling the route or logging a line."""
     route = StandIn(outcome("not_known", "no_answer"))
     page, prepared, d, clock = route_page(tmp_path, madeup_out, route, cases=("MU08",))

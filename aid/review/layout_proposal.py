@@ -3,9 +3,9 @@
 
 The owner sets the layout of the company's purchase order PDF (PoLayout of aid/readers/po_layout.py) from one sample, by copying the
 texts of the sample into a form. detect looks on the first page of the sample for what can be filled in beforehand. What it gives is
-a guess: the builder of the aid never saw a purchase order of the company, so the word lists below are guesses as well. Nothing here
-is saved, and the owner checks every field against the trial read of the form. So the rule throughout is that a wrong guess is worse
-than an open field: what is not known by a listed word, or by the page itself beyond doubt, is left to the owner.
+a guess: the aid was made without sight of a purchase order of the company, so the word lists below are guesses as well. Nothing
+here is saved, and the owner checks every field against the trial read of the form. So the rule throughout is that a wrong guess is
+worse than an open field: what is not known by a listed word, or by the page itself beyond doubt, is left to the owner.
 
 The word lists stand first, as plain data, so that the owner can add the words of the company's own PDF. A word or a title is compared
 without regard to case and without a full stop or a colon at its end, so every entry is written in small letters and without them.

@@ -90,7 +90,7 @@ def whole_check(*changes):
 
 @pytest.fixture
 def checks_on(monkeypatch):
-    """The checks of the module, which the owner switched off on 7 December 2026, on for the tests that are about them."""
+    """The checks of the module, which are switched off in it (CHECKS), on for the tests that are about them."""
     monkeypatch.setattr(order_check, "CHECKS", True)
 
 
@@ -123,7 +123,7 @@ FREE = "I checked all lines. Everything matches, apart from one more line for fr
 
 # --- the two requests ---
 
-def test_the_first_request_is_the_owner_s_sentence_the_order_and_the_confirmation(tmp_path):
+def test_the_first_request_is_the_question_the_order_and_the_confirmation(tmp_path):
     """The question asks no form and gives no rule: the sentence, the order as a table and the confirmation, for an answer in the
     model's own words."""
     path = confirmation_pdf(tmp_path)
@@ -324,7 +324,7 @@ def test_a_price_difference_in_the_check_goes_to_the_rules_of_the_aid(checks_on,
 
 
 def test_a_check_that_fails_leaves_the_case_to_the_reading(tmp_path, madeup_out):
-    """The service refuses the question: the step says so, and the confirmation is read as before, here by the parser."""
+    """The service refuses the question: the step says so, and the confirmation is read by the reader of the case, here the parser."""
     client = StandIn(ReaderError("refused"))
     c, r = run(deps(tmp_path, madeup_out), madeup_out, "MU01", "250101", order_checker(client))
     _, plain = run(deps(tmp_path / "plain", madeup_out), madeup_out, "MU01", "250101")
@@ -366,9 +366,10 @@ PER_1000 = [*ROWS[:4], "1 KM-7001 NT-58019 Abrasive cloth 125mm 300 m 2,050.00 6
 
 @pytest.mark.parametrize("per", ["1,000", "1000", "per 1,000", None])
 def test_a_price_per_1000_agrees_however_the_answer_names_the_1000(checks_on, tmp_path, per):
-    """The finding of the afternoon of 7 December 2026: a confirmation with the column "Price per 1,000". The model gave the price
-    of one unit, 2.05, with the printed 2,050.00, and every price came out as not verified, since the check read no number in
-    the "1,000" it was given. The 1,000 now counts as printed, as a plain number, in words, or not named at all."""
+    """A fault found in the afternoon of 7 December 2026, the second day of the evaluation run: a confirmation with the column "Price
+    per 1,000". The model gave the price of one unit, 2.05, with the printed 2,050.00, and every price came out as not verified,
+    since the check read no number in the "1,000" it was given. The 1,000 counts as printed, as a plain number, in words, or not
+    named at all."""
     changed = entry("1", 4, value("300", "300"), value("2.05", "2,050.00"), value("2027-03-04", "March 4, 2027"), per=per, code="KM-7001")
     changed["confirmation_text"] = PER_1000[4]
     doc, _, findings = checked(tmp_path, whole_check((0, changed)), PER_1000)
@@ -398,9 +399,9 @@ def test_a_pack_size_that_the_answer_does_not_name_counts_when_the_line_prints_i
 
 
 def test_the_checks_are_off_and_the_model_s_answer_goes_to_the_rules_as_it_is(tmp_path, madeup_out):
-    """The owner's decision of 7 December 2026 (C): no check of the aid stands between the model's answer and the rules. A value
-    whose printed text stands nowhere, a quantity or a date that differs from what is printed, and a price that fits no printed
-    amount are all taken as the model gives them; only a value that is no number or no date is uncertain."""
+    """With the checks off no check of the aid stands between the model's answer and the rules. A value whose printed text
+    stands nowhere, a quantity or a date that differs from what is printed, and a price that fits no printed amount are all
+    taken as the model gives them; only a value that is no number or no date is uncertain."""
     assert order_check.CHECKS is False
     rows = [*ROWS[:4], "1 KM-7001 NT-58019 HSS twist drill 4 mm 35 pcs 7.0000 50 122.50 10 Feb 2027", *ROWS[5:]]
     leaning = entry("1", 4, value("40", "35"), value("3.38", "7.0000"), value(DAY, "10 Feb 2027"), total=value("60.00", "60.00"), discount="50")
@@ -417,10 +418,10 @@ def test_the_checks_are_off_and_the_model_s_answer_goes_to_the_rules_as_it_is(tm
 
 
 def test_the_mark_of_a_line_whose_quote_is_not_on_the_page_goes_to_the_row_that_prints_its_values(tmp_path):
-    """The finding of the afternoon of 7 December 2026: the supplier split one order line into two rows with the same article code,
-    and the model's quote of the first row was not on the page letter for letter. The mark of that line was drawn on the first row
-    of the page that printed the same date. It now goes to the one row that prints the most of the line's own values; a quote
-    that fits no row, with values that two rows print alike, gives no mark."""
+    """A fault found in the afternoon of 7 December 2026, the second day of the evaluation run: the supplier split one order line into
+    two rows with the same article code, and the model's quote of the first row was not on the page letter for letter. The mark of
+    that line was drawn on the first row of the page that printed the same date. It goes to the one row that prints the most of the
+    line's own values; a quote that fits no row, with values that two rows print alike, gives no mark."""
     rows = [*ROWS[:4], "1 KM-7001 NT-11111 Sanding disc 180mm 50 pcs 560.00 28.00 March 1, 2027",
             "2 KM-7006 NT-49081 Flap disc 115mm 13 pcs 1,330.00 17.29 March 1, 2027", "3 KM-7006 NT-49081 Flap disc 115mm 7 pcs 1,330.00 9.31 April 2, 2027"]
     first = entry("6", None, value("13", "13"), value("1.33", "1,330.00"), value("2027-03-01", "March 1, 2027"), total=value("17.29", "17.29"), code="KM-7006")
@@ -439,7 +440,7 @@ def test_the_mark_of_a_line_whose_quote_is_not_on_the_page_goes_to_the_row_that_
     assert doc.lines[0].quantity.source is None and doc.lines[0].quantity.value == "13"
 
 
-# --- the findings of the test with a model, 7 December 2026 ---
+# --- faults that a test with a model showed on 7 December 2026: a price for one piece, the delivery terms, a line marked unsure ---
 
 RANGE = value("2027-02-03/2027-02-05", "03.02.-05.02.2027")
 PER_PIECE = [*ROWS[:7], "4 KM-7004 NT-40846 Washer M8 1000 pcs 0.2599 1 259.90 03.02.-05.02.2027", *ROWS[8:]]
@@ -484,8 +485,8 @@ def test_a_price_for_one_unit_passes_the_checks_when_they_are_on(checks_on, tmp_
 
 
 def test_the_delivery_terms_are_the_value_of_the_answer_and_not_the_whole_printed_text(tmp_path):
-    """The model gave the terms as "EXW Roosendaal" and the printed text as "Delivery terms: EXW Roosendaal". The aid took the
-    printed text as the value and showed a difference in the required information that was none."""
+    """The model gave the terms as "EXW Roosendaal" and the printed text as "Delivery terms: EXW Roosendaal". An earlier
+    version took the printed text as the value and showed a difference in the required information that was none."""
     answer = whole_check() | {"incoterm": value("EXW Roosendaal", "Delivery terms: EXW Roosendaal")}
     doc, _, findings = checked(tmp_path, answer)
     assert (doc.incoterm.value, doc.incoterm.text, doc.incoterm.source.line) == ("EXW Roosendaal", "Delivery terms: EXW Roosendaal", 3)
@@ -502,15 +503,15 @@ def test_with_the_checks_on_delivery_terms_that_are_not_in_their_printed_text_gi
 
 
 def test_the_form_keeps_unsure_for_a_line_whose_pairing_is_in_doubt(tmp_path):
-    """In the test with a model, a remark of the supplier, another wording and a week in place of a day made whole cases unsure,
-    line by line, and every such line went to the buyer. The form now names what unsure is for; any other doubt goes into the
+    """In a test with a model, a remark of the supplier, another wording and a week in place of a day made whole cases unsure,
+    line by line, and every such line went to the buyer. So the form names what unsure is for; any other doubt goes into the
     note, and the rules decide on the values."""
     system = form_request(confirmation_pdf(tmp_path), order(), FREE).system
     assert "only when the check cannot tell which line of the confirmation answers the order line" in system
     assert "Another doubt of the check is no reason for `unsure`" in system and order_check.VERSION == "v3"
 
 
-# --- v3 hardening: bidirectional full-precision basis conversion, parsers, pairing, dates, schema, dormant checks ---
+# --- version v3 of the check: the price basis converted both ways at full precision, parsers, pairing, dates, schema, the checks that are off ---
 
 def _single_po(price: str, basis: str = "1", qty: str = "250", day: str = DAY):
     return po([line("KM-7004", qty, price, desc="Ring M8", date=day, unit="pc", basis=basis)],

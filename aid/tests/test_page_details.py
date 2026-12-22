@@ -1,18 +1,19 @@
-"""The repairs of round 2's gate (plan of 4 December 2026, Task 6, step 3): what the two gate readers found on the merged page,
-each pinned here before its repair."""
+"""Tests of details that show on the whole page: the close bar and the strip at 200 percent zoom, a window of 1280 x 720, the
+length of the short help lines, the open comparison, a case that left the list, the pages of a document, several points on one
+line, the table of the confirmations to attach, and the full sentence of a short word for the keyboard and a screen reader."""
 
 from aid.review import look
 from aid.review.i18n import STRINGS
-from aid.tests.test_round2_frame import ONE_COLUMN, _rule
+from aid.tests.test_page_frame import ONE_COLUMN, _rule
 
 
 def test_at_200_percent_the_close_bar_is_one_low_line_and_the_strip_one_row():
-    """Gate reader 1, must-fix: at 200 percent zoom (a window of 683 x 384) the sticky foot of the decision panel was 98 px high,
-    a quarter of the window, and on the first view of a case it covered the whole case list; the strip above took three lines.
-    Below 1100 px the close bar is one low line: the button beside the line of what is left, which wraps under it only when it
-    must, with 6 px of padding and a button of 36 px; and the strip is one row that scrolls sideways, its words and its problem
-    on one line, the button "Stand van de assistent openen" beside them. The rules name the panel and the bar by two ids, so that
-    they outrank the bar's own rule of the wide window."""
+    """At 200 percent zoom (a window of 683 x 384) a sticky foot of the decision panel of 98 px takes a quarter of the window,
+    and on the first view of a case it covers the whole case list, under a strip of three lines. So below 1100 px the close bar
+    is one low line: the button beside the line of what is left, which wraps under it only when it must, with 6 px of padding
+    and a button of 36 px; and the strip is one row that scrolls sideways, its words and its problem on one line, the button
+    "Stand van de assistent openen" beside them. The rules name the panel and the bar by two ids, so that they outrank the bar's
+    own rule of the wide window."""
     css = look.REVIEW_CSS
     bar = _rule(css, "#review-panel #review-close", ONE_COLUMN)
     assert (bar["flex-direction"], bar["flex-wrap"], bar["align-items"]) == ("row", "wrap", "center")
@@ -41,15 +42,16 @@ SECTIONS = "#settings-sections#settings-sections"
 
 
 def test_at_1280_x_720_the_rules_and_the_overview_of_exact_end_in_the_window():
-    """Gate reader 1, should-fix: at 1280 x 720 the overview of "Koppeling met Exact" was 744 to 748 px high, and "Uw regels" in
-    English 728 to 730 px, while design section 9 asks for a window of 1280 x 720 "as at 1366, a little tighter". The rule rows
-    that ran on were those whose help wrapped to three lines (the name under the messages, the time of the digest): below 1366 px
-    the column of the unit gives 56 px to the help (236 px label, 84 px field, 156 px unit), so that the help, not the label,
-    keeps its lines; and the rows of the overview of Exact stand 2 px apart, its subheads 8 px above."""
+    """A window of 1280 x 720 shows the settings as one of 1366 px does, a little tighter: with the sizes of 1366 px the
+    overview of "Koppeling met Exact" would be 744 to 748 px high there, and "Uw regels" in English 728 to 730 px. The rule rows
+    that would run on are those whose help wraps to three lines (the name under the messages, the time of the digest): below
+    1366 px the column of the unit gives 56 px to the help (236 px label, 84 px field, 156 px unit), so that the help, not the
+    label, keeps its lines; and the rows of the overview of Exact stand 2 px apart, its subheads 8 px above."""
     css = look.COMPACT_CSS
     assert _rule(css, f"{SECTIONS} #rules-compact", TIGHT)["--ia-cols"] == "236px 84px 156px minmax(0, 1fr)"
-    # after the rules of the wide window, which they must outrank at the same weight, and above 1200 px, where a rule row is drawn
-    # as round 1 drew it; the digest's own row takes the label column of the other rows (its rule with :has outweighed the old one)
+    # after the rules of the wide window, which they must outrank at the same weight, and above 1200 px only, as below it a rule row
+    # stands as RULES_CSS draws it; the digest's own row takes the label column of the other rows by a rule with :has, as the wide
+    # window's rule for it has one and would outweigh a rule without
     late = "(min-width: 1200px) and (max-width: 1365.98px)"
     assert css.rindex(f"@media {late}") > css.rindex("#exact-block .ia-status-row { padding: 4px 0;")
     digest = _rule(css, f"{SECTIONS} #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row", late)
@@ -59,9 +61,9 @@ def test_at_1280_x_720_the_rules_and_the_overview_of_exact_end_in_the_window():
 
 
 def test_the_compact_short_lines_keep_to_twelve_words():
-    """Design section 10: a short help line stays twelve words or fewer. Gate reader 2 counted 14 and 17 words in the one-line
-    intros of "Postvak en AI" and "Koppeling met Exact"; and the time's line of the digest said "Bij de eerste ronde vanaf deze
-    tijd.", which did not say whose round. Both languages."""
+    """A short help line has twelve words or fewer, in both languages: the one-line intros of "Postvak en AI" and "Koppeling met
+    Exact", the line beside "Uiterlijk", and the line of the digest's time, which says whose round it means ("Komt met de eerste
+    ronde van de assistent daarna.")."""
     from aid.review.i18n import STRINGS
     for code in ("nl", "en"):
         for key in ("compact_mail_intro", "compact_exact_intro", "compact_look", "compact_time"):
@@ -71,10 +73,10 @@ def test_the_compact_short_lines_keep_to_twelve_words():
 
 
 def test_an_open_comparison_takes_the_place_of_the_documents():
-    """Gate reader 1, should-fix: opening the fold "Vergelijking" kept the page at 768 px but squeezed both document frames to
-    about 120 to 160 px, so that only their heads showed and neither document could be read beside the lists; and the tool row of
-    the page library's table stood as an empty band of about 30 px between a list's heading and its table. While the fold is open it takes the place of the
-    documents (its head, which closes it, is the way back), filling the column and scrolling inside itself; and a table's tool row
+    """Beside the open fold "Vergelijking" both document frames would be squeezed to about 120 to 160 px in a page of 768 px, so
+    that only their heads show and neither document can be read beside the lists. So while the fold is open it takes the place
+    of the documents (its head, which closes it, is the way back), filling the column and scrolling inside itself. The tool row
+    of the page library's table, which would stand as an empty band of about 30 px between a list's heading and its table,
     stands over the table's top right corner, taking no room of its own."""
     css = look.REVIEW_CSS
     open_fold = "#review-docs:has(#review-comparison > button.open) #review-documents"
@@ -87,12 +89,12 @@ def test_an_open_comparison_takes_the_place_of_the_documents():
 
 
 def test_a_case_that_left_the_list_offers_no_decision_and_no_close():
-    """Gate reader 1, should-fix (Review Focus 1): a case on screen that another session closed stayed chosen with today's notice
-    (#review-gone) under "Niet meer op de lijst", as it should, but its panel still offered the four choices, "Zaak afsluiten" and
-    "Nog 1 punt te besluiten.", for a case that is closed. While the notice stands, the panel shows the points to read only: no
-    choice, no note under it, no state word, no close and no line of what is left; and the chosen label of the list is brought
-    above the list's fade again when it grows or is pushed down (a case that left the list takes a third line, and its heading
-    may come in a later answer than its label), not only when it changes its place among the labels."""
+    """A case on screen that another session closed stays chosen, with the notice #review-gone, under "Niet meer op de lijst".
+    While the notice stands, the panel shows the points to read only, as the case is closed: none of the four choices, no note
+    under them, no state word, no "Zaak afsluiten" and no line of what is left ("Nog 1 punt te besluiten."); and the chosen
+    label of the list is brought above the list's fade again when it grows or is pushed down (a case that left the list takes a
+    third line, and its heading may come in a later answer than its label), not only when it changes its place among the
+    labels."""
     css = look.REVIEW_CSS
     gone = "#review-panel:has(#review-gone .prose p)"
     for part in (".decision-row fieldset", ".decision-row .decision-foot", ".ia-point-state", "#review-close > .row:first-child",
@@ -105,11 +107,11 @@ def test_a_case_that_left_the_list_offers_no_decision_and_no_close():
 
 
 def test_a_document_frame_names_its_pages_and_fades_when_it_runs_on():
-    """Gate reader 1, should-fix: a supplier's document of five pages looked exactly like one of one page (the frame showed only
-    "Document van de leverancier"), so a buyer could not tell that four more pages follow. Design section 6 asks for the page
-    count in the frame's title row. The page's script counts the pages of each document frame and writes the words of the page's
-    language ("1 pagina", "5 pagina's"; "1 page", "5 pages") on the frame's label, which the style rules show after its name, and
-    marks a frame whose pages run on under it, which then fades out over its last 28 px as ia-fade does."""
+    """The title row of a document frame names the number of its pages: with "Document van de leverancier" only, a supplier's
+    document of five pages looks exactly like one of one page, and a buyer cannot tell that four more pages follow. The page's
+    script counts the pages of each document frame and writes the words of the page's language ("1 pagina", "5 pagina's"; "1
+    page", "5 pages") on the frame's label, which the style rules show after its name, and marks a frame whose pages run on
+    under it, which then fades out over its last 28 px as ia-fade does."""
     from aid.review.i18n import STRINGS
     assert (STRINGS["nl"]["review_pages_one"], STRINGS["nl"]["review_pages"]) == ("1 pagina", "{n} pagina's")
     assert (STRINGS["en"]["review_pages_one"], STRINGS["en"]["review_pages"]) == ("1 page", "{n} pages")
@@ -125,10 +127,10 @@ def test_a_document_frame_names_its_pages_and_fades_when_it_runs_on():
 
 
 def test_points_on_one_line_each_get_their_disc_side_by_side():
-    """Gate reader 1, should-fix: where several points sit on one line of a document (a price and a date on one line are common),
-    only the first point's disc was drawn, so points 2 and on could not be found on the documents. Each point of a line gets its
-    own disc in the page's left margin, side by side from the left in the order of their numbers, 2 pixels apart, the last one
-    where a single disc stands; as many as the margin holds, the first numbers first."""
+    """Where several points sit on one line of a document (a price and a date on one line are common), each can be found on the
+    document by its number, not only the first: each point of a line gets its own disc in the page's left margin, side by side
+    from the left in the order of their numbers, 2 pixels apart, the last one where a single disc stands; as many as the margin
+    holds, the first numbers first."""
     import math
 
     from PIL import Image, ImageChops, ImageColor
@@ -140,7 +142,7 @@ def test_points_on_one_line_each_get_their_disc_side_by_side():
     blank = Image.new("RGB", (400, 200), white)
     box = (100.0, 100.0, 300.0, 112.0)
     middle = round((box[1] + box[3]) / 2)
-    single_centre = math.floor(box[0]) - 3 - 12                 # where one disc stands (test_p25_review)
+    single_centre = math.floor(box[0]) - 3 - 12                 # where one disc stands (test_unpaired_lines)
     marks = [LineMark(page=1, box=box, item_id=f"RI{n}", number=n) for n in (1, 2, 3)]
     [three] = _marked([blank], marks)
     [one] = _marked([blank], marks[:1])
@@ -161,15 +163,14 @@ def test_points_on_one_line_each_get_their_disc_side_by_side():
 
 
 def test_the_confirmations_to_attach_stand_as_a_table(tmp_path, madeup_out):
-    """Gate reader 1, should-fix: "Bevestigingen om bij te voegen" was still today's list of sentences ("04-12-2026: inkooporder
-    250114 (S14), bestand MU14_conf.pdf"), while design section 8 and the picture invoeren ask for a compact table. The section
-    keeps its heading and the line that counts them (today's Markdown, its handlers unchanged); under it a table drawn from the same
-    data (hand_list.confirmations_table) with the columns Datum, Inkooporder, Leverancier, Bestand and a note ("alleen bijvoegen:
-    er staat nog iets open", or the try-out's mark), every text escaped, "" when there is none. The new handler confirmations_drawn
-    draws it whenever the section's Markdown changes, without the queue, and the style rules leave the list of sentences out while
-    the table stands."""
+    """"Bevestigingen om bij te voegen" stands as a compact table. The section's Markdown holds its heading, the line that
+    counts them and a list of sentences ("04-12-2026: inkooporder 250114 (S14), bestand MU14_conf.pdf"); under it stands a table
+    drawn from the same data (hand_list.confirmations_table) with the columns Datum, Inkooporder, Leverancier, Bestand and a
+    note ("alleen bijvoegen: er staat nog iets open", or the try-out's mark), every text escaped, "" when there is none. The
+    handler confirmations_drawn draws it whenever the section's Markdown changes, without the queue, and the style rules leave
+    the list of sentences out while the table stands."""
     from aid.review import hand_list
-    from aid.tests.test_round2_other_tabs import bound, heads_of
+    from aid.tests.test_other_tabs import bound, heads_of
     from aid.tests.test_hand_tab import tab_page
 
     found = [{"date": "2026-12-04", "po_number": "250114", "file": "MU14<conf>.pdf", "set_status": True, "case_id": "none-1"},
@@ -198,12 +199,11 @@ def test_the_confirmations_to_attach_stand_as_a_table(tmp_path, madeup_out):
 
 
 def test_a_short_word_shows_its_full_sentence_to_the_keyboard_and_a_screen_reader():
-    """Gate reader 2, should-fix: design section 6 gives each short decision word its full sentence "as its title and behind the
-    ?"; the build gave a title only, which shows on a mouse's hover, so a keyboard or a screen reader never met the sentence
-    (anti-goal A2). The page's script now also gives each choice the sentence as its description for a screen reader
-    (aria-description), and while a choice has the keyboard's focus its sentence stands as a line under the control: the script
-    writes it on the control (data-full) at each move of the focus, and the style rules show it while the focus is visible. A
-    floating label would be cut, as the page library lets a control's block scroll by a style of its own."""
+    """Each short decision word has its full sentence as its title, which shows on a mouse's hover only, so that a keyboard or a
+    screen reader would never meet the sentence. So the page's script also gives each choice the sentence as its description for
+    a screen reader (aria-description), and while a choice has the keyboard's focus its sentence stands as a line under the
+    control: the script writes it on the control (data-full) at each move of the focus, and the style rules show it while the
+    focus is visible. A floating label would be cut, as the page library lets a control's block scroll by a style of its own."""
     script = look._REVIEW_JS
     titles = script[script.index("const reviewLaidOut"):script.index("const box = document.getElementById('review-case-list')")]
     assert "setAttribute('aria-description', title)" in titles and "control.dataset.full = full" in titles

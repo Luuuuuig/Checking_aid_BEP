@@ -1,10 +1,10 @@
-"""Tests of round 2 of the page redesign, Task 4 (plan of 4 December 2026): the settings tab made compact, so that each section fits
-one window of 1366 x 768. "Uw regels" as rows of a label, a field and a short help line under three new headings, the full help of
-each rule behind a "?" (a script of the page, no server call), the save bar shown only while something is changed, at the right of
-the first heading; "Leveranciers" with its form hidden until a row is picked or "Leverancier toevoegen" is pressed, and a close
-button; "Postvak en AI", "Koppeling met Exact" and "Stand van de assistent" compact, the samples of Exact's parts in a frame that
-scrolls inside itself, and the log of the assistant exactly fifteen lines. The handlers of today keep their wiring; the new ones are
-rules_bar_shown, supplier_form_opened, supplier_form_closed and compact_relabelled (COMPACT_CSS of aid/review/look.py)."""
+"""Tests of the settings tab in its compact form, in which each section fits one window of 1366 x 768. "Uw regels" as rows of a label,
+a field and a short help line under three headings, the full help of each rule behind a "?" (a script of the page, no server call),
+the save bar shown only while something is changed, at the right of the first heading; "Leveranciers" with its form hidden until a
+row is picked or "Leverancier toevoegen" is pressed, and a close button; "Postvak en AI", "Koppeling met Exact" and "Stand van de
+assistent" compact, the samples of Exact's parts in a frame that scrolls inside itself, and the log of the assistant exactly fifteen
+lines. The compact form has four handlers of its own, rules_bar_shown, supplier_form_opened, supplier_form_closed and
+compact_relabelled, and its own style rules (COMPACT_CSS of aid/review/look.py); the other handlers of the tab keep their wiring."""
 import re
 from html import escape as escape_html
 
@@ -18,7 +18,7 @@ from aid.tests.test_settings_tab import BUYER, SHOWN, section, tab
 FILLED = dict(zip(BUYER_FIELDS, SHOWN))
 NL, EN = STRINGS["nl"], STRINGS["en"]
 GROUPS = ("handle", "messages", "digest")
-# merged with P26: its two switches stand under the margin of the delivery date and under the wait for an answer
+# always_take_delivery_date stands under the margin of the delivery date, sender_as_supplier_address under the wait for an answer
 ORDER = ("price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review",
          "ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "buyer_email", "approver_email", "own_addresses",
          "digest", "digest_time", "language")
@@ -51,10 +51,10 @@ def compact_css() -> str:
 
 
 def compact_js() -> str:
-    """The block of this lane in PAGE_JS, from its comment to the first block another lane of round 2 appends after it (a constant
-    *_JS of look.py, such as _REVIEW_JS), so that a test of this block does not read the blocks of other lanes."""
+    """The block of the compact settings tab in PAGE_JS, from its comment to the first block another part of the page appends after it
+    (a constant *_JS of look.py, such as _REVIEW_JS), so that a test of this block does not read the blocks of other parts."""
     js = look.PAGE_JS
-    start = js.index("// round 2, Task 4")
+    start = js.index("// Instellingen compact:")
     later = [js.index(block) for name, block in vars(look).items()
              if name.endswith("_JS") and name != "PAGE_JS" and isinstance(block, str) and js.find(block) > start]
     return js[start:min(later, default=len(js))]
@@ -63,10 +63,10 @@ def compact_js() -> str:
 # --- Uw regels ---
 
 def test_rules_stand_under_three_headings_in_order(tmp_path, madeup_out):
-    """The section shows three headings of its own (design section 7), in Dutch and English as the plan words them, each over its
-    rules: what the assistant may handle itself, then questions, messages and approval (the own addresses of the test mode among
-    them), then the digest with its time on one row, the language and the look. Today's four headings stay as hidden carriers of
-    their relabel; the control "Uiterlijk" stands last."""
+    """The section shows three headings of its own, in Dutch and in English, each over its rules: what the assistant may handle itself,
+    then questions, messages and approval (the own addresses of the test mode among them), then the digest with its time on one row,
+    the language and the look. The four headings of the settings groups (settings_group) stay on the page as hidden carriers of their
+    relabel; the control "Uiterlijk" stands last."""
     gr = import_gradio()
     page = built(tmp_path, madeup_out)
     assert [NL[f"compact_group:{group}"] for group in GROUPS] == [
@@ -84,7 +84,7 @@ def test_rules_stand_under_three_headings_in_order(tmp_path, madeup_out):
     assert order == [*ORDER, "look"]
     heads = [block for block in inside(rules) if isinstance(block, gr.Markdown) and block.visible is not False
              and str(block.value).startswith("## ")]
-    assert [block.elem_id for block in heads] == [f"rules-head-{group}" for group in GROUPS]          # each named in the wiring dump
+    assert [block.elem_id for block in heads] == [f"rules-head-{group}" for group in GROUPS]          # each under a name of its own
     shown = [block for block in inside(rules) if getattr(block, "label", None) in labels]
     flat = inside(rules)
     for at, (group, names) in enumerate(COMPACT_GROUPS):       # each heading before its own rules and after those of the group before
@@ -101,10 +101,10 @@ def test_rules_stand_under_three_headings_in_order(tmp_path, madeup_out):
 
 
 def test_the_save_bar_shows_only_with_a_change(tmp_path, madeup_out):
-    """The save bar of round 1 stands at the right of the first heading, hidden while nothing is changed: rules_bar_shown, chained
-    after each of round 1's four handlers that give the count of the changes, shows it while the count says something and hides it
-    while the count is empty and the answer line is empty. A key typed, a value pasted (the change of a field), "Ongedaan maken" and
-    a refused save, each as round 1's handler answers it."""
+    """The save bar stands at the right of the first heading, hidden while nothing is changed: rules_bar_shown, chained after each of
+    the four handlers that give the count of the changes (rules_typed, rules_settled, rules_undone, rules_checked), shows it while the
+    count says something and hides it while the count is empty and the answer line is empty. A key typed, a value pasted (the change
+    of a field), "Ongedaan maken" and a refused save, each as its own handler answers it."""
     gr = import_gradio()
     page = built(tmp_path, madeup_out)
     bar, changes, note = by_id(page, "rules-savebar"), by_id(page, "rules-changes"), by_id(page, "settings-buyer-note")
@@ -133,8 +133,8 @@ def test_the_save_bar_shows_only_with_a_change(tmp_path, madeup_out):
 def test_a_save_keeps_its_answer_in_view(tmp_path, madeup_out):
     """A save that succeeds empties the count of the changes; the bar stays in view while its answer line holds an answer
     ("Opgeslagen...", or a refusal), so that the answer of the save is read and the focused "Regels opslaan" stays in the page,
-    until the next change empties a saved answer, "Ongedaan maken" empties it, or the language switch clears it (rules_bar_shown
-    chained after today's relabel too), and when the form is filled anew as the tab is chosen."""
+    until the next change empties a saved answer, "Ongedaan maken" empties it, or the language switch clears it (rules_bar_shown is
+    chained after buyer_relabel too), and when the form is filled anew as the tab is chosen (after rules_after_fill)."""
     page = built(tmp_path, madeup_out)
     fn = bound(page, "rules_typed")
     shown = fns_named(page, "rules_bar_shown")
@@ -193,8 +193,8 @@ WIDE_AND_HIGH = "(min-width: 1100px) and (min-height: 600px)"
 def test_window_height_caps_hold_only_in_a_wide_and_high_window():
     """A frame whose height follows the window's (the fields and the column choices of Exact's parts, their samples, the table
     of the suppliers) is capped only in a window of at least 1100 x 600 CSS px; in a narrower or lower one, and so at 200 percent
-    zoom, it is as high as its content and the page scrolls, as round 1's narrow rules have it, so that no frame shrinks to
-    nothing (design section 9)."""
+    zoom, it is as high as its content and the page scrolls, as the page's other rules for a narrow window have it, so that no frame
+    shrinks to nothing."""
     css = compact_css()
     outside = css
     for condition, body in media_blocks(css):
@@ -217,8 +217,8 @@ def test_the_look_control_wraps_in_a_narrow_window():
 
 def test_rule_rows_have_the_widths_of_the_design():
     """In a window of 1366 px and more a rule row is a label of 292 px, the field with its unit in 316 px (a number's field of 84 px
-    and its unit, with 20 px between them) and the short help line with its "?" in the rest (design section 7), whatever the
-    section's own width; the digest, "vanaf" and its time share one row that does not wrap."""
+    and its unit, with 20 px between them) and the short help line with its "?" in the rest, whatever the section's own width; the
+    digest, "vanaf" and its time share one row that does not wrap."""
     css = compact_css()
     assert "--ia-cols: 292px 84px 212px minmax(0, 1fr);" in css          # the field's 316 px: a number of 84, its unit in the rest
     assert "cqw" not in css
@@ -253,17 +253,17 @@ def test_the_look_and_the_test_mode_keep_their_help_behind_a_question_mark(tmp_p
 
 
 def test_the_own_addresses_field_grows_to_two_lines():
-    """The field of the own addresses of the test mode is not held to one line: two addresses that wrap stay readable. Since the
-    merge with P26 it holds at most three lines and scrolls inside itself, so that a long list (the demonstration's 23 addresses)
-    does not push the section out of the window (test_merge_p26_p27_fit.py)."""
+    """The field of the own addresses of the test mode is not held to one line: two addresses that wrap stay readable. It holds at most
+    three lines and scrolls inside itself, so that a long list (the demonstration's 23 addresses) does not push the section out of the
+    window (test_page_fit.py)."""
     css = compact_css()
     assert "#settings-own-addresses .block.ia-row textarea { max-height: 72px; overflow-y: auto; }" in css
     assert "#settings-own-addresses .block.ia-row textarea { max-height: 34px" not in css
 
 
 def test_the_supplier_table_keeps_its_column_widths_and_wraps_a_long_name():
-    """The table of the suppliers keeps round 1's widths of its columns (a fixed layout), so that a long name wraps in its column
-    and never pushes the other columns out of view."""
+    """The columns of the table of the suppliers have fixed widths (a fixed layout), so that a long name wraps in its column and never
+    pushes the other columns out of view."""
     css = compact_css()
     assert "table-layout: auto" not in css and ".ia-suppliers td { white-space: nowrap; }" not in css and "th.ia-col-name, " not in css
 
@@ -309,10 +309,10 @@ def test_the_page_script_watches_the_settings_only():
 
 
 def test_every_rule_keeps_its_full_help_behind_the_question_mark(tmp_path, madeup_out):
-    """Every rule keeps today's full help, in both languages, in the fold right after its field; the page's script puts a "?" after
-    the short help line of each row that has such a fold, which opens it as a popover under the line (aria-expanded, Escape and a
-    click elsewhere close it), with no call to the server; the style rules hide the fold's own head only where the "?" stands, so
-    that without the script the fold stays as round 1 drew it."""
+    """Every rule has its full help, in both languages, in the fold right after its field; the page's script puts a "?" after the short
+    help line of each row that has such a fold, which opens it as a popover under the line (aria-expanded, Escape and a click elsewhere
+    close it), with no call to the server; the style rules hide the fold's own head only where the "?" stands, so that without the
+    script the fold stays an ordinary fold with its head."""
     gr = import_gradio()
     page = built(tmp_path, madeup_out)
     labels = {NL[f"settings_field:{field}"]: field for field in BUYER_FIELDS}
@@ -338,8 +338,8 @@ def test_every_rule_keeps_its_full_help_behind_the_question_mark(tmp_path, madeu
 
 def test_the_supplier_form_opens_on_a_row_and_on_add_and_closes(tmp_path, madeup_out):
     """The form of one supplier is hidden until a row of the table is picked or "Leverancier toevoegen" is pressed:
-    supplier_form_opened, chained after round 1's supplier_row_picked and supplier_added, shows it, and supplier_form_closed, on the
-    form's own close button beside its title, hides it again. Neither reads or writes the settings file."""
+    supplier_form_opened, chained after supplier_row_picked and supplier_added, shows it, and supplier_form_closed, on the form's own
+    close button beside its title, hides it again. Neither reads or writes the settings file."""
     gr = import_gradio()
     page = built(tmp_path, madeup_out)
     form, close = by_id(page, "supplier-form"), by_id(page, "supplier-form-close")
@@ -363,7 +363,7 @@ def test_the_supplier_form_opens_on_a_row_and_on_add_and_closes(tmp_path, madeup
 def test_the_supplier_table_takes_the_full_width_without_a_form():
     """The table of the suppliers grows to the full width of the section while the form is hidden, and stands in a frame that
     scrolls inside itself (ia-scroll) with its head fixed; its rows are 32 px without lines; the search, the count, the "?" with
-    today's help of the section and "Leverancier toevoegen" stand on one line above it."""
+    the help of the section and "Leverancier toevoegen" stand on one line above it."""
     rows = [["S01", "s01@example.com", 10, False, False], ["S02", "", "", True, False]]
     drawn = suppliers_table_html(rows, None, "", NL)
     assert drawn.startswith('<div class="ia-suppliers-scroll ia-scroll">')
@@ -376,7 +376,7 @@ def test_the_supplier_table_takes_the_full_width_without_a_form():
 
 
 def test_the_supplier_help_stands_behind_a_question_mark(tmp_path, madeup_out):
-    """Today's help line of the section stays as the hidden carrier of its relabel; its words, in both languages, stand behind a
+    """The help line of the section stays on the page as the hidden carrier of its relabel; its words, in both languages, stand behind a
     "?" beside the count of the suppliers, as a fold whose language follows the page's."""
     gr = import_gradio()
     page = built(tmp_path, madeup_out)
@@ -395,7 +395,7 @@ def test_the_supplier_help_stands_behind_a_question_mark(tmp_path, madeup_out):
 # --- Postvak en AI, Koppeling met Exact, Stand van de assistent ---
 
 def test_postvak_steps_show_one_line_summaries(tmp_path, madeup_out):
-    """The introduction of "Postvak en AI" is one line with "Meer uitleg" holding today's whole introduction (both languages in the
+    """The introduction of "Postvak en AI" is one line with "Meer uitleg" holding the whole introduction (both languages in the
     page, the style rules show the page's); each of the five steps is one line: its mark, its title with its result, the word of its
     state and "Openen", drawn by the style rules from the class of its tone, in the page's language; no line between steps."""
     gr = import_gradio()
@@ -446,9 +446,9 @@ def test_the_stand_log_is_fifteen_lines(tmp_path, madeup_out):
 
 
 def test_the_language_switch_relabels_the_compact_words(tmp_path, madeup_out):
-    """One listener of this lane on the language switch, outside the queue, gives its three headings and the form's close button in
-    the other language; the words drawn by the style rules (the states of the steps, "vanaf") are strings of the page's root in both
-    languages, and the folds hold both languages."""
+    """One listener of the compact form on the language switch, outside the queue, gives the three headings and the close button of the
+    supplier's form in the other language; the words drawn by the style rules (the states of the steps, "vanaf") are strings of the
+    page's root in both languages, and the folds hold both languages."""
     page = built(tmp_path, madeup_out)
     relabel = bound(page, "compact_relabelled")
     [language] = relabel.inputs

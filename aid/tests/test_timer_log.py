@@ -823,8 +823,8 @@ def test_no_sentence_of_the_check_holds_a_time_or_seconds():
 
 # --- the timer itself, asked again ---
 
-# Loads the script of timer.html as evaluation/test_timer_state.js does, without a browser, makes the timer's own case objects
-# of the rows it is given (the export turned back) and asks the timer's summarise(), state() and effective() about each.
+# Loads the script of timer.html without a browser, makes the timer's own case objects of the rows it is given (the export
+# turned back) and asks the timer's summarise(), state() and effective() about each.
 ASK_THE_TIMER = r"""
 const fs = require('node:fs'), vm = require('node:vm');
 const source = fs.readFileSync(process.argv[1], 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -852,7 +852,7 @@ process.stdout.write(JSON.stringify(answers));
 def test_the_timer_itself_gives_the_seconds_written_down_here_for_the_same_rows():
     """The figures of TIMER are the timer's and not this module's: evaluation/timer.html is run in node on the rows of every
     sequence, and its summarise(), state() and effective() must give what stands in TIMER and what this module works out.
-    Skipped where node or the file is absent: the aid's own repository holds no evaluation/timer.html."""
+    Skipped where node or the file is absent: this repository holds no evaluation/timer.html."""
     node, timer = shutil.which("node"), REPO_ROOT / "evaluation" / "timer.html"
     if node is None or not timer.is_file():
         pytest.skip("needs node and evaluation/timer.html")

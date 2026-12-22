@@ -13,14 +13,14 @@ reader's is a ReaderError (its text), a recorded answer that is missing ("no rec
 naming the file, before any row is written.
 
 The result file (default aid/evalscripts/results/necessity_<date of the run>.csv) has one row per case and reader with the columns
-of COLUMNS; `errors` is fields_total minus fields_correct. The rows go to a temporary file beside it (<name>.partial), flushed row by
-row, which is renamed to the result file when the run is complete, so a run that stops leaves no file that looks finished. The summary printed gives, per layout, the error totals of the parser and of
-the LLM reader, the grand totals and the decision of necessity_decision. The columns and how the result is read are in
-aid/evalscripts/results/README.md.
+of COLUMNS; `errors` is fields_total minus fields_correct. The rows go to a temporary file beside it (<name>.partial), flushed row
+by row, which is renamed to the result file when the run is complete, so a run that stops leaves no file that looks finished. The
+summary printed gives, per layout, the error totals of the parser and of the LLM reader, the grand totals and the decision of
+necessity_decision. The columns and how the result is read are in aid/evalscripts/results/README.md.
 
 The client of the LLM reader is RecordedClient(--recorded), which replays recorded answers, unless main is given another (a test
-passes a fake). The development cases are company documents: they are read only through the Microsoft client on the company side
-(Task 21). A run on the made-up set is development evidence, not the check, and the summary says so.
+passes a fake). The development cases are company documents, read only through the company's Microsoft service, on the
+company side. A run on the made-up set is development evidence, not the check, and the summary says so.
 """
 import argparse
 import csv

@@ -34,11 +34,11 @@ other space does, so "15%" does not stand in a printed "1 5 %". It is found, in 
   layer does. The source then gets the number of the line found. A quote that does not hold the value proves nothing here,
   so a short quote that many lines hold ("1") does not make a value certain;
 So a certain value on such a PDF is printed, as the model gives it, where its source says after this check, and a wrong line
-number alone no longer makes a value uncertain that the model read right (the finding of 7 December 2026: every article code
-of a confirmation was cited three lines too low, so no line was paired and nothing was compared). A value whose quote is
-printed nowhere on the page, or does not hold the value, stays uncertain, as before. The price basis keeps the first way
-alone: a basis that is not on the line its source names stays uncertain here, and aid/readers/price_basis.py settles it by the
-title of the price column or by the line's amount.
+number alone makes no value uncertain that the model read right (on 7 December 2026 the model cited every article code of a
+confirmation three lines too low, and then no line was paired and nothing was compared). A value whose quote is printed nowhere
+on the page, or does not hold the value, stays uncertain, as before. The price basis keeps the first way alone: a basis that is
+not on the line its source names stays uncertain here, and aid/readers/price_basis.py settles it by the title of the price column
+or by the line's amount.
 The check cannot tell whether the text was put in the right field (a quantity given as the price of the same line passes),
 nor find a value the model left out. A value given without its text (a whole Document as the answer) has nothing to find and
 is uncertain there. A scan without a searchable copy, or an image, has no text layer, so nothing is checked: its values are
@@ -76,10 +76,10 @@ list is exact text from a text layer), and a value is certain only when all of t
   unless white space stands between them, so that the unit "l" is not proven by "Filterelement", nor "m" by "micron", nor the code
   KM-1001 by KM-1001A, while "st" stands in "6 st" and in "6st" (a digit before a unit is its quantity). A description is free text
   and keeps the plain match;
-- a quantity stands next to the unit the reading gives for its row, right before or after it with white space or without, when
-  that unit stands on the line as a whole token, so that the 10 of "10 micron" is not the quantity of the row "6 st"; when the unit
-  does not stand on the line, the quantity is held to the match of any number (P31, fix A, finding 2 of the second reader). These
-  two rules are the proof of a scan alone: a PDF with a text layer is proven as it was (_proven_source).
+- a quantity stands next to the unit the reading gives for its row, right before or after it with white space or without, when that
+  unit stands on the line as a whole token, so that the 10 of "10 micron" is not the quantity of the row "6 st"; when the unit does
+  not stand on the line, the quantity is held to the match of any number. These two rules are the proof of a scan alone: a PDF with
+  a text layer is proven as it was (_proven_source).
 White space does not matter when text is found, since OCR drops and adds spaces ("12.Mai2027" holds "12. Mai 2027"), and case does
 not matter for a quote; but a space between two digits does matter, and a number found is a whole number: two numbers are never
 joined ("12" is not on a line that holds "1 2"), and a number is not the end of a longer one ("12" is not in "123", "27" not in
@@ -107,17 +107,17 @@ page is not settled. With settle=False nothing is settled: the bake-off and the 
 
 A line amount given as the net price. Some confirmations print, beside the unit price and a discount in percent, the net amount
 of the line, under a title such as "Net". The prompt tells the model never to give a line total as a price, and the model can
-still do so (the second finding of 7 December 2026: every line of such a confirmation showed a price difference, the order's
-price of one piece against the amount of the line). So once the basis of each line is settled, the reader tests the net price
-of each line whose quantity and unit price are certain (_net_is_the_amount). It is the line's amount when it is not the unit
-price less the discount, to half a cent, and it is the quantity times that price divided by the line's basis, to the cent, with
-that price as it is or rounded to two, three or four decimals, as a supplier rounds it before multiplying. The reader then
-leaves the net price out, so that the price of the line is its unit price less its discount (comparison._net), and settles the
-price basis again, now with the amount standing to the right of the price. Only the basis the line has after the first
-settlement is tried: a net price above the unit price that equals the amount under another basis stays as given, and goes to
-the buyer as a difference. A net price that is neither that price nor that amount is kept as given, and so is every net price
-of a line without a certain quantity and unit price, and every net price under 1.00, where the cent is too coarse to tell an
-amount from another price. With settle=False nothing is left out.
+still do so, as on 7 December 2026 (every line of such a confirmation then shows a price difference, the order's price of one
+piece against the amount of the line). So once the basis of each line is settled, the reader tests the net price of each line
+whose quantity and unit price are certain (_net_is_the_amount). It is the line's amount when it is not the unit price less the
+discount, to half a cent, and it is the quantity times that price divided by the line's basis, to the cent, with that price as
+it is or rounded to two, three or four decimals, as a supplier rounds it before multiplying. The reader then leaves the net
+price out, so that the price of the line is its unit price less its discount (comparison._net), and settles the price basis
+again, now with the amount standing to the right of the price. Only the basis the line has after the first settlement is tried:
+a net price above the unit price that equals the amount under another basis stays as given, and goes to the buyer as a
+difference. A net price that is neither that price nor that amount is kept as given, and so is every net price of a line without
+a certain quantity and unit price, and every net price under 1.00, where the cent is too coarse to tell an amount from another
+price. With settle=False nothing is left out.
 
 The pack size. A line may be stated in packs ("4 box at 50,00") while its purchase order line is in pieces, with the pack size printed beside it
 ("1 BOX = 25 PCS"). With `pack_size` (the setting pack_size_conversion of aid/settings.py, which aid/runner.py passes to the reader it builds) the
@@ -144,19 +144,18 @@ value given without a text is kept. The answer that read_supplier_document retur
 it answers (LlmResponse.system), the instructions of a PDF with text or those of a scan, so that the audit record can name
 the hash of the prompt the service was given: which of the two a request carries depends on the route.
 
-Lines asked for once more (package P31, the setting reread_missing_lines of aid/settings.py, row 4.2 of the table of its design).
-When a reading leaves out lines whose item codes stand on the document (aid/pipeline.py, "An incomplete reading"), read_missing_lines
-asks the model once for those lines only. The request is the request of the document, with the same instructions, document and
-schema, and its user text goes on with the item codes asked for, one on each line (reading_request with codes). What the model gives
-is put after the lines of the reading, which is the text of an earlier answer, and the whole is read as one answer: each value of
-the lines added is worked out from its text, checked against the text rows of the PDF or proven on the lines of the searchable copy,
-and the price basis of each line is settled, exactly as for any reading, so that a value of those lines that cannot be proven is
-uncertain and nothing is relaxed for them. A line whose id the reading holds already gets its count in brackets, as a repeat inside
-one reading does. An answer with no lines is an answer (the model says that none of the codes stands on a line), is not sent back and
-adds nothing; an answer that does not match the schema is sent back once as any answer is. Whether the lines added are the lines
-asked for, and whether the codes are no longer left out, is for the pipeline to check, which uses the merged reading only then. With `pack_size`
-the request also asks for the pack size of each line, as the request for the whole document does (see "The pack size" above), and the pack
-sizes of the whole merged reading are settled together, as those of a whole answer are.
+Lines asked for once more (the setting reread_missing_lines of aid/settings.py). When a reading leaves out lines whose item codes stand on the
+document (aid/pipeline.py, "An incomplete reading"), read_missing_lines asks the model once for those lines only. The request is the request of
+the document, with the same instructions, document and schema, and its user text goes on with the item codes asked for, one on each line
+(reading_request with codes). What the model gives is put after the lines of the reading, which is the text of an earlier answer, and the whole
+is read as one answer: each value of the lines added is worked out from its text, checked against the text rows of the PDF or proven on the
+lines of the searchable copy, and the price basis of each line is settled, exactly as for any reading, so that a value of those lines that
+cannot be proven is uncertain and nothing is relaxed for them. A line whose id the reading holds already gets its count in brackets, as a repeat
+inside one reading does. An answer with no lines is an answer (the model says that none of the codes stands on a line), is not sent back and
+adds nothing; an answer that does not match the schema is sent back once as any answer is. Whether the lines added are the lines asked for, and
+whether the codes are no longer left out, is for the pipeline to check, which uses the merged reading only then. With `pack_size` the request
+also asks for the pack size of each line, as the request for the whole document does (see "The pack size" above), and the pack sizes of the
+whole merged reading are settled together, as those of a whole answer are.
 
 The system prompt is aid/readers/prompts/read_document.md, whose first line names its version. The user text below belongs
 to the prompt as well. The Document's reader is "llm:<client name>:<prompt version>".
@@ -374,8 +373,8 @@ def _original_document(copy: Path, record: OcrRecord) -> dict:
     stand-in, which lets out a document only when it is a made-up file byte for byte (aid/readers/stand_in.py), lets out the
     original of a made-up scan as it would let out the scan itself; else (a JPEG or TIFF photo, or a PNG with an orientation tag
     that turns it) the original's picture turned upright as OCR read it (_pictures), which the guard refuses as it refuses any file
-    it does not know. A copier's own text layer in an original PDF goes along with it: the check of section 6.4 of the design
-    then holds the service's reading against the aid's own OCR, which is a reading apart from the copier's."""
+    it does not know. A copier's own text layer in an original PDF goes along with it: the proof of each value (see "Checking the
+    sources" above) then holds the service's reading against the aid's own OCR, which is a reading apart from the copier's."""
     original = _original(copy, record)
     suffix = original.suffix.lower()
     if suffix == ".pdf":
@@ -687,7 +686,7 @@ def _pack(read: ReadValue, decimal_comma: bool | None, document_date: date | Non
 def _stands_where_cited(text: str | None, source: SourceRef, lines: list[TextLine]) -> bool:
     """Whether a value stands where its source says, on a PDF with text lines: the text the source quotes is on the page it
     names, and the value's text stands in the line it names or in that line joined with the line before and after it (see
-    "Checking the sources" above). The first of the three ways _proven_source finds a value."""
+    "Checking the sources" above). The first of the two ways _proven_source finds a value."""
     if text is None or find_source(lines, source.page, source.text) is None:
         return False
     page = {line.line: line.text for line in lines if line.page == source.page}

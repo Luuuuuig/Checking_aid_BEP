@@ -1,6 +1,6 @@
 """The digest: one e-mail to the buyer about the cases the aid handled, with an undo link next to each write it made and a link to
-the review page for each case that waits for the buyer (design specification, section 5). A Power Automate flow outside the code
-relays it to Teams (aid/README.md, "Teams via Power Automate").
+the review page for each case that waits for the buyer. A Power Automate flow outside the code relays it to Teams (aid/README.md,
+"Teams via Power Automate").
 
 build_digest gives the digest of a day from the results of its cases and the files the watched folder skipped, in the language of
 the settings, as plain text and as simple HTML with the same content. Its blocks come in this order, each left out when it is empty:

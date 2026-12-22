@@ -27,8 +27,6 @@ def test_schema_is_strict():
     s = document_schema(); assert s["additionalProperties"] is False and "lines" in s["properties"]
 
 
-# The tests below cover what the brief's rulings add to the five above.
-
 # --- the document model ---
 
 def test_a_value_is_missing_when_it_has_no_normalised_value():
@@ -271,7 +269,7 @@ def test_normalize_basis_reads_a_decomposed_umlaut():
 @pytest.mark.parametrize("text,expected", [
     # The title of a price column that states the basis of every line under it, as the practice set of the price basis prints it
     # (aid/basis_practice). The first three: "Prijs/eenh." is PB01's own made-up title, a title that states per one, with "eenh" short
-    # for eenheid; before the practice set "eenh" was no word for one unit.
+    # for eenheid. An earlier version did not read "eenh" as a word for one unit.
     ("Prijs/eenh.", "1"), ("eenh.", "1"), ("per eenh", "1"),
     ("Preis/Einh.", "1"), ("Preis je Einh.", "1"), ("Pr./Einh.", "1"),        # "Einh.", Einheit shortened: the German twin of "eenh"
     ("Preis je 100 Stück", "100"), ("Price per 1,000", "1000"), ("Preis/50 Stk.", "50"), ("Prijs per stuk", "1"),
@@ -281,8 +279,8 @@ def test_normalize_basis_reads_the_title_of_a_price_column(text, expected): asse
 
 
 @pytest.mark.parametrize("text,expected", [
-    # "ME", Mengeneinheit: the German abbreviation of the unit of quantity, as a price per unit is titled ("Preis/ME"). Before, such a
-    # title read as no basis, the reader's basis was then uncertain and the price left uncompared.
+    # "ME", Mengeneinheit: the German abbreviation of the unit of quantity, as a price per unit is titled ("Preis/ME"). Were such a
+    # title read as no basis, the reader's basis would be uncertain and the price left uncompared.
     ("Preis/ME", "1"), ("Preis je ME", "1"), ("preis pro me", "1"), ("100 ME", "100"), ("Preis je 100 ME", "100"),
 ])
 def test_normalize_basis_reads_me_as_one_unit(text, expected): assert normalize_basis(text) == expected
@@ -338,8 +336,8 @@ def test_normalize_date_refuses_what_it_cannot_read(text): assert normalize_date
 
 
 @pytest.mark.parametrize("text,expected", [
-    # The second finding of 7 December 2026: a confirmation printed each delivery date with the name of its month ("3 Feb 2027").
-    # That read as no date, so no delivery date of the confirmation was compared and every line went to the buyer.
+    # Found on 7 December 2026, the second day of the evaluation run: a confirmation printed each delivery date with the name of its
+    # month ("3 Feb 2027"). That read as no date, so no delivery date of the confirmation was compared and every line went to the buyer.
     ("3 Feb 2027", "2027-02-03"), ("10 February 2027", "2027-02-10"), ("03 feb 2027", "2027-02-03"), ("3 Feb. 2027", "2027-02-03"),
     ("3 FEB 2027", "2027-02-03"), ("  3  Feb   2027 ", "2027-02-03"), ("3-Feb-2027", "2027-02-03"), ("03FEB2027", "2027-02-03"),
     ("3 februari 2027", "2027-02-03"), ("3 febr. 2027", "2027-02-03"), ("3. Februar 2027", "2027-02-03"),          # Dutch and German

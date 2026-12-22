@@ -175,7 +175,7 @@ def test_api_writer_raises_on_error(fake_exact):
     with pytest.raises(WriterError): ExactApiWriter(fake_exact.url, ENDPOINTS, token=lambda: "t").apply(OP, "c1", "R04", {}, datetime(2026, 11, 17))
 
 
-# The tests below cover what the brief's rulings add to the two above.
+# The tests below cover what the two short tests above do not reach.
 
 # --- the three calls of a value operation, and the field of each kind ---
 
@@ -456,9 +456,8 @@ def test_an_empty_field_read_back_is_the_value_from_before_only_when_the_field_w
 
 
 def test_an_accepted_article_price_whose_checks_fail_is_logged_as_made_with_the_price_read(fake_exact, tmp_path):
-    """The outside review's example: an article price from 12 to 11, the rule knowing no old value, and no read after the write
-    succeeds. The change is in the system, so it is logged as made, with the 12 read before the first attempt, and nothing is
-    prepared; its undo puts the 12 back."""
+    """An article price from 12 to 11, the rule knowing no old value, and no read after the write succeeds. The change is in the
+    system, so it is logged as made, with the 12 read before the first attempt, and nothing is prepared; its undo puts the 12 back."""
     fake_exact.state[ARTICLE] = {"price": "12"}
     reads_fail_after_the_write(fake_exact)
     w = writer(fake_exact)
@@ -477,8 +476,9 @@ def test_an_accepted_article_price_whose_checks_fail_is_logged_as_made_with_the_
 
 
 def test_a_repeat_that_finds_the_value_it_sent_counts_the_read_as_the_check(fake_exact, tmp_path):
-    """The review's example with its own requests: the reads at 2 and 5 answer 503. The repeat reads the 11 the first attempt sent,
-    which checks that write: the entry is made and verified with the 12 as its previous, and nothing is written again."""
+    """The change of the test above, with the reads at the request indexes 2 and 5 answering 503. The repeat reads the 11 the first
+    attempt sent, which checks that write: the entry is made and verified with the 12 as its previous, and nothing is written
+    again."""
     fake_exact.state[ARTICLE] = {"price": "12"}
     unchecked_first_attempt(fake_exact, 2, 5)
     entry = RetryingWriter(writer(fake_exact), PreparedWriter(tmp_path / "prepared"), retries=2).apply(article_op(old=None, new="11"), "c1", "R04", {}, NOW)
@@ -511,8 +511,8 @@ def test_a_write_whose_answer_was_lost_is_found_by_the_repeat_and_not_prepared(f
 
 
 def test_a_po_line_changed_while_the_system_held_another_value_than_the_document_is_undone_to_the_value_read(fake_exact, tmp_path):
-    """The outside review's second example: the document says 10, the system holds 12, the change to 11 is made. The undo writes
-    the 12 back, the value read before the write, not the document's 10."""
+    """The document says 10, the system holds 12, the change to 11 is made. The undo writes the 12 back, the value read before the
+    write, not the document's 10."""
     fake_exact.state[LINE] = {"price": "12"}
     w = writer(fake_exact)
     entry = w.apply(op(old="10", new="11"), "c1", "R04", {}, NOW)
@@ -564,7 +564,7 @@ def test_a_check_that_keeps_reading_another_value_is_made_and_not_verified(fake_
 ])
 def test_a_write_the_system_ignored_or_refused_is_still_prepared(fake_exact, tmp_path, put, error):
     """A write answered with success that left the value from before in place, on every attempt, was ignored; one answered with
-    a refusal (4xx) was not made. Either way the system holds the old value and the change is prepared, as before."""
+    a refusal (4xx) was not made. Either way the system holds the old value and the change is prepared."""
     fake_exact.state[LINE] = {"price": "12.50"}
     fake_exact.override = lambda method, path, index: (put, {"price": "12.50"}) if method == "PUT" else None
     entry = RetryingWriter(writer(fake_exact), PreparedWriter(tmp_path / "prepared"), retries=2).apply(OP, "c1", "R04", {}, NOW)
@@ -660,8 +660,8 @@ def test_a_write_over_a_connection_that_was_never_made_is_a_plain_failure(fake_e
 
 
 def test_an_attach_to_an_address_where_nothing_listens_is_prepared(tmp_path):
-    """The check's proof: the connection is refused, so no request is sent. Before, the attachment was logged as made and not
-    sure, and the writer never sent that file again."""
+    """The connection is refused, so no request is sent and the attachment is prepared. An earlier version logged it as made and not
+    sure, and never sent that file again."""
     with socket.socket() as probe:                                              # a port that was free a moment ago and has no listener
         probe.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{probe.getsockname()[1]}"
@@ -708,9 +708,9 @@ def test_a_write_that_was_never_sent_is_a_plain_failure_and_is_prepared(fake_exa
     pytest.param(("ok", "busy", "503"), 2, "12", id="ok busy 503"),
 ])
 def test_a_write_whose_last_outcome_is_not_known_is_logged_as_not_sure_and_never_prepared(fake_exact, tmp_path, script, retries, held):
-    """The sequences the review found ending "prepared" while the system held the new value, and their kin: the last write of the
-    operation got an answer that does not say whether it was made, and no read after it settled it. The entry is made as far as
-    the log goes, with the 12 read before the first attempt and what happened to the write, and carries the note that its
+    """Sequences that an earlier version ended as "prepared" while the system held the new value, and sequences like them: the last
+    write of the operation got an answer that does not say whether it was made, and no read after it settled it. The entry is made as
+    far as the log goes, with the 12 read before the first attempt and what happened to the write, and carries the note that its
     outcome is not known; nothing is prepared; the undo puts the 12 back."""
     fake_exact.state[ARTICLE] = {"price": "12"}
     answers(fake_exact, *script)
@@ -826,8 +826,8 @@ def test_an_attach_that_got_no_answer_is_not_sent_again_and_one_that_was_refused
 
 
 def test_an_attach_in_doubt_whose_document_cannot_be_read_at_the_repeat_is_not_prepared(fake_exact, tmp_path, monkeypatch):
-    """The check's proof: the POST arrives and its answer does not; at the repeat another program holds the document for a
-    moment. The doubt is looked at before the document is read, so the attachment ends not sure, not prepared."""
+    """The POST arrives and its answer does not; at the repeat another program holds the document for a moment. The doubt is looked at
+    before the document is read, so the attachment ends not sure, not prepared."""
     import pathlib
 
     document = tmp_path / "confirmation.pdf"
@@ -850,8 +850,8 @@ def test_an_attach_in_doubt_whose_document_cannot_be_read_at_the_repeat_is_not_p
 
 
 def test_a_write_in_doubt_whose_repeat_reads_an_empty_field_is_not_prepared(fake_exact, tmp_path):
-    """The check's proof: an article price without an old value, no answer to its write, and the repeat reads an empty field.
-    The refusal of an empty field is no plain failure while a write is in doubt: not sure, with the 12 read first."""
+    """An article price without an old value, no answer to its write, and the repeat reads an empty field. The refusal of an empty
+    field is no plain failure while a write is in doubt: not sure, with the 12 read first."""
     fake_exact.state[ARTICLE] = {"price": "12"}
     fake_exact.override = lambda method, path, index: (200, {"price": None}) if index == 1 else None       # the repeat's read
     session = Dropping("PUT", requests.ReadTimeout("no answer"), deliver=False)
@@ -1568,10 +1568,10 @@ NOT_SURE_ITEMS = ["write outcome not known: check in Exact",
 
 
 def test_a_lost_answer_that_the_repeat_cannot_read_is_not_prepared_in_the_pipeline(fake_exact, tmp_path, madeup_out):
-    """The review's proof: the system makes the write of the line's price and answers 502, and the read of the repeat answers 503.
-    Before, the change was "prepared" with the document's 12.50 while the system held 12.70, and the undo wrote 12.50 into a
-    line that had held 12.60. Now it is logged as made and not sure, with the 12.60 read; the case stops for the buyer's look;
-    nothing is on the list; the undo through the route puts the 12.60 back."""
+    """The system makes the write of the line's price and answers 502, and the read of the repeat answers 503. The change is logged as
+    made and not sure, with the 12.60 read; the case stops for the buyer's look; nothing is on the list; the undo through the route
+    puts the 12.60 back. An earlier version logged the change as "prepared" with the document's 12.50 while the system held 12.70, and
+    its undo wrote 12.50 into a line that had held 12.60."""
     def lost_then_no_read(method, path, index):
         if path == MU_LINE and method == "PUT":
             fake_exact.state[path].update(json.loads(fake_exact.bodies[index]))
@@ -1593,9 +1593,9 @@ def test_a_lost_answer_that_the_repeat_cannot_read_is_not_prepared_in_the_pipeli
 
 
 def test_writes_that_a_slow_system_makes_after_the_client_stopped_waiting_are_not_prepared(fake_exact, tmp_path, madeup_out):
-    """The review's proof: the system takes longer over a write than the client waits, so each write times out and is made a
-    little later; the read of the repeat still shows the old value. No answer settles nothing: the change is logged as made
-    and not sure, with the 12.60 read, and nothing is prepared; the system then holds the new value."""
+    """The system takes longer over a write than the client waits, so each write times out and is made a little later; the read of the
+    repeat still shows the old value. No answer settles nothing: the change is logged as made and not sure, with the 12.60 read, and
+    nothing is prepared; the system then holds the new value."""
     fake_exact.delay, fake_exact.delay_method = 0.6, "PUT"
     c, r, route = mu08(fake_exact, tmp_path, madeup_out, timeout=0.2)
     [entry] = r.write_entries
@@ -1734,10 +1734,10 @@ def test_houden_through_a_route_that_is_down_stops_the_close(fake_exact, tmp_pat
 
 @pytest.mark.parametrize("checked", [True, False], ids=["verified", "not verified"])
 def test_the_put_back_of_a_write_made_in_the_system_is_asked_whatever_was_ticked_before_it(fake_exact, tmp_path, madeup_out, checked):
-    """The review's proof. The buyer entered 12,50 to 12,60 for an earlier confirmation and ticked that row; then MU08 went through
-    the route, which read the 12.60 and wrote 12.70. The tab's undo of that write, through a page that only prepares, used to
-    answer "Deze wijziging is al teruggedraaid." and list nothing, because the marks said that Exact holds 12,60. The put-back is
-    judged against the write it puts back: it is on the list, and ticking it ends it."""
+    """The buyer entered 12,50 to 12,60 for an earlier confirmation and ticked that row; then MU08 went through the route, which read
+    the 12.60 and wrote 12.70. The put-back that the tab's undo of that write asks, through a page that only prepares, is judged
+    against the write it puts back: it is on the list, and ticking it ends it. An earlier version answered "Deze wijziging is al
+    teruggedraaid." and listed nothing, because the marks said that Exact holds 12,60."""
     from aid.execution.by_hand import changes, mark
     from aid.review.i18n import STRINGS
     from aid.review.page import _undo_choices, _undoable, undo_text
@@ -1749,7 +1749,7 @@ def test_the_put_back_of_a_write_made_in_the_system_is_asked_whatever_was_ticked
     earlier = PreparedWriter(prepared).apply(WriteOp(kind="po_line_price", po_number="250108", version=1, line_id="1", old_value="12.50", new_value="12.60"),
                                              "250108_20261111T090000", "B01", {}, clock - timedelta(days=1))
     # Ticked after the order was filed, whatever day the suite runs: a tick from before the print the store holds would be ended
-    # by that print, which shows 12,50 (Task 43: a newer print ends a tick that it contradicts).
+    # by that print, which shows 12,50 (a newer print ends a tick that it contradicts).
     assert mark(prepared, [earlier.entry_id], "entered", datetime.now() + timedelta(minutes=1)) == 1
     if checked:
         c, r, _ = mu08(fake_exact, tmp_path, madeup_out)
@@ -1757,8 +1757,8 @@ def test_the_put_back_of_a_write_made_in_the_system_is_asked_whatever_was_ticked
         c, r, _, _ = line_not_verified(fake_exact, tmp_path, madeup_out, "the list")
     page = deps(tmp_path, madeup_out, writer=PreparedWriter(prepared))
     entry = next(e for e in _undoable(c) if e.op.kind == "po_line_price")
-    # Since Task 43 the case is compared with the ticked 12,60, laid over the printed 12,50, so the change starts from it; the
-    # route read the same 12.60 in the system.
+    # The case is compared with the ticked 12,60, laid over the printed 12,50, so the change starts from it; the route read the same
+    # 12.60 in the system.
     assert (entry.previous, entry.op.old_value, entry.new) == ("12.60", "12.60", "12.70") and listed_rows(page) == []
     row = "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,60"
     assert undo_text(c, entry.entry_id, page, "nl") == STRINGS["nl"]["hand_put_back_listed"].format(row=row)
@@ -1802,8 +1802,8 @@ def test_the_undo_of_a_change_to_an_empty_field_writes_nothing_and_the_page_asks
     page = deps(tmp_path, madeup_out, writer=PreparedWriter(tmp_path / "cases" / "prepared"))
     assert entry.entry_id in [e.entry_id for e in _undoable(c)]
     row_nl = "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → leeg"
-    # The note ends there: the sentence of another old value (Task 43, W10) is for a put-back that names the order's value. This
-    # one names none, so nothing is added although the order as the aid last saw it shows 12,50 for the line.
+    # The note ends there: the sentence of another old value is for a put-back that names the order's value. This one names none, so
+    # nothing is added although the order as the aid last saw it shows 12,50 for the line.
     assert undo_text(c, entry.entry_id, page, "nl") == f"Nog niet teruggedraaid in Exact. Op de lijst staat nu: {row_nl}. Maak het veld in Exact leeg en vink de regel af."
     assert listed_rows(page) == [row_nl]
     assert listed_rows(page, "en") == ["Purchase order 250108 (S08), Put back: line 1 (KM-0801): price 12.70 → empty"]
@@ -1815,10 +1815,10 @@ def test_the_undo_of_a_change_to_an_empty_field_writes_nothing_and_the_page_asks
 
 @pytest.mark.parametrize("kind", ["set_status", "attach_document"])
 def test_houden_on_a_look_of_a_status_or_an_attachment_tells_the_buyer_to_put_it_back_himself(fake_exact, tmp_path, madeup_out, kind):
-    """The check's proof: MU01, a clean confirmation, through the route; the answer to the status (or to the attachment) is
-    lost and nothing settles it. "Houden" through a page that only prepares: the put-back of a status or a file is a row of
-    no list, so the close says, with the sentence of the tab's own undo, that the buyer puts it back in Exact himself, and the
-    case stays in review; the next close, with nothing left to say, closes it."""
+    """MU01, a clean confirmation, through the route; the answer to the status (or to the attachment) is lost and nothing settles it.
+    "Houden" through a page that only prepares: the put-back of a status or a file is a row of no list, so the close says, with the
+    sentence of the tab's own undo, that the buyer puts it back in Exact by hand, and the case stays in review; the next close, with
+    nothing left to say, closes it."""
     from aid.pipeline import run_case
     from aid.review.app import decide
     from aid.review.i18n import STRINGS

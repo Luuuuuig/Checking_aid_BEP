@@ -150,10 +150,9 @@ def test_an_error_is_a_mailer_error_with_the_status_code_or_the_class_only(tmp_p
 @pytest.mark.parametrize("internet_id", [None, EXCHANGE_ID], ids=["the aid's Message-ID kept", "an id of Exchange's own"])
 @pytest.mark.parametrize("failure", [requests.ReadTimeout("made-up: no answer in time"), requests.ConnectionError("made-up: reset"), 500, 504])
 def test_a_failure_at_the_send_of_the_draft_leaves_the_hand_over_unconfirmed(tmp_path, failure, internet_id):
-    """Ruling S5 of the review round of Task 44. The draft is made, and its send fails without an answer, or with an answer of a
-    server that failed: the message may have left. That is HandOverUnconfirmed, with the record of the message under the id the
-    supplier would have received (the draft's internetMessageId), marked as not confirmed; a failure at the making of the draft is
-    a message not sent, as before."""
+    """The draft is made, and its send fails without an answer, or with an answer of a server that failed: the message may have
+    left. That is HandOverUnconfirmed, with the record of the message under the id the supplier would have received (the draft's
+    internetMessageId), marked as not confirmed; a failure at the making of the draft is a message not sent."""
     session = graph(internet_id=internet_id)
 
     def fails(request):
@@ -244,12 +243,11 @@ def test_a_store_this_process_cannot_use_is_a_lapse_of_the_mailer_that_names_nei
 
 
 def test_a_refused_store_is_its_own_cause_and_not_a_lapsed_sign_in(tmp_path):
-    """Finding 2 of the owner's test: a close on the review page told the buyer to sign in again while the PC refused the store of the
-    sign-in, which no sign-in puts right. The mailer stops the message as for a lapsed sign-in (SignInLapsed, which makes the runner
-    write its digest as a file), but with the kind "store", by which the page names that cause (not_sent:store of aid/review/i18n.py)
-    and the runner notes no lapse (aid/tests/test_review.py), for a store
-    inside a git work tree and for one of another kind alike; its text stays the fixed STORE_REFUSED, which names no folder. A lapsed
-    sign-in keeps the kind "sign_in"."""
+    """When the PC refuses the store of the sign-in, no sign-in puts that right, so a close on the review page must not tell the buyer
+    to sign in again, as an earlier version did. The mailer stops the message as for a lapsed sign-in (SignInLapsed, which makes the
+    runner write its digest as a file), but with the kind "store", by which the page names that cause (not_sent:store of
+    aid/review/i18n.py) and the runner notes no lapse (aid/tests/test_review.py), for a store inside a git work tree and for one of
+    another kind alike; its text stays the fixed STORE_REFUSED, which names no folder. A lapsed sign-in keeps the kind "sign_in"."""
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
     other = tmp_path / "other"
@@ -293,10 +291,10 @@ PASSWORD = {"AID_MAIL_PASSWORD": "made-up-password"}
     (MAIL | {"mail_folder": None}, {}, FileMailer, None),                       # no folder: the trigger is off
     (MAIL | {"send_via": "file"}, {}, FileMailer, None),
     (MAIL | SMTP | {"send_via": "smtp"}, PASSWORD, SmtpMailer, None),
-    (MAIL | {"send_via": "smtp"}, {}, FileMailer, None),                        # SMTP not set up: files, as before
+    (MAIL | {"send_via": "smtp"}, {}, FileMailer, None),                        # SMTP not set up: files
     (MAIL | {"mail_folder": None, "send_via": "microsoft"}, {}, MicrosoftMailer, None),
     (MAIL | {"send_via": "microsoft"}, {}, MicrosoftMailer, None),
-    ({}, {}, FileMailer, None),                                                 # the settings of before: as before
+    ({}, {}, FileMailer, None),                                                 # no settings for the mail: files
 ])
 def test_the_runner_chooses_its_mailer_by_send_via(tmp_path, values, environ, chosen, other):
     signed = account(tmp_path)
@@ -319,9 +317,9 @@ def test_the_runner_chooses_its_mailer_by_send_via(tmp_path, values, environ, ch
     (SMTP, {}, "no_password"), (SMTP | {"send_via": "smtp"}, {}, "no_password"), (MAIL | SMTP, {}, "no_password"),
 ])
 def test_the_file_mailer_given_for_want_of_a_route_is_marked(tmp_path, values, environ, unrouted):
-    """Ruling S4 of the review round of Task 44: mailer_of marks the file mailer it gives when the settings name a way to send
-    that is not there (no mailbox connected, or the mail server's password not set), and leaves the one of send_via "file"
-    unmarked: written as a file by choice. The runner and the page get the same mailer, mark included."""
+    """mailer_of marks the file mailer it gives when the settings name a way to send that is not there (no mailbox connected,
+    or the mail server's password not set), and leaves the one of send_via "file" unmarked: written as a file by choice. The
+    runner and the page get the same mailer, mark included."""
     settings = settings_file(tmp_path, **values)
     built = mailer_of(settings, environ, lambda: account(tmp_path))
     files = built.other if isinstance(built, AutoMailer) else built

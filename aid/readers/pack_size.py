@@ -1,12 +1,12 @@
 """The pack size of each line of a supplier's order confirmation, and the conversion of a line stated in packs to the unit of its
-purchase order line (section 6.7 of the design of P31).
+purchase order line (the setting pack_size_conversion of aid/settings.py).
 
 A supplier may state a line in packs while the purchase order states it in pieces: "4 box at 50,00" against "100 st at 2,00", with the
 pack size printed beside it, "1 BOX = 25 PCS". The comparison (aid/comparison.py) compares a price and a quantity only when both lines
 state the same unit, and has no place for a conversion that a document states, so the conversion is made before it, as the price basis is
 settled before it (aid/readers/price_basis.py): a line that converts is given to the comparison in the order's unit, and the comparison
-then compares pieces with pieces, as it does today. Nothing here rounds: a conversion that would need a rounded price is not made, so
-that no rounding can turn a different price into the same one.
+then compares pieces with pieces, as for a line stated in pieces. Nothing here rounds: a conversion that would need a rounded price is
+not made, so that no rounding can turn a different price into the same one.
 
 The forms. parse_pack(text) reads the pack size that a text states as (count, pack unit, unit) in normal form: the count a whole number
 above zero ("25"), the pack unit "box" or "pack" (PACK_UNITS: box, doos, karton, carton are a "box"; pack, pak, Packung, VE are a
@@ -71,7 +71,8 @@ changes the one it is given; a Document of another kind than a confirmation is r
 of the PDF at path (none for a picture file) and, for a searchable copy, the lines its record lists: the call of the reader and of the pipeline.
 
 The conversion. convert(po_line, line, places) gives the line in the unit of the order's line, or None. It converts only when all of these
-hold, and returns None, so that the line goes to the comparison as it is and its units stay a point for the buyer as today, otherwise:
+hold, and returns None, so that the line goes to the comparison as it is and its units stay a point for the buyer, as without the
+conversion, otherwise:
 - the line has a pack size, which is not in doubt, whose count is a whole number above zero, and whose unit and the order's unit are
   both units of pieces ("pc" as normalize_unit gives it: the order is stated in pieces), and the line's unit is certain and is the pack
   unit of the pack size (a line in "doos" for a pack size of a "box"; not a line already in pieces, nor in another kind of pack);
@@ -684,10 +685,10 @@ def refusal(po_line: DocLine, line: DocLine, places: int) -> str | None:
 
 def _convert(po_line: DocLine, line: DocLine, places: int) -> DocLine | str | None:
     """The converted line, or why the line does not convert (a text), or None when there is nothing to convert. A line whose price basis
-    is stated and is no number above zero ("0", "-100", a text) is never converted (second reading of package P31): the frozen comparison
-    divides by the price basis, and a line that the conversion brought into the price comparison with a basis of 0 made it raise
-    DivisionByZero and the whole case fail, where before the conversion the unit mismatch kept the line out of that comparison. The line
-    stays as it was read, with the reason, so that the unit mismatch leaves it to the buyer as before."""
+    is stated and is no number above zero ("0", "-100", a text) is never converted: the frozen comparison divides by the price basis, and
+    a line that the conversion brought into the price comparison with a basis of 0 would make it raise DivisionByZero and the whole case
+    fail, where without the conversion the unit mismatch keeps the line out of that comparison. The line stays as it was read, with the
+    reason, so that the unit mismatch leaves it to the buyer, as without the conversion."""
     if not 0 <= places <= SANE_DIGITS:
         raise ValueError(f"places is the number of decimals of a price, from 0 to {SANE_DIGITS}, not {places}")
     size = line.pack

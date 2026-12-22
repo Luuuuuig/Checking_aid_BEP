@@ -15,7 +15,7 @@ and the text lines of the PDF (a screenshot has none, so its sources are not sco
 (default aid/evalscripts/results/bakeoff_<date>.csv, the date of the run). A read that raises ReaderError is a row with the error and no
 field right, not the end of the run. The columns, and how the result is read, are in aid/evalscripts/results/README.md. The reading is
 the model's own: the price basis of a confirmation is not settled (settle=False, aid/readers/price_basis.py), so a basis the model leaves
-out is a field wrong, as in the bake-off of 30 November, and not the basis that the settlement would find or assume.
+out is a field wrong, and not the basis that the settlement would find or assume.
 
 The summary that follows has, per model, the mean field accuracy over all documents, the mean source accuracy over the documents where it
 can be measured, the mean cost per case and the total cost, and then the decision of choose: the cheapest model whose field accuracy and

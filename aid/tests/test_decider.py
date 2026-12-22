@@ -103,7 +103,7 @@ def test_an_answer_refused_before_any_response_names_the_decider():
     assert set(usage(result).values()) == {None}
 
 
-# --- a question that carries a picture (package P31: the intake asks about a scan) ---
+# --- a question that carries a picture (the intake asks about a scan) ---
 
 PICTURE = b"\x89PNG\r\n\x1a\nmade-up picture"          # stands for a PNG, which no client here reads
 # The digests of the requests of DECISION and KIND as they were before a decision could carry a picture.

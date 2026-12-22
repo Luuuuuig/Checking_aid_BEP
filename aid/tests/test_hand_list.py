@@ -235,10 +235,10 @@ def test_the_hint_on_an_order_above_the_authorization_shows_no_amount(tmp_path, 
 
 
 def test_a_block_takes_its_supplier_and_its_hint_from_the_po_as_it_stands(tmp_path, madeup_out):
-    """With the looks of Task 40 the heading of a PO's block reads the PO as it stands (PoStore.as_it_stands), not only its PDF
-    versions. PO 250202, known from an export alone as a cart's PO is, names the supplier of its look and shows the hint, its look's
-    total (214.50) being above the made-up limit. PO 250108 has its PDF (58.50) and, filed after it, a look with 300 pieces on line 1
-    (3771.00): the look stands, so the hint shows, and the look reads with the PDF's supplier."""
+    """The heading of a PO's block reads the PO as it stands (PoStore.as_it_stands), its looks from an export included, not only its
+    PDF versions. PO 250202, known from an export alone as a cart's PO is, names the supplier of its look and shows the hint, its
+    look's total (214.50) being above the made-up limit. PO 250108 has its PDF (58.50) and, filed after it, a look with 300 pieces on
+    line 1 (3771.00): the look stands, so the hint shows, and the look reads with the PDF's supplier."""
     d = deps(tmp_path, madeup_out)
     rows = list(csv.DictReader(io.StringIO((madeup_out / "CART02_export.csv").read_text(encoding="utf-8"))))
     with open(tmp_path / "250202.csv", "w", encoding="utf-8", newline="") as f:
@@ -267,7 +267,7 @@ def test_a_block_takes_its_supplier_and_its_hint_from_the_po_as_it_stands(tmp_pa
 
 def test_an_undo_to_enter_puts_the_value_from_before_back(tmp_path, madeup_out):
     """The undo of an entered change is a row as the others are, the old value back; an article price whose price before it the aid
-    never knew says to put that price back (review round, Z2)."""
+    never knew says to put that price back."""
     d = deps(tmp_path, madeup_out)
     asking = Asking(tmp_path, d.store)
     one = asking.case("250108")
@@ -283,7 +283,7 @@ def test_an_undo_to_enter_puts_the_value_from_before_back(tmp_path, madeup_out):
         assert [[ids_of(value) for _, value in block_rows] for _, _, block_rows in shown] == [[back[1:]], [back[:1]]]
 
 
-# --- Task 35: the note of what Exact shows now, the done rows, the put-back and the confirmations ---
+# --- the note of what Exact shows now, the done rows, the put-back and the confirmations ---
 
 LATER = datetime(2026, 11, 20, 9, 0)                 # a look at the page some days after the cases ran
 
@@ -315,8 +315,7 @@ def listed_rows(d, language: str = "nl") -> list[str]:
 
 def test_an_open_row_notes_what_exact_shows_now(tmp_path, madeup_out):
     """A newer version of the order that shows neither the old nor the new value of an open row gives the row the note of what Exact
-    shows now; one that shows the old value gives none (rule 4), and neither does one filed before the change was asked (review
-    round, K1)."""
+    shows now; one that shows the old value gives none, and neither does one filed before the change was asked."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")                                               # asked on 12 November, 9:00
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.50"}))                    # the old price printed again
     filed_on(d.store, "250108", "v2", datetime(2026, 11, 13, 9, 0))
@@ -341,7 +340,7 @@ def test_the_done_rows_say_how_the_aid_knows(tmp_path, madeup_out):
     old = PreparedWriter(prepared).apply(on_line("po_line_quantity", "250108", "2", "50", "60"), price.case_ids[0], "B01", {}, NOW).entry_id
     mark(prepared, [old], "entered", datetime(2026, 11, 5, 9, 0))                                    # more than 14 days before LATER
     PreparedWriter(prepared).apply(on_line("po_line_quantity", "250114", "1", "5", "6"), date.case_ids[0], "B01", {}, NOW)      # open
-    # seen in an export about 10 days before LATER: still in the 14 days (review round, K7 and K9)
+    # seen in an export about 10 days before LATER: still in the 14 days
     exported = PreparedWriter(prepared).apply(on_line("po_line_date", "250108", "2", "2026-11-16", "2026-11-23"), price.case_ids[0], "B01", {},
                                               datetime(2026, 11, 9, 9, 0)).entry_id
     mark(prepared, [exported], "seen", datetime(2026, 11, 10, 10, 0), by="export")
@@ -363,9 +362,9 @@ def test_the_done_rows_say_how_the_aid_knows(tmp_path, madeup_out):
 
 
 def test_a_put_back_of_a_case_change_is_logged_recorded_and_listed(tmp_path, madeup_out):
-    """'Oude waarde op de lijst zetten' on an entered price prepares the old value through the undo of the review page's close: the case's write
-    log holds the undo, step 09 and the audit record its record; the new row is linked by the mark puts_back and stands on the list
-    with 'Terugzetten:' before it, and the price stays entered (rule 8)."""
+    """'Oude waarde op de lijst zetten' on an entered price prepares the old value through the undo of the review page's close: the
+    case's write log holds the undo, step 09 and the audit record its record; the new row is linked by the mark puts_back and stands
+    on the list with 'Terugzetten:' before it, and the price stays entered."""
     d, prepared, cases = ran(tmp_path, madeup_out, "MU08")
     price = one(prepared, "po_line_price")
     mark(prepared, price.ids, "entered", NOW)
@@ -486,8 +485,8 @@ def test_a_change_not_entered_or_a_put_back_itself_is_not_put_back(tmp_path, mad
 def test_the_confirmations_of_seven_days(tmp_path):
     """The rows that attach a confirmation, without a tick: the day, the order, the file, and whether the status is to be set as well
     (the case's last row that sets it sets Bevestigd). The 7 days count from the newest row of the case that attaches it or sets the
-    status, whose day the line shows, and the newest such row comes first (review round, K5): a status that a close prepares days after
-    the run brings its confirmation back, also when the attachment is more than 7 days old. An attachment undone is left out."""
+    status, whose day the line shows, and the newest such row comes first: a status that a close prepares days after the run brings
+    its confirmation back, also when the attachment is more than 7 days old. An attachment undone is left out."""
     prepared = tmp_path / "cases" / "prepared"
     writer = PreparedWriter(prepared)
 
@@ -510,7 +509,7 @@ def test_the_confirmations_of_seven_days(tmp_path):
     writer.apply(WriteOp(kind="set_status", po_number="250117", version=1, old_value="Bevestigd", new_value="Besteld"),
                  "250117_20261119T120000", UNDO_RULE_ID, {}, datetime(2026, 11, 19, 13, 0))                       # the status undone
     writer.apply(on_line("po_line_price", "250108", "1", "12.50", "12.70"), "250108_20261118T090000", "R04", {}, datetime(2026, 11, 18, 9, 0))
-    # the reviewers' late close: the run attached the confirmation only, on 5 November; the close prepares the status on 19 November
+    # a late close: the run attached the confirmation only, on 5 November; the close prepares the status on 19 November
     attached("250111_20261105T090000", datetime(2026, 11, 5, 9, 0), name="MU11_late.pdf")
     assert [item["case_id"] for item in confirmations(prepared, LATER)] == ["250117_20261119T120000", "250111_20261119T090000",
                                                                             "250108_20261118T090000"]
@@ -536,10 +535,9 @@ def test_the_confirmations_of_seven_days(tmp_path):
 
 
 def test_the_count_of_the_confirmations_leaves_the_try_outs_out(tmp_path):
-    """Finding T7 of the rehearsal of 16 November: the line that counts the confirmations to attach in Exact counted the try-out
-    documents too, which are made up and attached nowhere. It counts the supplier's own confirmations alone, and the line of a try-out
-    says that it is not attached; with only try-outs in those 7 days the section still lists them, under a line that says that there
-    is nothing to attach. MANUAL 2.6 says so."""
+    """The line that counts the confirmations to attach in Exact counts the supplier's own confirmations alone. The try-out documents,
+    which are made up and attached nowhere, are not counted, and the line of a try-out says that it is not attached; with only
+    try-outs in those 7 days the section still lists them, under a line that says that there is nothing to attach. MANUAL 2.6 says so."""
     from aid.review.hand_list import confirmations_text
     real = {"date": "2026-11-19", "po_number": "250114", "file": "MU14_conf.pdf", "set_status": True, "case_id": "250114_20261119T090000"}
     tried = [{"date": "2026-11-19", "po_number": "250106", "file": f"PROEF_{n}.pdf", "set_status": True,
@@ -568,13 +566,13 @@ def test_the_count_of_the_confirmations_leaves_the_try_outs_out(tmp_path):
     assert '"(proefdocument: niet bijvoegen)"' in section and "is not counted" in section
 
 
-# --- the review round: K1 (a document counts only when it came after the change) and K2 (a put-back never replaces a newer change) ---
+# --- a document counts only when it came after the change, and a put-back never replaces a newer change ---
 
 def test_a_print_filed_before_the_put_back_never_ticks_it_off(tmp_path, madeup_out):
-    """The reviewers' sequence (K1): Exact printed the order again as version 2 after the case and before the buyer entered the price,
-    still with the old price. The buyer ticks the price and puts it back. Version 2 was filed before the put-back, so the pass leaves
-    the put-back on the list; a version 3 filed after it that shows the price the buyer entered changes nothing and adds no note; a
-    version 4 that shows the old price ticks the put-back off, seen in version 4."""
+    """Exact printed the order again as version 2 after the case and before the buyer entered the price, still with the old price. The
+    buyer ticks the price and puts it back. Version 2 was filed before the put-back, so the pass leaves the put-back on the list; a
+    version 3 filed after it that shows the price the buyer entered changes nothing and adds no note; a version 4 that shows the old
+    price ticks the put-back off, seen in version 4."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")                                               # asked on 12 November, 9:00
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {}))                                # line 1 still at 12.50
     filed_on(d.store, "250108", "v2", datetime(2026, 11, 12, 10, 0))
@@ -608,10 +606,9 @@ def newer_confirmation(path: Path, case_id: str, version: int, prices: dict[str,
 
 
 def test_a_put_back_never_replaces_a_newer_change(tmp_path, madeup_out):
-    """The reviewers' sequence (K2): the buyer ticks MU08's price, Exact sends version 2 with it, and a newer confirmation of S08 that
-    quotes version 2 asks 12,90 for the line. "Oude waarde op de lijst zetten" on the first price is refused, with nothing written and the newer
-    change named, while that change is open or entered, and the note says how to lift the refusal (second review round, K13); once
-    the buyer dropped it, the put-back is made."""
+    """The buyer ticks MU08's price, Exact sends version 2 with it, and a newer confirmation of S08 that quotes version 2 asks 12,90
+    for the line. "Oude waarde op de lijst zetten" on the first price is refused, with nothing written and the newer change named,
+    while that change is open or entered, and the note says how to lift the refusal; once the buyer dropped it, the put-back is made."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 10, 0))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -649,11 +646,10 @@ def test_a_put_back_never_replaces_a_newer_change(tmp_path, madeup_out):
 
 def test_a_put_back_that_a_newer_change_replaced_does_not_return(tmp_path, madeup_out):
     """The put-back came first: the buyer ticks MU08's price and puts it back, and then a newer confirmation asks 12,90 for the line,
-    which replaces the put-back on the list, as a newer value replaces any older change (the cost of runs, accepted in the review
-    round). While that newer change is open or entered, "Oude waarde op de lijst zetten" on the first price says that the change does not
-    return to the list and writes nothing, so the note of K2, which asks to handle the newer change first, is not given here. Once the
-    buyer dropped the newer change, nothing stands in the put-back's way any more, and the press makes it again (third review round,
-    K22)."""
+    which replaces the put-back on the list, as a newer value replaces any older change of its place. While that newer change is open
+    or entered, "Oude waarde op de lijst zetten" on the first price says that the change does not return to the list and writes
+    nothing, so the note that asks to handle the newer change first is not given here. Once the buyer dropped the newer change,
+    nothing stands in the put-back's way any more, and the press makes it again."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 10, 0))
     first = one(prepared, "po_line_price")
@@ -680,7 +676,8 @@ def test_a_put_back_that_a_newer_change_replaced_does_not_return(tmp_path, madeu
         ("12.70", "R04", "entered"), ("12.50", UNDO_RULE_ID, "replaced"), ("12.90", "R04", "dropped"), ("12.50", UNDO_RULE_ID, "open")]
 
 
-# --- the second review round: a put-back stands on the list (K10), K4 for a change that two cases asked (K11), K2's way out (K13) ---
+# --- a put-back stands on the list, the tick of a change that two cases asked stays after its put-back, and how the refusal for a
+# newer change is lifted ---
 
 def files_of(d) -> dict:
     """Every file under the cases root of the Deps, by its path: what a refusal must leave as it was."""
@@ -688,10 +685,10 @@ def files_of(d) -> dict:
 
 
 def test_a_put_back_stands_when_the_change_was_asked_again(tmp_path, madeup_out):
-    """The checkers' sequence (second review round, K10), every row from a case run: MU08's price ticked; Exact sends version 2 with it;
-    a newer confirmation that quotes version 2 asks 12,90, which the buyer drops; then MU08's first confirmation comes in again, quoting
-    version 1, and asks 12,50 → 12,70 once more, which the marks say Exact holds ("already"). "Oude waarde op de lijst zetten" on the ticked
-    price puts it back: the put-back stands open on the list, the later run is replaced by it, and the page says so truly."""
+    """Every row comes from a case run: MU08's price ticked; Exact sends version 2 with it; a newer confirmation that quotes version 2
+    asks 12,90, which the buyer drops; then MU08's first confirmation comes in again, quoting version 1, and asks 12,50 → 12,70 once
+    more, which the marks say Exact holds ("already"). "Oude waarde op de lijst zetten" on the ticked price puts it back: the put-back
+    stands open on the list, the later run is replaced by it, and the page says so truly."""
     d, prepared, opened = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -718,10 +715,10 @@ def test_a_put_back_stands_when_the_change_was_asked_again(tmp_path, madeup_out)
 
 def test_a_put_back_that_exact_holds_already_is_not_made_and_the_researcher_note_is_left_for_the_unforeseen(tmp_path, madeup_out,
                                                                                                             monkeypatch):
-    """"Oude waarde op de lijst zetten" first works out, without writing, the state the put-back would have (K10, and the third review round's
-    K20): here another case's put-back of the line (an undo row, which never blocks as a newer change does) was entered with the old
-    price, so the marks say that Exact holds 12,50 already: the press writes nothing and says "Deze wijziging is al teruggedraaid.".
-    The note for the researcher is left for a state the rules cannot give, here one that put_back_state is made to give."""
+    """"Oude waarde op de lijst zetten" first works out, without writing, the state the put-back would have. Here another case's
+    put-back of the line (an undo row, which never blocks as a newer change does) was entered with the old price, so the marks say
+    that Exact holds 12,50 already: the press writes nothing and says "Deze wijziging is al teruggedraaid.". The note for the
+    researcher is left for a state the rules cannot give, here one that put_back_state is made to give."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     other = PreparedWriter(prepared).apply(on_line("po_line_price", "250108", "1", "12.70", "12.50"), "250108_20261112T100000", UNDO_RULE_ID,
@@ -743,9 +740,9 @@ def test_a_put_back_that_exact_holds_already_is_not_made_and_the_researcher_note
 
 
 def test_a_tick_of_a_change_two_cases_asked_is_not_taken_back_once_it_was_put_back(tmp_path, madeup_out):
-    """The checkers' sequence (second review round, K11): MU08's confirmation came in twice, so its price is one change of two cases.
-    The buyer ticks it and puts it back; the put-back undoes the newest entry, the second case's. Taking the tick back then writes
-    nothing and gives K4's state "undone", with the put-back open, dropped and entered, and the list keeps the put-back as it was."""
+    """MU08's confirmation came in twice, so its price is one change of two cases. The buyer ticks it and puts it back; the put-back
+    undoes the newest entry, the second case's. Taking the tick back then writes nothing and gives the state "undone", with the
+    put-back open, dropped and entered, and the list keeps the put-back as it was."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     again = open_upload_case(d.settings.cases_root, [newer_confirmation(tmp_path / "MU08_conf_again.pdf", "MU08", 1, {})], "250108",
                              "confirmation", datetime(2026, 11, 12, 9, 5))
@@ -768,10 +765,10 @@ def test_a_tick_of_a_change_two_cases_asked_is_not_taken_back_once_it_was_put_ba
 
 
 def test_the_refusal_for_a_newer_change_lifts_once_that_change_is_put_back(tmp_path, madeup_out):
-    """The checkers' sequence (second review round, K13): MU08's price entered; Exact sends version 2; a newer confirmation asks 12,90,
-    entered too. "Oude waarde op de lijst zetten" on 12,70 is refused, and says how to go on: put the newer change back and tick its put-back
-    off. While that put-back waits, the refusal stays; once it is entered, Exact holds 12,70 again, the newer change no longer blocks,
-    and the put-back of 12,70 is made and stands open on the list."""
+    """MU08's price entered; Exact sends version 2; a newer confirmation asks 12,90, entered too. "Oude waarde op de lijst zetten" on
+    12,70 is refused, and says how to go on: put the newer change back and tick its put-back off. While that put-back waits, the
+    refusal stays; once it is entered, Exact holds 12,70 again, the newer change no longer blocks, and the put-back of 12,70 is made
+    and stands open on the list."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -800,9 +797,9 @@ def test_the_refusal_for_a_newer_change_lifts_once_that_change_is_put_back(tmp_p
 
 
 def test_a_change_that_can_never_be_put_back_says_so_before_a_newer_change(tmp_path, madeup_out):
-    """The checkers' sequence (second review round, K13): the notes that say a change can never be put back come before the refusal
-    for a newer change, so that the buyer is never sent to handle a newer change for nothing: an article price whose earlier price the
-    aid never read, and a put-back itself, each with a newer change of its place open."""
+    """The notes that say a change can never be put back come before the refusal for a newer change, so that the buyer is never sent
+    to handle a newer change for nothing: an article price whose earlier price the aid never read, and a put-back itself, each with a
+    newer change of its place open."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "article_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     PreparedWriter(prepared).apply(article("KM-0801", "12.90", po="250108"), "250108_20261112T100000", "R04", {}, datetime(2026, 11, 12, 10, 0))
@@ -822,8 +819,8 @@ def test_a_change_that_can_never_be_put_back_says_so_before_a_newer_change(tmp_p
     assert take_back(d, put, datetime(2026, 11, 12, 12, 0), "nl") == STRINGS["nl"]["hand_put_back_cannot"] and files_of(d) == kept
 
 
-# --- the third review round: a put-back stands alone (K20), the newer change that asks the old value (K21), a replaced put-back made
-# again (K22), a newer change that can never be put back (K23), and the seen cases of K13 (K25) ---
+# --- a put-back stands alone, a newer change that asks the old value, a replaced put-back made again, a newer change that can never
+# be put back, and a newer change or its put-back that the aid saw in Exact ---
 
 class _Unfiled(PoStore):
     """A store that cannot say when a version was filed (see printed)."""
@@ -835,10 +832,9 @@ class _Unfiled(PoStore):
 def printed(d):
     """The Deps for the run of a case that is compared with its version as it was printed: those of d, with its store as one that
     cannot say when a version was filed, so that the pipeline lays no entered value over the version and takes no tick back
-    (aid/pipeline.py: without a filing time nothing is laid over a version). Before entered values counted in the comparison (Task
-    43) every case was compared so. The checkers' sequences of the review rounds below are sequences of rows asked so: with the
-    ticked value laid over the version, the later confirmation of such a sequence asks another change, or none, and the list holds
-    other rows than the ruling is about. The list itself is read with the store of d, whose versions keep the times the tests give
+    (aid/pipeline.py: without a filing time nothing is laid over a version). The tests that use it are about rows asked in that way:
+    with the ticked value laid over the version, the later confirmation of their sequence asks another change, or none, and the list
+    holds other rows than the test is about. The list itself is read with the store of d, whose versions keep the times the tests give
     them."""
     return d.model_copy(update={"store": _Unfiled(d.store.root, d.store.authorization_limit)})
 
@@ -871,7 +867,7 @@ def press(d, change, hour: int, minute: int, language: str = "nl") -> str:
 
 def listed_note(row: str, other: tuple[str, str] | None = None) -> str:
     """The note of a put-back made now, with the row it names; with other, (the old value it names, the value the list's marks say
-    Exact held before the change), the sentence that says so behind it (the review round of Task 43, W10)."""
+    Exact held before the change), the sentence that says so behind it."""
     note = f"Nog niet teruggedraaid in Exact. Op de lijst staat nu: {row}. Voer de oude waarde in Exact in en vink de regel af."
     if other is None:
         return note
@@ -883,11 +879,11 @@ PUT_BACK_ROW = "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 
 
 
 def test_a_newer_change_that_asks_the_old_value_needs_no_put_back(tmp_path, madeup_out):
-    """The checkers' f2 and at7 (third review round, K20 and K21): MU08's 12,50 -> 12,70 ticked; Exact sends version 2; a newer
-    confirmation that quotes it asks 12,50 again (12,70 -> 12,50). "Oude waarde op de lijst zetten" writes nothing and says that the list
-    already asks the old value. Once the buyer dropped that change, the press makes the put-back, which stands open on the list: it no
-    longer joins the dropped row of its own value. With the newer change entered instead (at7's variant), Exact holds the old value,
-    and the press says "Deze wijziging is al teruggedraaid." and writes nothing."""
+    """MU08's 12,50 -> 12,70 ticked; Exact sends version 2; a newer confirmation that quotes it asks 12,50 again (12,70 -> 12,50).
+    "Oude waarde op de lijst zetten" writes nothing and says that the list already asks the old value. Once the buyer dropped that
+    change, the press makes the put-back, which stands open on the list: it does not join the dropped row of its own value. With the
+    newer change entered instead, Exact holds the old value, and the press says "Deze wijziging is al teruggedraaid." and writes
+    nothing."""
     for entered in (False, True):
         folder = tmp_path / ("entered" if entered else "dropped")
         d, prepared, _ = ran(folder, madeup_out, "MU08")
@@ -921,10 +917,10 @@ def test_a_newer_change_that_asks_the_old_value_needs_no_put_back(tmp_path, made
 
 
 def test_a_put_back_that_exact_holds_already_by_the_marks_is_not_made(tmp_path, madeup_out):
-    """The checkers' f1 (third review round, K20): MU08's 12,50 -> 12,70 ticked; a second confirmation that quotes version 1 asks
-    12,50 -> 12,60, ticked too. "Oude waarde op de lijst zetten" on 12,70 is refused, naming 12,60; the buyer puts 12,60 back and ticks that
-    put-back off, so Exact holds 12,50, the old value of 12,70. The next press on 12,70 writes nothing and says "Deze wijziging is al
-    teruggedraaid.", where it sent the buyer to the researcher before."""
+    """MU08's 12,50 -> 12,70 ticked; a second confirmation that quotes version 1 asks 12,50 -> 12,60, ticked too. "Oude waarde op de
+    lijst zetten" on 12,70 is refused, naming 12,60; the buyer puts 12,60 back and ticks that put-back off, so Exact holds 12,50, the
+    old value of 12,70. The next press on 12,70 writes nothing and says "Deze wijziging is al teruggedraaid."; it does not send the
+    buyer to the researcher."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     confirmed(d, tmp_path, "MU08_conf_2.pdf", 1, {"1": "12.60"}, datetime(2026, 11, 12, 10, 0))
@@ -942,10 +938,10 @@ def test_a_put_back_that_exact_holds_already_by_the_marks_is_not_made(tmp_path, 
 
 
 def test_a_put_back_that_newer_rows_replaced_is_made_again_once_they_are_handled(tmp_path, madeup_out):
-    """The checkers' f3 (third review round, K22): MU08's 12,50 -> 12,70 ticked; a second confirmation asks 12,50 -> 12,60, ticked;
-    its put-back is made, and then a third confirmation asks 12,50 -> 12,55, which replaces that put-back, and the buyer drops it. The
-    refusal on 12,70 asks to put 12,60 back and tick its put-back off; the press on 12,60 now makes a new put-back, since no row after
-    the replaced one is open, entered or seen; once that is entered, Exact holds 12,50 again and the press on 12,70 says so."""
+    """MU08's 12,50 -> 12,70 ticked; a second confirmation asks 12,50 -> 12,60, ticked; its put-back is made, and then a third
+    confirmation asks 12,50 -> 12,55, which replaces that put-back, and the buyer drops it. The refusal on 12,70 asks to put 12,60
+    back and tick its put-back off; the press on 12,60 now makes a new put-back, since no row after the replaced one is open, entered
+    or seen; once that is entered, Exact holds 12,50 again and the press on 12,70 says so."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     confirmed(d, tmp_path, "MU08_conf_2.pdf", 1, {"1": "12.60"}, datetime(2026, 11, 12, 10, 0))
@@ -967,7 +963,7 @@ def test_a_put_back_that_newer_rows_replaced_is_made_again_once_they_are_handled
     assert [(entry.undo_of, entry.status) for entry in log] == [(second.ids[0], "prepared")] * 2       # the second undo of the entry
     mark(prepared, line_change(prepared, "12.60", "12.50", UNDO_RULE_ID).ids, "entered", datetime(2026, 11, 12, 11, 30))
     assert press(d, first, 11, 40) == STRINGS["nl"]["hand_put_back_done"]
-    # while a row after the replaced put-back is open, the press says that the put-back does not return, as before
+    # while a row after the replaced put-back is open, the press says that the put-back does not return
     other = tmp_path / "other"
     d, prepared, _ = ran(other, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
@@ -979,10 +975,9 @@ def test_a_put_back_that_newer_rows_replaced_is_made_again_once_they_are_handled
 
 
 def test_the_refusal_lifts_when_the_newer_change_was_asked_again_after_its_put_back(tmp_path, madeup_out):
-    """The checkers' at4 (b) (third review round, K22): 12,50 -> 12,70 entered; a newer confirmation that quotes version 2 asks 12,90,
-    entered; its put-back is made, and then the same 12,90 confirmation comes in once more, which replaces the put-back and is
-    "already". The press on 12,70 asks to put 12,90 back; the press on 12,90 now makes a new put-back, and once it is entered the
-    put-back of 12,70 is made and stands open."""
+    """12,50 -> 12,70 entered; a newer confirmation that quotes version 2 asks 12,90, entered; its put-back is made, and then the same
+    12,90 confirmation comes in once more, which replaces the put-back and is "already". The press on 12,70 asks to put 12,90 back;
+    the press on 12,90 now makes a new put-back, and once it is entered the put-back of 12,70 is made and stands open."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1008,9 +1003,9 @@ def test_the_refusal_lifts_when_the_newer_change_was_asked_again_after_its_put_b
 
 
 def test_a_newer_change_that_can_never_be_put_back_says_so(tmp_path, madeup_out):
-    """The checkers' at4 (a) (third review round, K23): a price list's 12,50 -> 12,60 for KM-0801, entered; then a confirmation's
-    article price for KM-0801, whose earlier price the aid never read, entered too. The press on the price list's change names that
-    newer change, says that the assistant cannot put it back, and asks the buyer to put the old value back in Exact himself."""
+    """A price list's 12,50 -> 12,60 for KM-0801, entered; then a confirmation's article price for KM-0801, whose earlier price the
+    aid never read, entered too. The press on the price list's change names that newer change, says that the assistant cannot put it
+    back, and asks the buyer to put the old value back in Exact himself."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     pricelists = d.settings.cases_root / "pricelists" / "2026-11-12"
     pricelists.mkdir(parents=True)
@@ -1035,9 +1030,8 @@ def test_a_newer_change_that_can_never_be_put_back_says_so(tmp_path, madeup_out)
 
 
 def test_a_seen_newer_change_refuses_and_its_seen_put_back_lifts_the_refusal(tmp_path, madeup_out):
-    """K13 (b) for "seen" (third review round, K25): a newer change that the aid saw in Exact refuses as an entered one does; and a
-    newer change whose own put-back the aid saw in a version filed after it no longer blocks, so the put-back of the first change is
-    made and stands open."""
+    """A newer change that the aid saw in Exact refuses as an entered one does; and a newer change whose own put-back the aid saw in a
+    version filed after it no longer blocks, so the put-back of the first change is made and stands open."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1064,10 +1058,10 @@ def test_a_seen_newer_change_refuses_and_its_seen_put_back_lifts_the_refusal(tmp
 
 
 def test_a_newer_change_that_no_longer_stands_in_exact_does_not_refuse(tmp_path, madeup_out):
-    """The model lens (third review round, K20 (b)): MU08's 12,50 -> 12,70 ticked; two newer confirmations that quote version 1 ask
-    12,60 and then 12,55, both ticked, and the buyer puts 12,55 back and ticks that off, so the marks say that Exact holds 12,50
-    again. The presses on 12,70 and on 12,60 say "Deze wijziging is al teruggedraaid." and write nothing: before, the press on 12,70
-    named 12,60, whose own press said that, and the advice could not be followed."""
+    """MU08's 12,50 -> 12,70 ticked; two newer confirmations that quote version 1 ask 12,60 and then 12,55, both ticked, and the buyer
+    puts 12,55 back and ticks that off, so the marks say that Exact holds 12,50 again. The presses on 12,70 and on 12,60 say "Deze
+    wijziging is al teruggedraaid." and write nothing: if the press on 12,70 named 12,60 instead, whose own press says that, the buyer
+    could not follow the advice."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     for minute, value in ((0, "12.60"), (20, "12.55")):
@@ -1084,11 +1078,10 @@ def test_a_newer_change_that_no_longer_stands_in_exact_does_not_refuse(tmp_path,
 
 
 def test_a_newer_change_whose_put_back_exact_holds_already_does_not_refuse(tmp_path, madeup_out):
-    """The model lens (third review round, K13 and K20): MU08's 12,50 -> 12,70 ticked; version 2 shows it; newer confirmations that
-    quote version 2 ask 12,90 and 12,80, both ticked; 12,80 is put back and that is ticked off, so the marks say that Exact holds 12,70.
-    The operator then undoes the 12,90 case with MANUAL 3.10's recipe, and a press on 12,90 links that undo, whose state is "already".
-    12,90 no longer stands in Exact, so the press on 12,70 makes its put-back, where it named 12,90 before, whose put-back cannot be
-    ticked off."""
+    """MU08's 12,50 -> 12,70 ticked; version 2 shows it; newer confirmations that quote version 2 ask 12,90 and 12,80, both ticked;
+    12,80 is put back and that is ticked off, so the marks say that Exact holds 12,70. The operator then undoes the 12,90 case with
+    MANUAL 3.10's recipe, and a press on 12,90 links that undo, whose state is "already". 12,90 no longer stands in Exact, so the
+    press on 12,70 makes its put-back and does not name 12,90, whose put-back cannot be ticked off."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1110,11 +1103,10 @@ def test_a_newer_change_whose_put_back_exact_holds_already_does_not_refuse(tmp_p
 
 
 def test_a_newer_change_whose_value_exact_no_longer_holds_does_not_refuse(tmp_path, madeup_out):
-    """The model lens (third review round, K13 (b) and K21): MU08's 12,50 -> 12,70 ticked; version 2 shows it; a confirmation that
-    quotes version 2 asks 12,50 again, ticked; another that quotes version 2 as well asks 12,90, ticked, and is put back to the 12,70
-    of that version, which is ticked off too. The marks now say that Exact holds 12,70 again, the value of the first change: the press
-    on it makes its put-back, where it said "Deze wijziging is al teruggedraaid." because a newer change had asked 12,50, a value that
-    Exact no longer holds."""
+    """MU08's 12,50 -> 12,70 ticked; version 2 shows it; a confirmation that quotes version 2 asks 12,50 again, ticked; another that
+    quotes version 2 as well asks 12,90, ticked, and is put back to the 12,70 of that version, which is ticked off too. The marks now
+    say that Exact holds 12,70 again, the value of the first change: the press on it makes its put-back. That a newer change asked
+    12,50 does not make it say "Deze wijziging is al teruggedraaid.", since Exact no longer holds that value."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1131,10 +1123,10 @@ def test_a_newer_change_whose_value_exact_no_longer_holds_does_not_refuse(tmp_pa
 
 
 def test_a_change_whose_old_value_exact_holds_was_put_back_whatever_newer_change_is_open(tmp_path, madeup_out):
-    """K20 (b), third review round: the put-back is worked out before a newer change refuses it. MU08's 12,50 -> 12,70 ticked; version
-    2 shows it; a confirmation that quotes version 2 asks 12,50 again, ticked, so the marks say that Exact holds 12,50; another that
-    quotes version 2 as well asks 12,90, which stands open. The press on 12,70 says "Deze wijziging is al teruggedraaid." and writes
-    nothing, where it asked to drop 12,90 first, after which it would have said the same."""
+    """The put-back is worked out before a newer change refuses it. MU08's 12,50 -> 12,70 ticked; version 2 shows it; a confirmation
+    that quotes version 2 asks 12,50 again, ticked, so the marks say that Exact holds 12,50; another that quotes version 2 as well
+    asks 12,90, which stands open. The press on 12,70 says "Deze wijziging is al teruggedraaid." and writes nothing; it does not ask
+    to drop 12,90 first, after which it would say the same."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1150,10 +1142,10 @@ def test_a_change_whose_old_value_exact_holds_was_put_back_whatever_newer_change
 
 
 def test_a_dropped_put_back_that_a_dropped_newer_row_follows_is_made_again(tmp_path, madeup_out):
-    """K22 for a put-back the buyer dropped (third review round): MU08's 12,50 -> 12,70 ticked and put back; the buyer drops the
-    put-back; a newer confirmation that quotes version 1 asks 12,60, which he drops too. The put-back cannot return to the list (a row
-    came after it), and nothing after it is open, entered or seen: the press makes a new put-back, where it said that another change
-    had come in, which the buyer could do nothing about. While that newer row is open, the press still says so."""
+    """MU08's 12,50 -> 12,70 ticked and put back; the buyer drops the put-back; a newer confirmation that quotes version 1 asks 12,60,
+    which he drops too. The put-back cannot return to the list (a row came after it), and nothing after it is open, entered or seen:
+    the press makes a new put-back, and does not say that another change came in, which the buyer could do nothing about. While that
+    newer row is open, the press does say so."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     first = line_change(prepared, "12.50", "12.70")
@@ -1171,11 +1163,11 @@ def test_a_dropped_put_back_that_a_dropped_newer_row_follows_is_made_again(tmp_p
 
 
 def test_a_replaced_put_back_is_made_again_once_the_rows_after_it_no_longer_stand(tmp_path, madeup_out):
-    """K22 with the model lens (third review round): MU08's 12,50 -> 12,70 ticked; a confirmation that quotes version 1 asks 12,60,
-    ticked, and its put-back is made; version 2 shows 12,60 and a confirmation that quotes it asks 12,50, ticked, which replaces that
-    put-back; that change is put back in turn and its put-back ticked, so Exact holds 12,60 again. The press on 12,70 names 12,60; the
-    press on 12,60 makes a new put-back, as nothing after the first one still stands (the newer 12,50 was put back), where it said
-    that another change had come in, so that the advice could not be followed. Once that is ticked, 12,70 was put back already."""
+    """MU08's 12,50 -> 12,70 ticked; a confirmation that quotes version 1 asks 12,60, ticked, and its put-back is made; version 2
+    shows 12,60 and a confirmation that quotes it asks 12,50, ticked, which replaces that put-back; that change is put back in turn
+    and its put-back ticked, so Exact holds 12,60 again. The press on 12,70 names 12,60; the press on 12,60 makes a new put-back, as
+    nothing after the first one still stands (the newer 12,50 was put back). If it said that another change had come in, the buyer
+    could not follow the advice. Once that put-back is ticked, 12,70 was put back already."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     confirmed(d, tmp_path, "MU08_conf_12.60.pdf", 1, {"1": "12.60"}, datetime(2026, 11, 12, 10, 0))
@@ -1205,11 +1197,11 @@ def line_prices_ids(prepared: Path) -> list[list[str]]:
 
 
 def test_a_newer_change_whose_put_back_was_seen_does_not_refuse_when_exact_holds_its_value_again(tmp_path, madeup_out):
-    """K13 (b) for "seen", apart from the value the marks say Exact holds (third review round, K25): MU08's 12,50 -> 12,70 ticked;
-    version 2 shows it; a confirmation that quotes version 2 asks 12,90, ticked; version 3 shows 12,90; its put-back is made and seen
-    in version 4. A confirmation that quotes version 3 asks 12,80, ticked, and is put back to the 12,90 of that version, which is
-    ticked off: the marks say that Exact holds 12,90 again. The 12,90 change still does not block, as its own put-back was seen: the
-    press on 12,70 makes its put-back."""
+    """A newer change whose own put-back was seen does not block, whatever value the marks say Exact holds: MU08's 12,50 -> 12,70
+    ticked; version 2 shows it; a confirmation that quotes version 2 asks 12,90, ticked; version 3 shows 12,90; its put-back is made
+    and seen in version 4. A confirmation that quotes version 3 asks 12,80, ticked, and is put back to the 12,90 of that version,
+    which is ticked off: the marks say that Exact holds 12,90 again. The 12,90 change still does not block, as its own put-back was
+    seen: the press on 12,70 makes its put-back."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1234,10 +1226,10 @@ def test_a_newer_change_whose_put_back_was_seen_does_not_refuse_when_exact_holds
 
 
 def test_a_replaced_put_back_says_put_back_already_when_a_newer_change_entered_the_old_value(tmp_path, madeup_out):
-    """K20 (b) on a put-back that newer rows replaced (third review round): MU08's 12,50 -> 12,70 ticked; version 2 shows it; a
-    confirmation that quotes version 2 asks 12,90, ticked, and its put-back is made; version 3 shows 12,90 and a confirmation that
-    quotes it asks 12,70, which replaces that put-back, and is ticked. The marks say that Exact holds 12,70, the old value of 12,90:
-    the press on 12,90 says "Deze wijziging is al teruggedraaid." and writes nothing, where it said that another change had come in."""
+    """A put-back that a newer row replaced: MU08's 12,50 -> 12,70 ticked; version 2 shows it; a confirmation that quotes version 2
+    asks 12,90, ticked, and its put-back is made; version 3 shows 12,90 and a confirmation that quotes it asks 12,70, which replaces
+    that put-back, and is ticked. The marks say that Exact holds 12,70, the old value of 12,90: the press on 12,90 says "Deze
+    wijziging is al teruggedraaid." and writes nothing; it does not say that another change came in."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 9, 30))
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.70"}))
@@ -1258,13 +1250,13 @@ def test_a_replaced_put_back_says_put_back_already_when_a_newer_change_entered_t
     assert files_of(d) == kept
 
 
-# --- the review round of Task 43, W10: the put-back says when the aid knows another old value ---
+# --- the put-back says when the aid knows another old value ---
 
 def test_a_put_back_says_when_the_aids_own_records_give_another_old_value(tmp_path, madeup_out):
-    """A put-back names the old value of its row, the purchase order's as the aid read it. When the order as the aid last saw it
-    shows a third value (Exact was changed by hand: a print filed before the tick shows 12,60), the note of the put-back says so in
-    one more sentence, in the page's language; the row it puts on the list is as before. Without another value in the aid's
-    records (the order still shows the old value, or shows the value entered), the note is as before."""
+    """A put-back names the old value of its row, the purchase order's as the aid read it. When the order as the aid last saw it shows
+    a third value (Exact was changed by hand: a print filed before the tick shows 12,60), the note of the put-back says so in one more
+    sentence, in the page's language; the row it puts on the list stays the same. Without another value in the aid's records (the
+    order still shows the old value, or shows the value entered), the note has no such sentence."""
     from aid.tests.helpers import filed_on, newer_po
 
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")
@@ -1274,14 +1266,14 @@ def test_a_put_back_says_when_the_aids_own_records_give_another_old_value(tmp_pa
     other, other_prepared, _ = ran(plain, madeup_out, "MU08")
     filed_on(other.store, "250108", "v1", datetime(2026, 11, 1, 9, 0))
     mark(other_prepared, one(other_prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 10, 0))
-    assert press(other, one(other_prepared, "po_line_price"), 11, 0) == listed_note(row)          # the order shows the old value: as before
+    assert press(other, one(other_prepared, "po_line_price"), 11, 0) == listed_note(row)          # the order shows the old value: no such sentence
     d.store.add(newer_po(tmp_path / "MU08_po_v2.pdf", "MU08", 2, {"1": "12.60"}))
     filed_on(d.store, "250108", "v2", datetime(2026, 11, 12, 9, 30))               # Exact held 12,60: a print from before the tick
     mark(prepared, one(prepared, "po_line_price").ids, "entered", datetime(2026, 11, 12, 10, 0))
     note = press(d, one(prepared, "po_line_price"), 11, 0)
     assert note == (listed_note(row) + " Let op: 12,50 is de waarde van de inkooporder zoals de assistent die las; volgens de inkooporder "
                     "zoals de assistent haar het laatst zag stond er 12,60. Kijk in Exact welke waarde terug moet.")
-    assert listed_rows(d)[0] == row                                                # the row itself is as before
+    assert listed_rows(d)[0] == row                                                # the row itself is the same
     english = tmp_path / "english"
     e, e_prepared, _ = ran(english, madeup_out, "MU08")
     filed_on(e.store, "250108", "v1", datetime(2026, 11, 1, 9, 0))
@@ -1302,8 +1294,7 @@ def test_a_put_back_says_when_the_aids_own_records_give_another_old_value(tmp_pa
     assert STRINGS["nl"]["hand_put_back_source:marks"] == "de lijst (een eerdere wijziging die is ingevoerd)"
 
 
-# --- the second review round of Task 43: a row that a print put back on the list says so (W20), and W10's sentence keeps to the
-# line of the put-back (W24) ---
+# --- a row that a print put back on the list says so, and the sentence about another old value keeps to the line of the put-back ---
 
 ENDED_NL = ("U vinkte dit af, maar de inkooporder die daarna binnenkwam toont {value}. Voer de wijziging in Exact in, of vink opnieuw "
             "af als zij er al in staat.")
@@ -1316,11 +1307,10 @@ UNFOUND_EN = ("You ticked this, but this line cannot be found in the purchase or
 
 
 def test_a_row_that_a_print_put_back_on_the_list_says_so(tmp_path, madeup_out):
-    """W20 (the check's finding 5): the buyer ticks 12,70; a print made before the entry is filed after the tick and shows 12,50, so
-    the tick is ended and the row stands on the list again. The row says so, with the value the print showed: its own old value
-    here, where the row said nothing before. A print that shows a third value is named the same way, in place of "Exact toont nu";
-    and when the line cannot be found in the print (another article stands on it), the row says that. Once the buyer ticks
-    again, the row is handled as any other."""
+    """The buyer ticks 12,70; a print made before the entry is filed after the tick and shows 12,50, so the tick is ended and the row
+    stands on the list again. The row says so, with the value the print showed, also when that is the row's own old value, as here. A
+    print that shows a third value is named the same way, in place of "Exact toont nu"; and when the line cannot be found in the print
+    (another article stands on it), the row says that. Once the buyer ticks again, the row is handled as any other."""
     d, prepared, _ = ran(tmp_path, madeup_out, "MU08")                              # asked on 12 November, 9:00
     cases_root = d.settings.cases_root
     filed_on(d.store, "250108", "v1", datetime(2026, 11, 1, 9, 0))
@@ -1349,9 +1339,9 @@ def test_a_row_that_a_print_put_back_on_the_list_says_so(tmp_path, madeup_out):
 
 
 def test_the_sentence_of_another_old_value_keeps_to_the_line_of_the_put_back(tmp_path, madeup_out):
-    """W24 (the check's mutant C29): W10's sentence names the value that an earlier entered change of the same line of the same
-    order gave. An entered price of another line of the order, and one of another order, both asked before the change that is put
-    back, give no such sentence."""
+    """The sentence about another old value in the note of a put-back names the value that an earlier entered change of the same line
+    of the same order gave. An entered price of another line of the order, and one of another order, both asked before the change that
+    is put back, give no such sentence."""
     prepared = tmp_path / "cases" / "prepared"
     writer = PreparedWriter(prepared)
     early = datetime(2026, 11, 12, 8, 0)
@@ -1365,7 +1355,7 @@ def test_the_sentence_of_another_old_value_keeps_to_the_line_of_the_put_back(tmp
 
 
 def test_intro_omits_nothing_to_enter_when_unreadable_rows_exist():
-    """WP18 step 4: when no row could be listed because rows were unreadable, intro does not claim that nothing is to enter."""
+    """When no row could be listed because rows were unreadable, intro does not claim that nothing is to enter."""
     from aid.review.hand_list import intro
 
     for lang in ("nl", "en"):
@@ -1386,7 +1376,7 @@ WEEKS = [("2027-W04", "week 4 (2027)", "25-01-2027", "29-01-2027"),
 def test_a_week_shows_the_days_the_comparison_counts_for_it():
     """A delivery date that is a week shows its first and its last day as the comparison counts them (date_span of aid/comparison.py:
     Monday to Friday of the ISO week), in the words of the language, and a day, a range, a week that does not exist and a value that
-    is no date stay as they were. The days of a week at the turn of the year are those of the ISO calendar, not of the year."""
+    is no date are shown without such days. The days of a week at the turn of the year are those of the ISO calendar, not of the year."""
     from aid.review.hand_list import _day_or_week, _value
     for week, name, first, last in WEEKS:
         assert _day_or_week(week, "nl") == f"{name}: {first} t/m {last}"
@@ -1396,7 +1386,7 @@ def test_a_week_shows_the_days_the_comparison_counts_for_it():
     for language in ("nl", "en"):
         assert _day_or_week("2027-01-25", language) == "25-01-2027"
         assert _value("2027-01-25/2027-01-29", "po_line_date", language) == "25-01-2027/29-01-2027"
-        assert _day_or_week("2027-W54", language) == "week 54 (2027)"                  # date_span refuses it: the text as before
+        assert _day_or_week("2027-W54", language) == "week 54 (2027)"                  # date_span refuses it: the week alone
         assert _day_or_week("eind november", language) == "eind november"
 
 

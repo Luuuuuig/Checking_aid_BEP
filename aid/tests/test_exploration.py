@@ -1,7 +1,7 @@
 """The exploration readers (aid/readers/exploration.py): Azure OpenAI and Anthropic's models in Microsoft Foundry in Copilot's place
 while the process has AID_STAND_IN=azure_openai or foundry, or the settings tab chose one as the reader, for the made-up documents
 only (in the aid also those of the unseen cases, never in the one-document check or the bake-off) and in the test mode only, which
-is the one switch: a mailbox in the settings is no refusal (the owner's decision of 26 November). No test calls a service."""
+is the one switch: a mailbox in the settings is no refusal. No test calls a service."""
 import hashlib
 import json
 import os
@@ -82,7 +82,7 @@ def test_the_switch_is_on_for_the_three_values(tmp_path):
     for written, value in ((" Azure_OpenAI ", "azure_openai"), ("FOUNDRY", "foundry")):
         guard = stand_in.stand_in_for(settings, switched_on(value, AID_STAND_IN=written))
         assert guard.name == f"{value}:dep" and guard.allowed == stand_in.made_up_digests()
-        assert stand_in.extra_digests() and stand_in.extra_digests() <= guard.allowed      # in the aid, the unseen cases too (26 November)
+        assert stand_in.extra_digests() and stand_in.extra_digests() <= guard.allowed      # in the aid, the unseen cases too
 
 
 def test_anthropic_is_unchanged(tmp_path, monkeypatch):
@@ -117,11 +117,11 @@ MAILBOX_PARTS = ("ms_tenant_id", "ms_client_id", "mailbox", "mail_folder", "orde
 @pytest.mark.parametrize("value", EXPLORATION)
 @pytest.mark.parametrize("field", MAILBOX_PARTS)
 def test_in_the_test_mode_the_reader_is_built_with_any_setting_of_a_mailbox_on_both_paths(tmp_path, made, value, field):
-    """The owner's decision of 26 November: the test mode is the one switch, and the refusal of a mailbox is gone. With each of the
-    five settings of a mailbox set, and with all five, the reader is built in the test mode on both paths, that of AID_STAND_IN and
-    that of the settings tab (settings_client), behind the guard of the made-up folders of the package, which the reader of
-    AID_STAND_IN in the aid opens to the manifest of the unseen cases as well (the evaluation run). A settings file holds order_folder
-    only beside mail_folder, so each field is set alone on a copy of the settings."""
+    """The test mode is the one switch: a mailbox in the settings is no refusal. With each of the five settings of a mailbox set, and
+    with all five, the reader is built in the test mode on both paths, that of AID_STAND_IN and that of the settings tab
+    (settings_client), behind the guard of the made-up folders of the package, which the reader of AID_STAND_IN in the aid opens to
+    the manifest of the unseen cases as well (the evaluation run). A settings file holds order_folder only beside mail_folder, so each
+    field is set alone on a copy of the settings."""
     assert tuple(MAILBOX) == MAILBOX_PARTS
     settings, _ = settings_file(tmp_path, reader="llm", test_mode=True)
     (tmp_path / "tab").mkdir()
@@ -130,10 +130,10 @@ def test_in_the_test_mode_the_reader_is_built_with_any_setting_of_a_mailbox_on_b
         aid_stand_in = stand_in.stand_in_for(settings.model_copy(update=given), switched_on(value))
         tab_choice = exploration.settings_client(value, on_the_tab.model_copy(update=given), keyed(value), environ=NO_PLACE)
         assert aid_stand_in.name == tab_choice.name == f"{value}:dep"
-        assert aid_stand_in.allowed == stand_in.made_up_digests()            # in the aid, the unseen cases too (26 November)
+        assert aid_stand_in.allowed == stand_in.made_up_digests()            # in the aid, the unseen cases too
         assert tab_choice.allowed == stand_in.made_up_digests(manifest=None)  # as the page's test of the choice builds it
     assert len(made) == 4
-    assert not any(hasattr(exploration, name) for name in ("MAILBOX_FIELDS", "check_no_mailbox", "NO_MAILBOX"))     # the refusal is gone
+    assert not any(hasattr(exploration, name) for name in ("MAILBOX_FIELDS", "check_no_mailbox", "NO_MAILBOX"))     # no refusal of a mailbox
 
 
 @pytest.mark.parametrize("value, missing, named", [
@@ -451,7 +451,7 @@ def test_the_settings_tab_tests_azure_openai_with_its_one_message(tmp_path, made
 
 def test_the_settings_tab_tests_the_service_of_aid_stand_in_with_a_mailbox_in_the_settings(tmp_path, madeup_out, monkeypatch):
     """In the test mode a mailbox in the settings is no refusal: "Copilot testen" sends the one test message through the service, and
-    the page has no sentence for a refusal of a mailbox any more."""
+    the page has no sentence for a refusal of a mailbox."""
     from aid.review.i18n import STRINGS
     from aid.tests.test_settings_tab import handler
     path, page, made = settings_tab(tmp_path, madeup_out, monkeypatch, ms_tenant_id=MAILBOX["ms_tenant_id"],
@@ -525,7 +525,7 @@ def test_a_foundry_address_that_is_no_https_address_is_refused_without_its_value
 RESOURCE_FORM = ("ANTHROPIC_FOUNDRY_RESOURCE as the bare name of the resource, letters, digits and hyphens only, such as <resource> in "
                  "https://<resource>.services.ai.azure.com")
 # Addresses that would send the key and the document to another host than Microsoft's for the service, or with a user name or a
-# password in them (the gate's K1, K2 and K3, and the checker's point on foundry_base_url).
+# password in them: an endpoint of Azure OpenAI, a foundry_base_url, and the name of a Foundry resource.
 OTHER_ENDPOINTS = ["https://attacker.example.com", "https://made-up.openai.azure.com.example.com", "https://user:pw@made-up.openai.azure.com",
                    "https://user@made-up.openai.azure.com", "https://made-up.openai.azure.com:8443", "https://a.b.openai.azure.com",
                    "https://openai.azure.com", "https://made-up.cognitiveservices.example.org"]
@@ -668,7 +668,7 @@ def test_settings_client_builds_the_guarded_client_of_the_settings_and_the_store
 def test_settings_client_is_refused_outside_the_test_mode_before_the_key_is_read_and_built_with_a_mailbox_in_it(tmp_path, made, value):
     """Outside the test mode the reader is refused before the store is asked for the key, also with every part of a mailbox in the
     settings: a refusal that names the setting and the reader, and never a value. In the test mode, which is the one switch, each of
-    the five settings of a mailbox, and all five, are no refusal (the owner's decision of 26 November)."""
+    the five settings of a mailbox, and all five, are no refusal."""
     class Untouched(dict):
         def get(self, name, default=None):
             raise AssertionError("the store was asked")
@@ -838,7 +838,7 @@ def test_the_runner_does_not_start_while_the_reader_the_settings_tab_chose_is_re
     assert main(["--settings", str(path), "--max-passes", "1"]) == 2
     err = capsys.readouterr().err
     assert "test mode" in err and KEY not in err and made == []
-    deployment = f"{value}_deployment"                    # a refusal after the key was read (the review's keys-4)
+    deployment = f"{value}_deployment"                    # a refusal after the key was read
     _, path = settings_file(tmp_path, **{"reader": value, "test_mode": True} | FIELDS[value] | {deployment: ""})
     assert main(["--settings", str(path), "--max-passes", "1"]) == 2
     err = capsys.readouterr().err
@@ -851,14 +851,13 @@ def test_the_runner_does_not_start_while_the_reader_the_settings_tab_chose_is_re
 @pytest.mark.parametrize("attachment", ["a file of the package", "a scan of the package", "another file", "another image"])
 def test_through_a_mailbox_only_a_file_of_the_package_is_sent_and_any_other_attachment_fails_unread(tmp_path, madeup_out, monkeypatch,
                                                                                                   value, attachment):
-    """The owner's decision of 26 November: in the test mode the runner reads a mailbox of one's own, to which only made-up mails are sent,
-    and the documents through the service in one run, and the guard stays as it is. Through the mailbox intake (Graph faked, two
-    passes of the runner: the baseline, then the new message) an attachment that is, byte for byte, a made-up file of the package is
-    sent, its own bytes and nothing of the e-mail; any other attachment is refused before anything leaves the PC, the service is asked
-    nothing, and its case fails at once as one whose document Copilot could not read. A made-up scan of the package, which has no
-    text, is classed as a confirmation by its name and read through the service, its own bytes only. An image that is no file of the
-    package is classed by no model either: it opens no case and is left to the buyer, and nothing is sent (the review's guard-2).
-    No model is asked to class a document."""
+    """In the test mode the runner reads a mailbox of one's own, to which only made-up mails are sent, and the documents through the
+    service in one run, and the guard holds there too. Through the mailbox intake (Graph faked, two passes of the runner: the baseline,
+    then the new message) an attachment that is, byte for byte, a made-up file of the package is sent, its own bytes and nothing of the
+    e-mail; any other attachment is refused before anything leaves the PC, the service is asked nothing, and its case fails at once as
+    one whose document Copilot could not read. A made-up scan of the package, which has no text, is classed as a confirmation by its
+    name and read through the service, its own bytes only. An image that is no file of the package is classed by no model either: it
+    opens no case and is left to the buyer, and nothing is sent. No model is asked to class a document."""
     from aid.connections.secrets import SecretStore
     from aid.runner import run_loop
     from aid.tests.fakes import FakeResponse, FakeSession
@@ -930,8 +929,7 @@ def changed(path, **values) -> None:
 def test_the_runner_logs_a_refused_reader_of_the_settings_tab_by_its_kind_and_setting(tmp_path, made):
     """A changed settings file whose reader the tab chose cannot be built (a deployment emptied, the key gone): the runner keeps the
     settings in use, and its log names the kind of the refusal and the setting, never a value; every other error keeps its line of
-    the class only (the review's guard-3). The test mode switched off by hand is the one refusal taken: the runner reads with the
-    parser from that pass (the gate's G2)."""
+    the class only. The test mode switched off by hand is the one refusal taken: the runner reads with the parser from that pass."""
     from aid.connections.secrets import SecretStore
     from aid.runner import LOG_FILE, _Loop
     store = SecretStore(tmp_path / "default-secrets")
@@ -971,9 +969,9 @@ def test_the_runner_logs_a_refused_reader_of_the_settings_tab_by_its_kind_and_se
 
 
 def test_the_refusals_say_made_up_documents_without_binding_them_to_the_package():
-    """The final review's dm-2: in the aid both paths also send the documents of the manifest of the unseen cases, while the
-    one-document check and the bake-off never do, so the refusals of a document and of the test mode say "made-up documents" without
-    "of the package", and a refused document is one the reader may not send, true in either place; the manual quotes the first."""
+    """In the aid both paths also send the documents of the manifest of the unseen cases, while the one-document check and the bake-off
+    never do, so the refusals of a document and of the test mode say "made-up documents" without "of the package", and a refused
+    document is one the reader may not send, true in either place; the manual quotes the first."""
     assert exploration.NOT_MADE_UP == ("Copilot could not read this document: the exploration reader for {service} reads made-up "
                                        "documents only, and this document is not one it may send, so it was not sent")
     assert exploration.READER_TEST_MODE == ('the reader "{value}" ({service}) reads made-up documents in the test mode only: switch the '
@@ -989,9 +987,9 @@ def test_the_refusals_say_made_up_documents_without_binding_them_to_the_package(
 
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_the_runner_refuses_a_missing_key_of_the_tab_without_making_the_store(tmp_path, made, monkeypatch, value):
-    """The final review's dm-6: the runner reads the key of the service chosen on the settings tab through a look that makes nothing
-    (KeyLook of aid/connections/secrets.py), as the page does, so that a PC that holds no key refuses the reader, by the key, without
-    making the store's folder and its files; a key that is there is read as before."""
+    """The runner reads the key of the service chosen on the settings tab through a look that makes nothing (KeyLook of
+    aid/connections/secrets.py), as the page does, so that a PC that holds no key refuses the reader, by the key, without making the
+    store's folder and its files; a key that is there is read as usual."""
     from aid import runner
     from aid.connections.secrets import SecretStore
     for name in exploration.PLACES:                              # the Anthropic library reads Foundry's addresses as well
@@ -1006,7 +1004,7 @@ def test_the_runner_refuses_a_missing_key_of_the_tab_without_making_the_store(tm
     assert isinstance(deps.decider, stand_in.MadeUpDecider) and [client._api_key for client in made] == [KEY]
 
 
-# --- a reading through Azure OpenAI or Foundry that fails (the gate's G1) ---
+# --- a reading through Azure OpenAI or Foundry that fails ---
 
 class Failing:
     """A client of Azure OpenAI or Foundry in the service's place that fails each request with the test's failure, and counts the
@@ -1093,10 +1091,10 @@ def test_a_failure_that_may_pass_is_tried_three_times_in_all_also_across_a_resta
 
 @pytest.mark.parametrize("kind, failures", [("refused", 1), ("no reading", 1), ("timeout", 3), ("server", 3)])
 def test_a_case_a_service_could_not_read_is_read_by_its_template_when_the_setting_is_on(tmp_path, monkeypatch, kind, failures):
-    """Row 2.3 of the table of P31. A made-up confirmation with a text layer (MU01) that Azure OpenAI could not read, at once (a
-    request it refused, an answer that is no reading) or at the third attempt (no answer in time, a failing server), is not finished as
-    failed when templates_after_service_failure is on: its layout template reads it and the case goes on to the comparison, a review
-    item here, as the store holds no PO of it. The service was asked as often as before, and runner.log says that a template read the
+    """A made-up confirmation with a text layer (MU01) that Azure OpenAI could not read, at once (a request it refused, an answer that
+    is no reading) or at the third attempt (no answer in time, a failing server), is not finished as failed when
+    templates_after_service_failure is on: its layout template reads it and the case goes on to the comparison, a review item here, as
+    the store holds no PO of it. The service was asked as often as with the setting off, and runner.log says that a template read the
     case instead of that it was finished as failed."""
     import shutil
     from aid import runner
@@ -1195,7 +1193,7 @@ def test_one_attempt_through_foundry_is_one_request(monkeypatch):
     assert made["max_retries"] == 0
 
 
-# --- the settings file changed by hand while a service reads (the gate's G2 and A1) ---
+# --- the settings file changed by hand while a service reads ---
 
 def test_the_test_mode_switched_off_by_hand_stops_the_service_at_the_next_pass(tmp_path, monkeypatch):
     """The settings file edited by hand so that the test mode is off, while Azure OpenAI reads: the runner stops reading with the
@@ -1223,9 +1221,9 @@ def test_the_test_mode_switched_off_by_hand_stops_the_service_at_the_next_pass(t
 
 
 def test_a_changed_settings_file_whose_reader_cannot_be_made_is_logged_by_the_class_of_the_error_only(tmp_path, monkeypatch):
-    """The gate's A1: the reload of a settings file whose reader cannot be built for another reason than SettingsRefused (a store
-    the PC refuses, whose text names folders, or a library that is missing) logs the class of the error only, never its text, and
-    keeps the settings in use."""
+    """The reload of a settings file whose reader cannot be built for another reason than SettingsRefused (a store the PC refuses,
+    whose text names folders, or a library that is missing) logs the class of the error only, never its text, and keeps the settings
+    in use."""
     import os
     from aid import runner
     from aid.connections.secrets import StoreRefused
@@ -1247,7 +1245,7 @@ def test_a_changed_settings_file_whose_reader_cannot_be_made_is_logged_by_the_cl
     assert marker not in log and loop.deps is deps
 
 
-# --- the request for some lines of a reading (Task 12e of P31, the setting reread_missing_lines) ---
+# --- the request for some lines of a reading (the setting reread_missing_lines) ---
 
 class Answering:
     """A client of Azure OpenAI or Foundry in the service's place that records each request it is sent and answers with the test's answer."""
@@ -1265,10 +1263,11 @@ class Answering:
 
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_the_request_for_some_lines_goes_through_the_same_guard_as_a_reading(tmp_path, monkeypatch, value):
-    """The runner gives the reader of Azure OpenAI and of Foundry, chosen on the settings tab, a reader of lines (Deps.lines_reader, used with reread_missing_lines on) over the
-    very client that reads, which is the guarded one. A request for some lines of a made-up document goes out to the service with its codes in the user text, and adds the lines
-    to the reading it is given; the same request for a document that is no made-up file byte for byte is refused, before anything is sent, as a reading is: the guard that sends
-    made-up documents only is as it was."""
+    """The runner gives the reader of Azure OpenAI and of Foundry, chosen on the settings tab, a reader of lines (Deps.lines_reader, used
+    with reread_missing_lines on) over the very client that reads, which is the guarded one. A request for some lines of a made-up
+    document goes out to the service with its codes in the user text, and adds the lines to the reading it is given; the same request
+    for a document that is no made-up file byte for byte is refused, before anything is sent, as a reading is: the guard that sends
+    made-up documents only holds for this request too."""
     from aid import runner
     from aid.tests.helpers import answer_from_spec
     answer = json.loads(answer_from_spec("MU05"))

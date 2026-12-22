@@ -49,7 +49,7 @@ reason of a skip by SKIPPED, an error by ERRORS, its labels never quoting the er
 later version's) is "Overgeslagen: niets gedaan"; an export refused for a reason the table does not know has the label of every other
 reason of EXPORT_REFUSED, and any other detail of an error the label of an error the scan does not tell apart. rows gives the table as
 the tab shows it: the time (when), the file and the label, with the mark of a try-out ("(proefdocument)", hand_tryout) behind the label
-of a case made from a try-out document, as Task 33 marks such a case on the page (case_is_tryout of aid/tryout_mark.py). A purchase
+of a case made from a try-out document, as the page marks such a case elsewhere (case_is_tryout of aid/tryout_mark.py). A purchase
 order that the folder for orders of the work mailbox gave the watched folder (sync_orders of aid/sources/microsoft_mail.py) is a bare
 file named <time>_<mark>_<code>.order.pdf (is_order_file of aid/sources/mailbox.py), a name the aid makes, which holds nothing of the
 e-mail: its line has the mark "(uit de map voor inkooporders)" ("files_from_orders") behind its label, whatever its outcome, and
@@ -95,9 +95,9 @@ _COUNT = re.compile(r"[0-9]+")
 # The scan's reasons of a skip (aid/sources/mailbox.py), each with the key of its label after "files_skipped:". A document of a class
 # that the scan does not file (packing_slip, invoice, quotation, other) is skipped with its class as the reason. The two reasons of a
 # scan read with OCR (the setting scan_reading) are those of a scan left to the buyer with its number or its supplier in doubt.
-# The classes a document is skipped by (all of DocClass of aid/sources/mailbox.py but a PO and a confirmation, which it files), and who may
-# have given the class behind its colon in the detail of a skip: OCR or the decider (a class that the keywords found in a text layer has
-# none), by which shown words the class (row 1.4 of the table of P31).
+# The classes a document is skipped by (all of DocClass of aid/sources/mailbox.py but a PO and a confirmation, which it files), and
+# who may have given the class behind its colon in the detail of a skip: OCR or the decider (a class that the keywords found in a text
+# layer has none), by which shown words the class.
 CLASSES = ("packing_slip", "invoice", "quotation", "other")
 GIVEN = ("ocr", "decider")
 SKIPPED = {"duplicate": "duplicate", "no attachment": "no_attachment", NOT_AN_EXPORT: "not_an_export", TRYOUT_OUTSIDE: "tryout",

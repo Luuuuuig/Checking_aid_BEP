@@ -62,7 +62,7 @@ class FakeDecider:
         return DecisionAnswer(choice=self.choice, confidence=self.confidence, rationale="the fake's rationale", source=self.name)
 
 
-# --- the brief's tests ---
+# --- the three ways to choose a version: its number on the document, the lines, and the model ---
 
 def test_reference_wins(madeup_out, tmp_path):
     s = PoStore(tmp_path); [s.add(p) for p in sorted(madeup_out.glob("MU03_po_v*.pdf"))]
@@ -82,7 +82,7 @@ def test_model_decides_only_with_confidence():
     assert select_version(doc, vs, FakeDecider("2", 0.5)).method == "none"
 
 
-# The tests below cover what the rulings of 29 October add to the brief's tests above.
+# --- helpers: two versions that differ in the quantity, and a confirmation that quotes a version ---
 
 TWO = [po_version(1, [line("KM-1", "5")], date="2026-10-12"), po_version(2, [line("KM-1", "6")], date="2026-10-26")]   # differ in the quantity
 

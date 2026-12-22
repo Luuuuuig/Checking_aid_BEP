@@ -1,5 +1,5 @@
 """Tests of the safe copy into the watched folder (aid/sources/dropin.py), by which the review page gives a file to the assistant: the
-try-out confirmation of the part 'Proefdraaien' (aid/tryout.py), and the files given on the page (Task 37). Every file is made up."""
+try-out confirmation of the part 'Proefdraaien' (aid/tryout.py), and the files given on the page. Every file is made up."""
 import os
 import shutil
 from datetime import datetime
@@ -94,9 +94,9 @@ def test_an_empty_file_is_refused(tmp_path):
 
 
 def test_the_leftovers_of_a_drop_cut_off_go_after_ten_minutes(tmp_path, monkeypatch):
-    """Ruling Y15 of Task 33: a drop cut off in the middle of its copy (the page ended, the PC switched off) leaves its temporary file,
-    whose name starts with a dot, in the watched folder, where the scan never reads it. remove_leftovers removes such a file of drop's
-    own (.dropin_<...>.part) once it is older than ten minutes, by its modification time, so that a drop in progress is left; any other
+    """A drop cut off in the middle of its copy (the page ended, the PC switched off) leaves its temporary file, whose name starts with
+    a dot, in the watched folder, where the scan never reads it. remove_leftovers removes such a file of drop's own
+    (.dropin_<...>.part) once it is older than ten minutes, by its modification time, so that a drop in progress is left; any other
     file, a dot file of another program among them, stays. A file that cannot be removed is returned with its error."""
     folder = tmp_path / "inbox"
     folder.mkdir()
@@ -122,7 +122,7 @@ def test_the_leftovers_of_a_drop_cut_off_go_after_ten_minutes(tmp_path, monkeypa
 def test_a_given_file_named_like_an_order_file_gets_another_name_and_is_judged_as_any_file(tmp_path, madeup_out):
     """A name in the form of an order file of the folder for orders (is_order_file of aid/sources/mailbox.py) is the aid's own: the
     scan files such a bare file as a purchase order without classing it. So a file given under such a name loses its ".order" and is
-    judged as any bare PDF: a confirmation opens its case. A given name of another form is kept, as before."""
+    judged as any bare PDF: a confirmation opens its case. A given name of another form is kept."""
     inbox = tmp_path / "inbox"
     given = drop(madeup_out / "MU01_conf.pdf", "20261112T080030_0123456789ab_89abcdef.order.pdf", inbox)
     assert given == inbox / "20261112T080030_0123456789ab_89abcdef.pdf" and given.read_bytes() == (madeup_out / "MU01_conf.pdf").read_bytes()

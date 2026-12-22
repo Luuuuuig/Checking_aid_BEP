@@ -1,10 +1,11 @@
 """The routing challenge set: one made-up case per row of the routing table (R01 to R11), run through the whole pipeline with the
-parser as the reader, and the rule the case takes end to end. The frozen aid is checked against every row before the pilot.
+parser as the reader, and the rule the case takes end to end. The version of the aid that is frozen for the evaluation is checked
+against every row before the pilot.
 
 Each row states the rule ids of all the actions of the case, as a set, and the route of its decisive action (the action of the
-row's rule), so that a rule that fires beside the expected ones fails the row. The sets follow the routing table of the design
-specification (section 5): R01's attach and confirm comes after an AUTO action (R02, R04, R10) and with no other action, and not
-after an ASK or a REVIEW; R11 is the one REVIEW action of a case whose supplier is new.
+row's rule), so that a rule that fires beside the expected ones fails the row. The sets follow the routing table
+(aid/routing.py): R01's attach and confirm comes after an AUTO action (R02, R04, R10) and with no other action, and not after an
+ASK or a REVIEW; R11 is the one REVIEW action of a case whose supplier is new.
 
 R03, R10 and R11 run on the documents of other rows with a settings override: S14 a lead time of 2 days (R03); an authorization
 limit that MU08's total exceeds (R10), worked out from the PO's stored total so that no amount is typed; and first_cases_review=5

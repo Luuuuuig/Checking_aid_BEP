@@ -43,7 +43,7 @@ def test_import_updates_changed_rows(tmp_path):
     assert [e.op.article_code for e in r.updated] == ["KM-1001"] and ("KM-1002", "unchanged") in r.skipped and ("KM-1003", "expired") in r.skipped and r.expired
 
 
-# The tests below cover what the rulings add to the brief's test above.
+# The tests below cover the rules of the import that the short test above does not reach.
 
 NOW = datetime(2026, 11, 18, 9, 30)
 CURRENT = {"KM-1001": "12.50", "KM-1002": "8.00", "KM-1003": "5.00", "KM-1004": "3.20"}
@@ -156,8 +156,8 @@ def test_a_csv_in_utf8_or_windows_1252_is_read(tmp_path, encoding):
 
 
 def test_blank_rows_are_ignored_and_a_short_row_has_blank_cells(tmp_path):
-    """In a file cut at semicolons. In a file cut at commas a short row refuses the file since ruling Z30 of the price list's third
-    review round: a row cut by a decimal comma could not be told from it."""
+    """This holds for a file cut at semicolons. In a file cut at commas a short row refuses the file, since a row cut by a decimal
+    comma could not be told from it."""
     path = tmp_path / "list.csv"
     path.write_text("item_code;price\nKM-1001;12.70\n\n;\nKM-1002\n", encoding="utf-8")
     r = import_price_list(path, "S1", CURRENT, PreparedWriter(tmp_path), NOW)
@@ -169,7 +169,7 @@ def test_blank_rows_are_ignored_and_a_short_row_has_blank_cells(tmp_path):
 
 
 def test_a_workbook_is_read_from_the_one_sheet_that_is_seen(tmp_path, capsys):
-    """Ruling Z17 of the second review round: the command reads a workbook as every reader of the aid does, from the one visible
+    """The command reads a workbook as every reader of the aid does, from the one visible
     sheet that holds data. A hidden sheet is never read, wherever it stands; a workbook with more than one visible sheet with data
     is refused, the command naming those sheets, and nothing is prepared."""
     workbook = Workbook()
@@ -469,7 +469,7 @@ def test_a_unit_or_quantity_that_cannot_be_read_is_none_and_the_row_is_still_imp
 
 
 def test_a_row_whose_price_basis_is_not_1_is_skipped_as_unknown_price_basis(tmp_path):
-    """Final review, finding 29: the current prices have no basis, so only a price per piece can be compared with them. A row whose
+    """The current prices have no basis, so only a price per piece can be compared with them. A row whose
     basis is present and not 1 (per 100, or one that cannot be read) is skipped, after the reasons before it and before
     "unchanged"; it settles nothing, so a later row per piece for the same article is imported."""
     rows = [item("KM-1001", "1250,00", basis="100"), item("KM-1002", "9.00", basis="per 100 st"), item("KM-1003", "5.00", basis="2,5"),
@@ -794,7 +794,7 @@ def test_the_help_names_the_options(capsys):
                                                                         "--settings"))
 
 
-# --- the write log of the command (final review, finding 30) ---
+# --- the write log of the command ---
 
 def test_the_command_logs_every_entry_so_that_the_undo_can_reverse_the_import(tmp_path, capsys):
     rows = [item("KM-1001"), item("KM-1002", "9.00"), item("KM-1003", "5.00")]
@@ -839,7 +839,7 @@ def test_the_command_returns_1_when_the_write_log_cannot_be_written(tmp_path, ca
     assert [row["article_code"] for row in prepared_rows(tmp_path / "prepared")] == ["KM-1001"]
 
 
-# --- the article prices of an Exact export, kept per supplier (Task 42) ---
+# --- the article prices of an Exact export, kept per supplier ---
 
 import json  # noqa: E402
 
@@ -869,7 +869,7 @@ def held(cases_root: Path) -> dict:
 
 
 def test_the_article_export_is_stored_and_a_newer_one_replaces_it(tmp_path):
-    """Amendment 1: the article prices are kept per supplier. An export without a supplier column is stored under the name the buyer
+    """The article prices are kept per supplier. An export without a supplier column is stored under the name the buyer
     gives; a newer export replaces, whole, the prices of each supplier it holds and leaves every other supplier's as they are."""
     root = tmp_path / "cases"
     first = articles(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "8,00"], ["KM-1003", "Ring", "1.250,00"]])
@@ -901,7 +901,7 @@ def test_the_article_export_is_stored_and_a_newer_one_replaces_it(tmp_path):
 
 
 def test_an_export_with_a_supplier_column_is_stored_under_the_suppliers_it_names(tmp_path):
-    """Amendment 1: with a supplier column the supplier of a row is the one its cell names, whatever the buyer named; a row whose
+    """With a supplier column the supplier of a row is the one its cell names, whatever the buyer named; a row whose
     supplier cell is empty is left out and counted; the export replaces the prices of the suppliers it holds and no other's."""
     root = tmp_path / "cases"
     store_current(root, articles(tmp_path / "s02.csv", [["KM-2001", "Bout", "3,20"]]), ARTICLE_COLUMNS, True, STORED, "S02")
@@ -916,7 +916,7 @@ def test_an_export_with_a_supplier_column_is_stored_under_the_suppliers_it_names
     assert read_articles(both, WITH_SUPPLIER, False).left_out == {"no_supplier": [7, 8]}
     assert [(row.row, row.supplier, row.item_code, row.price) for row in read_articles(both, WITH_SUPPLIER, False).rows] == [
         (4, "S01", "KM-1001", "12.5"), (5, "s03", "KM-3001", "0.11"), (6, "S01", "KM-1002", "8")]
-    # an export of this form that holds no row is refused: it stores nothing and names no supplier (ruling Z11 of the review round)
+    # an export of this form that holds no row is refused: it stores nothing and names no supplier
     before = (root / "exact" / ARTICLES_FILE).read_bytes()
     empty = articles(tmp_path / "leeg.xlsx", [], titles=["Artikel", "Leverancier", "Inkoopprijs"])
     with pytest.raises(NoArticle):
@@ -925,7 +925,7 @@ def test_an_export_with_a_supplier_column_is_stored_under_the_suppliers_it_names
 
 
 def test_an_article_twice_or_without_a_price_is_left_out_and_counted(tmp_path):
-    """Rule 1: an article listed twice for one supplier, or with a price that is no number, is left out and counted, and so is a row
+    """An article listed twice for one supplier, or with a price that is no number, is left out and counted, and so is a row
     without an item code. The same article of two suppliers is no article twice. A number cell of a workbook is the number it holds,
     whatever the convention; a text is read with the convention of the settings."""
     root = tmp_path / "cases"
@@ -943,9 +943,8 @@ def test_an_article_twice_or_without_a_price_is_left_out_and_counted(tmp_path):
                      titles=["Artikel", "Leverancier", "Inkoopprijs"])
     assert store_current(root, named, WITH_SUPPLIER, True, STORED, None) == (["S01"], 1, 2)
     assert read_articles(named, WITH_SUPPLIER, True).left_out == {"twice": [5, 6]}
-    # a number cell is its number under either convention: one with three decimals, which the convention of the texts would read
-    # as twelve thousand with the decimal comma set (ruling Z2 of the review round); a date or an error cell is no price and no
-    # item code
+    # a number cell is its number under either convention: one with three decimals, which the convention of the texts would read as
+    # twelve thousand with the decimal comma set; a date or an error cell is no price and no item code
     book = articles(tmp_path / "artikelen.xlsx", [["KM-1001", "Slang", 12.345], ["KM-1002", "Klem", "1,25"], ["KM-1003", "Ring", date(2026, 11, 20)],
                                                     [date(2026, 11, 20), "Datum", 2.5], ["KM-1004", "Dop", "#N/A"], ["KM-1005", "Kap", 1.125]])
     for comma in (True, False):
@@ -981,7 +980,7 @@ def test_an_export_that_cannot_be_read_is_refused_and_nothing_is_stored(tmp_path
 
 
 def test_the_stored_prices_are_written_whole_or_not_at_all(tmp_path, monkeypatch):
-    """Amendment 1: the file is written through a temporary file and a replace, so a write that fails leaves the stored prices as they
+    """The file is written through a temporary file and a replace, so a write that fails leaves the stored prices as they
     were and no temporary file; and a stored file that cannot be read is nothing stored, never an error of current_prices."""
     root = tmp_path / "cases"
     export = articles(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"]])
@@ -1018,7 +1017,7 @@ def prepared_list(root: Path, tmp_path: Path, supplier: str, rows: list[tuple], 
 
 
 def test_an_entered_article_price_counts_until_a_newer_export(tmp_path):
-    """Amendment 2: the current prices of a supplier are its own stored prices with every article price entered or seen on the list
+    """The current prices of a supplier are its own stored prices with every article price entered or seen on the list
     after its export was stored laid over them. A change counts for the supplier its case names, one whose case names no supplier for
     every supplier whose stored prices hold the article; a newer export of the supplier is taken as it is."""
     root = tmp_path / "cases"
@@ -1054,7 +1053,7 @@ def test_an_entered_article_price_counts_until_a_newer_export(tmp_path):
 
 
 def test_a_mark_in_the_second_of_the_export_does_not_count_and_a_put_back_gives_the_old_price_again(tmp_path):
-    """Amendment 2, the one judgement of the marks: the value of an article is the new value of its last change that is entered or
+    """The one judgement of the marks: the value of an article is the new value of its last change that is entered or
     seen, at the time of that mark. A mark made in the second the export was stored, or before it, does not count: the export is the
     newer look. A put-back that is entered puts the old price back, and one that is still open leaves the entered price."""
     root = tmp_path / "cases"
@@ -1121,7 +1120,7 @@ def test_a_list_is_known_by_its_case_id_and_a_name_by_its_stored_spelling():
 
 
 def test_a_row_that_joins_an_entered_change_is_not_ticked_for_its_own_supplier(tmp_path):
-    """Amendment 2: a change counts for the supplier its case names, and the cases that decide are those of the rows that were ticked.
+    """A change counts for the supplier its case names, and the cases that decide are those of the rows that were ticked.
     The list holds one row per article and value, whichever supplier asked: when a second supplier's list asks the value that is
     entered already for the first, its row joins that change, and the price is not the second supplier's by it."""
     root = tmp_path / "cases"
@@ -1139,11 +1138,11 @@ def test_a_row_that_joins_an_entered_change_is_not_ticked_for_its_own_supplier(t
     assert current_prices(root, "S02")[0] == {"KM-1001": "12.10"} and current_prices(root, "S01")[0] == {"KM-1001": "12.70"}
 
 
-# --- the review round of the price list on the page (rulings Z1, Z3, Z7 and Z11) ---
+# --- the sheet that is read, an export without an article, suppliers' names, articles of two suppliers, and the caller's check ---
 
 def workbook_of(path: Path, sheets: list[tuple[str, list[list], str]]) -> Path:
     """A made-up workbook with these sheets in this order: (the name of the sheet, its rows, "visible", "hidden" or "veryHidden"),
-    each with a wrong dimension record (ruling Z24: the sheet the buyer sees is read in full whatever that record says)."""
+    each with a wrong dimension record (the sheet the buyer sees is read in full whatever that record says)."""
     book = Workbook()
     book.remove(book.active)
     for title, rows, state in sheets:
@@ -1156,7 +1155,7 @@ def workbook_of(path: Path, sheets: list[tuple[str, list[list], str]]) -> Path:
 
 
 def test_an_export_is_read_from_the_one_sheet_the_buyer_sees(tmp_path):
-    """Ruling Z1: of an export of articles a hidden sheet is never read; the one visible sheet that holds data is read, whatever its
+    """Of an export of articles a hidden sheet is never read; the one visible sheet that holds data is read, whatever its
     place; a workbook with more than one such sheet is refused with their names, which the text of the error does not hold, and
     nothing is stored."""
     root = tmp_path / "cases"
@@ -1169,19 +1168,19 @@ def test_an_export_is_read_from_the_one_sheet_the_buyer_sees(tmp_path):
     two = workbook_of(tmp_path / "twee.xlsx", [("Slangen", [TITLES, ["KM-1001", "Slang", 12.7]], "visible"),
                                                ("Klemmen", [TITLES, ["KM-1002", "Klem", 8.4]], "visible")])
     for read in (lambda: read_articles(two, ARTICLE_COLUMNS), lambda: store_current(root, two, ARTICLE_COLUMNS, False, STORED, "S01")):
-        with pytest.raises(ExportRefused) as several:           # the export reader's refusal, as for the order lines (ruling Z17)
+        with pytest.raises(ExportRefused) as several:           # the export reader's refusal, as for the order lines
             read()
         assert (several.value.reason, several.value.names) == ("several_sheets", ["Slangen", "Klemmen"])
         assert "Slangen" not in str(several.value) and "Klemmen" not in str(several.value)
     assert (root / ARTICLES_FOLDER / ARTICLES_FILE).read_bytes() == before
     only_hidden = workbook_of(tmp_path / "verborgen.xlsx", [("oud", [TITLES, ["KM-1001", "Slang", 9.99]], "hidden"), ("leeg", [], "visible")])
-    with pytest.raises(ExportRefused) as nothing:                                     # only a hidden sheet holds data (ruling Z33)
+    with pytest.raises(ExportRefused) as nothing:                                     # only a hidden sheet holds data
         read_articles(only_hidden, ARTICLE_COLUMNS)
     assert nothing.value.reason == "hidden_sheet"
 
 
 def test_an_export_without_an_article_is_refused_and_leaves_what_was_stored(tmp_path):
-    """Ruling Z11: an export of the articles that gives no article stores nothing and leaves what was stored, with a supplier
+    """An export of the articles that gives no article stores nothing and leaves what was stored, with a supplier
     column and without one: an export read with the wrong columns never empties a supplier's prices."""
     root = tmp_path / "cases"
     nothing = articles(tmp_path / "niets.csv", [["KM-1001", "Slang", "op aanvraag"], [None, "Totaal", "12,50"]])
@@ -1199,7 +1198,7 @@ def test_an_export_without_an_article_is_refused_and_leaves_what_was_stored(tmp_
 
 
 def test_a_suppliers_name_that_is_no_name_stores_nothing(tmp_path):
-    """Ruling Z7: a supplier's name longer than a hundred characters, or with a line break or a control character, is no name: an
+    """A supplier's name longer than a hundred characters, or with a line break or a control character, is no name: an
     export given for it, or that names it in a row, stores nothing, and the error never holds the name."""
     root = tmp_path / "cases"
     export = articles(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"]])
@@ -1219,9 +1218,9 @@ def test_a_suppliers_name_that_is_no_name_stores_nothing(tmp_path):
 
 
 def test_the_articles_that_another_supplier_holds_too(tmp_path):
-    """Ruling Z3: also_held gives the articles that the stored prices of another supplier hold, by the stored names without regard
-    to capitals and spaces; a supplier's own articles are never among them. Ruling Z19 (a): each with the names of those suppliers,
-    as they are stored and in the order they were first stored."""
+    """also_held gives the articles that the stored prices of another supplier hold, by the stored names without regard to capitals
+    and spaces, each with the names of those suppliers, as they are stored and in the order they were first stored; a supplier's own
+    articles are never among them."""
     root = tmp_path / "cases"
     for supplier, rows in (("S01", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "8,00"]]), ("S 02", [["KM-1001", "Slang", "11,90"]]),
                            ("S03", [["KM-3001", "Moer", "0,10"], ["KM-1002", "Klem", "7,90"]])):
@@ -1235,9 +1234,9 @@ def test_the_articles_that_another_supplier_holds_too(tmp_path):
 
 
 def test_the_callers_check_holds_a_row_back_with_its_price(tmp_path):
-    """The import takes a check of its caller for a price that would change (the tab's, rulings Z3 and Z6): a row it holds back is
-    skipped with the check's reason and its list price is kept; the check is asked for no row that is unchanged, a duplicate or not
-    in force, and without a check the import decides as before."""
+    """The import takes a check of its caller for a price that would change (the tab "Prijslijst" gives held_back of
+    aid/review/pricelist_page.py): a row it holds back is skipped with the check's reason and its list price is kept; the check is
+    asked for no row that is unchanged, a duplicate or not in force, and without a check the import decides by its own rules alone."""
     asked = []
 
     def check(code, old, new):
@@ -1260,15 +1259,15 @@ def test_the_callers_check_holds_a_row_back_with_its_price(tmp_path):
     assert [(entry.new, entry.evidence["file"]) for entry in given.updated] == [("12.90", "nergens.csv")]
 
 
-# --- the second review round of the price list on the page (rulings Z16, Z17 and Z26) ---
+# --- CSV rows with too many cells, a name in a row of the export, the codes kept with the prices, and the removal of a supplier ---
 
-C16 = "KM-1001,Slang,12,70\nKM-1002,Klem,8,40\n"       # the check's case c16: decimal commas without quotation marks in a comma file
+C16 = "KM-1001,Slang,12,70\nKM-1002,Klem,8,40\n"       # decimal commas without quotation marks in a comma file
 
 
 def test_a_csv_row_with_a_filled_cell_beyond_the_titles_refuses_the_list_and_the_export(tmp_path, capsys):
-    """Ruling Z16, as ruling Z30 amends it for a file cut at commas: a CSV row with more cells than its titles is never read: 12,70
-    was read as 12. The file is refused whole, with the row named and no cell of it, by the command and by the export of articles;
-    nothing is prepared or stored. A quoted comma and trailing separators on every row are read as before."""
+    """A CSV row with more cells than its titles, or, in a file cut at commas, with any other number of cells than its titles, is
+    never read: an earlier version read 12,70 as 12. The file is refused whole, with the row named and no cell of it, by the command
+    and by the export of articles; nothing is prepared or stored. A quoted comma and trailing separators on every row are read."""
     listed = tmp_path / "c16.csv"
     listed.write_text("item_code,description,price\n" + C16, encoding="utf-8")
     with pytest.raises(ValueError, match=r"^c16\.csv, row 2: another number of cells than the row of column titles$") as refused:
@@ -1286,7 +1285,7 @@ def test_a_csv_row_with_a_filled_cell_beyond_the_titles_refuses_the_list_and_the
     quoted.write_text('item_code,description,price,,\nKM-1001,"Slang, 2 m","12,70",,\nKM-1002,Klem,"8,00", ,\n', encoding="utf-8")
     result = import_price_list(quoted, "S01", CURRENT, PreparedWriter(tmp_path / "quoted"), NOW)
     assert [(entry.op.article_code, entry.new) for entry in result.updated] == [("KM-1001", "12.70")] and result.skipped == [("KM-1002", "unchanged")]
-    # the export of articles: the same rows stored 12 and 8 before
+    # the export of articles: an earlier version stored 12 and 8 from the same rows
     root = tmp_path / "cases"
     export = tmp_path / "artikelen.csv"
     export.write_text("Artikelen (verzonnen voorbeeld),,,,\n\nArtikel,Omschrijving,Inkoopprijs\n" + C16, encoding="utf-8")
@@ -1303,10 +1302,10 @@ def test_a_csv_row_with_a_filled_cell_beyond_the_titles_refuses_the_list_and_the
 
 
 def test_the_row_with_a_filled_cell_beyond_the_last_title():
-    """Ruling Z16, the one helper every CSV table goes through: the number, counted from 1, of the first row below the row of column
-    titles that holds a filled cell beyond the last column title; none when only empty cells stand there (trailing separators).
-    Ruling Z30: in a table cut at commas, the first filled row that has another number of cells than the row of titles, whatever
-    its cells hold; a blank row is no row."""
+    """odd_row, the one helper that every CSV table goes through: the number, counted from 1, of the first row below the row of column
+    titles that holds a filled cell beyond the last column title; none when only empty cells stand there (trailing separators). In a
+    table cut at commas, the first filled row that has another number of cells than the row of titles, whatever its cells hold; a
+    blank row is no row."""
     from aid.pricelist import SURPLUS, UNEVEN, odd_row
     assert odd_row([["a", "b"], ["1", "2"], ["1", "2", ""], ["1", "2", " ", ""]], 0) is None
     assert odd_row([["a", "b", "", ""], ["1", "2", "", ""], ["1", "2", "x"]], 0) == (3, SURPLUS)        # beyond the last title, not the last cell
@@ -1316,7 +1315,7 @@ def test_the_row_with_a_filled_cell_beyond_the_last_title():
     assert (SURPLUS, UNEVEN) == ("a filled cell beyond the last column title", "another number of cells than the row of column titles")
     # cut at commas: every filled row has the titles' number of cells, empty ones counted
     assert odd_row([["a", "b"], ["1", "2"], ["1", "2", ""], ["1", "2", " ", ""]], 0, commas=True) == (3, UNEVEN)
-    assert odd_row([["a", "b", "c", "d"], ["1", "12", "70", "", ""]], 0, commas=True) == (2, UNEVEN)       # the check's c16b: room at the end
+    assert odd_row([["a", "b", "c", "d"], ["1", "12", "70", "", ""]], 0, commas=True) == (2, UNEVEN)       # empty cells at the end
     assert odd_row([["a", "b", "c", "d"], ["1", "12", "70"], ["2", "8", "40"]], 0, commas=True) == (2, UNEVEN)     # shorter than the titles
     assert odd_row([["a", "b", "", ""], ["1", "2", "", ""], [], ["", "  "], ["1", "2", "", ""]], 0, commas=True) is None
     assert odd_row([["a", "b", "", ""], ["1", "2", "x", ""]], 0, commas=True) == (2, SURPLUS)             # the same number, a cell without a title
@@ -1324,9 +1323,9 @@ def test_the_row_with_a_filled_cell_beyond_the_last_title():
 
 
 def test_a_name_that_is_no_name_in_a_row_of_the_export_is_refused_with_its_row(tmp_path):
-    """Ruling Z26: with a supplier column, a kept row whose supplier cell holds a name that is no name refuses the export with the
-    row of that cell, so that the buyer knows where to look; a name the buyer gave himself has no row. A row that is left out
-    anyway (no price) does not refuse the export."""
+    """With a supplier column, a kept row whose supplier cell holds a name that is no name refuses the export with the row of that
+    cell, so that the buyer knows where to look; a name the buyer typed has no row. A row that is left out anyway (no price) does not
+    refuse the export."""
     root = tmp_path / "cases"
     titles = ["Artikel", "Leverancier", "Inkoopprijs"]
     export = articles(tmp_path / "alle.xlsx", [["KM-1001", "S01", 12.5], ["KM-2001", "S02", 3.2], ["KM-9001", "L" * 101, None],
@@ -1362,7 +1361,7 @@ def test_the_codes_of_an_export_are_read_back_and_an_old_file_without_them_is_re
 
 
 def test_a_suppliers_stored_prices_and_kept_columns_are_removed_whole_or_not_at_all(tmp_path, monkeypatch):
-    """Ruling Z19 (b): remove_stored takes away the stored prices of one supplier and the columns kept for its price list, by its
+    """remove_stored takes away the stored prices of one supplier and the columns kept for its price list, by its
     stored name whatever the capitals and spaces of the name given, and nothing else; a name that is not stored removes nothing; and
     a write that fails in the middle leaves both files as they were."""
     import aid.pricelist as module
@@ -1403,13 +1402,13 @@ def test_a_suppliers_stored_prices_and_kept_columns_are_removed_whole_or_not_at_
     assert remove_stored(root, "S02") is None and files[1].read_bytes() == columns_before
 
 
-# --- the third review round (rulings Z30, Z32, Z33 and Z34) ---
+# --- the rows of a comma file, a missing column, data on a hidden sheet only, and cells beside the table ---
 
 def test_in_a_comma_file_a_row_is_read_only_with_the_titles_number_of_cells(tmp_path, capsys):
-    """Ruling Z30, the check's c16b files: a row cut by a decimal comma without quotation marks was still read as 12 when its last
-    cells were empty or the row was shorter than the titles. In a file cut at commas every filled row has exactly the titles'
-    number of cells, or the file is refused whole with the row; for the command's list and the export of articles alike. A comma
-    file whose rows all have that number, with empty last cells, and a semicolon file with short rows are read as before."""
+    """An earlier version read a row cut by a decimal comma without quotation marks as 12 when its last cells were empty or the row
+    was shorter than the titles. In a file cut at commas every filled row has exactly the titles' number of cells, or the file is
+    refused whole with the row; for the command's list and the export of articles alike. A comma file whose rows all have that number,
+    with empty last cells, and a semicolon file with short rows are read."""
     root = tmp_path / "cases"
     for name, rows in (("ruimte.csv", "KM-1001,12,70,,\r\nKM-1002,8,40,,\r\n"), ("kort.csv", "KM-1001,12,70\nKM-1002,8,40\n")):
         listed = tmp_path / name
@@ -1428,7 +1427,7 @@ def test_in_a_comma_file_a_row_is_read_only_with_the_titles_number_of_cells(tmp_
         with pytest.raises(ExportRefused):
             store_current(root, export, ARTICLE_COLUMNS, True, STORED, "S01")
     assert not root.exists()
-    # as before: the titles' number of cells on every row, the last cells empty; and a blank row between
+    # read: the titles' number of cells on every row, the last cells empty; and a blank row between
     even = tmp_path / "even.csv"
     even.write_text('item_code,price,min_quantity,valid_to\nKM-1001,"12,70",,\n,,,\n\nKM-1002,8.40,,\n', encoding="utf-8")
     result = import_price_list(even, "S01", CURRENT, PreparedWriter(tmp_path / "even"), NOW)
@@ -1436,7 +1435,7 @@ def test_in_a_comma_file_a_row_is_read_only_with_the_titles_number_of_cells(tmp_
     export = tmp_path / "even export.csv"
     export.write_text('Artikel,Omschrijving,Inkoopprijs,Opmerking\nKM-1001,Slang,"12,70",\nKM-1002,Klem,8.40,\n', encoding="utf-8")
     assert [(row.item_code, row.price) for row in read_articles(export, ARTICLE_COLUMNS, True).rows] == [("KM-1001", "12.70"), ("KM-1002", "8.40")]
-    # as before: a semicolon file with short rows and with trailing separators on some rows (a decimal comma cannot cut such a row)
+    # read: a semicolon file with short rows and with trailing separators on some rows (a decimal comma cannot cut such a row)
     short = tmp_path / "puntkomma.csv"
     short.write_text("item_code;price;min_quantity;valid_to\nKM-1001;12,70\nKM-1002;8,40;;;;\n", encoding="utf-8")
     result = import_price_list(short, "S01", CURRENT, PreparedWriter(tmp_path / "short"), NOW)
@@ -1447,8 +1446,8 @@ def test_in_a_comma_file_a_row_is_read_only_with_the_titles_number_of_cells(tmp_
 
 
 def test_the_command_names_a_missing_column_before_it_looks_at_the_rows(tmp_path, capsys):
-    """Ruling Z32: the command looks up its columns first and checks the rows only when the title row holds them, so that a list cut
-    at tabs, or one with a heading above its titles, is refused with the missing column named, as before the second round."""
+    """The command looks up its columns first and checks the rows only when the title row holds them, so that a list cut at tabs, or
+    one with a heading above its titles, is refused with the missing column named."""
     tabs = tmp_path / "l_tab.csv"
     tabs.write_text("item_code\tprice\tbasis\tunit\nKM-1001\t12,70\t1\tst\n", encoding="utf-8")
     assert main(command(tmp_path, tabs), now=NOW) == 1
@@ -1462,9 +1461,9 @@ def test_the_command_names_a_missing_column_before_it_looks_at_the_rows(tmp_path
 
 
 def test_a_workbook_with_data_on_a_hidden_sheet_only_says_so(tmp_path, capsys):
-    """Ruling Z33: a workbook whose only data stands on a hidden sheet is refused in words that say so, by the export of articles
-    (the export reader's reason hidden_sheet) and by the command; it was "no column", or an empty file. A workbook without any
-    data stays what it was."""
+    """A workbook whose only data stands on a hidden sheet is refused in words that say so, by the export of articles (the export
+    reader's reason hidden_sheet) and by the command; an earlier version named a missing column, or an empty file. A workbook without
+    any data keeps the reason no_column."""
     only_hidden = workbook_of(tmp_path / "verborgen.xlsx", [("oud", [TITLES, ["KM-1001", "Slang", 9.99]], "hidden"), ("leeg", [], "visible"),
                                                            ("diep", [["x"]], "veryHidden")])
     with pytest.raises(ExportRefused, match=r"^verborgen\.xlsx holds data on a hidden sheet only$") as refused:
@@ -1483,7 +1482,7 @@ def test_a_workbook_with_data_on_a_hidden_sheet_only_says_so(tmp_path, capsys):
 
 
 def test_a_workbook_is_read_as_its_one_sheet_whatever_stands_beside_its_table(tmp_path):
-    """Ruling Z34, for the export of articles: a note far to the right of the table and a formula in a column without a title are
+    """For the export of articles, a note far to the right of the table and a formula in a column without a title are
     no surplus cells (a workbook's cells are never cut wrongly), and a second visible sheet that holds only formatted empty cells
     is no sheet with data: each such workbook is read as its one sheet."""
     from openpyxl.styles import Font
@@ -1506,7 +1505,7 @@ def test_a_workbook_is_read_as_its_one_sheet_whatever_stands_beside_its_table(tm
     assert [(row.item_code, row.price) for row in read_articles(wrong_dimensions(beside), ARTICLE_COLUMNS).rows] == [("KM-1001", "12.5")]
 
 
-# --- P27: the record of each price list put on the list, and the suppliers without a list this year ---
+# --- the record of each price list put on the list, and the suppliers without a list this year ---
 
 import hashlib  # noqa: E402
 
@@ -1523,7 +1522,7 @@ def saved_table(cases_root: Path, noted: Compared) -> list[list[str]]:
 
 
 def test_a_list_put_on_the_list_is_recorded_with_its_table_also_when_nothing_changes(tmp_path):
-    """P27, point 2: each comparison put on the list is saved and logged. The record holds one line per list, also for a list that
+    """Each comparison put on the list is saved and logged. The record holds one line per list, also for a list that
     changes no price; the table the page showed is saved beside the list's write log, and the line names it."""
     root = tmp_path / "cases"
     listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.50"), item("KM-9999", "4.10")])
@@ -1576,7 +1575,7 @@ def test_a_saved_table_holds_no_formula(tmp_path):
 
 
 def test_the_suppliers_without_a_price_list_this_year_are_named_with_their_last_list(tmp_path):
-    """P27, point 4: of the suppliers whose purchase prices the aid holds, in the order they were first stored, those whose last
+    """Of the suppliers whose purchase prices the aid holds, in the order they were first stored, those whose last
     price list put on the list is from before this year, with its time, and those without one. A list counts by the record and, for
     a list put on the list before the record was kept, by the case id of its prepared changes. A name in other capitals or spaces is
     the stored supplier's."""
@@ -1599,7 +1598,7 @@ def test_the_suppliers_without_a_price_list_this_year_are_named_with_their_last_
 
 
 def test_a_minus_before_a_formula_is_quoted_and_a_negative_number_is_not(tmp_path):
-    """The second reader's finding 1: a minus that a digit follows may start a formula too ("-2+3+cmd|..."), so only a cell that is
+    """A minus that a digit follows may start a formula too ("-2+3+cmd|..."), so only a cell that is
     a number as a whole keeps its minus without a quote."""
     root = tmp_path / "cases"
     listed = write_csv(tmp_path / "lijst.csv", [item("KM-1001", "12.70")])
@@ -1610,7 +1609,7 @@ def test_a_minus_before_a_formula_is_quoted_and_a_negative_number_is_not(tmp_pat
 
 
 def test_a_record_line_survives_odd_characters_and_a_time_with_a_zone_is_passed_over(tmp_path):
-    """The second reader's findings 4 and 5: a file name or a column title with a character that Python takes for a line break
+    """A file name or a column title with a character that Python takes for a line break
     (U+0085, U+2028, U+2029) keeps its line whole, and a line whose time names a zone, which cannot be compared with the others, is
     passed over like any line the record does not hold."""
     root = tmp_path / "cases"
@@ -1623,7 +1622,7 @@ def test_a_record_line_survives_odd_characters_and_a_time_with_a_zone_is_passed_
 
 
 def test_a_record_that_cannot_be_read_leaves_the_overview_to_the_prepared_changes(tmp_path):
-    """The second reader's finding 3: without_list reads a record that cannot be opened as no record, and knows the lists by their
+    """without_list reads a record that cannot be opened as no record, and knows the lists by their
     prepared changes alone."""
     root = tmp_path / "cases"
     for name in ("S01", "S02"):

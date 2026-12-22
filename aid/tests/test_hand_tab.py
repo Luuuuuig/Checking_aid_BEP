@@ -228,7 +228,7 @@ def test_the_tab_offers_nothing_on_a_share_link(tmp_path, madeup_out):
     assert LIST_HANDLERS <= {getattr(f.fn, "__name__", "") for f in own.fns.values()}
 
 
-# --- what the brief's tests above leave to the tab: the lines under the intro, the language, the controls and the texts ---
+# --- the rest of the tab: the lines under the intro, the language, the controls and the texts ---
 
 def test_the_tab_says_how_many_lines_could_not_be_read(tmp_path, madeup_out):
     page, prepared, d = tab_page(tmp_path, madeup_out)
@@ -260,10 +260,10 @@ def test_a_file_of_the_list_that_cannot_be_opened_leaves_the_tab_as_it_was_with_
 
 
 def test_a_list_that_cannot_be_understood_has_a_sentence_of_its_own(tmp_path, madeup_out):
-    """Task 43, the second review round, W22 (the check's finding 9): a prepared_changes.csv that was saved from a spreadsheet with
-    another separator cannot be understood. The tab says so in a sentence a buyer can act on, without the class name of the
-    error: the file was changed outside the assistant, and whom to tell. The rows stay as they were and the label shows "(?)".
-    A file that cannot be opened keeps the page's own note with the class of the error (the test above)."""
+    """A prepared_changes.csv that was saved from a spreadsheet with another separator cannot be understood. The tab says so in a
+    sentence a buyer can act on, without the class name of the error: the file was changed outside the assistant, and whom to tell.
+    The rows stay as they were and the label shows "(?)". A file that cannot be opened keeps the page's own note with the class of the
+    error (the test above)."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     listed = shown(page, "list_opened", "nl")
     price = value_of(listed, "prijs 12,50")
@@ -358,12 +358,12 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     tick_all, tick_none = (f"button {NL[key]}" for key in ("hand_tick_all", "hand_tick_none"))    # every row ticked, or none
     assert order[:11] == ["hand-intro", refresh, "hand-new", tick_all, tick_none, entered, dropped, "hand-note", "hand-rows", chooser,
                           whole]                                              # the pair above with its answer, and none under the rows
-    assert order[11:13] == ["Prijslijst", f"button {NL['hand_pricelist_entered']}"]                  # the press for one price list (Task 42)
-    # the tasks of the price lists (18 December 2026), above the two sections under the list: heading, buttons, a tick box per task
+    assert order[11:13] == ["Prijslijst", f"button {NL['hand_pricelist_entered']}"]                  # the press for one price list
+    # the tasks of the price lists, above the two sections under the list: heading, buttons, a tick box per task
     assert order[13:18] == ["price-todo-summary", "button Alle taken selecteren", "button Taakselectie wissen",
                             "button Geselecteerde taken afronden", "price-todo-items"]
     assert order[18:] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", f"button {NL['hand_reopen']}",
-                          f"button {NL['hand_put_back']}", "hand-done-note"]  # the two sections of Task 35 under the list
+                          f"button {NL['hand_put_back']}", "hand-done-note"]  # the two sections under the list
     listed = ["tab", "hand-intro", "hand-rows", chooser, "hand-note", "seen"]
     assert bound("list_opened") == (sorted([("page", "load"), ("tab", "select"), (refresh, "click")]), ["language"], listed)
     assert bound("changes_entered") == ([(entered, "click")], ["hand-rows", "language"], listed)
@@ -376,7 +376,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     # one tick box under the other: a style rule given to the page through the head of an HTML block of the tab, for the group's class
     # (the other HTML block of the tab carries the copy buttons of the rows: test_each_row_has_its_copy_buttons_on_the_page)
     [style] = [block for block in inside(tab) if isinstance(block, gr.HTML) and block.elem_id not in ("hand-copy", "hand-table",
-                                                                                                "hand-confirmations-table")]   # round 2: the tables
+                                                                                                "hand-confirmations-table")]   # the last two: the tables
     assert ".hand-rows .wrap" in style.head and "flex-direction: column" in style.head and style.head.startswith("<style>")
     # a list without a row is not drawn as an empty bar under the pair: the rule hides it, and leaves it in the page for the script of
     # the copy buttons, which looks for it there
@@ -467,12 +467,13 @@ def test_the_copy_buttons_are_read_again_with_the_list(tmp_path, madeup_out):
 
 def test_the_pages_script_draws_the_copy_buttons_and_the_style_gives_them_their_place():
     """The buttons are drawn in the browser by the page's load script (aid/review/look.py, PAGE_JS), which reads the hidden element
-    and puts a holder with the buttons after each tick box by the box's name, the value of its row; a press copies the button's text
-    through the browser's clipboard, never ticks the row, says what it copied in the line that stays in view, and shows the word
-    "Gekopieerd" or "Niet gekopieerd" on the button itself for a moment. The style puts each row and its buttons on one line, in the
-    look of the page's small secondary buttons, and lets both give way in a narrow window. Without the script the list is as it
-    was. No test here runs a browser: this one pins the parts of the script and the style, and aid/tests/check_copy_buttons.js is
-    the check in a real browser, run by hand on the made-up set (its head says how) before a change of the script is merged."""
+    and puts a holder with the buttons after each tick box by the box's name, the value of its row; a press copies the button's
+    text through the browser's clipboard, never ticks the row, says what it copied in the line that stays in view, and shows the
+    word "Gekopieerd" or "Niet gekopieerd" on the button itself for a moment. The style puts each row and its buttons on one line,
+    in the look of the page's small secondary buttons, and lets both give way in a narrow window. Without the script the list has
+    no such buttons. No test here runs a browser: this one pins the parts of the script and the style, and
+    aid/tests/check_copy_buttons.js is the check in a real browser, run by hand on the made-up set (its head says how) before a
+    change of the script is merged."""
     from aid.review import look
     script, css = look.PAGE_JS, look.PAGE_CSS
     for part in ("getElementById('hand-copy-data')", "#hand-rows [data-testid=\"checkbox-group\"]", "dataset.rows", "classList.add('hand-copies')",
@@ -547,7 +548,7 @@ def test_the_documents_say_what_the_copy_buttons_do():
 def test_the_texts_of_the_tab_in_both_languages():
     hand = {key for key in NL if key.startswith("hand_")}
     assert hand == {key for key in EN if key.startswith("hand_")}
-    brief = {"hand_tab": ("In Exact invoeren", "Enter in Exact"), "hand_tab_count": ("In Exact invoeren ({n})", "Enter in Exact ({n})"),
+    pairs = {"hand_tab": ("In Exact invoeren", "Enter in Exact"), "hand_tab_count": ("In Exact invoeren ({n})", "Enter in Exact ({n})"),
              "hand_intro": ("Er is nog geen verbinding met Exact. Voer de wijzigingen zelf in Exact in, selecteer ze hier en klik op In Exact invoeren.",
                             "There is no connection to Exact yet. Enter the changes in Exact yourself, select them here and click Enter in Exact."),
              "hand_nothing": ("Er is niets in te voeren. Nieuwe wijzigingen komen hier vanzelf na een controle of een besluit op Beoordelen.",
@@ -577,7 +578,7 @@ def test_the_texts_of_the_tab_in_both_languages():
                                    "{n} changes are dropped: the assistant no longer asks for them."),
              "hand_unreadable_many": ("{n} regels van de lijst konden niet worden gelezen; vernieuw de lijst over een minuut.",
                                       "{n} lines of the list could not be read; refresh the list in a minute."),
-             # the review round: Z2, Z4 and Z9
+             # an article price put back, the label while the list cannot be read, a press that notes nothing
              "hand_row:article_price_back": ("artikel {item}: inkoopprijs {old} terugzetten naar de prijs van daarvoor",
                                              "article {item}: purchase price {old} back to the price before it"),
              "hand_tab_unread": ("In Exact invoeren (?)", "Enter in Exact (?)"),
@@ -585,18 +586,18 @@ def test_the_texts_of_the_tab_in_both_languages():
                                     "nieuwere waarde). De lijst is bijgewerkt.",
                                     "Nothing was noted: the ticked rows are no longer open (already handled, or replaced by a newer value). "
                                     "The list has been updated.")}
-    assert {key: (NL[key], EN[key]) for key in brief} == brief
+    assert {key: (NL[key], EN[key]) for key in pairs} == pairs
     assert (NL["refresh"], EN["refresh"]) == ("Lijst vernieuwen", "Refresh the list")         # the button of the review tab's own list
     for strings in (NL, EN):
         texts = [strings[key] for key in hand]
         assert not [text for text in texts if re.search(r"\bR\d{2}\b|—|–", text)]               # no rule code, no dash as punctuation
 
 
-# --- the review round: the block press, the undo through the manual's recipe, the press that notes nothing ---
+# --- the block press, the undo through the manual's recipe, the press that notes nothing ---
 
 def test_the_block_button_marks_only_the_rows_the_page_showed(tmp_path, madeup_out):
-    """A change prepared after the list was read stays open when the buyer presses "Groep invoeren" (Z1): another
-    line of the order, and a newer value of the line he entered, which replaces the value he saw; the note counts what was marked."""
+    """A change prepared after the list was read stays open when the buyer presses "Groep invoeren": another line of the order, and a
+    newer value of the line he entered, which replaces the value he saw; the note counts what was marked."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     listed = shown(page, "list_opened", "nl")                                    # what the buyer sees: one row of PO 250108
     [price] = [change for change in open_changes(prepared) if change.kind == "po_line_price"]
@@ -622,7 +623,7 @@ def test_the_block_button_marks_only_the_rows_the_page_showed(tmp_path, madeup_o
 
 
 def test_an_undo_through_the_manuals_recipe_cancels_a_change_not_entered_and_asks_back_one_entered(tmp_path, madeup_out):
-    """MANUAL 3.10's recipe, undo_case through the runner's writer (Z2): with nothing entered, MU08's two changes leave the list and
+    """MANUAL 3.10's recipe, undo_case through the runner's writer: with nothing entered, MU08's two changes leave the list and
     nothing is asked for its order; with both entered, the list asks to put the price back and the article's price from before."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     [case_id] = [path.name for path in d.settings.cases_root.iterdir() if path.name.startswith("250108_")]
@@ -649,7 +650,7 @@ def test_an_undo_through_the_manuals_recipe_cancels_a_change_not_entered_and_ask
 
 def test_a_press_that_notes_nothing_says_so(tmp_path, madeup_out):
     """Two browser tabs read the list; the first ticks the price as entered, the second, not read again, drops the same row: nothing
-    is noted, and the note says why (Z9). One change noted keeps its own note."""
+    is noted, and the note says why. One change noted keeps its own note."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     first, second = shown(page, "list_opened", "nl"), shown(page, "list_opened", "nl")
     assert shown(page, "changes_entered", [value_of(first, "prijs 12,50")], "nl")["note"] == "1 wijziging verwerkt in de werklijst."
@@ -671,9 +672,9 @@ def manual_sections() -> dict[str, str]:
 
 
 def test_the_documents_say_what_the_tab_does():
-    """The manual's section 2.6 quotes the tab word for word, 2.1 and the Dutch guide the digest's line, 3.10 says why the aid writes
-    nothing in Exact and what a program door would need; no sentence says any more that the researcher applies the prepared changes
-    by hand, and the README names no one where it says what the aid needs."""
+    """The manual's section 2.6 quotes the tab word for word, 2.1 and the Dutch guide the digest's line, 3.10 says why the aid
+    writes nothing in Exact and what a program that writes there would need; no sentence says that the researcher applies the
+    prepared changes by hand, and the README names the company's written permission where it says what the aid needs."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     assert manual["2.6"].startswith("### 2.6 The tab In Exact invoeren\n") and manual["2.8"].startswith("### 2.8 Your settings on the page\n")
     for key in ("hand_intro", "hand_entered", "hand_dropped", "hand_block", "hand_block_entered", "hand_tick_first", "hand_hint", "hand_nothing",
@@ -692,7 +693,7 @@ def test_the_documents_say_what_the_tab_does():
                   "the name of that server and of the database", "whether the Entity Services let a line of an existing purchase order be updated",
                   "implements the Writer protocol", "stands in front of the prepared writer", "never reaches the list"):
         assert words in door, words
-    # the corrections of the settings' review round: the reasons as the page shows them, and the save note of the connections
+    # the reasons as the page shows them, and the save note of the connections
     reasons = manual["2.4"]
     assert (f"| messages off for this supplier | {NL['reason:messages off for this supplier']} | {EN['reason:messages off for this supplier']} |"
             in reasons) and NL["reason:messages off for this supplier"] == NL["settings_supplier_messages_off"]
@@ -700,39 +701,38 @@ def test_the_documents_say_what_the_tab_does():
     assert f"\"{NL['settings_buyer_saved']}\"" in manual["3.14"] and "De controle neemt dit over" not in whole
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     [needs] = [paragraph for paragraph in readme.split("\n\n") if "It answers only a request that names that host" in paragraph]
-    assert not [name for name in ("Remy", "Johan", "Yijie") if name in needs] and "Remy" not in readme
     assert "the company's written permission" in needs and "What waits on the company's answer" not in readme
     assert "tab \"In Exact invoeren\"" in readme and "Microsoft sign-in on the settings tab" in readme
     assert "It answers only a request that names that host (127.0.0.1 or localhost, alone or with the page's port)" in readme
     assert "`--share` opens a public share link for the made-up set only: it is refused with company settings (exit code 2)." in readme
 
 
-def test_the_documents_say_what_the_review_round_settled():
-    """The review round in the documents: the block's button notes what the tab showed (Z1), an undo on the list (Z2), a list that
-    cannot be read (Z4), what the buyer does in Exact himself (Z5), the article rows as the tab shows them (Z6), the rows one under
-    the other with the buttons above and below (Z7), no name of a person and no waiting on an answer (Z8), and the wording of a
-    change dropped and of a press that notes nothing (Z9)."""
+def test_the_documents_describe_the_list_the_undo_and_what_the_buyer_does_in_exact():
+    """The manual with its Dutch guide, the README and the page's own description say these points as the tab has them: the block's
+    button notes what the tab showed, an undo on the list, a list that cannot be read, what the buyer does in Exact himself, the
+    article rows as the tab shows them, the rows one under the other with the buttons above them, no name of a person and no waiting
+    on an answer, and the wording of a change dropped and of a press that notes nothing."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     guide = manual["7"]
-    # Z1 and Z7
+    # the block's button notes the rows as the tab showed them
     assert "as the tab showed them when the list was last read" in manual["2.6"] and "stays on the list" in manual["2.6"]
-    # round 2 (gate of 4 December): the pair stands above the table only, on the line of the tick-all, as the page has it
+    # the rows stand one under the other, and the pair above the table only, on the line of the tick-all, as the page has it
     assert "one under the other" in manual["2.6"] and "above the table, on one line with" in manual["2.6"]
     assert "above the rows and again below them" not in manual["2.6"]
-    # Z2: the undo of a change not entered takes it off the list, the undo of one entered asks the old value back
+    # the undo of a change not entered takes it off the list, the undo of one entered asks the old value back
     for number in ("2.6", "3.10"):
         assert "off the list" in manual[number] and "the old value back" in manual[number], number
     assert f"\"{NL['hand_row:article_price_back'].format(item='KM-0801', old='12,70')}\"" in manual["3.10"]
     assert "off the list" in manual["4.3"]
-    # Z2a: an undo takes away only its own case's request
+    # an undo takes away only its own case's request
     assert "A change that another case asked too stays on the list for that case." in manual["2.6"]
     assert "it takes away only its own case's request in that change" in manual["3.10"] and "for that case alone" in manual["3.10"]
-    # Z4: the digest's line and the tab's label while the list cannot be read
+    # the digest's line and the tab's label while the list cannot be read
     assert ("\"De lijst In Exact invoeren kon niet worden gelezen. Open het tabblad om te zien wat er nog in te voeren is: <link>\""
             in manual["2.1"])
     assert f"\"{NL['hand_tab_unread']}\"" in manual["2.6"] and "kon niet worden gelezen" in guide
-    # Z5: the confirmation and the status are the buyer's to do in Exact, and the digest says so
+    # the confirmation and the status are the buyer's to do in Exact, and the digest says so
     for number in ("2.1", "2.2", "2.6"):
         assert "attach the confirmation and set the status Bevestigd in Exact yourself" in manual[number], number
     assert "the buyer attaches the confirmation and sets the status Bevestigd in Exact himself" in manual["3.10"]
@@ -742,25 +742,25 @@ def test_the_documents_say_what_the_review_round_settled():
     for words in ("the aid attaches the confirmation", "Then the aid attaches", "sets the PO to Bevestigd", "voegt de assistent de bevestiging toe",
                   "heeft de assistent al verwerkt", "every change it makes, and every change you confirm"):
         assert words not in whole and words not in readme, words
-    # Z6: the article rows as the tab shows them
+    # the article rows as the tab shows them
     assert "a row \"artikel <code>: inkoopprijs ...\" after the rows of the orders" in manual["2.2"] and "under \"Artikelprijzen\"" not in whole
     page_doc = Path("aid/review/page.py").read_text(encoding="utf-8").split('"""')[1]
     assert "and after them the article prices, each named \"artikel KM-0801:" in page_doc and "in blocks per purchase order" not in page_doc
-    # Z8: roles, no names, and nothing waits on an answer
+    # roles, no names, and nothing waits on an answer
     assert "checks orders for the buyer. It does two checks." in manual["1"] and "bel of mail de onderzoeker.\n" in guide
-    assert "The researcher decided on 2 November 2026" in readme and "docs/meetings/" in readme and "_Feedback_" not in readme
+    assert "The company supervisor stipulated" in readme and "docs/" not in readme
     for words in ("has not come yet", "his answer", "waits on", "'s answer"):
         assert words not in manual["3.1"] and words not in manual["3.3"], words
     assert "Microsoft sign-in on the settings tab" in manual["3.1"] and "the company's written permission" in manual["3.1"]
     assert "In Exact invoeren" in manual["3.1"] and "Microsoft sign-in on the settings tab" in manual["3.3"]
-    # Z9
+    # a change that is dropped, and a press that notes nothing
     assert "as long as no other value was asked for that line in between" in manual["2.6"]
     assert f"\"{NL['hand_nothing_noted']}\"" in manual["2.6"]
 
 
 def test_the_language_switch_relabels_the_buttons_as_gradio_applies_it(tmp_path, madeup_out):
     """gradio takes the value out of an update as it applies it to its output, so one update given to two outputs would relabel only
-    the first: each button of the tab gets its own update, and all of them read English after the switch (found in the browser)."""
+    the first, as a browser showed: each button of the tab gets its own update, and all of them read English after the switch."""
     from gradio.blocks import postprocess_update_dict
 
     page, prepared, d = tab_page(tmp_path, madeup_out)
@@ -772,8 +772,8 @@ def test_the_language_switch_relabels_the_buttons_as_gradio_applies_it(tmp_path,
 
 
 def test_in_the_test_mode_the_tab_says_to_enter_the_changes_in_the_test_exact_only(tmp_path, madeup_out):
-    """Amendment 1(a) of Task 33 (Task 34's rule 14): while test_mode is true the tab carries the line of the test mode right under its
-    intro, in the page's language, also when nothing is to be entered; without the test mode the intro is as it was."""
+    """While test_mode is true the tab carries the line of the test mode right under its intro, in the page's language, also when
+    nothing is to be entered; without the test mode the intro has no such line."""
     page, prepared, d = tab_page(tmp_path / "off", madeup_out)
     assert shown(page, "list_opened", "nl")["intro"] == NL["hand_intro"]
     page, prepared, d = tab_page(tmp_path / "on", madeup_out, test_mode=True)
@@ -787,9 +787,9 @@ def test_in_the_test_mode_the_tab_says_to_enter_the_changes_in_the_test_exact_on
 
 
 def test_a_change_of_a_try_out_document_is_marked_in_and_out_of_the_test_mode(tmp_path, madeup_out):
-    """Ruling Y4(d) of Task 33, finding 5: a change that only a try-out document asked carries "(proefdocument)" behind its row
-    ("(try-out document)" in English), in the tick boxes and in its block, whether the test mode is on or off, so that a made-up change
-    is never shown as one to enter in the real Exact; the changes of the suppliers' own confirmations carry nothing."""
+    """A change that only a try-out document asked carries "(proefdocument)" behind its row ("(try-out document)" in English), in the
+    tick boxes and in its block, whether the test mode is on or off, so that a made-up change is never shown as one to enter in the
+    real Exact; the changes of the suppliers' own confirmations carry nothing."""
     from aid.tryout import confirmation_pdf, made_from
 
     for mode in (True, False):
@@ -806,7 +806,7 @@ def test_a_change_of_a_try_out_document_is_marked_in_and_out_of_the_test_mode(tm
         assert [text for text, _ in shown(page, "list_opened", "nl")["rows"]["choices"] if not text.endswith(" (proefdocument)")] == ROWS
 
 
-# --- Task 35: the two sections under the list, the tick taken back and the put-back ---
+# --- the two sections under the list, the tick taken back and the put-back ---
 
 DONE = ("done", "done_choice", "reopen", "put_back", "done_note", "confirmations")    # what done_opened gives, in the order of its outputs
 DONE_HANDLERS = {"done_opened", "change_reopened", "change_put_back"}
@@ -863,7 +863,7 @@ def test_a_tick_and_a_drop_are_taken_back_and_a_seen_change_is_not(tmp_path, mad
                                       "terug moet.")
     assert (prepared / MARKS_FILE).read_bytes() == before
     assert done_of(page, "change_reopened", None, "nl")["done_note"] == "Kies eerst een wijziging bij Afgehandelde wijziging."   # nothing chosen
-    assert done_of(page, "change_put_back", "", "en")["done_note"] == "Choose a change under Handled change first."               # (K8)
+    assert done_of(page, "change_put_back", "", "en")["done_note"] == "Choose a change under Handled change first."               # nor for a put-back
     assert (prepared / MARKS_FILE).read_bytes() == before
 
 
@@ -942,7 +942,7 @@ def test_the_confirmations_section_lists_what_to_attach_in_exact(tmp_path, madeu
 
 
 def test_the_texts_of_the_sections_in_both_languages():
-    brief = {"hand_put_back_row": ("Terugzetten: {row}", "Put back: {row}"),
+    pairs = {"hand_put_back_row": ("Terugzetten: {row}", "Put back: {row}"),
              "hand_exact_shows": ("Exact toont nu {value}.", "Exact now shows {value}."),
              "hand_done": ("Afgehandeld in de laatste 14 dagen", "Handled in the last 14 days"),
              "hand_done_ticked": ("(door u afgevinkt op {date})", "(ticked by you on {date})"),
@@ -963,7 +963,8 @@ def test_the_texts_of_the_sections_in_both_languages():
              "hand_confirmations": ("Bevestigingen om bij te voegen", "Confirmations to attach"),
              "hand_confirmation": ("{date}: inkooporder {number} ({supplier}), bestand {file}", "{date}: purchase order {number} ({supplier}), file {file}"),
              "hand_attach_only": ("alleen bijvoegen: er staat nog iets open", "attach only: something is still open"),
-             # the review round's rulings K4, K8 and K9, and the second round's K10 and K13 (which replaced K2's one note by two)
+             # a put-back that a newer change holds up, with a note for one that is still on the list and one for one that was entered, and a
+             # put-back that would not reach the list
              "hand_put_back_newer_open": ("Terugdraaien kan nu niet: er staat een nieuwere wijziging op de lijst, {row}. Laat die eerst "
                                           "vallen; daarna kunt u deze wijziging terugdraaien.",
                                           "Cannot put back now: a newer change is on the list, {row}. Drop that one first; then you can "
@@ -976,7 +977,8 @@ def test_the_texts_of_the_sections_in_both_languages():
                                     "door aan de onderzoeker.",
                                     "Cannot put back now: the put-back would not reach the list. Nothing was written; pass this on to the "
                                     "researcher."),
-             # the third round's K21 and K23
+             # a put-back that is not needed, one behind a newer change that the assistant cannot put back; then a tick on a change that was put
+             # back, a press with no change chosen, and a change seen in an export
              "hand_put_back_not_needed": ("Terugdraaien is niet nodig: op de lijst staat al een wijziging naar de oude waarde, {row}. Voer die "
                                           "in Exact in en vink die af.",
                                           "No need to put back: the list already holds a change to the old value, {row}. Enter it in Exact "
@@ -989,8 +991,9 @@ def test_the_texts_of_the_sections_in_both_languages():
                                       "This change was put back; it does not come back on the list."),
              "hand_done_choose_first": ("Kies eerst een wijziging bij Afgehandelde wijziging.", "Choose a change under Handled change first."),
              "hand_done_seen_export": ("(gezien in een export uit Exact)", "(seen in an export from Exact)")}
-    assert {key: (NL[key], EN[key]) for key in brief} == brief
-    # beyond the brief: an order whose supplier is unknown, and three notes for what the brief leaves open
+    assert {key: (NL[key], EN[key]) for key in pairs} == pairs
+    # further: an order whose supplier is unknown, and three notes: for a change that was not entered, for one the assistant cannot
+    # put back, and for one that does not return since another change came in for its line or article
     beyond = {"hand_confirmation_alone": ("{date}: inkooporder {number}, bestand {file}", "{date}: purchase order {number}, file {file}"),
               "hand_put_back_not_entered": ("Deze wijziging is niet ingevoerd; in Exact is er niets terug te draaien.",
                                             "This change was not entered; there is nothing to put back in Exact."),
@@ -1000,15 +1003,14 @@ def test_the_texts_of_the_sections_in_both_languages():
                                   "The change does not return to the list: there is another change for the same line or article by now.")}
     assert {key: (NL[key], EN[key]) for key in beyond} == beyond
     for strings in (NL, EN):
-        assert not [key for key in [*brief, *beyond] if re.search(r"\bR\d{2}\b|—|–|ngedaan|ndone", strings[key])]
-    assert "hand_put_back_newer" not in NL and "hand_put_back_newer" not in EN          # replaced by its two notes (K13)
+        assert not [key for key in [*pairs, *beyond] if re.search(r"\bR\d{2}\b|—|–|ngedaan|ndone", strings[key])]
+    assert "hand_put_back_newer" not in NL and "hand_put_back_newer" not in EN          # one note each for open and entered
 
 
-def test_the_documents_say_what_task_35_added():
-    """The manual's 2.6 quotes the sections under the list and their notes word for word, 3.10 says how a new PDF ticks a change off
-    and how a put-back is made and recorded, and the Dutch guide says when the aid ticks a change itself, since Task 43 in the two
-    sentences of the answer to check A7, which took the place of the brief's one; no sentence says any more that a tick cannot be
-    taken back on the page or that the confirmations are listed nowhere."""
+def test_the_documents_describe_the_handled_changes_and_the_put_back():
+    """The manual's 2.6 quotes the sections under the list and their notes word for word, 3.10 says how a new PDF ticks a change
+    off and how a put-back is made and recorded, and the Dutch guide says in two sentences when the aid ticks a change itself; no
+    sentence says that a tick cannot be taken back on the page or that the confirmations are listed nowhere."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     for key in ("hand_done", "hand_done_choice", "hand_reopen", "hand_put_back", "hand_reopened", "hand_reopen_seen", "hand_reopen_not",
                 "hand_put_back_on_list", "hand_put_back_done", "hand_put_back_unknown", "hand_put_back_not_entered", "hand_put_back_cannot",
@@ -1021,7 +1023,7 @@ def test_the_documents_say_what_task_35_added():
                   "18-11-2026: inkooporder 250108 (S08), bestand MU08_conf.pdf", f"({NL['hand_attach_only']})", "a day inside the new week counts"):
         assert words in manual["2.6"], words
     for words in ("`reconcile` of `aid/execution/by_hand.py`", "\"version <n>\"", "\"list of changes\"", "`undo` of `aid/review/close.py`",
-                  "`undo_entry`", "`<cases_root>/pricelists/`", '"mark": "puts_back"', "check A7"):
+                  "`undo_entry`", "`<cases_root>/pricelists/`", '"mark": "puts_back"', "sending the order again is a choice"):
         assert words in manual["3.10"], words
     assert ("Laat u Exact de inkooporder na de wijziging opnieuw versturen, dan vinkt de assistent de wijziging zelf af. Doet u dat niet, "
             "vink de wijziging dan af op het tabblad In Exact invoeren: de assistent vergelijkt latere documenten dan met de waarde die u "
@@ -1054,12 +1056,12 @@ def test_a_put_back_the_writer_cannot_prepare_is_named_by_its_error_and_writes_n
     assert (prepared / MARKS_FILE).read_bytes() == before and [value for _, value in put["done_choice"]["choices"]] == [price]
 
 
-# --- the review round of Task 35 ---
+# --- a tick taken back after its put-back, and what the manual says of a change seen and of a put-back ---
 
 def test_a_tick_taken_back_after_its_put_back_says_that_the_change_was_put_back(tmp_path, madeup_out):
-    """The reviewers' sequence (K4): the buyer ticks MU08's price, puts it back, drops the put-back and takes the tick back. The change
-    does not come back on the list, since its put-back would cancel it (the buyer asked for the old value); nothing is written, and the
-    note says so truly. The note about another change is given only when another change of the line really came in."""
+    """The buyer ticks MU08's price, puts it back, drops the put-back and takes the tick back. The change does not come back on the
+    list, since its put-back would cancel it (the buyer asked for the old value); nothing is written, and the note says so truly. The
+    note about another change is given only when another change of the line really came in."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     price = value_of(shown(page, "list_opened", "nl"), "prijs 12,50")
     shown(page, "changes_entered", [price], "nl")
@@ -1081,10 +1083,11 @@ def test_a_tick_taken_back_after_its_put_back_says_that_the_change_was_put_back(
     assert done_of(other, "change_reopened", ticked, "nl")["done_note"] == NL["hand_reopen_not"]
 
 
-def test_the_documents_say_what_the_review_round_of_task_35_settled():
-    """The manual after the review round: a look counts only when it came after the change (K1, 3.10 and 2.6), a put-back never
-    replaces a newer change (K2), the pre-check says that a put-back waits on the list (K3, 2.5), the take-back that meets its own
-    put-back (K4), the 7 days of the confirmations (K5, 2.1, 2.2 and 2.6), reopen() in 3.10 (K6), and the wording of K8 and K9."""
+def test_the_documents_say_when_a_change_is_seen_and_what_a_put_back_replaces():
+    """The manual says that a look at the order (a new PDF or an export) counts only when it came after the change (3.10 and 2.6),
+    that a put-back never replaces a newer change, that the pre-check names a put-back that waits on the list (2.5), what happens to a
+    tick taken back after its own put-back, the 7 days of the confirmations (2.1, 2.2 and 2.6), reopen() (3.10), and the words for no
+    change chosen and for a change seen in an export."""
     manual = manual_sections()
     two_six, three_ten, guide = manual["2.6"], manual["3.10"], manual["7"]
     assert "given it after the newest row of the change was prepared" in three_ten and "nor the version of the change" not in three_ten
@@ -1098,18 +1101,18 @@ def test_the_documents_say_what_the_review_round_of_task_35_settled():
     assert "stays among the handled ones as it was, next to its put-back" in two_six and f"\"{NL['hand_put_back_done']}\"" in two_six
     assert ("came in after the put-back, it replaced the put-back on the list, also one you had dropped, as a newer value replaces any "
             "older change; while that newer change is on the list, or is entered or seen and Exact still holds it, a press says "
-            f"\"{NL['hand_reopen_not']}\"") in two_six                                                         # (K22)
+            f"\"{NL['hand_reopen_not']}\"") in two_six
     assert f"\"{NL['hand_done_seen_export']}\"" in two_six
     assert "kies die dan bij \"Afgehandelde wijziging\"" in guide and "kies haar dan" not in guide and '.".' not in guide
     assert "tot dan blijft de wijziging zelf als ingevoerd staan" not in guide and "naast haar terugzetregel" in guide
 
 
-# --- the second review round of Task 35 ---
+# --- a put-back of a change that two confirmations asked, and what the documents say of a put-back that is refused ---
 
 def test_a_tick_of_a_change_two_confirmations_asked_is_not_taken_back_after_its_put_back(tmp_path, madeup_out):
-    """The checkers' sequence through the page's handlers (second review round, K11): MU08's confirmation came in twice, so its price
-    is one row of two cases. The buyer ticks it and presses "Oude waarde op de lijst zetten"; "Weer op de lijst zetten" on the change then says
-    K4's note in both languages and writes nothing, and the put-back stays on the list; the same once the put-back was dropped."""
+    """Through the page's handlers: MU08's confirmation came in twice, so its price is one row of two cases. The buyer ticks it and
+    presses "Oude waarde op de lijst zetten"; "Weer op de lijst zetten" on the change then says in both languages that the change was
+    put back, and writes nothing, and the put-back stays on the list; the same once the put-back was dropped."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     again = open_upload_case(d.settings.cases_root, [madeup_out / "MU08_conf.pdf"], "250108", "confirmation", datetime(2026, 11, 12, 9, 30))
     record_dispositions(again, run_case(again, d))
@@ -1133,10 +1136,11 @@ def test_a_tick_of_a_change_two_confirmations_asked_is_not_taken_back_after_its_
             ("12.70", "entered"), ("12.50", "dropped" if dropped else "open")]
 
 
-def test_the_documents_say_what_the_second_review_round_settled():
-    """The manual and by_hand's docstring after the second review round: K2's refusal says how it lifts (K13, 2.6 and the Dutch guide),
-    the guard of K10, the time that counts for a look is when the aid filed it (K14, 2.6, 3.10 and the docstring), the export beside
-    the new PDF (K16, 2.1, 2.6 and Change.marked_by) and the 7 days per confirmation (K17)."""
+def test_the_documents_describe_a_refused_put_back_and_a_tick_by_the_aid():
+    """The manual and by_hand's docstring: the refusal of a put-back behind a newer change says how it lifts (2.6 and the Dutch
+    guide), a put-back that would not reach the list is refused and nothing is written (2.6), the time that counts for a look is when
+    the aid filed it (2.6, 3.10 and the docstring), an export counts beside the new PDF (2.1, 2.6 and Change.marked_by), and the 7
+    days count for each confirmation (2.6)."""
     import inspect
 
     import aid.execution.by_hand as by_hand
@@ -1165,12 +1169,12 @@ def test_the_documents_say_what_the_second_review_round_settled():
     assert "for that confirmation" in two_six and "for that order" not in two_six
 
 
-# --- the third review round of Task 35 ---
+# --- what the documents say while the list cannot be read, after a stop of the aid, and of a change undone a second time ---
 
-def test_the_documents_say_what_the_third_review_round_settled():
-    """The manual after the third review round: 2.5 says what happens while the list cannot be read (K24, since the fourth round
-    K30's sentence); 2.6's advice after a stop names a lapsed sign-in of the mailbox (K24); 2.6 and the Dutch guide say what K20 to
-    K23 make true, and the promises that no longer hold are gone."""
+def test_the_manual_describes_a_list_that_cannot_be_read_and_a_new_put_back():
+    """The manual: 2.5 says what happens while the list cannot be read; 2.6's advice after a stop names a lapsed sign-in of the
+    mailbox; 2.6 and the Dutch guide say when a put-back is not needed, when the assistant cannot make it and the buyer puts the
+    old value back, and when a press makes a new put-back, and promise nothing that does not hold."""
     manual = manual_sections()
     two_five, two_six, guide = manual["2.5"], manual["2.6"], manual["7"]
     assert "While the list cannot be read" in two_five and "amber" in two_five
@@ -1186,11 +1190,11 @@ def test_the_documents_say_what_the_third_review_round_settled():
     assert "voer die dan in Exact in en vink die af" in guide and "zet de oude waarde dan zelf terug in Exact" in guide
 
 
-def test_the_documents_say_what_the_fourth_review_round_settled():
-    """The manual and the writer's docstring after the fourth review round: 2.5 says that while the list cannot be read no prepared
-    change counts as made, with the line's reason (K30), in place of the sentence that only a waiting put-back counts as entered; 2.6's
-    advice after a stop or a lapsed sign-in says when to check (K33); 3.10, in both its paragraphs on the undo, and the writer's
-    docstring say that "Oude waarde op de lijst zetten" undoes an entry a second time (K33), and 3.10 names the recipe's limits (K33)."""
+def test_the_documents_describe_a_second_undo_and_its_limits():
+    """The manual and the writer's docstring: 2.5 says that while the list cannot be read no prepared change counts as made, with the
+    line's reason, and not that only a waiting put-back counts as entered; 2.6's advice after a stop or a lapsed sign-in says when to
+    check; 3.10, in both its paragraphs on the undo, and the writer's docstring say that "Oude waarde op de lijst zetten" undoes an
+    entry a second time, and 3.10 names the recipe's limits."""
     import aid.execution.writer as writer
 
     manual = manual_sections()
@@ -1209,14 +1213,14 @@ def test_the_documents_say_what_the_fourth_review_round_settled():
     assert "undoes an entry a second time once its first put-back was replaced or dropped and nothing newer stands in the way" in doc
 
 
-# --- the redesign of the page (chunk 4): the answer of the tick buttons in view, the label on the page's timer ---
+# --- the answer of the tick buttons in view, the label on the page's timer ---
 
 def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_path, madeup_out):
-    """B4.1 of the redesign: the note that answers every press of the list stands right under the pair of tick buttons above the
-    rows, in one column (hand-actions) that the page's style keeps at the top of the window while the list scrolls; that pair holds
-    the one filled button of the tab, and the pair under the rows is small and secondary. The confirmations to attach in Exact, a
-    task of every day, stand before the handled changes, under a heading of their own with a line that counts them, and the block
-    of the style rule stays the last child of the tab."""
+    """The note that answers every press of the list stands right under the pair of tick buttons above the rows, in one column
+    (hand-actions) that the page's style keeps at the top of the window while the list scrolls; that pair holds the one filled button
+    of the tab, and no second pair stands under the rows. The confirmations to attach in Exact, a task of every day, stand before the
+    handled changes, under a heading of their own with a line that counts them, and the block of the style rule stays the last child
+    of the tab."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
     tab = hand_tab(page)
@@ -1272,8 +1276,8 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
 
 
 def test_the_texts_say_there_is_no_connection_to_exact_yet():
-    """The target design of 2 December 2026: the aid writes into Exact once it is connected. So no text says that it never
-    writes there; each says that there is no connection yet, and the manual and the README say what the aid does once there is."""
+    """The aid is meant to write into Exact once it is connected. So no text says that it never writes there; each says that there is
+    no connection yet, and the manual and the README say what the aid does once there is."""
     manual, readme = Path("aid/MANUAL.md").read_text(encoding="utf-8"), Path("aid/README.md").read_text(encoding="utf-8")
     for words in ('It writes nothing in Exact yet, because there is no connection to Exact (section 3.10). Once connected, it writes changes '
                   'within the margins itself, writes what the buyer accepts with the button on "In Exact invoeren", and sets the order to '
@@ -1311,11 +1315,11 @@ def test_the_texts_say_there_is_no_connection_to_exact_yet():
 
 
 def test_the_hand_tab_label_follows_the_list_and_leaves_the_ticks(tmp_path, madeup_out):
-    """B4.2 of the redesign: the page's timer gives the tab its label with the number of open changes, as a read of the list gives it,
-    and a line under the intro while changes came in that the list on screen does not hold (its rows as the last read showed them),
-    through a handler of its own (hand_label_ticked) that reads the list, writes nothing and gives neither the rows, the note nor the
-    blocks, so that the buyer's ticks stay as they are; that line goes when the list on screen is read again (hand_new_cleared). Neither
-    is on a page opened on a public share link or without a settings file."""
+    """The page's timer gives the tab its label with the number of open changes, as a read of the list gives it, and a line under the
+    intro while changes came in that the list on screen does not hold (its rows as the last read showed them), through a handler of
+    its own (hand_label_ticked) that reads the list, writes nothing and gives neither the rows, the note nor the blocks, so that the
+    buyer's ticks stay as they are; that line goes when the list on screen is read again (hand_new_cleared). Neither is on a page
+    opened on a public share link or without a settings file."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=("MU14",))
     tab = hand_tab(page)
@@ -1375,13 +1379,13 @@ def test_the_hand_tab_label_follows_the_list_and_leaves_the_ticks(tmp_path, made
 
 
 def test_the_style_keeps_the_pair_in_view_and_gives_each_standing_line_its_look(tmp_path, madeup_out):
-    """The style rules of aid/review/look.py for the parts of chunk 4 (spec 3.5): the column of the top pair and its answer
-    (hand-actions) stays at the top of the window on the page's ground while the list scrolls, above the tick rows that pass under
-    it, which needs the page's container to clip what overflows rather than hide it; a tick box or a copy button the keyboard reaches stops 148 px
-    under the top of the window, below that column; the line of the changes that came in (hand-new) has the look of every standing
-    message, a notice; the sentence in the place of an empty table (files-empty, as the three of Beoordelen) is muted; and a button
-    beside a field, as "Groep invoeren" beside the dropdown of the blocks, stands level with the field, not with its
-    label: the page library's row puts its parts at the top."""
+    """The style rules of aid/review/look.py for In Exact invoeren and Bestanden: the column of the top pair and its answer
+    (hand-actions) stays at the top of the window on the page's ground while the list scrolls, above the tick rows that pass under it,
+    which needs the page's container to clip what overflows rather than hide it; a tick box or a copy button the keyboard reaches
+    stops 148 px under the top of the window, below that column; the line of the changes that came in (hand-new) has the look of every
+    standing message, a notice; the sentence in the place of an empty table (files-empty, as the three of Beoordelen) is muted; and a
+    button beside a field, as "Groep invoeren" beside the dropdown of the blocks, stands level with the field, not with its label: the
+    page library's row puts its parts at the top."""
     from aid.review import look
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
@@ -1426,7 +1430,7 @@ def test_the_style_keeps_lijst_vernieuwen_on_one_line(tmp_path, madeup_out):
         assert isinstance(button, gr.Button) and button.value == NL["refresh"] and button.elem_id == refresh_id
 
 
-# --- the tab 'Bestanden' (Task 37): files given on the page, and what became of them ---
+# --- the tab 'Bestanden': files given on the page, and what became of them ---
 
 FILES_HANDLERS = {"files_opened", "file_given", "file_chosen", "file_duplicate_checked", "file_rechecked", "files_relabel"}
 FILES_OPENED = ("intro", "table", "note", "kept")           # what files_opened gives, in the order of its outputs
@@ -1474,10 +1478,10 @@ def files_of(*folders: Path) -> dict:
 
 
 def test_a_confirmation_given_on_the_tab_shows_its_case_after_a_pass(tmp_path, madeup_out):
-    """Rules 1 to 3 of Task 37: the confirmation given on the tab lies whole in the watched folder of the settings under its own name,
-    and the page wrote nothing else, no case and nothing in the PO store. The runner's next pass opens its case as for any file saved
-    there, and the list "Laatst verwerkt" then names it in the page's language, with what the case is now (findings 3 and 4 of the
-    owner's test); the same confirmation given again is received before, the newest line first."""
+    """The confirmation given on the tab lies whole in the watched folder of the settings under its own name, and the page wrote
+    nothing else, no case and nothing in the PO store. The runner's next pass opens its case as for any file saved there, and the list
+    "Laatst verwerkt" then names it in the page's language, with what the case is now; the same confirmation given again is received
+    before, the newest line first."""
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     root, watched = d.settings.cases_root, d.settings.watched_folder
     kept = files_of(root, d.store.root, tmp_path / "po_store")
@@ -1487,7 +1491,7 @@ def test_a_confirmation_given_on_the_tab_shows_its_case_after_a_pass(tmp_path, m
     assert given["note"] == ("MU01\\_conf\\.pdf staat in de wachtrij. De uitkomst verschijnt na verwerking onder Laatst verwerkt.")
     assert given["upload"] == {"__type__": "update", "value": None} and given["table"]["data"] == []
     assert [path.name for path in watched.iterdir()] == ["MU01_conf.pdf"] and (watched / "MU01_conf.pdf").read_bytes() == conf
-    assert Path(upload).exists() and files_of(root, d.store.root, tmp_path / "po_store") == kept       # rule 2
+    assert Path(upload).exists() and files_of(root, d.store.root, tmp_path / "po_store") == kept       # the page wrote nothing else
     _pass(_Loop(d))
     assert files_opened(page, "nl")["table"] == {"headers": ["Tijd", "Bestand", "Wat de assistent deed"], "data": [
         ["12-11-2026 09:00", "MU01_conf.pdf", "Zaak geopend voor inkooporder 250101. Nu: vanzelf afgesloten."]]}
@@ -1502,8 +1506,8 @@ def test_a_confirmation_given_on_the_tab_shows_its_case_after_a_pass(tmp_path, m
 
 
 def test_the_files_tab_offers_nothing_on_a_share_link(tmp_path, madeup_out):
-    """Rule 7: on a public share link and without a settings file the tab says only that it is not available, as the settings tab does,
-    and none of its handlers is on the page."""
+    """On a public share link and without a settings file the tab says only that it is not available, as the settings tab does, and
+    none of its handlers is on the page."""
     for share, file, key in ((True, True, "settings_share"), (False, False, "settings_no_file")):
         page, prepared, d = tab_page(tmp_path / key, madeup_out, cases=(), share=share, file=file)
         tab = files_tab(page)
@@ -1516,10 +1520,10 @@ def test_the_files_tab_offers_nothing_on_a_share_link(tmp_path, madeup_out):
 
 
 def test_the_upload_field_takes_any_file_and_the_tab_answers_in_its_language(tmp_path, madeup_out):
-    """Amendment 8: the upload field takes any file, so that the page library refuses none in English before the handler runs: a .docx
-    and an empty file pass its preprocessing, and the tab answers with the brief's sentences in the page's language, the name of the
-    file as it was given and shown as it is. A refused file writes nothing. A press without a file says so. With the export's columns
-    set, a spreadsheet is taken and the sentence of the types names the export (amendment 1)."""
+    """The upload field takes any file, so that the page library refuses none in English before the handler runs: a .docx and an empty
+    file pass its preprocessing, and the tab answers with its own sentences in the page's language, the name of the file as it was
+    given and shown as it is. A refused file writes nothing. A press without a file says so. With the export's columns set, a
+    spreadsheet is taken and the sentence of the types names the export."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     [field] = [block for block in inside(files_tab(page)) if isinstance(block, gr.File)]
@@ -1548,12 +1552,12 @@ def test_the_upload_field_takes_any_file_and_the_tab_answers_in_its_language(tmp
 
 
 def test_the_files_tab_stands_before_the_settings_and_is_wired(tmp_path, madeup_out):
-    """The tab 'Bestanden' stands between 'In Exact invoeren' and 'Instellingen' (amendment 4): the four tabs in their order. It has
-    fixed controls only: the title, the intro, the upload field and its button, which is inactive while no file is chosen (ruling O9),
-    the note, then the heading "Laatst verwerkt" with "Lijst vernieuwen", the table and the sentence in its place while it has no line
-    (the redesign's B4.4), and what the tab keeps for the session. The list is read when the page loads, when the tab is selected and
-    with "Lijst vernieuwen"; the button gives the file and reads the list; the field makes the button active or inactive; the
-    language switch relabels everything and clears the note."""
+    """The tab 'Bestanden' stands between 'Prijslijst' and 'Instellingen': the five tabs in their order. It has fixed controls only:
+    the title, the intro, the upload field and its button, which is inactive while no file is chosen, the note, then the heading
+    "Laatst verwerkt" with "Lijst vernieuwen", the table and the sentence in its place while it has no line, and what the tab keeps
+    for the session. The list is read when the page loads, when the tab is selected and with "Lijst vernieuwen"; the button gives the
+    file and reads the list; the field makes the button active or inactive; the language switch relabels everything and clears the
+    note."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     tab = files_tab(page)
@@ -1617,13 +1621,13 @@ def applied(page, name: str, *args) -> None:
 
 
 def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
-    """B2.4 of the redesign, with B3.8: on each tab the headings the page shows follow its one h1, the tool's name in the head of the
-    page, without skipping a level: an h2 heads each block of a tab and an h3 only a part inside a block. Each tab is walked as the
-    buyer sees it once the page has read it: "Beoordelen" with a case in review chosen (its decisions, then its documents and the
-    comparison with its three lists), "In Exact invoeren" with the confirmations to attach, which chunk 4 heads with an h2,
-    "Prijslijst" with a supplier's stored prices and the part of its price list shown (it has no heading), and "Bestanden" with its
-    two blocks, "Bestand toevoegen" and "Laatst verwerkt". The sections of "Instellingen" have a test of their own in
-    test_settings_tab.py, and "Beoordelen" with a write to undo, whose part has an h3, is walked in test_review.py (B3.8)."""
+    """On each tab the headings the page shows follow its one h1, the tool's name in the head of the page, without skipping a level:
+    an h2 heads each block of a tab and an h3 only a part inside a block. Each tab is walked as the buyer sees it once the page has
+    read it: "Beoordelen" with a case in review chosen (the case list, its documents, the comparison with its three lists, then its
+    decisions), "In Exact invoeren" with the confirmations to attach, which have an h2, "Prijslijst" with a supplier's stored prices
+    and the part of its price list shown (it has no heading), and "Bestanden" with its two blocks, "Bestand toevoegen" and "Laatst
+    verwerkt". The sections of "Instellingen" have a test of their own in test_settings_tab.py, and "Beoordelen" with a write to undo,
+    whose part has an h3, is walked in test_review.py."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, article_columns=ARTICLE_COLUMNS, article_decimal_comma=True)
     assert [block.value for block in page.blocks.values() if isinstance(block, gr.Markdown) and str(block.value).startswith("# ")] == [
@@ -1642,7 +1646,7 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     applied(page, "pricelist_supplier_chosen", "S01", None, "nl")
     tabs = {block.id: block for block in page.blocks.values() if isinstance(block, gr.Tab)}
     shown = {name: shown_headings(tabs[name]) for name in ("beoordelen", "invoeren", "prijslijst", "bestanden")}
-    # Beoordelen in layout B (round 2 of the redesign): the case list, the documents with the comparison under them, the decisions
+    # Beoordelen: the case list, the documents with the comparison under them, the decisions
     assert shown == {"beoordelen": [f"## {NL['review_cases']}", f"## {NL['documents']}", f"## {NL['record']}", f"### {NL['flags']}",
                                     f"### {NL['uncompared']}", f"### {NL['matches']}", f"## {NL['decisions']}"],
                      "invoeren": [f"## {NL['hand_confirmations']}"], "prijslijst": [],
@@ -1653,8 +1657,8 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
 
 
 def test_the_intro_names_the_export_only_while_its_columns_are_set(tmp_path, madeup_out):
-    """Amendment 1: the tab's intro names the export from Exact only while export_columns is set, read from the settings file as it is
-    now, so that a save of part 2 of the block "Koppeling met Exact" shows at the next read of the tab."""
+    """The tab's intro names the export from Exact only while export_columns is set, read from the settings file as it is now, so that
+    a save of part 2 of the block "Koppeling met Exact" shows at the next read of the tab."""
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     assert files_opened(page, "nl")["intro"] == NL["files_intro"] and "export" not in NL["files_intro"] + EN["files_intro"]
     update_settings_file(tmp_path / "settings.json", {"export_columns": EXPORT_COLUMNS})       # as part 2 of the block saves them
@@ -1662,9 +1666,9 @@ def test_the_intro_names_the_export_only_while_its_columns_are_set(tmp_path, mad
 
 
 def test_a_try_out_given_on_the_tab_is_a_case_marked_as_a_try_out(tmp_path, madeup_out):
-    """Amendment 9: a try-out confirmation given on the tab is handled as any file, and its line is marked as Task 33 marks its case.
-    Ruling O10 (c): the mark stands behind every line that names a case made from a try-out, the outcomes guess and recheck as well,
-    and behind no line of a supplier's case. What the case is now follows the mark (findings 3 and 4 of the owner's test)."""
+    """A try-out confirmation given on the tab is handled as any file, and its line is marked as its case is. The mark stands behind
+    every line that names a case made from a try-out, the outcomes guess and recheck as well, and behind no line of a supplier's case.
+    What the case is now follows the mark."""
     from aid.review.intake import append
     from aid.tryout import confirmation_pdf, made_from
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=(), test_mode=True, authorization_limit=None)
@@ -1687,10 +1691,10 @@ def test_a_try_out_given_on_the_tab_is_a_case_marked_as_a_try_out(tmp_path, made
 
 def test_a_list_that_cannot_be_read_says_so_and_leaves_the_table(tmp_path, madeup_out):
     """An intake file that cannot be read leaves the table as it was, and the note names the class of the error, as the tab In Exact
-    invoeren says it. Ruling O13: the next read that succeeds clears that note, and only that note. Ruling O10 (c): a give while the file
-    cannot be read gives the file and leaves the table, and so does a language switch, whose note then names the error in the new
-    language; the table stays as it was, its headers too, until the list can be read. Ruling O19: such a switch keeps the upload given
-    last, and a file given between a read that failed and one that succeeds keeps its note."""
+    invoeren says it. The next read that succeeds clears that note, and only that note. A give while the file cannot be read gives the
+    file and leaves the table, and so does a language switch, whose note then names the error in the new language; the table stays as
+    it was, its headers too, until the list can be read. Such a switch keeps the upload given last, and a file given between a read
+    that failed and one that succeeds keeps its note."""
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     intake_file = d.settings.cases_root / INTAKE_FILE
     intake_file.mkdir(parents=True)
@@ -1710,7 +1714,7 @@ def test_a_list_that_cannot_be_read_says_so_and_leaves_the_table(tmp_path, madeu
     given = file_given(page, upload, "nl", again["kept"])
     assert given["note"].startswith("MU01\\_conf\\.pdf staat in de wachtrij.") and given["table"] == {"__type__": "update"}
     assert [path.name for path in d.settings.watched_folder.iterdir()] == ["MU01_conf.pdf"] and given["kept"]["failed"] is False
-    # ruling O19: a language switch that cannot read the list keeps the upload given last, so that the same upload again gives nothing
+    # a language switch that cannot read the list keeps the upload given last, so that the same upload again gives nothing
     relabelled = files_relabel(page, "en", given["kept"])
     assert relabelled["kept"] == {"last": given["kept"]["last"], "failed": True}
     assert file_given(page, upload, "en", relabelled["kept"])["note"] == {"__type__": "update"}
@@ -1723,11 +1727,11 @@ def test_a_list_that_cannot_be_read_says_so_and_leaves_the_table(tmp_path, madeu
 
 
 def test_one_press_gives_one_file_and_its_note_stays(tmp_path, madeup_out):
-    """Ruling O9 (finding 10): "Aan de assistent geven" is active only while a file is chosen. A second give of the same upload (a double
-    click sends the same uploaded file twice) puts nothing into the watched folder and leaves the note of the first, and so does a
-    press that finds the field emptied by the press before it; a call without a file when no give came before it says 'Kies eerst een
-    bestand.'. The same file chosen again is a new upload (the page library writes it anew), given again under the name _2, which its
-    note names (ruling O10 (c)); a refused file's note stays the same way."""
+    """"Aan de assistent geven" is active only while a file is chosen. A second give of the same upload (a double click sends the same
+    uploaded file twice) puts nothing into the watched folder and leaves the note of the first, and so does a press that finds the
+    field emptied by the press before it; a call without a file when no give came before it says 'Kies eerst een bestand.'. The same
+    file chosen again is a new upload (the page library writes it anew), given again under the name _2, which its note names; a
+    refused file's note stays the same way."""
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     watched = d.settings.watched_folder
     chosen = handler(page, "file_chosen")
@@ -1759,12 +1763,11 @@ NAMES = ["# kop.docx", "1. lijst.docx", "- streep.docx", "+ plus.docx", "www.exa
 
 
 def test_the_note_shows_the_name_as_it_is(tmp_path, madeup_out):
-    """Ruling O12 (finding 13): every character of the file's name that Markdown or HTML reads is made harmless, at the start of the line
-    too, so that the note shows the name as text, without a heading, a list, a quote, code, emphasis, a link, an entity or a formula,
-    and with its spaces: rendered (with strike-through, as the page library renders it), the note is one paragraph that reads as the
-    name and the sentence once its white space is folded as a browser folds it; no mark of an autolink is left; the note shows no
-    formula at all (ruling O19: the white space is folded before the comparison, so that only the no-break spaces keep a name's
-    spaces)."""
+    """Every character of the file's name that Markdown or HTML reads is made harmless, at the start of the line too, so that the note
+    shows the name as text, without a heading, a list, a quote, code, emphasis, a link, an entity or a formula, and with its spaces:
+    rendered (with strike-through, as the page library renders it), the note is one paragraph that reads as the name and the sentence
+    once its white space is folded as a browser folds it; no mark of an autolink is left; the note shows no formula at all. The white
+    space is folded before the comparison, so that only the no-break spaces keep a name's spaces."""
     from markdown_it import MarkdownIt
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
@@ -1800,8 +1803,8 @@ def label_patterns() -> dict[str, re.Pattern]:
 # The references to sections 2.7 and 2.8 in the manual, section by section, each read by hand: each one to 2.7 is to the tab "Bestanden"
 # or to what its table says (the lines of intake.jsonl, a file set aside after 30 days), each one to 2.8 to the settings on the page. A
 # reference added, moved or taken away fails the test until it is read and counted here.
-# The merge with Task 41 added three, read as the others: in 2.5 the grey banner's line names the tab "Bestanden" (2.7), and in the
-# cart's walk of 3.17 step 2 names that tab (2.7) and step 3 the settings of the tab "Instellingen" (2.8).
+# Among them: in 2.5 the grey banner's line names the tab "Bestanden" (2.7), and in the cart's walk of 3.17 step 1 names that tab
+# (2.7) and step 3 the settings of the tab "Instellingen" (2.8).
 REFERENCES = {"1": {"2.7": 1}, "2.2": {"2.7": 2, "2.8": 1}, "2.3": {"2.8": 1}, "2.5": {"2.7": 1}, "3.1": {"2.7": 3}, "3.2": {"2.8": 2},
               "3.3": {"2.7": 1}, "3.6": {"2.7": 2}, "3.7": {"2.7": 1, "2.8": 2}, "3.12": {"2.7": 3}, "3.13": {"2.7": 3}, "3.16": {"2.8": 1},
               "3.14": {"2.7": 1}, "3.17": {"2.7": 8, "2.8": 3}, "4.1": {"2.8": 1}, "4.2": {"2.8": 2}, "4.5": {"2.7": 1},
@@ -1811,12 +1814,12 @@ REFERENCES = {"1": {"2.7": 1}, "2.2": {"2.7": 2, "2.8": 1}, "2.3": {"2.8": 1}, "
 
 
 def test_the_documents_say_what_the_files_tab_does():
-    """The manual's new section 2.7 quotes the tab word for word, its settings section is 2.8 and every reference follows; the hint of a
-    case that waits for its order names the tab (amendment 2), in 2.2 and in the Dutch guide, and no sentence tells the buyer any more
-    to drag or save a document into the folder the aid reads; the guide gives the brief's sentence and the cart's (amendment 5).
-    Ruling O10 (b): every label that the table of 2.7 quotes is a label of the tab, and every label of the tab is quoted there; every
-    quote of the guide's paragraph "Bestanden" is a text of the page or a part of one; and the references to 2.7 and 2.8 are those
-    read by hand (REFERENCES)."""
+    """The manual's section 2.7 quotes the tab word for word, its settings section is 2.8 and every reference follows; the hint of a
+    case that waits for its order names the tab, in 2.2 and in the Dutch guide, and no sentence tells the buyer to drag or save a
+    document into the folder the aid reads; the guide says to give on the tab a document that does not come in by itself, and the
+    export for a cart. Every label that the table of 2.7 quotes is a label of the tab, and every label of the tab is quoted there;
+    every quote of the guide's paragraph "Bestanden" is a text of the page or a part of one; and the references to 2.7 and 2.8 are
+    those read by hand (REFERENCES)."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     files = manual["2.7"]
     patterns = label_patterns()
@@ -1837,7 +1840,7 @@ def test_the_documents_say_what_the_files_tab_does():
             if found := len(re.findall(rf"(?<![\d.]){re.escape(target)}(?!\d)", body)):
                 references.setdefault(number, {})[target] = found
     assert references == REFERENCES
-    # rulings O3, O8, O11 and O14: what the table shows, a file set aside, the lines that wait, a pass cut off
+    # what the table shows, a file set aside, the lines that wait, a pass cut off
     assert "the last 20 lines" in files and "each case checked again" in files and "names its document alone, without its e-mail" in files
     assert "30 days after its first line" in files and "starts its 30 days anew" in files
     assert "for 30 days" in manual["3.13"] and "\"Export uit Exact zonder orderregels: niets gedaan\"" in manual["3.13"]
@@ -1846,7 +1849,8 @@ def test_the_documents_say_what_the_files_tab_does():
     assert "stopped in the middle of a pass" in manual["4.5"] and "and so does a file it could not read for 30 days" in manual["3.17"]
     assert "a line for each document, each attachment of an e-mail and each case checked again" in files
     assert f"as \"{NO_ORDER_LINES}\"" in manual["3.13"]                         # the digest's reason as the scan gives it
-    # the second review round: O18 (a set-aside told three times), O20 (30 days in the older sentences), O21 and O22
+    # a file set aside, as the digest and the log name it, the 30 days in the other sections, what a pass cut off leaves, and the
+    # marks that a file's name loses
     assert f"as \"{SET_ASIDE_REASON.format(n=30)}\"" in files and f"as \"{SET_ASIDE_REASON.format(n=30)}\"" in manual["3.6"]
     assert "not read after 30 days; moved to processed/" in manual["3.6"] and "a line that waits because the file cannot be written" in manual["3.6"]
     assert "for 30 days, so once the layout is right within that time" in manual["3.12"]
@@ -1868,7 +1872,7 @@ def test_the_documents_say_what_the_files_tab_does():
     assert "een export uit Exact (Excel of csv)" in files and "3.17" in files and "--share" in files
     assert "\"Inkooporder 250101 is binnen: de wachtende zaak is opnieuw gecontroleerd\"" in files
     assert "The page has five tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Prijslijst\" (section 4.3), " \
-           "\"Bestanden\" (section 2.7) and \"Instellingen\" (section 2.8)." in manual["2.2"]         # the tab Prijslijst came with Task 42
+           "\"Bestanden\" (section 2.7) and \"Instellingen\" (section 2.8)." in manual["2.2"]
     assert f"\"{NL['waiting_hint:po'].format(number='250101')}\"" in manual["2.2"]
     assert "geef dan de pdf of de e-mail van Exact op het tabblad Bestanden" in manual["7"]
     for words in ("folder the assistant reads", "sleep dan de pdf", "save the PDFs into `inbox/`", "sla het op in de map inbox",
@@ -1885,16 +1889,16 @@ def test_the_documents_say_what_the_files_tab_does():
     assert "tab \"Bestanden\"" in readme and "intake.jsonl" in readme
 
 
-# --- the redesign of the page (chunk 4): the table of the tab 'Bestanden' on the page's timer, a sentence in place of an empty one ---
+# --- the table of the tab 'Bestanden' on the page's timer, a sentence in place of an empty one ---
 
 def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
-    """B4.4 of the redesign: the page's timer reads the table "Laatst verwerkt" again every 30 seconds, as files_opened reads it, so
-    that what the runner did with a file given shows within a minute without a press, through a handler of its own (files_ticked)
-    that gives the table, shown while it has a line, and the sentence in its place while it has none (files-empty), and nothing else:
-    neither the field, the note nor what the tab keeps. It runs as well with every other read of the table (the page loaded, the tab
-    selected, "Lijst vernieuwen", "Aan de assistent geven", the language switch), so that the table and the sentence never stand
-    together; it writes nothing, and an intake file that cannot be read leaves both as they are. The drop zone is 120 px high (round 2). None
-    of it is on a page opened on a public share link or without a settings file, where the tab keeps its one line."""
+    """The page's timer reads the table "Laatst verwerkt" again every 30 seconds, as files_opened reads it, so that what the runner
+    did with a file given shows within a minute without a press, through a handler of its own (files_ticked) that gives the table,
+    shown while it has a line, and the sentence in its place while it has none (files-empty), and nothing else: neither the field, the
+    note nor what the tab keeps. It runs as well with every other read of the table (the page loaded, the tab selected, "Lijst
+    vernieuwen", "Aan de assistent geven", the language switch), so that the table and the sentence never stand together; it writes
+    nothing, and an intake file that cannot be read leaves both as they are. The drop zone is 120 px high. None of it is on a page
+    opened on a public share link or without a settings file, where the tab keeps its one line."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     tab = files_tab(page)
@@ -1902,7 +1906,7 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
     table, empty, refresh, give = (by_id[f"files-{part}"] for part in ("table", "empty", "refresh", "give"))
     assert tab.children[tab.children.index(table) + 1] is empty                  # the sentence stands in the place of the table
     assert (empty.value, empty.visible, empty.elem_classes, table.visible) == (NL["files_empty"], False, ["empty-line"], True)
-    assert by_id["files-upload"].height == 120                                   # round 2 of the redesign: 120 px
+    assert by_id["files-upload"].height == 120                                   # the height of the drop zone
     [timer] = [block for block in page.blocks.values() if isinstance(block, gr.Timer)]
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [opened] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "files_opened"]
@@ -1951,7 +1955,7 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
     assert "elke 30 seconden" in guide and "druk op \"Lijst vernieuwen\" om het te zien" not in guide
 
 
-# --- the tab 'Prijslijst' and the one press for the article prices of a price list (Task 42) ---
+# --- the tab 'Prijslijst' and the one press for the article prices of a price list ---
 
 from datetime import timedelta  # noqa: E402
 
@@ -2026,11 +2030,10 @@ def pricelist_page(tmp_path: Path, madeup_out: Path, cases=(), **values) -> tupl
 
 
 def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_path, madeup_out):
-    """The tab's flow (amendment 4): the export of a supplier's articles is given and stored; the supplier's price list is viewed, which
-    writes nothing (rule 3); the press puts exactly the changes of the view on the list In Exact invoeren and keeps the list's columns
-    for the supplier (rules 4 and 9), beside the stored prices and never in the settings file (ruling Z9 of the review round), and
-    shows the table again with what became of each row (ruling Z10); a price ticked as entered is the current price at the next view
-    (amendment 2)."""
+    """The tab's flow: the export of a supplier's articles is given and stored; the supplier's price list is viewed, which writes
+    nothing; the press puts exactly the changes of the view on the list In Exact invoeren and keeps the list's columns for the
+    supplier, beside the stored prices and never in the settings file, and shows the table again with what became of each row; a price
+    ticked as entered is the current price at the next view."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     opened = called(page, "pricelist_opened", PRICELIST_OPENED, None, "nl")
@@ -2060,9 +2063,9 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
                                "data": [["KM-1001", "12,50", "12,70", "prijs verandert"], ["KM-1002", "8,00", "8,00", "ongewijzigd"],
                                         ["KM-9999", "", "", "artikel niet bekend in Exact"]]}
     assert viewed["note"] == ("1 prijs verandert, 1 blijft gelijk, 1 rij overgeslagen. "
-                              f"{NL['pricelist_unknown_one'].format(articles='KM' + chr(92) + '-9999')}")   # the line of new articles (17 November)
+                              f"{NL['pricelist_unknown_one'].format(articles='KM' + chr(92) + '-9999')}")   # the line of new articles
     assert viewed["carry"] == {"__type__": "update", "interactive": True} and viewed["viewed"]["supplier"] == "S01"
-    assert files_of(tmp_path) == before                                                    # rule 3: a view writes nothing anywhere
+    assert files_of(tmp_path) == before                                                    # a view writes nothing anywhere
     clock.later(1)
     settings_before = (tmp_path / "settings.json").read_bytes()
     done = called(page, "pricelist_carried_out", CARRIED_OUT, listed, "S01", *OWN, viewed["viewed"], "nl")
@@ -2077,7 +2080,7 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
     assert (tmp_path / "settings.json").read_bytes() == settings_before                      # the press never changes the settings file
     written = sorted(path.relative_to(root).as_posix() for path in files_of(root))
     [table] = [name for name in written if re.fullmatch(r"pricelists/2026-11-20/comparison_20261120T093100_[0-9a-f]{8}\.csv", name)]
-    assert [name for name in written if name != table] == [                                 # P27: the press is recorded with its table
+    assert [name for name in written if name != table] == [                                 # the press is recorded with its table
         "exact/article_prices.json", "exact/pricelist_columns.json", "prepared/prepared_changes.csv", "pricelists/2026-11-20/write_log.jsonl",
         "pricelists/record.jsonl"]
     # the tab In Exact invoeren shows the row, and the same press again changes nothing more
@@ -2085,7 +2088,7 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
     again = called(page, "pricelist_carried_out", CARRIED_OUT, listed, "S01", *OWN, None, "nl")
     assert again == {"table": SAME, "note": SAME, "carry": {"__type__": "update", "interactive": False}, "viewed": None}
     assert len(WriteLog(root / "pricelists" / "2026-11-20").entries()) == 1
-    # the same list viewed and carried out again adds no row to the list (rule 5)
+    # the same list viewed and carried out again adds no row to the list
     clock.later(1)
     second = called(page, "pricelist_shown", PRICELIST_SHOWN, listed, "S01", *OWN, "nl")
     assert second["table"]["data"][0] == ["KM-1001", "12,50", "12,70", "prijs verandert"]     # not entered yet: Exact holds the old price
@@ -2109,10 +2112,9 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
 
 
 def test_a_carry_out_gives_the_tab_in_exact_invoeren_its_count_at_once(tmp_path, madeup_out):
-    """Finding P4 of the rehearsal of 16 November: after "Op de lijst In Exact invoeren zetten" the label "In Exact invoeren (n)"
-    followed only at the page's timer, up to 30 seconds later. The press is followed by the read of that label alone
-    (hand_label_read, which the tab returns), without the queue, so that hand_label_ticked stays bound once, to the timer, and
-    nothing the buyer ticked on that tab is touched."""
+    """After "Op de lijst In Exact invoeren zetten" the label "In Exact invoeren (n)" follows at once, not only at the page's timer,
+    which can be 30 seconds later. The press is followed by the read of that label alone (hand_label_read, which the tab returns),
+    without the queue, so that hand_label_ticked stays bound once, to the timer, and nothing the buyer ticked on that tab is touched."""
     gr = import_gradio()
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     tab = hand_tab(page)
@@ -2141,10 +2143,10 @@ def test_a_carry_out_gives_the_tab_in_exact_invoeren_its_count_at_once(tmp_path,
 
 
 def test_the_copy_buttons_are_bound_before_the_read_of_the_list(tmp_path, madeup_out):
-    """Finding P5 of the rehearsal of 16 November: rows that a price list had just put on the list showed for about a second without
-    their copy buttons, because the client runs the listeners of the tab's selection in the order they were bound, and the read of
-    the copy buttons (copies_opened, without the queue) came after three reads on the queue. It is bound before the read of the
-    list, so that the buttons are there when the rows arrive."""
+    """The client runs the listeners of the tab's selection in the order they were bound. While the read of the copy buttons
+    (copies_opened, without the queue) came after three reads on the queue, rows that a price list had just put on the list showed for
+    about a second without their copy buttons. It is bound before the read of the list, so that the buttons are there when the rows
+    arrive."""
     page, _, _ = tab_page(tmp_path, madeup_out)
     tab = hand_tab(page)
     on_select = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (tab._id, "select") in f.targets]
@@ -2158,9 +2160,9 @@ def prepared_lines(cases_root: Path) -> list[str]:
 
 
 def test_without_article_prices_the_tab_says_how_to_give_them(tmp_path, madeup_out):
-    """Rule 7, as amendment 4 words it: while the columns of the export of articles are not set, the tab shows one sentence and nothing
-    else; with the columns set and no supplier chosen it asks for one; for a supplier without stored prices it says how to give them
-    and offers no price list; a stored file that cannot be read is nothing stored, with a sentence that says so."""
+    """While the columns of the export of articles are not set, the tab shows one sentence and nothing else; with the columns set and
+    no supplier chosen it asks for one; for a supplier without stored prices it says how to give them and offers no price list; a
+    stored file that cannot be read is nothing stored, with a sentence that says so."""
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     opened = called(page, "pricelist_opened", PRICELIST_OPENED, None, "nl")
     assert opened["notice"] == {"__type__": "update", "visible": True, "value": (
@@ -2204,8 +2206,8 @@ def test_without_article_prices_the_tab_says_how_to_give_them(tmp_path, madeup_o
 
 
 def test_one_press_marks_the_article_prices_of_one_list(tmp_path, madeup_out):
-    """Rule 10: on the tab In Exact invoeren the article prices of one price list are marked as entered with one press: the price lists
-    with article prices still to enter are offered, the newest first, and the press marks the rows of the list chosen as the page showed
+    """On the tab In Exact invoeren the article prices of one price list are marked as entered with one press: the price lists with
+    article prices still to enter are offered, the newest first, and the press marks the rows of the list chosen as the page showed
     them, each only while it is open; the same press again notes nothing more."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
@@ -2268,9 +2270,9 @@ def test_one_press_marks_the_article_prices_of_one_list(tmp_path, madeup_out):
                                                                             "Enter price list")
 
 
-def test_step6_put_back_label_dropdown_empty_and_readme_command(tmp_path, madeup_out):
-    """WP18 step 6: the put-back button says it prepares a row on the list rather than changing Exact, the two dropdown
-    buttons have their own empty-selection message, and aid/README.md gives the Part 3 test command."""
+def test_the_put_back_label_the_empty_choices_and_the_readme_command(tmp_path, madeup_out):
+    """The put-back button says it prepares a row on the list rather than changing Exact, the two dropdown buttons have their own
+    empty-selection message, and aid/README.md gives the command that runs the tests with warnings as errors."""
     assert NL["hand_put_back"] == "Oude waarde op de lijst zetten"
     assert EN["hand_put_back"] == "Put old value on the list"
     assert "Terugdraaien in Exact" not in NL["hand_reopen_seen"] and NL["hand_put_back"] in NL["hand_reopen_seen"]
@@ -2298,8 +2300,8 @@ def test_step6_put_back_label_dropdown_empty_and_readme_command(tmp_path, madeup
 
 
 def test_tick_buttons_stay_inactive_until_a_row_is_ticked_and_show_the_count(tmp_path, madeup_out):
-    """WP19 item 3: on In Exact invoeren, the two buttons that act on ticked rows start inactive, become active with the count
-    once at least one row is ticked, keep the count on a language switch, and return to inactive without a count when cleared."""
+    """On In Exact invoeren, the two buttons that act on ticked rows start inactive, become active with the count once at least one
+    row is ticked, keep the count on a language switch, and return to inactive without a count when cleared."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
     tab = hand_tab(page)
@@ -2340,10 +2342,9 @@ def test_tick_buttons_stay_inactive_until_a_row_is_ticked_and_show_the_count(tmp
     assert "pas actief" in manual["7"].lower() and "hoeveel" in manual["7"].lower()
 
 
-def test_hand_tab_rows_and_empty_action_bar_layout_repairs():
-    """Follow-up of work package 19: on In Exact invoeren, row labels sit at 14/20 so long rows fit on one line beside their
-    copy buttons at 1366 px wide, and #hand-actions collapses its empty answer and copy-feedback slots instead of leaving a wide
-    blank band above the list."""
+def test_the_rows_fit_on_one_line_and_an_empty_action_bar_takes_no_room():
+    """On In Exact invoeren, row labels sit at 14/20 so long rows fit on one line beside their copy buttons at 1366 px wide, and
+    #hand-actions collapses its empty answer and copy-feedback slots instead of leaving a wide blank band above the list."""
     from aid.review import look
     css = look.PAGE_CSS
     rules = [line.strip() for line in css.splitlines() if "{" in line]
@@ -2363,13 +2364,13 @@ def test_hand_tab_rows_and_empty_action_bar_layout_repairs():
 
 
 
-# --- P31, Task 12a, row 1.5: the tab takes the picture kinds while scan_reading is on ---
+# --- the tab takes the picture kinds while scan_reading is on ---
 
 def test_the_tab_takes_pictures_while_scan_reading_is_on_and_says_so(tmp_path, madeup_out):
     """With scan_reading on in the settings as they are now (read from the file at each handler), the tab takes a JPEG and a TIFF file
     into the watched folder, and its intro, the note of a file it refuses and the words of its drop zone name the picture kinds, each
-    with the export named as well while its columns are set; with the setting off a .jpg or .tif is refused with today's words, naming
-    PDF, PNG and e-mail. A file of another type is refused either way."""
+    with the export named as well while its columns are set; with the setting off a .jpg or .tif is refused with the words that name
+    PDF, PNG and e-mail only. A file of another type is refused either way."""
     from aid.review.page import _literal
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     watched = d.settings.watched_folder

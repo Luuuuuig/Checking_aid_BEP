@@ -15,14 +15,14 @@ document or any connection:
     <out>/voorbeelden/    with --demonstration only: the made-up export of articles and price list of S04 for the tab "Prijslijst"
 
 The documents come from aid/madeup/out, which the repository holds. --reader parser (the default) reads with the template parser
-and needs no AI; the two scans then fail, which is expected, because they need the LLM reader (the carts are given as their saved pages, which the cart reader reads). --reader
-recorded replays the recorded LLM answers of the test fixtures instead, so every document is read, still without any call.
---reader anthropic reads with the LLM reader over the Anthropic client, the development client of the plan: it needs the key in the
-environment variable ANTHROPIC_API_KEY, calls the service for every document and the decider, and is for the made-up documents of
-this demo only; company documents go to Microsoft 365 Copilot (aid/readers/copilot_client.py) and to no other service. --case
-MU05 runs only that case of the set (more than once for more cases), so that only its document goes to the service; with --force
-the cases are added to a folder run before, and its review page lists them all. A case that is not in the set is refused before
-anything is written, as is --case together with --prepare-only, which runs no case.
+and needs no AI; the two scans then fail, which is expected, because they need the LLM reader (the carts are given as their saved
+pages, which the cart reader reads). --reader recorded replays the recorded LLM answers of the test fixtures instead, so every
+document is read, still without any call. --reader anthropic reads with the LLM reader over the Anthropic client, the development
+client: it needs the key in the environment variable ANTHROPIC_API_KEY, calls the service for every document and the decider, and
+is for the made-up documents of this demo only; company documents go to Microsoft 365 Copilot (aid/readers/copilot_client.py) and
+to no other service. --case MU05 runs only that case of the set (more than once for more cases), so that only its document goes to
+the service; with --force the cases are added to a folder run before, and its review page lists them all. A case that is not in the
+set is refused before anything is written, as is --case together with --prepare-only, which runs no case.
 
 --prepare-only writes the folder and files the purchase orders but runs no case: the folder to watch the runner loop work by
 itself, because a document a folder has seen once counts as a duplicate afterwards and opens no second case. Its settings say

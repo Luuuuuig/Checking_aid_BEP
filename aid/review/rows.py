@@ -1,6 +1,6 @@
-"""The small pieces of HTML that the redesigned settings tab shows (plan of 3 December 2026): its inline icons (ICONS) and one row
-of a state (status_row), such as "Postvak: Verbonden" with its icon. It does not import the page library, so that it is tested on
-its own (aid/tests/test_rows.py).
+"""The small pieces of HTML that the settings tab shows: its inline icons (ICONS) and one row of a state (status_row), such as
+"Postvak: Verbonden" with its icon. It does not import the page library, so that it is tested on its own
+(aid/tests/test_rows.py).
 
 A state is never shown by colour alone: each tone of a row has its own icon beside its word, and the class tone-<tone> gives the
 colour, from the style variables --ia-* of aid/review/look.py. The icons are drawn inline, 16 px wide, in the colour of the text

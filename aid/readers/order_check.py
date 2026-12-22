@@ -4,12 +4,12 @@ requests, and turned into the Document and the pairs that the comparison compare
 Why. The reader of aid/readers/supplier_llm.py lets the model copy a confirmation into fixed fields, and the aid then works out what
 the copy means: the date, the price unit, the pack, which lines belong together. In the first ten cases of the evaluation run that
 were handled with the aid, seven faults came up, six of them in those rules of the aid and not in what the model read; and one
-confirmation, read twice within two hours, came back once with the buyer's article codes and once with the supplier's, since a
-model that does not see the order cannot know which code is the buyer's. On 7 December 2026 the owner decided to turn the reading
-around: the model gets the order and the task, does the check as a buyer would, and the aid's rules decide on its result.
+confirmation, read twice within two hours, came back once with the buyer's article codes and once with the supplier's, since a model
+that does not see the order cannot know which code is the buyer's. On 7 December 2026, the second day of that run, the reading was
+therefore turned around: the model gets the order and the task, does the check as a buyer would, and the aid's rules decide on its
+result.
 
-Two requests, in this order, as the owner set it on 7 December 2026: first the model answers freely, then the aid works on its
-answer.
+Two requests, in this order: first the model answers freely, then the aid works on its answer.
 1. The question (question_request). The model gets the order, the confirmation and one sentence, "Can you do the PO and order
    confirmation check for me?", and answers in its own words. The system prompt is aid/readers/prompts/check_order.md, two lines
    that name its part and no rule. The user text holds the sentence and the purchase order as a table: its number, its version,
@@ -40,13 +40,13 @@ A printed ISO week or date range stays a week or range when the model picks a da
 answer, with its printed text as the source. The comparison (aid/comparison.py) then compares the pairs as any other, and the routing
 applies the buyer's tolerances: the aid handles what lies within them and the buyer gets the rest.
 
-The checks, which are off (CHECKS). The owner saw the five checks below on 7 December 2026 and decided to drop them all: the
-model's answer goes to the aid's rules as it is, and nothing in the aid catches a slip of the model. With CHECKS off, a value is
-uncertain only when it is no number or no date in normal form, and a line goes to the buyer only by the model's own `unsure` or
-by the buyer's tolerances. The checks stay in this module behind that switch, with their tests. They bind the model to nothing:
-it reads and pairs as it sees fit. They only ask that its result agrees with what the
-confirmation prints, since a model that sees the order may lean towards it (in a trial on the unseen set, an answer that gave
-each order line the order's own values, with the right printed texts, hid 32 real differences from the first two checks alone).
+The checks, which are off since 7 December 2026 (CHECKS). The model's answer goes to the aid's rules as it is, and nothing in the
+aid catches a slip of the model. With CHECKS off, a value is uncertain only when it is no number or no date in normal form, and a
+line goes to the buyer only by the model's own `unsure` or by the buyer's tolerances. The checks stay in this module behind that
+switch, with their tests. They bind the model to nothing: it reads and pairs as it sees fit. They only ask that its result agrees
+with what the confirmation prints, since a model that sees the order may lean towards it (in a trial on the unseen set, an answer
+that gave each order line the order's own values, with the right printed texts, hid 32 real differences from the first two checks
+alone).
 1. Printed. On a PDF with a text layer, the printed text of a value must stand on the confirmation, white space and case aside;
    a value whose printed text stands nowhere, or that has none, is uncertain, and so is a value that is no number or no date in
    normal form. A scan has no text layer, so this check passes there.
@@ -95,8 +95,8 @@ FREE_SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "
 COLUMNS = (("Line", "line_id"), ("Item", "item_code"), ("Description", "description"), ("Quantity", "quantity"), ("Unit", "unit"),
            ("Price", "unit_price"), ("Price per", "price_basis"), ("Delivery date", "delivery_date"))
 NO_LINES = "the answer of the check holds no line"
-# The checks of the module docstring. Off since the owner's decision of 7 December 2026: the model's answer goes to the rules as
-# it is. Only a value that is no number or no date stays uncertain, since nothing can be compared with it.
+# The checks of the module docstring, off since 7 December 2026: the model's answer goes to the rules as it is. Only a value that
+# is no number or no date stays uncertain, since nothing can be compared with it.
 CHECKS = False
 DECIMAL_COMMA = {"nl": True, "de": True, "en": False}        # how a confirmation in each language writes its decimals
 HALF_CENT = Decimal("0.005")
@@ -173,8 +173,8 @@ def check_schema() -> dict:
 # --- the request ---
 
 def question_request(path: Path, po: Document) -> LlmRequest:
-    """The first request: the owner's one sentence, the purchase order `po` as a table and the confirmation at `path`, for an
-    answer in the model's own words. Raises ReaderError for a file that is no PDF."""
+    """The first request: the one sentence of the question, the purchase order `po` as a table and the confirmation at
+    `path`, for an answer in the model's own words. Raises ReaderError for a file that is no PDF."""
     path = Path(path)
     if path.suffix.lower() != ".pdf":
         raise ReaderError(f"{path.name}: the check with the order in hand takes a PDF")

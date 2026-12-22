@@ -1,8 +1,8 @@
-"""Tests of the pack size in the pipeline (aid/pipeline.py, package P31, Task 6b): with the setting pack_size_conversion on, the comparison reads the
-confirmation line in the unit of its purchase order line wherever the pack size converts it, after the matching has paired the lines, and the case
-keeps the printed line, its pack size and the converted line (step 05_pack_size.json, the audit); with the setting off nothing changes. The made-up
-confirmations in boxes of aid/practice/packs are read by a model that copies what is printed (aid/tests/test_pack_reading.py), their made-up orders in
-pieces are filed in the store, and the real text recognition reads the scan of one of them. No test calls an AI service."""
+"""Tests of the pack size in the pipeline (aid/pipeline.py): with the setting pack_size_conversion on, the comparison reads the confirmation line in
+the unit of its purchase order line wherever the pack size converts it, after the matching has paired the lines, and the case keeps the printed line,
+its pack size and the converted line (step 05_pack_size.json, the audit); with the setting off nothing changes. The made-up confirmations in boxes of
+aid/practice/packs are read by a model that copies what is printed (aid/tests/test_pack_reading.py), their made-up orders in pieces are filed in the
+store, and the real text recognition reads the scan of one of them. No test calls an AI service."""
 import hashlib
 import json
 from datetime import datetime
@@ -50,7 +50,7 @@ def names(c) -> list[str]:
     return sorted(path.name for path in (c.root / "steps").iterdir())
 
 
-# --- the three cases of the plan ---
+# --- a pack size that converts, the same with the setting off, and a price that differs ---
 
 def test_a_confirmation_in_boxes_matches_its_order_in_pieces_with_pack_size_conversion_on(tmp_path, madeup_out):
     """p01_column: 4 boxes at 50,00 with "1 BOX = 25 PCS" in a column of its own, against the order of 100 pieces at 2,00. With the setting on, the
@@ -68,9 +68,9 @@ def test_a_confirmation_in_boxes_matches_its_order_in_pieces_with_pack_size_conv
 
 
 def test_the_same_confirmation_goes_to_the_buyer_with_the_setting_off(tmp_path, madeup_out):
-    """The same confirmation, with the setting off: nothing is asked for and nothing is converted, as today. The comparison finds the unit different
-    (a question to the supplier about the quantity or the unit, R06) and cannot compare the price and the quantity ("unknown unit conversion"), and
-    each of those is a review item for the buyer. The case has the steps it always had, and its reading holds no pack size."""
+    """The same confirmation, with the setting off: nothing is asked for and nothing is converted. The comparison finds the unit different (a
+    question to the supplier about the quantity or the unit, R06) and cannot compare the price and the quantity ("unknown unit conversion"), and
+    each of those is a review item for the buyer. The case has the steps of any case without a pack size, and its reading holds no pack size."""
     c, result, client = run_practice(tmp_path, madeup_out, "p01_column", on=False)
     assert sorted((flag.field, flag.detail) for flag in result.findings.flags) == [("unit", "different")]
     assert sorted((item.field, item.reason) for item in result.findings.uncompared) == [("price", "unknown unit conversion"),
@@ -161,9 +161,9 @@ def test_the_case_keeps_the_printed_line_and_the_pack_size_beside_the_converted_
                                                            ("p07_not_exact", "not an exact price per piece", 2), ("p08_amount", "in doubt", 2)])
 def test_a_line_with_a_pack_size_that_does_not_convert_is_kept_with_its_reason(tmp_path, madeup_out, name, reason, uncompared):
     """A line whose pack size is in doubt (two sizes for one article, an amount that disagrees), whose quantity is no whole number of pieces or whose
-    price does not divide exactly stays as printed, and the case's record says why in words, with its pack size; it goes to the buyer as it does today
-    (the price of each line and the quantity of the pair are left uncompared, "unknown unit conversion", the two lines of one article being one split
-    pair)."""
+    price does not divide exactly stays as printed, and the case's record says why in words, with its pack size; it goes to the buyer as it does with
+    the setting off (the price of each line and the quantity of the pair are left uncompared, "unknown unit conversion", the two lines of one article
+    being one split pair)."""
     c, result, _ = run_practice(tmp_path, madeup_out, name)
     record = c.read_step("pack_size")
     assert record["converted"] == [] and len(record["left"]) == len(case_named(name).lines)
@@ -172,9 +172,10 @@ def test_a_line_with_a_pack_size_that_does_not_convert_is_kept_with_its_reason(t
 
 
 def test_without_a_printed_pack_size_nothing_converts_and_one_the_model_made_up_changes_nothing(tmp_path, madeup_out):
-    """p04_none prints no pack size: the line goes to the buyer as today, the case has no step for the pack size, and the audit no such step. A model
-    that gives a pack size all the same (1 BOX = 25 PCS, which the document does not print) changes nothing about the comparison: the pack size is not
-    proven where it is said to stand, so it is in doubt, the line is not converted and goes to the buyer as it did, and the record says why."""
+    """p04_none prints no pack size: the line goes to the buyer as it does with the setting off, the case has no step for the pack size, and the audit
+    no such step. A model that gives a pack size all the same (1 BOX = 25 PCS, which the document does not print) changes nothing about the
+    comparison: the pack size is not proven where it is said to stand, so it is in doubt, the line is not converted and goes to the buyer as it did,
+    and the record says why."""
     c, result, _ = run_practice(tmp_path, madeup_out, "p04_none")
     assert names(c) == STEP_FILES and "pack_size" not in [step["name"] for step in audit(c)["steps"]]
     assert sorted(item.reason for item in result.findings.uncompared) == ["unknown unit conversion", "unknown unit conversion"]
@@ -281,7 +282,7 @@ def test_a_scan_goes_to_the_buyer_when_the_pack_text_is_not_on_the_line_text_rec
 @pytest.mark.parametrize("on", [True, False])
 def test_the_reader_of_the_runner_asks_for_the_pack_size_exactly_when_the_setting_is_on(tmp_path, madeup_out, on):
     """build_deps makes the reader of reader "llm" from the settings: with pack_size_conversion on the message that goes to the service holds the field
-    pack_size in its schema and the paragraph that asks for it, with it off the message is the one it always was. The service is a made-up one."""
+    pack_size in its schema and the paragraph that asks for it, with it off the message holds neither. The service is a made-up one."""
     from aid.runner import build_deps
     from aid.tests.fakes import copilot_session, sent_text
     from aid.tests.helpers import answer_from_spec
@@ -308,7 +309,7 @@ def test_a_scan_read_by_a_reader_that_was_not_asked_for_the_pack_size_is_never_c
     assert "text recognition" in left["reason"] and left["pack"]["count"] == "25" and c.read_step("pack_size")["converted"] == []
 
 
-# --- the lines a reading left out, asked once more (part 12e of P31), with the pack size ---
+# --- the lines a reading left out, asked once more, with the pack size ---
 
 TWO_BOXES = PackCase("two_boxes", "253111", "S41", (PackLine("KM-3111", "Bout M6", "100", "2.00", "4", "box", "50,00", "1 BOX = 25 PCS"),
                                                     PackLine("KM-3112", "Moer M6", "100", "1.50", "5", "box", "30,00", "1 BOX = 20 PCS")))
@@ -361,8 +362,8 @@ def test_a_line_asked_for_once_more_converts_by_its_pack_size_as_a_line_read_at_
 
 
 def test_a_line_asked_for_once_more_is_not_asked_for_its_pack_size_while_the_setting_is_off(tmp_path, madeup_out):
-    """The same case with pack_size_conversion off: the request for the line is the request it was before the pack size existed, nothing is read in
-    pieces, no line has a pack size and the case has no step 05_pack_size."""
+    """The same case with pack_size_conversion off: the request for the line asks for no pack size, nothing is read in pieces, no line has a pack
+    size and the case has no step 05_pack_size."""
     client, c, result, conf = run_two_boxes(tmp_path, madeup_out, False)
     assert len(client.requests) == 3 and client.requests[2] == reading_request(conf, codes=["KM-3112"]) and client.requests[0] == reading_request(conf)
     assert "pack_size" not in json.dumps(client.requests[2].schema) and c.read_step("completeness")["lines_asked"]["merged"] is True
@@ -370,7 +371,7 @@ def test_a_line_asked_for_once_more_is_not_asked_for_its_pack_size_while_the_set
     assert result.status == "review"
 
 
-# --- two order lines confirmed as one line (Task 13 of P31) with the pack size ---
+# --- two order lines confirmed as one line with the pack size ---
 
 def test_a_combined_line_is_split_as_before_and_the_pack_size_step_has_nothing_to_say_about_it(tmp_path, madeup_out):
     """c01 of the practice set of combined lines (the supplier confirms order lines 1 and 2 as one line of 30, in the order's own unit), run with both
@@ -384,8 +385,8 @@ def test_a_combined_line_is_split_as_before_and_the_pack_size_step_has_nothing_t
 
 
 def test_a_price_basis_in_doubt_on_a_combined_line_still_finds_its_parts_with_the_pack_size_setting_on(tmp_path, madeup_out):
-    """The case of Task 13 in which the split line has its price basis in doubt, with pack_size_conversion on as well: the lines of the document by
-    id are those of the split document after the pack sizes were settled, so K01 finds both parts and its record holds the basis of each."""
+    """c01 again, now with a price basis in doubt on the line that is split, with pack_size_conversion on as well: the lines of the document by id
+    are those of the split document after the pack sizes were settled, so K01 finds both parts and its record holds the basis of each."""
     from aid.tests.test_pipeline import COMBINED_DIR
 
     def doubted_basis(path, kind):
@@ -409,8 +410,8 @@ def test_a_price_basis_in_doubt_on_a_combined_line_still_finds_its_parts_with_th
 
 def test_the_runner_hands_what_the_pipeline_adds_on_to_the_reader_of_lines(tmp_path, madeup_out):
     """The reader of lines of a case's run is wrapped by the runner (_carrying of aid/runner.py), so that a failure of the AI service is carried past
-    the run. The wrapper hands on the keyword that the pipeline adds to the call while pack_size_conversion is on, and calls the reader exactly as
-    before when the pipeline adds none."""
+    the run. The wrapper hands on the keyword that the pipeline adds to the call while pack_size_conversion is on, and calls the reader without it
+    when the pipeline adds none."""
     from aid.runner import _carrying
     seen = []
 

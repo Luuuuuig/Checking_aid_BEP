@@ -22,7 +22,7 @@ from aid.tests.helpers import answer_from_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR = REPO_ROOT / "aid" / "madeup" / "spec"
-PRACTICE = REPO_ROOT / "aid" / "basis_practice"                     # the practice set of the price basis, which file 03 runs too
+PRACTICE = REPO_ROOT / "aid" / "basis_practice"                     # the practice set of the price basis, which the bake-off can run over too
 
 
 # --- the bake-off command ---
@@ -111,7 +111,7 @@ def read_rows(path):
 
 def test_a_run_scores_each_model_on_each_document_and_chooses_the_cheapest_within_two_points(two_documents, tmp_path, capsys):
     """model-a reads everything right and costs most, model-b misses one field of 59 and costs a fifth, model-c misses three and is
-    cheapest: the rule picks model-b, as the brief's example does."""
+    cheapest: the rule picks model-b, the cheapest within 2 percentage points of the best."""
     models, out = Models(**{"model-b": {"mistakes": 1}, "model-c": {"mistakes": 3}}), tmp_path / "result.csv"
     assert run(two_documents, out, models, *PRICES, models=("model-a", "model-b", "model-c")) == 0
     rows = read_rows(out)
@@ -143,9 +143,9 @@ def test_a_model_that_cites_nothing_is_out_on_its_source_accuracy_alone(two_docu
 
 
 def test_a_basis_the_model_leaves_out_is_a_wrong_field_and_not_one_the_settlement_assumes(two_documents, tmp_path):
-    """The bake-off scores the model's own reading, as the bake-off of 30 November did: the price basis is not settled
-    (read_supplier_document with settle=False), so a basis left out of MU01's line 1 is one field wrong of 34, not the per one that
-    the settlement would assume and the spec holds."""
+    """The bake-off scores the model's own reading: the price basis is not settled (read_supplier_document with settle=False), so a
+    basis left out of MU01's line 1 is one field wrong of 34, not the per one that the settlement would assume and the spec
+    holds."""
     class LeavesOutABasis(FakeClient):
         def answer(self, confirmation):
             reading = json.loads(super().answer(confirmation))
@@ -489,7 +489,7 @@ class PracticeReader(FakeClient):
 
 
 def run_practice(out, factory, *args, models=("model-a",)):
-    """The bake-off over the practice set, as file 03 runs it: --set aid/basis_practice/out --spec aid/basis_practice/spec."""
+    """The bake-off over the practice set: --set aid/basis_practice/out --spec aid/basis_practice/spec."""
     return main(["--models", *models, "--set", str(PRACTICE / "out"), "--spec", str(PRACTICE / "spec"), "--out", str(out), *args],
                 client_factory=factory)
 
@@ -516,8 +516,7 @@ def test_the_bake_off_scores_the_practice_set_against_the_expected_readings(tmp_
 
 def test_the_exploration_readers_may_send_the_practice_set_and_nothing_changed_in_it(tmp_path, monkeypatch):
     """The guard of azure_openai: and foundry: lets the documents of aid/basis_practice/out through (stand_in.MADE_UP_FOLDERS), so that
-    file 03 can have the practice set read by the AI service of the run; the same confirmation with one byte more is still refused
-    unsent."""
+    the bake-off can have the practice set read by such a service; the same confirmation with one byte more is still refused unsent."""
     made = []
 
     def fake(value, environ, deployment=None, effort="medium", price=None, session=None):

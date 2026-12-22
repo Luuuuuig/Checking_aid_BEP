@@ -25,7 +25,7 @@ def test_recorded_client_miss_without_live_raises(tmp_path):
 
 
 def test_anthropic_client_request_shape(monkeypatch):
-    """Amended by the ruling of 29 October: the client streams, with max_tokens 32000."""
+    """The client streams, with max_tokens 32000."""
     captured = {}
     message = SimpleNamespace(content=[SimpleNamespace(type="text", text="{}")], stop_reason="end_turn", usage=SimpleNamespace(input_tokens=5, output_tokens=2), model="model-x", _request_id="r1")
     class Stream:  # stub of the context manager that anthropic.Anthropic().messages.stream(...) returns
@@ -189,11 +189,11 @@ def test_the_client_counts_the_tokens_of_the_request_it_would_send(monkeypatch):
     assert [block["type"] for block in sent["count"]["messages"][0]["content"]] == ["document", "text"] and len(made) == 1     # one SDK client
 
 
-# --- a Python without the development client's library (Task 30; the folder carries it since 26 November) ---
+# --- a Python without the development client's library ---
 
 def test_the_package_imports_without_the_development_clients_library(monkeypatch):
-    """A Python may hold the aid's packages without the development AI client's library (the folder of aid/portable.py carries it
-    since 26 November). The parts and the launcher import all the same, and only a use of the development client fails, with
+    """A Python may hold the aid's packages without the development AI client's library (the folder that aid/portable.py makes
+    carries it). The parts and the launcher import all the same, and only a use of the development client fails, with
     ReaderError. In a fresh interpreter, where an import of the library fails as it does when the library is not installed."""
     script = ("import sys\n"
               "sys.modules['anthropic'] = None\n"

@@ -1,7 +1,7 @@
 """Tests of the settlement of a confirmation's price bases and of the PO's fill (aid/readers/price_basis.py). The confirmations are
-drawn here with the made-up generator's drawing primitives (aid/madeup/generate.py: Row, Text, pdf_bytes) in the forms the review
-of P29 found, and read as the LLM reader reads an answer (supplier_llm._document, with its check of the quoted lines). Made-up data
-only; no test calls a model."""
+drawn here with the made-up generator's drawing primitives (aid/madeup/generate.py: Row, Text, pdf_bytes) in the forms that the
+settlement must tell apart, and read as the LLM reader reads an answer (supplier_llm._document, with its check of the quoted
+lines). Made-up data only; no test calls a model."""
 import pytest
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
@@ -39,11 +39,10 @@ def header(supplier: str, title: str, reference: str, date: str, currency: str) 
             Row([Text(0, currency)])]
 
 
-def p29_form(junk: bool = False) -> list[list[Row]]:
-    """A made-up form of the kind P29 describes, a basis only in the title of the price column: "Prijs/eenh." beside the unit
-    column "Eenh.", over prices printed flush right, with the line amounts under "Bedrag". Row 6 holds the titles and rows 7 to 9 the
-    lines; with junk, a row of other words lies between them ("Deellevering ... Levering per 15-12-2026", row 7) and the lines are
-    rows 8 to 10."""
+def titled_form(junk: bool = False) -> list[list[Row]]:
+    """A made-up form with a basis only in the title of the price column: "Prijs/eenh." beside the unit column "Eenh.", over prices
+    printed flush right, with the line amounts under "Bedrag". Row 6 holds the titles and rows 7 to 9 the lines; with junk, a row of
+    other words lies between them ("Deellevering ... Levering per 15-12-2026", row 7) and the lines are rows 8 to 10."""
     titles = Row([Text(0, "Pos", BOLD), Text(25, "Artikel", BOLD), Text(85, "Omschrijving", BOLD), right(260, "Aantal", BOLD),
                   Text(270, "Eenh.", BOLD), Text(305, "Prijs/eenh.", BOLD), Text(375, "Bedrag", BOLD), Text(430, "Leverdatum", BOLD)],
                  gap=GAP, rule=True)
@@ -377,7 +376,7 @@ def bases(doc: Document) -> list[DocValue]:
 
 @pytest.fixture
 def eenh(monkeypatch):
-    """"eenh" read as a word for one unit, as the branch of the practice documents adds it to aid/schema.py."""
+    """"eenh" read as a word for one unit, as aid/schema.py reads it."""
     monkeypatch.setattr(schema, "_PER_ONE", schema._PER_ONE | {"eenh"})
 
 
@@ -428,7 +427,7 @@ def test_a_title_read_on_every_line_stays_placed_when_one_quote_is_cited_on_the_
     """The reader gives the title "Prijs/eenh." on every line (version 2 of the prompt), and line 10's quantity quotes a text that no
     row holds, cited on line 6, the row of the titles. That row stays the row of the titles, not a line row: each basis read there is
     placed in the title and confirmed by it."""
-    rows = drawn(tmp_path, "p29", p29_form())
+    rows = drawn(tmp_path, "titled", titled_form())
     eenh = cited(rows, "Prijs/eenh.", 6)
     quantity = unfound("100", 6, "10 PB-0101 Bout M8x1,25 100 stuks 12,50")
     doc = read(rows, [line(rows, "10", 7, "PB-0101", "100", "12,50", price_basis=eenh) | {"quantity": quantity},
@@ -441,10 +440,10 @@ def test_a_title_read_on_every_line_stays_placed_when_one_quote_is_cited_on_the_
 # --- 2. the title of the price column ---
 
 @pytest.mark.parametrize("junk", [False, True])
-def test_the_title_of_the_price_column_gives_the_basis_on_the_made_up_p29_form(tmp_path, eenh, junk):
+def test_the_title_of_the_price_column_gives_the_basis_on_the_made_up_form(tmp_path, eenh, junk):
     """The reader gives no basis: "Prijs/eenh." gives per one, not the unit column's "Eenh." beside it, and with a row of other words
     between the titles and the lines, not its "per 15-12-2026". The amounts agree, so nothing is in doubt."""
-    rows = drawn(tmp_path, "p29", p29_form(junk))
+    rows = drawn(tmp_path, "titled", titled_form(junk))
     first = 8 if junk else 7
     doc = read(rows, [line(rows, "10", first, "PB-0101", "100", "12,50"), line(rows, "20", first + 1, "PB-0102", "250", "0,85"),
                       line(rows, "30", first + 2, "PB-0103", "1.000", "0,12")])
@@ -511,8 +510,8 @@ def test_a_page_number_under_a_title_that_states_no_basis_is_no_basis(tmp_path, 
 def test_a_month_and_year_or_a_page_number_beside_a_basis_leaves_the_basis(tmp_path, price, second, expected):
     """A month and year ("01/2027") or a page number ("blad 1/2") in a part of a title is left out before the part is read, so the
     basis beside it still counts ("per 100 (01/2027)" gives per 100, also under a word for one unit). A "/" between two digits that is
-    neither ("1/100") is read as before, and never outweighs a word for one unit: "Prijs/eenh." over "1/100" stays two titles that
-    disagree, uncertain, as under the first build of P29."""
+    neither ("1/100") still states a basis, and never outweighs a word for one unit: "Prijs/eenh." over "1/100" stays two titles that
+    disagree, uncertain."""
     rows = drawn(tmp_path, "count_beside_a_basis", a_unit_price_over_a_number("nl", price, second, False))
     lines = [line(rows, pos, 8 + n, code, quantity, each, unit="st") for n, (pos, code, _, quantity, each, _) in enumerate(UNIT_PRICE_LINES)]
     for basis in bases(settle(read(rows, lines, "nl"), rows)):
@@ -608,8 +607,8 @@ def test_the_title_of_the_first_page_counts_on_the_next_page_and_the_net_price_s
 
 def test_no_title_from_a_row_with_a_label_or_from_another_column(tmp_path):
     """A row with a label is no row of titles, whatever it says over the price column ("Levering per 15-12-2026" does not give 15;
-    words such as "Prijzen per 100 stuks" are the reader's to give, rule 2a), and "per 100" under the column "Verpakking" is not the
-    price's: each line is assumed per one."""
+    words such as "Prijzen per 100 stuks" are the reader's to give), and "per 100" under the column "Verpakking" is not the price's:
+    each line is assumed per one."""
     for over in ("Levering per 15-12-2026", "Prijzen per 100 stuks"):
         rows = drawn(tmp_path, "no_title", no_title_row(over))
         assert bases(settle(read(rows, [line(rows, "10", 7, "PB-0401", "10", "12,50")]), rows)) == [ASSUMED]
@@ -789,7 +788,7 @@ def test_a_title_that_states_no_basis_given_as_the_basis_is_no_basis(tmp_path, a
 
 def test_a_text_that_states_no_basis_and_is_found_on_no_row_stays_as_it_is(tmp_path):
     """The same text with a quote that no row holds: the aid cannot tell where the reader saw it, so the basis stays uncertain and
-    the price goes to the buyer, as before."""
+    the price goes to the buyer."""
     rows = drawn(tmp_path, "prijs_nowhere", a_unit_price_over_a_number("nl", "Prijs", "Pagina 1/2", True))
     nowhere = {"text": "Prijs", "source": SourceRef(page=1, line=6, text="not printed anywhere").model_dump(), "uncertain": False}
     lines = [line(rows, pos, 8 + n, code, quantity, each, unit="st", price_basis=nowhere)
@@ -798,7 +797,7 @@ def test_a_text_that_states_no_basis_and_is_found_on_no_row_stays_as_it_is(tmp_p
 
 
 def test_a_basis_the_reader_could_not_read_on_its_own_line_stays_as_it_is(tmp_path):
-    """"doos" in the Per column is no basis the aid reads: the price goes to the buyer as before, never assumed per one."""
+    """"doos" in the Per column is no basis the aid reads: the price goes to the buyer, never assumed per one."""
     rows = drawn(tmp_path, "doos", per_column([("10", "PB-1201", "Plug 6 mm", "20", "8,40", "doos", "")], amounts=False))
     doc = read(rows, [line(rows, "10", 7, "PB-1201", "20", "8,40", price_basis=cited(rows, "doos", 7))])
     assert bases(settle(doc, rows)) == [DocValue(text="doos", source=source(rows, 7), uncertain=True)]
@@ -911,7 +910,7 @@ def test_the_line_amount_gives_the_basis_of_a_line_that_states_none(tmp_path):
                                         DocValue(value="1000", text="92.00", source=source(rows, 9), origin="amount")]
     rows = drawn(tmp_path, "on_the_line", per_column(ON_THE_LINE, amounts=True))
     doc = read(rows, [line(rows, "20", 8, "PB-1302", "100", "4,80")])
-    assert bases(settle(doc, rows)) == [ASSUMED]            # the amount fills no basis equal to the quantity (it was 100, by the amount)
+    assert bases(settle(doc, rows)) == [ASSUMED]            # the amount fills no basis equal to the quantity: never 100, by the amount
 
 
 def test_an_amount_that_proves_another_basis_puts_a_stated_basis_in_doubt(tmp_path):
@@ -957,7 +956,7 @@ def test_a_net_price_column_and_a_percentage_are_no_line_amount(tmp_path):
     assert bases(settle(doc, rows)) == [DocValue(value="1", text="480,00", source=source(rows, 7), origin="amount")]
     rows = drawn(tmp_path, "vat", dutch_with_vat())
     doc = read(rows, [line(rows, "10", 7, "PB-1501", "100", "0,21"), line(rows, "20", 8, "PB-1502", "100", "0,21")])
-    assert bases(settle(doc, rows)) == [ASSUMED, ASSUMED]   # 100 is the quantity, which no amount fills (it was 100, by the amount)
+    assert bases(settle(doc, rows)) == [ASSUMED, ASSUMED]   # 100 is the quantity, which no amount fills: never 100, by the amount
 
 
 def test_the_basis_stated_is_among_the_bases_the_amount_can_prove(tmp_path):
@@ -982,7 +981,7 @@ def test_a_net_price_the_reader_left_out_proves_nothing_on_a_line_of_100_pieces(
     is assumed per one, as the document states no basis."""
     rows = drawn(tmp_path, "net", german_net_price())
     doc = read(rows, [line(rows, "10", 7, "PB-0501", "100", "4,80", unit="Stk", discount_pct=cited(rows, "3 %", 7))], "de")
-    assert bases(settle(doc, rows)) == [ASSUMED]            # it proved per 100 while the quantity was among the bases the amount fills
+    assert bases(settle(doc, rows)) == [ASSUMED]            # never per 100: the quantity is not among the bases the amount fills
 
 
 def test_a_basis_equal_to_the_quantity_is_confirmed_by_no_amount_but_can_be_its_doubt(tmp_path):
@@ -1042,7 +1041,7 @@ def test_a_basis_marked_unreadable_without_a_text_is_never_filled_or_assumed(tmp
     """A basis that the model saw but could not read and gave no text for (the reader keeps it as DocValue(uncertain=True)) is no
     empty basis: neither the title of the price column nor the line amount fills it, though both give per one here, and on a scan it
     is not assumed per one. Its price goes to the buyer, as a basis the reader cannot read."""
-    rows = drawn(tmp_path, "p29", p29_form())
+    rows = drawn(tmp_path, "titled", titled_form())
     doc = read(rows, [line(rows, "10", 7, "PB-0101", "100", "12,50"), line(rows, "20", 8, "PB-0102", "250", "0,85")])
     unreadable = doc.model_copy(update={"lines": [each.model_copy(update={"price_basis": DocValue(uncertain=True)}) for each in doc.lines]})
     assert bases(settle(unreadable, rows)) == [DocValue(uncertain=True)] * 2

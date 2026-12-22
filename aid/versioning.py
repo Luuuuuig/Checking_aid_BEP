@@ -1,6 +1,6 @@
 """Version selection: which stored version of its PO a supplier's document answers.
 
-The rules follow the order of evidence of the scoring manual (section 2) and are tried in this order:
+The rules follow a fixed order of evidence and are tried in this order:
 
 1. Reference. The document quotes a version that is stored, or its date is the date of exactly one version: that
    version. A quoted version that is not stored selects nothing ("quotes version n, which is not stored"): the store has

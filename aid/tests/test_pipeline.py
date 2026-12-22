@@ -47,7 +47,7 @@ from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, read_csv
 from aid.tests.fakes import CLIENT_ID, TENANT_ID, USERNAME, FakeApp, FakeDecider, FakeResponse, copilot_session
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, confirmation_again, filed_on, given_on, newer_po
 from aid.tests.test_incomplete_reading import StandIn, outcome, whole
-from aid.tests.test_proven_amounts import engine_said, replayed_ocr          # noqa: F401  (fixtures of the tests of Task 14)
+from aid.tests.test_proven_amounts import engine_said, replayed_ocr          # noqa: F401  (fixtures of the tests of a line proven by its amounts)
 from aid.tryout import cart_html
 from aid.tryout import confirmation_pdf as tryout_pdf
 from aid.tryout_mark import CART_HEADING
@@ -71,7 +71,7 @@ def test_failure_is_recorded(tmp_path, madeup_out):
     r = run_case(c, d); assert r.status == "failed" and "boom" in r.error and json.loads((c.root / "audit.json").read_text())["errors"]
 
 
-# The tests below cover what the rulings of the task and its review add to the three above.
+# The tests below cover the pipeline in more detail than the three above, part by part.
 
 NOW = datetime(2026, 11, 12, 9, 0)                   # the clock of deps()
 LATER = NOW + timedelta(minutes=1)                   # for a second case of one PO, which needs a case id of its own
@@ -673,11 +673,11 @@ def mailer_of_the_settings(d, environ: dict | None = None):
     ({"send_via": "smtp"}, "no_mailbox", "no mailbox connected"),
 ], ids=["nothing connected", "no password", "smtp without a server"])
 def test_a_question_of_the_run_that_nothing_can_send_is_not_asked(tmp_path, madeup_out, values, cause, words):
-    """Ruling C12. The settings as a new installation has them (send_via "auto", nothing connected), a mail server without its
-    password, or "smtp" without a server: the runner's mailer is the file mailer given for want of a route. The run writes no
-    file and counts nothing as asked: its question is recorded "not sent", with the cause, and the case gets the review item
-    "message not sent", as for a message a mailer could not send, and goes to the buyer, who connects the mailbox and chooses
-    "Leverancier vragen" on that item. The digest lists the case under "Wacht op u" with the label, not under "Vraag gesteld"."""
+    """The settings as a new installation has them (send_via "auto", nothing connected), a mail server without its password, or
+    "smtp" without a server: the runner's mailer is the file mailer given for want of a route. The run writes no file and counts
+    nothing as asked: its question is recorded "not sent", with the cause, and the case gets the review item "message not sent",
+    as for a message a mailer could not send, and goes to the buyer, who connects the mailbox and chooses "Leverancier vragen" on
+    that item. The digest lists the case under "Wacht op u" with the label, not under "Vraag gesteld"."""
     from datetime import date
 
     from aid.notify import build_digest
@@ -693,8 +693,8 @@ def test_a_question_of_the_run_that_nothing_can_send_is_not_asked(tmp_path, made
 
 
 def test_a_question_of_the_run_is_written_as_a_file_by_choice_and_counts(tmp_path, madeup_out):
-    """Ruling C12: with send_via "file" the run's question is written as a file into cases/outbox and counts as asked, as before:
-    the case waits on it."""
+    """With send_via "file" the run's question is written as a file into cases/outbox and counts as asked: the case waits on
+    it."""
     d = mailer_of_the_settings(with_settings(deps(tmp_path, madeup_out), supplier_emails=ADDRESSES, send_via="file"))
     c, r = run(d, madeup_out, "MU17", "250117")
     [eml] = (d.settings.cases_root / "outbox").glob("*.eml")
@@ -703,9 +703,9 @@ def test_a_question_of_the_run_is_written_as_a_file_by_choice_and_counts(tmp_pat
 
 
 def test_with_send_via_auto_the_run_judges_the_route_once_per_message(tmp_path, madeup_out):
-    """Ruling C8, the run's side. send_via "auto": the run looks once at who is signed in, and the mailer that look gives sends
-    the message. When the store of the sign-in cannot be read at a second look, nothing goes through the file mailer that such a
-    look would give for want of a route: the question goes out through the mailbox, and no file is written."""
+    """With send_via "auto" the run looks once at who is signed in, and the mailer that look gives sends the message. When the
+    store of the sign-in cannot be read at a second look, nothing goes through the file mailer that such a look would give for
+    want of a route: the question goes out through the mailbox, and no file is written."""
     from types import SimpleNamespace
 
     from aid.messaging.microsoft_mailer import AutoMailer
@@ -830,18 +830,18 @@ def test_a_question_to_a_supplier_without_an_address_goes_to_the_buyer(tmp_path,
     assert r.status == "review" and r.error is None
 
 
-SENDER = "verkoop@s17.example.com"                   # P26: the made-up address of the e-mail MU17's confirmation came in
+SENDER = "verkoop@s17.example.com"                   # the made-up address of the e-mail MU17's confirmation came in
 
 
 def sender_case(d, madeup_out, case="MU17", po_number="250117", sender=SENDER):
-    """A made-up confirmation opened as the scan opens one from an e-mail whose sender it kept (P26)."""
+    """A made-up confirmation opened as the scan opens one from an e-mail whose sender it kept."""
     return open_case(d.settings.cases_root, "confirmation", [madeup_out / f"{case}_conf.pdf"], po_number, NOW, sender=sender)
 
 
 def test_with_the_switch_on_a_question_to_a_supplier_without_an_address_goes_to_the_sender(tmp_path, madeup_out):
-    """P26, point 4: MU17 with no address for S17, the sender kept with the case and sender_as_supplier_address on: the question
-    goes to the sender, with the buyer in copy, and its record says where the address came from; the case waits for the answer and
-    has no review item. supplier_address gives the address and whether it is the sender."""
+    """MU17 with no address for S17, the sender kept with the case and sender_as_supplier_address on: the question goes to the
+    sender, with the buyer in copy, and its record says where the address came from; the case waits for the answer and has no
+    review item. supplier_address gives the address and whether it is the sender."""
     out = tmp_path / "outbox"
     d = mailing(deps(tmp_path, madeup_out), out, supplier_emails={}, sender_as_supplier_address=True)
     c = sender_case(d, madeup_out)
@@ -864,7 +864,7 @@ def test_the_suppliers_own_address_comes_before_the_sender(tmp_path, madeup_out)
 
 
 def test_with_the_switch_off_a_sender_kept_before_is_not_used(tmp_path, madeup_out):
-    """The switch turned off after the scan kept a sender: the question is not sent, for want of an address, as today."""
+    """The switch turned off after the scan kept a sender: the question is not sent, for want of an address."""
     out = tmp_path / "outbox"
     d = mailing(deps(tmp_path, madeup_out), out, supplier_emails={})
     c = sender_case(d, madeup_out)
@@ -910,7 +910,7 @@ def test_a_question_without_an_answer_goes_to_review_once_its_wait_is_over(tmp_p
                                               doc_value=None, question=r.messages[0]["message_id"])]      # the item names its question
     assert result.status == "review" and result.digest_line == "PO 250117 (S17): ter beoordeling, geen schrijfacties"
     assert result.model_copy(update={"status": r.status, "review_items": r.review_items, "digest_line": r.digest_line}) == r
-    question = r.messages[0]["message_id"]                    # the line names the question it covers (ruling C3) and the decisions' lines
+    question = r.messages[0]["message_id"]                    # the line names the question it covers and counts the decisions' lines
     escalation = {"case_id": c.case_id, "message_id": question, "reason": "no answer in 3 working days", "at": later.isoformat(),
                   "covers": [question], "decisions": 0}
     escalated = (c.root / "messages" / "escalated.jsonl").read_text(encoding="utf-8").splitlines()
@@ -1021,7 +1021,7 @@ def test_the_batch_escalates_the_questions_whose_wait_is_over(tmp_path, madeup_o
     assert c.read_step("result")["status"] == "review"
 
 
-# --- a reply belongs to its question (Task 44) ---
+# --- a reply belongs to its question ---
 
 def test_a_question_asked_after_a_reply_to_another_comes_back_when_its_own_wait_ends(tmp_path, madeup_out):
     """MU12: the run asks S12 about the unit (R06) on Thursday 12 November at 9:00 and leaves two items to the buyer. The supplier
@@ -1039,7 +1039,7 @@ def test_a_question_asked_after_a_reply_to_another_comes_back_when_its_own_wait_
     reply = a_reply(tmp_path / "reply.eml", "Re: Vraag over orderbevestiging PO 250112", "sales@s12.example.com", in_reply_to=f"<{first}@example.com>")
     assert file_answer(d.settings.cases_root, reply, NOW + timedelta(hours=2)) == c.case_id
     assert audit(c)["answers"] == [{"file": "reply.eml", "filed_under": "replies", "at": (NOW + timedelta(hours=2)).isoformat(), "message_id": first,
-                                    "decisions": 0}]          # no decision made yet when it came (ruling C1)
+                                    "decisions": 0}]          # no decision made yet when it came
     friday = datetime(2026, 11, 13, 10, 0)
     decide(c, "RI1", "ask"); decide(c, "RI2", "keep"); decide(c, "RI3", "keep")
     closed = close_case(c, d.model_copy(update={"clock": lambda: friday, "mailer": FileMailer(out, sender="aid@example.com", clock=lambda: friday)}))
@@ -1073,13 +1073,13 @@ def test_a_delivery_report_is_filed_as_the_bounce_of_the_question_it_returns(tmp
     assert escalate_pending(d.settings.cases_root, NOW + timedelta(minutes=6), d.settings) == [(c.case_id, "message bounced")]
 
 
-# --- the review round of Task 44 (rulings S15, S17, S20, S21, S23, S24, S25) ---
+# --- which case and which question an e-mail belongs to, and what brings a waiting case back to the buyer ---
 
 def test_an_e_mail_that_names_questions_of_two_cases_belongs_to_the_case_named_first(tmp_path, madeup_out):
-    """Ruling S15. Two cases of one order (a second confirmation while the first question is out), one question each. A reply whose
-    In-Reply-To names the later case and whose References name both belongs to the later case, not to the one whose folder sorts
-    first: that case gets the reply and its item, and the other keeps waiting. A delivery report with an In-Reply-To of one case
-    that returns a message of the other belongs to the case its In-Reply-To names."""
+    """Two cases of one order (a second confirmation while the first question is out), one question each. A reply whose In-Reply-To
+    names the later case and whose References name both belongs to the later case, not to the one whose folder sorts first: that
+    case gets the reply and its item, and the other keeps waiting. A delivery report with an In-Reply-To of one case that returns a
+    message of the other belongs to the case its In-Reply-To names."""
     from aid.tests.test_messaging import delivery_report
 
     d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox")
@@ -1119,8 +1119,8 @@ def two_asked(tmp_path, madeup_out, own=()):
 
 
 def test_two_questions_of_one_close_that_bounce_are_each_shown_once(tmp_path, madeup_out):
-    """Ruling S20. Two questions sent in one close to a wrong address both bounce: the next pass shows each bounce once, as an item
-    of its own with its own line in the escalations, and no later pass shows either again."""
+    """Two questions sent in one close to a wrong address both bounce: the next pass shows each bounce once, as an item of its own
+    with its own line in the escalations, and no later pass shows either again."""
     d, c, (second, third) = two_asked(tmp_path, madeup_out)
     for number, question in enumerate((second, third)):
         bounce = a_reply(tmp_path / f"bounce{number}.eml", "Undeliverable: Vraag over orderbevestiging PO 250112", "postmaster@example.com",
@@ -1137,8 +1137,8 @@ def test_two_questions_of_one_close_that_bounce_are_each_shown_once(tmp_path, ma
 
 
 def test_the_audit_names_the_question_an_e_mail_belongs_to_of_the_two_it_names(tmp_path, madeup_out):
-    """Ruling S24. A reply that names two questions of one case belongs to the one its In-Reply-To names, whichever was sent first,
-    and the audit's entry names that question."""
+    """A reply that names two questions of one case belongs to the one its In-Reply-To names, whichever was sent first, and the
+    audit's entry names that question."""
     d, c, (second, third) = two_asked(tmp_path, madeup_out)
     for name, named, other in (("a.eml", second, third), ("b.eml", third, second)):
         reply = a_reply(tmp_path / name, "Re: Vraag over orderbevestiging PO 250112", "sales@s12.example.com",
@@ -1148,9 +1148,9 @@ def test_the_audit_names_the_question_an_e_mail_belongs_to_of_the_two_it_names(t
 
 
 def test_a_message_of_the_aids_own_side_is_filed_as_such_and_ends_no_wait(tmp_path, madeup_out):
-    """Ruling S21. The buyer is in copy of every question, so his own reply to all names it: an e-mail whose sender is one of the
-    addresses of the aid's own side is filed with its case under own/, leaves the result as it is and ends no wait, so that the
-    supplier's silence is still reported; the same e-mail from any other address is the supplier's answer."""
+    """The buyer is in copy of every question, so his own reply to all names it: an e-mail whose sender is one of the addresses of
+    the aid's own side is filed with its case under own/, leaves the result as it is and ends no wait, so that the supplier's
+    silence is still reported; the same e-mail from any other address is the supplier's answer."""
     d = deps(tmp_path, madeup_out)
     c, message_id = asked(d, madeup_out, tmp_path)
     before = c.read_step("result")
@@ -1169,10 +1169,10 @@ def test_a_message_of_the_aids_own_side_is_filed_as_such_and_ends_no_wait(tmp_pa
 
 
 def test_a_waiting_case_without_a_question_comes_back_to_the_buyer(tmp_path, madeup_out):
-    """Ruling S23, the net under every path to a case that waits for nothing. A waiting case with no question outstanding comes back
-    at the next pass: with the reply's item when a reply was filed that has none (a file put into replies/ by hand), else with
-    the reason "no question is open" (a run without a mailer; a case whose reply was read and decided, left waiting by an earlier
-    version). A case whose question is out, a closed case and a case in review are left as they are, and nothing is given twice."""
+    """The safety net under every path to a case that waits for nothing: a waiting case with no question outstanding comes back at the next
+    pass, with the reply's item when a reply was filed that has none (a file put into replies/ by hand), else with the reason "no
+    question is open" (a run without a mailer; a case whose reply was read and decided, left waiting by an earlier version). A case
+    whose question is out, a closed case and a case in review are left as they are, and nothing is given twice."""
     from aid.tests.test_messaging import at_time
 
     d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox")
@@ -1208,8 +1208,8 @@ def test_a_waiting_case_without_a_question_comes_back_to_the_buyer(tmp_path, mad
 
 
 def test_a_pass_reads_the_replies_of_the_cases_that_wait_only(tmp_path, madeup_out, monkeypatch):
-    """Ruling S25. escalate_pending reads the filed replies of the cases that wait, and of no other: not those of a closed case
-    nor of a case in review, however many replies they hold."""
+    """escalate_pending reads the filed replies of the cases that wait, and of no other: not those of a closed case nor of a case
+    in review, however many replies they hold."""
     import aid.messaging
 
     d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox")
@@ -1231,8 +1231,8 @@ def test_a_pass_reads_the_replies_of_the_cases_that_wait_only(tmp_path, madeup_o
 
 
 def test_a_reply_that_cannot_be_read_at_a_pass_leaves_its_case_for_the_next(tmp_path, madeup_out, monkeypatch):
-    """Ruling S17. The read of one filed reply fails at a pass: its case is named as unreadable and not escalated, the others go
-    on, and at the next pass, when the file reads again, the reply is the answer it is."""
+    """The read of one filed reply fails at a pass: its case is named as unreadable and not escalated, the others go on, and at
+    the next pass, when the file reads again, the reply is the answer it is."""
     import aid.messaging
 
     d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox")
@@ -1264,9 +1264,9 @@ class Doubtful:
 
 
 def test_a_question_of_the_run_whose_hand_over_was_not_confirmed_counts_as_asked(tmp_path, madeup_out):
-    """Ruling S5. The mailer could not confirm the hand-over of the run's question: the run records the message as sent, with the
-    note that it was not confirmed and under the id it would carry, and the case waits. So a reply that names it is filed with the
-    case, and when none comes the case returns after the wait; nothing is sent a second time."""
+    """The mailer could not confirm the hand-over of the run's question: the run records the message as sent, with the note that
+    it was not confirmed and under the id it would carry, and the case waits. So a reply that names it is filed with the case, and
+    when none comes the case returns after the wait; nothing is sent a second time."""
     d = mailing(deps(tmp_path, madeup_out), tmp_path / "outbox").model_copy(update={"mailer": Doubtful()})
     c, r = run(d, madeup_out, "MU17", "250117")
     [message] = r.messages
@@ -1322,9 +1322,10 @@ def test_the_thresholds_of_each_rule(tmp_path, madeup_out):
     assert [(x["rule_id"], x["threshold"]) for x in audit(c)["decisions"]] == [("R03", {"lead_time_tolerance_days": 7, "supplier_lead_times": {}})]
 
 
-def test_a_decision_cites_the_setting_of_p26_that_decided_it(tmp_path, madeup_out):
-    """P26: an action that a rule of P26 decided cites that setting beside the settings its rule reads, and step 06 names it; at the
-    default the same case cites what it cited before and its step 06 has no key "setting"."""
+def test_a_decision_cites_the_buyers_setting_that_decided_it(tmp_path, madeup_out):
+    """An action that an optional setting of the buyer decided (here always_take_delivery_date, a later delivery date always taken
+    over) cites that setting beside the settings its rule reads, and step 06 names it; at the default the same case cites only the
+    settings its rule reads, and its step 06 has no key "setting"."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU15", "250115")
     assert [(x["rule_id"], x["threshold"]) for x in audit(c)["decisions"]] == [
@@ -1412,9 +1413,10 @@ def test_the_answers_of_no_decider_are_recorded_too(tmp_path, madeup_out):
 # --- dispositions ---
 
 def test_dispositions_of_the_writes_and_of_the_questions(tmp_path, madeup_out):
-    """The header of the protocol's template; one row per write, with the rule of its action, the field it wrote and the page and line
-    of the document's value (else the rule); one row per item of a question; the note names the aid's folder, the rule and the
-    finding. The case id is the evaluation's when the caller gives one, else the folder's. A second call appends."""
+    """The header of the evaluation's template (evaluation/templates/dispositions.csv); one row per write, with the rule of its
+    action, the field it wrote and the page and line of the document's value (else the rule); one row per item of a question; the note
+    names the aid's folder, the rule and the finding. The case id is the evaluation's when the caller gives one, else the folder's. A
+    second call appends."""
     d = deps(tmp_path, madeup_out)
     c, r = run(d, madeup_out, "MU08", "250108")
     path, folder = record_dispositions(c, r), c.case_id
@@ -1515,7 +1517,7 @@ def test_a_cart_is_checked_against_the_po_of_its_export(tmp_path, madeup_out):
     assert r.digest_line == "voorcontrole PO 250202 (S22): ter beoordeling, 2 voorbereide wijzigingen"
 
 
-# --- what a case is matched against: the PDF versions, or the PO as it stands (Task 40) ---
+# --- what a case is matched against: the PDF versions, or the PO as it stands ---
 
 def export_of(path: Path, case_id: str, **first_line: str) -> Path:
     """The ERP export of the made-up PO of `case_id` (export_csv of the generator: the lines of its latest version), written to
@@ -1538,9 +1540,9 @@ def filed_later(store: PoStore, po_number: str, look: str, seconds: int = 60) ->
 
 
 def test_select_version_gets_the_pdf_versions_for_a_store_of_pdfs(tmp_path, madeup_out, monkeypatch):
-    """For a store that holds only PO PDFs a case is matched against the PDF versions, as before Task 40: select_version gets every
-    version of the PO for a confirmation and the latest alone for a cart, here on PO 250103, which has two PDFs, and step 01 holds
-    every version for both."""
+    """For a store that holds only PO PDFs a case is matched against the PDF versions: select_version gets every version of the PO
+    for a confirmation and the latest alone for a cart, here on PO 250103, which has two PDFs, and step 01 holds every version for
+    both."""
     given = []
 
     def spy(doc, versions, decider):
@@ -1558,11 +1560,12 @@ def test_select_version_gets_the_pdf_versions_for_a_store_of_pdfs(tmp_path, made
 
 
 def test_the_made_up_batch_writes_the_files_it_wrote(tmp_path, capsys):
-    """A golden comparison (rule 7 of Task 40): the made-up batch, run as python3 -B -m aid.demo runs it, writes the summary and, for
-    each of its 22 cases, the step files, the disposition log and the write log that the code of e26bbb7, before Task 40, wrote. They
-    are held against the record of that run (aid/tests/fixtures/made_up_batch.json, made by aid/tests/made_up_batch.py, whose
-    docstring says how to make it again), by path and by the sha256 of the normalised content. Step 01 of the two carts is included:
-    the look keeps the export's path and its sha256. Only the PO store differs, by design: e1 where it held v1."""
+    """A golden comparison: the made-up batch, run as python3 -B -m aid.demo runs it, writes the summary and, for each of its 22
+    cases, the step files, the disposition log and the write log that an earlier version of the code wrote (commit e26bbb7 of the
+    development history, which this repository does not hold). They are held against the record of that run
+    (aid/tests/fixtures/made_up_batch.json, made by aid/tests/made_up_batch.py, whose docstring says how to make it again), by path
+    and by the sha256 of the normalised content. Step 01 of the two carts is included: the look keeps the export's path and its
+    sha256. Only the PO store differs, by design: e1 where it held v1."""
     run = tmp_path / "run"
     assert demo.main(["--out", str(run)]) == 0
     capsys.readouterr()
@@ -1758,7 +1761,7 @@ def test_the_fill_of_the_po_is_recorded_only_when_a_line_was_filled(tmp_path, ma
         assert "po_basis" not in [step["name"] for step in audit(c)["steps"]], po_number
 
 
-# --- P29: a price basis in doubt goes to the buyer under the pipeline's own rule K01 ---
+# --- a price basis in doubt goes to the buyer under the pipeline's own rule K01 ---
 
 UNVERIFIED = "unreadable or unverified source"
 
@@ -1903,7 +1906,7 @@ def test_a_basis_on_the_line_that_its_amount_contradicts_goes_to_the_buyer_under
     assert r.status == "review" and r.error is None
 
 
-# --- Task 43: the values entered in Exact count in the next comparison ---
+# --- the values entered in Exact count in the next comparison ---
 
 FILED = datetime(2026, 11, 1, 9, 0)                  # when the store filed its POs in these tests: before every case and every tick
 TICKED = NOW + timedelta(hours=1)                    # when the buyer ticked a change as entered in Exact
@@ -1945,10 +1948,10 @@ def step_names(c) -> list[str]:
 
 def test_a_second_confirmation_with_the_entered_price_has_no_price_flag(tmp_path, madeup_out):
     """MU08 confirms 12.70 where the order prints 12.50, within the thresholds: the rules prepare the change. While it is only
-    asked, a second confirmation with that price is compared with the order as printed, as before this task. Once the buyer has
-    entered the price and ticked it, the next confirmation is compared with 12.70: no price flag, no change prepared again, and
-    step 03_entered of the case, which is a step of the audit record too, names the value that took the printed one's place. Step
-    01 keeps the version as the store holds it."""
+    asked, a second confirmation with that price is compared with the order as printed. Once the buyer has entered the price and
+    ticked it, the next confirmation is compared with 12.70: no price flag, no change prepared again, and step 03_entered of the
+    case, which is a step of the audit record too, names the value that took the printed one's place. Step 01 keeps the version as
+    the store holds it."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     first, r1 = run(d, madeup_out, "MU08", "250108")
@@ -1994,10 +1997,10 @@ def test_one_that_returns_to_the_old_price_is_flagged_against_the_entered_price(
 
 
 def test_a_newer_version_is_compared_as_it_is(tmp_path, madeup_out):
-    """Rule 3: Exact printed the order again after the buyer entered and ticked the price, as version 2 with that price. A
-    confirmation that quotes version 2 is compared with it as it is: nothing is laid over it, and the case has no step
-    03_entered. A late confirmation that quotes version 1 is compared with version 1 and the entered price. Had version 2, with
-    yet another price, come in before the tick, the tick would count for it too, and step 03_entered names that version."""
+    """Exact printed the order again after the buyer entered and ticked the price, as version 2 with that price. A confirmation
+    that quotes version 2 is compared with it as it is: nothing is laid over it, and the case has no step 03_entered. A late
+    confirmation that quotes version 1 is compared with version 1 and the entered price. Had version 2, with yet another price,
+    come in before the tick, the tick would count for it too, and step 03_entered names that version."""
     d = with_list(tmp_path, madeup_out)
     first, _ = run(d, madeup_out, "MU08", "250108")
     ticked(d, first)
@@ -2021,12 +2024,11 @@ def test_a_newer_version_is_compared_as_it_is(tmp_path, madeup_out):
 
 
 def test_a_newer_print_that_contradicts_a_tick_ends_it(tmp_path, madeup_out):
-    """The review round, W9 (findings 9 and 10): the buyer ticks 12.70 without entering it, and Exact prints the order again with
-    the old 12.50, filed after the tick. The supplier's second confirmation at 12,70, which quotes the new print, is flagged against
-    it and the rules prepare the change in the ordinary way; its row stands on the list as open, with the row of the first case,
-    so that no case closes as confirmed on a tick that the newest print contradicts. A late confirmation that quotes version 1 is
-    compared with version 1 as it was printed too: the value is laid over no version. Once the buyer has entered the price and
-    ticks again, that tick counts."""
+    """The buyer ticks 12.70 without entering it, and Exact prints the order again with the old 12.50, filed after the tick. The
+    supplier's second confirmation at 12,70, which quotes the new print, is flagged against it and the rules prepare the change in
+    the ordinary way; its row stands on the list as open, with the row of the first case, so that no case closes as confirmed on a
+    tick that the newest print contradicts. A late confirmation that quotes version 1 is compared with version 1 as it was printed
+    too: the value is laid over no version. Once the buyer has entered the price and ticks again, that tick counts."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     first, _ = run(d, madeup_out, "MU08", "250108")
@@ -2048,9 +2050,9 @@ def test_a_newer_print_that_contradicts_a_tick_ends_it(tmp_path, madeup_out):
 
 
 def test_an_export_that_contradicts_a_tick_ends_it_for_a_confirmation_too(tmp_path, madeup_out):
-    """W9 (finding 9): a confirmation is compared with the PDF, never with an export. An export filed after the tick that shows
-    the old price still ends the tick: the second confirmation at 12,70 is flagged against version 1 as it was printed, and is not
-    closed as confirmed on the tick."""
+    """A confirmation is compared with the PDF, never with an export. An export filed after the tick that shows the old price
+    still ends the tick: the second confirmation at 12,70 is flagged against version 1 as it was printed, and is not closed as
+    confirmed on the tick."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     first, _ = run(d, madeup_out, "MU08", "250108")
@@ -2070,8 +2072,8 @@ def test_an_export_that_contradicts_a_tick_ends_it_for_a_confirmation_too(tmp_pa
 
 
 def test_select_version_gets_the_same_versions(tmp_path, madeup_out, monkeypatch):
-    """Rule 1: with entered values on the list, select_version is given what the store gives, as before this task: every PDF
-    version for a confirmation and the PO as it stands alone for a cart, each as the store holds it, without an entered value."""
+    """With entered values on the list, select_version is still given what the store gives: every PDF version for a confirmation
+    and the PO as it stands alone for a cart, each as the store holds it, without an entered value."""
     given = []
 
     def spy(doc, versions, decider):
@@ -2104,9 +2106,9 @@ def test_select_version_gets_the_same_versions(tmp_path, madeup_out, monkeypatch
 
 
 def test_a_cart_is_compared_through_the_same_step(tmp_path, madeup_out):
-    """Rule 7: a cart is checked against its order as it stands, a look from an export, with the entered values laid over it. After
-    the buyer entered the price that the rules prepared for a cart, the same cart shown again has no price flag; a look from an
-    export filed after the tick is taken as it is."""
+    """A cart is checked against its order as it stands, a look from an export, with the entered values laid over it. After the
+    buyer entered the price that the rules prepared for a cart, the same cart shown again has no price flag; a look from an export
+    filed after the tick is taken as it is."""
     d = with_list(tmp_path, madeup_out)
     d.store.from_export(madeup_out / "CART01_export.csv", EXPORT_COLUMNS)
     filed_on(d.store, "250201", "e1", FILED)
@@ -2129,11 +2131,11 @@ def test_a_cart_is_compared_through_the_same_step(tmp_path, madeup_out):
 
 
 def test_a_later_change_starts_from_the_entered_value(tmp_path, madeup_out):
-    """Amendment 6: what the pipeline does after the comparison sees an entered value as the order's. A third confirmation with yet
-    another price prepares the change from the entered price to the new one, and its undo puts the entered price back. The total and
-    the authorization are worked out with the entered price: the limit lies between the printed total (58.50) and the total with
-    the entered price (59.10), so the change of the third confirmation asks the approver, and the request names it from the
-    entered price. Against the order as printed the same confirmation would be above the price threshold."""
+    """What the pipeline does after the comparison sees an entered value as the order's. A third confirmation with yet another price
+    prepares the change from the entered price to the new one, and its undo puts the entered price back. The total and the
+    authorization are worked out with the entered price: the limit lies between the printed total (58.50) and the total with the
+    entered price (59.10), so the change of the third confirmation asks the approver, and the request names it from the entered
+    price. Against the order as printed the same confirmation would be above the price threshold."""
     limited = SETTINGS.model_copy(update={"authorization_limit": Decimal("58.80")})
     d = with_list(tmp_path, madeup_out, settings=limited)
     [stored] = d.store.versions("250108")
@@ -2175,11 +2177,11 @@ def held_file(name: str, error: type[OSError] = PermissionError):
 
 @pytest.mark.parametrize("name, error", [(PREPARED_FILE, PermissionError), (MARKS_FILE, PermissionError), (MARKS_FILE, OSError)])
 def test_a_case_run_while_the_list_cannot_be_read_goes_to_the_buyer(tmp_path, madeup_out, monkeypatch, name, error):
-    """Amendment 5 and the review round's W6: while prepared_changes.csv or marks.jsonl cannot be read (a PermissionError, or any
-    other OSError), the case is compared with the version as it is, and step 03_entered says so: {"version": n, "replaced": [],
-    "unread": true}, a step of the audit record too. The aid then does not know what Exact holds, so the rules prepare nothing,
-    request nothing and send nothing: one REVIEW action of the pipeline's own rule L01 covers the whole case, and every difference is
-    the buyer's to decide. Once the list can be read again, the next case counts the entered value."""
+    """While prepared_changes.csv or marks.jsonl cannot be read (a PermissionError, or any other OSError), the case is compared with
+    the version as it is, and step 03_entered says so: {"version": n, "replaced": [], "unread": true}, a step of the audit record
+    too. The aid then does not know what Exact holds, so the rules prepare nothing, request nothing and send nothing: one REVIEW
+    action of the pipeline's own rule L01 covers the whole case, and every difference is the buyer's to decide. Once the list can be
+    read again, the next case counts the entered value."""
     d = with_list(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"authorization_limit": Decimal("50")}))
     prepared = d.settings.cases_root / "prepared"
     first, _ = run(d, madeup_out, "MU08", "250108")
@@ -2206,9 +2208,9 @@ def test_a_case_run_while_the_list_cannot_be_read_goes_to_the_buyer(tmp_path, ma
 
 
 def test_a_list_that_cannot_be_understood_sends_the_case_to_the_buyer(tmp_path, madeup_out):
-    """W5 (finding 5) with W6: prepared_changes.csv was saved from a spreadsheet with semicolons between its fields. No tick of it
-    can be read, so the case is compared with the order as filed and goes to the buyer under L01, as while a program holds the
-    file; before, the list counted as empty, the change was prepared again and the approver was asked a second time."""
+    """prepared_changes.csv was saved from a spreadsheet with semicolons between its fields. No tick of it can be read, so the
+    case is compared with the order as filed and goes to the buyer under L01, as while a program holds the file. Were the list
+    counted as empty, the change would be prepared again and the approver asked a second time."""
     d = with_list(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"authorization_limit": Decimal("50")}))
     prepared = d.settings.cases_root / "prepared"
     first, r = run(d, madeup_out, "MU08", "250108")
@@ -2223,8 +2225,8 @@ def test_a_list_that_cannot_be_understood_sends_the_case_to_the_buyer(tmp_path, 
 
 
 def test_a_guessed_order_and_an_unread_list_are_both_told(tmp_path, madeup_out, monkeypatch):
-    """W6 beside the rule of a guessed order: a case whose PO the aid guessed, run while the list cannot be read, has the action
-    of G01 for its findings and one of L01 for the whole case, so that the buyer reads both reasons."""
+    """The rule of an unread list beside the rule of a guessed order: a case whose PO the aid guessed, run while the list cannot
+    be read, has the action of G01 for its findings and one of L01 for the whole case, so that the buyer reads both reasons."""
     d = with_list(tmp_path, madeup_out)
     first, _ = run(d, madeup_out, "MU08", "250108")
     ticked(d, first)
@@ -2239,9 +2241,9 @@ def test_a_guessed_order_and_an_unread_list_are_both_told(tmp_path, madeup_out, 
 
 
 def test_a_step_file_of_an_earlier_attempt_is_removed(tmp_path, madeup_out, monkeypatch):
-    """W8 (findings 8 and 11): the run of a second confirmation is cut off after step 03_entered; the buyer takes the tick back;
-    the case is run again, as the runner resumes one without a result. It is compared with the order as filed, and the step file
-    of the first attempt is gone, so that the review tab and the audit record say the same. An "unread" step goes the same way."""
+    """The run of a second confirmation is cut off after step 03_entered; the buyer takes the tick back; the case is run again, as
+    the runner resumes one without a result. It is compared with the order as filed, and the step file of the first attempt is
+    gone, so that the review tab and the audit record say the same. An "unread" step goes the same way."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     first, _ = run(d, madeup_out, "MU08", "250108")
@@ -2270,10 +2272,10 @@ def test_a_step_file_of_an_earlier_attempt_is_removed(tmp_path, madeup_out, monk
 
 
 def test_a_change_the_supplier_withdrew_leaves_the_list(tmp_path, madeup_out):
-    """W4 (finding 4): 12.60 is entered and ticked; a newer confirmation names 12.70, whose change stands open; the newest one
-    names 12.60 again. Its case has no difference, and it takes the open change off the list as replaced: nothing is left to enter
-    for the line. The change of a confirmation that the buyer still has to look at stays (a guessed order), and when the supplier
-    names 12.70 once more, the change is asked again."""
+    """12.60 is entered and ticked; a newer confirmation names 12.70, whose change stands open; the newest one names 12.60 again.
+    Its case has no difference, and it takes the open change off the list as replaced: nothing is left to enter for the line. The
+    change of a confirmation that the buyer still has to look at stays (a guessed order), and when the supplier names 12.70 once
+    more, the change is asked again."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
 
@@ -2300,9 +2302,9 @@ def test_a_change_the_supplier_withdrew_leaves_the_list(tmp_path, madeup_out):
 
 
 def never_counting(d, tmp_path) -> None:
-    """Rows and marks on the list of d that count in no supplier's case of PO 250108 (rule 4, amendment 4): an open change of its
-    line 1 and one that it replaced, a dropped one, one undone before it was entered, an entered article price, an entered change
-    of another PO, and the entered change of a case made from a try-out."""
+    """Rows and marks on the list of d that count in no supplier's case of PO 250108: an open change of its line 1 and one that it
+    replaced, a dropped one, one undone before it was entered, an entered article price, an entered change of another PO, and the
+    entered change of a case made from a try-out."""
     prepared = d.settings.cases_root / "prepared"
     writer, other = PreparedWriter(prepared), "250108_20261109T090000"
 
@@ -2334,11 +2336,10 @@ def never_counting(d, tmp_path) -> None:
 
 
 def test_without_marks_every_step_file_is_as_before(tmp_path, madeup_out):
-    """Rule 2, on a case of its own beside the golden comparison of the whole made-up batch above: with nothing on the list that
-    counts for its order, a case writes the step files, the result and the audit record that it writes with an empty list: no
-    step 03_entered and no new key. Here the list of the second world holds rows and marks that never count for a supplier's
-    case of PO 250108 (rule 4): open, replaced, dropped and undone changes, an article price, the change of another PO and the
-    entered change of a try-out."""
+    """A case of its own, beside the golden comparison of the whole made-up batch above: with nothing on the list that counts for
+    its order, a case writes the step files, the result and the audit record that it writes with an empty list: no step 03_entered
+    and no new key. Here the list of the second world holds rows and marks that never count for a supplier's case of PO 250108:
+    open, replaced, dropped and undone changes, an article price, the change of another PO and the entered change of a try-out."""
     worlds = {}
     for name in ("empty list", "marks that never count"):
         d = with_list(tmp_path / name, madeup_out)
@@ -2356,8 +2357,8 @@ def test_without_marks_every_step_file_is_as_before(tmp_path, madeup_out):
 
 
 def test_a_try_outs_entered_value_reaches_no_suppliers_case(tmp_path, madeup_out):
-    """Amendment 4 in the pipeline: a value entered for a change that a try-out asked is laid over the order in a case made from a
-    try-out, and never in a supplier's own case, which is compared with the order as printed."""
+    """A value entered for a change that a try-out asked is laid over the order in a case made from a try-out, and never in a
+    supplier's own case, which is compared with the order as printed."""
     d = with_list(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"authorization_limit": None, "test_mode": True}))
     [stored] = d.store.versions("250108")
     document = tmp_path / "PROEF orderbevestiging 1.pdf"
@@ -2377,7 +2378,7 @@ def test_a_try_outs_entered_value_reaches_no_suppliers_case(tmp_path, madeup_out
         {"line_id": "1", "field": "price", "was": "12.50", "entered": "12.63", "marked_at": TICKED.isoformat(), "by": "buyer"}]
 
 
-# --- the review round of Task 43, W1: an entered value belongs to a line of the order, not to a line id ---
+# --- an entered value belongs to a line of the order, not to a line id ---
 
 ORDER = "250155"                                     # a made-up order of its own, drawn by the made-up generator
 ORDER_LINES = {"a": ("KM-5501", "Manometer 0-10 bar", "3", "12.50", "1"), "b": ("KM-5502", "Zeskantbout M10 x 40", "500", "4.20", "100"),
@@ -2444,12 +2445,12 @@ def order_columns(path: Path) -> dict[str, str]:
 
 
 def test_two_prints_numbered_by_place_keep_each_lines_entered_price(tmp_path, madeup_out):
-    """W1 (finding 1, the reviewers' sequence "renumbered", the order above the authorization limit): Exact numbers the lines of a
-    print by their place. Version 1 holds KM-5501, KM-5502, KM-5503 as 1, 2, 3; after KM-5501 left the order, version 2 holds
-    KM-5502 as 1 and KM-5503 as 2. The price of KM-5502 is entered for a confirmation of version 1 (its line 2) and that of
-    KM-5503 for one of version 2 (its line 2 too). A confirmation of version 2 with both entered prices has no difference: both
-    values are laid over, nothing is prepared again, and the approver is asked nothing more. Before, the tick made last pushed the
-    other value out, the change of KM-5502 was prepared again and requested a second time with an old value Exact no longer held."""
+    """The order is above the authorization limit, and Exact numbers the lines of a print by their place. Version 1 holds KM-5501,
+    KM-5502, KM-5503 as 1, 2, 3; after KM-5501 left the order, version 2 holds KM-5502 as 1 and KM-5503 as 2. The price of KM-5502
+    is entered for a confirmation of version 1 (its line 2) and that of KM-5503 for one of version 2 (its line 2 too). A
+    confirmation of version 2 with both entered prices has no difference: both values are laid over, nothing is prepared again, and
+    the approver is asked nothing more. In an earlier version of the aid the tick made last pushed the other value out, and the
+    change of KM-5502 was prepared again and requested a second time with an old value Exact no longer held."""
     d = with_list(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"authorization_limit": Decimal("100"),
                                                                              "supplier_lead_times": {"S08": 10}}))
     prepared = d.settings.cases_root / "prepared"
@@ -2473,8 +2474,8 @@ def test_two_prints_numbered_by_place_keep_each_lines_entered_price(tmp_path, ma
     assert [change for change in open_changes(prepared) if change.kind == "po_line_price"] == []
 
 
-# --- the second review round of Task 43: a print that shows nothing new is a look at the order (W16), two deliveries of one
-# article are told by their values (W17), a print that cannot be matched ends the tick (W18) ---
+# --- a print that shows nothing new is a look at the order, two deliveries of one article are told apart by their values, and a
+# print that cannot be matched ends the tick ---
 
 MU08_EXPORT = ("po_number,line_id,item_code,description,quantity,unit,unit_price,price_basis,delivery_date\n"
                "250108,1,KM-0801,Manometer 0-10 bar,3,st,12.50,1,2026-11-16\n250108,2,KM-0802,Zeskantbout M10 x 40,50,st,0.42,1,2026-11-16\n")
@@ -2498,11 +2499,11 @@ def order_deps(tmp_path, madeup_out, limit: str | None = None):
 
 @pytest.mark.parametrize("how", ["the same file", "another file", "the pdf"])
 def test_a_print_that_shows_nothing_new_ends_a_tick_given_without_the_entry(tmp_path, madeup_out, how):
-    """W16 (the check's findings 1 and 6, its probe same_rows): the order has a PDF and a look from an export, both at 12.50. The
-    rules prepare 12.70 and the buyer ticks it without entering it. Exact is unchanged, so the next export has the rows of the look
-    before: the store files nothing, and still it is a look at the order at the time it was given. The supplier's second
-    confirmation at 12,70 is flagged against the printed 12.50 and prepared again; it is not closed as confirmed on the tick.
-    The same when that export is the very file of the look, and when the PDF that the store holds is given again."""
+    """The order has a PDF and a look from an export, both at 12.50. The rules prepare 12.70 and the buyer ticks it without
+    entering it. Exact is unchanged, so the next export has the rows of the look before: the store files nothing, and still it is a
+    look at the order at the time it was given. The supplier's second confirmation at 12,70 is flagged against the printed 12.50
+    and prepared again; it is not closed as confirmed on the tick. The same when that export is the very file of the look, and when
+    the PDF that the store holds is given again."""
     d = with_list(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     export = tmp_path / "export.csv"
@@ -2530,10 +2531,10 @@ def test_a_print_that_shows_nothing_new_ends_a_tick_given_without_the_entry(tmp_
 
 
 def test_an_unchanged_export_ends_the_tick_of_a_delivery_date(tmp_path, madeup_out):
-    """W16, the check's minimised seed 30009: a later delivery date is prepared and ticked without the entry; the next export has
-    the rows of the look before. The next confirmation, which names the order as Exact holds it, has no difference: it is compared
-    with the printed date, and no change back to it is prepared. Before, the ticked date was laid over the order, the supplier's
-    own date was flagged as a difference and a change back was prepared, which Exact held already."""
+    """A later delivery date is prepared and ticked without the entry; the next export has the rows of the look before. The next
+    confirmation, which names the order as Exact holds it, has no difference: it is compared with the printed date, and no change
+    back to it is prepared. In an earlier version of the aid the ticked date was laid over the order, the supplier's own date was
+    flagged as a difference and a change back was prepared, which Exact held already."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abc", 1))
@@ -2553,11 +2554,11 @@ def test_an_unchanged_export_ends_the_tick_of_a_delivery_date(tmp_path, madeup_o
 
 
 def test_an_unchanged_export_ends_a_second_tick_after_exact_was_changed_by_hand(tmp_path, madeup_out):
-    """W16, the check's minimised seed 30014, the order above the authorization limit: 4.25 is prepared, requested, entered and
-    ticked. The buyer then changes the price in Exact to 4.30 by hand: a PDF and an export show it, and the tick is ended. He ticks
-    4.25 once more without entering it, and the next export has the rows of the look before. The confirmation that follows, which
-    quotes the new print and names 4.30, has no difference and asks the approver nothing. Before, the second tick stood: 4.25 was
-    laid over the print, a change to 4.30 was prepared, and the approver was sent a request with an old value Exact did not hold."""
+    """The order is above the authorization limit: 4.25 is prepared, requested, entered and ticked. The buyer then changes the price
+    in Exact to 4.30 by hand: a PDF and an export show it, and the tick is ended. He ticks 4.25 once more without entering it, and
+    the next export has the rows of the look before. The confirmation that follows, which quotes the new print and names 4.30, has
+    no difference and asks the approver nothing. In an earlier version of the aid the second tick stood: 4.25 was laid over the
+    print, a change to 4.30 was prepared, and the approver was sent a request with an old value Exact did not hold."""
     d = order_deps(tmp_path, madeup_out, limit="100")
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abc", 1))
@@ -2586,12 +2587,12 @@ def test_an_unchanged_export_ends_a_second_tick_after_exact_was_changed_by_hand(
     ("7.00", [], [("4", "7.00", "7.10", "entered", 1)]),
     ("7.10", [(["4"], "7.00", "7.10")], [("4", "7.00", "7.10", "entered", 1), ("4", "7.00", "7.10", "open", 1)])])
 def test_a_tick_is_never_laid_over_the_other_delivery_of_its_article(tmp_path, madeup_out, second, flags, states):
-    """W17 (the check's finding 2, its probe renumbered_dup, both halves): two deliveries of one article are lines 4 and 5 of
-    version 1. The supplier raises the first delivery to 7,10, quoting version 1. A line above them leaves the order and Exact
-    prints version 2, numbered by place: the first delivery is line 3, the second line 4. The buyer enters 7.10 on the first
-    delivery and ticks. The next confirmation quotes version 2. With the second delivery at 7,00 it has no difference; with the
-    second delivery raised to 7,10 too, that line is flagged and prepared as a row of its own, never confirmed silently. Before,
-    the tick was laid over line 4 of version 2, the other delivery, which carries the number the change was asked under."""
+    """Two deliveries of one article are lines 4 and 5 of version 1. The supplier raises the first delivery to 7,10, quoting
+    version 1. A line above them leaves the order and Exact prints version 2, numbered by place: the first delivery is line 3, the
+    second line 4. The buyer enters 7.10 on the first delivery and ticks. The next confirmation quotes version 2. With the second
+    delivery at 7,00 it has no difference; with the second delivery raised to 7,10 too, that line is flagged and prepared as a row
+    of its own, never confirmed silently. In an earlier version of the aid the tick was laid over line 4 of version 2, the other
+    delivery, which carries the number the change was asked under."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abcde", 1))
@@ -2609,10 +2610,10 @@ def test_a_tick_is_never_laid_over_the_other_delivery_of_its_article(tmp_path, m
 
 
 def test_a_tick_of_a_delivery_that_left_the_order_is_laid_over_no_line(tmp_path, madeup_out):
-    """W17, the check's minimised seed 30103: the later date of the first delivery is prepared against version 1 (its line 4). That
-    delivery leaves the order, and in version 2 line 4 is the second delivery. The buyer ticks the change all the same. The next
-    confirmation, which quotes version 2, has no difference: the ticked date belongs to no line of version 2. Before, it was laid
-    over line 4, and the second delivery's own date was flagged and a change back was prepared."""
+    """The later date of the first delivery is prepared against version 1 (its line 4). That delivery leaves the order, and in
+    version 2 line 4 is the second delivery. The buyer ticks the change all the same. The next confirmation, which quotes version
+    2, has no difference: the ticked date belongs to no line of version 2. In an earlier version of the aid it was laid over line
+    4, and the second delivery's own date was flagged and a change back was prepared."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abcde", 1))
@@ -2628,10 +2629,10 @@ def test_a_tick_of_a_delivery_that_left_the_order_is_laid_over_no_line(tmp_path,
 
 
 def test_a_print_numbered_by_place_that_shows_the_entered_date_ends_no_tick(tmp_path, madeup_out):
-    """W17, the check's minimised seed 30859: the later date of the first delivery (line 4 of version 1) is entered and ticked. A
-    line above leaves the order; version 2, numbered by place, shows the entered date on line 3, the first delivery. The tick
-    stands: the print shows its value on its own line. The next confirmation, which quotes version 2, has no difference. Before,
-    the tick was held against line 4, the second delivery, and ended; ticked again, it was laid over that line."""
+    """The later date of the first delivery (line 4 of version 1) is entered and ticked. A line above leaves the order; version 2,
+    numbered by place, shows the entered date on line 3, the first delivery. The tick stands: the print shows its value on its own
+    line. The next confirmation, which quotes version 2, has no difference. In an earlier version of the aid the tick was held
+    against line 4, the second delivery, and ended; ticked again, it was laid over that line."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abcde", 1))
@@ -2647,10 +2648,10 @@ def test_a_print_numbered_by_place_that_shows_the_entered_date_ends_no_tick(tmp_
 
 
 def test_the_changes_of_two_deliveries_are_two_rows(tmp_path, madeup_out):
-    """W17, the check's minimised seed 30425: 7,08 is prepared for the first delivery against version 1, where it is line 4. A line
-    above leaves the order; in version 2, numbered by place, line 4 is the second delivery, and the supplier asks 7,08 for that
-    one too. The list holds two rows, each a place of its own, so that one tick never covers both deliveries. Before, the two
-    were one change with the rows of two lines of the order."""
+    """7,08 is prepared for the first delivery against version 1, where it is line 4. A line above leaves the order; in version 2,
+    numbered by place, line 4 is the second delivery, and the supplier asks 7,08 for that one too. The list holds two rows, each a
+    place of its own, so that one tick never covers both deliveries. In an earlier version of the aid the two were one change with
+    the rows of two lines of the order."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abcde", 1))
@@ -2669,11 +2670,11 @@ def test_the_changes_of_two_deliveries_are_two_rows(tmp_path, madeup_out):
 
 @pytest.mark.parametrize("print_", ["an export of both deliveries", "another article on the line"])
 def test_a_tick_whose_line_a_newer_print_does_not_show_so_is_ended(tmp_path, madeup_out, print_):
-    """W18 (the check's finding 3, its probes dup_export and code_changed): the buyer ticks a price without entering it. A newer
-    print is filed after the tick. An export that lists the two deliveries of the article the other way round than the PDF, both
-    at the old 7.00: the tick of the first delivery is held against that delivery, wherever it stands, and ended. A PDF in which
-    the buyer has put another article on the line: the tick's line cannot be found, and the tick is ended. Either way the
-    supplier's next confirmation of the raised price is flagged against the printed price again, never closed as confirmed."""
+    """The buyer ticks a price without entering it. A newer print is filed after the tick. An export that lists the two deliveries
+    of the article the other way round than the PDF, both at the old 7.00: the tick of the first delivery is held against that
+    delivery, wherever it stands, and ended. A PDF in which the buyer has put another article on the line: the tick's line cannot
+    be found, and the tick is ended. Either way the supplier's next confirmation of the raised price is flagged against the
+    printed price again, never closed as confirmed."""
     d = order_deps(tmp_path, madeup_out)
     prepared = d.settings.cases_root / "prepared"
     d.store.add(order_pdf(tmp_path / "order_v1.pdf", "abcde", 1))
@@ -2781,7 +2782,7 @@ def test_the_unrouted_mark_stays_readable_through_the_guard_in_the_run(tmp_path,
 
 
 def test_a_case_the_buyer_placed_is_compared_as_any_case(tmp_path, madeup_out):
-    """P31: a document that the buyer placed on an order on the review page (case.json's po_found_by "buyer", placing.BUYER) is no
+    """A document that the buyer placed on an order on the review page (case.json's po_found_by "buyer", placing.BUYER) is no
     order the aid guessed. The buyer chose the order, so the case is compared and routed as the same document without po_found_by,
     and G01 never sends it whole to the buyer. A number the intake found otherwise ("held number") still does."""
     from aid.review.placing import BUYER
@@ -2798,7 +2799,7 @@ def test_a_case_the_buyer_placed_is_compared_as_any_case(tmp_path, madeup_out):
     assert [(a.rule_id, a.route) for a in placed.actions] == [(a.rule_id, a.route) for a in plain.actions]
     assert "G01" not in [a.rule_id for a in placed.actions] and placed.status == plain.status
     assert [a.rule_id for a in guessed.actions] == ["G01"]
-# --- follow_up_messages: a message sent again, a bounce sent once more, one reminder (Task 12d of P31, rows 4.39 to 4.41 of its table) ---
+# --- follow_up_messages: a message sent again, a bounce sent once more, one reminder ---
 
 class Flaky:
     """A mailer that fails its first `failures` sends with `error` (a mailbox that cannot be reached, unless another is given) and
@@ -3162,9 +3163,9 @@ def test_the_guard_of_the_test_mode_is_never_tried_around(tmp_path, madeup_out):
 @pytest.mark.parametrize("on, follows", [(False, False), (False, True), (True, False)], ids=["off", "off, host follows up", "on, host does not"])
 def test_a_message_that_cannot_be_sent_goes_to_the_buyer_as_before_unless_the_setting_is_on_and_the_host_follows_up(tmp_path, madeup_out, on, follows):
     """With follow_up_messages off, also when the host says that it follows up, and with it on in a host that does not (the batch, the
-    capture server), a message the mailer cannot send comes to the buyer at once with "message not sent", as before: the same
-    result, the same step files and the same audit record, byte for byte but for the seconds the steps took and the settings, as a
-    run that never heard of the setting; no file of the follow-up is written and follow_up sends and writes nothing."""
+    capture server), a message the mailer cannot send comes to the buyer at once with "message not sent": the same result, the same
+    step files and the same audit record, byte for byte but for the seconds the steps took and the settings, as a run that never heard
+    of the setting; no file of the follow-up is written and follow_up sends and writes nothing."""
     plain = Flaky(tmp_path / "plain" / "outbox", failures=99)
     c1, r1 = run(mailing(deps(tmp_path / "plain", madeup_out), tmp_path / "plain" / "outbox").model_copy(update={"mailer": plain}), madeup_out, "MU17", "250117")
     mailer = Flaky(tmp_path / "other" / "outbox", failures=99)
@@ -3181,8 +3182,8 @@ def test_a_message_that_cannot_be_sent_goes_to_the_buyer_as_before_unless_the_se
 
 def test_a_message_kept_for_the_next_pass_goes_to_the_buyer_with_the_case_when_the_case_comes_to_the_buyer_otherwise(tmp_path, madeup_out):
     """The case waits for another question (a quantity question that went out) while a message of it waits for the next pass. A reply
-    to the question that went out, and a bounce of it, each bring the case to the buyer as before; the message that waited comes to
-    him with it, as the item "message not sent", so that nothing waits for a pass that no longer follows up a case in review."""
+    to the question that went out, and a bounce of it, each bring the case to the buyer; the message that waited comes to him with
+    it, as the item "message not sent", so that nothing waits for a pass that no longer follows up a case in review."""
     for name, subject, sender, reason in (("reply", "Re: Vraag over orderbevestiging PO 250117", "sales@s17.example.com", "supplier answered: read the reply"),
                                           ("bounce", "Undeliverable: Vraag over orderbevestiging PO 250117", "postmaster@example.com", "message bounced")):
         base = tmp_path / name
@@ -3342,7 +3343,7 @@ def test_the_buyer_can_ask_again_on_the_item_of_a_question_that_was_sent_once_mo
 def test_a_bounce_is_not_sent_again_to_the_address_that_bounced(tmp_path, madeup_out, name, changes, sender):
     """The question went to the sender in the first place (S17 has no address of its own and sender_as_supplier_address is on), or to
     the supplier's address that is the sender's own in other capitals: there is no other address to try, and the case comes to the
-    buyer with "message bounced" as before."""
+    buyer with "message bounced"."""
     now = [NOW]
     mailer = Flaky(tmp_path / "outbox", failures=0, clock=lambda: now[0])
     d, c, first = asked_with_a_sender(tmp_path, madeup_out, mailer, sender=sender, **changes)
@@ -3390,11 +3391,10 @@ def test_a_bounce_of_a_case_that_keeps_no_sender_comes_to_the_buyer_as_before(tm
 
 
 def test_a_bounce_is_sent_to_the_sender_only_while_sender_as_supplier_address_is_on(tmp_path, madeup_out):
-    """Second reading of P31, finding 7: the question that bounced was sent once more to the sender the case kept without looking at
-    sender_as_supplier_address again, so that a company that had turned the setting off after the case was opened, a setting that
-    says the aid never writes to the sender of an e-mail, still had its question go to the sender. With the setting off at the pass
-    that follows the bounce nothing is sent: the case comes to the buyer with "message bounced" as it does without the follow-up;
-    the same case with the setting on is sent once more."""
+    """Before a question that bounced is sent once more to the sender the case kept, sender_as_supplier_address is looked at again:
+    a company may have turned the setting off after the case was opened, and with the setting off the aid never writes to the sender
+    of an e-mail. With the setting off at the pass that follows the bounce nothing is sent: the case comes to the buyer with
+    "message bounced" as it does without the follow-up; the same case with the setting on is sent once more."""
     now = [NOW]
     mailer = Flaky(tmp_path / "off" / "outbox", failures=0, clock=lambda: now[0])
     d, c, first = asked_with_a_sender(tmp_path / "off", madeup_out, mailer)
@@ -3412,7 +3412,7 @@ def test_a_bounce_is_sent_to_the_sender_only_while_sender_as_supplier_address_is
 def test_a_bounce_is_not_sent_again_around_the_guard_of_the_test_mode(tmp_path, madeup_out):
     """In the test mode the question to the supplier's address passes the guard because that address and the copy are own addresses.
     The sender the case kept is not one: the guard refuses the question sent once more, the refusal is recorded in the audit record
-    with its cause, nothing is written, and the case comes to the buyer with "message bounced" as before. The guard is asked once."""
+    with its cause, nothing is written, and the case comes to the buyer with "message bounced". The guard is asked once."""
     now = [NOW]
     ours = [SUPPLIER, SETTINGS.buyer_email]
     counting = Counting(FileMailer(tmp_path / "outbox", sender="aid@example.com", clock=lambda: now[0], guard=OwnOnly(ours)))
@@ -3532,13 +3532,12 @@ def test_a_reminder_goes_after_the_weekend_when_half_the_wait_falls_in_it(tmp_pa
 
 
 def test_the_reminder_moment_is_before_the_deadline_for_every_start_and_every_wait_of_one_to_five_days():
-    """Second reading of P31, finding 3 (the reviewer's probe_half.py): with a wait of one working day and a question sent on a Saturday or
-    a Sunday, half the wait counted from Monday fell after the deadline, so that no reminder could ever be due. The moment of the
-    reminder (halfway) is never before the sending, never on a Saturday or a Sunday, and before the deadline of the wait for every
-    day of the week and every hour of it and for waits of one to five working days, but for one start, a question sent on a Saturday
-    or a Sunday at 00:00 with a wait of one working day, whose deadline is Monday at 00:00 and leaves no working time before it: there
-    halfway is the deadline itself, so that no reminder is due (the reminder is sent only when the moment has passed and the deadline has
-    not)."""
+    """With a wait of one working day and a question sent on a Saturday or a Sunday, half the wait counted from Monday would fall after the
+    deadline, so that no reminder could ever be due. So the moment of the reminder (halfway) is never before the sending, never on a
+    Saturday or a Sunday, and before the deadline of the wait for every day of the week and every hour of it and for waits of one to five
+    working days, but for one start, a question sent on a Saturday or a Sunday at 00:00 with a wait of one working day, whose deadline is
+    Monday at 00:00 and leaves no working time before it: there halfway is the deadline itself, so that no reminder is due (the reminder is
+    sent only when the moment has passed and the deadline has not)."""
     from aid.messaging import _deadline, halfway
     monday = datetime(2026, 11, 9)
     seen_none = []
@@ -3558,8 +3557,8 @@ def test_the_reminder_moment_is_before_the_deadline_for_every_start_and_every_wa
 
 def test_a_question_sent_on_a_saturday_with_a_wait_of_one_working_day_gets_its_reminder_on_monday_morning(tmp_path, madeup_out):
     """A question sent on Saturday at 9:00 with a wait of one working day ends on Monday at 9:00 (the Sunday is skipped). Half of it falls
-    on the weekend, which counts from Monday, after the deadline, where it was never due: now the reminder is due from the start of
-    the first working day, Monday at 0:00, and goes at the first pass after it and before the deadline, once; none goes on the
+    on the weekend and, counted from Monday, would come after the deadline, where it would never be due: so the reminder is due from the
+    start of the first working day, Monday at 0:00, and goes at the first pass after it and before the deadline, once; none goes on the
     Saturday or the Sunday, and none after the deadline."""
     now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out, at=datetime(2026, 11, 14, 9, 0), ask_wait_working_days=1)
     for moment, tries in ((datetime(2026, 11, 14, 20, 0), 1), (datetime(2026, 11, 15, 20, 0), 1), (datetime(2026, 11, 16, 0, 0), 1),
@@ -3637,7 +3636,7 @@ def test_a_reminder_the_guard_keeps_back_is_recorded_and_not_tried_again(tmp_pat
     assert escalate_pending(first.settings.cases_root, datetime(2026, 11, 17, 9, 1), first.settings) == [(c.case_id, "no answer in 3 working days")]
 
 
-# --- P31, Task 13: two order lines confirmed as one line (the setting combined_lines; Yijie's decision of 7 December 2026) ---
+# --- two order lines confirmed as one line (the setting combined_lines, decided on 7 December 2026, the second day of the evaluation run) ---
 
 COMBINED_DIR = REPO_ROOT / "aid" / "practice" / "combined"
 COMBINED_STEP_FILES = sorted([*STEP_FILES, "04_combined.json"])
@@ -3686,7 +3685,7 @@ def test_two_order_lines_confirmed_as_one_line_are_a_match_with_combined_lines_o
 
 
 def test_the_same_confirmation_goes_to_the_buyer_with_the_setting_off(tmp_path, madeup_out):
-    """With combined_lines off, as it is by default, c01 is what it was: the line of 30 is one uncertain pair with both order lines, the
+    """With combined_lines off, as it is by default, c01 is not split: the line of 30 is one uncertain pair with both order lines, the
     comparison leaves its five fields uncompared, "match uncertain", and the case is in review with an item for each. There is no step
     04_combined, the audit record has none and its settings do not name combined_lines."""
     d, c, r = combined_run(tmp_path, madeup_out, "c01_matches", on=False)
@@ -3744,8 +3743,8 @@ def test_a_price_that_differs_from_both_order_lines_is_one_item_for_each_of_them
     ("c06_second_line_same_article", "a second line of the confirmation carries the code")])
 def test_a_line_the_step_does_not_split_goes_to_the_buyer_as_it_did(tmp_path, madeup_out, name, why):
     """c04, c05 and c06 with combined_lines on: nothing is split, so no step 04_combined is written, the audit record has none, and the
-    frozen matching and comparison see the lines as they always saw them: uncertain pairs, left uncompared, "match uncertain", for the
-    buyer."""
+    frozen matching and comparison see the lines as they see them without the setting: uncertain pairs, left uncompared, "match
+    uncertain", for the buyer."""
     d, c, r = combined_run(tmp_path, madeup_out, name)
     assert r.status == "review" and r.findings.flags == [] and {u.reason for u in r.findings.uncompared} == {"match uncertain"}, why
     assert {i.reason for i in r.review_items} == {"match uncertain"} and r.write_entries == []
@@ -3831,7 +3830,7 @@ def test_a_price_basis_in_doubt_on_a_combined_line_goes_to_the_buyer_under_its_o
     assert sorted(decision["inputs"]["price_basis"]) == ["1.1", "1.2"]
 
 
-# --- templates_after_service_failure: the layout templates before a case fails because the AI service could not read its document (Task 12b of P31, row 2.3 of its table) ---
+# --- templates_after_service_failure: the layout templates before a case fails because the AI service could not read its document ---
 
 AFTER_FAILURE_STEP = "02_template_after_failure.json"
 RUNNER_GAVE_UP = "Copilot could not read this document: Copilot refused: 500 no code"      # the error of a case the runner gave up
@@ -3917,9 +3916,9 @@ def test_the_error_of_a_document_the_service_could_not_read_begins_the_same_in_e
 
 def test_with_the_setting_off_a_case_the_service_could_not_read_fails_as_it_did(tmp_path, madeup_out, looked_for):
     """templates_after_service_failure is off by default. MU01, which the layout template table_nl fits, with the reader of a case the
-    runner gave up after the failures of the AI service (Copilot answered 500): the case fails with the service's words, as it did, no
-    layout template is looked for, no step of the setting is written, and the audit record names the step that failed and does not
-    name the setting among its settings."""
+    runner gave up after the failures of the AI service (Copilot answered 500): the case fails with the service's words, no layout
+    template is looked for, no step of the setting is written, and the audit record names the step that failed and does not name the
+    setting among its settings."""
     assert Settings.model_fields["templates_after_service_failure"].default is False and SETTINGS.templates_after_service_failure is False
     failure = copilot_failure(tmp_path, madeup_out)
     assert str(failure) == "Copilot refused: 500 no code"
@@ -3988,7 +3987,7 @@ def test_with_the_setting_on_and_no_template_that_fits_the_case_fails_as_it_did(
 
 def test_a_template_reading_that_leaves_out_lines_is_not_used_after_the_failure(tmp_path, madeup_out, monkeypatch):
     """MU04, whose template reading is cut to 5 of its 32 lines: 27 item codes of the order stand in the text and in no read line, so
-    the reading is not whole. It is not used, the case fails as it did, and the step says why."""
+    the reading is not whole. It is not used, the case fails as it does with the setting off, and the step says why."""
     real = pipeline.read_with_template
     monkeypatch.setattr(pipeline, "read_with_template", lambda path, template: real(path, template).model_copy(
         update={"lines": real(path, template).lines[:5]}))
@@ -4027,7 +4026,7 @@ def test_the_templates_are_not_tried_while_the_service_reads(tmp_path, madeup_ou
 def test_a_failure_that_is_no_failure_of_the_service_is_not_followed_by_the_templates(tmp_path, madeup_out, looked_for, words):
     """The templates follow a document the AI service could not read, no other failure: a reader that fails because its answer was
     unusable twice, because it takes no such file, or because the document is a scan that Copilot does not read fails the case as it
-    did, with no template looked for, though the setting is on."""
+    does with the setting off, with no template looked for, though the setting is on."""
     def read(path, kind):
         raise ReaderError(words)
     c, r = run(with_templates(deps(tmp_path, madeup_out), read), madeup_out, "MU01", "250101")
@@ -4037,8 +4036,8 @@ def test_a_failure_that_is_no_failure_of_the_service_is_not_followed_by_the_temp
 
 def test_a_failure_the_runner_carries_past_the_case_is_not_the_pipelines_to_answer(tmp_path, madeup_out, looked_for):
     """A CopilotError that the reader raises is the failure of the service itself, which the runner carries past the case so that a
-    later pass reads it again (_carrying of aid/runner.py); the pipeline of a host that carries nothing fails the case with it, as it
-    did, and looks for no template. The templates come in only where the runner gives the case up, with the ReaderError it makes."""
+    later pass reads it again (_carrying of aid/runner.py); the pipeline of a host that carries nothing fails the case with it and
+    looks for no template. The templates come in only where the runner gives the case up, with the ReaderError it makes."""
     failure = copilot_failure(tmp_path, madeup_out)
 
     def read(path, kind):
@@ -4065,10 +4064,10 @@ def test_a_cart_a_file_that_is_no_pdf_and_a_scan_are_not_offered_to_the_template
 @pytest.mark.parametrize("name, po_number", [("s10_text_and_scan_MU04.pdf", "250104"), ("s07_head_text_MU01.pdf", "250101")])
 def test_a_pdf_with_a_page_that_is_a_picture_is_not_offered_to_the_templates_after_the_failure(tmp_path, madeup_out, looked_for, name,
                                                                                                 po_number):
-    """The practice PDFs of P31 with a page that is a picture (a page of text and a scanned page; a head of text over the picture of the
+    """The practice PDFs with a page that is a picture (a page of text and a scanned page; a head of text over the picture of the
     table): a template reads the text and leaves the picture out, and a line that stands on the picture would read as a line the
     confirmation leaves out, which no check of the text can tell. So the templates are not offered to such a PDF, though it has a text
-    layer: the case fails as it did, and no step of the setting is written."""
+    layer: the case fails as it does with the setting off, and no step of the setting is written."""
     d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)))
     c = open_upload_case(d.settings.cases_root, [REPO_ROOT / "aid" / "practice" / "scans" / name], po_number, "confirmation", d.clock())
     r = run_case(c, d)
@@ -4092,7 +4091,7 @@ def test_a_pdf_whose_pages_cannot_be_judged_is_not_offered_to_the_templates_eith
 def test_the_templates_are_looked_for_once_when_template_first_looked_for_them_already(tmp_path, madeup_out, monkeypatch, looked_for):
     """With template_first on as well, the templates are offered before the service reads. None fits here, the service fails, and the
     setting does not offer them a second time: the same look would find the same: one look in all, the reason in the step of
-    template_first, no step of this setting, and the case fails as it did."""
+    template_first, no step of this setting, and the case fails as it does with the setting off."""
     monkeypatch.setattr(pipeline, "load_templates", lambda: [t for t in load_templates() if t.name != "table_nl"])
     d = with_templates(deps(tmp_path, madeup_out), gives_up(copilot_failure(tmp_path, madeup_out)), template_first=True)
     c, r = run(d, madeup_out, "MU01", "250101")
@@ -4113,9 +4112,9 @@ def test_a_step_file_of_the_setting_that_an_earlier_attempt_left_is_removed(tmp_
     assert "templates_after_service_failure" not in audit(c)["settings"]
 
 
-# --- reread_missing_lines: the lines a reading left out, asked once more (Task 12e of P31, row 4.2 of its table) ---
+# --- reread_missing_lines: the lines a reading left out, asked once more ---
 #
-# MU04 as the service read it on 2 December: 5 of its 32 lines. With the setting on, a reading that still leaves out lines whose item codes
+# MU04 as an AI service once read it: 5 of its 32 lines. With the setting on, a reading that still leaves out lines whose item codes
 # stand on the document after the second reading of the whole document is followed by one request for those lines only, and what it gives is
 # added to the reading before the case comes to the buyer. The services here answer in turn and call no model.
 
@@ -4285,9 +4284,9 @@ def test_a_failure_of_the_service_that_is_no_reader_error_is_the_failure_of_the_
 
 def test_with_the_setting_off_nothing_is_asked_and_every_record_is_what_it_was(tmp_path, madeup_out):
     """The same readings with the setting off, though the run has a reader of lines: two requests, the third answer never asked for, and the case goes to the buyer by I01. Every
-    step file is byte for byte the one of a run that has no reader of lines at all, the completeness step has the three keys it had, the audit record counts two calls and does not
-    show the setting. With the setting on and no reader of lines in the run (the parser, a recorded reader) the case is the same. Only with the setting on and a reader of lines
-    is the third request made."""
+    step file is byte for byte the one of a run that has no reader of lines at all, the completeness step has its three keys only, the audit record counts two calls and does not
+    show the setting. With the setting on and no reader of lines in the run (the parser, a recorded reader) the case is the same. Only with the setting on and a reader of lines is
+    the third request made."""
     answers = ((reread_answer(madeup_out, "MU04", 0, 5), 3300), (reread_answer(madeup_out, "MU04", 0, 5), 3310), (reread_answer(madeup_out, "MU04", 5), 14000))
     client, c, r = reread_run(tmp_path / "off", madeup_out, *answers, reread_missing_lines=False)
     assert len(client.requests) == 2 and len(client.answers) == 1 and [(a.rule_id, a.reason) for a in r.actions] == [("I01", pipeline.incomplete_reason(27))]
@@ -4372,8 +4371,8 @@ def test_the_lines_a_scan_left_out_are_asked_through_its_pictures_and_proven_on_
 def test_the_audit_names_the_hash_of_the_prompt_a_copy_was_read_with_whichever_route_read_it(tmp_path, madeup_out, reread_scan):
     """A searchable copy is read through its pictures, with the instructions for a scan, by a route that takes pictures, and through its text, with the instructions of a PDF with
     text, by a route that takes none (the Copilot client): the audit's record of the reader's model names the hash of the prompt the request carried, not that of the request a
-    route with pictures would have sent. Both routes are read here: a client with the attribute takes_images False, and the Copilot client over the fake sign-in and session. A
-    PDF with text keeps the hash it had."""
+    route with pictures would have sent. Both routes are read here: a client with the attribute takes_images False, and the Copilot client over the fake sign-in and session. For
+    a PDF with text it is the hash of the instructions for a PDF with text."""
     import hashlib
 
     from aid.connections.microsoft import MicrosoftAccount
@@ -4409,7 +4408,7 @@ def test_the_audit_names_the_hash_of_the_prompt_a_copy_was_read_with_whichever_r
     assert named(c)[0]["system_prompt_sha256"] == sha(plain)
 
 
-# --- P31, Task 14: a price proven by its line total, and a transport charge (the setting proven_by_amounts; the reviewer's sweep of 7 December 2026) ---
+# --- a price proven by its line total, and a transport charge (the setting proven_by_amounts) ---
 
 AMOUNTS_DIR = REPO_ROOT / "aid" / "practice" / "amounts"
 AMOUNTS_STEP_FILES = sorted([*STEP_FILES, "05_amounts.json"])
@@ -4460,9 +4459,9 @@ def test_a_line_total_that_is_the_order_price_times_the_quantity_is_a_match_with
 
 
 def test_the_same_confirmation_goes_to_the_buyer_for_each_total_with_the_setting_off(tmp_path, madeup_out):
-    """With proven_by_amounts off, as it is by default, a01 is what it was: each line that prints a total and no price is "total only" and
-    an item of the buyer, whose values are none. There is no step 05_amounts, the audit record has none, and its settings do not name
-    proven_by_amounts."""
+    """With proven_by_amounts off, as it is by default, the totals of a01 prove nothing: each line that prints a total and no price is
+    "total only" and an item of the buyer, whose values are none. There is no step 05_amounts, the audit record has none, and its settings
+    do not name proven_by_amounts."""
     d, c, r = amounts_run(tmp_path, madeup_out, "a01_total_equals", on=False)
     assert r.status == "review" and r.findings.flags == [] and [(u.field, u.po_line_ids, u.reason) for u in r.findings.uncompared] == [
         ("price", ["1"], "total only"), ("price", ["2"], "total only")]
@@ -4498,15 +4497,15 @@ def test_a_total_one_cent_off_is_never_made_the_same_and_the_buyer_sees_it_besid
     off = run_case(open_upload_case(d.settings.cases_root, [AMOUNTS_DIR / "a02_one_cent_off.pdf"], c.po_number, "confirmation", LATER),
                    with_settings(d, proven_by_amounts=False))
     assert [(u.po_line_ids, u.reason) for u in off.findings.uncompared] == [(["1"], "total only"), (["2"], "total only")]
-    assert off.findings.uncompared[0] == r.findings.uncompared[0]     # the line the step left is what it was, to the letter
+    assert off.findings.uncompared[0] == r.findings.uncompared[0]     # the line the step left is as with the setting off, to the letter
     assert [(i.po_value, i.doc_value) for i in off.review_items] == [(None, None)] * 2
 
 
 def test_a_total_on_a_scan_is_proven_when_text_recognition_read_its_row(tmp_path, madeup_out, replayed_ocr):
     """a03 is a scan of a confirmation with totals that are right. With scan_reading on the aid reads it through its searchable copy,
-    every value proven on a row read at 0.90 or more (Task 5), and with proven_by_amounts on each total is proven on the row of its
-    line, whose page and line number are those of the copy: both prices are the same and the case closes. With proven_by_amounts off
-    the same reading leaves "total only"."""
+    every value proven on a row read at 0.90 or more, and with proven_by_amounts on each total is proven on the row of its line,
+    whose page and line number are those of the copy: both prices are the same and the case closes. With proven_by_amounts off the
+    same reading leaves "total only"."""
     from aid.practice.make import AMOUNTS_CASES
     from aid.readers.ocr_text import searchable_copy
     from aid.tests.test_proven_amounts import PerfectReader
@@ -4533,8 +4532,8 @@ def test_a_total_on_a_scan_is_proven_when_text_recognition_read_its_row(tmp_path
 
 def test_a_total_that_stands_on_a_row_of_its_own_is_not_the_total_of_the_line(tmp_path, madeup_out):
     """a04 prints the total of its line, 73,20, on a row of its own under the line. No value of the line cites that row, so the
-    comparison does not call the line "total only" but finds no price on the document, a difference as today: the step looks at nothing,
-    writes no step file, and the case goes to the buyer for it."""
+    comparison does not call the line "total only" but finds no price on the document, a difference as without the setting: the step
+    looks at nothing, writes no step file, and the case goes to the buyer for it."""
     d, c, r = amounts_run(tmp_path, madeup_out, "a04_total_below")
     assert [(f.field, f.po_line_ids, f.detail) for f in r.findings.flags] == [("price", ["1"], "missing on the document")] and r.findings.uncompared == []
     assert [(a.rule_id, a.reason) for a in r.actions] == [("R05", "no price on the document")] and r.status == "review"
@@ -4543,8 +4542,8 @@ def test_a_total_that_stands_on_a_row_of_its_own_is_not_the_total_of_the_line(tm
 
 def test_a_made_up_confirmation_with_line_totals_only_is_a_match_with_the_setting_on(tmp_path, madeup_out):
     """MU06 of the made-up set prints a line total on each of its three lines and no price, each the order's price times the quantity.
-    Today the three prices are "total only" and the case goes to the buyer; with proven_by_amounts on they are the same and the case
-    closes, with nothing else changed."""
+    With the setting off the three prices are "total only" and the case goes to the buyer; with proven_by_amounts on they are the same
+    and the case closes, with nothing else changed."""
     off = deps(tmp_path / "off", madeup_out).model_copy(update={"reader": recorded_reader})
     c, r = run(off, madeup_out, "MU06", "250106")
     assert r.status == "review" and [(u.po_line_ids, u.reason) for u in r.findings.uncompared] == [(["1"], "total only"), (["2"], "total only"), (["3"], "total only")]
@@ -4639,7 +4638,7 @@ def test_with_proven_by_amounts_on_the_made_up_set_is_what_it_was_but_for_the_co
             differing.append(spec.case_id)
     assert differing == ["MU06"]
 
-# --- Task 14 beside the pairing of lines in the supplier's own words (aid/own_words.py) and the pack size (Task 6b) ---
+# --- proven_by_amounts beside the pairing of lines in the supplier's own words (aid/own_words.py) and the pack size ---
 
 def own_amounts_run(tmp_path, madeup_out, case, decider=None, **settings):
     """The confirmation of the AmountsCase `case`, made in the test as aid/practice/make.py makes the practice ones, run as a case against its own order,
@@ -4664,12 +4663,12 @@ def own_amounts_run(tmp_path, madeup_out, case, decider=None, **settings):
 
 def test_a_transport_charge_that_the_decider_paired_in_its_own_words_is_given_its_quantity_and_unit(tmp_path, madeup_out):
     """The order's free-text line is "Transportkosten" (item code INK, 1 piece at 45,00; the order line itself must name transport, so that a free-text
-    line "Diversen" is left alone, as the second reading of P31 has it) and the supplier prints its freight as "Vracht en verpakking" at 45,00,
-    with no quantity and no unit. The words are not alike, so the frozen matching leaves the two unpaired, and the pairing in the supplier's own words
-    (pair_own_words of aid/own_words.py, which asks the decider) pairs them: a pair of basis "model". The step of proven_by_amounts reads that pair as it
-    reads any matched pair, whatever its basis: the charge is given the quantity 1 and the unit of its order line, its price is compared, and the case
-    closes. With the setting off the same pair is a quantity and a unit missing on the document, as before; and the decider that pairs nothing leaves the
-    charge unpaired, which the step does not pair either."""
+    line "Diversen" is left alone) and the supplier prints its freight as "Vracht en verpakking" at 45,00, with no quantity and no unit. The words are
+    not alike, so the frozen matching leaves the two unpaired, and the pairing in the supplier's own words (pair_own_words of aid/own_words.py, which
+    asks the decider) pairs them: a pair of basis "model". The step of proven_by_amounts reads that pair as it reads any matched pair, whatever its
+    basis: the charge is given the quantity 1 and the unit of its order line, its price is compared, and the case closes. With the setting off the same
+    pair is a quantity and a unit missing on the document; and the decider that pairs nothing leaves the charge unpaired, which the step does not pair
+    either."""
     from aid.practice.make import DAY, AmountsCase, Ordered, Shown
 
     case = AmountsCase("o01_freight_in_its_own_words", "253127", "S57",

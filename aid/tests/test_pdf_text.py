@@ -118,7 +118,7 @@ def test_a_scan_has_no_text_layer(madeup_out, name):
     assert extract_lines(madeup_out / name) == [] and extract_rows(madeup_out / name) == []
 
 
-# --- the numbering of Task 4's references ---
+# --- the numbering in the references (aid/madeup/references.csv) ---
 
 def _reference_rows():
     with open("aid/madeup/references.csv", encoding="utf-8", newline="") as f:

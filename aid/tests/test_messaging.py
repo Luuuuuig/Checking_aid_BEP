@@ -77,7 +77,7 @@ def test_bounce_is_pending_at_once(tmp_path):
     file_reply(c, at_time(b, datetime(2026, 11, 20, 16, 2))); assert pending_asks(tmp_path / "cases", datetime(2026, 11, 20, 16, 5), 3) == [c.case_id]
 
 
-# The tests below cover what the rulings of the task add to the three above.
+# The tests below cover the messages to the supplier in more detail than the three above, part by part.
 
 ITEM = {"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-1703", "doc_value": "", "line_id": "3",
         "item_code": "KM-1703", "description": "Afdichtingsset pomp"}
@@ -200,8 +200,8 @@ def test_the_request_to_the_approver():
     ("en", "Purchase order PO 250108 is being changed, because the cart at supplier S08 differs from the order:",
      "Purchase order PO 250108 is being changed, because the order confirmation of supplier S08 differs from the order:")])
 def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(language, of_a_cart, of_a_confirmation):
-    """Task 41, ruling Q19: for a case of the kind cart no order confirmation exists yet, so the request's reason names the cart at
-    the supplier. Nothing else of the request differs, and the request of a confirmation's case is what it was, byte for byte."""
+    """For a case of the kind cart no order confirmation exists yet, so the request's reason names the cart at the supplier.
+    Nothing else of the request differs, and the request of a confirmation's case keeps its wording, byte for byte."""
     settings = NAMED.model_copy(update={"language": language})
     confirmation = render_reapproval(CHANGES, ctx("250108", "S08"), settings)
     cart = render_reapproval(CHANGES, ctx("250108", "S08").model_copy(update={"kind": "cart"}), settings)
@@ -223,8 +223,8 @@ def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(language, of
      "The order is above the amount that the buyer may approve alone. Could you approve the order again once the change is in Exact?")])
 def test_the_request_to_the_approver_is_true_for_a_prepared_change(language, changed, asked):
     """Every change is prepared and the buyer enters it in Exact: the request says that the order is being changed and asks to approve
-    it again once the change is in Exact, and no longer that the aid changed it (Task 35, rule 11). The rest of the request, its
-    greeting, its changes and its signature, is what it was, and its lines keep the width of the other templates."""
+    it again once the change is in Exact, and never says that the aid changed it. The rest of the request is its greeting, its changes
+    and its signature, and its lines keep the width of the other templates."""
     settings = NAMED.model_copy(update={"language": language})
     message = render_reapproval(CHANGES, ctx("250108", "S08"), settings)
     flat = " ".join(message.body.split())
@@ -385,9 +385,9 @@ def test_a_refusal_during_rcpt_before_every_recipient_is_no_send(smtp, monkeypat
 
 def test_a_refused_to_recipient_fails_the_send_and_a_refused_copy_is_counted(smtp, monkeypatch):
     """A To recipient the server refuses (the supplier) fails the send, with the counts and no address, before the message is given:
-    it goes to nobody, the buyer's copy included (ruling S10 of the review round of Task 44: the buyer held a copy of a question the
-    supplier never got, and a second one after the retry). A refused Cc (the buyer's copy) alone does not fail it: the supplier has
-    the question, and the record counts the refusal. A server that refuses every recipient refuses the To recipients too."""
+    it goes to nobody, the buyer's copy included (in an earlier version the buyer held a copy of a question the supplier never got,
+    and a second one after the retry). A refused Cc (the buyer's copy) alone does not fail it: the supplier has the question, and
+    the record counts the refusal. A server that refuses every recipient refuses the To recipients too."""
     monkeypatch.setenv("AID_MAIL_PASSWORD", SECRET)
     mailer = SmtpMailer("smtp.example.com", 587, "aid@example.com")
     smtp.refused = {"sales@supplier.example.com": (550, b"5.1.1 <sales@supplier.example.com>: no such user")}
@@ -408,9 +408,9 @@ def test_a_refused_to_recipient_fails_the_send_and_a_refused_copy_is_counted(smt
 
 
 def test_a_to_entry_that_holds_two_addresses_is_sent_only_when_the_server_takes_both(smtp, monkeypatch):
-    """Ruling C9: a supplier's setting may hold two addresses in one entry ("a@..., b@..."). Every address of it is named to the
-    server, and a refusal of any of them fails the send before the message is given, as for a To recipient of its own; a refused
-    address of a Cc entry that holds two counts as a refused copy."""
+    """A supplier's setting may hold two addresses in one entry ("a@..., b@..."). Every address of it is named to the server, and
+    a refusal of any of them fails the send before the message is given, as for a To recipient of its own; a refused address of a
+    Cc entry that holds two counts as a refused copy."""
     monkeypatch.setenv("AID_MAIL_PASSWORD", SECRET)
     mailer = SmtpMailer("smtp.example.com", 587, "aid@example.com")
     two = MESSAGE.model_copy(update={"to": ["sales@s07.example.com, Second <second@s07.example.com>"]})
@@ -475,10 +475,10 @@ def test_an_answer_of_the_server_that_refuses_the_message_is_a_message_not_sent(
 @pytest.mark.parametrize("step, error", [("body", smtplib.SMTPServerDisconnected("Connection unexpectedly closed")),
                                          ("reply", TimeoutError("timed out")), ("reply", smtplib.SMTPServerDisconnected("closed"))])
 def test_a_failure_after_the_message_was_given_leaves_the_hand_over_unconfirmed(smtp, monkeypatch, step, error):
-    """Ruling S5 of the review round of Task 44. The connection fails while the message is given, or before the server's answer
-    to it: nobody knows whether the message left. That is an error of its own, HandOverUnconfirmed, which carries the record of the
-    message with its id, marked as not confirmed, so that the caller counts the question as asked and a reply that names it finds
-    its case; its text names the class and the step, no address."""
+    """The connection fails while the message is given, or before the server's answer to it: nobody knows whether the message left.
+    That is an error of its own, HandOverUnconfirmed, which carries the record of the message with its id, marked as not confirmed,
+    so that the caller counts the question as asked and a reply that names it finds its case; its text names the class and the
+    step, no address."""
     monkeypatch.setenv("AID_MAIL_PASSWORD", SECRET)
     smtp.fail[step] = error
     with pytest.raises(HandOverUnconfirmed) as raised:
@@ -502,8 +502,8 @@ def test_the_smtp_mailer_needs_its_password_and_a_closing_error_does_not_unsend(
 
 
 def test_a_file_mailer_says_whether_it_writes_files_by_choice(tmp_path):
-    """Ruling S4 of the review round of Task 44: a file mailer given for want of a route carries why (`unrouted`), and one that
-    writes files by the owner's choice carries None; it writes its file either way, since the run's own messages are not changed."""
+    """A file mailer given for want of a route carries why (`unrouted`), and one that writes files by the owner's choice carries
+    None; it writes its file either way, since the run's own messages are not changed."""
     chosen, wanting = FileMailer(tmp_path / "a"), FileMailer(tmp_path / "b", unrouted="no_mailbox")
     assert (chosen.unrouted, wanting.unrouted) == (None, "no_mailbox")
     assert (tmp_path / "b" / f"{wanting.send(MESSAGE).message_id}.eml").exists()
@@ -606,10 +606,10 @@ def test_the_subject_of_an_automatic_reply_begins_with_its_words(tmp_path, subje
     ("EXTERN: Re: PO 250117: out of office furniture line 2", False),
 ])
 def test_the_words_of_an_automatic_reply_stand_after_what_mail_programs_put_before_them(tmp_path, subject, expected):
-    """Ruling C1 to C12, C5: what may stand before the words of a bounce (the prefixes, tags in square brackets or between
-    asterisks, one word in capitals with a colon) may stand before the words of an automatic reply too, so that an out-of-office
-    notice behind a mail gateway that marks outside mail is filed as automatic and ends no wait; a reply that mentions the words
-    further on stays a reply."""
+    """What may stand before the words of a bounce (the prefixes, tags in square brackets or between asterisks, one word in
+    capitals with a colon) may stand before the words of an automatic reply too, so that an out-of-office notice behind a mail
+    gateway that marks outside mail is filed as automatic and ends no wait; a reply that mentions the words further on stays a
+    reply."""
     eml = write_eml(tmp_path / "m.eml", subject=subject, sender="sales@s17.example.com")
     assert is_auto_reply(eml) is expected and kind_of(eml) == ("auto" if expected else "reply")
 
@@ -695,7 +695,7 @@ def test_a_time_with_a_zone_and_one_without_compare(tmp_path):
     assert pending_asks(tmp_path / "cases", datetime(2026, 11, 25, 16, 1), 3) == [case.case_id, aware.case_id]
 
 
-# --- a reply belongs to its question (Task 44) ---
+# --- a reply belongs to its question ---
 
 MONDAY = datetime(2026, 11, 23, 16, 0)               # the Monday after SENT: a second question's wait ends on Thursday 26 November at 16:00
 
@@ -778,7 +778,7 @@ def test_a_reply_without_headers_answers_the_latest_question(tmp_path):
 def test_a_reply_that_names_an_escalated_question_ends_no_wait(tmp_path):
     """The first question was escalated and a second one sent after it: a late reply to the first is no answer to the second, whose
     wait goes on to its own deadline. An escalation covers the question it names and the earlier questions whose own wait had ended
-    by then (ruling S20): a question sent earlier whose wait had not ended stays open, and comes back when its own wait ends."""
+    by then: a question sent earlier whose wait had not ended stays open, and comes back when its own wait ends."""
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"), (MONDAY, "missing_info"))
     record_escalation(case, "no answer in 3 working days", MONDAY - timedelta(hours=1), "m1")
     assert waiting(case) == ["m2"]
@@ -801,11 +801,11 @@ def escalated_lines(case: Case) -> list[dict]:
 
 
 def test_an_escalation_names_the_questions_it_covers_and_a_later_change_of_the_wait_changes_no_cover(tmp_path):
-    """Ruling C3. What an escalation covers is recorded when it is made: its line names the questions it covers (the one it
-    names, and the earlier ones whose own wait had ended by then with the wait of that moment), and the number of lines the
-    buyer's decisions file held then. A later change of the wait changes no cover: made longer, a covered question does not come
-    back open; made shorter, an earlier question that was open when a later one bounced is not covered after the fact. A line
-    without the names (older data) is worked out as before, with the wait of the day."""
+    """What an escalation covers is recorded when it is made: its line names the questions it covers (the one it names, and the
+    earlier ones whose own wait had ended by then with the wait of that moment), and the number of lines the buyer's decisions
+    file held then. A later change of the wait changes no cover: made longer, a covered question does not come back open; made
+    shorter, an earlier question that was open when a later one bounced is not covered after the fact. A line without the names
+    (older data) is worked out with the wait of the day."""
     thursday = datetime(2026, 11, 12, 9, 0)                      # with three working days the waits end on Tuesday at 9:00 and 10:00
     longer = sent_case(tmp_path, "250101", (thursday, "missing_info"), (thursday + timedelta(hours=1), "missing_info"))
     at = datetime(2026, 11, 17, 10, 1)
@@ -908,7 +908,7 @@ def test_the_words_of_a_bounce_stand_at_the_start_of_the_subject(tmp_path, subje
     assert is_bounce(write_eml(tmp_path / "daemon.eml", subject=subject, sender="Mail Delivery System <MAILER-DAEMON@mail.example.com>"))
 
 
-# --- the review round of Task 44 (rulings S11 to S25) ---
+# --- what a bounce, a delivery report, an unreadable reply or an e-mail from the aid's own side does to a question ---
 
 def report(path: Path, message_id: str, action: str, subject: str = "Undelivered Mail Returned to Sender",
            sender: str = "Mail Delivery System <MAILER-DAEMON@mx.supplier.example.com>", returned: str | None = None, extra: str = "") -> Path:
@@ -925,8 +925,8 @@ def report(path: Path, message_id: str, action: str, subject: str = "Undelivered
 
 
 def test_a_bounce_of_an_answered_question_changes_nothing(tmp_path):
-    """Ruling S11: a question that has a reply of its own is answered. A non-delivery notice of it (one of several recipients, the
-    copy address) is filed, and the question is neither outstanding nor given as bounced, before the reply or after it."""
+    """A question that has a reply of its own is answered. A non-delivery notice of it (one of several recipients, the copy
+    address) is filed, and the question is neither outstanding nor given as bounced, before the reply or after it."""
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"))
     file_reply(case, naming(tmp_path / "reply.eml", "<m1@example.com>"))
     bounce = naming(tmp_path / "ndr.eml", "<m1@example.com>", subject="Undeliverable: Vraag", sender="postmaster@example.com")
@@ -954,9 +954,9 @@ def test_a_bounce_of_an_answered_question_changes_nothing(tmp_path):
     ("delivered; failed", "Bericht van het mailsysteem", "Mailsysteem <systeem@mx.example.org>", "", "reply"),          # no known Action
 ])
 def test_a_delivery_report_says_itself_what_it_is(tmp_path, action, subject, sender, extra, kind):
-    """Ruling S13: for a delivery report in the standard form the Action of its delivery-status part decides, whatever its subject or
-    sender: "failed" is a bounce of the message it returns; "delayed", "delivered", "relayed" and "expanded" make it an automatic
-    message, which ends no wait and answers nothing. A report whose Action cannot be read is judged by its subject and sender."""
+    """For a delivery report in the standard form the Action of its delivery-status part decides, whatever its subject or sender:
+    "failed" is a bounce of the message it returns; "delayed", "delivered", "relayed" and "expanded" make it an automatic message,
+    which ends no wait and answers nothing. A report whose Action cannot be read is judged by its subject and sender."""
     path = report(tmp_path / "report.eml", "<m1@example.com>", action, subject, sender, extra=extra)
     assert (kind_of(path), is_bounce(path), is_auto_reply(path)) == (kind, kind == "bounce", kind == "auto")
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"))
@@ -974,8 +974,8 @@ def test_a_report_with_a_failed_and_a_delayed_recipient_is_a_bounce(tmp_path):
 
 
 def test_a_file_without_ids_answers_the_latest_question_sent_before_it_was_filed(tmp_path):
-    """Ruling S16: an e-mail that names no message (one put into replies/ by hand) answers the latest question sent before it was
-    filed, by the time of its entry in the audit's answers, else by the file's own time, and never a question sent after it."""
+    """An e-mail that names no message (one put into replies/ by hand) answers the latest question sent before it was filed, by
+    the time of its entry in the audit's answers, else by the file's own time, and never a question sent after it."""
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"))
     saturday = SENT + timedelta(days=1)                                      # put there on Saturday: after the first question
     file_reply(case, at_time(write_eml(tmp_path / "by_hand.eml", subject="Uw order"), saturday))
@@ -995,8 +995,8 @@ def test_a_file_without_ids_answers_the_latest_question_sent_before_it_was_filed
 
 
 def test_a_reply_that_cannot_be_read_is_no_answer(tmp_path, monkeypatch):
-    """Ruling S17: a filed reply that cannot be read at that moment belongs to no question. Its case is among those that cannot be
-    judged at that pass, the other cases go on, and once the file reads again the reply is the answer it is."""
+    """A filed reply that cannot be read at that moment belongs to no question. Its case is among those that cannot be judged at
+    that pass, the other cases go on, and once the file reads again the reply is the answer it is."""
     import aid.messaging
 
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"))
@@ -1018,8 +1018,8 @@ def test_a_reply_that_cannot_be_read_is_no_answer(tmp_path, monkeypatch):
 
 
 def test_a_delivery_report_names_the_message_it_returns_and_no_other(tmp_path):
-    """Ruling S18: only the report's own parts are read, and of a returned message only its own top headers: a report that returns
-    an e-mail which carries the question as an attachment names that e-mail, and nothing of the question."""
+    """Only the report's own parts are read, and of a returned message only its own top headers: a report that returns an e-mail
+    which carries the question as an attachment names that e-mail, and nothing of the question."""
     question = "From: aid@example.com\nSubject: Vraag\nMessage-ID: <m1@example.com>\n\nA made-up question.\n"
     carrier = ("From: buyer@example.com\nTo: wrong@example.org\nSubject: FW: Vraag\nMessage-ID: <fwd123@example.com>\nMIME-Version: 1.0\n"
                'Content-Type: multipart/mixed; boundary="f1"\n\n--f1\nContent-Type: text/plain\n\nZie bijlage.\n\n'
@@ -1036,8 +1036,8 @@ def test_a_delivery_report_names_the_message_it_returns_and_no_other(tmp_path):
 
 
 def test_the_first_id_that_is_a_question_of_the_case_decides(tmp_path):
-    """Ruling S19: a reply whose In-Reply-To names a question whose wait was over (sent before the last escalation) ends no wait,
-    also when its References name a later question that is still out: that one keeps waiting and comes back on its own."""
+    """A reply whose In-Reply-To names a question whose wait was over (sent before the last escalation) ends no wait, also when
+    its References name a later question that is still out: that one keeps waiting and comes back on its own."""
     case = sent_case(tmp_path, "250101", (SENT, "quantity_unit"), (SENT, "missing_info"))
     record_escalation(case, "no answer in 3 working days", datetime(2026, 11, 25, 16, 1), "m2")       # covers m1 as well
     third = datetime(2026, 11, 26, 9, 0)
@@ -1051,9 +1051,9 @@ def test_the_first_id_that_is_a_question_of_the_case_decides(tmp_path):
 
 
 def test_an_e_mail_from_the_aids_own_side_is_the_buyers_own_message(tmp_path):
-    """Ruling S21: an e-mail whose sender is the buyer's address, the aid's address or the address of the mailbox is no answer of the
-    supplier (the buyer is in copy, so his reply to all names the question): it is filed with its case under own/, whatever its
-    subject, and ends no wait. Any other sender counts as before."""
+    """An e-mail whose sender is the buyer's address, the aid's address or the address of the mailbox is no answer of the supplier
+    (the buyer is in copy, so his reply to all names the question): it is filed with its case under own/, whatever its subject, and
+    ends no wait. An e-mail from any other sender is judged as without these addresses."""
     own = ["buyer@example.com", "aid@example.com", None, "Inkoop@Example.com"]
     mine = naming(tmp_path / "mine.eml", "<m1@example.com>", sender="De Inkoper <BUYER@example.com>")
     assert kind_of(mine, own) == "own" and kind_of(mine) == "reply" and kind_of(naming(tmp_path / "x.eml", "<m1@example.com>", sender="inkoop@example.com"), own) == "own"
@@ -1090,15 +1090,15 @@ def test_an_e_mail_from_the_aids_own_side_is_the_buyers_own_message(tmp_path):
     ("PO 250101: Undeliverable goods, please advise", False),
 ])
 def test_the_words_of_a_bounce_stand_after_what_mail_programs_put_before_them(tmp_path, subject, expected):
-    """Ruling S22: before the words of a bounce may stand the reply and forward prefixes (WG and TR among them), tags in square
-    brackets, tags between asterisks and one word in capitals with a colon, as a mail gateway that marks outside mail puts them; a
-    delay or a success notice is no bounce by its subject; and a subject that begins with the question's own subject is a reply."""
+    """Before the words of a bounce may stand the reply and forward prefixes (WG and TR among them), tags in square brackets, tags
+    between asterisks and one word in capitals with a colon, as a mail gateway that marks outside mail puts them; a delay or a
+    success notice is no bounce by its subject; and a subject that begins with the question's own subject is a reply."""
     assert is_bounce(write_eml(tmp_path / "m.eml", subject=subject)) is expected
 
 
 def test_a_pass_reads_the_replies_of_the_cases_that_wait_and_of_no_other(tmp_path, monkeypatch):
-    """Ruling S25: ended_waits asks `waiting` about a case before it reads anything of it, and reads no file of a case that does
-    not wait; without `waiting` every case is judged, as before."""
+    """ended_waits asks `waiting` about a case before it reads anything of it, and reads no file of a case that does not wait;
+    without `waiting` every case is judged."""
     import aid.messaging
 
     cases = [sent_case(tmp_path, f"25010{n}", (SENT, "quantity_unit")) for n in (1, 2, 3)]
@@ -1112,7 +1112,7 @@ def test_a_pass_reads_the_replies_of_the_cases_that_wait_and_of_no_other(tmp_pat
     assert ended_waits(tmp_path / "cases", now, 3)[0] == [EndedWait(cases[2].case_id, "m1", False)] and seen.count(cases[0].case_id) == 1
 
 
-# --- the guard of the test mode: mail to the owner's own addresses only (amendment 3 of protocol v2) ---
+# --- the guard of the test mode: mail to the owner's own addresses only ---
 
 OWNER, INKOOP = "owner@example.org", "inkoop@example.org"    # made-up own addresses of the owner
 
@@ -1176,7 +1176,7 @@ def test_the_signed_in_account_counts_as_own_and_is_read_only_when_needed():
 def test_each_mailer_with_the_guard_sends_and_writes_nothing_to_an_address_not_ones_own(tmp_path, smtp, monkeypatch):
     """Each mailer checks the guard before anything else: the file mailer makes no folder and writes no file, the SMTP mailer reads
     no password and opens no connection (the error is the guard's, not "no_password"), and the mailer of the work mailbox asks no
-    token and makes no draft. With own addresses only, each sends or writes as before."""
+    token and makes no draft. With own addresses only, each sends or writes."""
     from aid.messaging import NotOwnAddress, OwnOnly
     from aid.messaging.microsoft_mailer import MicrosoftMailer
     from aid.tests.fakes import USERNAME, FakeApp
@@ -1256,8 +1256,8 @@ def test_a_subject_that_begins_with_many_tags_between_stars_is_read_in_a_moment(
     that end it to the last of their run, so that each pattern reads a subject that begins with forty such tags within a second and
     gives the answer it gives with one tag; read otherwise, the stars between two tags could be split in many ways, and one such
     subject held the folder for purchase orders for minutes. The patterns read in a child process, which is stopped when a reading
-    does not end in time. Tags separated by a space read as before; of two tags between stars glued to one another, the first takes
-    the whole run of stars between them, so "**EXTERN*****SPAM*** FW: x" is no forward, as its "SPAM***" begins no tag."""
+    does not end in time. Tags separated by a space are each read as a tag; of two tags between stars glued to one another, the first
+    takes the whole run of stars between them, so "**EXTERN*****SPAM*** FW: x" is no forward, as its "SPAM***" begins no tag."""
     from aid.messaging import REPLY_OR_FORWARD
     script = ("import json, time\n"
               "from aid.messaging import AUTO_REPLY, BOUNCE_SUBJECT, DELIVERY_NOTICE, REPLY_OR_FORWARD\n"

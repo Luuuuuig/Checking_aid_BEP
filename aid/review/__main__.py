@@ -16,7 +16,7 @@ settings hold company values, because the company's data are for internal use on
 ends the command with exit status 2 and a message that names the file and the fields, never a value; one in which exact_base_url is
 set ends it with exit status 2 and the one sentence of aid/settings.py, since no command builds a write route into Exact. The page
 gets the route of the plug point as well (route_for of aid/execution/exact_route.py), as build_app's route when there is one; in
-this version there is none, so build_app is called as before and its tab "In Exact invoeren" has no button that puts a change into
+this version there is none, so build_app is called without one and its tab "In Exact invoeren" has no button that puts a change into
 Exact. The Colab notebook asks
 refuse_share as well before it opens its link; refuse_share imports without gradio, which build_app imports when it builds the
 page. The page's settings tab writes into the settings file of the command, its tab "In Exact invoeren" lists the changes
@@ -127,15 +127,15 @@ def _not_stored(send):
 
 def launch_options(page, share: bool) -> dict:
     """What the page is launched with: on 127.0.0.1 only, with a public link or without, rendered in the browser by the Python
-    server itself (ssr_mode False: no second server stands before it, so the port of the Host header is the port OwnHost sees),
-    and with OwnHost as a middleware of the application gradio makes (app_kwargs). With share the host of the page's public link
-    passes too, read from the page once gradio has made the link. The page has the look of aid/review/look.py: its theme, its
-    style rules and its load script, which gradio takes at the launch and not in gr.Blocks(), and no footer, whose links lead off
-    the PC (footer_links empty). After today's style rules come those of the looks of aid/review/looks.py, and the head of the page
-    holds the script that sets the look chosen in this browser before the page's components are drawn (LOOK_HEAD). The page
-    library's run history is off (run_history False): with it on, the library keeps the inputs and outputs of up to 100 calls in
-    the browser's storage, values of the open case among them, and reads and rewrites that history at every call, which slows
-    each click (docs/process/Aid_Unused_Code_and_Page_Speed_2026-12-07.md, section 3.5, option S1)."""
+    server itself (ssr_mode False: no second server stands before it, so the port of the Host header is the port OwnHost
+    sees), and with OwnHost as a middleware of the application gradio makes (app_kwargs). With share the host of the page's
+    public link passes too, read from the page once gradio has made the link. The page has the look of aid/review/look.py: its
+    theme, its style rules and its load script, which gradio takes at the launch and not in gr.Blocks(), and no footer, whose
+    links lead off the PC (footer_links empty). After the page's style rules come those of the looks of aid/review/looks.py,
+    and the head of the page holds the script that sets the look chosen in this browser before the page's components are drawn
+    (LOOK_HEAD). The page library's run history is off (run_history False): with it on, the library keeps the inputs and
+    outputs of up to 100 calls in the browser's storage, values of the open case among them, and reads and rewrites that
+    history at every call, which slows each click."""
     from starlette.middleware import Middleware             # with gradio, which the page was built with
 
     from aid.review.look import PAGE_CSS, PAGE_JS, page_theme
@@ -282,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
                 decider=NoDecider(), writer=PreparedWriter(cases / "prepared"),
                 mailer=FileMailer(cases / "outbox", sender=settings.aid_email, guard=own_only(settings)), clock=datetime.now)
     route = route_for(settings)                              # the route into Exact of the plug point: none in this version
-    given = {"route": route} if route is not None else {}    # without one, build_app is called as before (its route is None then)
+    given = {"route": route} if route is not None else {}    # without one, build_app is given none (its route is None then)
     page = build_app(deps, settings_file=args.settings, share=args.share, environ=os.environ, **given)
     remove_empty_vibe_folder()
     page.launch(**launch_options(page, args.share), prevent_thread_lock=True)

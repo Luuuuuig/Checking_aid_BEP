@@ -420,8 +420,8 @@ def _opened(case: Case) -> tuple[str, str]:
 
 def _not_before(now: datetime, earlier: list[tuple[Case, CaseResult]]) -> datetime:
     """When a new case of a page or cart is opened that has the cases `earlier`: at `now`, but no earlier than one second after the
-    newest of them, by the times in their ids, so that the new case is the one opened last also when two captures fall in one second
-    (ruling N23 of Task 36, for the capture server)."""
+    newest of them, by the times in their ids, so that the new case is the one opened last also when two captures fall in one
+    second."""
     newest = max((_opened(case)[0] for case, _ in earlier), default="")
     if f"{now:%Y%m%dT%H%M%S}" > newest:
         return now
@@ -595,13 +595,12 @@ def _stands_replaced(case: Case) -> bool:
 
 def _replace(case: Case, by: str, now: datetime, language: str) -> None:
     """Finish the capture case as replaced by the case `by`. First the mark, replaced_by in its capture.json: from that moment the
-    case answers no capture, the runner names it in no digest (aid/runner.py; ruling N20 of Task 36 for a capture case), and the
-    review page offers it no more and refuses a decision, a close and an undo on it (marked_replaced of aid/review/app.py). Then
-    the case is read again: when the buyer acted on it before the mark, so that it may no longer be replaced (_replaceable), the
-    mark is taken back and the case is left as it is. Else finish_replaced of the review page's close: its result is closed,
-    without a supplier, and the replacement recorded in steps/09_close.json and in the audit record. A case whose capture.json
-    cannot be read now is left as it is, and nothing is written over that file: it is tried again the next time the page or the
-    cart comes."""
+    case answers no capture, the runner names it in no digest (aid/runner.py), and the review page offers it no more and refuses a
+    decision, a close and an undo on it (marked_replaced of aid/review/app.py). Then the case is read again: when the buyer acted
+    on it before the mark, so that it may no longer be replaced (_replaceable), the mark is taken back and the case is left as it
+    is. Else finish_replaced of the review page's close: its result is closed, without a supplier, and the replacement recorded in
+    steps/09_close.json and in the audit record. A case whose capture.json cannot be read now is left as it is, and nothing is
+    written over that file: it is tried again the next time the page or the cart comes."""
     try:
         meta = json.loads((case.root / CAPTURE_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -764,8 +763,8 @@ _AUTO_REASONS = {
     "nl": {"price within threshold": "prijs binnen de drempel",
            "delivery date within the lead time plus the tolerance": "leverdatum binnen de levertijd plus de marge",
            "delivery date earlier than the PO date": "leverdatum eerder dan op de inkooporder",
-           PRICE_TAKEN_OVER: "prijsverschil altijd overgenomen voor deze leverancier",          # the rules of P26
-           DATE_TAKEN_OVER: "leverdatum altijd overgenomen"},
+           PRICE_TAKEN_OVER: "prijsverschil altijd overgenomen voor deze leverancier",          # the setting price_taken_over_suppliers
+           DATE_TAKEN_OVER: "leverdatum altijd overgenomen"},                                    # the setting always_take_delivery_date
     "en": {"price within threshold": "price within the threshold",
            "delivery date within the lead time plus the tolerance": "delivery date within the lead time plus the tolerance",
            "delivery date earlier than the PO date": "delivery date earlier than on the purchase order",
@@ -978,7 +977,7 @@ def _put_backs_of(entry_id: str, found: list):
     value out of Exact. That is, while the marks say that Exact held the write's value when its row was asked (the last entered or
     seen change of its place up to that row has it), the first entered or seen change after the row that sets another value, when
     that is a put-back of a change of the write's value: the put-back that replaced the row (the first later row of its place), one
-    of that same change made again (K22), or the put-back of the change whose value the row asked again; while none has set another
+    of that same change made again, or the put-back of the change whose value the row asked again; while none has set another
     value, a put-back of such a change that stands open as the last row of the place, which waits. Never a put-back made after
     another value was entered, nor one of a change of another value: the case's own write, not a later change of another case."""
     owner = next((change for change in found if entry_id in change.ids), None)

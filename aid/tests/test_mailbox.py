@@ -147,7 +147,7 @@ def test_two_po_numbers_are_not_a_case(tmp_path, madeup_out):
     assert r.new_cases == [] and r.skipped[0][1] == "more than one PO number" and (tmp_path / "cases" / "review_items.jsonl").exists()
 
 
-# The tests below cover what the rulings add to the brief's four tests above.
+# The tests below cover the watched folder in more detail than those above, part by part.
 
 NOW = datetime(2026, 11, 16, 8, 0)
 
@@ -309,7 +309,7 @@ def test_a_keyword_next_to_punctuation_is_still_a_word(text, expected):
 
 
 def test_a_keyword_is_text_and_not_an_expression_and_may_start_or_end_with_punctuation(monkeypatch):
-    monkeypatch.setitem(KEYWORDS, "invoice", ["pro-forma (nr.)", "c.o.d."])          # a keyword that a later task or setting could add
+    monkeypatch.setitem(KEYWORDS, "invoice", ["pro-forma (nr.)", "c.o.d."])          # a keyword that a later version or setting could add
     assert classify_attachment(Path("x.pdf"), UNTITLED + "Pro-forma (nr.) 5") == "invoice"
     assert classify_attachment(Path("x.pdf"), UNTITLED + "Cash c.o.d. only") == "invoice"
     assert classify_attachment(Path("x.pdf"), UNTITLED + "Pro-forma (nrX) 5") == "other"                 # a dot is a dot
@@ -1539,7 +1539,7 @@ def test_a_dot_file_is_neither_read_nor_skipped_nor_moved(tmp_path, madeup_out):
     assert not (inbox / "processed" / ".DS_Store").exists() and not (inbox / "processed" / ".hidden.pdf").exists()
 
 
-# --- the answers to the aid's questions (final review, finding 9) ---
+# --- the answers to the aid's questions ---
 
 QUESTION_ID = "0123456789abcdef0123456789abcdef"            # the made-up id of a question the aid sent
 
@@ -1648,8 +1648,9 @@ def test_with_a_layout_a_po_that_mentions_a_confirmation_is_filed_as_a_po(tmp_pa
 
 def test_a_document_titled_as_a_confirmation_opens_a_case_though_it_fits(tmp_path, madeup_out):
     """A supplier's confirmation that repeats the PO's own label and title row fits the layout, but a line above its title row holds a
-    keyword of a confirmation: it is classed by the keywords, as without a layout, and opens a case. So does one whose title stands
-    on its fourth line, below a letterhead of three lines. The made-up confirmations, which do not fit, open their cases as before."""
+    keyword of a confirmation: it is classed by the keywords, as without a layout, and opens a case. So does one whose title stands on
+    its fourth line, below a letterhead of three lines. The made-up confirmations, which do not fit, open their cases as without a
+    layout."""
     inbox = inbox_of(tmp_path)
     returned = returned_po(inbox / "bevestiging.pdf")
     assert fits(first_page(returned), MADEUP_LAYOUT) and titled_confirmation(first_page(returned), MADEUP_LAYOUT)
@@ -1751,7 +1752,7 @@ def test_a_fitting_pdf_is_filed_though_a_case_holds_its_bytes(tmp_path, madeup_o
 def test_with_a_layout_a_po_pdf_that_does_not_fit_stays_as_an_error(tmp_path, madeup_out):
     """With a layout set no PDF is read with the made-up template: a made-up PO, which the keywords still class as a PO, is refused
     by the store under the second layout and stays in the folder, and the second made-up PO is filed. Without a layout the second
-    made-up PO has no keyword and is skipped as before."""
+    made-up PO has no keyword and is skipped."""
     anders = SETTINGS.model_copy(update={"po_layout": ANDERS_LAYOUT})
     inbox = inbox_of(tmp_path)
     put(inbox, madeup_out / "MU01_po_v1.pdf")
@@ -1792,7 +1793,7 @@ def test_title_words_printed_close_together_are_held_against_the_layout_as_its_r
     assert r.stored_pos == ["250101"] and r.skipped == [] and r.new_cases == []
 
 
-# --- an export of the ERP in the folder or on an e-mail (Task 40) ---
+# --- an export of the ERP in the folder or on an e-mail ---
 
 EXPORTS = SETTINGS.model_copy(update={"export_columns": EXPORT_COLUMNS})      # the column titles of the made-up export, as a map
 EXPORT_NL = REPO_ROOT / "aid" / "madeup" / "tryout" / "EXPORT_nl.csv"           # the made-up export in a Dutch form
@@ -1853,12 +1854,11 @@ def test_an_export_in_the_folder_or_on_an_e_mail_is_filed_first_and_listed(tmp_p
 
 
 def test_another_spreadsheet_is_skipped_as_before(tmp_path, madeup_out):
-    """A spreadsheet that is not an export is skipped and filed away, as before Task 40, and puts nothing into the store; the reason
-    says why (ruling E8). With export_columns set, a .csv or .xlsx file that is_export does not take, because no row of it holds every
-    column title of the map (a price list, an export with a title renamed) or because it cannot be read as a table (a damaged
-    workbook), is skipped as a spreadsheet without the export's column titles, so the buyer sees in the digest why his file was not
-    read. With export_columns empty every spreadsheet, the export itself included, is an unsupported file type, and an old .xls always
-    is."""
+    """A spreadsheet that is not an export is skipped and filed away, and puts nothing into the store; the reason says why. With
+    export_columns set, a .csv or .xlsx file that is_export does not take, because no row of it holds every column title of the map (a
+    price list, an export with a title renamed) or because it cannot be read as a table (a damaged workbook), is skipped as a
+    spreadsheet without the export's column titles, so the buyer sees in the digest why his file was not read. With export_columns
+    empty every spreadsheet, the export itself included, is an unsupported file type, and an old .xls always is."""
     for name, settings in (("set", EXPORTS), ("empty", SETTINGS)):
         folder = tmp_path / name
         folder.mkdir()
@@ -1909,9 +1909,9 @@ def test_a_refused_export_stays_as_an_error(tmp_path, madeup_out):
     store = PoStore(tmp_path / "store")
     assert [look.supplier for number in ("250301", "250302") for look in store.snapshots(number)] == ["S21", "S22"]
     first = store.snapshots("250301")[0].document.lines[0]
-    assert (first.quantity.text, first.quantity.value) == ("1.000", "1000")      # the scan passes the decimal comma (ruling E6)
+    assert (first.quantity.text, first.quantity.value) == ("1.000", "1000")      # the scan passes the setting of the decimal comma on
     # A title of the map that stands twice in the title row, all the others there too: is_export takes the file and the store refuses
-    # it, so it stays as an error, as the refusals of the rows do (ruling E8).
+    # it, so it stays as an error, as the refusals of the rows do.
     text = EXPORT_NL.read_text(encoding="utf-8")
     (inbox / "dubbel.csv").write_text(text.replace(";Bedrag", ";Prijs", 1), encoding="utf-8")
     r = scan(tmp_path, inbox, settings=dutch.model_copy(update={"export_fill_down": True}), now=NOW + timedelta(hours=2))
@@ -1929,10 +1929,10 @@ def first_prices(store: PoStore) -> list[str]:
 
 
 def test_a_kept_e_mail_does_not_file_its_export_again(tmp_path):
-    """Ruling E1, the reviewers' kept e-mail: an e-mail stays in the folder while one of its attachments raises, here a PDF that only
-    the decider can class while the decider cannot be reached, and every pass handles it again, its export included. Its export is
-    filed once: after a newer export of the same PO, the kept e-mail's older export files nothing at the passes that follow, and the
-    newer one stays the PO as it stands."""
+    """An e-mail stays in the folder while one of its attachments raises, here a PDF that only the decider can class while the
+    decider cannot be reached, and every pass handles it again, its export included. Its export is filed once: after a newer export
+    of the same PO, the kept e-mail's older export files nothing at the passes that follow, and the newer one stays the PO as it
+    stands."""
     inbox = inbox_of(tmp_path)
     (tmp_path / "Inkooporderregels.csv").write_text(cart_export("0.95"), encoding="utf-8")
     note = drawn(tmp_path / "notitie.pdf", page_of("Hallo, zie de bijlage."))                    # no keyword: only the decider
@@ -1951,9 +1951,9 @@ def test_a_kept_e_mail_does_not_file_its_export_again(tmp_path):
 
 
 def test_a_locked_export_file_is_not_filed_again(tmp_path, monkeypatch):
-    """Ruling E1, the reviewers' locked file: two exports that cannot be moved to processed/ (on Windows a file still open in Excel;
-    here a rename that raises PermissionError), the newer one saved under another name because the first is still open. Every pass
-    handles both again: each is filed once, and after each pass the newer one is the PO as it stands."""
+    """Two exports that cannot be moved to processed/ (on Windows a file still open in Excel; here a rename that raises
+    PermissionError), the newer one saved under another name because the first is still open. Every pass handles both again: each is
+    filed once, and after each pass the newer one is the PO as it stands."""
     locked = {"Inkooporderregels.csv", "Inkooporderregels 2.csv"}
     rename = Path.rename
 
@@ -1977,10 +1977,10 @@ def test_a_locked_export_file_is_not_filed_again(tmp_path, monkeypatch):
 
 
 def test_a_file_that_stays_in_the_folder_is_given_once_and_one_put_there_anew_again(tmp_path, madeup_out):
-    """Task 43, W16 with ruling E1: an export or a PO PDF that files nothing is still a look at the order at the time it was given
-    (PoStore.given_at), and the list of changes to enter in Exact judges a tick against that time. A kept e-mail is handled again
-    at every pass, its export and its PO PDF included: they were given once, so the passes that follow note nothing, and no tick
-    made meanwhile is ended by a file that only lay there. The same export put into the folder anew is given again."""
+    """An export or a PO PDF that files nothing is still a look at the order at the time it was given (PoStore.given_at), and the
+    list of changes to enter in Exact judges a tick against that time. A kept e-mail is handled again at every pass, its export
+    and its PO PDF included: they were given once, so the passes that follow note nothing, and no tick made meanwhile is ended by
+    a file that only lay there. The same export put into the folder anew is given again."""
     inbox = inbox_of(tmp_path)
     (tmp_path / "Inkooporderregels.csv").write_text(cart_export("0.95"), encoding="utf-8")
     note = drawn(tmp_path / "notitie.pdf", page_of("Hallo, zie de bijlage."))                    # no keyword: the e-mail stays
@@ -2003,8 +2003,8 @@ def test_a_file_that_stays_in_the_folder_is_given_once_and_one_put_there_anew_ag
 
 
 def test_the_exports_of_a_pass_are_filed_in_the_order_of_their_times(tmp_path):
-    """Ruling E3: the exports of one pass are filed in the order of the modification times of their files in the folder, for an
-    attachment that of its e-mail, the name breaking a tie only. So the newest export stands also when its name sorts first, as
+    """The exports of one pass are filed in the order of the modification times of their files in the folder, for an attachment
+    that of its e-mail, the name breaking a tie only. So the newest export stands also when its name sorts first, as
     'Inkooporderregels (1).csv', the usual name of a second copy, sorts before 'Inkooporderregels.csv', and an export put into the
     folder under a name that begins with a letter sorts after every e-mail, whose name begins with its date."""
     ten = datetime(2026, 11, 16, 10, 0).timestamp()
@@ -2046,7 +2046,7 @@ def test_the_exports_of_a_pass_are_filed_in_the_order_of_their_times(tmp_path):
     assert [label for label, _, _ in r.stored_exports] == ["a.csv", "b.csv"] and first_prices(store) == ["0.99", "0.95"]
 
 
-# --- the PO numbers the store holds (Task 36) ---
+# --- the PO numbers the store holds ---
 
 def worded(path: Path, case_id: str = "MU01", reference: str = "Uw referentie 250101", title: str | None = None) -> Path:
     """The made-up confirmation of `case_id` with the text of its PO reference row replaced: the number under a word that the default
@@ -2063,8 +2063,8 @@ def unreadable_lines(path: Path, *lines: str) -> Path:
 
 
 def test_of_several_numbers_the_one_the_store_holds_is_the_po(tmp_path, madeup_out):
-    """Rule 2: the pattern finds two numbers, one in the e-mail and one on the page; the one the store holds is the PO, and no review
-    item is written. A PO the store knows from an export only is held as well."""
+    """The pattern finds two numbers, one in the e-mail and one on the page; the one the store holds is the PO, and no review item is
+    written. A PO the store knows from an export only is held as well."""
     inbox = inbox_of(tmp_path)
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
@@ -2081,8 +2081,8 @@ def test_of_several_numbers_the_one_the_store_holds_is_the_po(tmp_path, madeup_o
 
 
 def test_several_numbers_none_or_two_of_them_held_are_skipped_as_before(tmp_path, madeup_out):
-    """Rule 2 and ruling N5: when the store holds none of the numbers, or more than one with an item code of its PO on the first page,
-    the document is skipped with its review item, as before. (A held number without an item code of its PO on the page does not count:
+    """When the store holds none of the numbers, or more than one with an item code of its PO on the first page, the document is
+    skipped with its review item. (A held number without an item code of its PO on the page does not count:
     test_of_several_pattern_numbers_a_held_one_counts_only_with_an_item_code_on_the_page.)"""
     both = unreadable_lines(tmp_path / "both.pdf", "Wij leveren 10 stuks KM-1001 en 2 stuks KM-0201.")
     for name, held, page in (("none", (), madeup_out / "MU01_conf.pdf"), ("both", ("MU01_po_v1.pdf", "MU02_po_v1.pdf"), both)):
@@ -2098,10 +2098,10 @@ def test_several_numbers_none_or_two_of_them_held_are_skipped_as_before(tmp_path
 
 
 def test_a_number_under_another_word_is_found_when_the_store_holds_it_and_an_item_code_agrees(tmp_path, madeup_out):
-    """Rule 3: the pattern finds no number, as "Uw referentie" is no word of it. A number the store holds that stands in the e-mail's
-    text or on the first page as a word of its own gives the case its PO, when one of that PO's item codes stands on the first page
-    as a word of its own. The quick read by lines cannot read these pages, so the number alone decides; a number with letters, as an
-    ERP may give one, is held as well."""
+    """The pattern finds no number, as "Uw referentie" is no word of it. A number the store holds that stands in the e-mail's text or
+    on the first page as a word of its own gives the case its PO, when one of that PO's item codes stands on the first page as a word
+    of its own. The quick read by lines cannot read these pages, so the number alone decides; a number with letters, as an ERP may
+    give one, is held as well."""
     inbox = inbox_of(tmp_path)
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
@@ -2122,10 +2122,10 @@ def test_a_number_under_another_word_is_found_when_the_store_holds_it_and_an_ite
 
 
 def test_a_held_number_without_an_item_code_of_that_po_decides_nothing(tmp_path, madeup_out):
-    """Rule 3: a held number counts only with an item code of its own PO on the first page, as a word of its own; a code in the e-mail
-    does not count, nor a code that is part of a longer word. A number that is part of a longer word, and a held number of fewer than
-    four characters, count for nothing. Two held numbers decide nothing either. Each document then goes to the quick read by lines,
-    which cannot read these pages: the case is opened without a PO number, as before."""
+    """A held number counts only with an item code of its own PO on the first page, as a word of its own; a code in the e-mail does
+    not count, nor a code that is part of a longer word. A number that is part of a longer word, and a held number of fewer than four
+    characters, count for nothing. Two held numbers decide nothing either. Each document then goes to the quick read by lines, which
+    cannot read these pages: the case is opened without a PO number."""
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
     store.add(madeup_out / "MU02_po_v1.pdf")
@@ -2150,14 +2150,13 @@ def test_a_held_number_without_an_item_code_of_that_po_decides_nothing(tmp_path,
 
 
 def test_a_held_number_counts_only_as_a_token_of_its_own(tmp_path, madeup_out):
-    """Rulings N4 and N16: a held number counts only where it stands apart, not joined to letters or digits by "-", ".", "/" or "," on
-    either side. So the year of a date ("21-10-2026"), the digits of an article code ("KM-1001") and those of an amount ("1250,00")
-    never count, while a number before a full stop or a comma that a space or the end follows ("Uw referentie 250101.", "250101,
-    250102") does. The colon is no joiner: a number that a label and a colon stand before counts ("Ref:250101", "Uw
-    referentie:250101"), as a time never gives four digits on one side of its colon. The reviewers' year_word.py: MU01's confirmation
-    that names its new order 2040, not filed yet, and is dated
-    21-10-2026 holds no held number when the store holds PO 2026 with MU01's item codes (the quick read by lines still finds that PO by
-    its item codes, as before Task 36); a page the quick read cannot read is opened without a PO number."""
+    """A held number counts only where it stands apart, not joined to letters or digits by "-", ".", "/" or "," on either side. So the
+    year of a date ("21-10-2026"), the digits of an article code ("KM-1001") and those of an amount ("1250,00") never count, while a
+    number before a full stop or a comma that a space or the end follows ("Uw referentie 250101.", "250101, 250102") does. The colon is
+    no joiner: a number that a label and a colon stand before counts ("Ref:250101", "Uw referentie:250101"), as a time never gives four
+    digits on one side of its colon. MU01's confirmation that names its new order 2040, not filed yet, and is dated 21-10-2026 holds no
+    held number when the store holds PO 2026 with MU01's item codes (the quick read by lines still finds that PO by its item codes); a
+    page the quick read cannot read is opened without a PO number."""
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
     store.add(madeup_out / "MU02_po_v1.pdf")
@@ -2181,12 +2180,12 @@ def test_a_held_number_counts_only_as_a_token_of_its_own(tmp_path, madeup_out):
 
 
 def test_of_several_pattern_numbers_a_held_one_counts_only_with_an_item_code_on_the_page(tmp_path, madeup_out):
-    """Ruling N5: a held number among several numbers the pattern finds counts only when one of the item codes of its PO as it stands
-    stands on the first page as a word of its own, as held_numbers requires; exactly one such number gives the case its PO, otherwise
-    the document is skipped with its review item, as before Task 36. "Uw inkooporder 250121 (vervangt 250101)" on MU02's page, with
-    250101 held and none of its item codes on the page, is skipped; on MU01's page, with the item codes of 250101, it is a case of
-    250101. (The default pattern finds 250101 only after one of its words, so the default's page says "vervangt inkooporder 250101";
-    a pattern of the fields that knows "vervangt" finds it in the ruling's own words.)"""
+    """A held number among several numbers the pattern finds counts only when one of the item codes of its PO as it stands stands on
+    the first page as a word of its own, as held_numbers requires; exactly one such number gives the case its PO, otherwise the
+    document is skipped with its review item. "Uw inkooporder 250121 (vervangt 250101)" on MU02's page, with 250101 held and none of
+    its item codes on the page, is skipped; on MU01's page, with the item codes of 250101, it is a case of 250101. (The default
+    pattern finds 250101 only after one of its words, so the default's page says "vervangt inkooporder 250101"; a pattern of the
+    fields that knows "vervangt" finds it in "vervangt 250101".)"""
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
     replacing = SETTINGS.model_copy(update={"po_number_pattern": r"(?i:Uw\s+inkooporder|vervangt)[\s:#.-]*(\d{6,8})(?!\d)"})
@@ -2212,12 +2211,11 @@ def test_of_several_pattern_numbers_a_held_one_counts_only_with_an_item_code_on_
 
 
 def test_a_number_that_a_digit_follows_is_never_cut_short(tmp_path, madeup_out):
-    """Rulings N7 and N26: find_po_numbers passes over a number that a digit follows directly in the text, at the end of the pattern's
-    group, whatever the pattern: the default, an own pattern and the pattern of the fields alike. So under the default and the fields'
-    form, whose match starts after a word, a longer number is taken whole or not at all; an own pattern whose match can start inside a
-    number may still take a number's tail. The reviewers' run: MU01's confirmation whose reference reads "Order 1234567890" opens no case
-    of a PO 12345678; with PO 250101 in the store the quick read by lines links it to that PO, as it links a confirmation without a
-    number."""
+    """find_po_numbers passes over a number that a digit follows directly in the text, at the end of the pattern's group, whatever the
+    pattern: the default, an own pattern and the pattern of the fields alike. So under the default and the fields' form, whose match
+    starts after a word, a longer number is taken whole or not at all; an own pattern whose match can start inside a number may still
+    take a number's tail. MU01's confirmation whose reference reads "Order 1234567890" opens no case of a PO 12345678; with PO 250101 in
+    the store the quick read by lines links it to that PO, as it links a confirmation without a number."""
     default = SETTINGS.po_number_pattern
     assert default == r"(?i:PO|Inkooporder|Bestelling|Bestellung|Order)[\s:#-]*(\d{6,8})"         # the default stays as it is
     for text, numbers in (("Order 1234567890", []), ("Uw inkooporder 1234567890", []), ("PO 123456789", []), ("Order 12345678", ["12345678"]),
@@ -2237,17 +2235,18 @@ def test_a_number_that_a_digit_follows_is_never_cut_short(tmp_path, madeup_out):
     assert scan(tmp_path, inbox).new_cases == ["250101_20261116T080000"]
 
 
-# What the scan gave each made-up confirmation before Task 36 (the code of ee7b12b): with its PO reference the PO the reference names,
-# whatever the store holds, and the scans none; without it (the row of the reference taken out and the page drawn again, the scans
-# with a text layer then) the PO the quick read by lines finds in a store of every made-up PO, which is none for MU19, whose merged
-# line leaves one item code of its PO, and none in an empty store. A decider classes the two scans as confirmations.
+# What an earlier version of the scan, which did not look for the PO numbers the store holds, gave each made-up confirmation: with
+# its PO reference the PO the reference names, whatever the store holds, and the scans none; without it (the row of the reference
+# taken out and the page drawn again, the scans with a text layer then) the PO the quick read by lines finds in a store of every
+# made-up PO, which is none for MU19, whose merged line leaves one item code of its PO, and none in an empty store. A decider
+# classes the two scans as confirmations.
 GOT = {case_id: f"2501{case_id[2:]}" for case_id in (f"MU{n:02d}" for n in range(1, 21))}
 GOT_WITHOUT_REFERENCE = GOT | {"MU19": None}
 
 
 def test_every_made_up_confirmation_gets_the_po_it_got(tmp_path, madeup_out):
-    """Rule 4: for every made-up confirmation the scan gives the PO it gave before, with its PO reference and without it, with the
-    store empty and with every made-up PO in it."""
+    """For every made-up confirmation the scan gives the PO that the earlier version gave (GOT and GOT_WITHOUT_REFERENCE), with
+    its PO reference and without it, with the store empty and with every made-up PO in it."""
     specs = [spec for spec in SPECS.values() if spec.confirmation is not None]
     assert len(specs) == 20
     full = PoStore(tmp_path / "full")
@@ -2275,14 +2274,14 @@ def test_every_made_up_confirmation_gets_the_po_it_got(tmp_path, madeup_out):
             assert got == expected and r.skipped == [], (reference, stored)
 
 
-# --- the events of a scan: what the tab 'Bestanden' shows of each file (Task 37) ---
+# --- the events of a scan: what the tab 'Bestanden' shows of each file ---
 
 def test_the_scan_records_an_event_for_each_outcome(tmp_path, madeup_out):
     """ScanResult.events holds (the file as the skipped list names it, the outcome, the detail) for each document the scan handled, in
     the order of the files and of the attachments of an e-mail: a PO PDF filed ("po", its number and version), a confirmation's case
     ("case", its id), an answer to a question of the aid ("answer", its case), a duplicate, a file of another type, a document of
     another class and an e-mail without an attachment ("skipped", the scan's reason), and an error ("error", never with its text). The
-    fields the result had before stay as they were."""
+    other fields of the result are filled as without the events."""
     c = asked_case(tmp_path, madeup_out)
     inbox = inbox_of(tmp_path)
     put(inbox, madeup_out / "MU01_po_v1.pdf", "a_po.pdf")
@@ -2300,7 +2299,7 @@ def test_the_scan_records_an_event_for_each_outcome(tmp_path, madeup_out):
                         ("e_notes.docx", "skipped", "unsupported file type: .docx"), ("f_factuur.pdf", "skipped", "invoice"),
                         ("g_bad.pdf", "error", ""), ("h_mail.eml/MU02_conf.pdf", "case", "250102_20261116T080000"),
                         ("i_leeg.eml", "skipped", "no attachment")]
-    # rule 8: the fields of the result as they were
+    # the other fields of the result, as without the events
     assert r.new_cases == ["250101_20261116T080000", "250102_20261116T080000"] and r.stored_pos == ["250101"]
     assert r.replies == [("c_antwoord.eml", c.case_id)] and r.answered == [c.case_id] and r.stored_exports == []
     assert [(name, "error" if reason.startswith("error: ") else reason) for name, reason in r.skipped] == [
@@ -2311,11 +2310,11 @@ def test_the_scan_records_an_event_for_each_outcome(tmp_path, madeup_out):
 
 
 def test_a_file_the_scan_filed_before_is_received_before(tmp_path, madeup_out):
-    """Amendment 1: a file the scan has filed before records "skipped" with the reason "duplicate", which the tab shows as 'Al eerder
-    ontvangen: niets gedaan': a confirmation by the duplicate rule, a PO PDF that the store holds already (filed as the version it is,
-    which files nothing) and an export file that the store has taken before (ruling E1: it files nothing more). The fields the result
-    had before are as they were: the PO PDF is listed in stored_pos and the export in stored_exports all the same, and neither is in the
-    skipped list. A new file with the rows of the latest look is an export filed with no PO new or changed."""
+    """A file the scan has filed before records "skipped" with the reason "duplicate", which the tab shows as 'Al eerder ontvangen:
+    niets gedaan': a confirmation by the duplicate rule, a PO PDF that the store holds already (filed as the version it is, which files
+    nothing) and an export file that the store has taken before (it files nothing more). The other fields of the result are as without
+    the events: the PO PDF is listed in stored_pos and the export in stored_exports all the same, and neither is in the skipped list. A
+    new file with the rows of the latest look is an export filed with no PO new or changed."""
     inbox = inbox_of(tmp_path)
     put(inbox, madeup_out / "MU01_po_v1.pdf", "a_po.pdf")
     put(inbox, madeup_out / "MU02_conf.pdf", "b_conf.pdf")
@@ -2338,9 +2337,9 @@ def test_a_file_the_scan_filed_before_is_received_before(tmp_path, madeup_out):
 
 
 def test_an_export_in_a_workbook_with_two_filled_sheets_is_refused_and_not_filed(tmp_path):
-    """Ruling Z17 of the second review round of the price list: an export of order lines that comes through the inbox as a workbook
-    with more than one visible sheet with data is refused, by the outcome an export that cannot be read has, with this reason; no
-    export is filed and the file stays. The same rows on a hidden first sheet are never read: the sheet that is seen is filed."""
+    """An export of order lines that comes through the inbox as a workbook with more than one visible sheet with data is refused,
+    by the outcome an export that cannot be read has, with this reason; no export is filed and the file stays. The same rows on a
+    hidden first sheet are never read: the sheet that is seen is filed."""
     from aid.review import intake
     from aid.tests.test_po_export import NL as COLUMNS
     from aid.tests.test_po_export import ROWS, TITLES, sheets
@@ -2351,26 +2350,26 @@ def test_an_export_in_a_workbook_with_two_filled_sheets_is_refused_and_not_filed
     assert r.events == [("twee.xlsx", "error", "export: several_sheets")] and r.stored_exports == []
     assert r.skipped == [("twee.xlsx", "error: twee.xlsx has more than one visible sheet with data")]
     assert (inbox / "twee.xlsx").exists() and not (tmp_path / "store").exists()
-    assert intake.ERRORS["export: several_sheets"] == "files_error:sheets"                     # ruling Z31: a line of its own
+    assert intake.ERRORS["export: several_sheets"] == "files_error:sheets"                     # a line of its own
     (inbox / "twee.xlsx").unlink()
     sheets(inbox / "verborgen.xlsx", [("vorige week", [TITLES, ROWS[2]], "hidden"), ("Orderregels", [TITLES, ROWS[0]], "visible")])
     r = scan(tmp_path, inbox, settings=with_columns, now=NOW + timedelta(hours=1))
     assert r.stored_exports == [("verborgen.xlsx", ["250301"], ["250301"])] and r.skipped == []
     [look] = PoStore(tmp_path / "store").snapshots("250301")
     assert [line.item_code.value for line in look.document.lines] == ["KM-3101"]
-    # ruling Z16, through the inbox: a comma file with a row of more cells than its titles is refused the same way, by its reason
+    # a comma file with a row of more cells than its titles, through the inbox: refused the same way, by its reason
     (inbox / "komma.csv").write_text(",".join(TITLES) + "\n250302,1,KM-3102,Slangklem,1000,st,12,50,100,2026-11-24\n", encoding="utf-8")
     r = scan(tmp_path, inbox, settings=with_columns, now=NOW + timedelta(hours=2))
     assert r.events == [("komma.csv", "error", "export: cell_count")] and r.stored_exports == []
     assert r.skipped == [("komma.csv", "error: komma.csv, row 2: another number of cells than the row of column titles")]
     assert (inbox / "komma.csv").exists() and not (tmp_path / "store" / "250302").exists()
     assert intake.ERRORS["export: surplus_cells"] == intake.ERRORS["export: cell_count"] == "files_error:cells"
-    # ruling Z30 through the inbox: a row with room at its end (the check's c16b) is refused as well
+    # a row with room at its end (an empty last cell), through the inbox: refused as well
     (inbox / "komma.csv").write_text(",".join(TITLES) + ",Opmerking\n250302,1,KM-3102,Slangklem,1000,st,12,50,100,2026-11-24,\n", encoding="utf-8")
     r = scan(tmp_path, inbox, settings=with_columns, now=NOW + timedelta(hours=3))
     assert r.events == [("komma.csv", "error", "export: cell_count")] and not (tmp_path / "store" / "250302").exists()
     (inbox / "komma.csv").unlink()
-    # ruling Z33 through the inbox: the order lines stand on a hidden sheet only
+    # the order lines on a hidden sheet only, through the inbox
     sheets(inbox / "alleen verborgen.xlsx", [("vorige week", [TITLES, ROWS[2]], "hidden"), ("Blad2", [], "visible")])
     r = scan(tmp_path, inbox, settings=with_columns, now=NOW + timedelta(hours=4))
     assert r.events == [("alleen verborgen.xlsx", "error", "export: hidden_sheet")] and r.stored_exports == []
@@ -2378,8 +2377,8 @@ def test_an_export_in_a_workbook_with_two_filled_sheets_is_refused_and_not_filed
 
 
 def test_a_refused_export_records_the_reason_of_its_refusal_and_no_text(tmp_path):
-    """Amendment 1: an export that the store refuses stays in the folder as an error, and its event names the reason of the export
-    reader (ExportRefused.reason, one of REFUSALS), by which the tab shows its label, and never the text of the error."""
+    """An export that the store refuses stays in the folder as an error, and its event names the reason of the export reader
+    (ExportRefused.reason, one of REFUSALS), by which the tab shows its label, and never the text of the error."""
     inbox = inbox_of(tmp_path)
     shutil.copy(EXPORT_NL, inbox / EXPORT_NL.name)
     write_eml(inbox / "m.eml", subject="Export uit Exact", attachments=[EXPORT_NL])
@@ -2395,9 +2394,9 @@ def test_a_refused_export_records_the_reason_of_its_refusal_and_no_text(tmp_path
 
 
 def test_a_try_out_outside_the_test_mode_and_a_guessed_link_record_their_own_outcome(tmp_path, madeup_out):
-    """Amendment 9: a try-out document while the settings take none is skipped with the reason of Task 33, and a case whose PO the scan
-    found otherwise than by the one number of the pattern (po_found_by in its case.json, Task 36's ruling N18) records the outcome
-    "guess". A try-out in the test mode opens its case as any file does."""
+    """A try-out document while the settings take none is skipped with a reason of its own (TRYOUT_OUTSIDE), and a case whose PO the
+    scan found otherwise than by the one number of the pattern (po_found_by in its case.json) records the outcome "guess". A try-out in
+    the test mode opens its case as any file does."""
     from aid.tryout import confirmation_pdf, made_from
     store = PoStore(tmp_path / "store")
     store.add(madeup_out / "MU01_po_v1.pdf")
@@ -2413,12 +2412,12 @@ def test_a_try_out_outside_the_test_mode_and_a_guessed_link_record_their_own_out
     assert r.events == [("proef2.pdf", "case", "250108_20261116T090000")]
 
 
-# --- the review round of the events (rulings O5, O6, O7 and O11) ---
+# --- the events of replies, of the aid's own messages, of a reprinted order, of a file that stays and of an empty export ---
 
 def test_a_bounce_and_an_automatic_reply_are_recorded_as_what_they_are(tmp_path, madeup_out):
-    """Ruling O5 (findings 5 and 9): an e-mail that file_answer files into its case is recorded by what file_reply makes of it (is_bounce
-    and is_auto_reply tell them apart): a bounce as "bounce", an automatic reply as "auto" and a real reply as "answer", each with the
-    id of its case. The fields of the result as before."""
+    """An e-mail that file_answer files into its case is recorded by what file_reply makes of it (is_bounce and is_auto_reply tell them
+    apart): a bounce as "bounce", an automatic reply as "auto" and a real reply as "answer", each with the id of its case. The other
+    fields of the result are as without the events."""
     from email import message_from_bytes, policy
     c = asked_case(tmp_path, madeup_out)
     inbox = inbox_of(tmp_path)
@@ -2436,9 +2435,9 @@ def test_a_bounce_and_an_automatic_reply_are_recorded_as_what_they_are(tmp_path,
 
 
 def test_a_message_of_the_aids_own_side_is_recorded_as_such(tmp_path, madeup_out):
-    """Ruling S21 of the review round of Task 44: an e-mail that names a question and whose sender is the buyer's address, the
-    aid's, the mailbox's of the settings or one the caller adds (the signed-in account's) is filed with its case under own/ and
-    recorded as "own": it is no supplier's answer, so its case is not among the answered ones and keeps its result."""
+    """An e-mail that names a question and whose sender is the buyer's address, the aid's, the mailbox's of the settings or one
+    the caller adds (the signed-in account's) is filed with its case under own/ and recorded as "own": it is no supplier's answer,
+    so its case is not among the answered ones and keeps its result."""
     c = asked_case(tmp_path, madeup_out)
     before = c.read_step("result")
     inbox = inbox_of(tmp_path)
@@ -2457,10 +2456,10 @@ def test_a_message_of_the_aids_own_side_is_recorded_as_such(tmp_path, madeup_out
 
 
 def test_a_version_the_store_holds_from_another_file_is_an_error_of_its_own(tmp_path, madeup_out):
-    """Ruling O6 (finding 11): a PO PDF that prints the version number of a version the store holds from another file, the same order
-    printed again with other bytes, is refused by the store with VersionHeld, and the scan records it as an error with the detail
-    "version", without a layout in the settings and with one; it stays in the folder, as any error does, and the skipped list names it
-    as before. Any other error keeps the empty detail."""
+    """A PO PDF that prints the version number of a version the store holds from another file, the same order printed again with other
+    bytes, is refused by the store with VersionHeld, and the scan records it as an error with the detail "version", without a layout
+    in the settings and with one; it stays in the folder, as any error does, and the skipped list names it. Any other error has the
+    empty detail."""
     reprint = (madeup_out / "MU03_po_v1.pdf").read_bytes() + b"\n% printed again\n"
     for name, settings in (("plain", SETTINGS), ("layout", SETTINGS.model_copy(update={"po_layout": MADEUP_LAYOUT}))):
         folder = tmp_path / name
@@ -2477,10 +2476,9 @@ def test_a_version_the_store_holds_from_another_file_is_an_error_of_its_own(tmp_
 
 
 def test_a_file_that_cannot_be_moved_has_no_event_of_an_error(tmp_path, madeup_out, monkeypatch):
-    """Ruling O7 (finding 6): a file that the scan handled and cannot move to processed/ (on Windows another program holds it) keeps the
-    event of what it became as its only event, so that the tab never says that it could not be read; it stays in the folder, and the
-    skipped list names the failure of the move as before, for the digest and runner.log. The next scan finds it received before and
-    moves it once it can."""
+    """A file that the scan handled and cannot move to processed/ (on Windows another program holds it) keeps the event of what it
+    became as its only event, so that the tab never says that it could not be read; it stays in the folder, and the skipped list names
+    the failure of the move, for the digest and runner.log. The next scan finds it received before and moves it once it can."""
     rename = Path.rename
 
     def refused(self, target):
@@ -2499,9 +2497,9 @@ def test_a_file_that_cannot_be_moved_has_no_event_of_an_error(tmp_path, madeup_o
 
 
 def test_an_export_without_order_lines_is_skipped_with_a_reason_of_its_own(tmp_path):
-    """Ruling O11 (finding 16): an export that holds the column titles of the map and no order line (an overview exported with a filter
-    that matches nothing) files nothing: it is skipped with the reason NO_ORDER_LINES, which the digest lists, and moved to
-    processed/ as any skipped file; stored_exports lists it as before, with no PO."""
+    """An export that holds the column titles of the map and no order line (an overview exported with a filter that matches nothing)
+    files nothing: it is skipped with the reason NO_ORDER_LINES, which the digest lists, and moved to processed/ as any skipped file;
+    stored_exports lists it, with no PO."""
     inbox = inbox_of(tmp_path)
     (inbox / "leeg.csv").write_text(",".join(EXPORT_COLUMNS.values()) + "\n", encoding="utf-8")
     r = scan(tmp_path, inbox, settings=EXPORTS)
@@ -2534,7 +2532,7 @@ def test_an_order_file_is_filed_as_a_purchase_order_and_never_classed_again(tmp_
     """A bare file named as the folder for orders names one (is_order_file) is a PO PDF whatever its page says: it is never searched
     as a duplicate of a case, never classed again and never given to the decider, and the store files it as any PO PDF. So a
     confirmation under such a name opens no case: the store, which reads no PO number from it, refuses it, and it stays in the
-    folder as an error. The same confirmation under its own name opens a case, as before."""
+    folder as an error. The same confirmation under its own name opens a case."""
     inbox, decider = inbox_of(tmp_path), FakeDecider(None, 0.0)
     po = (madeup_out / "MU01_po_v1.pdf").read_bytes()
     order = f"{ORDER_STEM}_{code(po)}.order.pdf"
@@ -2638,7 +2636,7 @@ def test_is_po_pdf_keeps_the_pdf_readers_lines_to_itself(tmp_path, caplog):
     assert {name: (list(logging.getLogger(name).handlers), logging.getLogger(name).propagate) for name in loggers} == loggers
 
 
-# --- P26: the sender of the e-mail as the supplier's address (design of 4 December 2026) ---
+# --- the sender of the e-mail as the supplier's address (sender_as_supplier_address) ---
 
 SENDING = SETTINGS.model_copy(update={"sender_as_supplier_address": True})
 
@@ -2653,8 +2651,8 @@ def test_reply_address_gives_the_reply_to_address_else_the_from_address_in_lower
 
 
 def test_with_the_switch_on_a_confirmation_in_an_e_mail_keeps_its_sender_with_its_case(tmp_path, madeup_out):
-    """P26, point 4: with sender_as_supplier_address the case of a confirmation that came in an e-mail keeps the address a reply
-    goes to: the Reply-To address, else the From address. Off, no case keeps one, as today."""
+    """With sender_as_supplier_address the case of a confirmation that came in an e-mail keeps the address a reply goes to: the
+    Reply-To address, else the From address. Off, no case keeps one."""
     inbox = inbox_of(tmp_path)
     write_eml(inbox / "a.eml", attachments=[madeup_out / "MU01_conf.pdf"], sender="Verkoop <Verkoop@S01.example.com>")
     write_eml(inbox / "b.eml", attachments=[madeup_out / "MU02_conf.pdf"], sender="noreply@s02.example.com",
@@ -2690,9 +2688,9 @@ def test_open_free_passes_the_sender_on(tmp_path, madeup_out):
 
 
 def test_a_sender_that_cannot_be_written_or_is_no_single_address_is_not_kept_and_the_case_still_opens(tmp_path, madeup_out):
-    """Found by the second reader of P26: a From address in raw 8-bit bytes is read with escape characters that case.json cannot hold,
-    and a quoted Reply-To may hold a comma or a colon. No sender is kept then, not even the From address, since the supplier asked
-    for the answer elsewhere, and the case opens as it does with the switch off."""
+    """A From address in raw 8-bit bytes is read with escape characters that case.json cannot hold, and a quoted Reply-To may hold a
+    comma or a colon. No sender is kept then, not even the From address, since the supplier asked for the answer elsewhere, and the
+    case opens as it does with the switch off."""
     inbox = inbox_of(tmp_path)
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = "placeholder@example.com", "aid@example.com", "Orderbevestiging"
@@ -2709,8 +2707,8 @@ def test_a_sender_that_cannot_be_written_or_is_no_single_address_is_not_kept_and
 
 
 def test_sender_of_still_raises_on_a_from_header_the_parser_cannot_read(tmp_path):
-    """sender_of reads the From header as it did before P26, also where the standard library's parser raises on a malformed header,
-    so that the check of po_senders keeps such an e-mail in the folder as an error, as before."""
+    """sender_of reads the From header with the standard library's parser and raises where that parser raises on a malformed
+    header, so that the check of po_senders keeps such an e-mail in the folder as an error."""
     raw = b"From: ([.):)\xff\xffB\xc3<b[[\txQ:\r\nSubject: s\r\n\r\nb"
     (tmp_path / "m.eml").write_bytes(raw)
     with pytest.raises(IndexError):
@@ -2718,7 +2716,7 @@ def test_sender_of_still_raises_on_a_from_header_the_parser_cannot_read(tmp_path
     assert reply_address(tmp_path / "m.eml") is None
 
 
-# --- scans: a page that is a picture, read with text recognition on the PC when scan_reading is on (package P31, Task 4) ---
+# --- scans: a page that is a picture, read with text recognition on the PC when scan_reading is on ---
 
 PRACTICE = REPO_ROOT / "aid" / "practice" / "scans"
 SCAN_ON = SETTINGS.model_copy(update={"scan_reading": True})
@@ -2886,11 +2884,11 @@ def test_a_scan_stays_with_the_buyer_when_scan_reading_is_off(tmp_path, madeup_o
 
 @pytest.mark.parametrize("wrong", ["250102", "259999"], ids=["another held order", "no order held"])
 def test_a_scan_whose_number_has_no_item_code_of_its_order_stays_with_the_buyer(tmp_path, madeup_out, ocr, monkeypatch, wrong):
-    """Review focus 2. The practice scan of MU01 (order 250101, its item codes KM-1001 to KM-1003), read with one digit wrong in the
-    number: 250102, the order of another supplier that the store holds with other item codes, or 259999, which no order is. OCR may
-    misread a digit, and a case on the order a misread number names would be handled, and perhaps written to, as that order's. The
-    number counts only when an item code of that order stands on the page as well, so the scan is a review item with a reason of its
-    own and opens no case. Read right, the same scan places on 250101."""
+    """The practice scan of MU01 (order 250101, its item codes KM-1001 to KM-1003), read with one digit wrong in the number: 250102,
+    the order of another supplier that the store holds with other item codes, or 259999, which no order is. OCR may misread a digit,
+    and a case on the order a misread number names would be handled, and perhaps written to, as that order's. The number counts only
+    when an item code of that order stands on the page as well, so the scan is a review item with a reason of its own and opens no
+    case. Read right, the same scan places on 250101."""
     store_with(tmp_path, madeup_out, "MU01", "MU02")
     inbox = inbox_of(tmp_path)
     scan_file = put(inbox, PRACTICE / "s01_sharp_MU01.pdf")
@@ -2926,9 +2924,9 @@ def test_the_number_in_the_e_mail_places_a_scan_only_with_an_item_code_of_its_or
 
 
 def test_a_jpeg_photo_is_taken_with_scan_reading_on_only(tmp_path, madeup_out, ocr):
-    """The practice photo of MU10 (a JPEG, order 250110): with scan_reading off a file of a type that is not read, as today; with it on
-    a picture file like a PNG, whatever the case of its extension, whose copy is a PDF of one page (the case's first file) beside
-    the photo as it came."""
+    """The practice photo of MU10 (a JPEG, order 250110): with scan_reading off a file of a type that is not read; with it on a picture
+    file like a PNG, whatever the case of its extension, whose copy is a PDF of one page (the case's first file) beside the photo as it
+    came."""
     photo = PRACTICE / "s05_photo_MU10.jpg"
     off = tmp_path / "off"
     off.mkdir()
@@ -2975,7 +2973,7 @@ def test_a_packing_slip_scan_is_skipped_as_a_packing_slip(tmp_path, madeup_out, 
     put(inbox, PRACTICE / "s09_packing_slip_S01.pdf")
     r = scan(tmp_path, inbox, settings=SCAN_ON)
     assert r.new_cases == [] and r.skipped == [("s09_packing_slip_S01.pdf", "packing_slip")] and review_items(tmp_path) == []
-    assert r.events == [("s09_packing_slip_S01.pdf", "skipped", "packing_slip:ocr")] and case_names(tmp_path) == []      # OCR gave the class (row 1.4)
+    assert r.events == [("s09_packing_slip_S01.pdf", "skipped", "packing_slip:ocr")] and case_names(tmp_path) == []      # OCR gave the class
     assert (inbox / "processed" / "s09_packing_slip_S01.pdf").is_file() and not (tmp_path / "cases" / "tmp").exists()
 
 
@@ -2987,11 +2985,11 @@ def test_a_packing_slip_scan_is_skipped_as_a_packing_slip(tmp_path, madeup_out, 
     (None, None, True),                                                # no e-mail: a file in the folder has no sender
 ], ids=["from S02", "reply to S02", "from S01", "from nobody known", "no e-mail"])
 def test_a_scan_is_not_placed_on_an_order_of_another_supplier_than_the_one_the_senders_address_names(tmp_path, madeup_out, ocr, sender, reply_to, placed):
-    """Plan amendment 5. The settings know which supplier writes from which address (supplier_emails). The practice scan of MU01 reads
-    as 250101, an order of S01 that the store holds, and its item codes stand on it, so the number alone would place it. When the
-    e-mail came from the address of S02, or asks for a reply to it, the scan is not placed: it is a review item with a reason of its
-    own, for the buyer to look at. From the address of S01, from an address the settings do not know (nothing is known then) and as a
-    file with no e-mail (no sender), it is placed as before."""
+    """The settings know which supplier writes from which address (supplier_emails). The practice scan of MU01 reads as 250101, an
+    order of S01 that the store holds, and its item codes stand on it, so the number alone would place it. When the e-mail came from
+    the address of S02, or asks for a reply to it, the scan is not placed: it is a review item with a reason of its own, for the buyer
+    to look at. From the address of S01, from an address the settings do not know (nothing is known then) and as a file with no e-mail
+    (no sender), it is placed."""
     settings = SCAN_ON.model_copy(update={"supplier_emails": SUPPLIERS})
     store_with(tmp_path, madeup_out, "MU01", "MU02")
     inbox, scan_file = inbox_of(tmp_path), PRACTICE / "s01_sharp_MU01.pdf"
@@ -3011,8 +3009,8 @@ def test_a_scan_is_not_placed_on_an_order_of_another_supplier_than_the_one_the_s
 
 def test_a_confirmation_with_a_text_layer_is_placed_whoever_sent_it(tmp_path, madeup_out, ocr):
     """The check of the sender's supplier is for a scan, whose number is a reading and may be wrong. A confirmation with a text layer
-    prints its number as it is: from the address of S02 it is placed on the order of S01 that it names, as before, while the scan of
-    the same order from the same address is not."""
+    prints its number as it is: from the address of S02 it is placed on the order of S01 that it names, while the scan of the same
+    order from the same address is not."""
     settings = SCAN_ON.model_copy(update={"supplier_emails": SUPPLIERS})
     store_with(tmp_path, madeup_out, "MU01", "MU02")
     inbox = inbox_of(tmp_path)
@@ -3024,12 +3022,12 @@ def test_a_confirmation_with_a_text_layer_is_placed_whoever_sent_it(tmp_path, ma
 
 
 def test_every_practice_scan_of_a_confirmation_is_placed_on_its_order(tmp_path, madeup_out, ocr):
-    """aid/practice/scans/expected.csv says which PO each practice scan belongs to. With scan_reading on, the intake places each scan
-    of a confirmation on that PO by what the real engine reads on it (a sharp scan, one turned a quarter, one slanted, a blurred one,
-    a photo, two pages, a head of text over a picture, one cut off, one under a copier's own text layer, a phone photo, one cropped close
+    """aid/practice/scans/expected.csv says which PO each practice scan belongs to. With scan_reading on, the intake places each scan of
+    a confirmation on that PO by what the real engine reads on it (a sharp scan, one turned a quarter, one slanted, a blurred one, a
+    photo, two pages, a head of text over a picture, one cut off, one under a copier's own text layer, a phone photo, one cropped close
     under its last line) and opens its case with the copy and the original, whose record stands beside the copy; the scan whose first
-    page is text and whose second is a picture is placed by its text as before, and gets a copy too. The PO of each case was found as
-    any one number is."""
+    page is text and whose second is a picture is placed by its text, and gets a copy too. The PO of each case was found as any one
+    number is."""
     wanted = {row["file"]: row["po_number"] for row in expected(SCANS) if row["class"] == "confirmation"}
     assert len(wanted) == 12
     store_with(tmp_path, madeup_out, "MU01", "MU04", "MU10")
@@ -3234,7 +3232,7 @@ def test_a_po_that_arrives_with_its_scan_is_filed_before_the_scan_is_placed(tmp_
     assert r.stored_pos == ["250105"] and r.new_cases == ["250105_20261116T080000"] and r.skipped == [] and review_items(tmp_path) == []
 
 
-# --- the decider is shown the scan (design section 6.2) ---
+# --- the decider is shown the scan ---
 
 PNG = b"\x89PNG\r\n\x1a\n"                                   # how a PNG file begins
 
@@ -3287,8 +3285,8 @@ def test_a_scans_document_type_question_carries_the_picture_of_its_first_page_ov
 
 @pytest.mark.parametrize("scenario", ["setting off", "text pdf", "text page and picture page"])
 def test_the_question_of_a_document_that_is_no_scan_carries_no_picture(tmp_path, monkeypatch, scenario):
-    """Over a route that takes pictures, the question of a scan with scan_reading off is as it was (by its name, with no page), that
-    of a PDF with a text layer that no keyword classes holds its first page as text and no picture, and so does that of a PDF whose
+    """Over a route that takes pictures, the question of a scan with scan_reading off holds the name of the file and no page, that of
+    a PDF with a text layer that no keyword classes holds its first page as text and no picture, and so does that of a PDF whose
     first page is text and whose second is a picture, since its first page is in the question as text: the picture is of a first page
     that is a picture."""
     lines = ("Wij bevestigen uw bestelling", "Uw referentie 250105")
@@ -3377,7 +3375,7 @@ def test_the_case_folder_of_a_placed_scan_holds_the_copy_the_original_and_the_re
     assert sorted(path.name for path in (again.root / "input").iterdir()) == names and ocr_record(again.input_files[0]) == record
 
 
-# --- P31, Task 12a, row 1.5: a TIFF file is a picture document while scan_reading is on ---
+# --- a TIFF file is a picture document while scan_reading is on ---
 
 def tiff_scan(path: Path, source: Path = PRACTICE / "s01_sharp_MU01.pdf") -> Path:
     """The first page of a practice scan drawn at 200 dpi and saved as a TIFF file (LZW, one frame), as a scanner or a fax machine
@@ -3387,10 +3385,10 @@ def tiff_scan(path: Path, source: Path = PRACTICE / "s01_sharp_MU01.pdf") -> Pat
 
 
 def test_a_tiff_file_is_taken_as_a_picture_document_with_scan_reading_on_only(tmp_path, madeup_out, ocr, monkeypatch):
-    """A .tif or .tiff file, in whatever case its extension is written: with scan_reading off a file of a type that is not read, as
-    today (no page is read, nothing is left to the buyer); with it on a picture file like a PNG or a JPEG, whose copy is a PDF of
-    one page (the case's first file) beside the TIFF file as it came. The picture is the scan s01 of the practice documents, which
-    the engine reads as it reads that scan: order 250101 by its number and the item codes of its order."""
+    """A .tif or .tiff file, in whatever case its extension is written: with scan_reading off a file of a type that is not read (no
+    page is read, nothing is left to the buyer); with it on a picture file like a PNG or a JPEG, whose copy is a PDF of one page
+    (the case's first file) beside the TIFF file as it came. The picture is the scan s01 of the practice documents, which the
+    engine reads as it reads that scan: order 250101 by its number and the item codes of its order."""
     assert mailbox.PICTURE_DOCUMENTS == (".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff") and mailbox.DOCUMENT_SUFFIXES == (".pdf", ".png")
     off = tmp_path / "off"
     off.mkdir()
@@ -3477,7 +3475,7 @@ def test_a_damaged_tiff_is_left_to_the_buyer_as_a_damaged_jpeg_is(tmp_path, monk
     assert [item["file"] for item in review_items(tmp_path)] == ["scan.tif"]
 
 
-# --- P31, Task 12a, row 1.6: the body of an e-mail without an attachment read as the confirmation (body_as_confirmation) ---
+# --- the body of an e-mail without an attachment read as the confirmation (body_as_confirmation) ---
 
 BODY_ON = SETTINGS.model_copy(update={"body_as_confirmation": True})
 BODY_250101 = ("Beste inkoper,\n"
@@ -3490,9 +3488,9 @@ BODY_250101 = ("Beste inkoper,\n"
 
 
 def test_the_body_of_an_e_mail_that_names_a_held_order_and_an_item_code_of_it_is_read_as_its_confirmation(tmp_path, madeup_out, monkeypatch):
-    """Row 1.6. With body_as_confirmation on, an e-mail without an attachment whose body names an order the PO store holds (as a token
-    of its own) and an item code of that order is read as the confirmation: its body is written as a PDF with a text layer, one text
-    line for each line of the body, in the work folder of the scan (under <cases_root>/tmp/work, which goes with the scan), named
+    """With body_as_confirmation on, an e-mail without an attachment whose body names an order the PO store holds (as a token of its
+    own) and an item code of that order is read as the confirmation: its body is written as a PDF with a text layer, one text line for
+    each line of the body, in the work folder of the scan (under <cases_root>/tmp/work, which goes with the scan), named
     <e-mail>.body.pdf, and a case opens for that order as it would for the same text in an attachment: the e-mail is the file in the
     folder, the PDF its document, listed as "<e-mail>/<e-mail>.body.pdf", and the e-mail moves to processed/ like any handled file."""
     seen = []
@@ -3559,8 +3557,8 @@ def test_the_html_body_of_an_e_mail_is_read_as_its_text(tmp_path, madeup_out):
 ], ids=["no item code", "no order", "order not held", "code of another order", "longer number", "two orders", "invoice", "packing slip",
         "purchase order", "empty"])
 def test_a_body_that_does_not_meet_the_rule_is_skipped_as_before(tmp_path, madeup_out, body):
-    """The e-mail body that names no held order, or no item code of the held order it names, is skipped as "no attachment", as today,
-    with the setting on: no case, no review item, no PO in the store, nothing written in the work folder that stays, the e-mail in
+    """The e-mail body that names no held order, or no item code of the held order it names, is skipped as "no attachment" with the
+    setting on as well: no case, no review item, no PO in the store, nothing written in the work folder that stays, the e-mail in
     processed/. So are the body that names two held orders (nobody can say which it confirms), and the body whose words are those of
     another kind of document (an invoice, a packing slip, a purchase order, which is never filed from a body)."""
     store_with(tmp_path, madeup_out, "MU01", "MU05")
@@ -3663,15 +3661,15 @@ def test_a_body_is_never_read_with_ocr_and_asks_no_decider(tmp_path, madeup_out,
     assert [path.name for path in load_case(tmp_path / "cases", r.new_cases[0]).input_files] == ["m.body.pdf"]
 
 
-# --- P31, Task 12a, row 1.4: a document skipped by its class says whether OCR or the decider gave the class ---
+# --- a document skipped by its class says whether OCR or the decider gave the class ---
 
 def test_the_event_of_a_document_skipped_by_its_class_says_when_ocr_or_the_decider_gave_the_class(tmp_path, madeup_out, ocr, monkeypatch):
     """The event of a document that is skipped by its class (an invoice, a packing slip, a quotation, anything else) holds the class,
     and behind it ":ocr" when the keywords found the class in the text that OCR read from a scan (scan_reading on), or ":decider" when
-    the decider chose it: the keywords of a text layer, and a document that nobody could class (the decider gave none, or too
-    unsure: the class "other" by default), have the class alone, as before. The list of skipped items, which the digest shows, holds
-    the class alone in every case: the digest has no words for more. Only with scan_reading on: with it off the detail is the class
-    alone, as it was before P31 (test_the_event_of_a_skip_by_class_has_no_decider_mark_while_scan_reading_is_off)."""
+    the decider chose it: the keywords of a text layer, and a document that nobody could class (the decider gave none, or too unsure:
+    the class "other" by default), have the class alone. The list of skipped items, which the digest shows, holds the class alone in
+    every case: the digest has no words for more. Only with scan_reading on: with it off the detail is the class alone
+    (test_the_event_of_a_skip_by_class_has_no_decider_mark_while_scan_reading_is_off)."""
     inbox = inbox_of(tmp_path)
     drawn(inbox / "a_factuur.pdf", page_of("S01", "Factuur 123"))                           # the keywords of a text layer
     drawn(inbox / "b_blad.pdf", page_of("Blad met gegevens", "Afmetingen"))                  # no keyword: the decider is asked
@@ -3699,7 +3697,7 @@ def test_the_event_of_a_document_skipped_by_its_class_says_when_ocr_or_the_decid
 
 def test_the_event_of_a_skip_by_class_has_no_decider_mark_while_scan_reading_is_off(tmp_path, madeup_out):
     """With scan_reading off the event of a document skipped by its class holds the class alone, also for a document that the decider
-    classed, as it did before P31: a run's analysis may count these details. The mark ":decider" belongs to scan_reading on."""
+    classed: a run's analysis may count these details. The mark ":decider" belongs to scan_reading on."""
     inbox = inbox_of(tmp_path)
     drawn(inbox / "b_blad.pdf", page_of("Blad met gegevens", "Afmetingen"))
     drawn(inbox / "c_blad.pdf", page_of("Ander blad", "Kleuren"))
@@ -3745,7 +3743,7 @@ def test_a_document_with_text_on_its_first_page_and_a_scanned_page_behind_it_is_
     assert ("x.pdf", "skipped", "packing_slip") in r.events and not [event for event in r.events if event[2].endswith(":ocr")]
 
 
-# --- P31, fix A, finding 1 of the second reader: a number read by OCR places a scan only when it is firm ---
+# --- a number read by OCR places a scan only when it is firm ---
 
 class SaysAt(Says):
     """Says, with a confidence of its own for the lines whose text holds a word of `weak`: `weak` maps a word to the confidence of the line."""
@@ -3789,11 +3787,11 @@ def placed_by_scan(tmp_path: Path, monkeypatch, engine) -> ScanResult:
                                            ("250105", "2501055"), ("250105", "2501005")],
                          ids=["next number", "number before", "other tens", "other hundreds", "digit added at the end", "digit added inside"])
 def test_a_number_that_another_order_with_the_same_item_code_nearly_has_does_not_place_a_scan(tmp_path, madeup_out, monkeypatch, printed, first, second):
-    """Review focus 2, the case the reader found. A supplier gets many orders for one article: the store holds the orders `first` and `second`, both with
-    KM-0501, and the scan prints KM-0501. A page that prints one number that OCR read as the other is placed on the wrong order when the number and any item
-    code of its order are enough. When another order of the store, whose number differs from the number the scan gives in one digit (one digit replaced,
-    dropped or added), also has an item code that stands on the page, the number does not place the scan: it stays with the buyer, with a review item, and
-    opens no case. This holds for the number as the page prints it as well, since a reading cannot tell the right number from the misread one."""
+    """A supplier gets many orders for one article: the store holds the orders `first` and `second`, both with KM-0501, and the scan prints KM-0501. A page
+    that prints one number that OCR read as the other is placed on the wrong order when the number and any item code of its order are enough. When another
+    order of the store, whose number differs from the number the scan gives in one digit (one digit replaced, dropped or added), also has an item code that
+    stands on the page, the number does not place the scan: it stays with the buyer, with a review item, and opens no case. This holds for the number as the
+    page prints it as well, since a reading cannot tell the right number from the misread one."""
     store_of_orders(tmp_path, madeup_out, ("MU05", second))
     r = placed_by_scan(tmp_path, monkeypatch, Says(*number_page(first if printed == "first" else second)))
     assert r.new_cases == [] and case_names(tmp_path) == [] and r.skipped == [("bevestiging.png", UNFIRM)]
@@ -3836,7 +3834,7 @@ def test_a_text_pdf_is_placed_by_its_number_beside_an_order_one_digit_away(tmp_p
     assert r.new_cases == ["250101_20261116T080000"] and review_items(tmp_path) == []
 
 
-# --- P31, fix A, finding 3 of the second reader: a document of too many scanned pages is left to the buyer ---
+# --- a document of too many scanned pages is left to the buyer ---
 
 TOO_MANY = "scan: too many scanned pages to read"          # the reason of a review item for a document of more than MAX_PICTURE_PAGES picture pages
 

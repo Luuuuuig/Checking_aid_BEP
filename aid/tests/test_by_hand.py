@@ -255,7 +255,7 @@ def test_mark_writes_a_line_per_id_and_nothing_for_a_change_that_is_not_open(tmp
     assert len(lines()) == 8 and sorted(path.name for path in tmp_path.iterdir()) == [MARKS_FILE, PREPARED_FILE]
 
 
-# --- the review round: undo rows (Z2) and lines the CSV reader cannot parse (Z3) ---
+# --- undo rows, and lines the CSV reader cannot parse ---
 
 def logged(folder, case_root, case_id: str, *ops: WriteOp) -> list[str]:
     """The operations prepared as a run prepares them: a row of the prepared writer in the folder and the entry in the write log of the
@@ -359,7 +359,7 @@ def test_a_cancelled_change_is_as_if_it_had_never_been_asked(tmp_path):
     assert (put.old_value, put.new_value, put.case_ids) == ("12.70", "12.50", [case(18), case(19)])
 
 
-# --- the follow-up: an undo cancels only its own case's request (Z2a) ---
+# --- an undo cancels only its own case's request ---
 
 def cart(capture: int) -> str:
     """The id of a made-up case of a capture of the cart of PO 250201."""
@@ -434,7 +434,7 @@ def test_an_undo_whose_case_asked_nothing_in_its_run_cancels_nothing(tmp_path):
     assert states(tmp_path) == [(first, "replaced"), (newer, "replaced"), (last, "entered"), (back, "open")]
 
 
-# --- Task 35: a change seen in a newer version of its purchase order, the put-back's link, and a tick taken back ---
+# --- a change seen in a newer version of its purchase order, the put-back's link, and a tick taken back ---
 
 LATER = datetime(2026, 11, 19, 8, 0)                # the time of a pass of the runner after the cases ran
 LATER_AT = "2026-11-19T08:00:00"
@@ -565,8 +565,8 @@ def test_the_line_is_paired_by_item_code_when_the_numbers_differ(tmp_path):
     asked(unknown, case(18), price("12.70"))
     assert shown_now(open_changes(unknown)[0], store, unknown / "cases") == "0.42"          # line 1 of version 2, whose code is unknown here
     assert reconcile(unknown, store, unknown / "cases", LATER) == 0
-    # two lines that hold the item code and agree with the asked line in all else (the second round of Task 43, W17: one that
-    # differs in its quantity would tell them apart), and a line id that the version lacks with an unknown code: nothing is found
+    # two lines that hold the item code and agree with the asked line in all else (one that differs in its quantity would tell them
+    # apart), and a line id that the version lacks with an unknown code: nothing is found
     twice = tmp_path / "twice"
     twice_store = store_of(twice)
     twice_root = compared(twice, case(18), filed(twice_store, 1, line("KM-0801", "3", "12.50", basis="1")))
@@ -589,9 +589,9 @@ def test_an_article_price_is_never_seen(tmp_path):
 
 
 def test_a_later_version_ends_the_tick_it_contradicts_and_never_a_drop(tmp_path):
-    """A change that is entered, seen or dropped gets no mark "seen" from a later version. Since the review round of Task 43 (W9) a
-    version filed after the mark of an entered or seen change that shows another value ends that tick: the change is open again. A
-    version filed before the mark ends nothing, and a drop is never taken back."""
+    """A change that is entered, seen or dropped gets no mark "seen" from a later version. A version filed after the mark of an
+    entered or seen change that shows another value ends that tick: the change is open again. A version filed before the mark ends
+    nothing, and a drop is never taken back."""
     store = store_of(tmp_path)
     filed(store, 1, line("KM-0801", "3", "12.50", date="2026-11-16", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     seen = asked(tmp_path, case(18), price("12.70"))
@@ -626,10 +626,10 @@ def test_a_second_pass_marks_nothing_more(tmp_path):
 
 
 def test_a_put_back_is_linked_by_its_mark_and_only_a_version_filed_after_it_ticks_it_off(tmp_path):
-    """The row that puts a change back is linked by one line of marks.jsonl, {"entry_id", "mark": "puts_back", "of", "at"}, which gives
-    it no state; put_back_of follows the link. A look at the order counts only when it was filed after the newest row of the change was
-    prepared, for a put-back its own row (review round, K1): a version 2 that Exact printed before the buyer entered the change, and
-    that still shows the old price, never ticks the put-back off, however new its number; a version filed after the put-back does."""
+    """The row that puts a change back is linked by one line of marks.jsonl, {"entry_id", "mark": "puts_back", "of", "at"}, which
+    gives it no state; put_back_of follows the link. A look at the order counts only when it was filed after the newest row of the
+    change was prepared, for a put-back its own row: a version 2 that Exact printed before the buyer entered the change, and that
+    still shows the old price, never ticks the put-back off, however new its number; a version filed after the put-back does."""
     store = store_of(tmp_path)
     filed(store, 1, line("KM-0801", "3", "12.50", basis="1"))
     case_root = tmp_path / "case"
@@ -656,7 +656,7 @@ def test_a_put_back_is_linked_by_its_mark_and_only_a_version_filed_after_it_tick
 
 def test_a_look_counts_only_when_filed_after_the_newest_row_of_the_change(tmp_path):
     """A version filed before the newest row of the change's run was prepared marks nothing and gives no note, whatever it shows: a
-    second case that asks the same value after it makes the change newer than that version (review round, K1)."""
+    second case that asks the same value after it makes the change newer than that version."""
     store = store_of(tmp_path)
     filed(store, 1, line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     first = asked(tmp_path, case(18), price("12.70"), quantity("60", old="50", line="2"))
@@ -674,9 +674,8 @@ def test_a_look_counts_only_when_filed_after_the_newest_row_of_the_change(tmp_pa
 
 
 def test_a_look_from_an_export_filed_after_a_change_ticks_it_off_as_seen_in_an_export(tmp_path):
-    """The PO as it stands is a look from an export when that was filed after the latest PDF version (Task 40): an export that shows
-    the new price, filed after the change was asked, marks it as seen by "export"; one filed before the change marks nothing (review
-    round, K1 and K9)."""
+    """The PO as it stands is a look from an export when that was filed after the latest PDF version: an export that shows the new
+    price, filed after the change was asked, marks it as seen by "export"; one filed before the change marks nothing."""
     store = store_of(tmp_path)
     filed(store, 1, line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     ids = asked(tmp_path, case(18), price("12.70"))
@@ -697,8 +696,8 @@ def test_a_look_from_an_export_filed_after_a_change_ticks_it_off_as_seen_in_an_e
 
 def test_reopen_puts_a_change_on_the_list_again_or_writes_nothing(tmp_path):
     """reopen takes the marks of a change away when that puts it on the list again, and else writes nothing: a change a newer value
-    replaced, or one whose put-back would cancel it (an open put-back or a dropped one), stays as it is. It gives the state the change
-    would have without its marks, by which the page says why (review round, K4)."""
+    replaced, or one whose put-back would cancel it (an open put-back or a dropped one), stays as it is. It gives the state the
+    change would have without its marks, by which the page says why."""
     first = asked(tmp_path, case(18), price("12.70"))
     mark(tmp_path, first, "entered", NOW)
     assert reopen(tmp_path, first, LATER) == "open" and states(tmp_path) == [(first, "open")]
@@ -714,19 +713,18 @@ def test_reopen_puts_a_change_on_the_list_again_or_writes_nothing(tmp_path):
     mark(put, ids, "entered", NOW)
     back = undone(put, case_root, *ids)                                       # its put-back would cancel it once it is not entered
     assert reopen(put, ids, LATER) == "undone" and states(put) == [(ids, "entered"), (back, "open")]
-    mark(put, back, "dropped", NOW)                                           # also when the put-back was dropped (review round, K4)
+    mark(put, back, "dropped", NOW)                                           # also when the put-back was dropped
     assert reopen(put, ids, LATER) == "undone" and states(put) == [(ids, "entered"), (back, "dropped")]
     assert reopen(put, ["no-such-entry"], LATER) is None
 
 
-# --- the second review round: a put-back stands on the list (K10), and K4 for a change that several cases asked (K11) ---
+# --- a put-back stands on the list, and a change that several cases asked is not taken back after its put-back ---
 
 def test_a_put_back_belongs_to_the_run_of_the_entry_it_puts_back(tmp_path):
-    """A put-back linked by puts_back belongs to the run that holds the entry it puts back, not to the last run of its place whose new
-    value is its old value (second review round, K10): a later case that asks the change's value again ("already") no longer swallows
-    it. The put-back is a change to enter, and that later run is replaced by it, as the newest decision for the place. An undo row
-    without such a link keeps the rule it has: it belongs to the run asked again, which holds no row of its case and no tick, and is
-    passed over there."""
+    """A put-back linked by puts_back belongs to the run that holds the entry it puts back, not to the last run of its place whose
+    new value is its old value: a later case that asks the change's value again ("already") does not swallow it. The put-back is a
+    change to enter, and that later run is replaced by it, as the newest decision for the place. An undo row without such a link
+    keeps the rule it has: it belongs to the run asked again, which holds no row of its case and no tick, and is passed over there."""
     case_root = tmp_path / "case"
     ids = logged(tmp_path, case_root, case(18), price("12.70"))
     mark(tmp_path, ids, "entered", NOW)
@@ -743,9 +741,9 @@ def test_a_put_back_belongs_to_the_run_of_the_entry_it_puts_back(tmp_path):
 
 
 def test_put_back_state_works_out_a_put_back_without_writing(tmp_path):
-    """put_back_state gives the state that the put-back of an entry would have on the list, worked out without writing anything (second
-    review round, K10): one more row as undo_entry prepares it, of the entry's case, linked to the entry; or, with row_id, the row that
-    puts it back already, linked to it. None for an entry the folder does not hold."""
+    """put_back_state gives the state that the put-back of an entry would have on the list, worked out without writing anything:
+    one more row as undo_entry prepares it, of the entry's case, linked to the entry; or, with row_id, the row that puts it back
+    already, linked to it. None for an entry the folder does not hold."""
     case_root = tmp_path / "case"
     ids = logged(tmp_path, case_root, case(18), price("12.70"))
     mark(tmp_path, ids, "entered", NOW)
@@ -755,8 +753,8 @@ def test_put_back_state_works_out_a_put_back_without_writing(tmp_path):
     before = files(tmp_path)
     assert put_back_state(tmp_path, ids[0], LATER) == "open" and put_back_state(tmp_path, "no-such-entry", LATER) is None
     assert files(tmp_path) == before
-    # another case's put-back at the line, entered: Exact holds 12,50 by the marks, so a put-back of 12,70, a run of its own (third
-    # review round, K20), would be "already" and would not stand open
+    # another case's put-back at the line, entered: Exact holds 12,50 by the marks, so a put-back of 12,70, a run of its own, would
+    # be "already" and would not stand open
     other = PreparedWriter(tmp_path).apply(price("12.50", old="12.70"), case(19), UNDO_RULE_ID, {"undo_of": "elsewhere"}, NOW).entry_id
     mark(tmp_path, [other], "entered", NOW)
     before = files(tmp_path)
@@ -775,9 +773,9 @@ def test_put_back_state_works_out_a_put_back_without_writing(tmp_path):
 
 
 def test_reopen_writes_nothing_for_a_change_with_a_put_back_whichever_case_it_undid(tmp_path):
-    """Two cases asked the same price, one change with two entries, ticked; "Oude waarde op de lijst zetten" puts back the newest entry, the
-    second case's. reopen then writes nothing and returns "undone" whatever the put-back's state, open, dropped or entered, and
-    whatever rows of other cases the run holds: the buyer asked for the value from before (second review round, K11)."""
+    """Two cases asked the same price, one change with two entries, ticked; "Oude waarde op de lijst zetten" puts back the newest
+    entry, the second case's. reopen then writes nothing and returns "undone" whatever the put-back's state, open, dropped or
+    entered, and whatever rows of other cases the run holds: the buyer asked for the value from before."""
     first = logged(tmp_path, tmp_path / "first", case(18), price("12.70"))
     second = logged(tmp_path, tmp_path / "second", case(19), price("12.70"))
     mark(tmp_path, first + second, "entered", NOW)
@@ -795,13 +793,12 @@ def test_reopen_writes_nothing_for_a_change_with_a_put_back_whichever_case_it_un
     assert states(tmp_path) == [(first + second, "entered"), (back, "entered")]
 
 
-# --- the third review round: a put-back stands alone (K20), and K11 for an undo made with the manual's recipe (K26) ---
+# --- a put-back is a run of its own, and a tick stays after an entered undo that was made with the manual's recipe ---
 
 def test_a_put_back_is_a_run_of_its_own(tmp_path):
-    """A put-back linked by puts_back is a run of its own (third review round, K20): it never joins a neighbouring row, whatever its
-    value. So it stands open after a dropped newer change that asked the same old value; its state is "already" when the marks say
-    Exact holds its value (an entered put-back of another change restored it); and a later row with its value is a change of its own,
-    which replaces it."""
+    """A put-back linked by puts_back is a run of its own: it never joins a neighbouring row, whatever its value. So it stands open
+    after a dropped newer change that asked the same old value; its state is "already" when the marks say Exact holds its value (an
+    entered put-back of another change restored it); and a later row with its value is a change of its own, which replaces it."""
     case_root = tmp_path / "case"
     ids = logged(tmp_path, case_root, case(18), price("12.70"))
     mark(tmp_path, ids, "entered", NOW)
@@ -827,9 +824,9 @@ def test_a_put_back_is_a_run_of_its_own(tmp_path):
 
 
 def test_reopen_writes_nothing_for_a_change_whose_case_undo_is_entered(tmp_path):
-    """Two cases asked a change, ticked; the operator undid the second case with MANUAL 3.10's recipe (undo_case, linked to nothing),
-    and the buyer entered that undo. Taking the tick back writes nothing and gives "undone", as for a put-back (third review round,
-    K26); so does an undo marked seen. While the undo is still open, K26 does not apply."""
+    """Two cases asked a change, ticked; the operator undid the second case with MANUAL 3.10's recipe (undo_case, linked to
+    nothing), and the buyer entered that undo. Taking the tick back writes nothing and gives "undone", as for a put-back; so does
+    an undo marked seen. An undo that is still open does not have that effect."""
     first = logged(tmp_path, tmp_path / "first", case(18), price("12.70"))
     second = logged(tmp_path, tmp_path / "second", case(19), price("12.70"))
     mark(tmp_path, first + second, "entered", NOW)
@@ -845,10 +842,10 @@ def test_reopen_writes_nothing_for_a_change_whose_case_undo_is_entered(tmp_path)
 
 
 def test_reopen_counts_only_an_undo_that_belongs_to_the_run_of_the_entry(tmp_path):
-    """K26 counts an undo row of the entry's own case that belongs to the entry's run by the undo rule, not any undo of that case at
-    the place. Case 18 asked 12.70 and later 12.90, both ticked, and the undo of 12.90 (MANUAL 3.10's recipe) was entered: taking
-    back the tick of 12.70 says that a newer value came in ("replaced"), while taking back that of 12.90 gives "undone". The same for
-    an entered put-back, which is an undo itself and has no undo of its own (third review round, the model lens)."""
+    """reopen counts an undo row of the entry's own case that belongs to the entry's run by the undo rule, not any undo of that
+    case at the place. Case 18 asked 12.70 and later 12.90, both ticked, and the undo of 12.90 (MANUAL 3.10's recipe) was entered:
+    taking back the tick of 12.70 says that a newer value came in ("replaced"), while taking back that of 12.90 gives "undone". The
+    same for an entered put-back, which is an undo itself and has no undo of its own."""
     first = logged(tmp_path, tmp_path / "case", case(18), price("12.70"))
     mark(tmp_path, first, "entered", NOW)
     second = logged(tmp_path, tmp_path / "case", case(18), price("12.90", old="12.70"))
@@ -875,11 +872,11 @@ def test_reopen_counts_only_an_undo_that_belongs_to_the_run_of_the_entry(tmp_pat
     assert (other / MARKS_FILE).read_bytes() == before
 
 
-# --- Task 43: the values that the marks say Exact holds, laid over a version of the purchase order ---
+# --- the values that the marks say Exact holds, laid over a version of the purchase order ---
 
 def held(folder, po: str = "250108", tryout: bool = False) -> dict:
-    """entered_values of the PO, each as the brief's pair, by the kind and the line id of its change: (the value, the time of the
-    mark). Of two changes that carry one line id, the one marked last is in it."""
+    """entered_values of the PO, each as a pair, by the kind and the line id of its change: (the value, the time of the mark). Of
+    two changes that carry one line id, the one marked last is in it."""
     return {(one.change.kind, one.change.line_id): one[:2] for one in entered_values(folder, po, tryout)}
 
 
@@ -890,9 +887,9 @@ def record(line_id: str, field: str, was: str | None, entered: str, at: str = AT
 
 def test_the_entered_values_of_a_po_with_their_times(tmp_path):
     """entered_values gives the value that the marks say Exact holds for each line and kind of a PO, with the time of the mark and
-    who made it: the new value of the last change of its place that is entered or seen, as changes() judges them (amendment 3). A
-    change that is open, dropped, replaced or undone never counts, nor does an article price or a change of another PO (rule 4); a
-    newer value entered after it takes its place, and a tick taken back counts no longer."""
+    who made it: the new value of the last change of its place that is entered or seen, as changes() judges them. A change that is
+    open, dropped, replaced or undone never counts, nor does an article price or a change of another PO; a newer value entered
+    after it takes its place, and a tick taken back counts no longer."""
     entered = asked(tmp_path, case(18), price("12.70"))
     mark(tmp_path, entered, "entered", NOW)
     newer = asked(tmp_path, case(19), price("12.90", old="12.70"))               # a newer price, still open: the entered one stays
@@ -922,10 +919,10 @@ def test_the_entered_values_of_a_po_with_their_times(tmp_path):
 
 
 def test_a_value_marked_before_the_version_was_filed_is_not_applied(tmp_path):
-    """Rule 3: an entered or seen value is laid over a version that was filed before the mark, and a version filed after the mark,
-    or in the very second of it, is taken as it is: the print that Exact made after the buyer entered the change is the order
-    after the change. An open change counts for nothing. A change the aid saw in a newer version is laid over the older version,
-    while the version it was seen in, which shows the value already, stays as it is."""
+    """An entered or seen value is laid over a version that was filed before the mark, and a version filed after the mark, or in
+    the very second of it, is taken as it is: the print that Exact made after the buyer entered the change is the order after the
+    change. An open change counts for nothing. A change the aid saw in a newer version is laid over the older version, while the
+    version it was seen in, which shows the value already, stays as it is."""
     store = store_of(tmp_path)
     first = filed(store, 1, line("KM-0801", "3", "12.50", date="2026-11-16", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     ids = asked(tmp_path, case(18), price("12.70"))
@@ -955,10 +952,10 @@ def test_a_value_marked_before_the_version_was_filed_is_not_applied(tmp_path):
 
 
 def test_the_net_price_rule_and_the_total(tmp_path):
-    """Rule 5: an entered price is written over the line's net price when the line states a net price or a discount, and else over
-    its unit price; a date over the delivery date and a quantity over the quantity. The value written has no text and no source and
-    is not uncertain, whatever the value before it was. The total, and whether it is above the authorization limit given, are worked
-    out again as the store works them out: over the unit prices, with a line that prints no price basis counted per one where the
+    """An entered price is written over the line's net price when the line states a net price or a discount, and else over its unit
+    price; a date over the delivery date and a quantity over the quantity. The value written has no text and no source and is not
+    uncertain, whatever the value before it was. The total, and whether it is above the authorization limit given, are worked out
+    again as the store works them out: over the unit prices, with a line that prints no price basis counted per one where the
     stored total counted it so, and unknown where it was unknown."""
     cited = SourceRef(page=1, line=9, text="5 KM-0805 Sluitring M10 100 st 1,00 1")
     unsure = line("KM-0805", "100", basis="1").model_copy(update={"unit_price": DocValue(value="1.00", text="1,00", source=cited, uncertain=True)})
@@ -1000,9 +997,9 @@ def test_the_net_price_rule_and_the_total(tmp_path):
 
 
 def test_an_entered_put_back_gives_the_old_value_again(tmp_path):
-    """Rule 4: a put-back that is entered puts the old value back, so that the version filed before it is compared as it is again,
-    and a version that showed yet another value gets the value put back. A put-back that is still open, or that the buyer dropped,
-    leaves the entered value."""
+    """A put-back that is entered puts the old value back, so that the version filed before it is compared as it is again, and a
+    version that showed yet another value gets the value put back. A put-back that is still open, or that the buyer dropped, leaves
+    the entered value."""
     store = store_of(tmp_path)
     first = filed(store, 1, line("KM-0801", "3", "12.50", basis="1"))
     case_root = tmp_path / "case"
@@ -1031,11 +1028,11 @@ def cases_of(tmp_path) -> Path:
 
 
 def test_an_entered_value_is_laid_over_the_line_the_list_finds(tmp_path):
-    """Amendment 3 and rule 6: the line of an entered value in a version is found as reconcile finds a change's line: by its line
-    id when the item codes agree or one is unknown, the code of the change's line coming from step 01 of its case, else by the item
-    code when exactly one line of the version holds it. So a value entered for a case that was compared with one version is laid
-    over the right line of a version whose lines are numbered otherwise. A value whose line the version does not have, or that two
-    lines of it could be, is not applied."""
+    """The line of an entered value in a version is found as reconcile finds a change's line: by its line id when the item codes
+    agree or one is unknown, the code of the change's line coming from step 01 of its case, else by the item code when exactly one
+    line of the version holds it. So a value entered for a case that was compared with one version is laid over the right line of a
+    version whose lines are numbered otherwise. A value whose line the version does not have, or that two lines of it could be, is
+    not applied."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     compared(tmp_path, case(18), first)
@@ -1057,13 +1054,13 @@ def test_an_entered_value_is_laid_over_the_line_the_list_finds(tmp_path):
         record("1", "price", "12.50", "12.70")]
     lacking = asked(unknown, case(18), price("5.10", old="5.00", line="9"))
     mark(unknown, lacking, "entered", NOW)
-    assert as_entered(swapped, unknown, BEFORE, None)[1] == [record("1", "price", "0.42", "12.70")]      # no line 9: rule 6
+    assert as_entered(swapped, unknown, BEFORE, None)[1] == [record("1", "price", "0.42", "12.70")]      # no line 9: not applied
 
 
 def test_rows_under_two_numberings_that_name_one_line_are_one_place(tmp_path):
     """A case compared with a version that numbers the lines otherwise asks its change under another line id. Both rows name one
-    line of the order, the one that holds their item code, so they are of one place (the review round of Task 43, W7): the change
-    marked last is the value of that line, whichever version is compared (amendment 3)."""
+    line of the order, the one that holds their item code, so they are of one place: the change marked last is the value of that
+    line, whichever version is compared."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     other = filed(store, 2, line("KM-0802", "50", "0.42", basis="1").model_copy(update={"line_id": "10"}),
@@ -1099,10 +1096,10 @@ def tried(tmp_path, case_id: str, *versions: PoVersion) -> Path:
 
 
 def test_the_marks_of_a_try_out_count_only_in_a_case_made_from_a_try_out(tmp_path):
-    """Amendment 4: the marks of a change that cases made from a try-out asked count only in a case made from a try-out; the marks
-    of every other change count in every case, and in a case made from a try-out the change marked last decides for a line, of two
-    marked in the same second the one whose mark stands later in marks.jsonl. So nothing entered for a try-out is ever laid over the
-    order in a supplier's own case."""
+    """The marks of a change that cases made from a try-out asked count only in a case made from a try-out; the marks of every
+    other change count in every case, and in a case made from a try-out the change marked last decides for a line, of two marked in
+    the same second the one whose mark stands later in marks.jsonl. So nothing entered for a try-out is ever laid over the order in
+    a supplier's own case."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42", basis="1"))
     compared(tmp_path, case(18), first)
@@ -1152,9 +1149,9 @@ def test_a_price_per_another_basis_and_a_value_that_is_no_value_are_not_laid_ove
 
 
 def test_a_list_that_cannot_be_read_raises_and_a_line_that_cannot_is_passed_over(tmp_path, monkeypatch):
-    """Amendment 5: while prepared_changes.csv or marks.jsonl cannot be read, entered_values and as_entered raise the OSError, so
-    that the caller knows that the marks did not count; a line of either file that cannot be read is passed over as changes()
-    passes it over, and is no such failure."""
+    """While prepared_changes.csv or marks.jsonl cannot be read, entered_values and as_entered raise the OSError, so that the
+    caller knows that the marks did not count; a line of either file that cannot be read is passed over as changes() passes it
+    over, and is no such failure."""
     first = filed(store_of(tmp_path), 1, line("KM-0801", "3", "12.50", basis="1"))
     mark(tmp_path, asked(tmp_path, case(18), price("12.70")), "entered", NOW)
     with open(tmp_path / PREPARED_FILE, "ab") as f:
@@ -1194,8 +1191,8 @@ def test_when_a_version_or_a_look_was_filed(tmp_path):
     assert filed_of(store, other) is None and filed_of(store_of(tmp_path / "empty"), first) is None
 
 
-# --- the review round of Task 43: a value belongs to a line of the order (W1, W2, W7), a newer print ends a tick (W9), a change
-# the supplier withdrew (W4), a list that cannot be understood (W5), the times of marks (W12) ---
+# --- a value belongs to a line of the order, a newer print ends a tick, a change the supplier withdrew, a list that cannot be
+# understood, the times of marks ---
 
 def look(store: PoStore, n: int, *lines: DocLine, po: str = "250108", at: datetime = BEFORE) -> PoVersion:
     """The n-th look at the PO from an export with these lines, numbered 1, 2, 3 unless a line has a number of its own, filed into
@@ -1215,10 +1212,10 @@ A, B, C = (line("KM-0801", "3", "12.50", basis="1"), line("KM-0802", "50", "0.42
 
 
 def test_two_lines_that_carry_one_line_id_under_two_numberings_both_keep_their_value(tmp_path):
-    """W1 (the review's finding 1): the PDF numbers the lines KM-0801, KM-0802, KM-0803 as 1, 2, 3; an export without line ids
-    lists KM-0803 first, so its line 1 is another line. A cart's change of the export's line 1 and a confirmation's change of the
-    PDF's line 1 are ticked: they are two places, both are entered values, and each lands on its own line of either version. Before,
-    the tick made last pushed the other out. The same with two PDF versions numbered by place after a line left the order."""
+    """The PDF numbers the lines KM-0801, KM-0802, KM-0803 as 1, 2, 3; an export without line ids lists KM-0803 first, so its line
+    1 is another line. A cart's change of the export's line 1 and a confirmation's change of the PDF's line 1 are ticked: they are
+    two places, both are entered values, and each lands on its own line of either version, so that the tick made last does not push
+    the other out. The same with two PDF versions numbered by place after a line left the order."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     pdf = filed(store, 1, A, B, C)
     export = look(store, 1, C, A, B)
@@ -1248,11 +1245,11 @@ FIRST, SECOND = (line("KM-0804", "2", "7.00", date="2026-11-16", basis="1", desc
 
 
 def test_a_value_is_not_laid_over_a_line_it_cannot_be_told_from_another(tmp_path):
-    """W2 and, since the second round, W17 (the check's finding 2): two lines of the order hold one item code (two deliveries of
-    one article), and the export lists them the other way round than the PDF. Neither the item code nor a line id tells the two
-    apart across prints. A change is laid over the one line of that article that agrees with the line it was asked for in its
-    quantity, its delivery date and its unit price, the changed field apart: the same delivery, under whatever number. The rows of
-    the two deliveries are places of their own, and a print contradicts the change of the delivery it shows otherwise."""
+    """Two lines of the order hold one item code (two deliveries of one article), and the export lists them the other way round
+    than the PDF. Neither the item code nor a line id tells the two apart across prints. A change is laid over the one line of that
+    article that agrees with the line it was asked for in its quantity, its delivery date and its unit price, the changed field
+    apart: the same delivery, under whatever number. The rows of the two deliveries are places of their own, and a print
+    contradicts the change of the delivery it shows otherwise."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     pdf = filed(store, 1, A, FIRST, SECOND)                                       # 2 = the first delivery, 3 = the second
     export = look(store, 1, A, SECOND, FIRST)                                     # 2 = the second delivery, 3 = the first
@@ -1277,10 +1274,10 @@ def test_a_value_is_not_laid_over_a_line_it_cannot_be_told_from_another(tmp_path
 
 
 def test_the_twin_of_a_ticked_change_is_not_asked_and_an_old_row_cannot_override_a_newer_tick(tmp_path):
-    """W7 (the review's finding 7): the list judges a place as the comparison finds a line. A cart asks a price under the export's
-    line 30 and a confirmation asks the same under the PDF's line 3: one change, so that a tick on either takes both off the list.
-    And a row under one numbering that a newer tick under the other numbering replaced does not return to the list. A row whose
-    case is gone names the line of its line id and is taken with the rows of that line id when those name one line."""
+    """The list judges a place as the comparison finds a line. A cart asks a price under the export's line 30 and a confirmation
+    asks the same under the PDF's line 3: one change, so that a tick on either takes both off the list. And a row under one
+    numbering that a newer tick under the other numbering replaced does not return to the list. A row whose case is gone names the
+    line of its line id and is taken with the rows of that line id when those name one line."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     pdf = filed(store, 1, A, B, C)
     export = look(store, 1, *(one.model_copy(update={"line_id": number}) for one, number in ((A, "10"), (B, "20"), (C, "30"))))
@@ -1294,7 +1291,7 @@ def test_the_twin_of_a_ticked_change_is_not_asked_and_an_old_row_cannot_override
     mark(prepared, older, "entered", NOW)
     newer = asked(prepared, case(19), price("0.42", old="0.45", line="2"))         # and back, under the PDF's
     mark(prepared, newer, "entered", LATER)
-    assert reopen(prepared, older, LATER) == "replaced"                            # before: "open", and the newer tick stopped counting
+    assert reopen(prepared, older, LATER) == "replaced"                            # were it "open", the newer tick would not count
     assert as_entered(pdf, prepared, BEFORE, None)[1] == [record("3", "price", "38.75", "39.22")]
     gone = asked(prepared, "250108_20261101T090000", price("0.47", old="0.42", line="2"))     # no case folder: line 2, as the PDF's rows
     assert place_of(next(change for change in changes(prepared)[0] if change.ids == gone)) == ("po_line_price", "250108", ("code", "KM-0802"), False)
@@ -1303,10 +1300,10 @@ def test_the_twin_of_a_ticked_change_is_not_asked_and_an_old_row_cannot_override
 
 
 def test_a_newer_print_ends_a_tick_that_it_contradicts(tmp_path):
-    """W9 (the review's findings 9 and 10): a tick is believed until a newer print shows the order. The buyer ticks 12.70 without
-    entering it. A PDF filed before the tick ends nothing. One filed after it that still shows 12.50 ends the tick: the change is
-    open again, the value is laid over no version, and a mark "reopened" by "version 2" says why. The buyer ticks again: that later
-    tick counts, also for the print that contradicted the first. A print that shows the entered value ends nothing."""
+    """A tick is believed until a newer print shows the order. The buyer ticks 12.70 without entering it. A PDF filed before the
+    tick ends nothing. One filed after it that still shows 12.50 ends the tick: the change is open again, the value is laid over no
+    version, and a mark "reopened" by "version 2" says why. The buyer ticks again: that later tick counts, also for the print that
+    contradicted the first. A print that shows the entered value ends nothing."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1329,9 +1326,9 @@ def test_a_newer_print_ends_a_tick_that_it_contradicts(tmp_path):
 
 
 def test_an_export_ends_a_tick_for_the_pdf_versions_too_and_a_try_outs_tick_is_left(tmp_path):
-    """W9: a look from an export filed after the tick that shows another value ends the tick, by "export", and the value is then
-    laid over no PDF version either; a third value is noted behind the open row as before. The tick of a try-out's change is left as
-    it is, and so is one whose line the look does not have."""
+    """A look from an export filed after the tick that shows another value ends the tick, by "export", and the value is then laid
+    over no PDF version either; a third value is noted behind the open row. The tick of a try-out's change is left as it is, and so
+    is one whose line the look does not have."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1352,10 +1349,10 @@ def test_an_export_ends_a_tick_for_the_pdf_versions_too_and_a_try_outs_tick_is_l
 
 
 def test_an_open_change_that_the_supplier_no_longer_asks_leaves_the_list(tmp_path):
-    """W4 (the review's finding 4): 12.60 is entered; a newer confirmation asks 12.70, which stands open; the newest one names 12.60
-    again, the value the marks say Exact holds. withdraw takes the open change off the list with the mark "replaced", by the case
-    that found it. A line the document does not confirm, a line without an entered value, the buyer's own put-back and the change
-    of a try-out stay; and when the supplier asks 12.70 once more, the change is open again."""
+    """12.60 is entered; a newer confirmation asks 12.70, which stands open; the newest one names 12.60 again, the value the marks
+    say Exact holds. withdraw takes the open change off the list with the mark "replaced", by the case that found it. A line the
+    document does not confirm, a line without an entered value, the buyer's own put-back and the change of a try-out stay; and when
+    the supplier asks 12.70 once more, the change is open again."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1386,8 +1383,8 @@ def test_an_open_change_that_the_supplier_no_longer_asks_leaves_the_list(tmp_pat
 
 
 def test_a_list_whose_first_line_lacks_the_writers_columns_cannot_be_read(tmp_path):
-    """W5 (the review's finding 5): a prepared_changes.csv saved from a spreadsheet with semicolons has no line that can be read.
-    That is a list that cannot be read, an OSError, and no empty list: no tick of it is taken as not made."""
+    """A prepared_changes.csv saved from a spreadsheet with semicolons has no line that can be read. That is a list that cannot be
+    read, an OSError, and no empty list: no tick of it is taken as not made."""
     ticked = asked(tmp_path, case(18), price("12.70"))
     mark(tmp_path, ticked, "entered", NOW)
     path = tmp_path / PREPARED_FILE
@@ -1401,10 +1398,10 @@ def test_a_list_whose_first_line_lacks_the_writers_columns_cannot_be_read(tmp_pa
 
 
 def test_a_mark_keeps_the_fraction_of_its_second_and_a_seen_mark_has_the_time_of_marking(tmp_path):
-    """W12 (the review's finding 13): a print filed 0.3 s into a second and a tick 0.9 s into the same second: the print came
-    first, so the ticked value counts for it. A mark written to the second, as before this round, is still read. A mark "seen"
-    carries the time it is given, the time of marking: a version that the pass filed before the look in which the change was seen
-    gets the value (the runner gives its clock's time at the call: test_runner.py)."""
+    """A print filed 0.3 s into a second and a tick 0.9 s into the same second: the print came first, so the ticked value counts
+    for it. A mark written to the second, as earlier versions wrote it, is still read. A mark "seen" carries the time it is given,
+    the time of marking: a version that the pass filed before the look in which the change was seen gets the value (the runner
+    gives its clock's time at the call: test_runner.py)."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     second = datetime(2026, 11, 18, 10, 32, 5)
     first = filed(store, 1, A, B, at=second + timedelta(milliseconds=300))
@@ -1413,7 +1410,7 @@ def test_a_mark_keeps_the_fraction_of_its_second_and_a_seen_mark_has_the_time_of
     mark(prepared, ticked, "entered", second + timedelta(milliseconds=900))
     assert marks_of(prepared)[-1]["at"] == "2026-11-18T10:32:05.900000"
     assert as_entered(first, prepared, filed_of(store, first), None)[1] == [record("1", "price", "12.50", "12.70", "2026-11-18T10:32:05.900000")]
-    with open(prepared / MARKS_FILE, "a", encoding="utf-8") as f:                  # a tick of before this round, to the second
+    with open(prepared / MARKS_FILE, "a", encoding="utf-8") as f:                  # a tick as earlier versions wrote it, to the second
         f.write(json.dumps({"entry_id": ticked[0], "mark": "entered", "at": "2026-11-18T10:32:06", "by": "buyer"}) + "\n")
     assert as_entered(first, prepared, filed_of(store, first), None)[1] == [record("1", "price", "12.50", "12.70", "2026-11-18T10:32:06")]
     began = datetime(2026, 11, 19, 8, 0)                                           # a pass of the runner begins
@@ -1427,9 +1424,8 @@ def test_a_mark_keeps_the_fraction_of_its_second_and_a_seen_mark_has_the_time_of
 
 
 def test_a_price_is_kept_off_a_line_of_another_basis_both_ways(tmp_path):
-    """W11 (the review's finding 12): both halves of the price-basis guard. A price asked for a line that prints no basis counts
-    per one: it is laid over a line per 1, and not over a line per 100. A price asked per 100 is not laid over a line that prints
-    no basis, nor over a line per 1."""
+    """Both halves of the price-basis guard. A price asked for a line that prints no basis counts per one: it is laid over a line
+    per 1, and not over a line per 100. A price asked per 100 is not laid over a line that prints no basis, nor over a line per 1."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     bare = filed(store, 1, line("KM-0801", "3", "12.50"), line("KM-0802", "500", "4.20", basis="100"))
     compared(tmp_path, case(18), bare)
@@ -1442,9 +1438,9 @@ def test_a_price_is_kept_off_a_line_of_another_basis_both_ways(tmp_path):
 
 
 def test_what_the_list_holds_now_for_the_lines_of_a_version(tmp_path):
-    """held_now, for a reader that judges an earlier comparison again (the pre-check, W3 and W19): the value the marks say Exact
-    holds at each line and field of a version; whether a put-back gave it; whether a put-back of it waits on the list; and
-    whether it is another value than the version's own line shows."""
+    """held_now, for a reader that judges an earlier comparison again (the pre-check): the value the marks say Exact holds at each
+    line and field of a version; whether a put-back gave it; whether a put-back of it waits on the list; and whether it is another
+    value than the version's own line shows."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1461,8 +1457,8 @@ def test_what_the_list_holds_now_for_the_lines_of_a_version(tmp_path):
 
 
 def test_a_print_ends_every_tick_of_a_place_that_it_contradicts_in_one_pass(tmp_path):
-    """W9: 12.70 is ticked, then 12.90. A print filed after both shows 12.50: one pass ends both ticks, so that the older one does
-    not count as what Exact holds once the newer is gone. The newest change is open again; the older one stays replaced."""
+    """12.70 is ticked, then 12.90. A print filed after both shows 12.50: one pass ends both ticks, so that the older one does not
+    count as what Exact holds once the newer is gone. The newest change is open again; the older one stays replaced."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1476,9 +1472,9 @@ def test_a_print_ends_every_tick_of_a_place_that_it_contradicts_in_one_pass(tmp_
     assert as_entered(first, prepared, BEFORE, None) == (first, [])
 
 
-# --- the second review round of Task 43: a print given again is a look at the order (W16), a line of an article that stands on
-# several lines is told by its values (W17), a print that cannot be matched ends the tick (W18), what a change tells of an ended
-# tick (W20) and of a case that took it off the list (W21), and the rules that the check's mutants left alive (W24) ---
+# --- a print given again is a look at the order, a line of an article that stands on several lines is told by its values, a print
+# that cannot be matched ends the tick, what a change tells of an ended tick and of a case that took it off the list, and where
+# these rules stop: another order, another price basis, a line without an item code ---
 
 def given_again(store: PoStore, name: str, at: datetime, po: str = "250108") -> None:
     """Note, as the store notes it, that a print which shows the PO as the version ("v1") or the look ("e1") holds it was given
@@ -1505,10 +1501,10 @@ def ended(prepared, ids: list[str]):
 
 @pytest.mark.parametrize("name", ["e1", "v1"])
 def test_a_print_given_again_after_a_tick_ends_it_though_it_shows_nothing_new(tmp_path, name):
-    """W16 (the check's findings 1 and 6): the buyer ticks 12.70 without entering it. Exact is unchanged, so the next export has
-    the rows of the look before and the store files nothing: it notes when it was given. That time counts: the tick, made before
-    it, is ended by a print that still shows 12.50, and the value is laid over no version. The same with the PDF the store holds,
-    given again. Before, the look kept the time it was first filed and nothing ever ended such a tick."""
+    """The buyer ticks 12.70 without entering it. Exact is unchanged, so the next export has the rows of the look before and the
+    store files nothing: it notes when it was given. That time counts: the tick, made before it, is ended by a print that still
+    shows 12.50, and the value is laid over no version. The same with the PDF the store holds, given again. If the look kept the
+    time it was first filed, nothing would ever end such a tick."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     standing = look(store, 1, A, B, at=BEFORE + timedelta(hours=1)) if name == "e1" else first     # the daily export, before the tick
@@ -1519,7 +1515,7 @@ def test_a_print_given_again_after_a_tick_ends_it_though_it_shows_nothing_new(tm
     assert as_entered(first, prepared, filed_of(store, first), None)[1] == [record("1", "price", "12.50", "12.70")]
     given_again(store, name, NOW + timedelta(hours=2))                              # the same print, given after the tick
     assert filed_of(store, standing).timestamp() == (NOW + timedelta(hours=2)).timestamp()
-    assert as_entered(standing, prepared, filed_of(store, standing), None) == (standing, [])       # rule 3: marked before it was given
+    assert as_entered(standing, prepared, filed_of(store, standing), None) == (standing, [])       # marked before it was given
     assert reconcile(prepared, store, tmp_path / "cases", LATER) == 0 and states(prepared) == [(ticked, "open")]
     by = "export" if name == "e1" else "version 1"
     assert marks_of(prepared)[-1] == {"entry_id": ticked[0], "mark": "reopened", "at": LATER_AT, "by": by, "shown": "12.50"}
@@ -1532,12 +1528,12 @@ def test_a_print_given_again_after_a_tick_ends_it_though_it_shows_nothing_new(tm
 
 
 def test_a_print_numbered_by_place_keeps_each_deliverys_change_on_its_own_line(tmp_path):
-    """W17 (the check's finding 2, its probe renumbered_dup): two deliveries of one article are lines 4 and 5 of version 1. The
-    price of the first delivery is asked against version 1. A line above them leaves the order, and version 2 numbers its lines
-    by their place: the first delivery is line 3, the second line 4. The entered price belongs to the line that agrees with the
-    line it was asked for in its quantity and its delivery date, so it is laid over line 3 of version 2, never over line 4, the
-    other delivery, which carries the number the change was asked under. The second delivery's own change, asked against version
-    2 as line 4, is a row of its own, and one tick never covers both."""
+    """Two deliveries of one article are lines 4 and 5 of version 1. The price of the first delivery is asked against version 1. A
+    line above them leaves the order, and version 2 numbers its lines by their place: the first delivery is line 3, the second line
+    4. The entered price belongs to the line that agrees with the line it was asked for in its quantity and its delivery date, so
+    it is laid over line 3 of version 2, never over line 4, the other delivery, which carries the number the change was asked
+    under. The second delivery's own change, asked against version 2 as line 4, is a row of its own, and one tick never covers
+    both."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     v1 = filed(store, 1, A, B, C, FIRST, SECOND)
     compared(tmp_path, case(18), v1)
@@ -1545,7 +1541,7 @@ def test_a_print_numbered_by_place_keeps_each_deliverys_change_on_its_own_line(t
     v2 = filed(store, 2, A, B, FIRST, SECOND, at=BEFORE + timedelta(hours=1))        # KM-0803 left the order
     mark(prepared, ticked, "entered", NOW)
     assert as_entered(v1, prepared, BEFORE, None)[1] == [record("4", "price", "7.00", "7.10")]
-    assert as_entered(v2, prepared, BEFORE, None)[1] == [record("3", "price", "7.00", "7.10")]      # before: line 4, the other delivery
+    assert as_entered(v2, prepared, BEFORE, None)[1] == [record("3", "price", "7.00", "7.10")]      # not line 4, the other delivery
     assert reconcile(prepared, store, tmp_path / "cases", LATER) == 0 and states(prepared) == [(ticked, "entered")]
     compared(tmp_path, case(19), v2)
     second = asked(prepared, case(19), price("7.10", old="7.00", line="4", version=2))        # the second delivery, raised too
@@ -1560,12 +1556,11 @@ def test_a_print_numbered_by_place_keeps_each_deliverys_change_on_its_own_line(t
 
 
 def test_an_export_numbered_by_place_keeps_a_tick_on_its_own_delivery(tmp_path):
-    """W17, the class of the check's seed 31468: an export without a line column numbers the lines by their place. A cart's change
-    of the second delivery is asked against such an export, where that delivery is line 4 and the first delivery line 5. A line
-    above them leaves the order: in the next export the second delivery is line 3 and the first line 4. That export shows the
-    entered price on the second delivery, so the tick stands; line 4, the other delivery at 7.00, is not held against it. A later
-    export in which the second delivery itself is back at 7.00 ends the tick. Before, the tick was held against line 4 and ended
-    by the very print that showed its value."""
+    """An export without a line column numbers the lines by their place. A cart's change of the second delivery is asked against
+    such an export, where that delivery is line 4 and the first delivery line 5. A line above them leaves the order: in the next
+    export the second delivery is line 3 and the first line 4. That export shows the entered price on the second delivery, so the
+    tick stands; line 4, the other delivery at 7.00, is not held against it, or the very print that shows the value would end the
+    tick. A later export in which the second delivery itself is back at 7.00 ends the tick."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = look(store, 1, A, B, C, SECOND, FIRST)
     compared(tmp_path, case(18), first)
@@ -1581,9 +1576,9 @@ def test_an_export_numbered_by_place_keeps_a_tick_on_its_own_delivery(tmp_path):
 
 
 def test_the_changed_field_is_left_out_of_what_tells_a_delivery(tmp_path):
-    """W17, the words "the changed field apart": the change of the first delivery's price is found in a print that shows another
-    price on that delivery, by its quantity and its delivery date. So an entered price is laid over a version in which that
-    delivery shows a third price, and a print that shows the new price ticks the open change off as seen."""
+    """The changed field is left out of what tells one delivery from another: the change of the first delivery's price is found in
+    a print that shows another price on that delivery, by its quantity and its delivery date. So an entered price is laid over a
+    version in which that delivery shows a third price, and a print that shows the new price ticks the open change off as seen."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     v1 = filed(store, 1, A, FIRST, SECOND)
     compared(tmp_path, case(18), v1)
@@ -1600,9 +1595,9 @@ def test_the_changed_field_is_left_out_of_what_tells_a_delivery(tmp_path):
 
 
 def test_a_line_that_no_value_tells_apart_is_found_in_its_own_print_alone(tmp_path):
-    """W17: when no line, or more than one, of the article agrees with the line a change was asked for, the change has no line in
-    that print and nothing is laid over it. In the very print its case was compared with, its line is the line it was asked for.
-    Two lines that nothing tells apart keep places of their own by their print and their line id."""
+    """When no line, or more than one, of the article agrees with the line a change was asked for, the change has no line in that
+    print and nothing is laid over it. In the very print its case was compared with, its line is the line it was asked for. Two
+    lines that nothing tells apart keep places of their own by their print and their line id."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     twin = line("KM-0804", "2", "7.00", date="2026-11-16", basis="1")
     v1 = printed(store, 1, A, twin, twin, sha="a")
@@ -1622,11 +1617,11 @@ def test_a_line_that_no_value_tells_apart_is_found_in_its_own_print_alone(tmp_pa
 
 
 def test_a_print_that_cannot_be_matched_ends_the_tick(tmp_path):
-    """W18 (the check's finding 3): the order as it stands was given after the tick and the tick's line cannot be found in it. The
-    article stands on no line (the buyer changed the article of the line in Exact): the tick is ended, and the mark says that the
-    print shows no value for it. The article stands on several lines of which none agrees with the line the change was asked for
-    and none shows the ticked value: ended too. When one of those lines shows the ticked value, the print does not contradict the
-    tick and it stands. A change whose article no case says is left as it is: nothing tells which line it was."""
+    """The order as it stands was given after the tick and the tick's line cannot be found in it. The article stands on no line
+    (the buyer changed the article of the line in Exact): the tick is ended, and the mark says that the print shows no value for
+    it. The article stands on several lines of which none agrees with the line the change was asked for and none shows the ticked
+    value: ended too. When one of those lines shows the ticked value, the print does not contradict the tick and it stands. A
+    change whose article no case says is left as it is: nothing tells which line it was."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     v1 = filed(store, 1, A, FIRST, SECOND)
     compared(tmp_path, case(18), v1)
@@ -1651,9 +1646,9 @@ def test_a_print_that_cannot_be_matched_ends_the_tick(tmp_path):
 
 
 def test_a_change_tells_which_print_ended_its_tick_and_what_it_showed(tmp_path):
-    """W20: the change whose tick a print ended says so (Change.ended): what a mark calls the print, and the value it showed, the
-    row's old value as well as a third one. It says nothing once the buyer ticked again, for a tick the buyer took back himself,
-    for a change that was never ticked, and once a newer row replaced the change: only an open change has something to tell."""
+    """The change whose tick a print ended says so (Change.ended): what a mark calls the print, and the value it showed, the row's
+    old value as well as a third one. It says nothing once the buyer ticked again, for a tick the buyer took back himself, for a
+    change that was never ticked, and once a newer row replaced the change: only an open change has something to tell."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1680,8 +1675,8 @@ def test_a_change_tells_which_print_ended_its_tick_and_what_it_showed(tmp_path):
 
 
 def test_a_change_tells_that_a_case_took_it_off_the_list(tmp_path):
-    """W21: a change that a later case took off the list because its document named the entered value again says so
-    (Change.withdrawn), which a change replaced by a newer row, a dropped one and an open one do not."""
+    """A change that a later case took off the list because its document named the entered value again says so (Change.withdrawn),
+    which a change replaced by a newer row, a dropped one and an open one do not."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1702,8 +1697,8 @@ def test_a_change_tells_that_a_case_took_it_off_the_list(tmp_path):
 
 
 def test_withdraw_keeps_to_its_own_order(tmp_path):
-    """W24 (the check's mutant C16): a second order holds the same article on the same line, with an open change of its own. A
-    case of the first order whose document names the entered value again takes off the open change of its own order alone."""
+    """A second order holds the same article on the same line, with an open change of its own. A case of the first order whose
+    document names the entered value again takes off the open change of its own order alone."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     filed(store, 1, A, B, po="250109")
@@ -1717,8 +1712,8 @@ def test_withdraw_keeps_to_its_own_order(tmp_path):
 
 
 def test_a_print_per_another_price_basis_ends_no_tick(tmp_path):
-    """W24 (the check's mutant C14): the tick of a price per one unit, and a print given after it that states the line per 100
-    with another number: the print says nothing that can be held against the tick, which stands."""
+    """The tick of a price per one unit, and a print given after it that states the line per 100 with another number: the print
+    says nothing that can be held against the tick, which stands."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1731,8 +1726,8 @@ def test_a_print_per_another_price_basis_ends_no_tick(tmp_path):
 
 
 def test_a_print_given_at_the_instant_of_the_tick_ends_nothing(tmp_path):
-    """W24 (the check's mutant C11): only a print given after the tick can contradict it. One given at the very instant of the
-    mark does not end the tick; one given a moment later does."""
+    """Only a print given after the tick can contradict it. One given at the very instant of the mark does not end the tick; one
+    given a moment later does."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1745,8 +1740,8 @@ def test_a_print_given_at_the_instant_of_the_tick_ends_nothing(tmp_path):
 
 
 def test_a_line_that_prints_no_item_code_is_found_by_its_line_id(tmp_path):
-    """W24 (the check's mutant C03): a print in which the line carries no item code (an export without that cell) is paired by
-    the line id alone, as before the round: the entered value is laid over it, and the print can show the change made."""
+    """A print in which the line carries no item code (an export without that cell) is paired by the line id alone: the entered
+    value is laid over it, and the print can show the change made."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1764,10 +1759,9 @@ def test_a_line_that_prints_no_item_code_is_found_by_its_line_id(tmp_path):
 
 
 def test_a_row_without_an_item_code_is_tied_by_the_rows_of_its_own_order_that_name_one_line(tmp_path):
-    """W24 (the check's mutants C08 and C09): a row whose case says no item code names the line of its line id. It is taken with
-    the rows of that line id whose item code is known only when those are rows of its own order and name one line: under a line
-    id that names two lines (two numberings), and under a line id that only another order's rows carry, it keeps a place of its
-    own."""
+    """A row whose case says no item code names the line of its line id. It is taken with the rows of that line id whose item code
+    is known only when those are rows of its own order and name one line: under a line id that names two lines (two numberings),
+    and under a line id that only another order's rows carry, it keeps a place of its own."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     pdf = filed(store, 1, A, B, C)
     export = look(store, 1, C, A, B)                                               # its line 1 is KM-0803, the PDF's is KM-0801
@@ -1790,8 +1784,8 @@ def test_a_row_without_an_item_code_is_tied_by_the_rows_of_its_own_order_that_na
 
 
 def test_what_held_now_says_of_a_put_back_of_another_line_and_of_an_undo_without_a_link(tmp_path):
-    """W24 (the check's mutants C18 and C19): a put-back that waits on the list makes the value of its own change wait, never the
-    value of another line; and the value that an entered undo row gave back is a put-back also when no mark links it."""
+    """A put-back that waits on the list makes the value of its own change wait, never the value of another line; and the value
+    that an entered undo row gave back is a put-back also when no mark links it."""
     prepared, store = cases_of(tmp_path), store_of(tmp_path)
     first = filed(store, 1, A, B)
     compared(tmp_path, case(18), first)
@@ -1810,10 +1804,9 @@ def test_what_held_now_says_of_a_put_back_of_another_line_and_of_an_undo_without
 
 def test_a_tick_made_before_a_write_in_the_system_does_not_hide_its_put_back(tmp_path):
     """The buyer entered 12,50 to 12,60 by hand and ticked it. A program then wrote 12,70 into Exact, where it read the 12,60: that
-    write is no row of the file. Its put-back, 12,70 back to 12,60, is linked to the entry of the write. The earlier tick says
-    what Exact held before the write and nothing about what it holds after it, so the put-back is asked (open), not "already";
-    a tick on the put-back itself still ends it. A put-back of a row of the file is judged by the marks as before: the same
-    values there are "already"."""
+    write is no row of the file. Its put-back, 12,70 back to 12,60, is linked to the entry of the write. The earlier tick says what
+    Exact held before the write and nothing about what it holds after it, so the put-back is asked (open), not "already"; a tick on
+    the put-back itself still ends it. A put-back of a row of the file is judged by the marks: the same values there are "already"."""
     earlier = asked(tmp_path, case(17), price("12.60"))
     assert mark(tmp_path, earlier, "entered", NOW) == 1
     back = asked(tmp_path, case(18), price("12.60", old="12.70"), rule_id=UNDO_RULE_ID, now=LATER)

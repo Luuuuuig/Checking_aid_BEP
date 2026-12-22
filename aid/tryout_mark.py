@@ -1,7 +1,7 @@
 """What tells a try-out document (aid/tryout.py) apart wherever the aid has to know it, and the guards that keep a case made from one
-away from a supplier, the approver and the live system (R-SAFE). From the watched folder on a try-out is an ordinary case (rule 9),
-so that it proves the real chain; these guards are the only places that treat it otherwise. A try-out is a try-out confirmation, a
-PDF, or a try-out cart, a page of the capture server's own try-out shop (aid/capture_server.py), and the guards hold for both.
+away from a supplier, the approver and the live system. From the watched folder on a try-out is an ordinary case, so that it proves
+the real chain; these guards are the only places that treat it otherwise. A try-out is a try-out confirmation, a PDF, or a try-out
+cart, a page of the capture server's own try-out shop (aid/capture_server.py), and the guards hold for both.
 
 - The scan of the watched folder (aid/sources/mailbox.py) takes a try-out only while offers_tryouts holds for the settings of the
   pass, test_mode true and no authorization limit set, as the part "Proefdraaien" of the review page offers one; otherwise it skips

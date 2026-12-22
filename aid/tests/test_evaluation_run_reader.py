@@ -1,7 +1,7 @@
-"""The exploration readers in the timed evaluation run (the owner's decision of 26 November 2026): in the aid itself
-(stand_in.stand_in_for) Azure OpenAI and Foundry also send a document whose sha256 stands in the manifest of the unseen cases, as the
-stand-in for Copilot does; the one-document check (aid/readers/explore.py) and the bake-off (aid/evalscripts/bakeoff.py) never do.
-Every test uses a manifest of its own in a temporary folder, never the documents of the evaluation, and no test calls a service."""
+"""The exploration readers in the timed evaluation run: in the aid itself (stand_in.stand_in_for) Azure OpenAI and Foundry also send
+a document whose sha256 stands in the manifest of the unseen cases, as the stand-in for Copilot does; the one-document check
+(aid/readers/explore.py) and the bake-off (aid/evalscripts/bakeoff.py) never do. Every test uses a manifest of its own in a temporary
+folder, never the documents of the evaluation, and no test calls a service."""
 import hashlib
 from types import SimpleNamespace
 
@@ -45,7 +45,7 @@ def services(monkeypatch):
 
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_in_the_aid_a_document_of_the_manifest_reaches_the_service(tmp_path, manifest, services, value):
-    """a. Through stand_in_for, in the test mode, a document of the manifest goes out, as a made-up file does; a document in neither
+    """Through stand_in_for, in the test mode, a document of the manifest goes out, as a made-up file does; a document in neither
     set and an empty one are refused before the client is called."""
     settings, _ = settings_file(tmp_path, reader="llm", test_mode=True)
     guard = stand_in.stand_in_for(settings, switched_on(value))
@@ -62,7 +62,7 @@ def test_in_the_aid_a_document_of_the_manifest_reaches_the_service(tmp_path, man
 
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_the_check_and_the_bake_off_never_send_a_document_of_the_manifest(manifest, services, value):
-    """b. The guard as explore.py and bakeoff.py call it, and the readers their own functions build, refuse a document of the
+    """The guard as explore.py and bakeoff.py call it, and the readers their own functions build, refuse a document of the
     manifest before the client is called, and still send a made-up file."""
     readers = [exploration.guarded(value, Service(f"{value}:dep")),
                explore.default_factory(value, switched_on(value), None),
@@ -79,7 +79,7 @@ def test_the_check_and_the_bake_off_never_send_a_document_of_the_manifest(manife
 
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_outside_the_test_mode_the_refusal_for_the_test_mode_comes_first(tmp_path, manifest, services, value):
-    """c. Outside the test mode the exploration reader is refused for the test mode, with every variable set, before a client is made."""
+    """Outside the test mode the exploration reader is refused for the test mode, with every variable set, before a client is made."""
     settings, _ = settings_file(tmp_path, reader="llm", test_mode=False)
     with pytest.raises(ValueError) as refused:
         stand_in.stand_in_for(settings, switched_on(value))
@@ -88,7 +88,7 @@ def test_outside_the_test_mode_the_refusal_for_the_test_mode_comes_first(tmp_pat
 
 
 def test_anthropic_sends_a_document_of_the_manifest_as_before(tmp_path, manifest, monkeypatch):
-    """d. AID_STAND_IN=anthropic keeps its allowed set, with the manifest, its texts and its refusal of any other document."""
+    """AID_STAND_IN=anthropic keeps its allowed set, with the manifest, its texts and its refusal of any other document."""
     monkeypatch.setattr(stand_in, "AnthropicClient", Recording)
     settings, _ = settings_file(tmp_path, reader="llm", test_mode=True)
     guard = stand_in.stand_in_for(settings, ON)
@@ -107,11 +107,10 @@ def test_anthropic_sends_a_document_of_the_manifest_as_before(tmp_path, manifest
 @pytest.mark.parametrize("value", EXPLORATION)
 def test_in_the_aid_the_reader_chosen_on_the_settings_tab_sends_a_document_of_the_manifest(tmp_path, manifest, services, monkeypatch,
                                                                                            value):
-    """e. The reader that the runner builds of the service chosen on the settings tab (build_deps with reader azure_openai or foundry,
-    through settings_client) is guarded as the reader of AID_STAND_IN is, so that the evaluation run works the way the owner now
-    works: a document of the manifest goes out, as a made-up file does, and a document in neither set is refused before the client
-    is called. The page's test of the choice (settings_client as the page calls it) and the one-document check keep the manifest
-    out."""
+    """The reader that the runner builds of the service chosen on the settings tab (build_deps with reader azure_openai or foundry,
+    through settings_client) is guarded as the reader of AID_STAND_IN is, so that the evaluation run can use the service chosen on the
+    tab: a document of the manifest goes out, as a made-up file does, and a document in neither set is refused before the client is
+    called. The page's test of the choice (settings_client as the page calls it) and the one-document check keep the manifest out."""
     from aid import runner
     from aid.tests.test_exploration import chosen, keyed
     for name in exploration.PLACES:                              # the Anthropic library reads Foundry's addresses as well

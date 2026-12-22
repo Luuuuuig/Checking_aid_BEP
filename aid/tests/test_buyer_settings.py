@@ -175,8 +175,8 @@ def test_the_changed_fields_are_those_whose_text_differs_from_what_the_form_was_
 
 
 def test_the_two_switches_are_read_as_ticks_and_never_refused():
-    """P26: the switches "Leverdatum altijd overnemen" and "Afzender van de e-mail gebruiken" are ticks: True or False, never a
-    problem; a field the form lacks is off. A tick only differs from what the form was filled with when it was set or taken off."""
+    """The switches "Leverdatum altijd overnemen" and "Afzender van de e-mail gebruiken" are ticks: True or False, never a problem; a
+    field the form lacks is off. A tick only differs from what the form was filled with when it was set or taken off."""
     for field in BUYER_SWITCHES:
         assert parse(FORM | {field: True}, "nl", only=[field]) == ({field: True}, {})
         assert parse(FORM | {field: False}, "en", only=[field]) == ({field: False}, {})
@@ -216,9 +216,9 @@ def test_the_suppliers_are_every_name_of_the_six_settings_sorted_without_regard_
 
 
 def test_the_two_rules_of_a_supplier_are_shown_saved_and_taken_out_with_it():
-    """P26: the supplier form holds two more ticks, "Leveringsconditie (Incoterm) mag ontbreken" and "Prijsverschil altijd
-    overnemen"; a save sets or takes off the one changed, keeping its place; a supplier with one of them and nothing else is listed,
-    and a removal takes it out of both."""
+    """The supplier form also holds the ticks "Leveringsconditie (Incoterm) mag ontbreken" and "Prijsverschil altijd overnemen"; a save
+    sets or takes off the one changed, keeping its place; a supplier with one of them and nothing else is listed, and a removal takes
+    it out of both."""
     assert supplier_shown(SUPPLIERS, "S02") | {"incoterm": True} != supplier_shown(SUPPLIERS, "S02")
     values, problems = supplier_update(SUPPLIERS, "S02", {"incoterm": True})
     assert problems == {} and values["incoterm_not_needed_suppliers"] == ["S02"] and values["price_taken_over_suppliers"] == []

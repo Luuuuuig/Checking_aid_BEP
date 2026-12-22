@@ -1,11 +1,10 @@
-"""Tests of the section "Stand van de assistent" in the settings redesign (plan of 3 December 2026, Task 7): status rows in the place
-of today's sentences, in one piece of HTML (assistant-status) under a lead that says what the section is for, each row a label, the
-icon and word of its state and today's sentence or its facts as its detail, a problem of the assistant (status.problems, the bold
-lines of today) always a row in the tone of a problem; "Stand van de assistent vernieuwen" with its answer beside it; the log in a
-quiet box with its note right under it; and the style rules of all this (STATE_CSS of aid/review/look.py). Today's handlers keep
-their wiring and today's lines stay in the page, hidden, as what they write; the new handlers are assistant_status_shown, bound on
-today's triggers of the lines and, skipping the queue, on the language switch, and assistant_status_followed, which reads the rows
-again at the page's timer, as the rail is read."""
+"""Tests of the section "Stand van de assistent" of the settings tab: status rows in one piece of HTML (assistant-status) under a
+lead that says what the section is for, each row a label, the icon and word of its state and a sentence or its facts as its detail, a
+problem of the assistant (status.problems) always a row in the tone of a problem; "Stand van de assistent vernieuwen" with its answer
+beside it; the log in a quiet box with its note right under it; and the style rules of all this (STATE_CSS of aid/review/look.py).
+The lines of the state (assistant-lines, with the problems in bold), which the handler assistant_shown writes, stay in the page,
+hidden; the rows have two handlers of their own: assistant_status_shown, bound on the triggers of those lines and, skipping the queue,
+on the language switch, and assistant_status_followed, which reads the rows again at the page's timer, as the rail is read."""
 import html
 import json
 import os
@@ -66,7 +65,7 @@ def waiting(po_number: str | None, minutes: int) -> aid_status.CaseLine:
 @pytest.fixture
 def settings(tmp_path, madeup_out):
     """The made-up settings, with the state of the work mailbox that state() tells: connected at 08:00, last read at 08:30 with 3
-    documents saved, so that the word of the row and today's sentence of the mailbox agree."""
+    documents saved, so that the word of the row and the sentence of the mailbox agree."""
     path, _, _ = tab(tmp_path, madeup_out, **SIX)
     (tmp_path / "cases").mkdir(exist_ok=True)
     mailbox = {"mailbox": None, "folder": FOLDER, "connected_at": "2026-11-12T08:00:00", "delta_link": "made-up",
@@ -83,9 +82,9 @@ def shown(settings, assistant: aid_status.Assistant, lines=(), language: str = "
 
 def test_state_rows_for_running_stopped_and_lapsed(settings):
     """All well: the last pass "Loopt" with its time, the launcher "Draait" with since when and how often it started the assistant,
-    the mailbox in the word and tone of the rail with today's sentence of its state, and what reads the documents. A pass that is
-    late is "Staat stil" with today's sentence of what to do, and none yet "Nog geen ronde"; a launcher that runs not is a fact, no
-    problem; a sign-in that lapsed is "Aanmelding verlopen" with today's sentence of the lapse before the state of the mailbox."""
+    the mailbox in the word and tone of the rail with the sentence of its state, and what reads the documents. A pass that is late is
+    "Staat stil" with the sentence of what to do, and none yet "Nog geen ronde"; a launcher that does not run is a fact, no problem; a
+    sign-in that lapsed is "Aanmelding verlopen" with the sentence of the lapse before the state of the mailbox."""
     nl = STRINGS["nl"]
     trigger = _trigger_text(settings, nl, DAY_FORM)
     assert trigger == nl["settings_trigger_on"].format(since=_when("2026-11-12T08:00:00", DAY_FORM),
@@ -110,8 +109,8 @@ def test_state_rows_for_running_stopped_and_lapsed(settings):
 
 def test_each_further_fact_of_today_is_a_row_of_its_own(settings):
     """A STOP file, a runner the launcher gave up after starting it six times, the purchase orders that wait for Copilot (oldest
-    first, each once, its words escaped), Copilot failing and a refused store: each the row of a problem with today's sentence, or
-    of waiting with the orders; the watched folder is the word of the rail with today's sentence, as information."""
+    first, each once, its words escaped), Copilot failing and a refused store: each the row of a problem with its sentence, or of
+    waiting with the orders; the watched folder is the word of the rail with its sentence, as information."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     stop = shown(settings, state(stopped=True))
     assert [label for label, *_ in stop] == ["Laatste ronde", "De starter", "STOP-bestand", "Postvak", "Documenten lezen"]
@@ -152,8 +151,8 @@ def load_settings_of(settings, **changes):
     ("service_wait", {"reader": "azure_openai"}, [waiting("250111", 3)], "Documenten lezen"),
 ])
 def test_each_problem_of_the_assistant_is_the_row_of_a_problem(settings, kind, changes, lines, label):
-    """What today's section sets in bold (a problem of status.problems, as the strip of "Beoordelen" tells it) is a row in the tone of
-    a problem, with its icon and its word; nothing else is."""
+    """What the lines of the state set in bold (a problem of status.problems, as the strip of "Beoordelen" tells it) is a row in the
+    tone of a problem, with its icon and its word; nothing else is."""
     assistant = state(**changes)
     assert kind in {problem.kind for problem in aid_status.problems(assistant, lines)}
     found = shown(settings, assistant, lines)
@@ -161,9 +160,9 @@ def test_each_problem_of_the_assistant_is_the_row_of_a_problem(settings, kind, c
 
 
 def test_failures_of_the_last_days_without_a_problem_are_no_problem_row(settings):
-    """Copilot reads and a case failed for it yesterday, but the runner counts no refusal now: today's line names the failure and is
-    not bold (status.problems is empty), so the row of reading is information with that line, not a problem. The tone of the row is
-    that of status.problems, never of a comparison of texts."""
+    """Copilot reads and a case failed for it yesterday, but the runner counts no refusal now: the line of the reader names the failure
+    and is not bold (status.problems is empty), so the row of reading is information with that line, not a problem. The tone of the
+    row is that of status.problems, never of a comparison of texts."""
     failed = [aid_status.CaseLine("case-x", "250120", None, NOW - timedelta(days=1), "failed", "copilot")]
     assistant = state(reader="llm")
     assert aid_status.problems(assistant, failed) == []
@@ -195,7 +194,7 @@ def test_the_new_words_are_in_both_languages():
 
 def test_the_rows_stand_in_the_place_of_todays_lines_which_stay_hidden_as_their_carrier(tmp_path, madeup_out):
     """The section shows the rows (assistant-status) first, the refresh button with its answer in a row beside it, then the log
-    with its note. Today's lines (assistant-lines) stay in the page, written by today's handlers as before, hidden by a class."""
+    with its note. The lines of the state (assistant-lines) stay in the page, written by their own handler, hidden by a class."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **SIX)
     assistant = section(page, "assistent")
@@ -213,23 +212,23 @@ def test_the_rows_stand_in_the_place_of_todays_lines_which_stay_hidden_as_their_
 
 
 def test_the_log_stays_with_its_note(tmp_path, madeup_out):
-    """The log is a quiet box that cannot be edited, of today's size and label, and its note stands right under it, in one column
-    of their own: whom the lines are for is never apart from them."""
+    """The log is a quiet box that cannot be edited, fifteen lines high under its label, and its note stands right under it, in one
+    column of their own: whom the lines are for is never apart from them."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **SIX)
     box, log, note = with_id(page, "assistant-log-box"), with_id(page, "assistant-log"), with_id(page, "assistant-log-help")
     held = [block for block in inside(box)[1:] if type(block).__name__ != "Form"]     # the page library puts a field in a form
     assert isinstance(box, gr.Column) and held == [log, note] and "ia-state-log" in box.elem_classes
-    assert (log.interactive, log.lines, log.max_lines, log.label) == (False, 15, 15, STRINGS["nl"]["assistant_log"])          # round 2, Task 4: fifteen lines
+    assert (log.interactive, log.lines, log.max_lines, log.label) == (False, 15, 15, STRINGS["nl"]["assistant_log"])          # exactly fifteen lines
     assert note.value == STRINGS["nl"]["assistant_log_help"]
     assert "#assistant-log textarea" in look.STATE_CSS and "monospace" in look.STATE_CSS
 
 
 def test_the_rows_are_read_on_todays_triggers_and_relabelled_without_the_queue(tmp_path, madeup_out):
-    """assistant_status_shown is bound where today's lines are read: the section chosen, "Stand van de assistent vernieuwen" pressed,
-    and after the strip's button of "Beoordelen" (chained after today's read, so that the strip's button keeps its one follower); and
-    on the language switch, skipping the queue, as the one listener of the section's new words. It reads the language only and
-    writes the rows only."""
+    """assistant_status_shown is bound where the lines of the state are read: the section chosen, "Stand van de assistent vernieuwen"
+    pressed, and after the strip's button of "Beoordelen" (chained after the read of the lines, assistant_shown, so that the strip's
+    button keeps its one follower); and on the language switch, skipping the queue, as the one listener for the words of the rows. It
+    reads the language only and writes the rows only."""
     path, page, made = tab(tmp_path, madeup_out, **SIX)
     assistant, refresh, status = section(page, "assistent"), with_id(page, "assistant-refresh"), with_id(page, "assistant-status")
     [language] = [block for block in page.blocks.values() if getattr(block, "label", None) == STRINGS["nl"]["language"]]
@@ -306,7 +305,8 @@ def test_the_handler_reads_the_files_of_this_pc_and_leaves_the_rows_when_they_ca
 
 
 def test_without_a_settings_file_or_on_a_public_link_there_are_no_rows(tmp_path, madeup_out):
-    """The tab's two early states show their one line as today: no section, so no rows and no handler of them."""
+    """The tab's two early states (no settings file, a public link) show their one line only: no section, so no rows and no handler of
+    them."""
     for page in (build_app(deps(tmp_path / "nofile", madeup_out)), tab(tmp_path / "public", madeup_out, share=True)[1]):
         assert not {NAME, FOLLOWED} & {getattr(f.fn, "__name__", "") for f in page.fns.values()}
         assert not [block for block in page.blocks.values() if getattr(block, "elem_id", None) in ("assistant-status", "assistant-log-box")]

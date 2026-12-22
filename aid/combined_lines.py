@@ -1,16 +1,17 @@
-"""Two order lines confirmed as one line (Task 13 of package P31; Yijie's decision of 7 December 2026, day 2 of the run).
+"""Two order lines confirmed as one line (the setting combined_lines of aid/settings.py). The step was decided on 7 December 2026, the
+second day of the evaluation run, and is off by default.
 
 A supplier may "verdichten": confirm the order lines 1 and 2 of one article on one line of its confirmation, with the sum of their
 quantities. The frozen matching (aid/matching.py, rule 1) pairs a document line with an order line of an article that stands on several
 order lines only when the quantity of the document line stands on no other of those order lines, so a line with the sum of two of them is
 one uncertain pair with both, the comparison leaves all its fields uncompared, "match uncertain", and the case goes to the buyer, though
-the article, the unit and the price all agree. Neither frozen file may change before the lock, so the line is made one the matching
-can pair, before it: the order lines of the article are its own, each with the quantity that it has, and the line is split into one
-part for each of them.
+the article, the unit and the price all agree. aid/matching.py and aid/comparison.py were frozen for the evaluation run and were not to
+change before its records were locked, so the line is made one the matching can pair, before it: the order lines of the article are its
+own, each with the quantity that it has, and the line is split into one part for each of them.
 
 split_combined(doc, po) gives the confirmation with each such line split, and a record of each split (Combined). It splits a line only
 when all of these hold, and otherwise leaves the document as it is (the very object), so that the line goes to the matching as it did and
-its case goes to the buyer as it does today:
+its case goes to the buyer as it does without the step:
 - the document is a confirmation (a cart is the buyer's own list, whose lines no supplier combines);
 - an article, a code as the matching reads it (norm_code of aid/matching.py: the value of the item code, else its text, without case and
   punctuation), stands on two or more lines of the purchase order, and on exactly one line of the document: no other line of the document

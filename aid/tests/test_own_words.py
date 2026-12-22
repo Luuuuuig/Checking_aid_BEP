@@ -45,8 +45,8 @@ def test_the_rules_leave_a_free_text_line_missing_and_its_answer_extra():
 
 
 def test_the_decider_pairs_a_free_text_line_with_the_line_in_the_supplier_s_own_words():
-    """The finding of 7 December 2026. The decider is asked about the extra document line, with the unanswered free-text PO line
-    as its only option; its choice makes the two one pair, which the comparison then compares as any other."""
+    """The decider is asked about the extra document line, with the unanswered free-text PO line as its only option; its choice
+    makes the two one pair, which the comparison then compares as any other."""
     doc, ordered = answer(), order()
     decider = FakeDecider("2", 0.95)
     match = pair_own_words(match_lines(doc, ordered, NoDecider()), doc, ordered, decider)

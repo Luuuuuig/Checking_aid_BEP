@@ -124,7 +124,7 @@ def test_an_unset_limit_is_recorded_as_unset(tmp_path, monkeypatch):
 
 
 KEYS = ["aid_version", "git_commit", "git_problem", "model", "packages", "packages_problem", "packages_source", "prompts", "python",
-        "rules", "settings", "settings_sha256", "timestamp", "working_tree_clean"]      # the entries of the record before stand_in
+        "rules", "settings", "settings_sha256", "timestamp", "working_tree_clean"]      # the entries apart from stand_in and template_first
 SECRETS = {"AZURE_OPENAI_API_KEY": "test-key", "AZURE_OPENAI_ENDPOINT": "https://made-up.openai.azure.com",
            "ANTHROPIC_FOUNDRY_API_KEY": "test-key", "ANTHROPIC_FOUNDRY_RESOURCE": "made-up-resource",
            "ANTHROPIC_FOUNDRY_BASE_URL": "https://made-up.services.ai.azure.com/anthropic", "ANTHROPIC_API_KEY": "test-key"}
@@ -140,7 +140,7 @@ SECRETS = {"AZURE_OPENAI_API_KEY": "test-key", "AZURE_OPENAI_ENDPOINT": "https:/
 def test_the_record_names_the_reader_chosen_by_the_environment_and_no_key_or_address(settings_file, tmp_path, monkeypatch, environ,
                                                                                     expected):
     """The reader of a run that reads through AID_STAND_IN: the value and the deployment of its service, never a key or an address,
-    even when they are set; every other entry of the record is as it was."""
+    even when they are set; every other entry of the record is the same as without AID_STAND_IN."""
     monkeypatch.setattr(freeze, "PIP_FREEZE", NO_PIP)
     settings = freeze.load_settings(settings_file)
     record = freeze.freeze_record(settings_file, settings, tmp_path, lambda: CLOCK, environ=SECRETS | environ)
@@ -165,16 +165,17 @@ ADDRESSES = ("azure_openai_endpoint", "foundry_resource", "foundry_base_url")
     ("azure_openai", {"AID_STAND_IN": "anthropic"}, {"value": "azure_openai", "deployment": "dep-tab-azure"}),
     ("llm", {"AID_STAND_IN": "azure_openai", "AZURE_OPENAI_DEPLOYMENT": "dep-azure"}, {"value": "azure_openai", "deployment": "dep-azure"}),
     ("llm", {}, {"value": None, "deployment": None}),
-    # the final review's dm-3 and ev-1: as build_deps, AID_STAND_IN counts only with reader "llm" and a value the aid knows
+    # as in build_deps, AID_STAND_IN counts only with reader "llm" and a value the aid knows
     ("parser", {"AID_STAND_IN": "azure_openai", "AZURE_OPENAI_DEPLOYMENT": "dep-azure"}, {"value": None, "deployment": None}),
     ("parser", {"AID_STAND_IN": "anthropic"}, {"value": None, "deployment": None}),
     ("llm", {"AID_STAND_IN": "bogus", "AZURE_OPENAI_DEPLOYMENT": "dep-azure"}, {"value": None, "deployment": None})])
 def test_the_record_names_the_reader_chosen_on_the_settings_tab_and_no_key_endpoint_or_resource(tmp_path, monkeypatch, reader, environ,
                                                                                                expected):
-    """The reader chosen on the settings tab (reader azure_openai or foundry) with the deployment of the settings, which build_deps
-    takes whatever AID_STAND_IN holds, so that the record names the reader the run reads with; with reader "llm" the one AID_STAND_IN
-    chooses, as before, and only a value the aid knows (stand_in.active); with the parser, or with Copilot itself, none. The record never names a key, an endpoint or a resource: the settings it holds show the endpoint of Azure
-    OpenAI and the resource and the full address of Foundry as "set" or "unset", as the authorization limit."""
+    """The reader chosen on the settings tab (reader azure_openai or foundry) with the deployment of the settings, which
+    build_deps takes whatever AID_STAND_IN holds, so that the record names the reader the run reads with; with reader "llm" the
+    one AID_STAND_IN chooses, and only a value the aid knows (stand_in.active); with the parser, or with Copilot itself, none. The
+    record never names a key, an endpoint or a resource: the settings it holds show the endpoint of Azure OpenAI and the resource
+    and the full address of Foundry as "set" or "unset", as the authorization limit."""
     monkeypatch.setattr(freeze, "PIP_FREEZE", NO_PIP)
     path = tmp_path / "settings.json"
     path.write_text(SETTINGS.model_copy(update={"reader": reader, "test_mode": True} | TAB).model_dump_json(indent=2), encoding="utf-8")

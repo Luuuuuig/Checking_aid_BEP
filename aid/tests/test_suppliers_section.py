@@ -1,9 +1,9 @@
-"""Tests of the section "Leveranciers" of the settings redesign (plan of 3 December 2026, Task 4): the table of the suppliers as a
-small piece of HTML (suppliers_table_html of aid/review/page.py) whose row chooses the supplier in the page's own dropdown, kept and
-hidden; the search above it; "Leverancier toevoegen" at the top; the question in place before a supplier is removed; the words of
-the section in both languages; and its style rules (SUPPLIERS_CSS of aid/review/look.py). The handlers of today (supplier_chosen,
-save_supplier, remove_supplier, buyer_opened, buyer_relabel, suppliers_table_shown) keep their triggers, inputs and outputs: the
-table of today stays in the page as the hidden carrier of what they show, and the new parts are new handlers."""
+"""Tests of the section "Leveranciers" of the settings tab: the table of the suppliers as a small piece of HTML
+(suppliers_table_html of aid/review/page.py) whose row chooses the supplier in the page's own dropdown, kept and hidden; the search
+above it; "Leverancier toevoegen" at the top; the question in place before a supplier is removed; the words of the section in both
+languages; and its style rules (SUPPLIERS_CSS of aid/review/look.py). The handlers of the form (supplier_chosen, save_supplier,
+remove_supplier, buyer_opened, buyer_relabel, suppliers_table_shown) keep their triggers, inputs and outputs: a table of the page
+library stays in the page as the hidden carrier of what they show, and the visible parts have handlers of their own."""
 import html
 import re
 
@@ -63,7 +63,7 @@ def test_the_table_marks_yes_and_a_missing_address():
     assert nl["suppliers_column:lead_time"] in table and 'scope="col"' in table
     en = suppliers_table_html(ROWS, None, "", STRINGS["en"])
     assert STRINGS["en"]["suppliers_no_email"] in en and f">{STRINGS['en']['settings_tick']}<" in en and nl["suppliers_no_email"] not in en
-    assert suppliers_table_html([], None, "", nl) == ""                       # no suppliers: the empty line of today says so
+    assert suppliers_table_html([], None, "", nl) == ""                       # no suppliers: the line for an empty list says so
 
 
 def test_the_chosen_row_is_marked_for_the_eye_and_for_a_screen_reader():
@@ -117,8 +117,8 @@ def test_the_search_on_the_page_filters_the_table_and_keeps_the_choice(tmp_path,
 
 
 def test_the_table_is_drawn_again_whenever_the_choice_or_the_suppliers_change(tmp_path, madeup_out):
-    """The hidden table of today carries what every handler of today shows: its change, the dropdown's change, the page's load and
-    the section's select draw the visible table again, so that a save, a removal and a change made by hand all show."""
+    """The hidden table carries what every handler of the form shows: its change, the dropdown's change, the page's load and the
+    section's select draw the visible table again, so that a save, a removal and a change made by hand all show."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     filtered = fn_of(page, "suppliers_filtered")
@@ -134,8 +134,8 @@ def test_the_table_is_drawn_again_whenever_the_choice_or_the_suppliers_change(tm
 # --- a row chooses the supplier ---
 
 def test_a_row_click_chooses_the_supplier(tmp_path, madeup_out):
-    """A click on a row (or Enter on its button) sends the row's name; the new handler puts it into the page's own dropdown, whose
-    change of today (supplier_chosen) fills the form. A name the file does not hold (taken out meanwhile) chooses nothing."""
+    """A click on a row (or Enter on its button) sends the row's name; the handler puts it into the page's own dropdown, whose
+    change (supplier_chosen) fills the form. A name the file does not hold (taken out meanwhile) chooses nothing."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     picked = fn_of(page, "supplier_row_picked")
@@ -162,7 +162,7 @@ def test_the_dropdown_and_the_table_of_today_stay_and_are_hidden_by_a_class(tmp_
     [dropdown] = [block for block in blocks if isinstance(block, gr.Dropdown)]
     [carrier] = [block for block in blocks if isinstance(block, gr.Dataframe)]
     assert "ia-hidden-carrier" in dropdown.elem_classes and "ia-hidden-carrier" in carrier.elem_classes
-    assert dropdown.elem_id is None and carrier.elem_id is None          # their names in the wiring stay as they were
+    assert dropdown.elem_id is None and carrier.elem_id is None          # no ids: the wiring tests name the first by its label, the second by its kind
     assert "#settings-sections .ia-hidden-carrier { display: none; }" in look.SUPPLIERS_CSS
 
 
@@ -190,8 +190,8 @@ def test_add_empties_the_form(tmp_path, madeup_out):
 
 
 def test_remove_asks_first_and_only_yes_removes(tmp_path, madeup_out):
-    """"Leverancier verwijderen" asks in place, in the form, and removes nothing; the removal of today (remove_supplier, unchanged) is
-    bound to the button of the question only, which names the action; without a supplier chosen the press says so, as today."""
+    """"Leverancier verwijderen" asks in place, in the form, and removes nothing; the removal itself (remove_supplier) is bound to the
+    button of the question only, which names the action; without a supplier chosen the press says so."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -255,7 +255,7 @@ def test_the_new_words_exist_in_both_languages():
 
 
 def test_the_switch_of_the_language_relabels_the_new_words_and_keeps_the_search_the_choice_and_the_question(tmp_path, madeup_out):
-    """One listener of this lane on the language switch, outside the queue: the search's label and hint, "Leverancier toevoegen",
+    """One listener of this section on the language switch, outside the queue: the search's label and hint, "Leverancier toevoegen",
     "Leverancier verwijderen", the question in the new language for the supplier chosen, "Laten staan", the table, the count and the
     form's title. It sends no value to the search and no visibility to the question, so that what is typed and an open question stay."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -290,10 +290,9 @@ def test_on_a_public_link_and_without_a_file_the_new_handlers_are_not_there_eith
 # --- the arrangement of the section ---
 
 def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
-    """The head holds the help line and "Leverancier toevoegen" at its right; below it the search and the table at the left, and the
-    form of one supplier at the right as one column, its title first, so that more rules per supplier are more rows of it. Since round 2
-    (Task 4, Instellingen compact) the search and the count stand in the head, with the help behind a question mark, and the title
-    shares a row (supplier-form-head) with "Sluiten"."""
+    """The head holds the search and the count, the help behind a question mark, and "Leverancier toevoegen" at its right; below it the
+    table stands at the left, and the form of one supplier at the right as one column, its title first, in a row (supplier-form-head)
+    with "Sluiten", so that more rules per supplier are more rows of it."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -354,7 +353,7 @@ def test_the_focus_follows_the_question(tmp_path, madeup_out):
     assert len(back) == 1 and "#supplier-remove-ask" in back[0].js and back[0].outputs == [] and back[0].inputs == []
 
 
-# --- the repairs after the second reading of Task 4 ---
+# --- long names, the words that point to a control, the focus and a screen reader ---
 
 LONG_NAME = "Voorbeeldleverancier met een heel lange naam voor de toets van de tabel"         # 71 signs; a name may hold 80
 
@@ -383,9 +382,9 @@ def test_a_long_name_and_a_long_address_wrap_inside_the_table():
 
 
 def test_the_lines_of_today_point_to_where_the_controls_now_stand():
-    """Two lines of today named a place that the redesign moved: the empty line said "Leverancier toevoegen" stands below it (it now
-    stands at the top right, above it), and the refusal of a name already listed sent the buyer to the dropdown "Leverancier", which
-    is now hidden; the supplier is chosen in the table."""
+    """Two lines name the place of a control as it stands on the page: the line for an empty list says that "Leverancier
+    toevoegen" stands at the top right, above it and not below it, and the refusal of a name already listed sends the buyer to
+    the table, where the supplier is chosen, and not to the dropdown "Leverancier", which is hidden."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     assert nl["settings_suppliers_empty"] == ("Nog geen leveranciers ingesteld. Kies rechtsboven \"Leverancier toevoegen\" en vul het "
                                               "e-mailadres of de levertijd in.")
@@ -399,7 +398,7 @@ def test_the_lines_of_today_point_to_where_the_controls_now_stand():
 
 def test_the_question_says_what_goes_in_words_that_stay_true():
     """The question names the supplier and says that everything set for it goes and that this cannot be undone, without counting
-    the settings, so that it stays true when more rules per supplier are added (P26)."""
+    the settings, so that it stays true when more rules per supplier are added."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     assert nl["suppliers_remove_question"].format(name="S02") == ("S02 verwijderen? Alles wat voor deze leverancier is ingesteld, vervalt. "
                                                                  "Dit kan niet ongedaan worden gemaakt.")
@@ -409,13 +408,13 @@ def test_the_question_says_what_goes_in_words_that_stay_true():
 
 
 def test_the_button_of_the_question_says_verwijderen_also_after_a_switch_of_the_language(tmp_path, madeup_out):
-    """The button that removes says "Verwijderen", as the plan asks. buyer_relabel of today gives it "Leverancier verwijderen" at every
-    switch of the language; a new handler bound after it (.then, so always after it) gives it its own word again."""
+    """The button that removes says "Verwijderen". buyer_relabel gives it "Leverancier verwijderen" at every switch of the language; a
+    handler of its own bound after it (.then, so always after it) gives it its own word again."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     worded = fn_of(page, "supplier_remove_worded")
     relabel = fn_of(page, "buyer_relabel")
     [remove] = [page.blocks[target] for target, event in fn_of(page, "remove_supplier").targets]
-    assert remove in relabel.outputs                                          # today's relabel still writes it, unchanged
+    assert remove in relabel.outputs                                          # the relabel of the form writes it too
     assert worded.targets == [(None, "then")] and worded.trigger_after == relabel._id and worded.outputs == [remove]
     assert worded.queue is False and worded.inputs == [fn_of(page, "supplier_chosen").inputs[1]]
     assert worded.fn("en") == {"__type__": "update", "value": "Remove"} and worded.fn("nl") == {"__type__": "update", "value": "Verwijderen"}
@@ -423,7 +422,8 @@ def test_the_button_of_the_question_says_verwijderen_also_after_a_switch_of_the_
 
 def test_the_press_that_asks_shows_only_while_a_supplier_is_chosen_and_the_search_only_with_suppliers(tmp_path, madeup_out):
     """With no supplier chosen (a new one, or no suppliers at all) there is nothing to remove, so "Leverancier verwijderen" is not
-    shown; with no suppliers there is nothing to search, so the search and its count are not shown and the line of today says so."""
+    shown; with no suppliers there is nothing to search, so the search and its count are not shown and the line for an empty list
+    says so."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     assert by_id(page, "supplier-remove-ask").visible is False               # the page opens on a new supplier
     filtered = fn_of(page, "suppliers_filtered")
@@ -470,12 +470,12 @@ def test_the_question_and_the_count_are_told_to_a_screen_reader(tmp_path, madeup
     assert count.js_on_load and "aria-live" in count.js_on_load and "polite" in count.js_on_load
 
 
-# --- P26: the two rules of a supplier ---
+# --- the two rules of a supplier, on Incoterm and on price ---
 
-def test_the_table_names_the_rules_of_p26_under_the_suppliers_name():
-    """A row of seven columns (supplier_rows since P26) shows the supplier's rules in a line under its name, "Niet naar u:" with
-    "Incoterm" and "Prijs", each a word with a check icon; a row without them has no such line, and a row of five, as before, neither.
-    The table keeps its five columns, so that the address keeps its room at 1366 pixels."""
+def test_the_table_names_the_rules_of_a_supplier_under_its_name():
+    """A row of seven columns (as supplier_rows gives them) shows the supplier's rules in a line under its name, "Niet naar u:" with
+    "Incoterm" and "Prijs", each a word with a check icon; a row without them has no such line, and a row of five columns neither. The
+    table keeps its five columns, so that the address keeps its room at 1366 pixels."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     rows = [["S08", "", 3, False, False, True, False], ["S09", "", 3, False, False, True, True], ["S10", "", 3, False, False, False, False]]
     table = suppliers_table_html(rows, None, "", nl)
@@ -489,7 +489,7 @@ def test_the_table_names_the_rules_of_p26_under_the_suppliers_name():
     assert (nl["settings_supplier_column:rules"], en["settings_supplier_column:rules"]) == ("Niet naar u", "Not to you")
     assert (nl["suppliers_rule:incoterm"], nl["suppliers_rule:price"], en["suppliers_rule:incoterm"], en["suppliers_rule:price"]) == (
         "Incoterm", "Prijs", "Incoterm", "Price")
-    assert len(body_rows(suppliers_table_html(ROWS, None, "", nl))) == 4                          # rows of five as before
+    assert len(body_rows(suppliers_table_html(ROWS, None, "", nl))) == 4                          # rows of five columns
     assert (nl["settings_supplier_incoterm"], en["settings_supplier_incoterm"]) == (
         "Leveringsconditie (Incoterm) mag ontbreken: geen vraag", "The Incoterm may be missing: no question")
     assert (nl["settings_supplier_price"], en["settings_supplier_price"]) == (

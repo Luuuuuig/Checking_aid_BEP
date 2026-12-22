@@ -1,4 +1,4 @@
-"""A scan whose page is cut off at its bottom edge (package P31, Task 15; section 6.4 of the design of 7 December 2026).
+"""A scan whose page is cut off at its bottom edge.
 
 A scan can end where its picture ends and not where its table does: a sheet that the scanner cut short, a photo whose frame stopped in the
 middle of the table, a page printed on a smaller sheet. The item lines then stop at the edge of the picture and the lines below the edge

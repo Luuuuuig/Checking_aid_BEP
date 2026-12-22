@@ -389,7 +389,7 @@ def test_fits_needs_the_whole_title_row_and_the_label():
         assert not fits(PAGE.replace(TITLE, title), MADEUP_LAYOUT), title
     for line, fit in (("Inkooporder: 250101", True), ("Inkooporder #250101", True), ("INKOOPORDER. 250101", True),
                       ("Uw inkooporder 250101, versie 1", True),                               # a word of its own, anywhere on its line
-                      ("Inkooporder nr. 250101", True), ("Inkooporder  Pagina 1 van 1", True),   # a value, though no PO number (rule 12)
+                      ("Inkooporder nr. 250101", True), ("Inkooporder  Pagina 1 van 1", True),   # a value, though no PO number
                       ("Inkooporder", False), ("Inkooporder:", False),                         # no value after it
                       ("Inkoopordernummer 250101", False), ("Proefinkooporder 250101", False), # part of a longer word
                       ("Bestelling 250101", False),                                            # another word
@@ -579,7 +579,7 @@ def test_numbers_are_read_with_the_decimal_convention_of_the_layout(tmp_path):
 def test_a_word_belongs_to_the_title_it_overlaps_most(tmp_path):
     """A long price drawn flush right under the short title "Prijs" begins left of the title and its middle lies left of it as well: by
     the middle alone it falls in the unit column, as the template reader shows. The layout reader gives it to the title it lies under.
-    A word under no title, as the later words of a description, goes by its middle, as before."""
+    A word under no title, as the later words of a description, goes by its middle, as in the template reader."""
     pdf = _po_with_cell(tmp_path, "Prijs", "1.234,5678", shift=-27.5)
     words = {word.text: word for row in extract_rows(pdf)[6:8] for word in row.words}
     price, title, unit_title = words["1.234,5678"], words["Prijs"], words["Eenheid"]
@@ -631,7 +631,7 @@ def test_a_skipped_column_is_not_read_and_same_widens_the_column_on_its_left(mad
     assert (line.item_code.value, line.description, line.quantity.value) == ("KM-1001 Hydraulische slang 10 mm, 2 m", DocValue(), "10")
 
 
-# --- the review round: close cells, end texts, footers, labels, two POs, numbers in two words, later pages ---
+# --- close cells, end texts, footers, labels, two POs, numbers in two words, later pages ---
 
 SMALL = PoLayout(po_label="Bestelnummer", title_row=["Regel", "Artikel", "Aantal"], columns=["line_id", "item_code", "quantity"])
 SMALL_LINES = [Row([Text(0, "1"), Text(40, "KM-1001"), Text(200, "10")]), Row([Text(0, "2"), Text(40, "KM-1002"), Text(200, "4")])]
@@ -656,7 +656,7 @@ def test_cells_printed_close_together_are_read_as_two_values(tmp_path):
     """MU01's first line with its price 12,50 printed flush right, ending 2 points before its basis 100, which stands under its own
     title. The text layer joins the two into one word, which the template reads as the price 12.50100 with no basis. The layout reader
     cuts the word where the two cells meet, so the price and the basis are two values, each with its own text; the description,
-    printed with ordinary letter spacing, reads as before."""
+    printed with ordinary letter spacing, reads as the template reads it."""
     def edit(pages):
         line = pages[0][7]
         price, per = (next(t for t in line.texts if t.x == next(c.x for c in PO_COLUMNS if c.title == title)) for title in ("Prijs", "Per"))

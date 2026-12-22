@@ -1,7 +1,7 @@
 """The strings of the review page, in Dutch (the default) and in English, with the same keys in both languages.
 
 A key with a prefix labels a value of the aid: "field:<field>" a field of the comparison, "pair:<kind>" the kind of a matched pair
-("pair:combined" is the line the page says of order lines that the supplier confirmed together on one line, package P31, Task 13:
+("pair:combined" is the line the page says of order lines that the supplier confirmed together on one line:
 "{lines}" stands for the numbers of those order lines, joined by a comma, and by "combined_and" before the last),
 "kind:<kind>" a write operation, "status:<status>" the status of a case, and "reason:<text>" a reason of a row (the reason of a
 review item, the detail of a flag or the reason of an uncompared item). A reason key that ends in " *" labels every reason that
@@ -12,8 +12,8 @@ the page and for the digest (aid/notify.py), which imports these strings and not
 after a close whose message could not be sent, followed by "not_sent:<cause>", the kind of its cause and what to do about it
 (the causes of aid/review/close.py: the sign-in, a mailbox or server not reached or refusing, no mailbox connected, the mail
 server's password, the settings file, the case's document, no address for the supplier, the store of the sign-in that the PC
-refuses, "not_sent:store", and the guard of the test mode, "not_sent:test_mode", for an address that is not one of the owner's
-own); "message_filed" after one whose
+refuses, "not_sent:store", and the guard of the test mode, "not_sent:test_mode", for an address that is not one of the installation's
+own addresses); "message_filed" after one whose
 message was written as a file because the settings say so, into {folder}; "message_unconfirmed" after one whose hand-over was not confirmed; and "reply_unread" after a
 close that did nothing because a reply filed with the case could not be read at that moment. "state:<state>" is what a case is now
 (STATES of aid/review/status.py), and "state:look" and "state:looked" what a document is that the intake left to the buyer, before
@@ -54,7 +54,7 @@ each order) with the reason of the order, "place_why:<why>" (WHY of aid/review/p
 codes of the order stand on the document as well, "place_why:sender_one" and "place_why:sender_two" when one or both figures of the
 page agree with the order), the warnings "place_warn:<kind>" of the doubts of that module, the button "place_go", and its answers:
 "place_done", "place_none" for no choice, "place_unknown" for an order the assistant does not hold and "place_scan_failed" for a scan whose text
-recognition failed (package P31, Task 8: with scan_reading on a scan is opened with its searchable copy).
+recognition failed (with scan_reading on, a scan is opened with its searchable copy).
 A case chosen on that tab has the headings "documents" and "record" above its documents and its lists, "undo_title" above the part
 to undo a write, and "empty:<list>" in the place of a list without a row. A decision row of it says where its values were read,
 "source_po" and "source_doc" with "source_place", and of a price whose basis its line did not state where the basis came from
@@ -62,7 +62,7 @@ to undo a write, and "empty:<list>" in the place of a list without a row. A deci
 order), or that the line amount or the column title gives another basis than the one the reading gave ("basis:doubt_amount",
 "basis:doubt_title"), which the column Reden of the lists says after the reason; under the points, "basis:elsewhere_one" or
 "basis:elsewhere_many" counts the prices compared under a basis from elsewhere that have no point; beside the values of a row the page says
-(package P31, Task 8; aid/review/row_notes.py) that a value was read from a scan ("scan:read", and for a value that the proof of the scan refused
+(aid/review/row_notes.py) that a value was read from a scan ("scan:read", and for a value that the proof of the scan refused
 "scan:refused" with the two readings, "scan:both" or "scan:both_line", or "scan:unproven" where both read the same text, and "scan:unsure" when OCR was
 not sure of the line, the value named by
 "scan_value:<name>" where a row holds several), how a line was converted by its pack size ("pack:converted", "pack:left" with its reason in words,
@@ -315,7 +315,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "entered:quantity": "regel {line}: aantal {value}",
         "entered_unread": ("De lijst In Exact invoeren kon niet worden gelezen: de assistent vergelijkt met de inkooporder zoals zij is "
                            "opgenomen."),
-        # The reply of a supplier above the decisions (P31, Task 9): the heading, the sender, the attachments, the lines for a reply
+        # The reply of a supplier above the decisions: the heading, the sender, the attachments, the lines for a reply
         # with no text and for a reply that cannot be read.
         "replies_title_one": "Antwoord van de leverancier",
         "replies_title_many": "{n} antwoorden van de leverancier, het nieuwste eerst",
@@ -1679,8 +1679,8 @@ STRINGS: dict[str, dict[str, str]] = {
                                                                   "logboek van de zaak nakijken wat er al is gebeurd."),
         "reason:other": "Andere reden",
 
-        # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
-        # settings redesign: looks
+        # The words of the settings tab, those of each part under its anchor.
+        # settings tab: looks
         "look_choice": "Uiterlijk",
         "look_choice_help": "Hoe deze pagina eruitziet. De keuze blijft in deze browser op deze pc en verandert geen instelling.",
         "look:standaard": "Standaard",
@@ -1692,7 +1692,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: rail
+        # settings tab: rail
         "rail_state:connected": "Verbonden",
         "rail_state:not_connected": "Niet verbonden",
         "rail_state:lapsed": "Aanmelding verlopen",
@@ -1712,7 +1712,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: rules
+        # settings tab: rules
         "settings_short:price_pct": "De assistent wijzigt de prijs binnen dit percentage en het bedrag hieronder.",
         "settings_short:price_abs": "Het verschil per stuk maal het aantal. Daarboven komt het naar u.",
         "settings_short:lead_time_tolerance_days": "Een latere leverdatum binnen deze marge neemt de assistent over.",
@@ -1756,7 +1756,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: suppliers
+        # settings tab: suppliers
         "suppliers_search": "Zoek leverancier",
         "suppliers_search_placeholder": "Naam of e-mailadres",
         "suppliers_count": "{n} leveranciers",
@@ -1778,7 +1778,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: mailbox
+        # settings tab: mailbox
         "mailbox_setup": "Inrichting",
         "mailbox_row:mailbox": "Postvak",
         "mailbox_row:send": "Verzenden",
@@ -1816,7 +1816,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: exact
+        # settings tab: exact
         "exactview:setup": "Inrichting",
         "exactview:row:po": "1. Inkooporders per e-mail (pdf)",
         "exactview:row:numbers": "Nummerherkenning",
@@ -1842,7 +1842,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: state
+        # settings tab: state
         "assistant_lead": "Wat de assistent nu doet en of alles nog werkt. Hier stelt u niets in.",
         "assistant_row:pass": "Laatste ronde",
         "assistant_row:launcher": "De starter",
@@ -1862,18 +1862,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_detail:launcher_off": "De assistent is met de hand gestart, of staat stil.",
         "assistant_detail:orders": "inkooporder {orders}",
 
-        # The words of round 2 of the redesign (plan of 4 December 2026): each lane of round 2 adds its own under its anchor.
-        # round 2: frame
+        # The words of the page around the settings tab, those of each part under its anchor.
+        # page part: frame
 
 
 
 
 
-        # round 2: review
-        # Beoordelen in layout B (plan of 4 December 2026, Task 2): the heading of the case list, the short decision words (each with
-        # today's full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
+        # page part: review
+        # Beoordelen: the heading of the case list, the short decision words (each with
+        # the full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
         # point, the second line of the case title in the decision panel, the second line of a case and of a document in the list, and
-        # the heading in the list over a case on screen that left it; and (gate of round 2) the count of a document frame's pages.
+        # the heading in the list over a case on screen that left it; and the count of a document frame's pages.
         "review_cases": "Zaken",
         "review_pages_one": "1 pagina",
         "review_pages": "{n} pagina's",
@@ -1888,7 +1888,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_next_point": "Volgend open punt",
         "point_open": "Te besluiten",
         "point_decided": "Besloten",
-        # package P31, part 12c: the help beside a point (aid/review/point_help.py)
+        # the help beside a point (aid/review/point_help.py)
         "earlier_title": "Andere prijzen van dit artikel ({n})",
         "earlier_more": "Nog {n} oudere prijzen staan hier niet.",
         "earlier:order": "{price} · inkooporder, versie {version}{day}",
@@ -1923,18 +1923,18 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # round 2: p25
-        "p25_unpaired:heading": "Regel {n}: niet gekoppeld",
-        "p25_unpaired:unsure": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode kon niet zeker worden gelezen, dus is niets van deze regel vergeleken.",
-        "p25_unpaired:missing": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode ontbreekt, dus is niets van deze regel vergeleken.",
-        "p25_unpaired:other": "Regel {n} van de leverancier kon niet zeker aan een regel van de inkooporder worden gekoppeld, dus is niets van deze regel vergeleken.",
-        "p25_unpaired:apart": "De onderdelen van dit punt zijn elk apart besloten.",
+        # page part: unpaired
+        "unpaired_line:heading": "Regel {n}: niet gekoppeld",
+        "unpaired_line:unsure": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode kon niet zeker worden gelezen, dus is niets van deze regel vergeleken.",
+        "unpaired_line:missing": "Regel {n} van de leverancier kon niet aan een regel van de inkooporder worden gekoppeld: de artikelcode ontbreekt, dus is niets van deze regel vergeleken.",
+        "unpaired_line:other": "Regel {n} van de leverancier kon niet zeker aan een regel van de inkooporder worden gekoppeld, dus is niets van deze regel vergeleken.",
+        "unpaired_line:apart": "De onderdelen van dit punt zijn elk apart besloten.",
 
 
 
 
 
-        # round 2: compact
+        # page part: compact
         "compact_group:handle": "Wat de assistent zelf mag afhandelen",
         "compact_group:messages": "Vragen, berichten en fiattering",
         "compact_group:digest": "Dagoverzicht, taal en uiterlijk",
@@ -1954,8 +1954,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # round 2: other
-        # Task 5 of round 2, the other tabs: "other_column:<column>" a head of the table of "In Exact invoeren" (aid/review/hand_list.py,
+        # page part: other
+        # The other tabs: "other_column:<column>" a head of the table of "In Exact invoeren" (aid/review/hand_list.py,
         # table_rows), "other_field:<kind>" the field a change of that kind changes, "other_article" the order cell of an article price,
         # "other_back" the mark of a put-back, "other_back_before" the new value of an article price put back to the price before it,
         # "other_ticked" and "other_tick_all" the words of the tick-all, "other_drop" and "other_drop_types" (with
@@ -2061,7 +2061,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "entered:quantity": "line {line}: quantity {value}",
         "entered_unread": ("The list Enter in Exact could not be read: the assistant compares with the purchase order as it was "
                            "filed."),
-        # The reply of a supplier above the decisions (P31, Task 9): the heading, the sender, the attachments, the lines for a reply
+        # The reply of a supplier above the decisions: the heading, the sender, the attachments, the lines for a reply
         # with no text and for a reply that cannot be read.
         "replies_title_one": "Reply from the supplier",
         "replies_title_many": "{n} replies from the supplier, the newest first",
@@ -3390,8 +3390,8 @@ STRINGS: dict[str, dict[str, str]] = {
                                                                   "the case's log what already happened."),
         "reason:other": "Another reason",
 
-        # The words of the settings redesign (plan of 3 December 2026): each lane of the build adds its own under its anchor.
-        # settings redesign: looks
+        # The words of the settings tab, those of each part under its anchor.
+        # settings tab: looks
         "look_choice": "Look",
         "look_choice_help": "How this page looks. The choice stays in this browser on this PC and changes no setting.",
         "look:standaard": "Standard",
@@ -3403,7 +3403,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: rail
+        # settings tab: rail
         "rail_state:connected": "Connected",
         "rail_state:not_connected": "Not connected",
         "rail_state:lapsed": "Sign-in lapsed",
@@ -3423,7 +3423,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: rules
+        # settings tab: rules
         "settings_short:price_pct": "The assistant changes the price within this percentage and the amount below.",
         "settings_short:price_abs": "Difference per piece times quantity; above this amount it comes to you.",
         "settings_short:lead_time_tolerance_days": "The assistant takes over a later delivery date within this margin.",
@@ -3467,7 +3467,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: suppliers
+        # settings tab: suppliers
         "suppliers_search": "Search suppliers",
         "suppliers_search_placeholder": "Name or e-mail address",
         "suppliers_count": "{n} suppliers",
@@ -3489,7 +3489,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: mailbox
+        # settings tab: mailbox
         "mailbox_setup": "Set-up",
         "mailbox_row:mailbox": "Mailbox",
         "mailbox_row:send": "Sending",
@@ -3527,7 +3527,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: exact
+        # settings tab: exact
         "exactview:setup": "Set-up",
         "exactview:row:po": "1. Purchase orders by e-mail (PDF)",
         "exactview:row:numbers": "Number recognition",
@@ -3553,7 +3553,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # settings redesign: state
+        # settings tab: state
         "assistant_lead": "What the assistant is doing now and whether everything still works. Nothing is set here.",
         "assistant_row:pass": "Last pass",
         "assistant_row:launcher": "The launcher",
@@ -3573,16 +3573,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_detail:launcher_off": "The assistant was started by hand, or is stopped.",
         "assistant_detail:orders": "purchase order {orders}",
 
-        # The words of round 2 of the redesign (plan of 4 December 2026): each lane of round 2 adds its own under its anchor.
-        # round 2: frame
+        # The words of the page around the settings tab, those of each part under its anchor.
+        # page part: frame
 
 
 
 
 
-        # round 2: review
-        # Beoordelen in layout B (plan of 4 December 2026, Task 2): the heading of the case list, the short decision words (each with
-        # today's full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
+        # page part: review
+        # Beoordelen: the heading of the case list, the short decision words (each with
+        # the full sentence, "confirm" to "unresolved", as its title), the fold of a point's two source lines, the state word of a
         # point, the second line of the case title in the decision panel, the second line of a case and of a document in the list, and
         # the heading in the list over a case on screen that left it.
         "review_cases": "Cases",
@@ -3599,7 +3599,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_next_point": "Next open point",
         "point_open": "To decide",
         "point_decided": "Decided",
-        # package P31, part 12c: the help beside a point (aid/review/point_help.py)
+        # the help beside a point (aid/review/point_help.py)
         "earlier_title": "Other prices of this article ({n})",
         "earlier_more": "{n} older prices are not shown.",
         "earlier:order": "{price} · purchase order, version {version}{day}",
@@ -3633,18 +3633,18 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # round 2: p25
-        "p25_unpaired:heading": "Line {n}: not paired",
-        "p25_unpaired:unsure": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code could not be read with certainty, so nothing of this line was compared.",
-        "p25_unpaired:missing": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code is missing, so nothing of this line was compared.",
-        "p25_unpaired:other": "Line {n} of the supplier could not be paired with certainty with a line of the purchase order, so nothing of this line was compared.",
-        "p25_unpaired:apart": "The items of this point were each decided on their own.",
+        # page part: unpaired
+        "unpaired_line:heading": "Line {n}: not paired",
+        "unpaired_line:unsure": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code could not be read with certainty, so nothing of this line was compared.",
+        "unpaired_line:missing": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code is missing, so nothing of this line was compared.",
+        "unpaired_line:other": "Line {n} of the supplier could not be paired with certainty with a line of the purchase order, so nothing of this line was compared.",
+        "unpaired_line:apart": "The items of this point were each decided on their own.",
 
 
 
 
 
-        # round 2: compact
+        # page part: compact
         "compact_group:handle": "What the assistant may handle itself",
         "compact_group:messages": "Questions, messages and approval",
         "compact_group:digest": "Digest, language and look",
@@ -3664,7 +3664,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 
-        # round 2: other
+        # page part: other
         "other_column:tick": "Tick",
         "other_column:order": "Purchase order",
         "other_column:supplier": "Supplier",

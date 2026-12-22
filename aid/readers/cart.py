@@ -1,5 +1,5 @@
 """The cart reader: a page of a supplier's webshop cart, captured by the buyer before ordering, read into the Document of aid.schema
-for the pre-check (design specification, section 4).
+for the pre-check.
 
 A page saved from the browser as HTML is read without a model (read_cart_html), whatever reads the other documents of a run: the
 readers of a run send it here when is_cart_page says so. A screenshot of the page (PNG) is read by the LLM reader of

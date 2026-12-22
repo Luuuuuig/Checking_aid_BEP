@@ -1,4 +1,4 @@
-"""Test helpers shared by the tests of the checking aid. Each task adds the helpers its own tests name."""
+"""Test helpers shared by the tests of the checking aid."""
 import codecs
 import csv
 import os
@@ -43,7 +43,7 @@ ANDERS_FORM = {"po_label": "Bestelnummer", "date_label": "Besteldatum", "supplie
                "currency_label": "Valuta", "incoterm_label": "Leveringsconditie", "table_end": "", "numbers": "comma", "per_piece": True,
                "title_row": ["Hoeveelheid", "Eenh.", "Artikelcode", "Benaming", "Gewenste", "levering", "Stuksprijs", "Bedrag"]}
 ANDERS_MEANINGS = ["quantity", "unit", "item_code", "description", "delivery_date", "same", "unit_price", "skip"]
-# Three made-up POs of the review of that block (aid/tests/fixtures/samples): one report of an ERP with line numbers, a price basis and
+# Three made-up POs for the tests of that block (aid/tests/fixtures/samples): one report of an ERP with line numbers, a price basis and
 # a line amount, its numbers printed with a decimal comma (c01, quantities 1.000, 2.500, 1.000), with a decimal point (c02, 1,000,
 # 2,500, 1,000) and with three decimals (c03, 10,000 and 2,500, a decimal comma); and the form that sets its layout.
 SAMPLES = Path(__file__).resolve().parent / "fixtures" / "samples"
@@ -68,8 +68,8 @@ EXPORT_NL_FIRST_ORDER = [
     ["250301", "1", "KM-3101", "Slangklem 16-27 mm", "1000 (1.000)", "pc (st)", "12.5 (12,50)", "100", "2026-11-24 (24-11-2026)", "S21"],
     ["250301", "2", "KM-3102", "Hydrauliekslang 12 mm", "25", "m", "4.8 (4,80)", "1", "2026-11-24 (24-11-2026)", "S21"],
     ["250301", "3", "KM-3103", "Kogelkraan DN20", "4", "pc (st)", "38.75 (38,75)", "1", "2026-12-01 (01-12-2026)", "S21"]]
-# The trial read shows the first and the last order of a sample with two orders or more (Task 39's review round, ruling M2), and what
-# it says of EXPORT_nl.csv in both languages, a count of one in the singular (ruling M9).
+# What the trial read shows of EXPORT_nl.csv: the first and the last order, as of any sample with two orders or more, and what it
+# says of the file in both languages, a count of one in the singular.
 EXPORT_NL_ORDERS = EXPORT_NL_FIRST_ORDER + [
     ["250302", "1", "KM-3201", "O-ring 30 x 3 mm", "200", "pc (st)", "0.125 (0,125)", "1", "2026-11-26 (26-11-2026)", "S22"],
     ["250302", "2", "KM-3202", "Tandwielpomp 11 cc", "2", "pc (st)", "1234.5 (1.234,50)", "1", "2026-11-26 (26-11-2026)", "S22"]]
@@ -107,15 +107,17 @@ def wrong_dimensions(path: Path) -> Path:
     return path
 
 
-# The three samples of Task 39's review round that the sample of part 2 was cut wrongly for (ruling M5), byte for byte: a tab-separated
-# export with decimal commas, one in UTF-16 with its byte order mark, and a comma-separated one with semicolons in a description.
+# Three samples of an export of order lines (part 2 of that block) that an earlier version cut at the wrong mark, written byte for
+# byte: a tab-separated export with decimal commas, one in UTF-16 with its byte order mark, and a comma-separated one with semicolons
+# in a description.
 TABS_TITLES = ["Inkooporder", "Artikel", "Omschrijving", "Aantal", "Prijs", "Bedrag"]
 WIDE_TITLES = ["Inkooporder", "Artikel", "Omschrijving", "Aantal", "Eenheid", "Prijs", "Per", "Leverdatum", "Bedrag"]
 COMMAS_TITLES = ["PO Number", "Item", "Description", "Qty", "Price"]
 
 
 def write_cut_samples(folder: Path) -> tuple[Path, Path, Path]:
-    """tabs_dutch_numbers.csv, unicode_text_nl.csv and comma_semicolons_in_text.csv in `folder`, as the review round held them."""
+    """The three samples as tabs_dutch_numbers.csv, unicode_text_nl.csv and comma_semicolons_in_text.csv in `folder`; returns
+    their paths."""
     folder.mkdir(parents=True, exist_ok=True)
     tabs, wide, commas = folder / "tabs_dutch_numbers.csv", folder / "unicode_text_nl.csv", folder / "comma_semicolons_in_text.csv"
     tabs.write_bytes("".join("\t".join(cells) + "\n" for cells in [
@@ -130,11 +132,11 @@ def write_cut_samples(folder: Path) -> tuple[Path, Path, Path]:
     return tabs, wide, commas
 
 
-# The samples of the check of Task 39's fix round, byte for byte. Two exports sorted by delivery date, with the PO number on every line
-# and a total row at the end that the tick gives the PO number of the row above it (ruling M15; in fixtures/samples, the second of 32
-# rows). And the samples that the cut of ruling M5 got wrong (ruling M16): EXPORT_nl.csv with a title line that holds two commas, with
-# and without a footer that holds them too; a tab export with such a title, also in UTF-16 with its byte order mark; and a sample whose
-# last column title holds two commas, so that the semicolons and the commas give as many rows of three cells.
+# More samples of such an export. Two are sorted by delivery date (in fixtures/samples, the second of 32 rows), with the PO number on
+# every line and a total row at the end that the tick gives the PO number of the row above it. And five samples that an earlier version
+# cut at the wrong mark, written byte for byte: EXPORT_nl.csv with a title line that holds two commas, with and without a footer that
+# holds them too; a tab export with such a title, also in UTF-16 with its byte order mark; and a sample whose last column title holds
+# two commas, so that the semicolons and the commas give as many rows of three cells.
 SORTED_BY_DATE, SORTED_BY_DATE_LONG = SAMPLES / "sorted_by_date.csv", SAMPLES / "sorted_by_date_long.csv"
 SORTED_BY_DATE_COLUMNS = {"po_number": "Inkooporder", "supplier": "Leverancier", "item_code": "Artikel", "description": "Omschrijving",
                           "quantity": "Aantal", "unit": "Eenheid", "unit_price": "Prijs", "delivery_date": "Leverdatum"}
@@ -143,8 +145,8 @@ TIE_TITLES = ["Inkooporder", "Artikel", "Prijs", "Bedrag, excl. btw, in EUR"]
 
 
 def write_title_samples(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
-    """export_nl_title_footer.csv, export_nl_title_only.csv, tabs_title_commas.csv, tabs_title_commas_utf16.csv and tie.csv in
-    `folder`, as the check of the fix round held them."""
+    """The five samples as export_nl_title_footer.csv, export_nl_title_only.csv, tabs_title_commas.csv,
+    tabs_title_commas_utf16.csv and tie.csv in `folder`; returns their paths."""
     folder.mkdir(parents=True, exist_ok=True)
     paths = [folder / name for name in ("export_nl_title_footer.csv", "export_nl_title_only.csv", "tabs_title_commas.csv",
                                         "tabs_title_commas_utf16.csv", "tie.csv")]
@@ -304,7 +306,7 @@ def confirmation_again(path: Path, case_id: str, prices: dict[str, str] | None =
     return path
 
 
-# --- a local page and a proxy that cannot be reached (Task 30: no proxy stands between the aid and its own pages) ---
+# --- a local page and a proxy that cannot be reached (no proxy stands between the aid and its own pages) ---
 
 @contextmanager
 def local_page() -> Iterator[str]:
@@ -350,10 +352,10 @@ def without_proxies(monkeypatch) -> None:
 
 
 def cases_for_the_count(cases_root: Path, madeup_out: Path, full) -> list[str]:
-    """Seven confirmations under cases_root for the count of the cases that wait for their purchase order (ruling N10), and the ids of
-    the two that wait: MU01 and MU02 run while the store does not hold their POs. Besides them: a closed confirmation (MU01 against its
-    PO), a replaced one and a decided one (each waited for its PO first), MU07 in review for another reason, and MU01 opened without a
-    PO number, whose result waits by waits_for_po all the same. `full` are the Deps of a store that holds every made-up PO."""
+    """Seven confirmations under cases_root for the count of the cases that wait for their purchase order, and the ids of the two that
+    wait: MU01 and MU02 run while the store does not hold their POs. Besides them: a closed confirmation (MU01 against its PO), a
+    replaced one and a decided one (each waited for its PO first), MU07 in review for another reason, and MU01 opened without a PO
+    number, whose result waits by waits_for_po all the same. `full` are the Deps of a store that holds every made-up PO."""
     from datetime import datetime
 
     from aid.case import open_case

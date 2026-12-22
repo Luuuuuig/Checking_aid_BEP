@@ -71,7 +71,7 @@ def test_png_input_sends_image_blocks(madeup_out):
     assert c.requests[0].pdf is None and len(c.requests[0].images) == 1
 
 
-# The tests below cover what the rulings of 29 October add to the brief's tests above.
+# --- helpers: every value of a document, and the reading of a made-up confirmation with a given answer ---
 
 def values(doc: Document) -> list[DocValue]:
     """Every DocValue of the document: the header fields, then the fields of each line."""
@@ -148,7 +148,7 @@ def test_blank_unreadable_and_uncited_values(madeup_out):
 def test_a_basis_the_model_marks_hard_to_read_without_a_text_stays_unreadable(madeup_out):
     """A price basis that the model marks as hard to read but gives no text for (null, or blank) is unreadable, also after the
     settlement, which never assumes it per one: its price goes to the buyer. Without the mark it is no value, and the settlement
-    assumes per one; any other field without a text is no value, the mark aside, as before."""
+    assumes per one; any other field without a text is no value, the mark aside."""
     answer = json.loads(answer_from_spec("MU01"))
     first, second = answer["lines"][0], answer["lines"][1]
     first["price_basis"] = {"text": None, "source": None, "uncertain": True}
@@ -205,10 +205,10 @@ def test_a_source_text_found_anywhere_on_the_page_is_not_enough(madeup_out):
 
 
 def test_every_line_number_three_too_low_keeps_the_values_certain(madeup_out):
-    """The finding of 7 December 2026: the model read every value of a confirmation right and quoted its line right, but gave
-    each line a number three too high, as it counts the lines of a page another way than the text layer. The values stay
-    certain, and each source gets the number of the line that holds its quote. The price basis alone keeps the first way of the
-    check (see the module docstring), so a basis cited three lines off is not made certain here."""
+    """The model reads every value of a confirmation right and quotes its line right, but gives each line a number three too
+    high, as it counts the lines of a page another way than the text layer. The values stay certain, and each source gets the
+    number of the line that holds its quote. The price basis alone keeps the first way of the check (see the module docstring),
+    so a basis cited three lines off is not made certain here."""
     d = document_from_spec("MU01")
     right = [v.source.line for v in values(d) if v.source is not None]
     for v in values(d):
@@ -225,7 +225,7 @@ def test_every_line_number_three_too_low_keeps_the_values_certain(madeup_out):
 
 
 def test_a_wrong_line_number_with_a_quote_that_is_not_printed_stays_uncertain(madeup_out):
-    """The repair of 7 December 2026 goes no further than the line number: with a wrong line and a quote that is printed nowhere,
+    """The correction of a source goes no further than its line number: with a wrong line and a quote that is printed nowhere,
     the article code stays uncertain, although MU01 prints it."""
     d = document_from_spec("MU01")
     d.lines[0].item_code.source = SourceRef(page=1, line=2, text="not printed anywhere")
@@ -326,8 +326,8 @@ def read_with_a_net_column(folder: Path, rows: list[dict[str, str]], spoil=None,
 
 
 def test_a_line_amount_given_as_the_net_price_is_left_out(tmp_path):
-    """The finding of 7 December 2026: a confirmation with the columns price, discount in percent and net amount of the line. The
-    model gave the amount as the net price of each line, so every line of more than one piece showed a price difference. The
+    """A confirmation with the columns price, discount in percent and net amount of the line. The model gave the amount as the net
+    price of each line (7 December 2026), so every line of more than one piece showed a price difference. The
     amount is the quantity times the price less the discount, and not that price itself, so the reader leaves it out and the
     price of the line is its unit price less its discount. The third line's amount equals its unit price by chance (2 pieces at
     50 percent)."""
@@ -643,7 +643,7 @@ def test_the_review_page_shows_a_marked_id_as_it_is():
     assert "regel 10 (2)" in _describe(row, "nl") and "line 10 (2)" in _describe(row, "en")
 
 
-# --- a scan read through its searchable copy (P31, Task 5) ---
+# --- a scan read through its searchable copy ---
 #
 # The service is given the pictures of the original and never the copy, and each value it gives is proven on a line of the searchable copy
 # (aid/readers/ocr_text.py). The real engine reads the made-up scan MU05, once per test session. What a real reading cannot be made to show
@@ -794,10 +794,10 @@ def test_a_photo_is_sent_as_one_png_turned_upright(tmp_path, monkeypatch):
 
 
 def test_a_tiff_of_several_pages_is_sent_with_every_page(tmp_path, monkeypatch):
-    """A scanner saves a document of several pages as one TIFF file, and the intake takes it (package P31, part 12a): the copy has a page for each frame, and
-    _load_picture of aid/readers/ocr_text.py takes a frame. The request of the copy shows the service every frame, in the order of the file, each as a PNG of its own
-    turned upright as OCR read it and no larger than PICTURE_SIDE on its longer side, so that a line on the second or the third page is a line the service can
-    give and a reading that has it is no incomplete reading (package P31, Task 8). A file of one frame, a PNG and a JPEG are one picture as before."""
+    """A scanner saves a document of several pages as one TIFF file, and the intake takes it: the copy has a page for each frame, and _load_picture of
+    aid/readers/ocr_text.py takes a frame. The request of the copy shows the service every frame, in the order of the file, each as a PNG of its own turned upright
+    as OCR read it and no larger than PICTURE_SIDE on its longer side, so that a line on the second or the third page is a line the service can give and a reading
+    that has it is no incomplete reading. A file of one frame, a PNG and a JPEG are one picture."""
     pages = [Image.new("RGB", (1200, 800), "white"), Image.new("RGB", (600, 900), "black"), Image.new("RGB", (2400, 3000), (128, 128, 128))]
     pages[0].save(tmp_path / "scan.tif", save_all=True, append_images=pages[1:])
     monkeypatch.setattr(ocr_text, "_engine", lambda: Engine(OcrReading(cells(100, "S99"), 0, 0)))
@@ -834,8 +834,8 @@ def test_a_copy_needs_its_original_beside_it_and_its_record(tmp_path, monkeypatc
 
 
 def test_a_pdf_with_text_is_read_as_before(madeup_out):
-    """MU01 has a text layer: its request holds the bytes of its PDF and no picture, with the instructions as they were (their sha256 is the one of 7 December), so that
-    the digest of the request names the recorded answer. So do the requests of the scan MU05 when it has no copy, and of a PNG screenshot: only a searchable copy is read
+    """MU01 has a text layer: its request holds the bytes of its PDF and no picture, with the instructions of a PDF with text (PLAIN_SYSTEM is their sha256), so that the
+    digest of the request names the recorded answer. So do the requests of the scan MU05 when it has no copy, and of a PNG screenshot: only a searchable copy is read
     through its pictures. Every recorded answer of the made-up set is still found."""
     request = reading_request(madeup_out / "MU01_conf.pdf")
     assert request.pdf == (madeup_out / "MU01_conf.pdf").read_bytes() and request.images == []
@@ -1095,7 +1095,7 @@ def test_a_second_look_is_taken_once_for_each_line_and_not_more_than_the_limit_a
     assert uncertain_values(doc) == [doc.lines[1].item_code, doc.lines[1].quantity, doc.lines[1].unit_price]
 
 
-# --- the lines a reading left out, asked once more (P31, Task 12e, row 4.2 of the table) ---
+# --- the lines a reading left out, asked once more ---
 #
 # The pipeline finds item codes of the order that stand on the document while no line of the reading carries them. With the setting
 # reread_missing_lines on it asks the service once more for those lines only (read_missing_lines): the lines it gives are added to the reading as
@@ -1114,8 +1114,8 @@ def reread_mu01(first: int, last: int) -> str:
 def test_the_request_for_some_lines_names_their_codes_and_is_the_request_of_the_document_otherwise(madeup_out):
     """The request for the lines of two codes holds the instructions, the document and the schema of the request for the whole document, byte for byte, and its user text
     goes on with one line for each code and says that these lines only are wanted: the system prompt, the PDF and the schema are the same, so that the route and the prompt
-    version are those of the reading. A request without codes is the request it always was, and the recorded answers are still found. Nothing is asked for no code, and the
-    lines of a cart page are never asked for."""
+    version are those of the reading. A request without codes is the plain request of the document, by which its recorded answer is found. Nothing is asked for no code,
+    and the lines of a cart page are never asked for."""
     path = madeup_out / "MU01_conf.pdf"
     plain, asked = reading_request(path), reading_request(path, codes=REREAD_CODES)
     assert (asked.system, asked.pdf, asked.images, asked.schema) == (plain.system, plain.pdf, plain.images, plain.schema)
@@ -1228,7 +1228,7 @@ def reread_mu05(first: int, last: int, shift: int = 0) -> str:
 def test_the_lines_asked_for_of_a_scan_are_proven_on_the_lines_of_its_copy(scan):
     """MU05 read as its first line only leaves KM-0502 and KM-0503 out. The service reads the pictures once more for those two (the original, byte for byte, the codes in the
     user text), and the reading that comes back is the reading of the whole scan: each value is proven on the OCR line that holds it (the page and line of the copy, whatever
-    numbers the service counted) and nothing is uncertain. A price the OCR did not read as the service gave it is uncertain, after the second look as before, and is the only
+    numbers the service counted) and nothing is uncertain. A price the OCR did not read as the service gave it is uncertain, also after the second look, and is the only
     value that is."""
     codes = ["KM-0502", "KM-0503"]
     client = FakeClient([reread_mu05(1, 3, shift=3)])
@@ -1262,7 +1262,7 @@ def test_the_response_names_the_prompt_its_request_carried(madeup_out, scan):
     assert pictures == replace(pictures, system=None) and plain not in repr(pictures)
 
 
-# --- the proof asks for a whole token and for the role of a value (P31, fix A, finding 2 of the second reader) ---
+# --- the proof asks for a whole token and for the role of a value ---
 
 ROW_WORDS = ["1", "KM-0501", "Filterelement", "10", "micron", "6", "st", "27,90", "1", "16-11-2026"]
 
@@ -1280,8 +1280,8 @@ def uncertain_names(doc: Document) -> list[str]:
 
 def test_a_unit_that_only_stands_inside_a_word_of_the_row_is_not_proven(tmp_path, monkeypatch):
     """On the row "1 KM-0501 Filterelement 10 micron 6 st 27,90" the unit "l" stands inside "Filterelement" and "m" inside "micron" and "Filterelement": as a
-    substring each was proven, though the row prints neither. A value with letters must stand as a whole token on a scan, with no letter or digit right before
-    or after it (a digit before a unit is the quantity, "6st"). The unit "st" is proven, also when OCR dropped the space ("6st")."""
+    substring each would be proven, though the row prints neither. A value with letters must stand as a whole token on a scan, with no letter or digit right
+    before or after it (a digit before a unit is the quantity, "6st"). The unit "st" is proven, also when OCR dropped the space ("6st")."""
     for unit in ("l", "m", "e", "ment"):
         doc = read_row(tmp_path / f"u_{unit}", monkeypatch, ROW_WORDS, "KM-0501", quantity="6", unit=unit, unit_price="27,90")
         assert uncertain_names(doc) == ["unit"], unit
@@ -1291,8 +1291,8 @@ def test_a_unit_that_only_stands_inside_a_word_of_the_row_is_not_proven(tmp_path
 
 
 def test_an_item_code_that_is_the_start_of_a_longer_code_is_not_proven(tmp_path, monkeypatch):
-    """The row prints KM-1001A, a code of its own, and the service says KM-1001: as a substring the code was proven, and so was every value of the row, which
-    holds the code. A code must stand as a whole token, so the code is uncertain, and so is every other value of the row that holds it."""
+    """The row prints KM-1001A, a code of its own, and the service says KM-1001: as a substring the code would be proven, and so would every value of the
+    row, which holds the code. A code must stand as a whole token, so the code is uncertain, and so is every other value of the row that holds it."""
     words = ["2", "KM-1001A", "Slang", "5", "st", "3,00", "1", "16-11-2026"]
     doc = read_row(tmp_path / "longer", monkeypatch, words, "KM-1001", quantity="5", unit="st", unit_price="3,00")
     assert uncertain_names(doc) == ["item_code", "quantity", "unit", "unit_price"]
@@ -1303,7 +1303,7 @@ def test_an_item_code_that_is_the_start_of_a_longer_code_is_not_proven(tmp_path,
 def test_a_quantity_must_stand_next_to_the_unit_the_reading_gives(tmp_path, monkeypatch):
     """The row has "10 micron" in its description and "6 st" for the quantity. The service says quantity 10 and unit st: 10 stands on the row, but not next to
     "st", so it is not proven; 6 stands next to it, with a space or without. When the unit the reading gives does not stand on the row as a whole token (here
-    "l"), the rule of today holds and the quantity is proven by standing on the row."""
+    "l"), the plain match of a number holds and the quantity is proven by standing on the row."""
     assert uncertain_names(read_row(tmp_path / "ten", monkeypatch, ROW_WORDS, "KM-0501", quantity="10", unit="st")) == ["quantity"]
     assert uncertain_names(read_row(tmp_path / "six", monkeypatch, ROW_WORDS, "KM-0501", quantity="6", unit="st")) == []
     before = ["1", "KM-0501", "Filterelement", "10", "micron", "st", "6", "27,90", "1", "16-11-2026"]
@@ -1312,5 +1312,5 @@ def test_a_quantity_must_stand_next_to_the_unit_the_reading_gives(tmp_path, monk
     glued = ["1", "KM-0501", "Filterelement", "10", "micron", "6st", "27,90", "1", "16-11-2026"]
     assert uncertain_names(read_row(tmp_path / "glued", monkeypatch, glued, "KM-0501", quantity="6", unit="st")) == []
     assert uncertain_names(read_row(tmp_path / "glued10", monkeypatch, glued, "KM-0501", quantity="10", unit="st")) == ["quantity"]
-    # the unit is no token of the row: today's rule, the number stands on the row
+    # the unit is no token of the row: the plain match of a number holds, and 10 stands on the row
     assert uncertain_names(read_row(tmp_path / "nounit", monkeypatch, ROW_WORDS, "KM-0501", quantity="10", unit="l")) == ["unit"]

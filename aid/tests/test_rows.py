@@ -1,7 +1,6 @@
-"""Tests of the foundation of the settings redesign (plan of 3 December 2026, Task 0): the inline icons and the status row of
-aid/review/rows.py, the style variables --ia-* that aid/review/look.py sets from today's tokens (IA_TOKENS_CSS), the empty
-constants into which each lane of the build writes its style rules, joined into PAGE_CSS in their order, and the anchors in
-aid/review/i18n.py under which each lane adds its words."""
+"""Tests of what the parts of the settings tab share: the inline icons and the status row of aid/review/rows.py, the style variables
+--ia-* that aid/review/look.py sets from its tokens (IA_TOKENS_CSS), the constants that hold the style rules of each part, joined
+into PAGE_CSS in their order, and the anchors in aid/review/i18n.py under which the words of each part stand."""
 import ast
 import re
 import subprocess
@@ -18,7 +17,7 @@ VARIABLES = ("--ia-ground --ia-surface --ia-surface-2 --ia-tint --ia-ink --ia-mu
              "--ia-accent --ia-accent-hover --ia-accent-tint --ia-on-accent --ia-rail --ia-rail-ink --ia-rail-muted --ia-rail-active "
              "--ia-rail-mark --ia-ring --ia-done --ia-done-tint --ia-attention --ia-attention-tint --ia-problem --ia-problem-tint "
              "--ia-waiting --ia-waiting-tint --ia-radius-s --ia-radius-m --ia-radius-l --ia-shadow").split()
-LANES = ("RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS")
+PARTS = ("RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS")
 ANCHORS = ("looks", "rail", "rules", "suppliers", "mailbox", "exact", "state")
 REVIEW = Path(look.__file__).parent
 
@@ -79,9 +78,9 @@ def test_rows_needs_no_page_library():
 
 
 def test_tokens_css_names_every_variable():
-    """Each of the 31 variables of the redesign is defined once in IA_TOKENS_CSS, on :root, from today's tokens, so that the
-    default look shows the new rules in today's colours; the rail of the default look is today's surface with the ink of today and
-    the chosen item in the accent tint."""
+    """Each of the 31 variables is defined once in IA_TOKENS_CSS, on :root, from the tokens of look.py, so that the default look
+    shows the rules in the colours of those tokens; the rail of the default look is the surface with the ink of the page and the
+    chosen item in the accent tint."""
     css = look.IA_TOKENS_CSS
     defined = re.findall(r"(--ia-[a-z0-9-]+)\s*:", css)
     assert sorted(defined) == sorted(VARIABLES) and len(defined) == len(set(defined)) == 31
@@ -102,14 +101,14 @@ def test_tokens_css_names_every_variable():
     assert value["--ia-shadow"] == look.CARD_SHADOW
 
 
-def test_page_css_holds_the_lane_constants_in_order():
-    """PAGE_CSS ends with IA_TOKENS_CSS and then the constant of each lane, in the order of the plan; each lane's constant is
-    defined in a block of its own, under a comment that names its lane, at least five unchanged lines from the next, so that two
-    lanes that work at the same time change different lines of look.py. The round 2 layers and the buyer workspace styles follow."""
-    from aid.tests.test_round2_frame import LANES as ROUND2
-    joined = look.IA_TOKENS_CSS + "".join(getattr(look, name) for name in LANES)
-    assert look.PAGE_CSS.endswith(joined + "".join(getattr(look, name) for name in ROUND2) + look.BUYER_WORKSPACE_CSS)
-    assert all(isinstance(getattr(look, name), str) for name in LANES)
+def test_page_css_holds_the_settings_constants_in_order():
+    """PAGE_CSS ends with IA_TOKENS_CSS and then the constant of each part of the settings tab, in this order; each part's constant
+    is defined in a block of its own, under a comment that names the part, at least five lines from the next. The parts of the page
+    and the buyer workspace styles follow."""
+    from aid.tests.test_page_frame import PARTS as PAGE_PARTS
+    joined = look.IA_TOKENS_CSS + "".join(getattr(look, name) for name in PARTS)
+    assert look.PAGE_CSS.endswith(joined + "".join(getattr(look, name) for name in PAGE_PARTS) + look.BUYER_WORKSPACE_CSS)
+    assert all(isinstance(getattr(look, name), str) for name in PARTS)
     source = (REVIEW / "look.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     lines = source.splitlines()
@@ -117,27 +116,27 @@ def test_page_css_holds_the_lane_constants_in_order():
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             where.setdefault(node.targets[0].id, (node.lineno, node.end_lineno))
-    assert [name for name in where if name in LANES] == list(LANES)
-    for name in LANES:
+    assert [name for name in where if name in PARTS] == list(PARTS)
+    for name in PARTS:
         start, _ = where[name]
         above = lines[start - 2]
-        assert above.startswith("#") and "lane" in above.lower(), (name, above)
-    for before, after in zip(LANES, LANES[1:]):
+        assert above.startswith("# part of the settings tab,"), (name, above)
+    for before, after in zip(PARTS, PARTS[1:]):
         assert where[after][0] - 1 - where[before][1] >= 5, (before, after)
-    [join, _round2] = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
-                       and node.target.id == "PAGE_CSS"]
+    [join, _page_parts] = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
+                          and node.target.id == "PAGE_CSS"]
 
     def names(node) -> list[str]:
         if isinstance(node, ast.BinOp):
             return names(node.left) + names(node.right)
         return [node.id] if isinstance(node, ast.Name) else ["?"]
-    assert names(join.value) == ["IA_TOKENS_CSS", *LANES]
+    assert names(join.value) == ["IA_TOKENS_CSS", *PARTS]
     assert join.lineno > where["STATE_CSS"][1]
 
 
-def test_i18n_holds_an_anchor_for_each_lane_in_each_language():
-    """Under the comment "# settings redesign: <lane>" in each language block each lane adds its words, so that lanes at work at
-    the same time change different lines of i18n.py; five blank lines stand before each next anchor, under the words a lane added."""
+def test_i18n_holds_an_anchor_for_each_settings_part_in_each_language():
+    """Under the comment "# settings tab: <part>" in each language block stand the words of each part of the settings tab; five
+    blank lines stand before each next anchor."""
     from aid.review import i18n
     lines = (REVIEW / "i18n.py").read_text(encoding="utf-8").splitlines()
     tree = ast.parse("\n".join(lines))
@@ -145,7 +144,7 @@ def test_i18n_holds_an_anchor_for_each_lane_in_each_language():
     blocks = {key.value: (value.lineno, value.end_lineno) for key, value in zip(strings.value.keys, strings.value.values)}
     assert set(blocks) == set(i18n.STRINGS) == {"nl", "en"}
     for language, (first, last) in blocks.items():
-        found = [at for at in range(first, last) if lines[at - 1].strip().startswith("# settings redesign:")]
-        assert [lines[at - 1].strip() for at in found] == [f"# settings redesign: {anchor}" for anchor in ANCHORS], language
+        found = [at for at in range(first, last) if lines[at - 1].strip().startswith("# settings tab:")]
+        assert [lines[at - 1].strip() for at in found] == [f"# settings tab: {anchor}" for anchor in ANCHORS], language
         for one, two in zip(found, found[1:]):
             assert two - one >= 6 and all(not lines[at - 1].strip() for at in range(two - 5, two)), (language, one, two)

@@ -218,14 +218,14 @@ def tick_rows(listed: list[tuple[str, str, list[tuple[str, str]]]]) -> list[tupl
 
 def table_rows(listed: list[tuple[str, str, list[tuple[str, str]]]], open_: list[Change], store: PoStore, cases_root: Path,
                language: str) -> list[dict]:
-    """The rows of the table of the list as round 2 of the page draws it (aid/review/page.py, hand_table_drawn), one per row of the
-    blocks given (blocks, made of open_) in their order, each a dict: "value" (as tick_rows gives it), "label" (the tick box's label
-    of tick_rows), "order" (the PO number; None for an article price), "supplier" (as the block's heading names it for a PO line, as
-    the price list or the case that asked it names it for an article price; "" for none), "line", "item" (the item code as row_text
-    shows it, or the article code), "field" (the words of the kind of value), "old" and "new" (as row_text shows them; the new value
-    of an article price put back to the price before it reads that), "back" (a put-back), "tryout" (a change of try-out documents),
-    "note" (what the row's text says after the change itself: the note of a print or of the button, "" for none) and "copies" (the
-    copy parts of copy_parts, by part). A row whose change is not among open_ is left out."""
+    """The rows of the table of the list as the page draws it (aid/review/page.py, hand_table_drawn), one per row of the blocks
+    given (blocks, made of open_) in their order, each a dict: "value" (as tick_rows gives it), "label" (the tick box's label of
+    tick_rows), "order" (the PO number; None for an article price), "supplier" (as the block's heading names it for a PO line, as
+    the price list or the case that asked it names it for an article price; "" for none), "line", "item" (the item code as
+    row_text shows it, or the article code), "field" (the words of the kind of value), "old" and "new" (as row_text shows them;
+    the new value of an article price put back to the price before it reads that), "back" (a put-back), "tryout" (a change of
+    try-out documents), "note" (what the row's text says after the change itself: the note of a print or of the button, "" for
+    none) and "copies" (the copy parts of copy_parts, by part). A row whose change is not among open_ is left out."""
     strings = STRINGS[language]
     by_value = {"+".join(change.ids): change for change in open_}
     labels = dict((value, label) for label, value in tick_rows(listed))
@@ -495,10 +495,10 @@ def _value(value: str | None, kind: str, language: str) -> str:
 
 
 def _day_or_week(text: str, language: str) -> str:
-    """A day as dd-mm-yyyy, a week as its name and its days, "week 47 (2026): 16-11-2026 t/m 20-11-2026" ("to" in English), anything
-    else as it is. The days of a week are those the comparison counts for it (date_span of aid/comparison.py: Monday to Friday of
-    the ISO week), so that the page never shows other days than the aid compares with; a week that date_span refuses (one that does
-    not exist) shows by its name alone, as it did before the days were shown. Every delivery date of the page goes through here."""
+    """A day as dd-mm-yyyy, a week as its name and its days, "week 47 (2026): 16-11-2026 t/m 20-11-2026" ("to" in English),
+    anything else as it is. The days of a week are those the comparison counts for it (date_span of aid/comparison.py: Monday to
+    Friday of the ISO week), so that the page never shows other days than the aid compares with; a week that date_span refuses
+    (one that does not exist) shows by its name alone. Every delivery date of the page goes through here."""
     if day := _DAY.fullmatch(text):
         return f"{day[3]}-{day[2]}-{day[1]}"
     if week := _WEEK.fullmatch(text):
@@ -746,10 +746,10 @@ def confirmations_text(found: list[dict], cases_root: Path, language: str) -> st
 
 
 def confirmations_table(found: list[dict], cases_root: Path, language: str) -> str:
-    """The confirmations as one table (round 2, design section 8, the picture invoeren), from the same data as confirmation_lines:
-    a head (Datum, Inkooporder, Leverancier, Bestand, Opmerking) and a row per confirmation with its day, its order, the supplier
-    its case's result names (empty without one), its file, and as its note "alleen bijvoegen: er staat nog iets open" with the icon
-    of attention while the status is not to be set yet, or the try-out's mark; every text escaped; "" when there is none."""
+    """The confirmations as one table, from the same data as confirmation_lines: a head (Datum, Inkooporder, Leverancier, Bestand,
+    Opmerking) and a row per confirmation with its day, its order, the supplier its case's result names (empty without one), its
+    file, and as its note "alleen bijvoegen: er staat nog iets open" with the icon of attention while the status is not to be set
+    yet, or the try-out's mark; every text escaped; "" when there is none."""
     if not found:
         return ""
     from aid.review.rows import ICONS
@@ -820,17 +820,17 @@ def _put_back_note(deps: Deps, row_id: str, now: datetime, language: str, fresh:
 
 
 def _other_before(deps: Deps, put: Change, found: list[Change], language: str) -> str:
-    """The sentence after the note of a put-back made now, when the aid's own records give another value for what Exact held before
-    the change than the one the put-back names (the old value of the change's row, which is the purchase order's as the aid read
-    it): the value of the last change of the place that was entered or seen before the change put back, by the marks, else the
-    value that the order as it stands shows (by_hand.shown_now) when that is neither the value entered nor the value the put-back
-    names; "" when the records give no other value. The put-back itself names the row's value, as before. The sentence is for the
+    """The sentence after the note of a put-back made now, when the aid's own records give another value for what Exact held
+    before the change than the one the put-back names (the old value of the change's row, which is the purchase order's as the aid
+    read it): the value of the last change of the place that was entered or seen before the change put back, by the marks, else
+    the value that the order as it stands shows (by_hand.shown_now) when that is neither the value entered nor the value the
+    put-back names; "" when the records give no other value. The put-back itself names the row's value. The sentence is for the
     put-back of a change of the list alone. The put-back of a write that a program made in a system names the value the program
     read there before it wrote, or none when the field was empty (read_before of aid/execution/writer.py): that is no reading of
     the purchase order that the aid's records could set right, so it has no such sentence, and neither has a put-back that names
     no value. A change that the aid put into Exact through a route, while the records still speak for it (exact_route.route_read:
-    still marked "entered" by "exact" by the list's own reading of `found`, and a verified line of the route's log for the entry put
-    back), is judged by what the route read in Exact before that write: the sentence names that value, with the route as its
+    still marked "entered" by "exact" by the list's own reading of `found`, and a verified line of the route's log for the entry
+    put back), is judged by what the route read in Exact before that write: the sentence names that value, with the route as its
     source, when it differs from the put-back's, and when the route read an empty field or nothing, a sentence of its own says so;
     the row of the put-back on the list names the same (exact_route.doubt_of), and the button of the tab never writes a put-back.
     Without such a reading the records above are asked, as for any change."""

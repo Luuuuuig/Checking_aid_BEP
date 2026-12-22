@@ -1,12 +1,12 @@
 """The made-up document set: purchase orders, order confirmations and cart pages drawn from the specs.
 
-Real company documents may not be used until a written permission exists, so the tests and the model bake-off run
-on this set. Each case is one JSON spec in aid/madeup/spec (MadeUpSpec). generate() draws every case into a folder:
-for a confirmation case the PO PDF of each version in the fixed layout po_madeup and the supplier's confirmation in
-one of six layouts; for a cart case the saved cart page (and a screenshot of it) with the PO export it is checked
+Real company documents may not be used until a written permission exists, so the tests and the model bake-off run on
+this set. Each case is one JSON spec in aid/madeup/spec (MadeUpSpec). generate() draws every case into a folder: for
+a confirmation case the PO PDF of each version in the fixed layout po_madeup and the supplier's confirmation in one
+of six layouts; for a cart case the saved cart page (and a screenshot of it) with the PO export it is checked
 against. write_references() writes the reference answer of every case. Its labels are worked out from the values
-under the comparison rules of the scoring manual (docs/process/Scoring_Manual_Draft_2026-10-21.md, sections 2 and 3)
-and must agree with the differences each spec declares. aid/madeup/README.md describes the cases.
+under the scoring rules of the evaluation (aid/madeup/README.md, "The references"), by compare_field below and not by
+aid/comparison.py, and must agree with the differences each spec declares. aid/madeup/README.md describes the cases.
 
     python3 -m aid.madeup.generate --spec aid/madeup/spec --out aid/madeup/out
 
@@ -51,8 +51,8 @@ DeliveryDate = Annotated[str, StringConstraints(pattern=r"^\d{4}-W\d{2}$|^\d{4}-
 LAYOUT_LANGUAGE = {"table_nl": "nl", "merged": "nl", "total_only": "nl", "scan": "nl", "table_de": "de", "text_en": "en"}
 
 # Item codes are KM-<block><two-digit line number>, the block being the case number. MU01 and CART02 keep the codes
-# the plan's later tests name (blocks 10 and 20), so MU10 and MU20 take the blocks MU01 and CART02 would have had
-# under the rule, and CART01 takes 21. Every code belongs to one case.
+# that the tests name (blocks 10 and 20), so MU10 and MU20 take the blocks MU01 and CART02 would have had under the
+# rule, and CART01 takes 21. Every code belongs to one case.
 ITEM_BLOCKS = {"MU01": "10", "MU10": "01", "MU20": "22", "CART01": "21", "CART02": "20"}
 
 
@@ -149,7 +149,7 @@ class MadeUpSpec(_Spec):
 
     @model_validator(mode="after")
     def _conventions(self):
-        """PO numbers 2501NN and 2502NN, suppliers S01 to S22 and the item-code blocks, which later tests rely on."""
+        """PO numbers 2501NN and 2502NN, suppliers S01 to S22 and the item-code blocks, which the tests rely on."""
         if (self.confirmation is None) == (self.cart is None):
             raise ValueError("a case has either a confirmation or a cart")
         number, cart = int(self.case_id[-2:]), self.case_id.startswith("CART")
@@ -248,7 +248,8 @@ class Text:
 
 @dataclass
 class Row:
-    """One line of text on a page. Task 5's extract_lines numbers these lines from 1 per page, top to bottom."""
+    """One line of text on a page. extract_lines of aid/readers/pdf_text.py numbers these lines from 1 per page, top to
+    bottom."""
     texts: list[Text]
     ref: str | None = None                       # what the row shows, for the references: "line <id>" or a header field
     gap: float = 0                               # extra space above the row
@@ -780,7 +781,8 @@ def _span(value: str) -> tuple[date, date]:
 
 
 def compare_field(field: str, po: PoLine, line: DocumentLine, noun: str) -> tuple[str, str, str]:
-    """(label, kind, note) of one field of a matched line pair, by the scoring manual's section 3."""
+    """(label, kind, note) of one field of a matched line pair, by the comparison rules (see the
+    module docstring)."""
     if field == "unit":
         if line.unit is None:
             return "missing on the confirmation", "missing on the document", f"no unit on the {noun} line"
@@ -867,7 +869,7 @@ def _extra_items(spec: MadeUpSpec, version: PoVersion, where: dict[str, str]) ->
 
 
 def _required_item(spec: MadeUpSpec, where: dict[str, str]) -> Item:
-    """The Incoterm, the required information of the scoring manual; a cart page is not checked for it."""
+    """The Incoterm, the only required information; a cart page is not checked for it."""
     if spec.cart:
         return Item("required information", "required_info", "not applicable",
                     note="the pre-check compares price, quantity and unit only (design, section 4)")

@@ -41,12 +41,12 @@ and prints the sha256 and the md5 of the package with the release page, for the 
 release page gives a SHA-256 from 3.13.12 and 3.14.3 on, an MD5 before). python.org gives no Windows files for the releases after
 3.11.9 and after 3.12.10 (and after 3.13.17): on a 404 the build says so and names a version that has one, of the same minor
 version, for a Python of python.org or for --python-zip. pip is called once, with the running interpreter, into
-python/Lib/site-packages, with aid/requirements.txt as it is, the Anthropic library included (since 26 November, so that Foundry
-and the stand-in for Copilot work from the folder too; Azure OpenAI needs no Anthropic library); since this Python and this
-Windows resolve the packages, every package that Windows and this Python version need is installed. A failing
-pip ends the build with pip's exit code. pip compiles nothing (a compiled file holds the folder it was compiled in), and the console
-scripts it puts beside the packages, which hold the path of the builder's Python and are not used, are removed: no file of the
-folder holds an absolute path or the value of a setting.
+python/Lib/site-packages, with aid/requirements.txt as it is, the Anthropic library included (so that Foundry and the stand-in for
+Copilot work from the folder too; Azure OpenAI needs no Anthropic library); since this Python and this Windows resolve the packages,
+every package that Windows and this Python version need is installed. A failing pip ends the build with pip's exit code. pip
+compiles nothing (a compiled file holds the folder it was compiled in), and the console scripts it puts beside the packages, which
+hold the path of the builder's Python and are not used, are removed: no file of the folder holds an absolute path or the value of a
+setting.
 The ._pth file (pth_text) gives the embeddable Python its library, its own folder, Lib/site-packages and the folder app, and runs
 import site. A ._pth file alone does not keep the user's own site-packages and Python's environment variables out (CPython applies
 it after it has read them), so every Python the folder starts runs with -I: the start files, the launcher commands below, and the
@@ -299,8 +299,8 @@ DEMO_ALREADY_RUNNING = "De demonstratie draait al. De pagina wordt geopend."
 # The demonstration could not start. The reason is in the folder demo, in logs, in the file start.log.
 DEMO_NOT_STARTED = "De demonstratie kon niet starten. De reden staat in de map demo, in logs, in het bestand start.log."
 # The previous demonstration could not be removed: a file in the folder demo is still open, for example in Excel. Close that file
-# and double-click Demonstratie starten again. (Windows keeps a file that a program has open locked: a sample of demo\voorbeelden
-# left open in Excel during a rehearsal.)
+# and double-click Demonstratie starten again. (Windows keeps a file that a program has open locked, such as a sample of
+# demo\voorbeelden left open in Excel.)
 DEMO_IN_USE = ("De vorige demonstratie kon niet worden verwijderd: een bestand in de map demo is nog geopend, bijvoorbeeld in Excel. "
                "Sluit dat bestand en dubbelklik opnieuw op Demonstratie starten.")
 # The demonstration cannot write in this folder. Put the folder where you may write, for example in your own Documents folder.

@@ -1,8 +1,8 @@
-"""Tests of round 2 of the page redesign (plan of 4 December 2026), Task 5, the other tabs: "In Exact invoeren" as one table whose
-ticks reach today's group of tick boxes, kept as a hidden carrier, with the handled changes as one list to pick from; "Bestanden" with a
-drop zone of 120 px whose words follow the page's language; "Prijslijst" with "Instellen" beside the notice of columns not set, and its
-workflow in two columns. Through the handlers by name as the page holds them, and the style rules and the script of the page as text:
-no browser. Every case, change and price is made up."""
+"""Tests of the tabs "In Exact invoeren", "Bestanden" and "Prijslijst": "In Exact invoeren" as one table whose ticks reach the group
+of tick boxes, kept as a hidden carrier, with the handled changes as one list to pick from; "Bestanden" with a drop zone of 120 px
+whose words follow the page's language; "Prijslijst" with "Instellen" beside the notice of columns not set, and its workflow in two
+columns. Through the handlers by name as the page holds them, and the style rules and the script of the page as text: no browser.
+Every case, change and price is made up."""
 import html
 import re
 from datetime import datetime
@@ -23,7 +23,8 @@ def bound(page, name: str) -> list:
 
 
 def handler(page, name: str):
-    """The function of that name, as the first of its listeners runs it (a function of the lane is bound after several events)."""
+    """The function of that name, as the first of its listeners runs it (some functions of these tabs are bound after several
+    events)."""
     return bound(page, name)[0].fn
 
 
@@ -62,11 +63,11 @@ def heads_of(table: str) -> list[str]:
 # --- In Exact invoeren ---
 
 def test_the_hand_table_holds_one_row_per_choice_with_its_value(tmp_path, madeup_out):
-    """The open changes stand as one table (hand-table, gr.HTML, a frame that scrolls inside): a row per tick box of today's group,
-    in its order, each carrying the tick box's value (data-value) so that a tick in the table finds its box; the columns tick,
-    Inkooporder, Leverancier, Regel, Artikel, Veld, Oud, Nieuw; the order number, the item code and the new value are the copy buttons
-    of today (hand_list.copy_parts), the values themselves; a week is no value to paste and stays text. hand_table_drawn draws it
-    after every listener whose output is the group: the reads of the list, its presses and the language switch."""
+    """The open changes stand as one table (hand-table, gr.HTML, a frame that scrolls inside): a row per tick box of the group
+    hand-rows, in its order, each carrying the tick box's value (data-value) so that a tick in the table finds its box; the columns
+    tick, Inkooporder, Leverancier, Regel, Artikel, Veld, Oud, Nieuw; the order number, the item code and the new value are the copy
+    buttons (hand_list.copy_parts), the values themselves; a week is no value to paste and stays text. hand_table_drawn draws it after
+    every listener whose output is the group: the reads of the list, its presses and the language switch."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
     listed = shown(page, "list_opened", "nl")
@@ -74,14 +75,14 @@ def test_the_hand_table_holds_one_row_per_choice_with_its_value(tmp_path, madeup
     assert heads_of(table) == ["Aanvinken", "Inkooporder", "Leverancier", "Regel", "Artikel", "Veld", "Oud", "", "Nieuw"]
     rows = rows_of(table)
     assert [row["value"] for row in rows] == [value for _, value in listed["rows"]["choices"]]
-    assert [row["name"] for row in rows] == [text for text, _ in listed["rows"]["choices"]]       # the tick box named as today's
+    assert [row["name"] for row in rows] == [text for text, _ in listed["rows"]["choices"]]       # the tick box named as the group's
     assert [row["cells"] for row in rows] == [
         ["250108", "S08", "1", "KM-0801", "Prijs", "12,50", "→", "12,70"],
         ["250114", "S14", "1", "KM-1401", "Leverdatum", "16-11-2026", "→", "week 48 (2026): 23-11-2026 t/m 27-11-2026"],
         ["Artikelprijs", "S08", "", "KM-0801", "Inkoopprijs", "onbekend", "→", "12,70"]]
     assert [row["copies"] for row in rows] == [["250108", "KM-0801", "12,70"], ["250114", "KM-1401"], ["KM-0801", "12,70"]]
     assert [row["note"] for row in rows] == ["", "", ""] and not any(row["ticked"] for row in rows)
-    assert 'aria-label="Kopieer 12,70, nieuwe waarde"' in table                                     # the copy button's name of today
+    assert 'aria-label="Kopieer 12,70, nieuwe waarde"' in table                                     # the copy button's name
     assert table.index('id="hand-tick-all-box"') < table.index("<thead>")                          # the tick-all above the head
     element = block(page, "hand-table")
     assert isinstance(element, gr.HTML) and "ia-scroll" in element.elem_classes
@@ -111,14 +112,14 @@ def test_a_note_and_a_put_back_stand_with_their_row(tmp_path, madeup_out):
 
 
 def test_a_tick_in_the_table_reaches_the_hidden_group():
-    """The page's script (PAGE_JS, one block of its own at its end) ticks the box of today's group whose value the table's row carries,
-    and dispatches its input and change events, so that tick_buttons and every press of today read the ticks as before; it draws the
+    """The page's script (PAGE_JS, one block of its own at its end) ticks the box of the group whose value the table's row carries, and
+    dispatches its input and change events, so that tick_buttons and every press of the tab read the ticks from the group; it draws the
     table's ticks from the group, the tick-all and the line "{n} van {m} aangevinkt" in the browser, and the copy buttons of the table
-    copy as today's do. The group stays in the page, hidden (a carrier)."""
+    copy the text each carries (data-copy). The group stays in the page, hidden (a carrier)."""
     script = look.PAGE_JS
-    start = script.index("// round 2, Task 5 (the other tabs)")
+    start = script.index("// The other tabs:")
     block_js = script[start:]
-    assert block_js.rstrip().endswith("}") and script.count("// round 2, Task 5 (the other tabs)") == 1
+    assert block_js.rstrip().endswith("}") and script.count("// The other tabs:") == 1
     for needed in ("#hand-rows", "#hand-table", "new Event('input', { bubbles: true })", "new Event('change', { bubbles: true })",
                    "hand-tick-all", "data-copy", "hand-copy-said", "dataset.ticked"):
         assert needed in block_js, needed
@@ -128,10 +129,10 @@ def test_a_tick_in_the_table_reaches_the_hidden_group():
 
 
 def test_ticks_survive_a_reload_of_the_list(tmp_path, madeup_out):
-    """Review Focus 4: the page's timer gives the tab's label and the line of new changes only, never the group nor the table, so a
-    tick stays through it; a read of the list again ("Lijst vernieuwen", the tab chosen) keeps the ticks the buyer made in the table of
-    rows still listed (the script keeps them and ticks them again each time the table is drawn anew, until a press of the tab); the
-    language switch keeps them as today (hand_relabel), and the table drawn after it shows them."""
+    """The page's timer gives the tab's label and the line of new changes only, never the group nor the table, so a tick stays through
+    it; a read of the list again ("Lijst vernieuwen", the tab chosen) keeps the ticks the buyer made in the table of rows still listed
+    (the script keeps them and ticks them again each time the table is drawn anew, until a press of the tab); the language switch keeps
+    them (hand_relabel), and the table drawn after it shows them."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
     [timer] = [one for one in page.blocks.values() if isinstance(one, gr.Timer)]
@@ -144,7 +145,7 @@ def test_ticks_survive_a_reload_of_the_list(tmp_path, madeup_out):
     assert relabelled[2]["value"] == [price, date]
     drawn = rows_of(handler(page, "hand_table_drawn")(relabelled[5], relabelled[2]["value"], "en"))
     assert [row["ticked"] for row in drawn] == [True, True, False]
-    script = look.PAGE_JS[look.PAGE_JS.index("// round 2, Task 5 (the other tabs)"):]
+    script = look.PAGE_JS[look.PAGE_JS.index("// The other tabs:"):]
     assert "dataset.read" in script and "hand.mine" in script
     assert "'#hand-actions .row > button, #hand-pairs button, #hand-done-row button'" in script     # a press forgets the ticks noted
     first, again = (re.search(r'data-read="([^"]+)"', handler(page, "hand_table_drawn")(listed["seen"], [], "nl")).group(1) for _ in range(2))
@@ -152,8 +153,9 @@ def test_ticks_survive_a_reload_of_the_list(tmp_path, madeup_out):
 
 
 def test_the_actions_are_enabled_only_while_something_is_ticked(tmp_path, madeup_out):
-    """The two actions above the table are inactive while nothing is ticked and carry the count once something is: today's
-    tick_buttons, on the change of the group, which a tick in the table now makes (no second handler on the same outputs)."""
+    """The two actions above the table are inactive while nothing is ticked and carry the count once something is:
+    tick_buttons does both, on the change of the group, which a tick in the table makes (no second handler on the same
+    outputs)."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     rows_box = block(page, "hand-rows")
     [f] = bound(page, "tick_buttons")
@@ -167,7 +169,7 @@ def test_the_actions_are_enabled_only_while_something_is_ticked(tmp_path, madeup
 
 
 def test_the_done_list_feeds_the_hidden_dropdown_both_ways(tmp_path, madeup_out):
-    """"Afgehandeld in de laatste 14 dagen" is one list to pick from (hand-done-list, a gr.Radio) with the choices of today's dropdown
+    """"Afgehandeld in de laatste 14 dagen" is one list to pick from (hand-done-list, a gr.Radio) with the choices of the dropdown
     "Afgehandelde wijziging", which stays as the hidden carrier of the two buttons' handlers: a pick sets the dropdown
     (hand_done_picked), and after every listener that fills the dropdown the list follows it (hand_done_followed), its choice kept
     while it is listed."""
@@ -189,7 +191,7 @@ def test_the_done_list_feeds_the_hidden_dropdown_both_ways(tmp_path, madeup_out)
     assert after(page, "hand_done_followed") == {"done_opened", "change_reopened", "change_put_back"}
     for f in bound(page, "hand_done_followed"):
         assert f.outputs == [radio] and f.inputs[1] is done and f.show_progress == "hidden"
-    # the bullets of today's text give way to the list; its heading and its sentence while nothing was handled stay
+    # the bullets of the text (hand-done) give way to the list; its heading and its sentence while nothing was handled stay
     assert "#hand-done ul { display: none; }" in look.OTHER_CSS
 
 
@@ -237,8 +239,8 @@ def test_the_drop_zone_words_are_text_in_a_style_string():
 
 def test_the_pricelist_setup_button_shows_with_the_notice_and_opens_part_3(tmp_path, madeup_out):
     """While the columns of the export of articles are not set, "Instellen" stands beside the notice that says so (pricelist_setup_shown,
-    after the listeners that show the notice); its press opens the tab Instellingen on Koppeling met Exact (pricelist_setup_opened)
-    and then the browser opens part 3's view by its own button, so that round 1's handler of that button runs as on a click."""
+    after the listeners that show the notice); its press opens the tab Instellingen on Koppeling met Exact (pricelist_setup_opened) and
+    then the browser opens part 3's view by its own button, so that the handler of that button runs as on a click."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     setup = block(page, "pricelist-setup")
@@ -279,8 +281,8 @@ def test_the_pricelist_body_has_two_columns(tmp_path, madeup_out):
 
 def test_the_language_switch_relabels_the_other_tabs(tmp_path, madeup_out):
     """In English the table's heads, its field words and the words of the tick-all, the handled changes, the drop zone and
-    "Instellen"; the one new listener of the lane on the switch is files_words_styled, which skips the queue; the others follow the
-    relabels of today after them."""
+    "Instellen"; the one listener of these words on the switch itself is files_words_styled, which skips the queue; the others are
+    chained after the tabs' own listeners of the switch."""
     page, prepared, d = tab_page(tmp_path, madeup_out)
     listed = shown(page, "list_opened", "en")
     table = handler(page, "hand_table_drawn")(listed["seen"], [], "en")
@@ -297,8 +299,8 @@ def test_the_language_switch_relabels_the_other_tabs(tmp_path, madeup_out):
 
 
 def test_other_css_keeps_the_bans():
-    """The bans of PAGE_CSS hold for the lane's rules: no hex colour, no !important, no overflow: hidden, no clip-path, no
-    prefers-color-scheme and nothing fetched; every colour, edge colour and shadow is a style variable."""
+    """The bans of PAGE_CSS hold for the rules of these tabs: no hex colour, no !important, no overflow: hidden, no
+    clip-path, no prefers-color-scheme and nothing fetched; every colour, edge colour and shadow is a style variable."""
     css = look.OTHER_CSS
     assert css.strip()
     for banned in ("!important", "overflow: hidden", "clip-path", "prefers-color-scheme", "http", "url(", "rgb(", "rgba(", "@import"):
@@ -309,10 +311,10 @@ def test_other_css_keeps_the_bans():
 
 
 def test_a_narrow_window_lets_the_other_tabs_run_on():
-    """Under 1100 px, and so at 200 percent zoom, the page may scroll (design section 9): the table of In Exact invoeren is as high as
-    its rows and scrolls only sideways, the two parts under it stand one under the other, the title of Bestanden keeps its words
-    whole, and the workflow of Prijslijst is one column, the comparison under it also once a list is viewed."""
-    from aid.tests.test_round2_frame import ONE_COLUMN, _blocks
+    """Under 1100 px, and so at 200 percent zoom, the page may scroll: the table of In Exact invoeren is as high as its rows and
+    scrolls only sideways, the two parts under it stand one under the other, the title of Bestanden keeps its words whole, and the
+    workflow of Prijslijst is one column, the comparison under it also once a list is viewed."""
+    from aid.tests.test_page_frame import ONE_COLUMN, _blocks
     narrow = dict(_blocks(look.OTHER_CSS)[ONE_COLUMN])
     assert narrow["#hand-table, #hand-table > .html-container, #hand-table > .html-container > div, #hand-table .ia-hand-frame, "
                   "#hand-table .ia-hand-scroll"] == {"flex": "none", "min-height": "0"}
@@ -323,7 +325,7 @@ def test_a_narrow_window_lets_the_other_tabs_run_on():
     assert whole["#files-head > .block:first-child"] == {"flex": "0 0 auto"}
 
 
-# --- the repair after the second reader (plan of 4 December 2026, Task 5) ---
+# --- words shown whole, the fit in the window, and the way to part 3 of "Koppeling met Exact" ---
 
 def test_the_drop_zone_words_stand_outside_the_tabs(tmp_path, madeup_out):
     """The page library builds a tab's content only once the tab is opened, so the style element of the drop zones' words stands in
@@ -341,11 +343,10 @@ def test_the_drop_zone_words_stand_outside_the_tabs(tmp_path, madeup_out):
 
 
 def test_both_pairs_keep_their_chosen_value_whole():
-    """Finding of the second reader: with both choose-and-confirm pairs shown, the dropdowns shrank and cut their value. Each
-    dropdown is 280 px wide, a pair as wide as its label, its dropdown and its button (which keep their words on one line), and the
-    two pairs stand on one line only where both fit, else one under the other; under 1100 px a pair's button may go under its
-    dropdown."""
-    from aid.tests.test_round2_frame import ONE_COLUMN, _blocks
+    """With both choose-and-confirm pairs shown, the dropdowns must not shrink and cut their value: each dropdown is 280 px wide, a
+    pair as wide as its label, its dropdown and its button (which keep their words on one line), and the two pairs stand on one
+    line only where both fit, else one under the other; under 1100 px a pair's button may go under its dropdown."""
+    from aid.tests.test_page_frame import ONE_COLUMN, _blocks
     whole = dict(_blocks(look.OTHER_CSS)[""])
     assert whole["#hand-pairs"]["flex-wrap"] == "wrap"
     assert whole["#hand-pairs > .row"] == {"flex": "0 1 auto", "width": "auto", "min-width": "auto", "flex-wrap": "nowrap",
@@ -358,9 +359,9 @@ def test_both_pairs_keep_their_chosen_value_whole():
 
 
 def test_set_up_opens_part_3_from_any_view_of_exact():
-    """Finding of the second reader: "Instellen" opens part 3 also when the section was left on another part's view (it presses
-    that view's own way back first, once, and then part 3's button in the overview), and when part 3's view is already open it
-    puts the focus on its way back, as opening it does."""
+    """"Instellen" opens part 3 also when the section was left on another part's view (it presses that view's own way back
+    first, once, and then part 3's button in the overview), and when part 3's view is already open it puts the focus on its way
+    back, as opening it does."""
     from aid.review.page import _PRICELIST_PART3_JS as script
     assert "#exact-back-articles" in script and "[id^=\"exact-back-\"]" in script
     assert "#exact-part-articles button.ia-exact-open" in script and ".focus(" in script
@@ -368,10 +369,10 @@ def test_set_up_opens_part_3_from_any_view_of_exact():
 
 
 def test_the_pricelist_workflow_keeps_to_the_top_and_fits_1280():
-    """Findings of the second reader: before a list is viewed the left column keeps to the top instead of spreading over the window;
-    below 1366 px (1280 x 720) the left column is 480 px, its parts a little closer, the column choices and "Bekijken" lower, so that
-    a viewed list fits the window."""
-    from aid.tests.test_round2_frame import ONE_COLUMN, TIGHT, _blocks
+    """Before a list is viewed the left column keeps to the top instead of spreading over the window; below 1366 px (1280 x 720) the
+    left column is 480 px, its parts a little closer, the column choices and "Bekijken" lower, so that a viewed list fits the
+    window."""
+    from aid.tests.test_page_frame import ONE_COLUMN, TIGHT, _blocks
     blocks = _blocks(look.OTHER_CSS)
     whole = dict(blocks[""])
     assert whole["#pricelist-body#pricelist-body"]["align-content"] == "start"
@@ -385,12 +386,12 @@ def test_the_pricelist_workflow_keeps_to_the_top_and_fits_1280():
     assert order.index(TIGHT) < order.index(ONE_COLUMN)            # one column under 1100 px outweighs the tight rule
 
 
-def test_the_polish_of_the_second_reader():
-    """A row's note is one line, its icon inline; the comparison of "Prijslijst" has quiet rows without a line under each (design
-    G2); under 1100 px the table of "In Exact invoeren" keeps its head and its sideways scrollbar in reach, at most 70 percent of
-    the window high; the tick-all with its count stands on the line of the two actions (the page's script moves it there from the
-    drawn table, and takes it away while no table is drawn)."""
-    from aid.tests.test_round2_frame import ONE_COLUMN, _blocks
+def test_the_details_of_the_tables_and_their_buttons():
+    """A row's note is one line, its icon inline; the comparison of "Prijslijst" has quiet rows without a line under each; under
+    1100 px the table of "In Exact invoeren" keeps its head and its sideways scrollbar in reach, at most 70 percent of the window
+    high; the tick-all with its count stands on the line of the two actions (the page's script moves it there from the drawn
+    table, and takes it away while no table is drawn)."""
+    from aid.tests.test_page_frame import ONE_COLUMN, _blocks
     whole = dict(_blocks(look.OTHER_CSS)[""])
     assert whole[".ia-hand-table tr.ia-hand-note .ia-icon"]["display"] == "inline-block"
     assert whole["#pricelist-table .table-container .body-cell:not(.cell-selected)"] == {"box-shadow": "none"}
@@ -398,16 +399,16 @@ def test_the_polish_of_the_second_reader():
     assert whole["#hand-actions > .ia-hand-tools"] == {"flex": "0 0 auto", "width": "auto", "padding": "0 0 0 10px"}
     narrow = dict(_blocks(look.OTHER_CSS)[ONE_COLUMN])
     assert narrow["#hand-table .ia-hand-scroll"] == {"max-height": "70vh"}
-    script = look.PAGE_JS[look.PAGE_JS.index("// round 2, Task 5 (the other tabs)"):]
+    script = look.PAGE_JS[look.PAGE_JS.index("// The other tabs:"):]
     assert "actions.prepend(fresh)" in script and "#hand-actions .ia-tick-all" in script
 
 
 def test_the_drop_zones_and_the_column_choices_of_prijslijst_show_their_words_whole():
-    """Found in the browser once the words of the drop zones were there from the start: the export's drop zone, 64 px high beside
-    its button, has room for its two lines of label only, which covered the words; it shows its label and no words of its own, and
-    the price list's drop zone, the width of the column, its label and the words under it. A column choice shows its value whole,
-    "(staat niet in het bestand)" included: its words 13 px, as the label beside it, with less room inside its edge."""
-    from aid.tests.test_round2_frame import _blocks
+    """The export's drop zone, 64 px high beside its button, has room for its two lines of label only, which would cover the
+    words: it shows its label and no words of its own, and the price list's drop zone, the width of the column, its label and the
+    words under it. A column choice shows its value whole, "(staat niet in het bestand)" included: its words 13 px, as the label
+    beside it, with less room inside its edge."""
+    from aid.tests.test_page_frame import _blocks
     whole = dict(_blocks(look.OTHER_CSS)[""])
     assert whole['#pricelist-export [data-testid="upload-text"]'] == {"display": "none"}
     assert '#pricelist-list [data-testid="upload-text"]::after' in whole and not any(

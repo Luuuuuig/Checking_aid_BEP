@@ -1,7 +1,7 @@
 {
  "about": [
   "What the made-up batch (python3 -B -m aid.demo) wrote with the code of e26bbb7: the record of aid/tests/made_up_batch.py,",
-  "whose docstring says how to make it again. A task that changes these files on purpose makes it again in the same commit and",
+  "whose docstring says how to make it again. A change that alters these files on purpose makes it again in the same commit and",
   "says why in the commit's message."
  ],
  "commit": "e26bbb7",

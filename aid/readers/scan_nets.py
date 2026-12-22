@@ -1,12 +1,12 @@
-"""The other safety nets of a scan, beside the page cut off at its edge (package P31, Task 16; section 6.4 of the design of 7 December 2026).
+"""The other safety nets of a scan, beside the page cut off at its edge.
 
 A value that cannot be proven on a line of the searchable copy of a scan (aid/readers/ocr_text.py) goes to the buyer by itself already: it is
 uncertain, and the comparison leaves it. That is not enough when the scan as a whole cannot be trusted, for the lines that are left would then be
-compared on a picture the aid could not read, and the rules would ask the supplier about "lines missing" that are printed. Section 6.4 of the design
-names the cases in which the whole case goes to the buyer with the reason in words; the page cut off at its edge is judged by aid/readers/cut_off.py
-(rule C01), and these three by the judges below, which the pipeline calls once the document is read (aid/pipeline.py, "More nets of a scan"; rules
-C02, C03 and C04). Each judge reads the searchable copy of a scan and its record, and nothing else but what it is given: none reads a picture again,
-none calls a service, and a PDF that is no copy has no record and is never judged.
+compared on a picture the aid could not read, and the rules would ask the supplier about "lines missing" that are printed. For four reasons the
+whole case therefore goes to the buyer, with the reason in words: a page cut off at its edge is judged by aid/readers/cut_off.py (rule C01), and the
+other three by the judges below, which the pipeline calls once the document is read (aid/pipeline.py, "More nets of a scan"; rules C02, C03 and
+C04). Each judge reads the searchable copy of a scan and its record, and nothing else but what it is given: none reads a picture again, none calls a
+service, and a PDF that is no copy has no record and is never judged.
 
 read_badly(copy, codes), rule C02: a page read badly. A page that holds item lines, a line of its record that holds an item code as a word of its own
 (the codes of the order and of the lines the reading gave, as for a page cut off at its edge), is read badly when MORE THAN HALF of the lines OCR read
@@ -24,7 +24,7 @@ and the whole case goes to the buyer. The reading holds no field for a total, so
   proven only when it is printed on the line's own row of the copy, the row of the text line that holds what the quantity's source quotes (_row_of of
   aid/proven_amounts.py), read at a confidence of at least MIN_CONFIDENCE, among the amounts of that row that are not its quantity or its discount or a
   percentage (the amounts of a row are found as that module finds them: two decimals, not after a minus sign). A line that prints a total and no price
-  (a confirmation of Task 14's kind) has no price to work the amount out from, and the one amount on its row is its amount; two are none. A line whose
+  (see aid/proven_amounts.py) has no price to work the amount out from, and the one amount on its row is its amount; two are none. A line whose
   quantity, price or price basis the reading marks unreadable, whose price basis is in doubt, or whose quantity is missing (a transport charge) leaves
   the document unjudged, as does any line whose amount is not so proven: both must be printed, and the lines found must be all of the amounts.
 - The total is an amount on a row of the copy, a row that is no row of a line, that holds a word of a total in Dutch, German or English (TOTAL_WORDS:
@@ -51,7 +51,7 @@ can be proven. The record of the copy says how each page was read (OcrPage), and
 - stands on its side after the turns: at least three of its boxes are on their side and more of them than are level, the module's own test for a quarter
   turn, still true when the turns are done; or
 - slopes by more than MAX_SLANT degrees, as its long boxes measure it (at least MIN_LONG of them, so that a stamp or a line of handwriting does not
-  decide), which is the angle that "the engine does not turn back"; or
+  decide), an angle that text recognition does not turn back; or
 - is, with every other page, a page from which text recognition read no box at all: a photo of nothing, or of a page too dark or too small to read. A
   blank page among pages that were read is no fault (the back of a sheet), so the judge does not name it.
 A record without pages (one an earlier version wrote) says nothing, and the judge cannot tell.

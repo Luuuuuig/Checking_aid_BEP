@@ -1,9 +1,9 @@
-"""The replies of the suppliers that are filed with a case, as the review page shows them above its decisions (row 4.42 of the table
-of P31, "the supplier answered"). It does not import the page library, so that it is tested on its own (aid/tests/test_review.py).
+"""The replies of the suppliers that are filed with a case, as the review page shows them above its decisions. It does not import
+the page library, so that it is tested on its own (aid/tests/test_review.py).
 
 file_answer of aid/pipeline.py files an e-mail that answers a question of the aid under <case root>/messages/replies/ (file_reply of
-aid/messaging), and the case comes back to the buyer with the item "supplier answered: read the reply". Until P31 the page showed
-nothing of the reply itself, and the buyer read it in his mailbox. replies_of gives the replies of a case for the view of the page
+aid/messaging), and the case comes back to the buyer with the item "supplier answered: read the reply". The page shows the reply
+itself, so that the buyer need not open the mailbox for it. replies_of gives the replies of a case for the view of the page
 (aid/review/app.py, CaseView.replies), and replies_html of aid/review/page.py draws them.
 
 A reply (Reply) is what the buyer needs to read it: who sent it, when, what it says and what it carries. The e-mail is read with the

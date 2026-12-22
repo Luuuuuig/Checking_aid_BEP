@@ -1,10 +1,10 @@
 """A try-out confirmation: a made-up order confirmation drawn from a purchase order that the PO store holds, with at most one change,
-so that the owner can try the whole chain on an order of the test account of Exact without a supplier and without the AI service (the
-plan's decision D15); and a try-out cart, a made-up cart page of that order for the pre-check in the browser (the last part
-below). Nothing made up may reach a supplier, the approver or the live system: the review page offers a try-out only in
-the test mode and while no authorization limit is set (the part "Proefdraaien" of aid/review/page.py), every try-out is read back
-before it leaves the page (checked_confirmation, below), no change of a try-out is one that the routing (aid/routing.py) asks a
-supplier about (no quantity and no missing line), and a case made from a try-out never sends a message (aid/tryout_mark.py).
+so that the owner can try the whole chain on an order of the test account of Exact without a supplier and without the AI service; and
+a try-out cart, a made-up cart page of that order for the pre-check in the browser (the last part below). Nothing made up may reach a
+supplier, the approver or the live system: the review page offers a try-out only in the test mode and while no authorization limit is
+set (the part "Proefdraaien" of aid/review/page.py), every try-out is read back before it leaves the page (checked_confirmation,
+below), no change of a try-out is one that the routing (aid/routing.py) asks a supplier about (no quantity and no missing line), and
+a case made from a try-out never sends a message (aid/tryout_mark.py).
 
 The document. confirmation_pdf draws the try-out with Row, Text and pdf_bytes of the made-up set (aid/madeup/generate.py), in the
 layout that the parser reads as table_nl (aid/readers/templates/table_nl.json), in Dutch as that layout is, whatever the page's

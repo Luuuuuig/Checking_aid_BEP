@@ -1,7 +1,7 @@
-"""Tests of the repairs after the merge of P26 and P27 into round 2 of the page redesign (5 December 2026): the states the fit audit
-did not open. "Uw regels" with the test mode on (its own addresses a row more) and with a change shown in the save bar, the form of
-a supplier after a save and with its removal question, and the comparison of "Prijslijst" with P27's block of what waits and its
-price column line above it. The rules of the page's style and its script are read as text: no browser."""
+"""Tests of how the settings tab and the tab "Prijslijst" fit one window in the states that take more room than usual: "Uw regels"
+with the test mode on (its own addresses a row more) and with a change shown in the save bar, the form of a supplier after a save
+and with its removal question, and the comparison of "Prijslijst" with the block of what waits and the line of the price column
+above it. The rules of the page's style and its script are read as text: no browser."""
 import re
 
 from aid.review import look
@@ -27,8 +27,8 @@ def rule_of(css: str, selector: str) -> str:
 # --- Uw regels ---
 
 def test_the_own_addresses_scroll_inside_a_box_of_three_lines_and_of_two_in_a_short_window():
-    """The test mode's own addresses no longer grow with every address (the demonstration's 23 made the section 1,129 px high):
-    the box holds three lines and scrolls inside itself, two lines in a window at most 800 px high."""
+    """The box of the test mode's own addresses does not grow with every address (23 addresses would make the section 1,129 px
+    high): it holds three lines and scrolls inside itself, two lines in a window at most 800 px high."""
     css = look.COMPACT_CSS
     plain = rule_of(css.split(TIGHT)[0], f"{S} #settings-own-addresses .block.ia-row textarea")
     assert "max-height: 72px" in plain and "overflow-y: auto" in plain
@@ -48,15 +48,16 @@ def test_with_the_test_mode_on_a_short_window_trims_the_headings_as_a_lower_one_
 
 
 def test_the_trimmed_padding_of_a_low_window_holds_for_uw_regels_only():
-    """The padding of a low window is trimmed for the section of the rules only; the other four sections keep round 2's."""
+    """The padding of a low window is trimmed for the section of the rules only; the other four sections keep theirs."""
     lower = block_of(look.COMPACT_CSS, LOWER)
     assert f"{S} > .tabitem {{" not in lower
     assert "padding-top: 0; padding-bottom: 4px" in rule_of(lower, f"{S} > .tabitem:has(#rules-compact)")
 
 
 def test_one_change_in_the_save_bar_stays_on_one_line_in_a_short_window():
-    """The detail of one change (a switch of P26 has a long name) stays on one line, cut with an ellipsis, so that the first
-    heading's row does not grow by a third line; the changed row carries its own mark."""
+    """The detail of one change (a tick such as "Leverdatum van de leverancier altijd overnemen" has a long name) stays on
+    one line, cut with an ellipsis, so that the first heading's row does not grow by a third line; the changed row carries
+    its own mark."""
     detail = rule_of(block_of(look.COMPACT_CSS, TIGHT), f"{S} #rules-savebar .ia-changes-detail")
     for part in ("flex: 1 1 100%", "min-width: 0", "overflow-x: clip", "white-space: nowrap", "text-overflow: ellipsis"):
         assert part in detail
@@ -71,7 +72,7 @@ def test_the_short_help_of_the_digest_time_takes_the_short_line_height():
 
 
 def test_a_ticked_switch_is_noted_for_the_focus_after_undo():
-    """After "Ongedaan maken" the focus goes back to the rule changed last; a switch of P26 is noted as a text field is."""
+    """After "Ongedaan maken" the focus goes back to the rule changed last; a tick is noted as a text field is."""
     js = look.PAGE_JS
     assert "closest('#rules-compact textarea, #rules-compact input[type=checkbox]')" in js
 
@@ -79,8 +80,9 @@ def test_a_ticked_switch_is_noted_for_the_focus_after_undo():
 # --- Leveranciers ---
 
 def test_the_supplier_form_is_tighter_in_a_short_window():
-    """With four ticks the form of a supplier did not fit after a save or with its removal question; in a window at most 800 px
-    high its fields stand closer, its buttons are lower, and the save button steps aside while the removal question stands."""
+    """With four ticks the form of a supplier would not fit a short window after a save or with its removal question; so in a
+    window at most 800 px high its fields stand closer, its buttons are lower, and the save button steps aside while the
+    removal question stands."""
     tight = block_of(look.COMPACT_CSS, TIGHT)
     assert "gap: 8px" in rule_of(tight, f"{S} #supplier-form > .form")
     assert "margin-top: -4px" in rule_of(
@@ -120,8 +122,9 @@ def test_the_price_column_line_stands_right_above_the_comparison():
 
 
 def test_the_text_blocks_of_the_tab_keep_their_first_glyph_whole():
-    """A text block of the tab scrolls inside itself (the page library's overflow: auto) and so cut the first pixel of a line's first
-    glyph; the block itself gets that pixel back as padding, without a shift. Not the block of what waits, which has its own."""
+    """A text block of the tab scrolls inside itself (the page library's overflow: auto) and would so cut the first pixel of a line's
+    first glyph; the block itself gets that pixel back as padding, without a shift. Not the block of what waits, which has its
+    own."""
     css = look.OTHER_CSS
     assert "padding-left: 2px; margin-left: -2px" in rule_of(css, "#pricelist-body .block:not(#pricelist-record):has(> div > div.prose)")
     assert "#pricelist-body .prose {" not in css

@@ -23,7 +23,7 @@ def test_missing_buyer_email_fails(tmp_path):
     with pytest.raises(ValueError, match="settings"): load_settings(p)
 
 
-# The tests below cover what the brief's rulings add to the two above.
+# The tests below cover the defaults in the example file, relative paths, and a settings file that does not validate.
 
 ADDRESSES_AND_FOLDERS = {"buyer_email", "aid_email", "approver_email", "cases_root", "po_store_root", "watched_folder"}
 PLACEHOLDERS = {"model"}                              # the example names no model: the one default is in settings.py
@@ -52,8 +52,8 @@ def test_the_example_holds_the_export_settings_with_their_defaults():
 
 
 def test_the_example_holds_the_test_mode_off():
-    """The test mode (Task 33) stands in the example with its default, off: a settings file made from the example is a real one. The
-    first settings file of the folder version turns it on (aid/portable.py)."""
+    """The test mode stands in the example with its default, off: a settings file made from the example is a real one. The first
+    settings file of the folder version turns it on (aid/portable.py)."""
     values = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     assert values["test_mode"] is False and list(values)[-1] == "test_mode"
     assert load_settings(Path("aid/settings.example.json")).test_mode is False and Settings.model_fields["test_mode"].default is False
@@ -189,7 +189,7 @@ def test_the_settings_load_without_the_pdf_libraries():
     assert done.returncode == 0 and done.stdout.strip() == "[]", done.stderr
 
 
-# --- no command builds the write route into Exact (ruling V10) ---
+# --- no command builds the write route into Exact ---
 
 ROUTE_SENTENCE = ('exact_base_url is set, but this version of the aid writes nothing in Exact: every change is prepared for the tab '
                   '"In Exact invoeren". Remove exact_base_url from the settings file.')
@@ -353,36 +353,37 @@ def test_the_reader_takes_the_two_services_and_their_five_settings(tmp_path):
         assert raised.value.fields == [field] and "made-up-key-0001" not in str(raised.value)
 
 
-# --- P26: the rules per supplier, the delivery date and the supplier's address (design of 4 December 2026) ---
+# --- the optional supplier settings: the rules per supplier, the delivery date and the supplier's address ---
 
-P26 = {"incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": [], "always_take_delivery_date": False,
-       "sender_as_supplier_address": False}
+SUPPLIER_RULES = {"incoterm_not_needed_suppliers": [], "price_taken_over_suppliers": [], "always_take_delivery_date": False,
+                  "sender_as_supplier_address": False}
 
 
-def test_the_four_settings_of_p26_are_off_by_default_and_the_example_shows_them():
-    """Each of the four settings of P26 is off by default (today's behaviour), and the example shows it with that default."""
+def test_the_four_supplier_rule_settings_are_off_by_default_and_the_example_shows_them():
+    """Each of the four optional supplier settings is off by default, and the example shows it with that default."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
-    assert {name: getattr(defaults, name) for name in P26} == P26
+    assert {name: getattr(defaults, name) for name in SUPPLIER_RULES} == SUPPLIER_RULES
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
-    assert {name: example[name] for name in P26} == P26
+    assert {name: example[name] for name in SUPPLIER_RULES} == SUPPLIER_RULES
 
 
-def test_the_four_settings_of_p26_are_left_out_of_a_dump_at_their_default_and_in_it_when_set():
-    """At its default a setting of P26 is left out of a dump, so that the audit record and the freeze record of a case stay as they
-    were before the settings existed; set, it is in the dump with its value."""
+def test_the_four_supplier_rule_settings_are_left_out_of_a_dump_at_their_default_and_in_it_when_set():
+    """At its default an optional supplier setting is left out of a dump, so that the audit record and the freeze record of a case stay
+    as they were before the settings existed; set, it is in the dump with its value."""
     defaults = load_settings(Path("aid/settings.example.json"))
-    assert not P26.keys() & defaults.model_dump(mode="json").keys()
+    assert not SUPPLIER_RULES.keys() & defaults.model_dump(mode="json").keys()
     changed = defaults.model_copy(update={"incoterm_not_needed_suppliers": ["S02"], "price_taken_over_suppliers": ["S03"],
                                           "always_take_delivery_date": True, "sender_as_supplier_address": True})
     dumped = changed.model_dump(mode="json")
-    assert {name: dumped[name] for name in P26} == {"incoterm_not_needed_suppliers": ["S02"], "price_taken_over_suppliers": ["S03"],
-                                                    "always_take_delivery_date": True, "sender_as_supplier_address": True}
+    assert {name: dumped[name] for name in SUPPLIER_RULES} == {
+        "incoterm_not_needed_suppliers": ["S02"], "price_taken_over_suppliers": ["S03"], "always_take_delivery_date": True,
+        "sender_as_supplier_address": True}
 
 
 @pytest.mark.parametrize("field, value", [("incoterm_not_needed_suppliers", "S02"), ("price_taken_over_suppliers", {"S03": True}),
                                           ("always_take_delivery_date", "sometimes"), ("sender_as_supplier_address", [True])])
-def test_a_setting_of_p26_of_the_wrong_kind_is_refused_by_its_name(tmp_path, field, value):
+def test_a_supplier_rule_setting_of_the_wrong_kind_is_refused_by_its_name(tmp_path, field, value):
     data = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8")) | {field: value}
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -391,29 +392,29 @@ def test_a_setting_of_p26_of_the_wrong_kind_is_refused_by_its_name(tmp_path, fie
     assert refused.value.fields == [field]
 
 
-# --- P31: scan_reading and pack_size_conversion (design of 7 December 2026) ---
+# --- the optional steps scan_reading and pack_size_conversion ---
 
-P31 = {"scan_reading": False, "pack_size_conversion": False}
+OPTIONAL_STEPS = {"scan_reading": False, "pack_size_conversion": False}
 
 
 def test_scan_reading_and_pack_size_conversion_are_off_by_default_and_left_out_while_off():
-    """Each of the two settings of P31 is off by default (today's behaviour), and the example shows it with that default. While one
-    is off it is left out of a dump of the settings, as the four settings of P26 are, so that the audit record and the freeze record
-    of a case stay as they were before the settings existed; the other one, switched on, is in the dump and the first stays out."""
+    """Each of the two settings is off by default, and the example shows it with that default. While one is off it is left out of a dump
+    of the settings, as the four optional supplier settings are, so that the audit record and the freeze record of a case stay as they
+    were before the settings existed; the other one, switched on, is in the dump and the first stays out."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
-    assert {name: getattr(defaults, name) for name in P31} == P31
+    assert {name: getattr(defaults, name) for name in OPTIONAL_STEPS} == OPTIONAL_STEPS
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
-    assert {name: example[name] for name in P31} == P31
+    assert {name: example[name] for name in OPTIONAL_STEPS} == OPTIONAL_STEPS
     loaded = load_settings(Path("aid/settings.example.json"))
-    assert {name: getattr(loaded, name) for name in P31} == P31
-    assert not P31.keys() & loaded.model_dump(mode="json").keys() and not P31.keys() & json.loads(loaded.model_dump_json()).keys()
+    assert {name: getattr(loaded, name) for name in OPTIONAL_STEPS} == OPTIONAL_STEPS
+    assert not OPTIONAL_STEPS.keys() & loaded.model_dump(mode="json").keys() and not OPTIONAL_STEPS.keys() & json.loads(loaded.model_dump_json()).keys()
     one_on = loaded.model_copy(update={"pack_size_conversion": True}).model_dump(mode="json")
     assert one_on["pack_size_conversion"] is True and "scan_reading" not in one_on
 
 
 def test_the_two_settings_are_read_and_written_when_on(tmp_path):
-    """A settings file that holds a setting of P31 as true is read with it on, and a dump of the settings then holds it, with the
+    """A settings file that holds one of the two settings as true is read with it on, and a dump of the settings then holds it, with the
     other one, still off, left out. update_settings_file writes the other one into the file as a JSON true where its key stands and
     changes no other key, and writing false turns both off again: the keys stay in the file, and the dump leaves them out."""
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
@@ -426,13 +427,13 @@ def test_the_two_settings_are_read_and_written_when_on(tmp_path):
     both = update_settings_file(path, {"pack_size_conversion": True})
     assert (both.scan_reading, both.pack_size_conversion) == (True, True)
     assert json.loads(path.read_text(encoding="utf-8")) == example | {"scan_reading": True, "pack_size_conversion": True}
-    off = update_settings_file(path, P31)
+    off = update_settings_file(path, OPTIONAL_STEPS)
     assert (off.scan_reading, off.pack_size_conversion) == (False, False)
-    assert json.loads(path.read_text(encoding="utf-8")) == example and not P31.keys() & off.model_dump(mode="json").keys()
+    assert json.loads(path.read_text(encoding="utf-8")) == example and not OPTIONAL_STEPS.keys() & off.model_dump(mode="json").keys()
 
 
 @pytest.mark.parametrize("field, value", [("scan_reading", "sometimes"), ("pack_size_conversion", [True])])
-def test_a_setting_of_p31_of_the_wrong_kind_is_refused_by_its_name(tmp_path, field, value):
+def test_an_optional_step_setting_of_the_wrong_kind_is_refused_by_its_name(tmp_path, field, value):
     """A true is read as the setting's value, and a value of another kind is refused by the name of the setting, never by the value."""
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     path = tmp_path / "settings.json"
@@ -444,23 +445,23 @@ def test_a_setting_of_p31_of_the_wrong_kind_is_refused_by_its_name(tmp_path, fie
     assert refused.value.fields == [field] and str(value) not in str(refused.value)
 
 
-def test_the_manual_names_the_two_settings_of_p31_in_the_table_of_section_3_2():
-    """Section 3.2 of the manual holds a row of the table for each setting of P31, with the default false and a meaning in words, and
-    names both among the settings that only the file sets, since the settings tab does not show them."""
+def test_the_manual_names_the_two_optional_step_settings_in_the_table_of_section_3_2():
+    """Section 3.2 of the manual holds a row of the table for each of the two settings, with the default false and a meaning in words,
+    and names both among the settings that only the file sets, since the settings tab does not show them."""
     manual = Path("aid/MANUAL.md").read_text(encoding="utf-8")
     section = manual.split("### 3.2 The settings file")[1].split("### 3.3")[0]
     rows = [line for line in section.splitlines() if line.startswith("| `")]
-    for name in P31:
+    for name in OPTIONAL_STEPS:
         [row] = [line for line in rows if line.startswith(f"| `{name}` |")]
         cells = [cell.strip() for cell in row.strip("|").split("|")]
         assert cells[1] == "`false`" and len(cells[2]) > 100 and not {chr(8212), chr(8211)} & set(row), name
         assert f"`{name}`" in section.split("Only the installation sets the rest:")[1].split("Set these in the file")[0], name
 
-# --- P31, Task 12d: the messages that are followed up (design of 7 December 2026, rows 4.39 to 4.41 of its table) ---
+# --- the optional step follow_up_messages: the messages that are followed up ---
 
 def test_follow_up_messages_is_off_by_default_and_the_example_shows_it():
-    """follow_up_messages is off by default (today's behaviour: a message that cannot be sent, a bounce and a silence go to the buyer
-    as they did), and the example shows it with that default, right after sender_as_supplier_address, which it works with."""
+    """follow_up_messages is off by default (a message that cannot be sent, a bounce and a silence then go to the buyer), and the
+    example shows it with that default, right after sender_as_supplier_address, which it works with."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.follow_up_messages is False and Settings.model_fields["follow_up_messages"].default is False
@@ -471,9 +472,9 @@ def test_follow_up_messages_is_off_by_default_and_the_example_shows_it():
 
 
 def test_follow_up_messages_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the four settings of P26 are, so that the audit record and the freeze
-    record of a case are what they were before the setting existed; on, it is in the dump, in its place among the settings, and a
-    settings file that holds it reads back as on and is written back as off."""
+    """While it is off the setting is left out of a dump, as the four optional supplier settings are, so that the audit record and the
+    freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among the settings, and
+    a settings file that holds it reads back as on and is written back as off."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "follow_up_messages" not in defaults.model_dump(mode="json") and "follow_up_messages" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"follow_up_messages": True}).model_dump(mode="json")
@@ -502,12 +503,12 @@ def test_follow_up_messages_of_the_wrong_kind_is_refused_by_its_name(tmp_path, v
     assert refused.value.fields == ["follow_up_messages"] and "sometimes" not in str(refused.value)
 
 
-# --- P31, Task 13: combined_lines (two order lines confirmed as one line; Yijie's decision of 7 December 2026) ---
+# --- the optional step combined_lines: two order lines confirmed as one line ---
 
 def test_combined_lines_is_off_by_default_and_the_example_shows_it():
-    """combined_lines is off by default (today's behaviour: one document line with the sum of the quantities of two order lines is an
-    uncertain pair, and its case goes to the buyer), and the example shows it with that default, right after pack_size_conversion, the
-    other setting of P31 that works before the comparison."""
+    """combined_lines is off by default (one document line with the sum of the quantities of two order lines is then an uncertain pair,
+    and its case goes to the buyer), and the example shows it with that default, right after pack_size_conversion, the other optional
+    step that works before the comparison."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.combined_lines is False and Settings.model_fields["combined_lines"].default is False
@@ -518,9 +519,10 @@ def test_combined_lines_is_off_by_default_and_the_example_shows_it():
 
 
 def test_combined_lines_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the settings of P26 and the other settings of P31 are, so that the audit
-    record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among
-    the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in the file."""
+    """While it is off the setting is left out of a dump, as the optional supplier settings and those of the other optional steps are, so
+    that the audit record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its
+    place among the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in
+    the file."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "combined_lines" not in defaults.model_dump(mode="json") and "combined_lines" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"combined_lines": True}).model_dump(mode="json")
@@ -563,11 +565,11 @@ def test_the_manual_names_combined_lines_in_the_table_of_section_3_2():
     assert "`combined_lines`" in section.split("Only the installation sets the rest:")[1].split("Set these in the file")[0]
 
 
-# --- P31, Task 12b: templates_after_service_failure (design of 7 December 2026, row 2.3 of its table) ---
+# --- the optional step templates_after_service_failure: the layout templates after a failure of the AI service ---
 
 def test_templates_after_service_failure_is_off_by_default_and_the_example_shows_it():
-    """templates_after_service_failure is off by default (today's behaviour: a document the AI service could not read fails its case),
-    and the example shows it with that default, right after template_first, which it works beside."""
+    """templates_after_service_failure is off by default (a document the AI service could not read then fails its case), and the example
+    shows it with that default, right after template_first, which it works beside."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.templates_after_service_failure is False
@@ -580,9 +582,9 @@ def test_templates_after_service_failure_is_off_by_default_and_the_example_shows
 
 
 def test_templates_after_service_failure_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the settings of P26 and the other settings of P31 are, so that the audit
-    record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among
-    the settings, and a settings file that holds it reads back as on and is written back as off."""
+    """While it is off the setting is left out of a dump, as the optional supplier settings and those of the other optional steps are, so
+    that the audit record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its
+    place among the settings, and a settings file that holds it reads back as on and is written back as off."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "templates_after_service_failure" not in defaults.model_dump(mode="json")
     assert "templates_after_service_failure" not in defaults.model_dump_json()
@@ -628,12 +630,11 @@ def test_the_manual_names_templates_after_service_failure_in_the_table_of_sectio
     assert not {chr(8212), chr(8211)} & set(layouts)
 
 
-# --- P31, Task 12e: the lines a reading left out, asked once more (design of 7 December 2026, row 4.2 of its table) ---
+# --- the optional step reread_missing_lines: the lines a reading left out, asked once more ---
 
 def test_reread_missing_lines_is_off_by_default_and_the_example_shows_it():
-    """reread_missing_lines is off by default (today's behaviour: a reading that left out lines is read once more as a whole and then
-    goes to the buyer), and the example shows it with that default, right after combined_lines, the setting of P31 that was there before
-    it (which stands right after pack_size_conversion)."""
+    """reread_missing_lines is off by default (a reading that left out lines is then read once more as a whole and goes to the buyer),
+    and the example shows it with that default, right after combined_lines, which stands right after pack_size_conversion."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.reread_missing_lines is False and Settings.model_fields["reread_missing_lines"].default is False
@@ -644,9 +645,10 @@ def test_reread_missing_lines_is_off_by_default_and_the_example_shows_it():
 
 
 def test_reread_missing_lines_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the settings of P26 and the other settings of P31 are, so that the audit
-    record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among
-    the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in the file."""
+    """While it is off the setting is left out of a dump, as the optional supplier settings and those of the other optional steps are, so
+    that the audit record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its
+    place among the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in
+    the file."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "reread_missing_lines" not in defaults.model_dump(mode="json") and "reread_missing_lines" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"reread_missing_lines": True}).model_dump(mode="json")
@@ -689,12 +691,11 @@ def test_the_manual_names_reread_missing_lines_in_section_3_2_and_where_the_read
     assert "`reread_missing_lines`" in paragraph and not {chr(8212), chr(8211)} & set(paragraph)
 
 
-# --- P31, Task 12a: body_as_confirmation (design of 7 December 2026, row 1.6 of its table) ---
+# --- the optional step body_as_confirmation: the text of an e-mail read as a confirmation ---
 
 def test_body_as_confirmation_is_off_by_default_and_the_example_shows_it():
-    """body_as_confirmation is off by default (today's behaviour: an e-mail without an attachment is skipped as "no attachment"), and
-    the example shows it with that default, among the other settings of P31 and right after reread_missing_lines, the last of them that
-    was there before it."""
+    """body_as_confirmation is off by default (an e-mail without an attachment is then skipped as "no attachment"), and the example shows
+    it with that default, among the settings of the other optional steps and right after reread_missing_lines."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.body_as_confirmation is False and Settings.model_fields["body_as_confirmation"].default is False
@@ -705,9 +706,10 @@ def test_body_as_confirmation_is_off_by_default_and_the_example_shows_it():
 
 
 def test_body_as_confirmation_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the other settings of P31 are, so that the audit record and the freeze
-    record of a case are what they were before the setting existed; on, it is in the dump, in its place among the settings, and a
-    settings file that holds it reads back as on, writes back as off, and leaves the other settings of P31 as they were."""
+    """While it is off the setting is left out of a dump, as those of the other optional steps are, so that the audit record and the
+    freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among the settings, and
+    a settings file that holds it reads back as on, writes back as off, and leaves the settings of the other optional steps as they
+    were."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "body_as_confirmation" not in defaults.model_dump(mode="json") and "body_as_confirmation" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"body_as_confirmation": True}).model_dump(mode="json")
@@ -753,12 +755,12 @@ def test_the_manual_names_body_as_confirmation_in_the_table_of_section_3_2():
     assert "body_as_confirmation" in Path("aid/settings.py").read_text(encoding="utf-8").split("class Settings")[0]
 
 
-# --- P31, Task 14: proven_by_amounts (a price proven by its line total, and a transport charge; the reviewer's sweep of 7 December 2026) ---
+# --- the optional step proven_by_amounts: a price proven by its line total, and a transport charge ---
 
 def test_proven_by_amounts_is_off_by_default_and_the_example_shows_it():
-    """proven_by_amounts is off by default (today's behaviour: a line that prints a line total and no unit price is "total only", and a
-    transport charge that states no quantity and no unit goes to the buyer), and the example shows it with that default, among the other settings
-    of P31 that work on the lines (combined_lines before it) and right after body_as_confirmation, the last of them that was there before it."""
+    """proven_by_amounts is off by default (a line that prints a line total and no unit price is then "total only", and a transport charge
+    that states no quantity and no unit goes to the buyer), and the example shows it with that default, among the settings of the other
+    optional steps that work on the lines (combined_lines before it) and right after body_as_confirmation."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.proven_by_amounts is False and Settings.model_fields["proven_by_amounts"].default is False
@@ -769,9 +771,10 @@ def test_proven_by_amounts_is_off_by_default_and_the_example_shows_it():
 
 
 def test_proven_by_amounts_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the settings of P26 and the other settings of P31 are, so that the audit
-    record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among
-    the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in the file."""
+    """While it is off the setting is left out of a dump, as the optional supplier settings and those of the other optional steps are, so
+    that the audit record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its
+    place among the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in
+    the file."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "proven_by_amounts" not in defaults.model_dump(mode="json") and "proven_by_amounts" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"proven_by_amounts": True}).model_dump(mode="json")
@@ -814,10 +817,11 @@ def test_the_manual_names_proven_by_amounts_in_the_table_of_section_3_2():
     assert "`proven_by_amounts`" in section.split("Only the installation sets the rest:")[1].split("Set these in the file")[0]
 
 
-# --- P31, Task 12a, row 1.7: stuck_files_to_review (a file that stays as an error for three passes becomes a review item; second reading of the package) ---
+# --- the optional step stuck_files_to_review: a file that stays as an error for three passes becomes a review item ---
 
 def test_stuck_files_to_review_is_off_by_default_and_the_example_shows_it():
-    """stuck_files_to_review is off by default (today's behaviour: a file that stays in the watched folder as an error is no review item, whatever the number of passes), and the example shows it with that default, right after proven_by_amounts, the last of the settings of P31 that stood there before it."""
+    """stuck_files_to_review is off by default (a file that stays in the watched folder as an error is then no review item, whatever the
+    number of passes), and the example shows it with that default, right after proven_by_amounts."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert defaults.stuck_files_to_review is False and Settings.model_fields["stuck_files_to_review"].default is False
@@ -828,9 +832,10 @@ def test_stuck_files_to_review_is_off_by_default_and_the_example_shows_it():
 
 
 def test_stuck_files_to_review_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_path):
-    """While it is off the setting is left out of a dump, as the settings of P26 and the other settings of P31 are, so that the audit
-    record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its place among
-    the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in the file."""
+    """While it is off the setting is left out of a dump, as the optional supplier settings and those of the other optional steps are, so
+    that the audit record and the freeze record of a case are what they were before the setting existed; on, it is in the dump, in its
+    place among the settings, and a settings file that holds it reads back as on and is written back as off, the key staying in
+    the file."""
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "stuck_files_to_review" not in defaults.model_dump(mode="json") and "stuck_files_to_review" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"stuck_files_to_review": True}).model_dump(mode="json")

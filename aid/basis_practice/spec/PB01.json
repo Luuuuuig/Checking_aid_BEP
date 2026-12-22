@@ -1,6 +1,6 @@
 {
   "case_id": "PB01",
-  "about": "A made-up form of the kind P29 describes: a Dutch table whose price column is titled \"Prijs/eenh.\" (per one unit) and whose lines print no basis. A column Bedrag of line amounts agrees with the title. Units st, stuks and St.; line numbers 10, 20, 30.",
+  "about": "A Dutch table whose price column is titled \"Prijs/eenh.\" (per one unit) and whose lines print no basis. A column Bedrag of line amounts agrees with the title. Units st, stuks and St.; line numbers 10, 20, 30.",
   "po": {
     "po_number": "250401",
     "supplier": "Oefenleverancier 01 B.V.",

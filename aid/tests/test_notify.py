@@ -32,7 +32,7 @@ def test_digest_due():
     assert not digest_due(datetime(2026, 11, 18, 17, 0), datetime(2026, 11, 18, 16, 31), SETTINGS)
 
 
-# The tests below cover what the rulings of the task add to the two above.
+# --- helpers: the blocks of a digest text, and the writes, review items and messages of a made-up case ---
 
 ENGLISH = SETTINGS.model_copy(update={"language": "en"})
 DAY = date(2026, 11, 18)
@@ -248,7 +248,7 @@ def test_digest_due_from_the_minute_once_a_day_or_per_case():
     assert digest_due(datetime(2026, 11, 18, 9, 0), datetime(2026, 11, 18, 8, 59), per_case) and digest_due(datetime(2026, 11, 18, 9, 0), None, per_case)
 
 
-# Fix round 1 of the review.
+# --- words without a label, and the English words of a review item ---
 
 def test_a_parenthesis_without_a_rule_code_is_kept():
     """Only the pipeline's name of a write, which holds a rule code, is left out of an error; a writer's own parenthesis stays. A
@@ -291,7 +291,7 @@ def test_english_review_items_and_the_article_before_the_line():
     assert f"    - article price KM-1001: 12.50 → 12.70 [undo]({undo_link(ENGLISH, closed.case_id, 'e1')})" in d.text.splitlines()
 
 
-# --- the final review, group A ---
+# --- the labels of the review page, the links into it, and the lines on a lapsed mailbox and on Copilot ---
 
 def test_review_reasons_are_shown_by_the_labels_of_the_review_page():
     """The reason of a review item reads as the review page shows it, in the digest's language: the label of the reason, or of the
@@ -381,7 +381,7 @@ def test_the_documents_copilot_could_not_read_are_a_line_of_their_own(language, 
     assert "Copilot" not in build_digest([], [], settings, date(2026, 11, 18), copilot_refused=0).text
 
 
-# --- the line of the changes to enter in Exact (Task 34) ---
+# --- the line of the changes to enter in Exact ---
 
 def test_the_digest_names_the_changes_to_enter_in_one_line():
     """While changes are open on the list 'In Exact invoeren', one line under the title gives their number and the link to the tab,
@@ -415,8 +415,8 @@ def test_the_digest_names_the_changes_to_enter_in_one_line():
 
 
 def test_a_digest_without_the_count_is_unchanged():
-    """A digest built without the count, or with none open, is the digest of before: no line of the list, no link to its tab. The
-    texts of the tests above pin what that digest is."""
+    """A digest built without the count, or with none open, has no line of the list and no link to its tab: it is the digest
+    whose texts the tests above pin."""
     closed = case_result("250101_20261118T090000", "closed", writes=[entry("po_line_price", "12.50", "12.70", entry_id="e1")])
     review = case_result("250107_20261118T091000", "review").model_copy(update={"review_items": [item("RI1", "new supplier")]})
     for results, skipped, settings, notes in (([closed, review], [("again.pdf", "duplicate")], SETTINGS, {}), ([], [], ENGLISH, {}),
@@ -427,7 +427,7 @@ def test_a_digest_without_the_count_is_unchanged():
     assert build_digest([], [], SETTINGS, DAY).text == "Dagoverzicht 18-11-2026\n\nEr zijn geen zaken behandeld en geen bestanden overgeslagen.\n"
 
 
-# --- the review round of Task 34: a list that could not be read (Z4), and what the buyer does in Exact himself (Z5) ---
+# --- a list that could not be read, and what the buyer does in Exact himself ---
 
 def test_a_list_that_could_not_be_read_is_said_in_one_line_with_the_link():
     """When the list could not be read (to_enter None), the line under the title says so, with the link to the tab, instead of
@@ -471,7 +471,7 @@ def test_the_attachment_and_the_status_prepared_are_for_the_buyer_to_do_in_exact
     assert f"- {cart.digest_line}" in build_digest([cart], [], SETTINGS, DAY).text.splitlines()   # nothing to do by hand: the line as it is
 
 
-# --- the three reasons that had no label (Task 44) ---
+# --- three reasons with a label of their own ---
 
 @pytest.mark.parametrize("settings, answered, skipped, unread", [
     (SETTINGS, "De leverancier heeft geantwoord: lees het antwoord", "Scan zonder leesbare tekst: bekijk dit document zelf",
@@ -479,10 +479,10 @@ def test_the_attachment_and_the_status_prepared_are_for_the_buyer_to_do_in_exact
     (ENGLISH, "The supplier answered: read the reply", "A scan without readable text: look at this document yourself",
      "A scan without readable text: the assistant could not read this document; look at it yourself")], ids=["nl", "en"])
 def test_a_reply_a_skipped_scan_and_a_scan_that_failed_at_reading_have_their_label(settings, answered, skipped, unread):
-    """Three reasons the digest showed as the records hold them, in English also in the Dutch digest, have a label in the page's
-    language: the item of a supplier's reply; a scan the watched folder skipped, by the words of the tab "Bestanden"; and a case
-    that failed at reading a scan, whole or one page of it, by the words that tab uses for it. Every other skip and every other
-    error stays as it was."""
+    """Three reasons that the records hold in English have a label in the page's language, so that the Dutch digest shows none
+    of them in English: the item of a supplier's reply; a scan the watched folder skipped, by the words of the tab "Bestanden";
+    and a case that failed at reading a scan, whole or one page of it, by the words that tab uses for it. Every other skip and
+    every other error is shown as the records hold it."""
     from aid.pipeline import ANSWERED
     from aid.readers.copilot_client import NO_TEXT_LAYER, NO_TEXT_ON_PAGE
     from aid.review.i18n import STRINGS

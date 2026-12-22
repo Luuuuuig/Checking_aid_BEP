@@ -9,15 +9,14 @@ from aid.tests.conftest import SETTINGS as SHARED_SETTINGS
 
 # The routing reads first_cases_review from the settings. The shared test settings set it to 0, so that the new-supplier rule
 # fires only where a test asks for it; here it is 5, the default of settings.example.json, so that the 9 cases seen of ctx() are
-# past it and the 2 of the brief's R11 test are not.
+# past it and the 2 of test_r11_new_supplier are not.
 SETTINGS = SHARED_SETTINGS.model_copy(update={"first_cases_review": 5})
 
 
-# --- the brief's helpers ---
+# --- the context and the findings that the tests route ---
 
 def ctx(**kw):
-    # The brief's ctx() with an item code for line 1: no article_price operation is made without one (ruling 5), and the brief's
-    # R04 test expects one.
+    # Line 1 has an item code: no article_price operation is made without one, and test_r04_r05_prices expects one.
     return CaseContext(**{"supplier": "S1", "po_number": "250101", "version": 1, "po_date": {"1": "2026-11-16"},
                           "po_item_code": {"1": "KM-1001"}, "po_above_authorization": False, "supplier_lead_time_days": 10,
                           "cases_seen_for_supplier": 9, "document_path": "x.pdf", "kind": "confirmation"} | kw)
@@ -73,7 +72,7 @@ def uncompared(field, reason, line_id="1"):
     return Uncompared(field=field, po_line_ids=[line_id], doc_line_ids=[line_id], reason=reason)
 
 
-# --- the brief's tests ---
+# --- the rules R01 to R11 in short ---
 
 def test_r01_no_difference():
     a = route(Findings(version=1, flags=[], matches=[], uncompared=[]), ctx(), SETTINGS)
@@ -104,7 +103,7 @@ def test_r11_new_supplier():
     assert len(a) == 1 and a[0].route == "REVIEW" and a[0].rule_id == "R11"
 
 
-# The tests below cover the rulings given with the task, on top of the brief's tests above.
+# The tests below cover the rules in more detail than those above, rule by rule.
 
 def routed(*items, version=1, settings=SETTINGS, **context) -> list[tuple[str, str, list[str], str]]:
     """The actions for these findings items as (route, rule_id, finding_ids, reason)."""
@@ -121,7 +120,7 @@ STATUS = WriteOp(kind="set_status", po_number="250101", version=1, old_value="Be
 CASE = ("AUTO", "R01", [], "attach and confirm")                     # the last action of a confirmation, as routed() shows it
 
 
-# --- R01 and the operations of the case (ruling 6 and fix item d) ---
+# --- R01 and the operations of the case ---
 
 def test_r01_attaches_the_document_and_sets_the_status_in_one_action():
     [a] = route(Findings(version=1, flags=[], matches=[], uncompared=[]), ctx(), SETTINGS)
@@ -184,7 +183,7 @@ def test_a_price_above_threshold_on_a_cart_is_the_review_reason_the_pre_check_sh
     assert routed(price_flag("2", po="40.00", doc="41.00", qty="2"), kind="cart") == [("REVIEW", "R05", ["F1"], "price above threshold")]
 
 
-# --- R02 and R03, the delivery date (ruling 4) ---
+# --- R02 and R03, the delivery date ---
 
 def test_a_week_is_compared_on_its_friday():
     # The PO's 2026-11-16 plus 10 days of lead time plus 7 of tolerance is 2026-12-03.
@@ -264,7 +263,7 @@ def test_a_delivery_date_missing_on_the_document_goes_to_review():
     assert routed(date_flag("1", po="2026-11-16", doc=None)) == [("REVIEW", "R03", ["F1"], "no delivery date on the document")]
 
 
-# --- R04 and R05, the price (rulings 2, 3 and 5) ---
+# --- R04 and R05, the price ---
 
 def test_the_percentage_boundary_is_within():
     for doc in ("12.75", "12.25"):                                                                   # 2% of 12.50 is 0.25
@@ -321,7 +320,7 @@ def test_a_price_missing_on_the_document_goes_to_review():
 
 
 def test_the_price_operations_write_the_document_net_price_over_the_po_net_price():
-    # The article's current price is not in the findings: its old value is None, for the writer to read (fix item f).
+    # The article's current price is not in the findings: its old value is None, for the writer to read.
     [a, case] = route(findings(price_flag("1", po="12.50", doc="12.70", qty="3")), ctx(), SETTINGS)
     assert a.ops == [WriteOp(kind="po_line_price", po_number="250101", version=1, line_id="1", old_value="12.50", new_value="12.70"),
                      WriteOp(kind="article_price", po_number="250101", version=1, article_code="KM-1001", old_value=None, new_value="12.70")]
@@ -334,7 +333,7 @@ def test_an_unknown_item_code_makes_no_article_price_operation():
     assert a.reason == "price within threshold; article price not updated: item code unknown"
 
 
-# --- split lines (fix item a) ---
+# --- split lines ---
 
 def split_line(line_id="1", parts=("1", "2")) -> Match:
     """The line presence Match of a PO line that several document lines answer."""
@@ -376,7 +375,7 @@ def test_a_split_line_whose_parts_differ_in_date_goes_to_review():
     assert routed(part("1", "2026-11-30"), split_line("2", ("2", "3")))[0][:2] == ("AUTO", "R02")
 
 
-# --- R06 to R08, the questions to the supplier (ruling 10) ---
+# --- R06 to R08, the questions to the supplier ---
 
 def test_each_question_carries_its_items_as_plain_strings():
     [quantity] = route(findings(qty_flag("1")), ctx(), SETTINGS)
@@ -441,7 +440,7 @@ def test_a_line_not_in_the_cart_goes_to_review_with_messages_on_or_off():
         assert routed(not_in_cart, kind="cart", settings=settings) == [("REVIEW", "R07", ["F1"], "could not be placed")]
 
 
-# --- R09, the version and the uncompared items (ruling 8) ---
+# --- R09, the version and the uncompared items ---
 
 def test_no_version_in_the_findings_is_one_review_action_after_the_others():
     actions = route(findings(qty_flag("1"), date_flag("1", po="2026-11-16", doc="2026-11-30"), version=None), ctx(version=3), SETTINGS)
@@ -477,7 +476,7 @@ def test_each_reason_of_the_uncompared_items_is_one_review_action():
         ("REVIEW", "R09", ["U1", "U3"], "total only"), ("REVIEW", "R09", ["U2"], "unknown unit conversion")]
 
 
-# --- R10, the PO above the buyer's authorization (ruling 7) ---
+# --- R10, the PO above the buyer's authorization ---
 
 def test_r10_covers_every_auto_action_on_a_po_line_and_keeps_its_operations():
     items = (price_flag("1", po="12.50", doc="12.70", qty="3"), date_flag("2", po="2026-11-16", doc="2026-11-30"),
@@ -493,16 +492,15 @@ def test_r10_covers_every_auto_action_on_a_po_line_and_keeps_its_operations():
 
 
 def test_r10_needs_a_po_known_to_be_above_the_authorization():
-    # None with no authorization limit set: the store cannot tell, and nothing changes (Task 15 passes the PO version's value on).
+    # None with no authorization limit set: the store cannot tell, and nothing changes (the pipeline passes the PO version's value on).
     no_limit = SETTINGS.model_copy(update={"authorization_limit": None})
     assert routed(price_flag("1", po="12.50", doc="12.70", qty="3"), settings=no_limit, po_above_authorization=None)[0][:2] == ("AUTO", "R04")
 
 
 def test_r10_sends_the_writes_on_a_po_of_unknown_total_to_review_when_a_limit_is_set():
-    """Final review, finding 32: with an authorization limit set, None means the PO's total is unknown, so the PO may be above
-    the authorization: every AUTO action that writes to a PO line becomes REVIEW under R10, "PO total unknown", without its
-    operations and with the rule it had as base_rule_id. The other actions are left alone, and with no AUTO action left R01 attaches
-    nothing."""
+    """With an authorization limit set, None means the PO's total is unknown, so the PO may be above the authorization: every AUTO
+    action that writes to a PO line becomes REVIEW under R10, "PO total unknown", without its operations and with the rule it had as
+    base_rule_id. The other actions are left alone, and with no AUTO action left R01 attaches nothing."""
     items = (price_flag("1", po="12.50", doc="12.70", qty="3"), date_flag("2", po="2026-11-16", doc="2026-11-20"), qty_flag("3"))
     actions = route(findings(*items), ctx(po_above_authorization=None), SETTINGS)
     assert [(a.route, a.rule_id, a.finding_ids, a.reason, a.base_rule_id, a.ops) for a in actions] == [
@@ -519,7 +517,7 @@ def test_r10_leaves_the_other_actions_alone():
     assert routed(po_above_authorization=True) == [CASE]
 
 
-# --- R11, the supplier the buyer reviews (ruling 8) ---
+# --- R11, the supplier the buyer reviews ---
 
 def test_r11_lists_every_finding_and_nothing_else_fires():
     items = (price_flag("1", po="12.50", doc="12.70", qty="3"), qty_flag("2"), uncompared("price", "total only", "3"),
@@ -544,7 +542,7 @@ def test_r11_reads_the_number_of_first_cases_from_the_settings():
     assert routed(settings=two, cases_seen_for_supplier=2) == [CASE]
 
 
-# --- the order of the actions and the fallback (rulings 8 and 9) ---
+# --- the order of the actions and the fallback ---
 
 def test_the_actions_come_in_the_order_of_their_findings():
     items = (qty_flag("1"), uncompared("price", "total only", "4"), price_flag("2", po="12.50", doc="12.70", qty="3"),
@@ -583,7 +581,7 @@ def test_the_routing_changes_nothing_it_is_given():
     assert first == second and (f, c, SETTINGS) == before
 
 
-# --- what the pipeline reads of the routing for the audit record (review round 1 of Task 15) ---
+# --- what the pipeline reads of the routing for the audit record ---
 
 def test_r10_names_the_rule_it_took_its_writes_from():
     items = (price_flag("1", po="12.50", doc="12.70", qty="3"), date_flag("2", po="2026-11-16", doc="2026-11-30"))
@@ -605,11 +603,11 @@ def test_findings_by_id_gives_the_finding_each_action_names():
     assert (by_id["F1"], by_id["U1"], by_id["U2"], by_id["U3"]) == (f.flags[0], *f.uncompared)
 
 
-# --- P26: the rules per supplier and the delivery date (design of 4 December 2026) ---
+# --- the optional rules per supplier and the one for the delivery date ---
 
 NOT_NEEDED = "required information not needed for this supplier"
 TAKEN_OVER = "price taken over: no threshold for this supplier"
-KEPT = "article price not changed for this supplier"             # Yijie, 4 December: a service supplier's article price stays
+KEPT = "article price not changed for this supplier"             # a service supplier's article price stays
 ALWAYS = "delivery date taken over: always take over the supplier's date"
 
 
@@ -624,9 +622,9 @@ def with_rules(**values) -> Settings:
 
 
 def test_a_missing_incoterm_of_a_supplier_marked_not_needed_is_settled_without_a_question():
-    """Point 1: for a supplier on incoterm_not_needed_suppliers a confirmation without an Incoterm is no question: R08 settles it as
-    AUTO without a write, citing the setting, and with nothing else open the case is attached and confirmed (R01). At the default it
-    is asked, as today, without a setting."""
+    """For a supplier on incoterm_not_needed_suppliers a confirmation without an Incoterm is no question: R08 settles it as AUTO
+    without a write, citing the setting, and with nothing else open the case is attached and confirmed (R01). At the default it is
+    asked, and the action cites no setting."""
     assert acted(incoterm_flag()) == [("ASK", "R08", ["F1"], "ask the supplier about the required information", None, [])]
     marked = with_rules(incoterm_not_needed_suppliers=["S1"])
     assert acted(incoterm_flag(), settings=marked) == [("AUTO", "R08", ["F1"], NOT_NEEDED, "incoterm_not_needed_suppliers", []),
@@ -643,9 +641,9 @@ def test_a_different_incoterm_is_still_asked_for_a_supplier_marked_not_needed():
 
 
 def test_a_price_above_the_threshold_of_a_supplier_marked_taken_over_is_taken_over_on_the_po_line_only():
-    """Point 2: for a supplier on price_taken_over_suppliers (a service supplier) a price above the threshold is R04, citing the
-    setting; so is a price whose line's quantity is unknown, which only the threshold needs. Its article's price is not changed
-    (Yijie, 4 December 2026: "Don't change the article price for a service supplier"): the one write is the PO line's price."""
+    """For a supplier on price_taken_over_suppliers (a service supplier) a price above the threshold is R04, citing the setting;
+    so is a price whose line's quantity is unknown, which only the threshold needs. Its article's price is not changed: the one
+    write is the PO line's price."""
     above = price_flag("1", po="12.50", doc="14.00", qty="3")
     assert acted(above)[0][:5] == ("REVIEW", "R05", ["F1"], "price above threshold", None)
     marked = with_rules(price_taken_over_suppliers=["S1"])
@@ -660,8 +658,9 @@ def test_a_price_above_the_threshold_of_a_supplier_marked_taken_over_is_taken_ov
 
 
 def test_a_price_within_the_threshold_of_a_marked_supplier_leaves_the_article_price_too():
-    """Within the threshold a marked supplier's price is taken over on the PO line as today, and its article's price is not changed
-    either, which the reason says and the setting decided; another supplier's article price changes as today."""
+    """Within the threshold a marked supplier's price is taken over on the PO line as another supplier's is, and its article's
+    price is not changed either, which the reason says and the setting decided; another supplier's article price is changed as
+    well."""
     within = price_flag("1", po="12.50", doc="12.70", qty="3")
     assert acted(within, settings=with_rules(price_taken_over_suppliers=["S1"]))[0] == (
         "AUTO", "R04", ["F1"], f"price within threshold; {KEPT}", "price_taken_over_suppliers", ["po_line_price"])
@@ -679,8 +678,8 @@ def test_a_missing_price_and_a_split_line_stay_with_the_buyer_for_a_marked_suppl
 
 
 def test_always_take_delivery_date_takes_a_date_beyond_the_lead_time_and_without_one():
-    """Point 3: with always_take_delivery_date a later date is R02 also beyond the lead time plus the tolerance and for a supplier
-    without a known lead time, citing the setting; a date within keeps today's reason and cites nothing."""
+    """With always_take_delivery_date a later date is R02 also beyond the lead time plus the tolerance and for a supplier without
+    a known lead time, citing the setting; a date within keeps the reason it has without the setting and cites nothing."""
     beyond = date_flag("1", po="2026-11-16", doc="2026-12-04")
     always = with_rules(always_take_delivery_date=True)
     assert acted(beyond)[0][:5] == ("REVIEW", "R03", ["F1"], "delivery date beyond the lead time plus the tolerance", None)
@@ -705,9 +704,10 @@ def test_always_take_delivery_date_leaves_a_missing_date_and_a_split_line_with_t
     assert [a[:2] for a in acted(*parts, settings=always)] == [("REVIEW", "R03"), ("REVIEW", "R03")]
 
 
-def test_a_rule_of_p26_on_a_po_above_the_authorization_asks_for_reapproval():
-    """The approver is still asked for a PO above the authorization: an action of rule 2 or 3 becomes R10 with its writes, keeping
-    the setting that decided it; with the PO's total unknown it goes to the buyer under R10, without its writes."""
+def test_a_supplier_rule_on_a_po_above_the_authorization_asks_for_reapproval():
+    """The approver is still asked for a PO above the authorization: an action that price_taken_over_suppliers or
+    always_take_delivery_date decided becomes R10 with its writes, and keeps that setting; with the PO's total unknown it goes to
+    the buyer under R10, without its writes."""
     rules = with_rules(price_taken_over_suppliers=["S1"], always_take_delivery_date=True)
     items = (price_flag("1", po="12.50", doc="14.00", qty="3"), date_flag("2", po="2026-11-16", doc="2026-12-30"))
     above = route(findings(*items), ctx(po_above_authorization=True, po_date={"2": "2026-11-16"}), rules)
@@ -718,7 +718,7 @@ def test_a_rule_of_p26_on_a_po_above_the_authorization_asks_for_reapproval():
     assert [(a.route, a.rule_id, a.base_rule_id, a.ops) for a in unknown] == [("REVIEW", "R10", "R04", []), ("REVIEW", "R10", "R02", [])]
 
 
-def test_the_supplier_lists_of_p26_compare_names_exactly():
+def test_the_supplier_lists_of_the_rules_compare_names_exactly():
     """The names are the PO's, compared exactly, as those of review_suppliers and messages_off_suppliers are."""
     lists = with_rules(incoterm_not_needed_suppliers=["s1", " S1"], price_taken_over_suppliers=["s1", "S1 "])
     assert acted(incoterm_flag(), settings=lists)[0][:2] == ("ASK", "R08")
@@ -726,7 +726,8 @@ def test_the_supplier_lists_of_p26_compare_names_exactly():
 
 
 def test_an_action_without_a_setting_dumps_as_before():
-    """An action that no rule of P26 decided has no key "setting" in its dump, so that step 06 of a case is what it was before."""
+    """An action that none of the optional rules decided has no key "setting" in its dump, so that step 06 of such a case is as it
+    is without those rules."""
     for action in route(findings(price_flag("1", po="12.50", doc="12.70", qty="3"), qty_flag("2")), ctx(), SETTINGS):
         assert "setting" not in action.model_dump(mode="json")
     [settled, _] = route(findings(incoterm_flag()), ctx(), with_rules(incoterm_not_needed_suppliers=["S1"]))

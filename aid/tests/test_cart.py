@@ -38,7 +38,7 @@ def test_cart_png_uses_llm(madeup_out):
     assert doc.kind == "cart" and len(doc.lines) == 2
 
 
-# The tests below cover what the rulings of the task add to the three above.
+# --- what the tests below share ---
 
 SPEC_DIR = REPO_ROOT / "aid" / "madeup" / "spec"
 NOW = datetime(2026, 11, 12, 9, 0)                   # the clock of deps()
@@ -222,10 +222,10 @@ def test_a_number_that_goes_on_is_no_po_number(tmp_path):
 
 
 def test_a_number_ends_at_no_sign_that_a_letter_or_a_digit_follows(tmp_path):
-    """The clean-up's ruling D2: the stated number ends only where what follows is no digit and no letter, and no sign of any kind
-    with a letter or a digit right after it: not only the seven separators of Q22, also a non-breaking hyphen, a minus sign, an em
-    dash, a semicolon, a plus, a backslash, a bracket or a star. A sign with a space or the end behind it ends the number, and so
-    does a space: the 34 strings of the check read as before."""
+    """The stated number ends only where what follows is no digit and no letter, and no sign of any kind with a letter or a digit
+    right after it: not only the seven separators of the test above, also a non-breaking hyphen, a minus sign, an em dash, a
+    semicolon, a plus, a backslash, a bracket or a star. A sign with a space or the end behind it ends the number, and so does a
+    space: the 34 strings of `as_before` read as they did when only the seven separators were known."""
     for text in ("Uw referentie: 250301\u201101", "Uw referentie: 250301\u221201", "Uw referentie: 250301\u201401", "Uw referentie: 250301;5",
                  "Uw referentie: 250301+01", "Uw referentie: 250301\\01", "Uw referentie: 250301(2)", "Uw referentie: 250301*2",
                  "Uw referentie: 250301\u2010x", "Uw referentie: 250301=7", "Uw referentie: 250301#a", "Uw referentie: 250301&1"):

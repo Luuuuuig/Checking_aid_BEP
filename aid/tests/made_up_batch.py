@@ -1,11 +1,10 @@
-"""The record of what the made-up batch writes, for the golden comparison of test_pipeline.py (rule 7 of Task 40): whatever a task
-changes, the made-up batch must write the files it wrote before. The record is FIXTURE, aid/tests/fixtures/made_up_batch.json.
+"""The record of what the made-up batch writes, for the golden comparison of test_pipeline.py: whatever is changed in the code,
+the made-up batch must write the files it wrote before. The record is FIXTURE, aid/tests/fixtures/made_up_batch.json.
 
 What is recorded. The made-up batch is python3 -B -m aid.demo --out <run>, which runs the 22 made-up cases with the parser. For
 summary.csv and for every step file (cases/<case>/steps/*.json), disposition log (cases/<case>/dispositions.csv) and write log
 (cases/<case>/write_log.jsonl) of the run, the record holds the file's path under the run, with the time in its case folder's name
-written <T>, and the sha256 of its content normalised. The parts that differ between two runs of the same code are normalised as
-compare_runs.py of the reviews does it:
+written <T>, and the sha256 of its content normalised. The parts that differ between two runs of the same code are normalised:
 
     an absolute path under the run folder, or under the folder that   <RUN>/... or <REPO>/..., the rest of the path with /
     holds the aid package that ran (the made-up exports)
@@ -17,14 +16,15 @@ compare_runs.py of the reviews does it:
 A JSON file is read and written again with indent 1, and a JSON Lines file line by line, so that neither the line ends nor the marks
 between the folders of a path count; a CSV file is read as text.
 
-How to make the record again. It holds what the code of e26bbb7, the code before Task 40, wrote:
+How to make the record again. It holds what an earlier version of the code wrote, commit e26bbb7 of the development history, which this
+repository does not hold. Where that commit is at hand:
 
     git archive e26bbb7 aid evaluation | tar -x -C <old>
     (cd <old> && python3 -B -m aid.demo --out <run>)
     python3 -B -m aid.tests.made_up_batch <run> <old> e26bbb7        (from the repository root: writes FIXTURE)
 
-A task that changes these files on purpose makes the record again from its own code, in the same commit, and says in the commit's
-message why the files changed. Nothing else may change them.
+When the code is changed so that these files change on purpose, the record is made again from the changed code, in the same
+commit, and the commit's message says why the files changed. Nothing else may change them.
 """
 import hashlib
 import json
@@ -94,7 +94,7 @@ def main(argv: list[str]) -> int:
     run, root, commit = Path(argv[0]), Path(argv[1]), argv[2]
     files = record(run, root)
     about = [f"What the made-up batch (python3 -B -m aid.demo) wrote with the code of {commit}: the record of aid/tests/made_up_batch.py,",
-             "whose docstring says how to make it again. A task that changes these files on purpose makes it again in the same commit and",
+             "whose docstring says how to make it again. A change that alters these files on purpose makes it again in the same commit and",
              "says why in the commit's message."]
     FIXTURE.write_text(json.dumps({"about": about, "commit": commit, "files": files}, indent=1) + "\n", encoding="utf-8")
     print(f"{len(files)} files recorded in {FIXTURE}")

@@ -1,6 +1,6 @@
-"""The words of the rail of the settings tab (plan of 3 December 2026, Task 2): the state of each set-up section under its name, the
-count of the suppliers beside "Leveranciers", the three group headings and the rail's title, and the chip of the test mode in the
-head of the page. It does not import the page library, so that it is tested on its own (aid/tests/test_rail.py).
+"""The words of the rail of the settings tab: the state of each set-up section under its name, the count of the suppliers beside
+"Leveranciers", the three group headings and the rail's title, and the chip of the test mode in the head of the page. It does
+not import the page library, so that it is tested on its own (aid/tests/test_rail.py).
 
 The rail is the settings tab's own gr.Tabs (settings-sections of aid/review/page.py), drawn as a column by the style rules RAIL_CSS
 of aid/review/look.py. The page library shows a tab's label as plain text, so the words beside the labels are generated content:
@@ -12,8 +12,7 @@ at the page's timer and after a save that changes a state (rail_filled of aid/re
 A state is never told by colour alone: each mark has a tone of the status rows of aid/review/rows.py, whose icon stands beside its
 word, in the colour of its tone (--ia-rail-<tone> where a look sets one for its rail, else the tone of the page). A screen reader
 reads the state word and the count as part of the tab's name; the group headings and the title carry an empty text for it ('/ ""'),
-so that a tab's name stays its label. The words cannot be found with the browser's search, which is the limit of the technique
-(design of 2 December 2026, section 7.1).
+so that a tab's name stays its label. The words cannot be found with the browser's search, which is the limit of the technique.
 """
 import html
 from typing import NamedTuple

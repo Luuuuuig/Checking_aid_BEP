@@ -1,6 +1,6 @@
 # The made-up document set
 
-Real company documents may not be used until a written permission exists, so the checking aid is built and tested on documents made up for the purpose (design specification, section 8, item 2). The set has 20 supplier order confirmations with the purchase order (PO) PDFs they answer, and 2 captured webshop cart pages with the PO exports they are checked against. It also holds a reference answer for every case. Every later task tests against this set, and the model bake-off reads it.
+Real company documents may not be used until a written permission exists, so the checking aid is built and tested on documents made up for the purpose. The set has 20 supplier order confirmations with the purchase order (PO) PDFs they answer, and 2 captured webshop cart pages with the PO exports they are checked against. It also holds a reference answer for every case. The tests run against this set, and the model bake-off reads it.
 
 Nothing here comes from a real company. The suppliers are named S01 to S22, the item codes are KM numbers, and the descriptions are generic hydraulic and fastening parts. No document holds a real company, person, address, e-mail address or price list.
 
@@ -55,7 +55,7 @@ The command writes the try-out files and nothing else: `out/` and `references.cs
 ## Conventions
 
 - **PO numbers and suppliers.** MUNN has PO number 2501NN and supplier SNN. CARTNN has PO number 2502NN; CART01 has supplier S21 and CART02 has S22. Each case has its own supplier.
-- **Item codes.** A code is KM-<block><line>, where the block is the case number and the line number has two digits (MU04 runs from KM-0401 to KM-0432). Two cases keep codes that the plan's later tests name: MU01 uses block 10 and CART02 uses block 20. MU10 and MU20 therefore take blocks 01 and 22, the blocks MU01 and CART02 would have had, and CART01 takes block 21. Every code belongs to exactly one case. `ITEM_BLOCKS` in `generate.py` holds the exceptions, and the spec model checks every code against its block.
+- **Item codes.** A code is KM-<block><line>, where the block is the case number and the line number has two digits (MU04 runs from KM-0401 to KM-0432). Two cases keep codes that the tests name: MU01 uses block 10 and CART02 uses block 20. MU10 and MU20 therefore take blocks 01 and 22, the blocks MU01 and CART02 would have had, and CART01 takes block 21. Every code belongs to exactly one case. `ITEM_BLOCKS` in `generate.py` holds the exceptions, and the spec model checks every code against its block.
 - **Dates.** Most PO versions are dated 19 or 20 October 2026, with confirmations two or three days later. MU03's versions are dated 12 and 26 October and its confirmation 14 October, so the confirmation date matches neither version and only the version quote, or the lines, can settle the version. The carts' POs are dated 3 and 4 November, the days of capture. Most delivery dates are 16 November 2026, the Monday of ISO week 47.
 - **Number and date formats.** Dutch and German documents write 1.234,50, 16-11-2026 (Dutch) and 16.11.2026 (German). English documents write 1,234.50 and ISO dates (2026-11-16), a form the document schema's normaliser reads. Week numbers are "week 48" in Dutch and English and "KW 48" in German.
 - **Authorization.** `buyer_authorization_exceeded` is true only for MU07, whose PO total is above the made-up test limit in `aid/tests/conftest.py`. The buyer's real limit is never written here.
@@ -88,7 +88,7 @@ Values are stored in normalised form: a decimal point, the units pc and m, ISO d
 
 `text_override` prints a text in place of a value's usual form, for example MU02's "1.234,50" and MU09's "12,50 / 100 st". An empty text leaves the cell empty: MU09 prints its basis inside the price, so its Per cell is empty.
 
-The spec adds three fields to the plan's interface:
+Three fields are there for one layout or one kind of case:
 - `discount_pct` on document lines, used by MU10;
 - `line_total` on document lines, used by the total_only layout;
 - `differences` on the cart.
@@ -106,7 +106,7 @@ The spec adds three fields to the plan's interface:
 - one field item per field of each line pair (price, quantity, unit and delivery_date; for the carts only price, quantity and unit, because the pre-check compares no dates);
 - one required-information item.
 
-Every row has `reader` = spec and `adjudicated` = no. The generator works out each label from the values by the scoring manual's rules (sections 2 and 3). `generate()` checks every spec before it writes a file: if a spec's values do not give exactly the differences it declares, it stops and writes nothing. The tests in `aid/tests/test_madeup.py` check the references in three ways:
+Every row has `reader` = spec and `adjudicated` = no. The generator works out each label from the values by the scoring rules (the field labels below). `generate()` checks every spec before it writes a file: if a spec's values do not give exactly the differences it declares, it stops and writes nothing. The tests in `aid/tests/test_madeup.py` check the references in three ways:
 
 - `test_references_match_the_specs`: the committed `references.csv` has the template's header and equals, row for row and in order, the rows the specs give, carts included.
 - `test_references_consistent`: every difference a confirmation declares has a row that is not same.
@@ -120,16 +120,16 @@ Every row has `reader` = spec and `adjudicated` = no. The generator works out ea
   - Delivery date: a week number covers Monday to Friday of its ISO week and a range covers its days. A PO date inside them is same.
 - **Required information** is same, or missing on the confirmation (MU20). For the carts it is not applicable.
 - **Sources** come in three forms:
-  - `<file>, page p, line l`: the lines of each page are numbered from 1, top to bottom. Every value of a table row sits on that row and every header field on its own row, which is how the PDF text reader of Task 5 numbers them.
+  - `<file>, page p, line l`: the lines of each page are numbered from 1, top to bottom. Every value of a table row sits on that row and every header field on its own row, which is how the PDF text reader (`aid/readers/pdf_text.py`) numbers them.
   - `po`: an item that only the PO shows (a missing line, the missing Incoterm, a cart's version).
   - `<file>, row r`: the r-th article row of a cart page.
 
 How the hard items are labelled, and why:
 
 - **MU05 and MU16 are scans.** A person can read a scan, so their items carry ordinary labels. Whether the aid can read them is a question about the aid, not about the reference.
-- **MU06 prints only line totals.** The scoring manual compares totals only when no unit price is given, and it leaves prices given only as totals to be fixed on the development cases (section 3). Until that rule is fixed, the unit prices are cannot be settled. The note shows the arithmetic, which agrees with the PO.
-- **MU12 and MU13 have unit problems.** MU12 states pieces against metres on the PO, and MU13 states no unit at all. Quantity and price are compared in the same unit, and a conversion counts only if a document states it (section 3). So quantity and price are cannot be settled, and the unit item carries the difference.
-- **MU19's merged line prints each value once for PO lines 1 and 2.** It is a kit: 4 at 31,50, which is 24,00 plus 7,50. The scoring manual leaves the values of merged lines to the development cases, and a value printed once cannot be split between two PO lines. All eight field items of the two PO lines are therefore cannot be settled. A value stated per code (for example "2 x KM-1901, 3 x KM-1902") would have been compared as usual, but no value on this line is stated that way. MU19 declares no difference; its PO line 3 is answered by confirmation line 2.
+- **MU06 prints only line totals.** The scoring rules compare totals only when no unit price is given, and they leave open how prices given only as totals are judged. The label of the unit prices is therefore "cannot be settled". The note shows the arithmetic, which agrees with the PO.
+- **MU12 and MU13 have unit problems.** MU12 states pieces against metres on the PO, and MU13 states no unit at all. Quantity and price are compared in the same unit, and a conversion counts only if a document states it. So the label of quantity and price is "cannot be settled", and the unit item carries the difference.
+- **MU19's merged line prints each value once for PO lines 1 and 2.** It is a kit: 4 at 31,50, which is 24,00 plus 7,50. The scoring rules leave open how the values of merged lines are judged, and a value printed once cannot be split between two PO lines. The label of all eight field items of the two PO lines is therefore "cannot be settled". A value stated per code (for example "2 x KM-1901, 3 x KM-1902") would have been compared as usual, but no value on this line is stated that way. MU19 declares no difference; its PO line 3 is answered by confirmation line 2.
 - **MU09** prices at 12,50 per 100, which is 0,125 per piece, against 12,50 per piece on the PO: different.
 - **MU10** prints the same price as the PO, but 20,00 less 5% is 19,00 net: different.
 

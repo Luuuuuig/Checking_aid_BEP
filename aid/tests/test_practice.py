@@ -1,8 +1,8 @@
-"""Tests of the practice documents of P31 (aid/practice): made-up confirmations as scans and photos in many forms, made-up
-confirmations in packs with their purchase orders, made-up confirmations that state two or more order lines on one line with their
-purchase orders, made-up confirmations that print a line total and no unit price or a transport charge with no quantity and no
-unit, and the scans that the safety nets of a whole scan are tried on (a dark scan, a scan whose lines do not add up to its total and one
-whose lines do, a photo turned too far), each with its expected reading in expected.csv. Nothing in them is real."""
+"""Tests of the practice documents (aid/practice): made-up confirmations as scans and photos in many forms, made-up confirmations in
+packs with their purchase orders, made-up confirmations that state two or more order lines on one line with their purchase orders,
+made-up confirmations that print a line total and no unit price or a transport charge with no quantity and no unit, and the scans that
+the safety nets of a whole scan are tried on (a dark scan, a scan whose lines do not add up to its total and one whose lines do, a photo
+turned too far), each with its expected reading in expected.csv. Nothing in them is real."""
 import re
 from decimal import Decimal
 from pathlib import Path

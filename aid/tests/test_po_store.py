@@ -31,7 +31,7 @@ def test_store_adds_versions(madeup_out, tmp_path):
     assert [v.version for v in s.versions("250103")] == [1, 2] and s.versions("250103")[1].document.lines[1].quantity.value == "6"
 
 
-# The tests below cover what the rulings of 29 October add to the brief's test above.
+# The tests below cover the store in more detail than the one above, part by part.
 
 def drawn_po(path: Path, case_id: str = "MU03", version: int = 1, header: dict | None = None, cells: dict | None = None) -> Path:
     """Version `version` of the made-up PO of `case_id`, drawn by the generator into `path` with some of its texts changed.
@@ -199,9 +199,9 @@ def test_as_they_stand_gives_each_po_as_it_stands_in_the_order_of_the_numbers(ma
 # --- filing the POs of an export ---
 
 def test_an_export_files_its_po_as_the_next_look(madeup_out, tmp_path):
-    """Rewritten by Task 40, by design: an export files a look at its PO beside the PDF versions, and no version. The look reads as the
-    PO it shows: version 1 while the PO has no PDF version, then the number of its latest PDF version. The same export again files
-    nothing; other rows are the next look."""
+    """An export files a look at its PO beside the PDF versions, and no version. The look reads as the PO it shows: version 1 while the
+    PO has no PDF version, then the number of its latest PDF version. The same export again files nothing; other rows are the next
+    look."""
     export = madeup_out / "CART02_export.csv"
     store = PoStore(tmp_path / "store", SETTINGS.authorization_limit)
     [version] = store.from_export(export, COLUMNS)
@@ -393,14 +393,14 @@ def test_from_export_on_a_workbook_equals_the_csv(madeup_out, tmp_path):
         assert Decimal(line.unit_price.value) == Decimal(other.unit_price.value) and not line.unit_price.uncertain
     assert (version.document.lines[0].unit_price.text, from_csv.document.lines[0].unit_price.text) == ("12.5", "12.50")
     assert store.from_export(xlsx, COLUMNS) == [version] and store.snapshots("250202") == [version] and store.versions("250202") == []
-    # the same workbook again files nothing; the store notes in given.txt that it was given a print of the order once more (W16)
+    # the same workbook again files nothing; the store notes in given.txt that it was given a print of the order once more
     assert stored_files(tmp_path / "store" / "250202") == [tmp_path / "store" / "250202" / "e1", tmp_path / "store" / "250202" / "e1" / "given.txt",
                                                            tmp_path / "store" / "250202" / "e1" / "po.json"]
     assert store.from_export(madeup_out / "CART02_export.csv", COLUMNS) == [version]      # the same rows in the CSV file: nothing new
 
 
 def test_a_supplier_column_names_the_supplier_of_the_look(madeup_out, tmp_path):
-    """An export with a supplier column gives the look its supplier, which a PO from an export did not have before."""
+    """An export with a supplier column gives the look its supplier, which an export without that column does not name."""
     rows = [row | {"supplier": "S22" if row["line_id"] == "2" else ""} for row in export_rows(madeup_out / "CART02_export.csv")]
     with open(tmp_path / "export.csv", "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=[*EXPORT_COLUMNS, "supplier"])
@@ -520,7 +520,7 @@ def test_a_po_number_that_cannot_be_a_folder_name_is_refused_by_the_setting(tmp_
 def test_a_version_stored_from_another_pdf_is_refused_by_the_setting_with_a_layout(madeup_out, tmp_path):
     """With a layout the refusal of a version number that the store holds from another file names the settings and the file, and
     neither the version number nor the PO number, which are read from the company's PDF. Without a layout, for the made-up PDFs, it
-    names them as before."""
+    names them."""
     store = PoStore(tmp_path / "store")
     first = store.add(madeup_out / "MU03_po_v1.pdf", MADEUP_LAYOUT)
     other = drawn_po(tmp_path / "other.pdf", version=2, header={"version": "Versie 1"})     # version 2's lines, printed as version 1
@@ -535,9 +535,9 @@ def test_a_version_stored_from_another_pdf_is_refused_by_the_setting_with_a_layo
 
 
 def test_a_version_held_from_another_file_is_refused_with_a_class_of_its_own(madeup_out, tmp_path):
-    """Ruling O6: the refusal of a version number that the store holds from another file is a VersionHeld, a ValueError of its own, in
-    both its wordings (with a layout and without one), so that the scan tells it apart by its class and never by its text. Other
-    refusals of the store stay plain ValueErrors."""
+    """The refusal of a version number that the store holds from another file is a VersionHeld, a ValueError of its own, in both its
+    wordings (with a layout and without one), so that the scan tells it apart by its class and never by its text. Other refusals of
+    the store stay plain ValueErrors."""
     from aid.po_store import VersionHeld
     assert issubclass(VersionHeld, ValueError)
     other = drawn_po(tmp_path / "other.pdf", version=2, header={"version": "Versie 1"})     # version 2's lines, printed as version 1
@@ -552,7 +552,7 @@ def test_a_version_held_from_another_file_is_refused_with_a_class_of_its_own(mad
         assert type(refused.value) is ValueError, name
 
 
-# --- an export is a look at the PO, kept beside its PDF versions (Task 40) ---
+# --- an export is a look at the PO, kept beside its PDF versions ---
 
 FILED = datetime(2026, 11, 16, 8, 0).timestamp()          # the moment the tests below file from, in local time
 
@@ -590,8 +590,8 @@ def test_an_export_files_a_look_and_no_version(madeup_out, tmp_path):
 def test_the_same_rows_again_file_nothing_and_other_rows_the_next_look(madeup_out, tmp_path):
     """Each PO of an export is held against its latest look, value by value in normal form, numbers as numbers: the same rows file
     nothing, also when the file writes them otherwise; other rows are the next look, e1, e2 and so on, also when a new file holds the
-    rows of an earlier look, and so is a supplier the export now names. The file of an earlier look files nothing more (ruling E1,
-    below). A file of several POs files only those whose rows changed. `filed` gets the PO number of each look filed."""
+    rows of an earlier look, and so is a supplier the export now names. The file of an earlier look files nothing more (the next
+    test). A file of several POs files only those whose rows changed. `filed` gets the PO number of each look filed."""
     store = PoStore(tmp_path / "store")
     news: list[str] = []
     [first] = store.from_export(madeup_out / "CART02_export.csv", COLUMNS, filed=news)
@@ -610,7 +610,7 @@ def test_the_same_rows_again_file_nothing_and_other_rows_the_next_look(madeup_ou
     assert sorted(path.name for path in (tmp_path / "store" / "250202").iterdir()) == ["e1", "e2"]
     [third] = store.from_export(written_export(tmp_path / "back.csv", rows), COLUMNS, filed=news)     # the first rows again, in a new
     assert third.document.lines == first.document.lines and len(store.snapshots("250202")) == 3 and news[-1] == "250202"   # file
-    assert store.from_export(madeup_out / "CART02_export.csv", COLUMNS, filed=same) == [first] and same == []    # the first file: E1
+    assert store.from_export(madeup_out / "CART02_export.csv", COLUMNS, filed=same) == [first] and same == []    # the first file: filed once
     both = written_export(tmp_path / "both.csv", rows + export_rows(madeup_out / "CART01_export.csv"))
     several: list[str] = []
     looks = store.from_export(both, COLUMNS, filed=several)
@@ -624,10 +624,10 @@ def test_the_same_rows_again_file_nothing_and_other_rows_the_next_look(madeup_ou
 
 
 def test_an_export_file_is_filed_once(madeup_out, tmp_path):
-    """Ruling E1: an export file that is the source of a look of a PO files nothing more for that PO, whatever looks came after it,
-    and neither does a file that filed nothing for the PO because its rows were those of the latest look (the look keeps its sha256
-    in e<n>/same_rows.txt). So a file handled again at every pass, or an older export given again, never comes back on top of a
-    newer look, and each gives the look it was. Another file with the rows of an earlier look is still the next look (rule 2)."""
+    """An export file that is the source of a look of a PO files nothing more for that PO, whatever looks came after it, and
+    neither does a file that filed nothing for the PO because its rows were those of the latest look (the look keeps its sha256 in
+    e<n>/same_rows.txt). So a file handled again at every pass, or an older export given again, never comes back on top of a newer
+    look, and each gives the look it was. Another file with the rows of an earlier look is still the next look."""
     store = PoStore(tmp_path / "store")
     older = madeup_out / "CART01_export.csv"
     rows = export_rows(older)
@@ -662,8 +662,8 @@ def test_an_export_file_is_filed_once(madeup_out, tmp_path):
     ("line_id", lambda rows: [rows[0] | {"line_id": "10"}, *rows[1:]]),
 ])
 def test_each_value_of_the_rows_counts(madeup_out, tmp_path, name, change):
-    """Rule 2, value by value (ruling E7): an export that changes only one value of the latest look's rows, the delivery date, the
-    unit, the price basis, the description or a line id, files the next look, which holds the change."""
+    """An export that changes only one value of the latest look's rows, the delivery date, the unit, the price basis, the
+    description or a line id, files the next look, which holds the change."""
     store = PoStore(tmp_path / "store")
     rows = export_rows(madeup_out / "CART02_export.csv")
     [first] = store.from_export(madeup_out / "CART02_export.csv", COLUMNS)
@@ -803,9 +803,9 @@ def test_find_by_lines_finds_a_po_known_from_an_export(madeup_out, tmp_path):
 
 
 def test_a_pdf_that_prints_version_1_is_filed_after_an_export(madeup_out, tmp_path):
-    """The PDF versions and the looks no longer share a sequence: a PO PDF that prints its version number is filed as that version
-    whatever looks the PO has (before Task 40 an export was version 1, and the PDF that printed "Versie 1" was refused), and a PDF
-    that prints none is the next PDF version."""
+    """The PDF versions and the looks do not share a sequence: a PO PDF that prints its version number is filed as that version
+    whatever looks the PO has (in an earlier version of the store an export was version 1, and the PDF that printed "Versie 1" was
+    refused), and a PDF that prints none is the next PDF version."""
     store = PoStore(tmp_path / "store")
     [look] = store.from_export(written_export(tmp_path / "250101.csv", rows_of("MU01")), COLUMNS)
     pdf = store.add(madeup_out / "MU01_po_v1.pdf")
@@ -816,15 +816,15 @@ def test_a_pdf_that_prints_version_1_is_filed_after_an_export(madeup_out, tmp_pa
 
 
 def test_add_and_from_export_say_what_they_filed_now_and_what_was_filed_before(madeup_out, tmp_path):
-    """Task 37: so that the scan can tell a file it filed before, add appends the PO number to `filed` only when it files the PDF now,
-    not when the store holds it already, and from_export appends to `taken` the POs that had taken the file before (ruling E1: it files
-    nothing more for them), not a PO whose rows a new file only repeats, which keeps the file in its latest look's same_rows.txt."""
+    """So that the scan can tell a file it filed before, add appends the PO number to `filed` only when it files the PDF now, not when
+    the store holds it already, and from_export appends to `taken` the POs that had taken the file before (it files nothing more for
+    them), not a PO whose rows a new file only repeats, which keeps the file in its latest look's same_rows.txt."""
     store = PoStore(tmp_path / "store")
     first: list[str] = []
     assert store.add(madeup_out / "MU01_po_v1.pdf", filed=first).version == 1 and first == ["250101"]
     again: list[str] = []
     assert store.add(madeup_out / "MU01_po_v1.pdf", None, again).version == 1 and again == []
-    assert store.add(madeup_out / "MU01_po_v1.pdf").version == 1                          # without the list, as before
+    assert store.add(madeup_out / "MU01_po_v1.pdf").version == 1                          # without the list
     filed, taken = [], []
     store.from_export(madeup_out / "CART02_export.csv", COLUMNS, filed=filed, taken=taken)
     assert (filed, taken) == (["250202"], [])
@@ -839,7 +839,7 @@ def test_add_and_from_export_say_what_they_filed_now_and_what_was_filed_before(m
     assert (filed, taken) == ([], ["250202"])                                             # that file again: kept in same_rows.txt
 
 
-# --- a print that shows nothing new is a look at the order at the time it was given (Task 43, the second review round, W16) ---
+# --- a print that shows nothing new is a look at the order at the time it was given ---
 
 LONG_AGO = datetime(2026, 9, 1, 8, 0)                    # before any day these tests can run on
 
@@ -855,10 +855,10 @@ def long_ago(store: PoStore, po_number: str, look: str, minutes: int = 0) -> dat
 
 
 def test_a_print_given_again_is_a_look_at_the_order_at_the_time_it_was_given(madeup_out, tmp_path):
-    """W16 (the check's findings 1 and 6): an export whose rows for the PO are those of its latest look files nothing, and the store
-    notes the moment: given_at is then later than filed_at, which stays. So do the same rows in another file, the look's own file
-    given again, and a PDF that is the latest version the store holds. An older look's file and an older PDF version note
-    nothing: they are not the PO as it stands. A version or look never given again has given_at equal to filed_at."""
+    """An export whose rows for the PO are those of its latest look files nothing, and the store notes the moment: given_at is then
+    later than filed_at, which stays. So do the same rows in another file, the look's own file given again, and a PDF that is the
+    latest version the store holds. An older look's file and an older PDF version note nothing: they are not the PO as it stands. A
+    version or look never given again has given_at equal to filed_at."""
     store = PoStore(tmp_path / "store")
     rows = export_rows(madeup_out / "CART02_export.csv")
     [first] = store.from_export(madeup_out / "CART02_export.csv", COLUMNS)
@@ -890,10 +890,10 @@ def test_a_print_given_again_is_a_look_at_the_order_at_the_time_it_was_given(mad
 
 
 def test_the_print_given_last_and_the_po_as_it_stands(madeup_out, tmp_path):
-    """W16: what a document is compared with keeps to the filing times: a look filed before the latest PDF version does not stand
-    again when an export with its rows comes after that PDF. The print given last (given_last) does follow it: the list judges a
-    tick against the export that came after the PDF, and against the PDF once that is given after the export. A PO with PDFs
-    only, or with looks only, has its latest one as both."""
+    """What a document is compared with keeps to the filing times: a look filed before the latest PDF version does not stand again
+    when an export with its rows comes after that PDF. The print given last (given_last) does follow it: the list judges a tick
+    against the export that came after the PDF, and against the PDF once that is given after the export. A PO with PDFs only, or
+    with looks only, has its latest one as both."""
     store = PoStore(tmp_path / "store")
     [look] = store.from_export(written_export(tmp_path / "250101.csv", rows_of("MU01")), COLUMNS)
     pdf = store.add(madeup_out / "MU01_po_v1.pdf")
@@ -918,9 +918,9 @@ def test_the_print_given_last_and_the_po_as_it_stands(madeup_out, tmp_path):
 
 
 def test_a_file_that_lay_there_already_is_no_new_giving(madeup_out, tmp_path):
-    """W16 and ruling E1 together: the scan handles a file that stays in the watched folder again at every pass. The store is told
-    when the file came to the folder (`arrived`), and a file that lay there already when the store last noted a print that shows
-    the PO so notes nothing: it is given once. A file that came later is given again. Without `arrived`, every call is a giving."""
+    """The scan handles a file that stays in the watched folder again at every pass. The store is told when the file came to the
+    folder (`arrived`), and a file that lay there already when the store last noted a print that shows the PO so notes nothing: it
+    is given once. A file that came later is given again. Without `arrived`, every call is a giving."""
     store = PoStore(tmp_path / "store")
     [look] = store.from_export(madeup_out / "CART02_export.csv", COLUMNS, arrived=LONG_AGO)
     pdf = store.add(madeup_out / "MU03_po_v1.pdf", arrived=LONG_AGO)

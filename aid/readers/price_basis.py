@@ -6,13 +6,13 @@ A price basis is the number of units a price is for: per 1, per 100, per 1000. A
 each line prints. The confirmation that stopped the evaluation run of 4 December stated its basis only in the title of its price
 column: the reader gave none, and the comparison left every price uncompared, "unknown price basis".
 
-settle(doc, rows) settles the basis of each confirmation line with a certain price, in the supervisor's order:
+settle(doc, rows) settles the basis of each confirmation line with a certain price, in this order:
 
 1. the basis stated on the line;
 2. the basis stated in the title of the price column, or in words;
 3. the basis that the line's own amount proves: quantity times price divided by the basis is the line amount printed on the line,
    for exactly one basis of 1, 10, 100 or 1000 (or the basis stated);
-4. none of these: per one unit, as Yijie decided on 4 December for a confirmation that states no basis anywhere.
+4. none of these: per one unit, the rule since 4 December 2026 for a confirmation that states no basis anywhere.
 
 The record keeps where a basis came from in DocValue.origin when the line does not state it: "title" (a title or words), "amount"
 or "assumed". When the basis stated on the line, in a title or in words disagrees with the amount, or the basis the reader read in
@@ -104,36 +104,35 @@ the first order line of the first page that has one: a table on a later page, ev
 and a title anywhere else (further above the first line, as when a row between the titles and the line has more space above it than
 under it, or on a scan or an image) counts only where the reading gives it on each line. A title the aid does not find gives no basis:
 the line then takes the basis of the title the aid does read over its price column, when that gives one, else it is proven by its
-amount, or assumed per one by Yijie's rule, and compared, so a price that matches under that basis while the document states another
-can hide a real difference in price; the frozen scoring manual counts a price whose basis only the amount proves, or no document
-states, as one that cannot be settled (the protocol's note Y26, What the result may say). A description that prints the price's own
-text ("Kabel 12,50 m rol" priced 12,50) places that line's price at the description, so no title is read for it. A row printed between
-the row of the titles and the first line (a sentence there) is read as a second title line, as a title of two lines is, its words over
-the price column counting as the price column's title, and a number among them outweighs a title above that names a unit price by a
-word only (a page number there, "Pagina 1/2", is no basis); and a title over two rows whose
-basis stands in the row above the row with the titles is not read by the code. So a price column title that names a unit price ("Unit
-Price", "Einzelpreis", "Prijs/eenh.", "Preis/ME") gives per one, read in a column title, also when a row right above the titles states
-another basis (a sentence, or the upper row of a title over two rows): without line amounts the price is then compared per one, an
-amount that proves the other basis puts it in doubt, and the words count only where the reading gives them, which that title then puts
-in doubt. A line whose values all quote texts that no row holds marks no line row, so a basis carried from that line and cited on its
-row passes as read in a title or in words; and when that line is the first order line and stands more than 2 points further below the
-titles than the next line stands below it, the titles are looked for above the next line and not found (the first line's row holds a
-price, and the row of the titles stands too far above it), so no line has a title and an empty reading is proven by its amount or
-assumed per one. One character of a quote of the whole line that the reading writes otherwise than the text layer ("x" for "×", "O" for
-"Ø") is enough for this. A price title printed right of prices printed flush left, which overlap no title, is not read by the code when
-the column left of it holds the line's own quantity or unit: an empty reading is then proven by its amount or assumed per one. Where
-that column does not print the quantity or the unit as whole words as the reading gives them ("Stück" read as "Stk", "250,00" as "250",
-"250Stk" with the two glued, or the unit in brackets or before a slash, "(Stk)", "Stk/"), its title is still taken for the price
-column's: an empty reading then takes per one from "ME", "Eenh.", "Einheit" or "Einh.", and a reading of the price column's own title is
-put in doubt by it. And where the price's own column prints the line's quantity as a whole word ("v.a. 1" on a line of one piece), that
-column is refused as well, and the line is proven by its amount or assumed per one. A price cell wrapped onto a second row is read as a
-title row, and "title" also stands for a basis stated in words. The amount never proves a basis equal to the line's quantity, since that
-amount is the net price itself, which a net price column that the reader leaves out also prints (100 at 4,80 less 3 % make 4,66 a piece
-and 4,66 per 100). So a line of 100 pieces priced per 100 whose amount prints as its price, and which states no basis, is assumed per
-one: against a purchase order at its real price its price shows as different, to the buyer, and against one that prints the same number
-per one it matches. A line of one piece takes per one as assumed rather than from its amount. Such an amount still puts a basis the line
-states in doubt (a net price column left out on a line of 100 pieces puts a stated per one in doubt), which sends the price to the
-buyer.
+amount, or assumed per one by rule 4, and compared, so a price that matches under that basis while the document states another can
+hide a real difference in price; the scoring rules of the evaluation, which were fixed before the run, count a price whose basis only
+the amount proves, or no document states, as one that cannot be settled. A description that prints the price's own text ("Kabel 12,50 m
+rol" priced 12,50) places that line's price at the description, so no title is read for it. A row printed between the row of the titles
+and the first line (a sentence there) is read as a second title line, as a title of two lines is, its words over the price column
+counting as the price column's title, and a number among them outweighs a title above that names a unit price by a word only (a page
+number there, "Pagina 1/2", is no basis); and a title over two rows whose basis stands in the row above the row with the titles is not
+read by the code. So a price column title that names a unit price ("Unit Price", "Einzelpreis", "Prijs/eenh.", "Preis/ME") gives per
+one, read in a column title, also when a row right above the titles states another basis (a sentence, or the upper row of a title over
+two rows): without line amounts the price is then compared per one, an amount that proves the other basis puts it in doubt, and the
+words count only where the reading gives them, which that title then puts in doubt. A line whose values all quote texts that no row
+holds marks no line row, so a basis carried from that line and cited on its row passes as read in a title or in words; and when that
+line is the first order line and stands more than 2 points further below the titles than the next line stands below it, the titles are
+looked for above the next line and not found (the first line's row holds a price, and the row of the titles stands too far above it), so
+no line has a title and an empty reading is proven by its amount or assumed per one. One character of a quote of the whole line that the
+reading writes otherwise than the text layer ("x" for "×", "O" for "Ø") is enough for this. A price title printed right of prices
+printed flush left, which overlap no title, is not read by the code when the column left of it holds the line's own quantity or unit: an
+empty reading is then proven by its amount or assumed per one. Where that column does not print the quantity or the unit as whole words
+as the reading gives them ("Stück" read as "Stk", "250,00" as "250", "250Stk" with the two glued, or the unit in brackets or before a
+slash, "(Stk)", "Stk/"), its title is still taken for the price column's: an empty reading then takes per one from "ME", "Eenh.",
+"Einheit" or "Einh.", and a reading of the price column's own title is put in doubt by it. And where the price's own column prints the
+line's quantity as a whole word ("v.a. 1" on a line of one piece), that column is refused as well, and the line is proven by its amount
+or assumed per one. A price cell wrapped onto a second row is read as a title row, and "title" also stands for a basis stated in words.
+The amount never proves a basis equal to the line's quantity, since that amount is the net price itself, which a net price column that
+the reader leaves out also prints (100 at 4,80 less 3 % make 4,66 a piece and 4,66 per 100). So a line of 100 pieces priced per 100
+whose amount prints as its price, and which states no basis, is assumed per one: against a purchase order at its real price its price
+shows as different, to the buyer, and against one that prints the same number per one it matches. A line of one piece takes per one as
+assumed rather than from its amount. Such an amount still puts a basis the line states in doubt (a net price column left out on a line
+of 100 pieces puts a stated per one in doubt), which sends the price to the buyer.
 
 fill_po_basis(po) gives the copy of a purchase order that the comparison reads: a line that states no basis is per one, as the code
 counts it everywhere else (aid/routing.py, aid/execution/by_hand.py), so that a settled basis such as per 100 is converted to it.

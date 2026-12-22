@@ -12,9 +12,9 @@ text layer are invisible (text render mode 3, or 7 to clip): they do not count, 
 read anew, because that layer is the copier's own OCR, unchecked, and a value proven against it would prove nothing. A page with a text
 layer for its head and a picture for its table is a picture page; the words of its text layer are visible and stay. A PNG, a JPEG and an MPO
 (a phone's JPEG with extra pictures) file is one picture page, and a TIFF file (.tif or .tiff, as a scanner or a fax machine saves a document)
-is one picture page for each of its frames, since a TIFF file of several pages is the usual way a scanner saves them (package P31, Task 12a).
-A file that cannot be read has none. The page test reads page objects with
-PDFium and reads no text, so no PDF with text is slowed down by it, and OCR is never run on a page that is not a picture page.
+is one picture page for each of its frames, since a TIFF file of several pages is the usual way a scanner saves them. A file that cannot be
+read has none. The page test reads page objects with PDFium and reads no text, so no PDF with text is slowed down by it, and OCR is never run
+on a page that is not a picture page.
 
 The copy (searchable_copy). Each picture page of the file is drawn at 200 dpi (DPI), turned upright, read, and written into the copy as the
 picture of the page as it is seen, with every line OCR read written under it as invisible text at the place where it stands, as a scanner
@@ -29,17 +29,17 @@ numbers its lines ("page 1, line 5"), find_source finds a quoted text on them, a
   picture file has one page of the picture's size at 200 dpi, for each frame of a TIFF file; a PDF page keeps its own size, swapped after a
   quarter turn. Pillow turns a TIFF by its orientation tag itself, once, as it loads it. A picture of
   more than MAX_PIXELS, 40 million pixels, is scaled down first, a page rendered for OCR too.
-- Rows. The first trial of 7 December wrote each box at its own top, and a table row split into two lines, because OCR gives the boxes of
-  one row slightly different heights and extract_lines joins only words whose tops lie within 3 points. The boxes are turned back by the
-  slant of the page (a slant of 3 degrees drifts a row of 400 points by 21 points), grouped into rows by their middles, a box joining the
-  row when its middle lies within half a box height of the row's median middle, and the boxes of a row are written at one common top, in
-  one size, left to right. The slant is first the median angle of the long boxes, which the engine gives lower than the truth (60 to 80
-  percent of it, as measured on the practice scans), and then read again from the rows: the median slope of the middles of each row of at
-  least three boxes over a quarter of the page, when it lies within 3 degrees of the first. Rows are put in the order of their straightened
-  middles, which is the order of reading, and are never written closer than ROW_PITCH, so that two rows that lie close are still two lines.
-  The picture itself is not straightened. A row is written centred where its boxes stand on the page, so that a short row of a slanted
-  page stands where its picture stands; a long row of a slanted page is level through the middle of its slope, and its ends lie off the
-  picture's line by up to half its length times the tangent of the slant (about 20 points for a row across the page at 3 degrees).
+- Rows. A first trial wrote each box at its own top, and a table row split into two lines, because OCR gives the boxes of one row slightly
+  different heights and extract_lines joins only words whose tops lie within 3 points. The boxes are turned back by the slant of the page
+  (a slant of 3 degrees drifts a row of 400 points by 21 points), grouped into rows by their middles, a box joining the row when its middle
+  lies within half a box height of the row's median middle, and the boxes of a row are written at one common top, in one size, left to
+  right. The slant is first the median angle of the long boxes, which the engine gives lower than the truth (60 to 80 percent of it, as
+  measured on the practice scans), and then read again from the rows: the median slope of the middles of each row of at least three boxes
+  over a quarter of the page, when it lies within 3 degrees of the first. Rows are put in the order of their straightened middles, which is
+  the order of reading, and are never written closer than ROW_PITCH, so that two rows that lie close are still two lines. The picture
+  itself is not straightened. A row is written centred where its boxes stand on the page, so that a short row of a slanted page stands
+  where its picture stands; a long row of a slanted page is level through the middle of its slope, and its ends lie off the picture's line
+  by up to half its length times the tangent of the slant (about 20 points for a row across the page at 3 degrees).
 - Words. Each box is written as one run of invisible text, as wide as the print it holds (a horizontal scale on the standard font),
   followed by a space, so that two boxes that stand closer than the 3 points that join characters into one word are still two words
   ("27,90" and "1" do not become "27,901"). A character that the standard font cannot write is written as its plain letter, or "?"
@@ -51,15 +51,15 @@ numbers its lines ("page 1, line 5"), find_source finds a quoted text on them, a
   put the price basis of PB04 in doubt). So each box is written at the width of its print: the left and the right edge of the ink that
   the picture holds inside the box (_print_edges), widened by BEARING of the height of the box on each side, as the side bearings of a
   PDF's own letters widen its words. The ink is told from the paper by the contrast of the box itself, whatever the colour of the page,
-  light print on a dark ground included, and a rule or a border that crosses the box (dark over most of its width or its height) is
-  no print. Where the print cannot be told (a picture with no ink in the box, too little contrast, or print that covers less than
+  light print on a dark ground included, and a rule or a border that crosses the box (dark over most of its width or its height) is no
+  print. Where the print cannot be told (a picture with no ink in the box, too little contrast, or print that covers less than
   PRINT_SHARE of the box once widened) the word is written as wide as the engine's box, as before. Only the written width changes: the
-  box of a line in the record, which Task 8 marks on the picture, is still the engine's.
+  box of a line in the record, which the review page marks on the picture, is still the engine's.
 - Where OCR and a text layer meet. On a picture page that has visible words, those words stay, and an OCR line that lies for the most part
   over them is not added a second time. The copy of a page that was turned loses the visible words: OCR reads them from the picture.
 - Every line is kept, also one read at a low confidence (FLOOR, 0.3, lower than the engine's own 0.5): a row left out would read as a line
   missing from the confirmation, and the rules would then ask the supplier about a row that is printed on the scan. A value on such a line
-  is refused by the proof instead (design 6.4).
+  is refused by the proof instead (aid/readers/supplier_llm.py).
 
 The record (OcrRecord, kept in <copy>.ocr.json beside the copy). The name of the original, its sha256, the sha256 of the copy itself (copy_sha256;
 ocr_record raises a ValueError when the PDF it is asked for has other bytes, so that a changed copy, or the sidecar of another run, cannot give
@@ -72,12 +72,12 @@ the copy with no OcrLine is exact text. ocr_record(pdf) reads the record beside 
 cannot be read is an error and not a PDF with text. A copy of a file with no picture page is the file as it is, with a record without
 lines, and no OCR is run for it.
 
-How a page was read (OcrPage, in the record). Beside its lines the record keeps, for each picture page, what the turns of the page found
-when it was read, so that nothing has to read the picture again: the degrees the picture was turned clockwise to stand upright (0, 90, 180 or
-270), the boxes the engine read after the turns, how many of them are long enough to tell the slant, how many still stand on their side and how
-many stand level, and the slant of the rows in degrees as the boxes measure it, whatever its size (the slant that is straightened is at most
-MAX_SLANT; a page that slopes more is taken as level, and its rows break up). The judge of a photo that cannot be turned upright
-(aid/readers/scan_nets.py, package P31, Task 16) reads these; a record that an earlier version wrote has no pages, and the judge then cannot tell.
+How a page was read (OcrPage, in the record). Beside its lines the record keeps, for each picture page, what the turns of the page found when it
+was read, so that nothing has to read the picture again: the degrees the picture was turned clockwise to stand upright (0, 90, 180 or 270), the
+boxes the engine read after the turns, how many of them are long enough to tell the slant, how many still stand on their side and how many stand
+level, and the slant of the rows in degrees as the boxes measure it, whatever its size (the slant that is straightened is at most MAX_SLANT; a
+page that slopes more is taken as level, and its rows break up). The judge of a photo that cannot be turned upright (aid/readers/scan_nets.py)
+reads these; a record that an earlier version wrote has no pages, and the judge then cannot tell.
 
 The most pages (MAX_PICTURE_PAGES, 20). A page takes seconds to read, and the intake waits for the copy: a scanned PDF or a TIFF of 200 pages
 would hold it for many minutes. searchable_copy raises TooManyPicturePages, a ValueError, for a document with more than 20 picture pages, before
@@ -112,7 +112,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from aid.readers.pdf_text import LINE_TOLERANCE, RENDER_LOCK, TextLine, extract_rows
 
-MIN_CONFIDENCE = 0.90        # a line OCR read at less than this proves no value (design 6.4)
+MIN_CONFIDENCE = 0.90        # a line OCR read at less than this proves no value
 DPI = 200                    # the resolution a page is drawn at for OCR, and the resolution of the pages of a picture file's copy
 MAX_PIXELS = 40_000_000      # a picture, or a page drawn for OCR, of more pixels is scaled down first
 MAX_PICTURE_PAGES = 20       # a document with more picture pages is not read: a page takes seconds, and the intake waits for it (TooManyPicturePages)

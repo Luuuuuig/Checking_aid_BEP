@@ -1,7 +1,7 @@
-"""Tests of the frame and the rail of the settings redesign (plan of 3 December 2026, Task 2): the state words of the rail
-(aid/review/rail.py), the style element that the page fills with them (settings-rail-style), the chip of the test mode in the head
-of the page (test-mode-chip), the style rules of the bar and the rail (RAIL_CSS of aid/review/look.py) and the keyboard of the two
-tab lists (PAGE_JS)."""
+"""Tests of the bar at the top of the page and of the rail of the settings tab: the state words of the rail (aid/review/rail.py),
+the style element that the page fills with them (settings-rail-style), the chip of the test mode in the head of the page
+(test-mode-chip), the style rules of the bar and the rail (RAIL_CSS of aid/review/look.py) and the keyboard of the two tab lists
+(PAGE_JS)."""
 import re
 import subprocess
 import sys
@@ -164,10 +164,10 @@ def made(**values) -> Settings:
 
 
 def test_rail_facts_read_the_state_the_page_shows():
-    """The facts of the rail come from what the page shows today: the state of the mailbox of aid/review/status.py (the line of
-    "Postvak en AI"), the three parts of "Koppeling met Exact" (the PO layout, the export columns and the article columns), the
-    state of the assistant (a pass of the runner that is not late, no STOP file and a launcher that has not given up), the number of
-    suppliers and the test mode."""
+    """The facts of the rail come from what the page shows: the state of the mailbox of aid/review/status.py (the line of "Postvak
+    en AI"), the three parts of "Koppeling met Exact" (the PO layout, the export columns and the article columns), the state of the
+    assistant (a pass of the runner that is not late, no STOP file and a launcher that has not given up), the number of suppliers
+    and the test mode."""
     settings = made(supplier_lead_times={"S01": 10, "S02": 5}, supplier_emails={"S03": "s03@example.com"}, review_suppliers=[],
                     messages_off_suppliers=[])
     assert rail_facts(settings, assistant()) == {"mailbox": "connected", "exact_set": 0, "exact_total": 3, "assistant": "running",
@@ -205,7 +205,7 @@ def blocks_with(page, elem_id: str) -> list:
 
 
 def test_the_rail_style_is_filled_on_load_select_language_and_timer(tmp_path, madeup_out):
-    """One new handler, rail_filled, fills the hidden style element of the head (settings-rail-style) and the chip of the test mode
+    """One handler, rail_filled, fills the hidden style element of the head (settings-rail-style) and the chip of the test mode
     (test-mode-chip): when the page loads, when the settings tab is chosen, at the language switch (without the queue, as the other
     relabels) and at the page's timer, and after each save of the mailbox, of a part of Exact and of the test mode's switch, and
     after a supplier is saved or removed (the count beside "Leveranciers"). It takes the language only."""
@@ -266,8 +266,8 @@ def test_the_five_inner_tabs_stay_in_order_with_their_ids(tmp_path, madeup_out):
 
 
 def test_the_tab_without_settings_file_still_shows_its_line(tmp_path, madeup_out):
-    """On a public link and without a settings file the tab shows its one line as today: the head still holds the empty style
-    element and the hidden chip, and nothing fills them."""
+    """On a public link and without a settings file the tab shows its one line: the head still holds the empty style element
+    and the hidden chip, and nothing fills them."""
     gr = import_gradio()
     shared = tab(tmp_path / "share", madeup_out, share=True)[1]
     without = build_app(deps(tmp_path / "nofile", madeup_out))
@@ -314,7 +314,7 @@ def gradio_container_steps() -> dict[int, int]:
 def test_the_page_tabs_take_their_own_row_below_the_page_librarys_1280_step():
     """Below a window of 1280 px the page library holds the page to 1024 px, where the bar has no room for the name, the five page
     tabs (about 600 px in Dutch) and the chip and the switch; so the page tabs take a row of their own below that step, not below
-    1240 px, where they were cut between 1240 and 1279 px (second reading of Task 2)."""
+    1240 px, which would cut them between 1240 and 1279 px."""
     steps = gradio_container_steps()
     assert steps.get(1024) == 1024 and steps.get(1280) == 1280
     css = look.RAIL_CSS
@@ -359,11 +359,11 @@ def narrow_block(css: str, condition: str) -> str:
 
 
 def test_at_200_percent_the_page_tabs_and_the_rail_take_one_row_each():
-    """At 200 percent zoom of a window of 1366 px (a window of 683 by 384 CSS px) the gate of Task 8 found no content on the first
-    screen of a settings section: the head, the page tabs on two rows and the rail as a box of two rows of tabs stood above it, and
-    the panel began at 380 px. Below 1100 px the rail is now one row of tabs that scrolls sideways when it has no room, in a box of
-    little padding, close to the content; the page tabs stay one row below 1280 px, also scrolling sideways when they have no room,
-    with a little room inside the list for the focus ring, and narrower pills below 1100 px; the page's tab has less room above it."""
+    """At 200 percent zoom of a window of 1366 px (a window of 683 by 384 CSS px) the head, the page tabs on two rows and the rail as
+    a box of two rows of tabs would leave no content on the first screen of a settings section, as the panel would begin at 380 px. So
+    below 1100 px the rail is one row of tabs that scrolls sideways when it has no room, in a box of little padding, close to the
+    content; the page tabs stay one row below 1280 px, also scrolling sideways when they have no room, with a little room inside the
+    list for the focus ring, and narrower pills below 1100 px; the page's tab has less room above it."""
     own_row = narrow_block(look.RAIL_CSS, "(max-width: 1279.98px)")
     assert ".page-tabs > .tab-wrapper > .tab-container { height: auto; flex-wrap: nowrap; overflow-x: auto;" in own_row
     assert "flex-wrap: wrap" not in own_row

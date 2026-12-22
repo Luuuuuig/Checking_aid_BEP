@@ -1,5 +1,5 @@
-"""The order beside a document left to the buyer, and placing it (package P31, section 6.5 of its design; Task 7 of its plan, with
-the plan's amendment 5). It does not import the page library, so that it is tested on its own (aid/tests/test_placing.py).
+"""The order beside a document left to the buyer, and placing it. It does not import the page library, so that it is tested on its own
+(aid/tests/test_placing.py).
 
 A document the intake could not place opens no case: the scan of the watched folder writes a review item for it (aid/sources/
 mailbox.py), which aid/review/status.py reads as a LookItem and the tab "Beoordelen" shows with the document alone. This module tells
@@ -25,16 +25,15 @@ purchase orders that the store holds count (PoStore.as_they_stand: each as it st
 - "sender": the open orders of the supplier that the sender's address names (sender_supplier) that the text does not point to. An
   order is open until a case has closed it (closed_orders): the supplier's confirmation of it was handled. When the text gives its
   total and the number of its lines (page_figures), the orders are ranked by how close their total and their number of lines are,
-  so that the order a confirmation without an item code on the page belongs to comes first (amendment 5); the count is how many of
+  so that the order a confirmation without an item code on the page belongs to comes first; the count is how many of
   those two figures agree (the number of lines exactly, the total within TOTAL_NEAR), 0, 1 or 2. Where the text gives no figure the
   newest filed order comes first. The text of a first page is all that is read, so a document of several pages shows fewer lines
   than it has, and an order with more lines than the page shows counts as farther off, like one with fewer.
 
 The supplier of a sender. sender_supplier gives the supplier whose address in the settings (supplier_emails) is the sender's, compared
-without regard to case; else, when the aid kept the sender with its cases (the setting sender_as_supplier_address of package P26,
-case.json's sender), the one supplier of the cases kept for that address. An address that earlier cases tie to two suppliers, an
-address no supplier has and no address name none. The settings come first, as the address of a question to a supplier does
-(supplier_address of aid/pipeline.py).
+without regard to case; else, when the aid kept the sender with its cases (the setting sender_as_supplier_address; case.json's sender),
+the one supplier of the cases kept for that address. An address that earlier cases tie to two suppliers, an address no supplier has and no
+address name none. The settings come first, as the address of a question to a supplier does (supplier_address of aid/pipeline.py).
 
 doubts tells what the buyer should look at once he has chosen an order for the document, each as a Doubt of a kind, never a refusal:
 "order" when the text names another purchase order than the one chosen (a number the pattern of the settings finds in it, or one the
@@ -42,44 +41,43 @@ store holds that stands in it as a token), "sender" when the supplier that the s
 "document" when the text names the supplier of another order of the store, and not the chosen order's, other than the one the
 sender's doubt already named. An order that the store does not hold has no doubt.
 
-place_case does the same for a case that was opened without a PO number (package P31, Task 12a, row 1.9): a confirmation whose PO
-number the scan could not find, which waits in review with no version chosen. The page shows beside its document the order that is
-likely first, as it does beside a document left to the buyer, with the same field and the same button; the text it gives likely_orders
-is that of the first page of the case's first input file (the searchable copy for a scan), and the sender is the address the case kept.
-The press opens a new case for the same input files with the order the buyer chose, found by "buyer" and with the case's sender,
-as the runner does when it links such a case to an order that came in (aid/runner.py, _recheck_waiting), and finishes the old case as
-replaced by it (finish_replaced of aid/review/close.py), so that the list offers the new case and no longer the old one. The case is
-opened first and the old case finished after it, so that a failure to finish leaves a case and no lost document: the next press for the
-same order finds the case again and only finishes the old one. A failed case that was opened without a PO number
-(failed_unplaced: nothing done on it and not noted as handled; the second reader's finding 2) is placed the same way. A case with a PO number, and one on
-which something was done (a decision, a message, a close: checked_again of aid/review/close.py is None), is not placed.
+place_case does the same for a case that was opened without a PO number: a confirmation whose PO number the scan could not find, which
+waits in review with no version chosen. The page shows beside its document the order that is likely first, as it does beside a document
+left to the buyer, with the same field and the same button; the text it gives likely_orders is that of the first page of the case's first
+input file (the searchable copy for a scan), and the sender is the address the case kept. The press opens a new case for the same input
+files with the order the buyer chose, found by "buyer" and with the case's sender, as the runner does when it links such a case to an
+order that came in (aid/runner.py, _recheck_waiting), and finishes the old case as replaced by it (finish_replaced of
+aid/review/close.py), so that the list offers the new case and no longer the old one. The case is opened first and the old case finished
+after it, so that a failure to finish leaves a case and no lost document: the next press for the same order finds the case again and only
+finishes the old one. A failed case that was opened without a PO number (failed_unplaced: nothing done on it and not noted as handled) is
+placed the same way. A case with a PO number, and one on which something was done (a decision, a message, a close: checked_again of
+aid/review/close.py is None), is not placed.
 
-place_item opens the case: a confirmation for the item's document, kept under its own name, with the order the buyer chose and
-case.json's po_found_by "buyer" (BUYER), so that, as for any order the aid did not find by the number recognition, the whole case
-goes to the buyer: the pipeline compares and routes it as any case whose order it guessed (aid/pipeline.py, _guessed) and leaves out
-the one rule G01 only, so that nothing is written or asked without his decision; the runner reads the case at its next pass. With
-the setting sender_as_supplier_address the page gives the sender of the item's e-mail (item_sender), which the case keeps as the
-case of a scanned e-mail keeps it (P26), so that a question goes to the address the confirmation came from, as it does for a case
-that place_case opens. The
-case is opened first and the item marked handled after it (the same line that "Als afgehandeld noteren" writes, handled_mark of
-aid/review/status.py), so that a failure to write the mark leaves a case and no lost document: a second press for the same order finds
-the case again, by the document's sha256, and only marks the item. The caller gives the document as a file (the page gives a copy of
-it under the name it had, written for the purpose into a folder that goes again), and place_item refuses a file whose bytes are not
-those the scan noted for the item, an item that is handled already, an item no line gives, and an order that cannot be the name of
-a folder, writing nothing.
-When the setting scan_reading is on, the case of a scan should hold its searchable copy as well, as the intake makes it (Task 4):
+place_item opens the case: a confirmation for the item's document, kept under its own name, with the order the buyer chose and case.json's
+po_found_by "buyer" (BUYER), so that, as for any order the aid did not find by the number recognition, the whole case goes to the buyer:
+the pipeline compares and routes it as any case whose order it guessed (aid/pipeline.py, _guessed) and leaves out the one rule G01 only,
+so that nothing is written or asked without his decision; the runner reads the case at its next pass. With the setting
+sender_as_supplier_address the page gives the sender of the item's e-mail (item_sender), which the case keeps as the case of a scanned
+e-mail keeps it, so that a question goes to the address the confirmation came from, as it does for a case that place_case opens. The case
+is opened first and the item marked handled after it (the same line that "Als afgehandeld noteren" writes, handled_mark of
+aid/review/status.py), so that a failure to write the mark leaves a case and no lost document: a second press for the same order finds the
+case again, by the document's sha256, and only marks the item. The caller gives the document as a file (the page gives a copy of it under
+the name it had, written for the purpose into a folder that goes again), and place_item refuses a file whose bytes are not those the scan
+noted for the item, an item that is handled already, an item no line gives, and an order that cannot be the name of a folder, writing
+nothing. When the setting scan_reading is on, the case of a scan should hold its searchable copy as well, as the intake makes it:
 place_item opens the case with the files it is given, in their order, so the caller that has the copy gives [copy, original].
 
-The searchable copy of a scan left to the buyer (package P31, Task 8, the open hook of Task 7). The review page reads the text of a document
-left to the buyer for likely_orders, and a scan has no text layer: with scan_reading on it reads the document through its searchable copy
-(aid/readers/ocr_text.py), as the intake does, and the press of "Als bevestiging bij deze inkooporder openen" gives place_item [copy, original] so
-that the case reads the copy as the cases of Task 4 do. ItemCopies makes the copy once for each document, by its sha256 and name, in a folder of its own under
-<cases root>/tmp/work (OCR takes seconds a page, and the page asks for the text of the same document with every move of its field), keeps the
-newest KEPT_COPIES of them, and removes them when it is closed (the page closes its copies at the end of the process, without waiting for a reading
-that is still going on) and when it is made to forget them. The runner empties that work folder when it starts, so a copy whose files are gone is made again. A document with no picture page (a PDF with
-text on every page) gets no copy: it is read as before. A failure of the OCR, the models missing from its package or a picture that cannot be
-read, is the caller's to handle: the page shows no text then, as for a file it cannot read, and refuses the press in words, since a case opened on
-the original alone would read a scan with no check of what it reads.
+The searchable copy of a scan left to the buyer. The review page reads the text of a document left to the buyer for likely_orders, and a
+scan has no text layer: with scan_reading on it reads the document through its searchable copy (aid/readers/ocr_text.py), as the intake
+does, and the press of "Als bevestiging bij deze inkooporder openen" gives place_item [copy, original] so that the case reads the copy, as
+the cases that the intake opens for a scan do. ItemCopies makes the copy once for each document, by its sha256 and name, in a folder of
+its own under <cases root>/tmp/work (OCR takes seconds a page, and the page asks for the text of the same document with every move of its
+field), keeps the newest KEPT_COPIES of them, and removes them when it is closed (the page closes its copies at the end of the process,
+without waiting for a reading that is still going on) and when it is made to forget them. The runner empties that work folder when it
+starts, so a copy whose files are gone is made again. A document with no picture page (a PDF with text on every page) gets no copy: it is
+read as it is. A failure of the OCR, the models missing from its package or a picture that cannot be read, is the caller's to handle: the
+page shows no text then, as for a file it cannot read, and refuses the press in words, since a case opened on the original alone would
+read a scan with no check of what it reads.
 
 option_label and option_reason put an order and its reason in words in the language of the strings the page gives them
 (aid/review/i18n.py, "place_*"): the choice of the field is short, "Inkooporder 250101 (S01)", and the whole reason stands in a block of its
@@ -400,7 +398,7 @@ def reason_text(likely: Likely, strings: Mapping[str, str], total: int | None = 
 def option_label(store: PoStore, likely: Likely, strings: Mapping[str, str]) -> str:
     """The order as the field's choice names it, short: "Inkooporder 250101 (S01)", without the supplier's name for an order that has none.
     The reason of the order is no part of it (option_reason): a reason of a sentence was cut off by the field at 1366 pixels, where the
-    buyer could not read it (the second reader's finding 9). Plain text, which the field shows as it is."""
+    buyer could not read it. Plain text, which the field shows as it is."""
     supplier = _standing_of(store, likely)[0]
     return strings["place_option" if supplier else "place_option_bare"].format(po=likely.po_number, supplier=supplier or "")
 
@@ -594,11 +592,10 @@ def place_item(cases_root: Path, item: "LookItem", po_number: str, now: datetime
 
 
 def failed_unplaced(case: Case) -> bool:
-    """Whether `case` is a failed case that the field may place (the second reader's finding 2): a confirmation opened without a PO
-    number whose saved result is "failed", that the buyer has not noted as handled (status.HANDLED_FILE), that was not replaced and on
-    which nothing was done (untouched of aid/review/close.py). Such a case shows its likely orders and the field as a waiting case
-    without a number does, since the aid found no order for it either; a failed case with a PO number never does. A case whose result
-    cannot be read is not placed."""
+    """Whether `case` is a failed case that the field may place: a confirmation opened without a PO number whose saved result is "failed",
+    that the buyer has not noted as handled (status.HANDLED_FILE), that was not replaced and on which nothing was done (untouched of
+    aid/review/close.py). Such a case shows its likely orders and the field as a waiting case without a number does, since the aid found
+    no order for it either; a failed case with a PO number never does. A case whose result cannot be read is not placed."""
     from aid.review import status as aid_status         # here and not at the top, as closed_orders says
     from aid.review.app import _saved_result, marked_replaced
     from aid.review.close import untouched

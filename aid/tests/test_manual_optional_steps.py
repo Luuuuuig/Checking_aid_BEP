@@ -1,4 +1,4 @@
-"""The manual and the README on package P31 (Task 11 of its plan, design of 7 December 2026): what the manual says of each setting, of what the buyer
+"""The manual and the README on the optional steps for scans and documents left to the buyer: what the manual says of each setting, of what the buyer
 sees, of the step files and the record of a searchable copy, of a folder version that downloads nothing, and of the limits of a scan holds what the
 code holds, in the words the page uses. The rows of section 3.2 and the table of reasons of section 2.4 have tests of their own in test_settings.py,
 test_cut_off.py and test_scan_nets.py; these hold the rest. No test calls an AI service or the network."""
@@ -11,8 +11,8 @@ from aid.review.i18n import STRINGS
 from aid.tests.conftest import REPO_ROOT
 from aid.tests.test_hand_tab import manual_sections
 
-SETTINGS_OF_P31 = ("scan_reading", "pack_size_conversion", "follow_up_messages", "combined_lines", "templates_after_service_failure",
-                   "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "stuck_files_to_review")
+OPTIONAL_SETTINGS = ("scan_reading", "pack_size_conversion", "follow_up_messages", "combined_lines", "templates_after_service_failure",
+                     "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "stuck_files_to_review")
 DASHES = {chr(8212), chr(8211)}
 
 
@@ -20,25 +20,23 @@ def whole(name: str = "MANUAL.md") -> str:
     return (REPO_ROOT / "aid" / name).read_text(encoding="utf-8")
 
 
-def test_the_manual_and_the_readme_name_the_nine_settings_of_p31_and_hold_no_dash():
+def test_the_manual_and_the_readme_name_the_nine_optional_settings_and_hold_no_dash():
     """Each of the nine settings has a row in the table of section 3.2 (default false, off in the example), is named among the settings the
-    settings tab neither writes nor shows, and is named in the README's part on P31; the three documents hold no em dash and no en dash."""
-    manual, readme = whole(), whole("README.md")
+    settings tab neither writes nor shows, and is named in the README's part on them; both documents hold no em dash and no en dash."""
+    readme = whole("README.md")
     sections = manual_sections()
     rows = [line for line in sections["3.2"].splitlines() if line.startswith("| `")]
-    for name in SETTINGS_OF_P31:
+    for name in OPTIONAL_SETTINGS:
         [row] = [line for line in rows if line.startswith(f"| `{name}` |")]
         assert row.split("|")[2].strip() == "`false`", name
-        assert f"`{name}`" in readme.split("### Package P31")[1].split("## The AI service")[0], name
-    assert "The nine settings of package P31" in sections["3.2"]
-    for name in ("MANUAL.md", "README.md", "../docs/Thesis_Attention_Points.md"):
-        if name.startswith("../") and not (REPO_ROOT / "aid" / name).is_file():
-            continue                                 # the aid's own repository holds no docs folder
+        assert f"`{name}`" in readme.split("### Scans, and documents left to the buyer")[1].split("## The AI service")[0], name
+    assert "The nine settings of the optional steps" in sections["3.2"]
+    for name in ("MANUAL.md", "README.md"):
         assert not DASHES & set(whole(name)), name
 
 
-def test_the_manual_names_every_step_file_of_p31_and_the_record_of_a_copy_in_3_1_and_3_6():
-    """Section 3.1 (the case folder) and section 3.6 (the logs and the audit record) name each step file that package P31 adds, by the name the
+def test_the_manual_names_every_optional_step_file_and_the_record_of_a_copy_in_3_1_and_3_6():
+    """Section 3.1 (the case folder) and section 3.6 (the logs and the audit record) name each step file that an optional step adds, by the name the
     pipeline writes it under, the step of the audit record it is also, the record that stands beside a searchable copy and the file of the
     messages that are followed up."""
     sections = manual_sections()

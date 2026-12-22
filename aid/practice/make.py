@@ -1,8 +1,8 @@
-"""The practice documents of P31: made-up confirmations as scans and photos in many forms (scans/), made-up confirmations in packs
-with their purchase orders (packs/), made-up confirmations that state two or more order lines on one line with their purchase
-orders (combined/), made-up confirmations that print a line total and no unit price, or a transport charge with no quantity and no
-unit, with their purchase orders (amounts/), and the scans that the safety nets of a whole scan are tried on (nets/), each folder with
-its expected reading in expected.csv.
+"""The practice documents of the optional steps for scans and for documents left to the buyer: made-up confirmations as scans and
+photos in many forms (scans/), made-up confirmations in packs with their purchase orders (packs/), made-up confirmations that state
+two or more order lines on one line with their purchase orders (combined/), made-up confirmations that print a line total and no unit
+price, or a transport charge with no quantity and no unit, with their purchase orders (amounts/), and the scans that the safety nets
+of a whole scan are tried on (nets/), each folder with its expected reading in expected.csv.
 
     python -m aid.practice.make
 
@@ -31,9 +31,9 @@ line's own (a04). The last three print a transport charge, a row with a position
 quantity and no unit, against an order whose free-text line for transport (item code INK) is of one piece (t01), of two pieces (t02) and of
 one piece at another price than the charge's (t03).
 
-The nets are the three cases in which the whole case of a scan goes to the buyer besides a page cut off at its edge (Task 16; section 6.4
-of the design): a dark scan (n01), which is MU01 with its whole grey scale squeezed into the darkest quarter, grain over it and a poor
-JPEG, so that text recognition reads most of the lines of the page at a confidence below the threshold; a scan whose lines add up to the
+The nets are the three cases in which the whole case of a scan goes to the buyer besides a page cut off at its edge
+(aid/readers/scan_nets.py): a dark scan (n01), which is MU01 with its whole grey scale squeezed into the darkest quarter, grain over it and a
+poor JPEG, so that text recognition reads most of the lines of the page at a confidence below the threshold; a scan whose lines add up to the
 total it prints (n02, order 253130 of supplier S60, which no net holds back) and one whose lines do not reach its total (n03, order 253131 of
 supplier S61, whose total is 50,00 above the sum of its three line amounts), each a table with a column for the amount of every line and a
 total row under it; and a photo of MU01 that lies upside down and slanted by 37 degrees more (n04), an angle that no half turn gives back and

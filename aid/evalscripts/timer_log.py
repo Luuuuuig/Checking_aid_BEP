@@ -2,16 +2,16 @@
 
 The timer writes two files. The events export is the timer log: one row per click, correction and recovery choice, never
 deleted. The timing export has one row per finished case, with the active and passive seconds the timer worked out itself. The
-evaluation protocol asks (section 3, "The timing procedure works") that in every pilot case the timer log is complete: start,
-pauses and stop present. This module answers that from the two files alone, and it works the seconds out again from the events,
-so that a timing row that does not belong to its events is seen.
+evaluation asks that in every pilot case the timer log is complete: start, pauses and stop present. This module answers that
+from the two files alone, and it works the seconds out again from the events, so that a timing row that does not belong to its
+events is seen.
 
 The rules are the timer's own, read from its script. The log of a case is its events over all exports given, each once, in
 the order of the number in the event id (cases). An undo and the click it names do not count (effective). The seconds are
 worked out as the timer's summarise() does it (seconds): by the monotonic value within one page load; across a reload by the
 recovery choice, with the clock of the PC for a gap counted as work and the last heartbeat of the old page for one counted as
 a pause; a negative interval counts as zero and is named. The check of one case (check) keeps two things apart. Whether the
-log is complete is the protocol's criterion and nothing else. Whether it is consistent (only steps the timer's buttons allow,
+log is complete is the evaluation's criterion and nothing else. Whether it is consistent (only steps the timer's buttons allow,
 the events in the order of time, a timing row that agrees with the seconds worked out again to a tenth of a second, no negative
 interval) is said beside it and never changes the first. Each problem is a sentence that names its likely cause; none holds a
 time, seconds or a text of the files.
@@ -370,7 +370,7 @@ def tenth(value: Decimal) -> str:
 class Check:
     """What the two exports say about one case.
 
-    Criterion 1 of the protocol's "the timing procedure works" is `log_complete`, with its parts: `start` (exactly one effective
+    The first criterion for a timing procedure that works is `log_complete`, with its parts: `start` (exactly one effective
     start, as the first effective event), `stop` (the last effective event is complete or incomplete) and the pauses (every
     pause, a recovery counted as a pause too, is followed by a resume before the stop: `pauses` equals `pauses_closed`). A case
     without a pause is complete. The waits are counted beside it and are no part of it (a wait is closed by its end or by a
@@ -384,7 +384,7 @@ class Check:
 
     `problems` are the sentences for what makes log_complete or consistent false, each with its likely cause where one is known;
     `notes` say what is no problem. No sentence holds a time, seconds or a text of the files: events are named by their id.
-    The other two criteria of the protocol (the boundaries of section 6.3, and active against passive time) are the
+    The other two criteria (the boundaries of a case, and active against passive time) are the
     researcher's judgement and are not answered here."""
     case_id: str
     condition: str                       # of the first event; "" without events

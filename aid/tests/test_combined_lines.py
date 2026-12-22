@@ -1,10 +1,10 @@
 """Tests of the step that splits a confirmation line which states the sum of the quantities of several order lines of one article
-(aid/combined_lines.py; Task 13 of P31, Yijie's decision of 7 December 2026: the supplier "verdicht", combines our line 1 and line 2,
-and when the price, the article and the unit agree the line is a match and no case for the buyer).
+(aid/combined_lines.py). The supplier combines line 1 and line 2 of the order, and when the price, the article and the unit agree the
+line is a match and no case for the buyer.
 
-The step gives the confirmation with such a line split into one part for each order line, and the record of each split; the frozen
-matching and comparison (aid/matching.py, aid/comparison.py) are run here as they are, on the split document and the order, so that
-what the buyer would see is what they find. The documents are the fakes of aid/tests/fakes.py, and the made-up confirmations of
+The step gives the confirmation with such a line split into one part for each order line, and the record of each split; the matching
+and the comparison (aid/matching.py, aid/comparison.py) are run here as they are, on the split document and the order, so that what
+the buyer would see is what they find. The documents are the fakes of aid/tests/fakes.py, and the made-up confirmations of
 aid/practice/combined with their orders, read by the template parser and the PO reader. No test runs a reader that calls a service, a
 model or the network. Made-up data only."""
 import pytest
@@ -43,8 +43,8 @@ def values(document) -> list[tuple]:
 
 
 def findings_of(document, purchase, decider=None):
-    """What the aid finds on a confirmation: the step, the pairs (the frozen matching on the lines the step leaves) and the frozen
-    comparison; the split document, the records and the findings."""
+    """What the aid finds on a confirmation: the step, the pairs (the matching on the lines the step leaves) and the comparison;
+    the split document, the records and the findings."""
     split, records = split_combined(document, purchase)
     match = match_parts(split, purchase, records, decider or NoDecider())
     return split, records, compare(match, split, purchase, "confirmation")
@@ -223,9 +223,9 @@ NOT_SPLIT = {
 
 @pytest.mark.parametrize("case", list(NOT_SPLIT))
 def test_a_line_is_not_split_unless_everything_agrees(case):
-    """The document comes back as it is, the very object, and with no record: the line goes to the matching as it did, so that its
-    case goes to the buyer as it does today. This holds for each way in which the sum, the article, the unit or the price does not
-    fit: the step does not guess which order line is short, nor which price is the right one."""
+    """The document comes back as it is, the very object, and with no record: the line goes to the matching as it was read, so
+    that its case goes to the buyer as it does without the step. This holds for each way in which the sum, the article, the unit
+    or the price does not fit: the step does not guess which order line is short, nor which price is the right one."""
     document, purchase = NOT_SPLIT[case]()
     split, records = split_combined(document, purchase)
     assert split is document and records == []
@@ -242,12 +242,12 @@ def test_a_document_without_a_line_or_an_order_without_one_comes_back_as_it_is()
     assert split_combined(document, empty) == (document, []) and split_combined(confirmation([]), po(order(["10", "20"])))[1] == []
 
 
-# --- what the frozen matching and comparison do with the split line ---
+# --- what the matching and the comparison do with the split line ---
 
 def test_the_frozen_matching_alone_leaves_the_combined_line_uncertain():
-    """Today, without the step: rule 1 pairs a line with an order line of an article that stands on several of them only by a quantity
-    that stands on no other of those lines, and 30 is the quantity of neither, so the line is one uncertain pair with both order
-    lines, which the comparison leaves uncompared, "match uncertain": the case goes to the buyer."""
+    """Without the step: rule 1 of aid/matching.py pairs a line with an order line of an article that stands on several of them only
+    by a quantity that stands on no other of those lines, and 30 is the quantity of neither, so the line is one uncertain pair with
+    both order lines, which the comparison leaves uncompared, "match uncertain": the case goes to the buyer."""
     purchase, document = po(order(["10", "20"])), confirmation([confirmed("30")])
     match = match_lines(document, purchase, NoDecider())
     assert match.pairs == [] and [(pair.po_line_ids, pair.doc_line_ids) for pair in match.uncertain] == [(["1", "2"], ["1"])]
@@ -257,9 +257,9 @@ def test_the_frozen_matching_alone_leaves_the_combined_line_uncertain():
 
 
 def test_a_split_line_is_matched_to_its_order_lines_one_for_one_and_compared_with_each():
-    """With the step, each part is paired with its own order line, as the frozen matching pairs a line of one quantity by that
-    quantity, and the frozen comparison compares each pair as any pair: the price, the quantity, the unit and the delivery day of the
-    two order lines are all matches, and there is nothing to the buyer."""
+    """With the step, each part is paired with its own order line, as the matching pairs a line of one quantity by that quantity, and
+    the comparison compares each pair as any pair: the price, the quantity, the unit and the delivery day of the two order lines are
+    all matches, and there is nothing to the buyer."""
     purchase = po(order(["10", "20"]))
     split, records, findings = findings_of(confirmation([confirmed("30")]), purchase)
     assert findings.flags == [] and findings.uncompared == []
@@ -316,7 +316,7 @@ def test_a_price_printed_with_fewer_decimals_is_the_same_price_for_both_parts():
 
 
 def test_a_part_of_the_quantity_is_left_to_the_matching_as_it_was():
-    """The sum does not fit, so nothing is split, and the frozen matching and comparison see exactly the line they saw before."""
+    """The sum does not fit, so nothing is split, and the matching and the comparison see exactly the line that was read."""
     purchase, document = po(order(["10", "20"])), confirmation([confirmed("25")])
     split, records, findings = findings_of(document, purchase)
     assert split is document and records == []
@@ -325,7 +325,7 @@ def test_a_part_of_the_quantity_is_left_to_the_matching_as_it_was():
 
 
 def test_the_lines_left_are_matched_by_the_frozen_matching_without_the_order_lines_of_the_split():
-    """A plain line of the document is paired as before, an extra line stays extra and an order line nothing answers stays missing,
+    """A plain line of the document is paired as usual, an extra line stays extra and an order line nothing answers stays missing,
     while the order lines of the split are in no list of the lines left: they are paired already."""
     purchase = po([line("KM-2", "5", "3.20", unit="pc", basis="1", date=DAY), *order(["10", "20"]), line("KM-4", "7", "1.00", unit="pc", basis="1")])
     document = confirmation([confirmed("30"), confirmed("5", code="KM-2", price="3.20", desc="Pakking"), confirmed("2", code="KM-5", desc="Extra")])
@@ -340,8 +340,8 @@ def test_the_lines_left_are_matched_by_the_frozen_matching_without_the_order_lin
 
 
 def test_the_pairs_of_the_split_stand_among_the_pairs_by_code_in_the_order_of_their_order_lines():
-    """The frozen matching lists the pairs by code in the order of their first order line, then the others; the pairs of the split
-    stand in that order among those it made itself, so that its record reads as if the matching had paired the parts."""
+    """The matching lists the pairs by code in the order of their first order line, then the others; the pairs of the split stand
+    in that order among those it made itself, so that its record reads as if the matching had paired the parts."""
     purchase = po([*order(["10", "20"]), line("KM-2", "5", "3.20", unit="pc", basis="1"), line("KM-3", "7", "1.00", unit="pc", basis="1")])
     document = confirmation([confirmed("7", code="KM-3"), confirmed("5", code="KM-2", price="3.20"), confirmed("30")])
     split, records = split_combined(document, purchase)

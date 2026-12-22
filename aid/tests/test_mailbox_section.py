@@ -1,11 +1,10 @@
-"""Tests of the section "Postvak en AI" in the settings redesign (plan of 3 December 2026, Task 5): three status rows on top
-(Postvak, Verzenden, Documenten lezen) in one piece of HTML (mailbox-status), each row's action leading to the step that holds today's
-buttons; the five steps of today as folds (mail-step-1 to mail-step-5) whose closed label is the step's title with its result in one
-line and whose class gives a check or a warning icon, the step that needs the buyer open when the page loads; "Postvak opslaan" with
-its answer in a save bar under step 4; the tick box of template_first and the code of the browser extension as form rows; and the
-style rules of all this (MAILBOX_CSS of aid/review/look.py). The handlers of today keep their wiring; the new ones are
-mailbox_status_shown, mail_steps_labelled, mail_steps_opened and mailbox_relabelled, the one listener of the section on the language
-switch."""
+"""Tests of the section "Postvak en AI" of the settings tab: three status rows on top (Postvak, Verzenden, Documenten lezen) in one
+piece of HTML (mailbox-status), each row's action leading to the step that holds the buttons; the five steps as folds (mail-step-1 to
+mail-step-5) whose closed label is the step's title with its result in one line and whose class gives a check or a warning icon, the
+step that needs the buyer open when the page loads; "Postvak opslaan" with its answer in a save bar under step 4; the tick box of
+template_first and the code of the browser extension as form rows; and the style rules of all this (MAILBOX_CSS of
+aid/review/look.py). The handlers of the steps' own buttons and fields keep their wiring; beside them stand mailbox_status_shown,
+mail_steps_labelled, mail_steps_opened and mailbox_relabelled, the one listener of the section on the language switch."""
 import html
 import re
 
@@ -79,12 +78,12 @@ def seen_of(page):
 ])
 def test_status_rows_for_connected_lapsed_and_none(state, tone, nl_word, en_word):
     """The first row tells the work mailbox in the words and tones of the rail (rail_marks of aid/review/rail.py, so that the rail and
-    the row never disagree), with the signed-in account and today's sentence of the state of the mailbox as its detail; while the
-    sign-in has lapsed the detail says so in today's words of a lapse ("Aanmelding van ... verlopen") in place of "Aangemeld als".
-    Its action is today's button "Aanmelden bij Microsoft" of step 2 (data-mail-press, pressed in the browser). The second row names
-    the way of sending (in the tone info: it is a choice, not a state) and leads to its choice in step 4, a button named after its row
-    for a screen reader; the third names what reads the documents, in the tone the line of step 5 gives it, and while Copilot reads,
-    its action is today's button "Copilot testen". Every text is escaped; the icon of each tone stands beside its word."""
+    the row never disagree), with the signed-in account and the sentence of the state of the mailbox as its detail; while the sign-in
+    has lapsed the detail says so in the words of a lapse ("Aanmelding van ... verlopen") in place of "Aangemeld als". Its action is
+    the button "Aanmelden bij Microsoft" of step 2 (data-mail-press, pressed in the browser). The second row names the way of sending
+    (in the tone info: it is a choice, not a state) and leads to its choice in step 4, a button named after its row for a screen
+    reader; the third names what reads the documents, in the tone the line of step 5 gives it, and while Copilot reads, its action is
+    the button "Copilot testen" of that step. Every text is escaped; the icon of each tone stands beside its word."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     text = mailbox_status_html(**facts(mailbox=state, account="<b>&" if state == "lapsed" else USERNAME), strings=nl)
     assert text.startswith('<div class="ia-status-rows">') and text.endswith("</div>")
@@ -113,9 +112,9 @@ def test_status_rows_for_connected_lapsed_and_none(state, tone, nl_word, en_word
 
 
 def test_the_reader_row_offers_todays_copilot_test_only_while_copilot_reads():
-    """The action of "Documenten lezen" is today's button "Copilot testen" while Copilot reads; for the parser and the two services,
-    which that button does not test, it leads to the choice of step 5, a button named after its row; no two actions of the rows
-    share a name for a screen reader."""
+    """The action of "Documenten lezen" is the button "Copilot testen" of step 5 while Copilot reads; for the parser and the two
+    services, which that button does not test, it leads to the choice of step 5, a button named after its row; no two actions of the
+    rows share a name for a screen reader."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     for reader in ("parser", "azure_openai", "foundry"):
         for strings in (nl, en):
@@ -148,11 +147,11 @@ def test_status_rows_without_an_account_and_with_a_reader_that_fails():
 
 def test_the_status_rows_are_filled_on_the_triggers_of_todays_state_line(tmp_path, madeup_out):
     """mailbox_status_shown fills the rows (mailbox-status, a gr.HTML on top of the section, under the section's introduction) when
-    the page loads and when the section is chosen, as today's line of the state of the mailbox, and once more after each save and
-    sign-in that changes what the rows tell: "Postvak opslaan", the three sign-in buttons, "Aanmelden voor Copilot", the choice of the
-    reader and the save and the removal of a service's key. When the page loads it takes the language only and reads the IDs of the
-    settings file, since the fields are filled by the same load; else it takes the tenant and the client typed in step 1, as today's
-    line of the account does, so that the row and that line never disagree. It reads the settings file, the account in the token
+    the page loads and when the section is chosen, as the line of the state of the mailbox is filled, and once more after each save
+    and sign-in that changes what the rows tell: "Postvak opslaan", the three sign-in buttons, "Aanmelden voor Copilot", the choice of
+    the reader and the save and the removal of a service's key. When the page loads it takes the language only and reads the IDs of the
+    settings file, since the fields are filled by the same load; else it takes the tenant and the client typed in step 1, as the line
+    of the account in step 2 does, so that the row and that line never disagree. It reads the settings file, the account in the token
     cache and the files of the assistant; nothing is asked of Microsoft."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
@@ -186,9 +185,9 @@ def test_the_status_rows_are_filled_on_the_triggers_of_todays_state_line(tmp_pat
 
 
 def test_the_status_rows_point_to_their_steps_in_the_browser_only():
-    """A row's action runs in the browser only: it opens the fold of its step (when it is closed); an action that is today's button
-    (data-mail-press) presses that button of the step, found by its class (ia-mail-press-<name>), so that today's handler runs with its
-    answer right under it, and puts the focus on it; the others put the focus on the step's first control, the checked choice. No
+    """A row's action runs in the browser only: it opens the fold of its step (when it is closed); an action that is a button of its
+    step (data-mail-press) presses that button, found by its class (ia-mail-press-<name>), so that the button's own handler runs with
+    its answer right under it, and puts the focus on it; the others put the focus on the step's first control, the checked choice. No
     request of its own goes to the page's server, and the script names no address."""
     js = MAILBOX_STATUS_JS
     assert "data-mail-step" in js and "mail-step-" in js and "label-wrap" in js and ".click()" in js and ".focus(" in js
@@ -197,9 +196,9 @@ def test_the_status_rows_point_to_their_steps_in_the_browser_only():
 
 
 def test_the_buttons_the_rows_press_are_todays_with_their_wiring(tmp_path, madeup_out):
-    """The two buttons a row presses are today's "Aanmelden bij Microsoft" of step 2 and "Copilot testen" of step 5, each marked by a
-    class the row's script finds it by (ia-mail-press-sign-in, ia-mail-press-copilot-test), and each still bound to today's handler
-    alone, with today's inputs and outputs (sign_in_browser, test_copilot): the row adds no action of its own."""
+    """The two buttons a row presses are "Aanmelden bij Microsoft" of step 2 and "Copilot testen" of step 5, each marked by a class the
+    row's script finds it by (ia-mail-press-sign-in, ia-mail-press-copilot-test), and each bound to its own handler alone
+    (sign_in_browser, test_copilot), with that handler's inputs and outputs: the row adds no action of its own."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
     nl = STRINGS["nl"]
@@ -223,11 +222,11 @@ def test_the_buttons_the_rows_press_are_todays_with_their_wiring(tmp_path, madeu
 # --- the folded steps ---
 
 def test_each_step_is_a_fold_with_its_result_in_its_label(tmp_path, madeup_out):
-    """The five steps of today each stand in a gr.Accordion of their own (mail-step-1 to mail-step-5, under the heading "Inrichting"),
-    closed when the page is built, holding today's blocks of the step in today's order; today's heading of a step stays as the
-    carrier of its relabel, hidden, since the fold's label carries the title. A closed fold reads as the title and the result of the
-    step: "1. Gegevens van de app-registratie: ingevuld", with the class ia-step-done (a check icon) or ia-step-attention (a warning
-    icon) beside the words, never by colour alone."""
+    """The five steps each stand in a gr.Accordion of their own (mail-step-1 to mail-step-5, under the heading "Inrichting"), closed
+    when the page is built, holding the blocks of the step in their order; the heading of a step stays on the page as the hidden
+    carrier of its relabel, since the fold's label carries the title. A closed fold reads as the title and the result of the step:
+    "1. Gegevens van de app-registratie: ingevuld", with the class ia-step-done (a check icon) or ia-step-attention (a warning icon)
+    beside the words, never by colour alone."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
     nl = STRINGS["nl"]
@@ -294,7 +293,7 @@ def test_the_step_marks_tell_what_is_missing():
 def test_a_lapsed_sign_in_is_a_problem_in_the_row_and_in_step_2():
     """A sign-in that has lapsed is told in one tone in both places: the row "Postvak" in the words and tone of the rail (a problem)
     and step 2 in the tone of a problem (ia-step-problem, a cross beside its words), with "aanmelding van ... verlopen" as its result;
-    the row's detail says that the sign-in lapsed in today's words, never "Aangemeld als" under "Aanmelding verlopen"."""
+    the row's detail says that the sign-in lapsed in the words of a lapse, never "Aangemeld als" under "Aanmelding verlopen"."""
     nl = STRINGS["nl"]
     full = SETTINGS.model_copy(update={"ms_tenant_id": TENANT_ID, "ms_client_id": CLIENT_ID, "mail_folder": FOLDER, "send_via": "auto"})
     assert mail_step_marks(full, USERNAME, False, nl, lapsed=True)[1] == (
@@ -362,9 +361,9 @@ def test_the_step_that_needs_the_buyer_opens_when_the_page_loads(tmp_path, madeu
 
 def test_the_steps_and_the_row_read_the_ids_typed_in_step_1(tmp_path, madeup_out):
     """The first set-up, in its own order: the IDs typed in step 1, not saved yet, and "Aanmelden bij Microsoft" pressed. The labels
-    and the rows then follow the fields, as today's line of the account under them does: step 1 "ingevuld, nog niet opgeslagen" in
-    the tone of attention (the save is still to come), step 2 signed in, the row "Aangemeld als ..."; IDs typed that are no valid IDs
-    are "nog niet ingevuld". Leaving a field of step 1 reads them again (mailbox_followed on its blur)."""
+    and the rows then follow the fields, as the line of the account under them does: step 1 "ingevuld, nog niet opgeslagen" in the
+    tone of attention (the save is still to come), step 2 signed in, the row "Aangemeld als ..."; IDs typed that are no valid IDs are
+    "nog niet ingevuld". Leaving a field of step 1 reads them again (mailbox_followed on its blur)."""
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]))           # nothing of the sign-in saved
     nl = STRINGS["nl"]
     connections = section(page, "koppelingen")
@@ -424,8 +423,8 @@ def test_the_rows_and_labels_follow_the_timer_and_the_settings_tab(tmp_path, mad
 
 def test_the_answer_of_postvak_opslaan_carries_the_tone_of_what_it_says(tmp_path, madeup_out):
     """After "Postvak opslaan" its answer in the save bar gets the look of what it says, with an icon and its words, as the answer of
-    "Uw regels" (ia-answer): "Opgeslagen" in the tone done, a refusal in the tone of a problem. A new listener after the save,
-    mailbox_answer_toned, sets the class only; the save's own handler is unchanged."""
+    "Uw regels" (ia-answer): "Opgeslagen" in the tone done, a refusal in the tone of a problem. A listener of its own after the save,
+    mailbox_answer_toned, sets the class only; the words of the answer come from the save's own handler."""
     path, page, _ = tab(tmp_path, madeup_out, **SIX)
     nl = STRINGS["nl"]
     language = first_named(page, "review_texts").inputs[0]
@@ -443,8 +442,8 @@ def test_the_answer_of_postvak_opslaan_carries_the_tone_of_what_it_says(tmp_path
 
 def test_the_step_labels_follow_a_save_and_the_language(tmp_path, madeup_out):
     """mail_steps_labelled labels the folds again when the section is chosen and after each save and sign-in (the same as the status
-    rows), with the tenant and the client typed in step 1; the language switch relabels every new word of the section through one
-    listener without the queue, mailbox_relabelled: the heading "Inrichting", the status rows and the five labels, in the language.
+    rows), with the tenant and the client typed in step 1; the language switch relabels the words of the rows and the folds through
+    one listener without the queue, mailbox_relabelled: the heading "Inrichting", the status rows and the five labels, in the language.
     Each of them keeps the labels it gave in a gr.State (the labels seen), which the timer's listener compares with. A save that
     changes the file changes the label; the result of step 4 is written in small letters, as the other steps' results."""
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
@@ -473,8 +472,8 @@ def test_the_step_labels_follow_a_save_and_the_language(tmp_path, madeup_out):
 
 def test_the_section_shows_its_headings_in_order(tmp_path, madeup_out):
     """With the steps folded, the section's shown headings are "Inrichting" (h2) and, inside step 5, "Microsoft 365 Copilot" and the
-    blocks of Azure OpenAI and Foundry (h3), without a skipped level; today's heading "Stand van het postvak" and its sentence stay as
-    hidden carriers, since the first status row tells that sentence."""
+    blocks of Azure OpenAI and Foundry (h3), without a skipped level; the heading "Stand van het postvak" and its sentence stay on the
+    page as hidden carriers of their relabel, since the first status row tells that sentence."""
     path, page, _ = tab(tmp_path, madeup_out)
     nl = STRINGS["nl"]
     shown = shown_headings(section(page, "koppelingen"))
@@ -486,10 +485,10 @@ def test_the_section_shows_its_headings_in_order(tmp_path, madeup_out):
 # --- the buttons and the rows ---
 
 def test_every_button_still_answers_right_under_it(tmp_path, madeup_out):
-    """Each group of buttons keeps its answer line as the next block after it, inside its fold: the sign-in buttons in step 2 with the
+    """Each group of buttons has its answer line as the next block after it, inside its fold: the sign-in buttons in step 2 with the
     line of the signed-in account above them, "Mappen ophalen" and "Verbinding testen" in step 3, the Copilot buttons in step 5.
     "Postvak opslaan", which saves steps 1 to 4, stands with its answer in a save bar (mailbox-savebar, ia-savebar) right after step
-    4, outside the folds, so that it is in reach whichever step is open; it stays the one filled button of the section."""
+    4, outside the folds, so that it is in reach whichever step is open; it is the one filled button of the section."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
     nl = STRINGS["nl"]
@@ -525,7 +524,7 @@ def test_every_button_still_answers_right_under_it(tmp_path, madeup_out):
 
 def test_template_first_tick_box_is_a_row_of_step_5(tmp_path, madeup_out):
     """The tick box "Bekende indelingen eerst zonder AI lezen" is a form row (ia-row, ia-check-row) in step 5, right after the answer
-    of the choice of the reader, with its help as today; its save on a tick stays as it is."""
+    of the choice of the reader, with its help; a tick saves it (save_template_first)."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out)
     box = with_id(page, "settings-template-first")
@@ -551,8 +550,8 @@ def test_the_extension_code_is_a_row_with_its_copy_button(tmp_path, madeup_out):
 # --- the words and the style ---
 
 def test_the_new_words_exist_in_both_languages():
-    """Every new word of the section in Dutch and English, the Dutch ones from the mockups (mockup-content/postvak.ts of the
-    design's folder) where they draw one; no em dash."""
+    """Every word of the section's heading, status rows and steps' results in Dutch and in English, with no em dash and no en dash in
+    any of them."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     words = {"mailbox_setup": ("Inrichting", "Set-up"),
              "mailbox_row:mailbox": ("Postvak", "Mailbox"), "mailbox_row:send": ("Verzenden", "Sending"),
@@ -583,14 +582,15 @@ def test_the_new_words_exist_in_both_languages():
              "mail_result:no_key": ("geen sleutel opgeslagen", "no key stored")}
     assert {key: (nl[key], en[key]) for key in words} == words
     assert all("\u2014" not in text and "\u2013" not in text for key in words for text in (nl[key], en[key]))
-    gone = ("mailbox_go:sign_in", "mailbox_go:sign_in_again", "mailbox_go:set_up")        # the rows press today's buttons instead
+    gone = ("mailbox_go:sign_in", "mailbox_go:sign_in_again", "mailbox_go:set_up")        # the rows press the steps' own buttons instead
     assert not [key for key in gone if key in nl or key in en]
 
 
 def test_mailbox_css_is_written_in_style_variables_under_the_bans():
     """MAILBOX_CSS draws the status rows, the folds with their icons, the save bar under step 4 and the two form rows with the
     variables --ia-* only: no colour value of its own, no address, no !important, no overflow: hidden, no clip-path, no media query
-    on the colour scheme; every rule is scoped to the section's own blocks; it is part of PAGE_CSS in the lane's place."""
+    on the colour scheme; every rule is scoped to the section's own blocks; it is part of PAGE_CSS, between the rules of the suppliers
+    (SUPPLIERS_CSS) and those of the Exact section (EXACT_CSS)."""
     css = look.MAILBOX_CSS
     assert css.strip() and css in look.PAGE_CSS
     assert look.PAGE_CSS.index(look.SUPPLIERS_CSS + css) >= 0 and (look.SUPPLIERS_CSS + css + look.EXACT_CSS) in look.PAGE_CSS

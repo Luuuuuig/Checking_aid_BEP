@@ -1,10 +1,9 @@
-"""Comparison: the values of a supplier's document against the PO version it answers, by the rules of the scoring manual.
+"""Comparison: the values of a supplier's document against the PO version it answers, by fixed rules.
 
 compare takes the line pairs of match_lines (aid/matching.py) and gives the findings of a case: a Flag for each difference the
 documents show, a Match for each value they agree on, and an Uncompared item with its reason for each value that cannot be
-compared. The rules are those of the scoring manual (docs/process/Scoring_Manual_Draft_2026-10-21.md, sections 2 and 3), by which
-aid/madeup/references.csv labels the made-up set. No model is asked anything, so the same documents always give the same
-findings, and a value is a Match only when both documents state it and the rules compared it.
+compared. The rules are those by which aid/madeup/references.csv labels the made-up set. No model is asked anything, so the same
+documents always give the same findings, and a value is a Match only when both documents state it and the rules compared it.
 
 What is compared. On a confirmation: the price, quantity, unit and delivery date of each pair, the presence of each line, and the
 required information. On a cart: the price, quantity and unit of each pair and the presence of each line, no dates and no
@@ -29,17 +28,15 @@ both lines and the currency of both documents; the quantity reads the quantities
 date the delivery dates.
 - Price. The PO line states no price (no unit price and no net price): "no PO price". The document line states none: "total only"
   when it prints an amount of money that is not its quantity or discount, in the text of one of its values or on the text line
-  one of them stands on (a line total; how a price given only as a total is compared is still to be fixed in the manual), else
-  a Flag "missing on the document". Both documents state a currency and they differ: "different currency". The PO states
-  a currency and the document none: "currency missing", because a currency the document does not state cannot be shown to be
-  the PO's. The units
-  differ (see Unit): "unknown unit conversion". One line states a price basis and the other none: "unknown price basis". Else
-  the document line's net price, converted to the PO line's basis, and the PO line's own net price are compared at the
-  precision of the price the PO line prints, at least the cent: both are rounded half up to that many decimals, so that 0.0425
-  a piece against 0.04 is a Flag "different" and 12.35 against 12.345 is a Match. This is the researcher's rule for the
-  manual's item on decimal rounding (section 3). When neither line states a basis, both net prices are compared as they stand.
-  The values of a price flag are these two rounded net prices, each with the text and source of the price printed on its line,
-  so that one reads against the other.
+  one of them stands on (a line total, which is not compared here), else a Flag "missing on
+  the document". Both documents state a currency and they differ: "different currency". The PO states a currency and the document
+  none: "currency missing", because a currency the document does not state cannot be shown to be the PO's. The units differ (see
+  Unit): "unknown unit conversion". One line states a price basis and the other none: "unknown price basis". Else the document
+  line's net price, converted to the PO line's basis, and the PO line's own net price are compared at the precision of the price
+  the PO line prints, at least the cent: both are rounded half up to that many decimals, so that 0.0425 a piece against 0.04 is a
+  Flag "different" and 12.35 against 12.345 is a Match. This is the rule for decimal rounding. When neither line states a basis,
+  both net prices are compared as they stand. The values of a price flag are these two rounded net prices, each with the text and
+  source of the price printed on its line, so that one reads against the other.
 - Quantity. The PO line states none: "no PO quantity". The document line states none: a Flag "missing on the document". The
   units differ: "unknown unit conversion". Else the quantities as numbers (5 and 5.00 are one quantity): a Match or a Flag
   "different".

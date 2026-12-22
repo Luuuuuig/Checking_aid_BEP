@@ -1,9 +1,9 @@
-"""The help that stands beside a point of the review page (package P31, part 12c of its plan, rows 4.14, 4.28 and 4.38 of the table of
-its design; the page draws it, aid/review/page.py). It does not import the page library, nor the view or the page, so that it is tested
-on its own (aid/tests/test_point_help.py). The help only adds to what the page shows: no setting turns it on or off, and a fault of its
-reading means no help, never a fault of the page. Three kinds of point have it, by the reason of the point (kind_of):
+"""The help that stands beside a point of the review page (the page draws it, aid/review/page.py). It does not import the page
+library, nor the view or the page, so that it is tested on its own (aid/tests/test_point_help.py). The help only adds to what the
+page shows: no setting turns it on or off, and a fault of its reading means no help, never a fault of the page. Three kinds of
+point have it, by the reason of the point (kind_of):
 
-"history", a point "price above threshold" (R05 of aid/routing.py, row 4.14): the other prices that the aid knows of the point's
+"history", a point "price above threshold" (R05 of aid/routing.py): the other prices that the aid knows of the point's
 article, so that the buyer decides faster whether the supplier's price is a change or the price it has always been. help_of gives
 them, as a History for each such point, each price as an Earlier with its day and where it comes from, oldest first:
 - "order": a version of the purchase order that the PO store holds, other than the one the case was compared with (whose price is the
@@ -24,8 +24,8 @@ them, as a History for each such point, each price as an Earlier with its day an
 At most MOST of the versions, looks and entered prices are given, the newest, with how many older ones are left out (History.left_out);
 the lines of the price list always stand. A point that has no other price has no history.
 
-"lead_time" and "address", a point "no lead time known for the supplier" (R03, row 4.28) and one "no address for the supplier" (the
-pipeline, row 4.38): the supplier's lead time or e-mail address, which the settings do not hold, saved from the case with one press.
+"lead_time" and "address", a point "no lead time known for the supplier" (R03) and one "no address for the supplier" (the pipeline):
+the supplier's lead time or e-mail address, which the settings do not hold, saved from the case with one press.
 save_lead_time and save_address save it as the supplier form of the settings tab saves a supplier (aid/review/buyer_settings.py):
 the six supplier settings are built with supplier_update from the settings the file holds inside the lock of update_settings_file
 (aid/settings.py), the supplier named as the case names it (the name the order gave, which is the key the aid looks it up by) and
@@ -81,8 +81,8 @@ class History(NamedTuple):
 
 class PointHelp(NamedTuple):
     """What the page keeps of the help of a case: its supplier as the order names it (None when it names none), the address of the
-    e-mail its confirmation came in (Case.sender, kept with the setting sender_as_supplier_address of package P26; None when it kept
-    none) and the history of each point "price above threshold", by item id, left out when there is none."""
+    e-mail its confirmation came in (Case.sender, kept with the setting sender_as_supplier_address; None when it kept none) and
+    the history of each point "price above threshold", by item id, left out when there is none."""
     supplier: str | None
     sender: str | None
     earlier: dict[str, History]
@@ -120,7 +120,7 @@ def kind_of(reason: str) -> str | None:
     return KINDS.get(reason)
 
 
-# --- row 4.14: the other prices of the article ---
+# --- the other prices of the article ---
 
 def help_of(case: Case, rows, supplier: str | None, store: PoStore, cases_root: Path) -> PointHelp:
     """The help of the case (see the module docstring): `rows` are the rows of the case's points (the page's FlagRow: item_id,
@@ -332,7 +332,7 @@ def _line(entry: Earlier, strings: dict[str, str], language: str) -> str:
                                                       tab=strings["hand_tab"], list_tab=strings["pricelist_tab"])
 
 
-# --- rows 4.28 and 4.38: the supplier's lead time and address ---
+# --- the supplier's lead time and address ---
 
 def offered(kind: str, supplier: str | None, settings: Settings) -> bool:
     """Whether the field of that kind ("lead_time" or "address") is still offered for the supplier: the settings hold no lead time

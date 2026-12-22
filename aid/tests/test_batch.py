@@ -21,7 +21,7 @@ def test_batch_summary(tmp_path, madeup_out):
     rows = read_csv(tmp_path / "summary.csv"); assert [r["status"] for r in rows] == ["closed", "review", "waiting"]
 
 
-# The tests below cover what the rulings of the task add to the one above.
+# --- what the tests below share ---
 
 RECORDED = REPO_ROOT / "aid" / "tests" / "fixtures" / "recorded"
 CONFIRMATIONS = [f"MU{n:02d}" for n in range(1, 21)]
@@ -171,7 +171,7 @@ def test_the_batch_passes_the_export_settings(tmp_path):
 
 def test_the_batch_files_the_po_pdfs_before_the_exports(tmp_path, madeup_out):
     """A PO with a PDF and rows in an export: the PDF, which prints its version, is version 1, and the export, filed after it, a look
-    beside it, which reads with the PDF's number and supplier (rewritten by Task 40, by design: the export was the next version)."""
+    beside it, which reads with the PDF's number and supplier (an earlier version filed the export as the next version)."""
     po_dir = tmp_path / "po"
     po_dir.mkdir()
     shutil.copy2(madeup_out / "MU01_po_v1.pdf", po_dir)
@@ -271,7 +271,7 @@ def test_the_batch_reads_po_pdfs_with_the_layout_of_the_settings(tmp_path, madeu
         return main(["--cases", str(cases), "--po-dir", str(po_dir), "--settings", str(settings), "--reader", "parser", "--out", str(out)])
 
     with pytest.raises(ValueError, match=r"^ANDERS_po_v1\.pdf: no PO number found, so the PDF cannot be filed$"):
-        run("none", None)                                    # no layout: the template of the made-up layout, as before
+        run("none", None)                                    # no layout: the template of the made-up layout
     assert not (tmp_path / "none" / "store").exists() and not (tmp_path / "none" / "cases").exists()
     assert run("anders", ANDERS_LAYOUT) == 0                 # MU01's PO is not in the folder: its case runs and finds no version
     [version] = PoStore(tmp_path / "anders" / "store").versions("IB-2600417")

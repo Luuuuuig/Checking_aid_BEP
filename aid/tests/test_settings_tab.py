@@ -348,15 +348,15 @@ def literal(path: Path) -> str:
 
 
 def test_a_store_the_pc_refuses_is_named_with_both_folders_and_what_to_do(tmp_path, madeup_out):
-    """Finding 2 of the owner's test: a folder .git in the home folder made the PC refuse the store of the sign-in, and the tab said
-    only that the store was refused. The tab now names the store's folder and the folder that holds .git, each as it is, and says
-    what to do: before any press, on the line under the sign-in buttons (store_checked, when the page loads and when the part
-    opens), and at each of those buttons; the other buttons that need the sign-in point to that line ("Aanmelden kan niet: onder
-    stap 2, Aanmelden bij Microsoft, staat waarom."). The account line says "Niet aangemeld", so the sentence stands once, it
-    follows the language switch, and nothing is made in the refused folder. A store made by another Windows user is named with
-    its folder, before any press as well (the page's account of the saved IDs made, as the account line makes it when the page
-    loads) and at a press, and any other failure to make the account keeps the fixed line of before, under every button."""
-    (tmp_path / ".git").mkdir()                               # the owner's case: a folder .git above the store of the sign-in
+    """A folder .git in the home folder makes the PC refuse the store of the sign-in. The tab does not say only that the store was
+    refused: it names the store's folder and the folder that holds .git, each as it is, and says what to do: before any press, on the
+    line under the sign-in buttons (store_checked, when the page loads and when the part opens), and at each of those buttons; the
+    other buttons that need the sign-in point to that line ("Aanmelden kan niet: onder stap 2, Aanmelden bij Microsoft, staat
+    waarom."). The account line says "Niet aangemeld", so the sentence stands once, it follows the language switch, and nothing is
+    made in the refused folder. A store made by another Windows user is named with its folder, before any press as well (the page's
+    account of the saved IDs made, as the account line makes it when the page loads) and at a press, and any other failure to make
+    the account gives the fixed line settings_store_refused, under every button."""
+    (tmp_path / ".git").mkdir()                               # a folder .git above the store of the sign-in
     path = settings_file(tmp_path, **SIX)
     d = deps(tmp_path, madeup_out).model_copy(update={"settings": load_settings(path)})
     page = build_app(d, settings_file=path, session=FakeSession())          # the page's own accounts, on the store of the PC
@@ -401,7 +401,7 @@ def test_a_store_the_pc_refuses_is_named_with_both_folders_and_what_to_do(tmp_pa
 
     other = build_app(deps(tmp_path / "other", madeup_out).model_copy(update={"settings": load_settings(path)}), settings_file=path,
                       account_factory=broken, session=FakeSession())
-    assert handler(other, "check_connection")(TENANT_ID, CLIENT_ID, "", FOLDER, "nl") == nl["settings_store_refused"]      # the line of before
+    assert handler(other, "check_connection")(TENANT_ID, CLIENT_ID, "", FOLDER, "nl") == nl["settings_store_refused"]      # the fixed line
 
 
 def test_the_browser_sign_in_shows_the_account_and_lists_the_folders_and_never_the_token(tmp_path, madeup_out):
@@ -608,11 +608,11 @@ def test_the_review_command_gives_the_page_its_settings_file_and_its_share_and_s
     assert review.main(["--settings", str(path), "--share"]) == 0               # made-up settings: the link is allowed
     guards = [options.pop("app_kwargs") for options in built if isinstance(options, dict) and "app_kwargs" in options]
     themes = [options.pop("theme") for options in built if isinstance(options, dict) and "theme" in options]
-    # the page gets the environment too, where it looks up the password of the aid's mailbox for the mailer of a close (Task 44); it
-    # is launched without holding the thread, so that the command can remove the page library's empty folder after the launch, and
-    # the command then waits for the page itself (the review round of Task 44, ruling S28); it has the look of aid/review/look.py,
-    # a theme without a stylesheet, the style rules and the load script, and no footer (the redesign's chunk 2); the style rules of
-    # the looks of aid/review/looks.py after today's, and the head script that sets the chosen look (the settings redesign, Task 1)
+    # the page gets the environment too, where it looks up the password of the aid's mailbox for the mailer of a close; it is
+    # launched without holding the thread, so that the command can remove the page library's empty folder after the launch, and the
+    # command then waits for the page itself; it has the look of aid/review/look.py, a theme without a stylesheet, the style rules
+    # and the load script, and no footer; after the rules of look.py come the style rules of the looks of aid/review/looks.py, and
+    # the head script sets the chosen look
     launched = {"server_name": "127.0.0.1", "ssr_mode": False, "prevent_thread_lock": True, "css": look.PAGE_CSS + looks.LOOK_CSS,
                 "js": look.PAGE_JS, "head": looks.LOOK_HEAD, "footer_links": [], "run_history": False}
     assert built == [{"settings_file": path, "share": False, "environ": os.environ}, launched | {"share": False}, "waiting for the page",
@@ -714,7 +714,7 @@ def test_the_palette_meets_its_contrast_ratios():
 
 
 def test_a_dropdown_has_the_edge_of_a_field():
-    """Spec 3.1: the edge of a field is in the control colour (>= 4.5:1 on white), and the line colour is never the only edge of
+    """The edge of a field is in the control colour (>= 4.5:1 on white), and the line colour is never the only edge of
     a control. The theme gives the fields to type in that edge (input_border_color), but the page library draws the box of a dropdown
     in border_color_primary, the line colour of the blocks; so the style rules give the box that holds a dropdown's inner row
     (.wrap-inner, which the page library's dropdown and multiselect alone have) the edge of a field, its hover and its focus."""
@@ -729,7 +729,7 @@ def test_a_dropdown_has_the_edge_of_a_field():
 
 
 def test_running_text_has_the_line_of_the_type_scale():
-    """Spec 3.2: every sentence the buyer reads stands at 16/24. The page library sets a paragraph of a Markdown at its own line of
+    """Every sentence the buyer reads stands at 16/24. The page library sets a paragraph of a Markdown at its own line of
     1.625 (26 px at 16 px), over the line that a block's rules give its text, so the style rules give a paragraph the scale's 24 px;
     the meta lines of a decision row (13/18) and the note of a row (14/20) keep their own, by rules that weigh more."""
     from aid.review import look
@@ -864,28 +864,28 @@ def test_a_number_or_a_time_of_the_rules_stands_in_a_short_field(tmp_path, madeu
 
 
 def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
-    """B2.4 of the redesign: in each section of "Instellingen" the headings the page shows follow its one h1, the tool's name in the
-    head of the page, without skipping a level. The four groups of "Uw regels", the state of the mailbox and the five steps of
-    "Postvak en AI" are h2, and "Microsoft 365 Copilot" inside step 5 is an h3, as are the blocks of Azure OpenAI and Foundry after it
-    (26 November). "Leveranciers" shows no heading, as the section's
+    """In each section of "Instellingen" the headings the page shows follow its one h1, the tool's name in the head of the page,
+    without skipping a level. The three headings of "Uw regels" and "Inrichting" in "Postvak en AI" are h2, as are the hidden headings
+    of the four groups of "Uw regels", of the state of the mailbox and of the five steps of "Postvak en AI"; "Microsoft 365 Copilot"
+    inside step 5 is an h3, as are the blocks of Azure OpenAI and Foundry after it. "Leveranciers" shows no heading, as the section's
     label names it and its own "### Leveranciers" stays hidden, and "Stand van de assistent" has none. "Koppeling met Exact", the
-    part for the installation, keeps its h3 headings for now. The other four tabs, "Beoordelen" with a case chosen among them, have
-    a test of their own in test_hand_tab.py."""
+    part for the installation, has h3 headings only. The other four tabs, "Beoordelen" with a case chosen among them, have a test of
+    their own in test_hand_tab.py."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out)
     nl = STRINGS["nl"]
     [sections] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and block.elem_id == "settings-sections"]
     assert [child.id for child in sections.children] == ["regels", "leveranciers", "koppelingen", "exact", "assistent"]
     shown = {child.id: shown_headings(child) for child in sections.children}
-    # round 2, Task 4 (Instellingen compact): the rules stand under three headings; the four of today stay as hidden carriers
+    # the rules stand under three headings; the headings of the four groups stay on the page as hidden carriers of their relabel
     assert shown["regels"] == [f"## {nl[f'compact_group:{group}']}" for group in ("handle", "messages", "digest")]
     assert shown["leveranciers"] == shown["assistent"] == []
-    # the settings redesign (Task 5): the five steps are folds whose labels carry their titles, and the first status row tells the
-    # state of the mailbox; their headings of today stay as hidden carriers, under the one heading "Inrichting"
+    # the five steps are folds whose labels carry their titles, and the first status row tells the state of the mailbox; the headings
+    # of the steps and of the state stay on the page as hidden carriers of their relabel, under the one heading "Inrichting"
     assert shown["koppelingen"] == [f"## {nl['mailbox_setup']}",
                                     f"### {nl['settings_ai']}", f"### {nl['settings_reader:azure_openai']}", f"### {nl['settings_reader:foundry']}"]
     exact = shown.pop("exact")
-    assert exact and all(heading.startswith("### ") for heading in exact)          # the part for the installation, to align later
+    assert exact and all(heading.startswith("### ") for heading in exact)          # the part for the installation: h3 headings only
     assert {name: skipped_headings(headings) for name, headings in shown.items()} == dict.fromkeys(shown, [])
 
 
@@ -930,14 +930,14 @@ def test_switching_the_language_relabels_the_tab_and_clears_its_note(tmp_path, m
 
 
 def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_path, madeup_out):
-    """Finding 1 of the owner's test: the answer of a sign-in stood at the end of the part, 618 px under its buttons. The part
-    "Postvak en AI" now reads as the state first and then five numbered steps, and each group of buttons answers on a line of its
-    own, the next block after the group: the three sign-in buttons on settings-sign-note (the waiting line, the code and the
-    address, a refusal, "Afgemeld." and the folders listed), "Mappen ophalen" and "Verbinding testen" on settings-folder-note,
-    "Postvak opslaan", the one filled button of the part, on the note right after it, the choice of the reader on
-    settings-reader-note right after its radio, and the two Copilot buttons on the line under them. Selecting the part's section
-    reads the account and the state of the mailbox again, and the language switch relabels the steps and empties the new answer
-    lines."""
+    """An earlier version of the page gave the answer of a sign-in at the end of the part, 618 px under its buttons. The part "Postvak
+    en AI" reads as the state first and then five numbered steps, and each group of buttons answers on a line of its own, the next
+    block after the group: the three sign-in buttons on settings-sign-note (the waiting line, the code and the address, a refusal,
+    "Afgemeld." and the folders listed), "Mappen ophalen" and "Verbinding testen" on settings-folder-note, "Postvak opslaan", the one
+    filled button of the part, on the note right after it, the choice of the reader on settings-reader-note right after its radio,
+    and the two Copilot buttons on the line under them. Selecting the part's section reads the account and the state of the mailbox
+    again, and the language switch relabels the steps and empties the lines settings-sign-note, settings-folder-note and
+    settings-reader-note."""
     gr = import_gradio()
     session = FakeSession({("GET", f"{GRAPH}/me/mailFolders?$top=100"): FOLDERS})
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=session, **SIX)
@@ -953,7 +953,7 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
 
     opened = bound("settings_opened")
     roles = {id(opened.outputs[5]): "account", id(opened.outputs[6]): "trigger", id(bound("save_settings").outputs[0]): "save note",
-             id(bound("test_copilot").outputs[0]): "copilot note"}           # the lines of before, which have no id of their own
+             id(bound("test_copilot").outputs[0]): "copilot note"}           # the lines that have no id of their own
 
     def name(block) -> str:
         """A block as the buyer sees it: a line by its role or its id, a heading or a text by itself, a button by its text."""
@@ -980,9 +980,9 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
     assert steps == ["## 1. Gegevens van de app-registratie", "## 2. Aanmelden bij Microsoft", "## 3. Map van het postvak", "## 4. Verzenden",
                      "## 5. Documenten lezen"]
     order = [name(block) for block in inside(connections) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Dropdown, gr.Radio, gr.Button))]
-    # the settings redesign (Task 5): the introduction, the status rows (HTML, not listed), today's line of the state as a hidden
-    # carrier, the heading "Inrichting", then the steps as folds (their headings hidden carriers), the signed-in account in step 2
-    # above its buttons, "Postvak opslaan" with its answer in a save bar under step 4
+    # the introduction, the status rows (HTML, not listed), the line of the state of the mailbox as a hidden carrier, the heading
+    # "Inrichting", then the steps as folds (their headings hidden carriers), the signed-in account in step 2 above its buttons, and
+    # "Postvak opslaan" with its answer in a save bar under step 4
     assert order == [nl["settings_intro"], f"## {nl['settings_trigger']}", "trigger", "mailbox-setup",
                      steps[0], nl["settings_tenant"], nl["settings_client"],
                      steps[1], "account", nl["settings_browser_note"], f"button {nl['settings_sign_in']}", f"button {nl['settings_sign_in_code']}",
@@ -1035,8 +1035,8 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
     assert name(bound("settings_opened").outputs[-1]) == nl["settings_order_folder"]
     [reader] = [block for block in inside(connections) if isinstance(block, gr.Radio) and block.label == nl["settings_ai_reader"]]
     assert after(reader) is lines["settings-reader-note"]
-    # the review's page-9: the full address of Foundry, whose label and example are long, stands on a row of its own, so that at
-    # 1366 by 768 neither breaks inside a word; the fields of Azure OpenAI share one row
+    # the full address of Foundry, whose label and example are long, stands on a row of its own, so that at 1366 by 768 neither
+    # breaks inside a word; the fields of Azure OpenAI share one row
     boxes = {block.elem_id: block for block in inside(connections) if isinstance(block, gr.Textbox) and block.elem_id}
 
     def row_of(field: str):
@@ -1072,8 +1072,8 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
     assert selected.fn("en", TENANT_ID, CLIENT_ID) == (en["settings_signed_in"].format(account=USERNAME), en["settings_trigger_on"].format(
         since=local("2026-11-12T08:00:00+00:00"), last=local("2026-11-12T09:15:00+00:00"), saved=3))
     assert checked.fn("nl") == {"__type__": "update"}          # a store the PC takes: the line keeps the answer it holds
-    # the language switch: the five steps in the other language, the new answer lines emptied (its other outputs are the sections
-    # it relabels, which test_the_settings_tab_has_five_sections holds)
+    # the language switch: the five steps in the other language, the answer lines of the sign-in, the folder and the reader emptied
+    # (its other outputs are the sections it relabels, which test_the_settings_tab_has_five_sections holds)
     relabelled = bound("sections_relabelled")
     assert triggers(relabelled) == [(nl["language"], "change")] and relabelled.show_progress == "hidden"
     assert [name(block) for block in relabelled.outputs[:8]] == [*steps, "settings-sign-note", "settings-folder-note", "settings-reader-note"]
@@ -1099,7 +1099,7 @@ def test_the_two_languages_have_the_same_strings_for_the_tab():
     assert STRINGS["nl"]["settings_ids_needed"] == "Vul eerst een geldige map-id (tenant) en toepassings-id (client) in."
 
 
-# --- the five sections of the tab, and the state of the assistant (findings 7 and 8 of the owner's test) ---
+# --- the five sections of the tab, and the state of the assistant ---
 
 # Each section of the tab by its id, in the order of the page, with the key of its label.
 SECTIONS = {"regels": "settings_section:rules", "leveranciers": "settings_section:suppliers", "koppelingen": "settings_connections",
@@ -1112,14 +1112,13 @@ SAVES = {"save_buyer": "settings_buyer_save", "save_supplier": "settings_supplie
 
 
 def test_the_settings_tab_has_five_sections(tmp_path, madeup_out):
-    """Finding 7 of the owner's test: the tab was one long page, the buyer's rules and the suppliers on top and two folds under
-    them. Under the line of a settings file that cannot be read, which stays its first block, the tab now holds five sections in a
-    gr.Tabs of its own, settings-sections, the buyer's things first and the installer's after: "Uw regels" (chosen when the page
-    opens), "Leveranciers", "Postvak en AI", "Koppeling met Exact" (the block of before, with its id) and "Stand van de assistent".
-    Each part stands in its section, and no fold is left but the five steps of "Postvak en AI" (the settings redesign of 3 December
-    2026 reverses that rule for them). The language switch relabels the three new sections
-    (sections_relabelled), while the other two keep their own relabel, and selecting "Postvak en AI" reads its state again, as
-    opening its fold did. On a public link and without a settings file the tab shows its one line and nothing else."""
+    """Under the line of a settings file that cannot be read, which stays its first block, the tab holds five sections in a gr.Tabs of
+    its own, settings-sections, in place of one long page with folds, the buyer's things first and the installer's after: "Uw regels"
+    (chosen when the page opens), "Leveranciers", "Postvak en AI", "Koppeling met Exact" (with the id exact-block) and "Stand van de
+    assistent". Each part stands in its section, and the only folds are the five steps of "Postvak en AI". The language switch
+    relabels "Uw regels", "Leveranciers" and "Stand van de assistent" by sections_relabelled, while the other two keep their own
+    relabel, and selecting "Postvak en AI" reads its state again. On a public link and without a settings file the tab shows its one
+    line and nothing else."""
     gr = import_gradio()
     shared = tab(tmp_path / "share", madeup_out, share=True, **BUYER)[1]
     without = build_app(deps(tmp_path / "nofile", madeup_out))
@@ -1150,10 +1149,9 @@ def test_the_settings_tab_has_five_sections(tmp_path, madeup_out):
     assert {nl["settings_tenant"], nl["settings_folder"], nl["settings_ai_reader"], nl["settings_extension_code"]} <= held_in("koppelingen")
     assert {nl["exact_sample"], nl["exact_export_sample"], nl["exact_articles_sample"], nl["tryout_switch"]} <= held_in("exact")
     assert {"assistant-lines", "assistant-refresh", "assistant-log", "assistant-log-help"} <= held_in("assistent")
-    # reversed by the settings redesign (design of 2 December 2026, section 4 (a), Task 5): "no fold is left" holds but for the five
-    # steps of "Postvak en AI", each a fold of its own
+    # the only folds of the tab: the five steps of "Postvak en AI", each a fold of its own
     assert [block.elem_id for block in inside(settings) if isinstance(block, gr.Accordion)] == [f"mail-step-{n}" for n in range(1, 6)]
-    # the language switch: the three new sections by sections_relabelled, "Postvak en AI" and the Exact section by their own relabel
+    # the language switch: three sections by sections_relabelled, "Postvak en AI" and the Exact section by their own relabel
     [relabelled] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "sections_relabelled"]
     new = [section(page, tab_id) for tab_id in ("regels", "leveranciers", "assistent")]
     assert [block for block in relabelled.outputs if isinstance(block, gr.Tab)] == new
@@ -1178,14 +1176,12 @@ def test_the_settings_tab_has_five_sections(tmp_path, madeup_out):
 
 
 def test_each_save_of_the_tab_names_what_it_saves(tmp_path, madeup_out):
-    """Finding 7 of the owner's test, after proposal C (its B11): five buttons of the tab read "Opslaan", each in another part. Each
-    save now names what it saves, in both languages, each name differs from the others and none is "Opslaan" alone: "Regels
-    opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan" (part 1 of "Koppeling met Exact"), "Nummerherkenning opslaan" (at
-    the end of part 1), "Exportkolommen opslaan" (part 2) and "Artikelkolommen opslaan" (part 3), and since 26 November "Azure OpenAI
-    opslaan" and "Foundry opslaan", the saves of the two blocks of the exploration services in step 5 of "Postvak en AI", which the
-    brief named "Opslaan". The language switch gives each its own name, and the sentence of part 1 that sends the buyer to its save
-    names that button. The three "Testen" of the Exact parts
-    each stand inside their own numbered part and stay as they are."""
+    """Each save of the tab names what it saves, in both languages, each name differs from the others and none is "Opslaan" alone:
+    "Regels opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan" (part 1 of "Koppeling met Exact"), "Nummerherkenning
+    opslaan" (at the end of part 1), "Exportkolommen opslaan" (part 2), "Artikelkolommen opslaan" (part 3), and "Azure OpenAI opslaan"
+    and "Foundry opslaan", the saves of the two blocks of the exploration services in step 5 of "Postvak en AI". The language switch
+    gives each its own name, and the sentence of part 1 that sends the buyer to its save names that button. The three "Testen" of the
+    Exact parts each stand inside their own numbered part and keep that one name."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -1223,8 +1219,8 @@ def test_each_save_of_the_tab_names_what_it_saves(tmp_path, madeup_out):
 
 
 def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_path, madeup_out, monkeypatch):
-    """Finding 8 of the owner's test: whether the assistant still made its passes, whether the launcher ran it and what the runner
-    wrote could be seen in PowerShell only. The section "Stand van de assistent" shows it, read from the files of this PC alone
+    """Whether the assistant still makes its passes, whether the launcher runs it and what the runner writes can be seen on the page,
+    not in PowerShell only: the section "Stand van de assistent" shows it, read from the files of this PC alone
     (aid/review/status.py) and never from Microsoft, when the section is selected and with "Stand van de assistent vernieuwen"
     (assistant_shown): a line each for the runner's last pass, the launcher, a STOP file, a runner the launcher gave up, the mailbox
     with its lapse, what reads the documents with the purchase orders that wait for Copilot, and a refused store, a line that tells a
@@ -1246,8 +1242,8 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
     assert [block.elem_id for block in (lines, refresh, refresh_note, log, help_line)] == [
         "assistant-lines", "assistant-refresh", "assistant-note", "assistant-log", "assistant-log-help"]
     assert (lines.value, refresh.value, refresh.variant) == ("", nl["assistant_refresh"], "primary")
-    assert refresh_note.value == "" and refresh_note.elem_classes == ["answer", "ia-answer", "tone-info"]     # as information (Task 7)
-    assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 15, 15)          # round 2, Task 4: fifteen lines, the log fits the window
+    assert refresh_note.value == "" and refresh_note.elem_classes == ["answer", "ia-answer", "tone-info"]     # as information
+    assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 15, 15)          # fifteen lines, so that the log fits the window
     assert help_line.value == nl["assistant_log_help"] == "Deze regels zijn voor de onderzoeker. Ze staan alleen op deze pc."
     assert (nl["assistant_refresh"], nl["assistant_log"]) == ("Stand van de assistent vernieuwen",
                                                               "Laatste meldingen van de assistent (runner.log), de nieuwste bovenaan")
@@ -1349,7 +1345,7 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
     assert shown() == (SAME, SAME, SAME)
 
 
-# --- the AI section: Microsoft 365 Copilot (Task 27) ---
+# --- the AI section: Microsoft 365 Copilot ---
 
 def test_the_copilot_sign_in_asks_for_the_mail_and_the_copilot_permissions_in_the_browser(tmp_path, madeup_out):
     app = FakeApp()
@@ -1504,11 +1500,11 @@ BAD_REQUEST = FakeResponse(400, json_data={"error": {"code": "BadRequest", "mess
 
 
 def test_choosing_copilot_tests_it_first_and_keeps_the_parser_when_it_refuses(tmp_path, madeup_out):
-    """Finding 6 of the owner's test: Copilot could be chosen while Microsoft refused it (a 400 for an account without a Copilot
-    licence), and every case then waited for it. Choosing Copilot now sends the one test message of "Copilot testen" first, with the
-    saved tenant and client, and writes the setting only once Copilot answered. A refusal leaves the file as it was byte for byte,
-    keeps the parser, and says why by the status code with a hint, never by Copilot's own words; a sign-in for Copilot that is
-    missing, a Copilot that cannot be reached and an answer without text each have their cause and hint too."""
+    """Choosing Copilot sends the one test message of "Copilot testen" first, with the saved tenant and client, and writes the setting
+    only once Copilot answered, since every case waits for a Copilot that Microsoft refuses (a 400 for an account without a Copilot
+    licence). A refusal leaves the file as it was byte for byte, keeps the parser, and says why by the status code with a hint, never
+    by Copilot's own words; a sign-in for Copilot that is missing, a Copilot that cannot be reached and an answer without text each
+    have their cause and hint too."""
     session = copilot_session(BAD_REQUEST)
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=session, **SIX)
     before = path.read_bytes()
@@ -1550,9 +1546,9 @@ def test_choosing_copilot_tests_it_first_and_keeps_the_parser_when_it_refuses(tm
 
 @pytest.mark.parametrize("value", ["azure_openai", "foundry"])
 def test_a_refused_choice_of_copilot_names_the_service_that_reads_on(tmp_path, madeup_out, value):
-    """The review's page-6. A choice of Copilot that Copilot refuses keeps the reader the file holds, and the note names that reader:
-    "De assistent blijft lezen zonder AI." only while the parser reads, and while Azure OpenAI or Foundry reads the service by its
-    label, in both languages."""
+    """A choice of Copilot that Copilot refuses keeps the reader the file holds, and the note names that reader: "De assistent blijft
+    lezen zonder AI." only while the parser reads, and while Azure OpenAI or Foundry reads the service by its label, in both
+    languages."""
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=copilot_session(BAD_REQUEST),
                            **SIX | {"test_mode": True, "reader": value})
     before = path.read_bytes()
@@ -1571,7 +1567,7 @@ def test_a_refused_choice_of_copilot_names_the_service_that_reads_on(tmp_path, m
 
 def test_choosing_copilot_writes_it_once_copilot_answers(tmp_path, madeup_out):
     """Copilot that answers the test message is written as the reader, in its place and with every other key kept, and the note says
-    that the assistant reads with it from its next pass; the choice of the parser writes at once, as before, asking Copilot nothing."""
+    that the assistant reads with it from its next pass; the choice of the parser writes at once, asking Copilot nothing."""
     session = copilot_session("OK")
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=session, **SIX)
     before = json.loads(path.read_text(encoding="utf-8"))
@@ -1653,10 +1649,10 @@ def test_the_ai_section_says_what_copilot_needs_in_both_languages():
 
 
 def test_the_four_readers_on_the_tab_and_the_service_that_reads_in_the_line_the_assistant_and_the_strip(tmp_path, madeup_out):
-    """The owner's decision of 26 November: "Documenten lezen met" offers four readers, Copilot, the two exploration services for the
-    made-up documents and the parser last, each by its label in both languages, as many as the setting reader takes. The line of what
-    reads now, "Stand van de assistent" and the strip name the service that reads; Copilot's own states (failing as a whole, refusing
-    documents) stay Copilot's."""
+    """The choice "Documenten lezen met" offers four readers, Copilot, the two exploration services for the made-up documents and the
+    parser last, each by its label in both languages, as many as the setting reader takes. The line of what reads now, "Stand van de
+    assistent" and the strip name the service that reads; Copilot's own states (failing as a whole, refusing documents) stay
+    Copilot's."""
     from aid.review import status as aid_status
     from aid.review.page import READERS, _assistant_lines, _reader_choices, _reader_text, _strip_meta
     gr = import_gradio()
@@ -1671,7 +1667,7 @@ def test_the_four_readers_on_the_tab_and_the_service_that_reads_in_the_line_the_
     assert [value for _, value in radio.choices] == ["llm", "azure_openai", "foundry", "parser"]
     shown = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "reader_shown")
     for value, words in (("azure_openai", "Azure OpenAI (verzonnen documenten)"), ("foundry", "Foundry (verzonnen documenten)")):
-        keep_key(tmp_path, value)                                   # a key is stored, so the line is the reader's alone (the gate's P7)
+        keep_key(tmp_path, value)                                   # a key is stored, so the line is the reader's alone
         by_hand(path, reader=value)
         assert shown("nl") == nl[f"reader_state:{value}"] == f"De assistent leest documenten nu met {words}."
         assert shown("en") == en[f"reader_state:{value}"]
@@ -1684,7 +1680,7 @@ def test_the_four_readers_on_the_tab_and_the_service_that_reads_in_the_line_the_
         assert en[f"strip_reader:{value}"] in _strip_meta(state, NOW, en)
 
 
-# --- the AI section: Azure OpenAI and Foundry as readers for the made-up documents (the owner's decision of 26 November) ---
+# --- the AI section: Azure OpenAI and Foundry as readers for the made-up documents ---
 
 SERVICES = ("azure_openai", "foundry")
 SERVICE_KEY = "made-up-key-0123456789"
@@ -1698,7 +1694,7 @@ TYPED_KEYS = (SERVICE_KEY, OLD_KEY, NEW_KEY, "made-up-key-first-0123", "made-up-
 @pytest.fixture
 def key_log(caplog):
     """The log of the page, the runner and the libraries taken at every level while a test of the AI section handles a key, and at
-    its end none of the keys typed, stored, replaced or put back stands in it (the review's keys-4)."""
+    its end none of the keys typed, stored, replaced or put back stands in it."""
     import logging
     caplog.set_level(logging.DEBUG)
     yield caplog
@@ -1743,8 +1739,8 @@ def answering(monkeypatch, failure: Exception | None = None) -> list[Answering]:
 
 def guards(monkeypatch) -> list[tuple[str, str | None, bool]]:
     """Each guard of a service that is built from here on, as (the service, the test text, unseen_cases), through the real guarded
-    of aid/readers/exploration.py: the page's test of a choice or a save gives its test message and no unseen cases (the review's
-    p2-1), the runner's reader no test text and the unseen cases."""
+    of aid/readers/exploration.py: the page's test of a choice or a save gives its test message and no unseen cases, the runner's
+    reader no test text and the unseen cases."""
     from aid.readers import exploration
     built, real = [], exploration.guarded
 
@@ -1768,7 +1764,7 @@ def test_choosing_a_service_writes_the_reader_once_it_answered_its_test(tmp_path
     """Choosing Azure OpenAI or Foundry under "Documenten lezen met" works as choosing Copilot does: the tab first sends the one test
     message of "Copilot testen" through settings_client as the runner calls it, of the saved settings and the key in the secrets
     store, but without the unseen cases, and writes the reader only once the service answered; the key is nowhere but in the store.
-    In the test mode a mailbox in the settings is no refusal (the owner's decision of 26 November)."""
+    In the test mode a mailbox in the settings is no refusal."""
     made = answering(monkeypatch)
     built = guards(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, **SERVICE_FIELDS[value] | mailbox)
@@ -1840,9 +1836,9 @@ def test_a_refused_service_writes_nothing_and_names_the_field_of_the_tab(tmp_pat
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_a_choice_of_a_service_is_refused_when_the_test_mode_went_off_while_its_test_was_out(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The review's guard-miss-1. The choice of a service checks the test mode before its test message, and the write checks it again
-    inside the lock of the settings file: when the test mode was switched off meanwhile (another browser tab, while the test message
-    was out), the choice writes nothing, the file keeps the parser, and the note is the tab's own sentence of the test mode."""
+    """The choice of a service checks the test mode before its test message, and the write checks it again inside the lock of the
+    settings file: when the test mode was switched off meanwhile (another browser tab, while the test message was out), the choice
+    writes nothing, the file keeps the parser, and the note is the tab's own sentence of the test mode."""
     from aid.readers import exploration
     answering(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, **SERVICE_FIELDS[value])
@@ -1932,11 +1928,11 @@ def azure_failure(code: int | None, timeout: bool = False) -> Exception:
                                                   (503, False, "later")])
 def test_the_hint_of_a_failed_test_names_the_field_the_failure_points_to(tmp_path, madeup_out, key_log, monkeypatch, caplog, value, code, timeout,
                                                                          hint):
-    """The review's page-4. Beside 401, 403 and 404, which name the key and the fields, a service that cannot be reached or answers
-    with a redirect, which neither client follows, gets the hint that names its address field and the network, and a 400 the hint
-    that names the deployment field: it must be a model that reads documents. A timeout, a 429 and a 5xx keep "Probeer het later
-    opnieuw.", and none of them is "Dit is niet gelukt" any more. The failures are those the clients raise, built as they build them,
-    and the note says the same in both languages."""
+    """Beside 401, 403 and 404, which name the key and the fields, a service that cannot be reached or answers with a redirect, which
+    neither client follows, gets the hint that names its address field and the network, and a 400 the hint that names the deployment
+    field: it must be a model that reads documents. A timeout, a 429 and a 5xx give "Probeer het later opnieuw.", and none of them
+    reads "Dit is niet gelukt". The failures are those the clients raise, built as they build them, and the note says the same in
+    both languages."""
     failure = (azure_failure if value == "azure_openai" else sdk_failure)(code, timeout)
     answering(monkeypatch, failure)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, **SERVICE_FIELDS[value])
@@ -1962,9 +1958,9 @@ def test_the_hint_of_a_failed_test_names_the_field_the_failure_points_to(tmp_pat
 
 
 def test_a_foundry_resource_name_that_is_an_address_is_refused_at_the_save(tmp_path, madeup_out, key_log):
-    """The review's page-4: the field "Naam van de resource" takes the name of the resource only. A value with "://" or "/" is refused
-    at the save, before anything is sent, kept or written, by a sentence that points to the field "Volledig adres, in plaats van de
-    naam", in both languages."""
+    """The field "Naam van de resource" takes the name of the resource only. A value with "://" or "/" is refused at the save, before
+    anything is sent, kept or written, by a sentence that points to the field "Volledig adres, in plaats van de naam", in both
+    languages."""
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True)
     before = path.read_bytes()
     for language in ("nl", "en"):
@@ -2015,12 +2011,12 @@ def stored_line(strings: dict[str, str]) -> str:
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_the_key_is_typed_once_kept_in_the_store_and_never_shown_written_or_logged(tmp_path, madeup_out, key_log, caplog, value):
-    """The owner's decision of 26 November: each service's key is typed once on the tab, in a box that does not show it. The block's
-    named save writes the fields into the settings file through the tab's own save and the key into the secrets store of this PC,
-    the store of the Microsoft sign-in, and empties the box; the line under the box says only whether a key is stored. A save with
-    the box empty keeps the key, and "Sleutel verwijderen" removes it. A key is in the store before the page is built and before each
-    step, so that a page that put it anywhere would fail here (the review's keys-4): in the whole configuration of the page, in what
-    a handler gives back, in the page's log at any level, in the settings file, or in the environment of the process."""
+    """Each service's key is typed once on the tab, in a box that does not show it. The block's named save writes the fields into the
+    settings file through the tab's own save and the key into the secrets store of this PC, the store of the Microsoft sign-in, and
+    empties the box; the line under the box says only whether a key is stored. A save with the box empty keeps the key, and "Sleutel
+    verwijderen" removes it. A key is in the store before the page is built and before each step, so that a page that put it anywhere
+    would fail here: in the whole configuration of the page, in what a handler gives back, in the page's log at any level, in the
+    settings file, or in the environment of the process."""
     gr = import_gradio()
     first, second = "made-up-key-first-0123", "made-up-key-second-4567"
     keep_key(tmp_path, value, first)                                 # stored before the page is built
@@ -2056,15 +2052,15 @@ def test_the_key_is_typed_once_kept_in_the_store_and_never_shown_written_or_logg
         assert not [name for name, text in os.environ.items() if key in text]
     [box] = [block for block in page.blocks.values() if isinstance(block, gr.Textbox) and block.elem_id == f"settings-{value}-key"]
     assert (box.type, box.value, box.label) == ("password", "", nl["settings_ai_field:key"])
-    attributes = box.get_config()["html_attributes"]              # the review's keys-5: no browser offers to remember the key
+    attributes = box.get_config()["html_attributes"]              # no browser offers to remember the key
     assert (attributes["autocomplete"], attributes["spellcheck"], attributes["autocorrect"], attributes["autocapitalize"]) == (
         "new-password", False, "off", "off")
 
 
 def test_the_page_script_asks_the_browser_not_to_remember_a_key():
-    """The review's code-1: the page library (Gradio 6.31) renders a password box with an empty autocomplete and does not apply the
-    one of html_attributes, so the page's load script sets autocomplete "new-password" on the input of each key box, chosen by its
-    elem_id, at the load and again whenever the page renders anew, as it does its other marks."""
+    """The page library (Gradio 6.31) renders a password box with an empty autocomplete and does not apply the one of html_attributes,
+    so the page's load script sets autocomplete "new-password" on the input of each key box, chosen by its elem_id, at the load and
+    again whenever the page renders anew, as it does its other marks."""
     from aid.review import look
     script = look.PAGE_JS
     boxes = "#settings-azure_openai-key input, #settings-foundry-key input"
@@ -2076,10 +2072,10 @@ def test_the_page_script_asks_the_browser_not_to_remember_a_key():
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_a_look_at_the_keys_makes_no_store_and_only_a_save_of_a_key_does(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The review's page-miss-1: the line of a key is shown without making the secrets store of this PC, so that a page that loads
-    makes no folder under %LOCALAPPDATA% before a sign-in or a key: the page loading, the language switch, a removal of a key that
-    is not there, the choice of the service and a save of its block without a key leave default_secrets_dir() absent (the
-    conftest's folder here); a save with a key makes the store, and the line then reads it."""
+    """The line of a key is shown without making the secrets store of this PC, so that a page that loads makes no folder under
+    %LOCALAPPDATA% before a sign-in or a key: the page loading, the language switch, a removal of a key that is not there, the choice
+    of the service and a save of its block without a key leave default_secrets_dir() absent (the conftest's folder here); a save with
+    a key makes the store, and the line then reads it."""
     answering(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, **SERVICE_FIELDS[value])
     folder, nl = tmp_path / "default-secrets", STRINGS["nl"]
@@ -2121,10 +2117,10 @@ def test_removing_the_key_of_the_service_that_reads_puts_the_parser_back(tmp_pat
 @pytest.mark.parametrize("value", SERVICES)
 def test_removing_the_key_of_the_service_that_reads_writes_the_parser_first_and_a_refused_write_removes_nothing(tmp_path, madeup_out, key_log,
                                                                                                                 monkeypatch, value):
-    """The review's keys-miss-1. While the service reads, "Sleutel verwijderen" writes the parser first and removes the key only once
-    that write succeeded, so that the file never names a service whose key is gone. A write that is refused (the file held by another
-    program, or a file that cannot be read) removes nothing: the key stays, the file still names the service, and the note says
-    plainly that nothing was removed and why, in both languages."""
+    """While the service reads, "Sleutel verwijderen" writes the parser first and removes the key only once that write succeeded, so
+    that the file never names a service whose key is gone. A write that is refused (the file held by another program, or a file that
+    cannot be read) removes nothing: the key stays, the file still names the service, and the note says plainly that nothing was
+    removed and why, in both languages."""
     store = shared_store(monkeypatch, value, OLD_KEY)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, reader=value, **SERVICE_FIELDS[value])
     deleted = []
@@ -2155,9 +2151,9 @@ def test_removing_the_key_of_the_service_that_reads_writes_the_parser_first_and_
 @pytest.mark.parametrize("value", SERVICES)
 def test_a_key_that_cannot_be_removed_after_the_parser_was_written_is_said_with_the_parser(tmp_path, madeup_out, key_log, monkeypatch,
                                                                                          value):
-    """The review's p2-3: while the service reads, "Sleutel verwijderen" writes the parser first; when the removal of the key then
-    fails, the note says before the failure that the assistant reads without AI from its next pass and that the key is still stored,
-    in both languages, and the choice, its line and its answer follow the parser written."""
+    """While the service reads, "Sleutel verwijderen" writes the parser first; when the removal of the key then fails, the note says
+    before the failure that the assistant reads without AI from its next pass and that the key is still stored, in both languages,
+    and the choice, its line and its answer follow the parser written."""
 
     from aid.connections.secrets import StoreRefused
     from aid.review.page import _refusal_text
@@ -2170,7 +2166,7 @@ def test_a_key_that_cannot_be_removed_after_the_parser_was_written_is_said_with_
             raise self.failure
     stuck = Stuck({SERVICE_SECRET[value]: OLD_KEY})
     monkeypatch.setattr("aid.review.page._keys", lambda made_only=False: stuck)
-    for failure in (stuck.failure, refusal):                           # the file of the store held open; a store the PC refuses (F2)
+    for failure in (stuck.failure, refusal):                           # the file of the store held open; a store the PC refuses
         stuck.failure = failure
         for language in ("nl", "en"):
             path, page, accounts = tab(tmp_path / f"{language}-{type(failure).__name__}", madeup_out, test_mode=True, reader=value,
@@ -2190,10 +2186,10 @@ def test_a_key_that_cannot_be_removed_after_the_parser_was_written_is_said_with_
 
 def test_a_save_of_a_service_refuses_an_address_or_a_key_in_another_form_and_a_refused_store_and_keeps_nothing(tmp_path, madeup_out, key_log):
     """An address in another form than the reader takes, both Foundry addresses, and a key with a space, a line end or a character
-    that is no printable ASCII (the review's keys-6) are refused at the save by the field and the form it needs, before anything is
-    sent, kept or written; a store of the keys that the PC refuses is said with its folders, and the fields are not written either.
-    The box is emptied whatever the save gives, so a refusal of anything else than the key says that the key typed was not saved
-    and must be typed again (the review's keys-3)."""
+    that is no printable ASCII are refused at the save by the field and the form it needs, before anything is sent, kept or written;
+    a store of the keys that the PC refuses is said with its folders, and the fields are not written either. The box is emptied
+    whatever the save gives, so a refusal of anything else than the key says that the key typed was not saved and must be typed
+    again."""
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True)
     nl, en = STRINGS["nl"], STRINGS["en"]
     before = path.read_bytes()
@@ -2263,11 +2259,11 @@ def shared_store(monkeypatch, value: str | None = None, key: str | None = None) 
 @pytest.mark.parametrize("value", SERVICES)
 def test_a_key_only_save_while_the_service_reads_is_tested_and_taken_by_the_runner_at_its_next_pass(tmp_path, madeup_out, key_log, monkeypatch,
                                                                                                     value):
-    """The review's keys-1: the runner takes a changed settings file at its next pass, but a key lives in the store, not in the file.
-    While the service reads, a save of its block works as its choice does: the test message goes out first, through settings_client
-    as the runner calls it, of the new fields and the key typed, but without the unseen cases (the key is kept only once the service
-    answered), and when only the key
-    changed, the settings file gets a new modification time, so that the runner builds its reader again, with the new key."""
+    """The runner takes a changed settings file at its next pass, but a key lives in the store, not in the file. While the service
+    reads, a save of its block works as its choice does: the test message goes out first, through settings_client as the runner calls
+    it, of the new fields and the key typed, but without the unseen cases (the key is kept only once the service answered), and when
+    only the key changed, the settings file gets a new modification time, so that the runner builds its reader again, with the new
+    key."""
     from aid.runner import _Loop, build_deps
     made = answering(monkeypatch)
     built = guards(monkeypatch)
@@ -2288,16 +2284,16 @@ def test_a_key_only_save_while_the_service_reads_is_tested_and_taken_by_the_runn
     loop.reload()                                                   # the runner's next pass
     assert loop.deps is not deps and made[-1].given["api_key"] == NEW_KEY and len(made) == 3
     assert not (tmp_path / "cases" / "runner.log").exists()
-    # the review's p2-1: the save's test leaves the unseen cases out, and only the runner's reader takes them
+    # the save's test leaves the unseen cases out, and only the runner's reader takes them
     assert built == [(value, None, True), (value, "Answer with the word OK only.", False), (value, None, True)]
 
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_a_key_only_save_whose_file_time_cannot_be_moved_says_when_the_new_key_is_used(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The review's code-miss-1: a save that changes only the key moves the time of the settings file, so that the runner builds its
-    reader again (_touched). When that time cannot be moved, the runner keeps the key it read, so the note says, in a sentence of its
-    own in both languages, that the new key is used after the next start of the aid, or after choosing the parser and the service
-    again, instead of "binnen een minuut"; the key is kept and the file is left as it was."""
+    """A save that changes only the key moves the time of the settings file, so that the runner builds its reader again (_touched).
+    When that time cannot be moved, the runner keeps the key it read, so the note says, in a sentence of its own in both languages,
+    that the new key is used after the next start of the aid, or after choosing the parser and the service again, instead of "binnen
+    een minuut"; the key is kept and the file is left as it was."""
     from aid.runner import _Loop, build_deps
     made = answering(monkeypatch)
     store = shared_store(monkeypatch, value, OLD_KEY)
@@ -2327,7 +2323,7 @@ def test_a_key_only_save_whose_file_time_cannot_be_moved_says_when_the_new_key_i
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_the_runner_takes_each_save_of_the_tab_at_its_next_pass_and_a_fresh_start_is_not_refused(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The review's page-5, through the runner's own reload: _Loop with the settings file, which builds its Deps again of a changed
+    """The saves of the tab, through the runner's own reload: _Loop with the settings file, which builds its Deps again of a changed
     file as a start builds them (build_deps), one store of the keys that the page and the runner share, and a client in the place of
     the service's. A service chosen on the tab while the runner reads with the parser: after the runner's next pass it reads through
     the service, with the fields of the tab and the key of the store. A required field emptied at a save while the service reads:
@@ -2428,8 +2424,8 @@ def test_a_save_while_the_service_does_not_read_sends_nothing_and_a_failed_write
         failed = handler(page, f"save_{value}")(*typed(value, **{f"{value}_deployment": "dep2"}), NEW_KEY, "nl")
         assert failed[2] == nl["settings_failed"].format(code="PermissionError") + " " + nl["settings_ai_key_retype"]
         assert store == held_before and path.read_bytes() == before and made == []
-    # the review's code-4: the undo itself fails as well, so the store holds the key typed: the note says so, in place of asking for
-    # the key to be typed again, and the line of the key says what the store holds
+    # the undo itself fails as well, so the store holds the key typed: the note says so, in place of asking for the key to be typed
+    # again, and the line of the key says what the store holds
 
     class Stuck(FakeStore):
         """A store that keeps the key typed but can neither put the one before back nor remove it again."""
@@ -2468,10 +2464,9 @@ OTHER_ADDRESS = {"azure_openai": {"azure_openai_endpoint": "https://made-up-othe
 @pytest.mark.parametrize("reading", [True, False], ids=["while-it-reads", "while-another-reads"])
 def test_a_save_with_a_new_address_and_no_key_typed_asks_for_the_key_and_sends_nothing(tmp_path, madeup_out, key_log, monkeypatch, value,
                                                                                        reading):
-    """The gate's K2: a save that changes the address or the resource of a service while a key is stored, with the key box empty,
-    does not send the stored key to the new address. It sends nothing, keeps and writes nothing, and asks for the key to be typed
-    again, in a whole sentence that says why. With the key typed the save works as before, and a save that keeps the address takes
-    the stored key as before."""
+    """A save that changes the address or the resource of a service while a key is stored, with the key box empty, does not send the
+    stored key to the new address. It sends nothing, keeps and writes nothing, and asks for the key to be typed again, in a whole
+    sentence that says why. With the key typed the save works as usual, and a save that keeps the address takes the stored key."""
     made = answering(monkeypatch)
     store = shared_store(monkeypatch, value, OLD_KEY)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, reader=value if reading else "parser", **SERVICE_FIELDS[value])
@@ -2512,9 +2507,9 @@ def test_a_save_with_a_new_address_and_no_key_typed_asks_for_the_key_and_sends_n
 ])
 def test_a_save_of_an_address_on_another_host_or_with_a_user_is_refused_before_anything_is_sent(tmp_path, madeup_out, key_log, monkeypatch,
                                                                                                  value, texts, kind, field):
-    """The gate's K1 and K2: an address of a service must be on Microsoft's own host of that service, with no user name or
-    password in it, and a Foundry resource is a bare name. Another one is refused at the save by its field, while the service
-    reads and while it does not, before anything is sent, kept or written."""
+    """An address of a service must be on Microsoft's own host of that service, with no user name or password in it, and a Foundry
+    resource is a bare name. Another one is refused at the save by its field, while the service reads and while it does not, before
+    anything is sent, kept or written."""
     made = answering(monkeypatch)
     store = shared_store(monkeypatch, value, OLD_KEY)
     for reader in (value, "parser"):
@@ -2530,9 +2525,9 @@ def test_a_save_of_an_address_on_another_host_or_with_a_user_is_refused_before_a
 
 
 def test_the_handlers_that_send_or_remove_a_key_are_no_api_of_the_page(tmp_path, madeup_out):
-    """The gate's K2: the saves of the two services, the removals of their keys and the choice of the reader are marked private in
-    the way Gradio provides (api_visibility), so that they are not in the page's API and the Gradio client libraries do not call
-    them. The page itself still has them on its buttons and its choice."""
+    """The saves of the two services, the removals of their keys and the choice of the reader are marked private in the way Gradio
+    provides (api_visibility), so that they are not in the page's API and the Gradio client libraries do not call them. The page
+    itself still has them on its buttons and its choice."""
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True)
     names = {"save_azure_openai", "save_foundry", "remove_azure_openai_key", "remove_foundry_key", "save_reader"}
     found = {f.fn.__name__: f for f in page.fns.values() if getattr(f.fn, "__name__", "") in names}
@@ -2545,8 +2540,8 @@ def test_the_handlers_that_send_or_remove_a_key_are_no_api_of_the_page(tmp_path,
 
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="on Windows the store is always DPAPI")
 def test_a_key_in_a_store_that_is_not_encrypted_is_said_so_in_plain_words(tmp_path, madeup_out, key_log):
-    """The gate's K4: on a PC without Windows data protection or a keyring, the store keeps the key in a plain file that only this
-    user can read. The line of the key then says so, and what to do, instead of "de beveiligde opslag"."""
+    """On a PC without Windows data protection or a keyring, the store keeps the key in a plain file that only this user can read. The
+    line of the key then says so, and what to do, instead of "de beveiligde opslag"."""
     store_folder = tmp_path / "default-secrets"
     store_folder.mkdir(mode=0o700)
     (store_folder / "backend").write_text("plain\n", encoding="utf-8")
@@ -2582,7 +2577,7 @@ def test_the_reader_is_not_saved_into_a_file_that_does_not_validate_and_the_fiel
     assert path.read_bytes() == before
 
 
-# --- the buyer's settings (Task 29) ---
+# --- the buyer's settings ---
 
 BUYER = {"price_pct": "2.0", "price_abs": "25.00", "lead_time_tolerance_days": 7, "first_cases_review": 0, "ask_wait_working_days": 3,
          "buyer_name": "", "digest": "daily", "digest_time": "16:30", "language": "nl",
@@ -2848,9 +2843,9 @@ def test_a_file_that_cannot_be_read_shows_one_line_and_the_settings_in_use_and_e
 
 
 def test_a_file_in_which_exact_base_url_is_set_shows_the_sentence_of_the_route_and_every_save_refuses(tmp_path, madeup_out):
-    """Ruling V10: no command builds the write route into Exact. A settings file that gets exact_base_url while the page runs is
-    not used: the tab says why in the buyer's language, shows the settings in use, and every save refuses with the same line and
-    leaves the file as it is; with the key taken out the line goes and a save works."""
+    """No command builds the write route into Exact. A settings file that gets exact_base_url while the page runs is not used: the
+    tab says why in the buyer's language, shows the settings in use, and every save refuses with the same line and leaves the file as
+    it is; with the key taken out the line goes and a save works."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
     assert changed(page, price_pct="5")["note"] == nl["settings_buyer_saved"]
@@ -3002,7 +2997,7 @@ def test_a_name_that_is_already_listed_is_not_saved_as_a_new_supplier(tmp_path, 
         result = save_supplier(page, NEW_SUPPLIER, name=typed, email="new@s07.example.org")
         assert result["note"] == STRINGS["nl"]["settings_supplier_listed"] and path.read_bytes() == before
         assert result["choice"]["value"] == NEW_SUPPLIER and ("S07", "S07") in result["choice"]["choices"]
-    # the settings redesign (Task 4): the dropdown "Leverancier" is hidden, the supplier is chosen in the table
+    # the dropdown "Leverancier" is hidden; the supplier is chosen in the table
     assert STRINGS["nl"]["settings_supplier_listed"] == ("Niet opgeslagen: er staat al een leverancier met deze naam in de lijst. Kies die "
                                                          "leverancier in de tabel om hem te wijzigen.")
     assert STRINGS["en"]["settings_supplier_listed"] == ("Not saved: a supplier with this name is already listed. Choose that supplier in "
@@ -3062,11 +3057,11 @@ def test_the_note_of_a_supplier_save_is_cleared_by_the_buyers_own_choice_only(tm
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     [dropdown] = [block for block in page.blocks.values() if isinstance(block, gr.Dropdown) and block.label == STRINGS["nl"]["settings_supplier_choice"]
                   and not (block.elem_id or "").startswith(("export-field-", "articles-field-", "pricelist-"))]   # not the supplier's column
-    # of an export (Tasks 39 and 42), nor the supplier of the tab Prijslijst
+    # of an export (parts 2 and 3 of "Koppeling met Exact"), nor the supplier of the tab Prijslijst
     [note] = [block for block in page.blocks.values() if getattr(block, "elem_id", None) == "settings-supplier-note"]
     bound = {(getattr(f.fn, "__name__", ""), event): f for f in page.fns.values() for block, event in f.targets if block == dropdown._id}
-    # the settings redesign (Task 4) adds two listeners on the change: the table of HTML drawn again, and the question before a
-    # removal closed; neither writes the note
+    # two more listeners on the change: the table of HTML drawn again, and the question before a removal closed; neither writes the
+    # note
     assert sorted(bound) == [("supplier_chosen", "change"), ("supplier_picked", "input"), ("supplier_remove_closed", "change"),
                              ("suppliers_filtered", "change")]
     assert not [f for (name, event), f in bound.items() if event == "change" and note in f.outputs]
@@ -3075,9 +3070,9 @@ def test_the_note_of_a_supplier_save_is_cleared_by_the_buyers_own_choice_only(tm
     for name in ("save_supplier", "remove_supplier"):
         [f] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == name]
         assert f.outputs[0] is note and dropdown in f.outputs
-    # nothing else writes the note: not the fill of the tab, not the main save, not the switch of the page's language; of the settings
-    # redesign (Task 4) the buyer's own presses only: a row of the table (the buyer's own choice, as the input), "Leverancier
-    # toevoegen" and "Leverancier verwijderen", which asks
+    # nothing else writes the note: not the fill of the tab, not the main save, not the switch of the page's language; only the
+    # buyer's own presses do: a row of the table (the buyer's own choice, as the input), "Leverancier toevoegen" and "Leverancier
+    # verwijderen", which asks
     assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs) == [
         "remove_supplier", "save_supplier", "supplier_added", "supplier_picked", "supplier_remove_asked", "supplier_row_picked"]
     # and in the handlers themselves: the dropdown's change gives the form and its fill, nothing for a note
@@ -3336,9 +3331,8 @@ def test_one_name_per_thing_on_the_tab():
 
 
 def test_the_connections_name_the_tool_the_assistant():
-    """4.7 of the redesign: the section "Postvak en AI" names the tool as the rest of the page does, "de assistent" ("the assistant"),
-    in its intro and in the two lines of the mailbox's state that named it "de controle" ("the check"), word for word in both
-    languages; no text of the tab names it so any more."""
+    """The section "Postvak en AI" names the tool as the rest of the page does, "de assistent" ("the assistant"), in its intro and in
+    the two lines of the mailbox's state, word for word in both languages; no text of the tab names it "de controle" ("the check")."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     texts = {"settings_intro": ("Met een aanmelding bij Microsoft leest de assistent zelf een map van het postvak en verstuurt hij zijn "
                                 "e-mails vanuit dat postvak. Zonder aanmelding werkt hij met de bewaakte map.",
@@ -3397,13 +3391,13 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("supplier_picked") == ([(choice, "input")], [], [supplier_note])
     assert bound("save_supplier") == ([(f"button {nl['settings_supplier_save']}", "click")], [choice, *supplier_form, "supplier filled", page_language],
                                       [supplier_note, line, "table", choice, *supplier_form, "supplier filled"])
-    # the settings redesign (Task 4): the removal of today is bound, unchanged, to the button of the question, "Verwijderen"
+    # the removal is bound to the button of the question, "Verwijderen"
     assert bound("remove_supplier") == ([(f"button {nl['suppliers_remove_yes']}", "click")], [choice, page_language],
                                         [supplier_note, line, "table", choice, *supplier_form, "supplier filled"])
     relabel = bound("buyer_relabel")
     assert relabel[0] == [(page_language, "change")] and line in relabel[2] and set(fields) <= set(relabel[2])
-    # what the page shows when it is built: each field with its short help (its full help folded under it since the settings redesign
-    # of 3 December 2026, aid/tests/test_rules_section.py), the headings in their order, the table read-only
+    # what the page shows when it is built: each field with its short help (its full help is folded under it,
+    # aid/tests/test_rules_section.py), the headings in their order, the table read-only
     shown = {block.label: block for block in buyers if getattr(block, "label", None)}
     assert [shown[label].info for label in fields] == [nl[f"settings_short:{field}"] for field in BUYER_FIELDS]
     assert [type(shown[label]).__name__ for label in fields] == ["Textbox"] * 6 + ["Radio", "Textbox", "Textbox", "Radio", "Textbox", "Textbox",
@@ -3411,9 +3405,9 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert shown[nl["settings_field:digest"]].choices == [(nl["settings_digest:daily"], "daily"), (nl["settings_digest:per_case"], "per_case")]
     assert shown[nl["settings_field:language"]].choices == [("Nederlands", "nl"), ("English", "en")]
     headings = [block.value for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("#")]
-    # round 2, Task 4 (Instellingen compact): the four headings of today stay as hidden carriers, and the rules stand under three
-    # headings of their own in the order of the design, the save bar beside the first, "Uiterlijk" the last row; in "Leveranciers"
-    # the search stands in the head and the form of one supplier opens with "Sluiten"
+    # the headings of the four groups stay on the page as hidden carriers of their relabel, and the rules stand under three headings of
+    # their own, in the order of COMPACT_GROUPS, the save bar beside the first, "Uiterlijk" the last row; in "Leveranciers" the search
+    # stands in the head and the form of one supplier opens with "Sluiten"
     assert headings == ["## Wat de assistent zelf mag afhandelen", "## Vragen aan leveranciers", "## Dagoverzicht en taal", "## Fiattering",
                         "## Wat de assistent zelf mag afhandelen", "## Vragen, berichten en fiattering", "## Dagoverzicht, taal en uiterlijk",
                         "### Leveranciers"]
@@ -3428,9 +3422,9 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                       f"button {nl['settings_supplier_save']}", supplier_note, f"button {nl['settings_supplier_remove']}",
                       f"button {nl['suppliers_remove_yes']}", f"button {nl['suppliers_keep']}"]
     assert set(fields) == {label for grouped in rules.values() for label in grouped}
-    # the settings redesign: the save bar of "Uw regels" (Task 3) holds the note, "Ongedaan maken" and "Regels opslaan"; "Leverancier
-    # toevoegen" and the search stand above the table (Task 4), the first "Leverancier verwijderen" only asks (supplier_remove_asked),
-    # and the removal of today is bound to "Verwijderen", in the question, beside "Laten staan"
+    # the save bar of "Uw regels" holds the note, "Ongedaan maken" and "Regels opslaan"; "Leverancier toevoegen" and the search stand
+    # above the table, the first "Leverancier verwijderen" only asks (supplier_remove_asked), and the removal itself is bound to
+    # "Verwijderen", in the question, beside "Laten staan"
     [table] = [block for block in buyers if isinstance(block, gr.Dataframe)]
     assert table.interactive is False and settings.children[-1] is sections and settings.children[0].elem_id == line
     [suppliers_title] = [block for block in buyers if isinstance(block, gr.Markdown) and block.value == headings[7]]
@@ -3666,7 +3660,7 @@ def test_the_manual_names_the_tab_as_the_page_does():
         assert f"\"{nl[key]}\"" in buyers, key                                              # quoted word for word
     assert nl["settings_file_unreadable"].format(fields="") in buyers and nl["settings_problem:decimals"] in buyers
     whole = Path("aid/MANUAL.md").read_text(encoding="utf-8")
-    # no section's label names the installation, also not "Koppeling met Exact", whose label said it before
+    # no section's label names the installation, also not that of "Koppeling met Exact"
     assert "(bij de installatie)" not in whole.replace(f"\"{nl['exact_title']}\"", "")
     assert "Geen e-mails" not in whole and "geen e-mails" not in whole
     assert "never e-mails" not in whole and "after the PO's date" not in whole and "This many first cases" not in whole
@@ -3685,13 +3679,13 @@ def test_the_manual_names_the_tab_as_the_page_does():
 
 
 def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
-    """The owner's decisions of 26 November in the documents. Section 3.15 names the tab's four choices and the blocks of the two services
-    as the page does, where the key is kept and how it is removed, that the folder version supports both services, that the made-up
-    documents only and the test mode still apply, that a mailbox of one's own with made-up mails only may be read with them while the
-    guard still sends only the package's made-up files, and that AID_STAND_IN still works for a copy started from a window; section
-    3.14 says that company mail never comes to a PC outside the company. No sentence calls the readers a branch's own any more, the
-    paragraph "No mailbox" and the sentence to remove a mailbox first are gone, and the folder carries the Anthropic library (sections
-    3.15 and 3.16 and the README). Section 3.2 lists the five settings of the two services and their reader values."""
+    """What the documents say of the two services. Section 3.15 names the tab's four choices and the blocks of the two services as the
+    page does, where the key is kept and how it is removed, that the folder version supports both services, that the made-up documents
+    only and the test mode still apply, that a mailbox of one's own with made-up mails only may be read with them while the guard still
+    sends only the package's made-up files, and that AID_STAND_IN still works for a copy started from a window; section 3.14 says that
+    company mail never comes to a PC outside the company. No sentence calls the readers a branch's own, there is no paragraph "No
+    mailbox" and no sentence to remove a mailbox first, and the folder carries the Anthropic library (sections 3.15 and 3.16 and the
+    README). Section 3.2 lists the five settings of the two services and their reader values."""
     nl, manual = STRINGS["nl"], manual_sections()
     ai, folder, mail, settings = manual["3.15"], manual["3.16"], manual["3.14"], manual["3.2"]
     readme = Path("aid/README.md").read_text(encoding="utf-8")
@@ -3711,7 +3705,7 @@ def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
                   "removes the Microsoft sign-in as well (section 3.16)"):
         assert words in tab_part, words
     assert "only \"Sleutel verwijderen\" does" not in tab_part
-    # the final review's dm-5: the two exceptions of a save (addendum code-miss-1 and code-4)
+    # the two exceptions of a save: the time of the settings file cannot be moved, and the key that was there cannot be put back
     assert ("When that time cannot be moved (the settings file is held by another program), the save says so: the runner takes the new "
             "key at the next start of the aid, or after choosing \"zonder AI (parser)\" and then the service again.") in tab_part
     assert "When that fails too, the note says that the protected store now holds the key typed." in tab_part
@@ -3735,10 +3729,10 @@ def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
 
 
 def test_the_documents_say_where_the_services_are_chosen_and_that_the_hand_over_leaves_none_of_them():
-    """The review's folder-docs-2. "On the settings tab" (3.15) says to choose the two services only in a folder on a PC of one's own,
-    never on the work PC and never in the folder of the owner's test whose settings file goes to the buyer, and that clearing the
-    test mode puts the parser back. Step 1 of the hand-over (3.16) has the reader on "zonder AI (parser)" or "Copilot", the fields of
-    both services empty and their keys removed with "Sleutel verwijderen" before the settings file is handed over."""
+    """The part "On the settings tab" (3.15) says to choose the two services only in a folder on a PC of one's own, never on the work
+    PC and never in the folder of the owner's test whose settings file goes to the buyer, and that clearing the test mode puts the
+    parser back. Step 1 of the hand-over (3.16) has the reader on "zonder AI (parser)" or "Copilot", the fields of both services empty
+    and their keys removed with "Sleutel verwijderen" before the settings file is handed over."""
     manual = manual_sections()
     ai, folder = manual["3.15"], manual["3.16"]
     tab_part = ai[ai.index("**On the settings tab.**"):ai.index("**The switch.**")]
@@ -3754,10 +3748,10 @@ def test_the_documents_say_where_the_services_are_chosen_and_that_the_hand_over_
 
 
 def test_the_documents_say_what_the_keys_leave_outside_the_folder_and_how_to_remove_them():
-    """The review's folder-docs-1. "Remove" (3.16) presses "Sleutel verwijderen" before the folder is deleted, and what stays outside
-    the folder names the store as it is now: there after a Microsoft sign-in or once a key of either service is saved on the tab,
-    "Afmelden" for the sign-in's tokens, "Sleutel verwijderen" for a key, and its folder deleted by hand; the run on Linux says what
-    it was made before. The README and the folder's LEESMIJ.txt name the keys too."""
+    """The part "Remove" (3.16) presses "Sleutel verwijderen" before the folder is deleted, and the part on what stays outside the
+    folder names the store: there after a Microsoft sign-in or once a key of either service is saved on the tab, "Afmelden" for the
+    sign-in's tokens, "Sleutel verwijderen" for a key, and its folder deleted by hand; the run on Linux says that it was made before
+    the tab kept keys. The README and the folder's LEESMIJ.txt name the keys too."""
     from aid import portable
     folder = manual_sections()["3.16"]
     remove = folder[folder.index("**Remove.**"):folder.index("**What stays on the PC outside the folder.**")]
@@ -3775,9 +3769,9 @@ def test_the_documents_say_what_the_keys_leave_outside_the_folder_and_how_to_rem
 
 
 def test_the_manual_says_that_foundry_takes_the_effort_and_that_the_keys_are_no_settings():
-    """The review's folder-docs-7 and folder-docs-8: section 3.2 says that the keys of Azure OpenAI and Foundry are no settings, as the
-    tokens of the sign-in are not, and that Foundry chosen on the tab takes the effort; section 3.15 says that a refused choice of
-    Copilot goes back to the reader in the settings file, which need not be the parser."""
+    """Section 3.2 says that the keys of Azure OpenAI and Foundry are no settings, as the tokens of the sign-in are not, and that
+    Foundry chosen on the tab takes the effort; section 3.15 says that a refused choice of Copilot goes back to the reader in the
+    settings file, which need not be the parser."""
     manual = manual_sections()
     assert "Nor are the keys of Azure OpenAI and Foundry: the settings tab keeps them in the same store (section 3.15)." in manual["3.2"]
     assert "Foundry takes it too when it is chosen on the settings tab (section 3.15)" in manual["3.2"]
@@ -3786,8 +3780,8 @@ def test_the_manual_says_that_foundry_takes_the_effort_and_that_the_keys_are_no_
 
 
 def test_the_manual_gives_no_size_of_the_folder_that_a_new_version_changes():
-    """The review's folder-docs-4: the size and the number of files of the folder change with its packages (the Anthropic library
-    added about 2,550 files), so the manual gives no numbers and says that the build prints them, as it does."""
+    """The size and the number of files of the folder change with its packages (the Anthropic library added about 2,550 files), so the
+    manual gives no numbers and says that the build prints them, as it does."""
     from aid import portable
     folder = manual_sections()["3.16"]
     assert "300 MB" not in folder and "11,000 files" not in folder and "the build prints both at its end" in folder
@@ -3795,8 +3789,8 @@ def test_the_manual_gives_no_size_of_the_folder_that_a_new_version_changes():
 
 
 def test_the_manual_gives_the_command_of_the_stand_in_with_the_folders_own_python_and_says_it_is_untried():
-    """The review's folder-docs-5: the folder's start files run pythonw.exe, so the sentence that offers the folder's own Python for
-    the stand-in gives the command of its own start, and says that it has not been tried on Windows yet."""
+    """The folder's start files run pythonw.exe, so the sentence that offers the folder's own Python for the stand-in gives the
+    command of its own start, and says that it has not been tried on Windows yet."""
     ai = manual_sections()["3.15"]
     stand_in = ai[ai.index("**A stand-in for Copilot"):ai.index("**Exploring Azure OpenAI")]
     assert "`.\\python\\python.exe -I -X utf8 -m aid.start --settings data\\settings.json --resume --testshop`" in stand_in
@@ -3805,10 +3799,10 @@ def test_the_manual_gives_the_command_of_the_stand_in_with_the_folders_own_pytho
 
 
 def test_the_documents_say_that_in_the_aid_both_paths_send_the_unseen_cases_and_the_check_and_the_bake_off_never():
-    """The merge of de29a9a: in the aid, through AID_STAND_IN and through the choice on the settings tab, the two readers send the
-    made-up files of the package and the documents of the manifest of the unseen cases, for the evaluation run; the one-document
-    check and the bake-off never send those cases; no sentence says any more that the tab's path never sends them; and the freeze
-    record names the reader chosen on the tab with its deployment, never a key, an endpoint or a resource."""
+    """In the aid, through AID_STAND_IN and through the choice on the settings tab, the two readers send the made-up files of the
+    package and the documents of the manifest of the unseen cases, for the evaluation run; the one-document check and the bake-off
+    never send those cases; no sentence says that the tab's path never sends them; and the freeze record names the reader chosen on
+    the tab with its deployment, never a key, an endpoint or a resource."""
     manual = Path("aid/MANUAL.md").read_text(encoding="utf-8")
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     guard = manual[manual.index("**The guard.**"):]
@@ -3824,11 +3818,10 @@ def test_the_documents_say_that_in_the_aid_both_paths_send_the_unseen_cases_and_
 
 
 def test_the_places_that_offer_the_tab_s_services_do_not_bind_them_to_the_files_of_the_package():
-    """The final review's dm-1: since the runner's reader of a service chosen on the tab also sends, in the aid, the documents of the
-    manifest of the unseen cases, no place that offers the two services says "of the package only" any more. The page's help under
-    the choice, the reader row of section 3.2, section 3.14, step 3 of section 3.15, the folder's packages in section 3.16 and the
-    README's reader paragraph say "made-up documents", as the labels of the choice do, and point to "The guard" of section 3.15,
-    which says exactly what is sent."""
+    """The runner's reader of a service chosen on the tab also sends, in the aid, the documents of the manifest of the unseen cases, so
+    no place that offers the two services says "of the package only". The page's help under the choice, the reader row of section
+    3.2, section 3.14, step 3 of section 3.15, the folder's packages in section 3.16 and the README's reader paragraph say "made-up
+    documents", as the labels of the choice do, and point to "The guard" of section 3.15, which says exactly what is sent."""
     manual = manual_sections()
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     places = {
@@ -3836,7 +3829,7 @@ def test_the_places_that_offer_the_tab_s_services_do_not_bind_them_to_the_files_
         "3.2": next(line for line in manual["3.2"].splitlines() if line.startswith("| `reader` |")),
         "3.14": next(line for line in manual["3.14"].splitlines() if line.startswith("**Company mail stays in the company.**")),
         "3.15 step 3": next(line for line in manual["3.15"].splitlines() if line.startswith("3. Under \"Documenten lezen met\"")),
-        "3.16": next(line for line in manual["3.16"].splitlines() if "the Anthropic library included (since 26 November)" in line),
+        "3.16": next(line for line in manual["3.16"].splitlines() if "the Anthropic library included: the folder reads" in line),
         "README": next(line for line in readme.splitlines() if line.startswith("`reader` says how the documents are read")),
     }
     assert "(wat er wordt verstuurd: Engelstalige handleiding, paragraaf 3.15, \"The guard\")" in places["help nl"]
@@ -3848,12 +3841,12 @@ def test_the_places_that_offer_the_tab_s_services_do_not_bind_them_to_the_files_
 
 
 def test_ending_the_exploration_removes_a_key_typed_on_the_tab():
-    """The final review's md-1 (the rest): ending the exploration covers a key typed on the settings tab as well as the window's
-    variables: step 4 (step 8 before the gate's P2 put the tab first) and the end of "When the aid reads the variables and the test
-    mode" say to press "Sleutel verwijderen", since every folder of the aid of this Windows user can read with that key."""
+    """Ending the exploration covers a key typed on the settings tab as well as the window's variables: step 4 and the end of "When
+    the aid reads the variables and the test mode" say to press "Sleutel verwijderen", since every folder of the aid of this Windows
+    user can read with that key."""
     ai = manual_sections()["3.15"]
     step = next(line for line in ai.splitlines() if line.startswith("4. Press "))
-    assert step.index("\"Sleutel verwijderen\"") < step.index("end the exploration")     # the press while the page still runs (F1)
+    assert step.index("\"Sleutel verwijderen\"") < step.index("end the exploration")     # the press while the page still runs
     end = ai[ai.index("To end the exploration, "):]
     end = end[:end.index("\n")]
     assert end.startswith("To end the exploration, press \"Sleutel verwijderen\" in the block of each service whose key you typed on "
@@ -3862,11 +3855,10 @@ def test_ending_the_exploration_removes_a_key_typed_on_the_tab():
     assert end.index("\"Sleutel verwijderen\"") < end.index("press Ctrl+C")
 
 
-def test_the_documents_keep_the_resolution_of_the_merge():
-    """The review's folder-docs-miss-2: no sentence of the manual or the README that the merge of 26 November resolved away comes back
-    (a Python without the Anthropic library, the services without fields of their own on the tab, the refusal while the settings name
-    the work mailbox, the paragraph "No mailbox", the old sentence that only AID_STAND_IN switches them on), and the manual has one
-    paragraph "The guard"."""
+def test_the_documents_hold_no_sentence_that_is_out_of_date():
+    """No sentence that is out of date stands in the manual or the README (a Python without the Anthropic library, the services without
+    fields of their own on the tab, the refusal while the settings name the work mailbox, the paragraph "No mailbox", the sentence
+    that only AID_STAND_IN switches them on), and the manual has one paragraph "The guard"."""
     manual = Path("aid/MANUAL.md").read_text(encoding="utf-8")
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     for text in (manual, readme):
@@ -3880,7 +3872,7 @@ def test_the_documents_keep_the_resolution_of_the_merge():
     guard = manual[manual.index("**The guard.**"):]
     guard = guard[:guard.index("\n\n")]
     assert ("(\"Copilot testen\", the choice of a service under \"Documenten lezen met\", or, while that service reads, the save of its "
-            "block, \"Azure OpenAI opslaan\" or \"Foundry opslaan\")") in guard          # the review's merge-docs-miss-1
+            "block, \"Azure OpenAI opslaan\" or \"Foundry opslaan\")") in guard          # what sends the test message
 
 
 def test_the_manual_and_the_readme_say_what_a_save_does_and_does_not_do():
@@ -3910,7 +3902,7 @@ def test_the_manual_and_the_readme_say_what_a_save_does_and_does_not_do():
         assert "—" not in text                           # no em-dash
 
 
-# --- the connection to Exact, part 1: the layout of the purchase order PDF set from a sample (Task 32) ---
+# --- the connection to Exact, part 1: the layout of the purchase order PDF set from a sample ---
 
 SLOT_NAMES = tuple(f"slot{n}" for n in range(1, SLOTS + 1))
 EXACT_OPENED = ("state", *EXACT_FORM, "title_word", "title_row", *SLOT_NAMES, "senders", "filled", "title_note")   # the fill, in its order
@@ -4168,7 +4160,7 @@ def test_both_languages_hold_the_same_keys():
                                  "andere geeft u opnieuw.")
     assert en["exact_saved"] == ("Saved. The assistant reads purchase orders in this layout from its next pass, within a minute. Purchase orders "
                                  "that still lie in the watched folder because it could not read them are then filed; give any others again.")
-    # the texts of the review's rulings, word for word
+    # the lines for a long title row, a long first page, a layout changed elsewhere and a PDF that cannot be opened, word for word
     assert nl["exact_title_saved_long"] == ("De opgeslagen kopregel heeft meer dan 20 woorden; dat kan dit formulier niet tonen. De opmaak blijft "
                                             "gelden tot u een nieuwe opslaat.")
     assert en["exact_title_saved_long"] == ("The saved title row has more than 20 words, which this form cannot show. The layout stays in force "
@@ -4220,19 +4212,18 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     order = [block for block in inside(exact) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown,
                                                                      gr.Checkbox, gr.File))]
     names = [name(block) for block in order]
-    # the settings redesign (plan of 3 December 2026, Task 6): the overview first, with the switch of the test mode in its last row; then
-    # part 1 as a view of its own (its way back, its title, the sample and its line in step 1, the fields in step 2, the reading in
-    # step 3, the first page of the sample beside the steps, and the save bar), the number recognition as the next view, and the way
-    # back of part 2's view
+    # the overview first, with the switch of the test mode in its last row; then part 1 as a view of its own (its way back, its title, the
+    # sample and its line in step 1, the fields in step 2, the reading in step 3, the first page of the sample beside the steps, and the
+    # save bar), the number recognition as the next view, and the way back of part 2's view
     back = f"button {nl['exact_title']}"
-    assert names[:names.index(f"### {nl['exact_part_export']}")] == [                # part 1, up to part 2 (Task 39)
+    assert names[:names.index(f"### {nl['exact_part_export']}")] == [                # part 1, up to part 2
         nl["exact_intro"], f"### {nl['exact_state_title']}", "exact-state", f"button {nl['exact_refresh']}", nl["tryout_switch"],
         "exact-switch-note", back, f"### {nl['exact_part_po']}", sample, "exact-sample-note", *fields, word, f"button {nl['exact_find']}", "exact-title-note", *slots,
         nl["exact_field:table_end"], nl["exact_field:numbers"], nl["exact_field:per_piece"], senders, f"### {nl['exact_reading']}", *reading,
         "exact-page", f"button {nl['exact_test']}", f"button {nl['exact_save']}", "exact-note",
         back, f"### {nl['exact_numbers_title']}", nl["exact_field:po_words"], nl["exact_field:po_digits_least"],
         nl["exact_field:po_digits_most"], f"button {nl['exact_po_number_save']}", "exact-number-note", back]
-    # the fill at the load and at each select of the settings tab, as the buyer's part (ruling L6)
+    # the fill at the load and at each select of the settings tab, as the buyer's part
     assert bound("exact_opened") == ([(nl["settings_tab"], "select"), ("page", "load")], [page_language],
                                      ["exact-state", *form, word, "title row", *slots, senders, "filled", "exact-title-note"])
     assert bound("exact_sample_shown") == ([(sample, "change")], [sample, page_language], ["exact-page", "exact-sample-note", *reading, "exact-note"])
@@ -4243,15 +4234,15 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("exact_saved") == ([(f"button {nl['exact_save']}", "click")], inputs, ["exact-note", "exact-state", "filled", *reading])
     assert bound("exact_state_shown") == ([(f"button {nl['exact_refresh']}", "click")], [page_language], ["exact-state"])
     assert bound("exact_relabel")[0] == [(page_language, "change")]
-    [lines] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "exact-lines"]          # ruling L10: a width for each column
+    [lines] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "exact-lines"]          # a width for each column
     assert len(lines.column_widths) == len(line_headers("nl")) and sum(float(width.rstrip("%")) for width in lines.column_widths) == 100
     shown = {block.label: block for block in inside(exact) if getattr(block, "label", None)}
-    # the settings redesign (Task 6, design 7.2): the labels share one short help line above them, table_end and senders have a
-    # short help beside the label; today's whole helps folded (aid/tests/test_exact_overview.py)
+    # the labels share one short help line above them, table_end and senders have a short help beside the label; the whole helps are
+    # folded (aid/tests/test_exact_overview.py)
     assert [shown[label].info for label in fields] == [None] * 7
     assert (shown[nl["exact_field:table_end"]].info, shown[senders].info) == (nl["exactview:short:table_end"], nl["exactview:short:senders"])
     assert shown[nl["exact_field:numbers"]].choices == [(nl["exact_numbers:comma"], "comma"), (nl["exact_numbers:point"], "point")]
-    assert shown[sample].file_types is None and shown[nl["exact_page"]].elem_id == "exact-page"      # any file reaches the handler (M3)
+    assert shown[sample].file_types is None and shown[nl["exact_page"]].elem_id == "exact-page"      # any file reaches the handler
     assert all(block.interactive is False for block in inside(exact) if isinstance(block, gr.Dataframe))
     assert [block.visible for block in inside(exact) if isinstance(block, gr.Dropdown)][:SLOTS] == [False] * SLOTS     # until a title row is found
 
@@ -4276,7 +4267,7 @@ def test_switching_the_language_relabels_the_exact_block_and_keeps_what_is_chose
     choices = [(en[f"exact_meaning:{meaning}"], meaning) for meaning in MEANINGS]
     assert [shown[name]["choices"] for name in SLOT_NAMES] == [choices] * SLOTS
     assert [shown[name]["value"] for name in SLOT_NAMES] == [*ANDERS_MEANINGS, *[None] * 12]       # what is chosen stays
-    assert shown["page"]["label"] == en["exact_page"] and nl["exact_page"] not in flat                   # ruling L8: the table's label too
+    assert shown["page"]["label"] == en["exact_page"] and nl["exact_page"] not in flat                   # the table's label too
     assert shown["page"]["value"] == {"headers": ["Line", "Text"], "data": page_lines(ANDERS_PO)} and shown["sample_note"] == ""
     assert (shown["note"], shown["summary"], shown["problems"], shown["lines"]["value"]["data"]) == ("", "", "", [])     # tested again in English
     assert shown["lines"]["value"]["headers"] == line_headers("en")
@@ -4309,19 +4300,19 @@ def test_the_manual_and_the_readme_say_how_the_layout_is_set_on_the_page():
                 "exact_field:per_piece", "exact_field:senders", "exact_test", "exact_save", "exact_reading", "exact_state_title", "exact_refresh"):
         assert f"\"{nl[key]}\"" in exact, key                                               # quoted word for word
     assert "the layout first, the mailbox second" in exact and "not on a shared screen" in exact and "ANDERS_po_v1.pdf" in exact
-    assert "test walk" in exact and "B2" in exact and "\"Bestelnummer\"" in exact and "\"Artikelcode\"" in exact
+    assert "test walk" in exact and "\"Bestelnummer\"" in exact and "\"Artikelcode\"" in exact
     assert "3.17" in manual["3.12"] and "Until the trial read on the page exists" not in manual["3.12"]
     assert "3.17" in manual["2.8"] and "3.17" in manual["3.2"] and "`po_layout`, `po_senders`, `review_url`" not in manual["3.2"]
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     assert nl["exact_title"] in readme and "section 3.17" in readme
 
 
-# --- the review round of the block (rulings L2, L3, L6, L10, L11 and L12) ---
+# --- the block for the layout: long title rows and first pages, an overtaken form, the widths of the table and unreadable samples ---
 
 def test_a_saved_title_row_longer_than_the_form_opens_without_its_dropdowns(tmp_path, madeup_out):
-    """Ruling L2: a layout written into the file with a title row of more than 20 words, which the reader takes, opens the block without
-    the title row and its dropdowns, with the line that says so and every other field as saved; the fill gives one value per output, so
-    gradio can send it, and the layout stays in force: a save of that form has no title row and is refused."""
+    """A layout written into the file with a title row of more than 20 words, which the reader takes, opens the block without the title
+    row and its dropdowns, with the line that says so and every other field as saved; the fill gives one value per output, so gradio
+    can send it, and the layout stays in force: a save of that form has no title row and is refused."""
     import asyncio
     nl = STRINGS["nl"]
     layout = {"po_label": "Bestelnummer", "date_label": "Besteldatum", "title_row": [f"K{n}" for n in range(1, 23)],
@@ -4342,7 +4333,7 @@ def test_a_saved_title_row_longer_than_the_form_opens_without_its_dropdowns(tmp_
 
 
 def test_the_table_says_when_it_shows_only_the_first_lines_of_the_first_page(tmp_path, madeup_out):
-    """Ruling L3: a first page of more lines than the table shows gets the line under the table, in the page's language."""
+    """A first page of more lines than the table shows gets the line under the table, in the page's language."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     many, sixty = tmp_path / "many.pdf", tmp_path / "sixty.pdf"
     for pdf, count in ((many, 65), (sixty, 60)):
@@ -4356,8 +4347,8 @@ def test_the_table_says_when_it_shows_only_the_first_lines_of_the_first_page(tmp
 
 
 def test_a_save_from_a_form_the_file_no_longer_holds_is_refused_and_selecting_the_tab_fills_it_again(tmp_path, madeup_out):
-    """Ruling L6: the block keeps what its form was filled with (at the load, at each select of the settings tab and after each save).
-    A save from a form that another browser tab overtook writes nothing and says so; the tab selected again shows the file and saves."""
+    """The block keeps what its form was filled with (at the load, at each select of the settings tab and after each save). A save from
+    a form that another browser tab overtook writes nothing and says so; the tab selected again shows the file and saves."""
     nl = STRINGS["nl"]
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | {"po_layout": TRYOUT_PO_LAYOUT, "po_senders": ["inkoop@example.org"]}))
     first, second = (named(EXACT_OPENED, handler(page, "exact_opened")("nl")) for _ in range(2))      # two browser tabs
@@ -4379,8 +4370,8 @@ def test_a_save_from_a_form_the_file_no_longer_holds_is_refused_and_selecting_th
 
 
 def test_the_table_of_order_lines_gives_each_column_a_width_inside_the_block(tmp_path, madeup_out):
-    """Ruling L10: the table of order lines carries a width for each of its columns, together the whole width of the block, so that
-    its cells wrap inside it; the widest column is the description's."""
+    """The table of order lines carries a width for each of its columns, together the whole width of the block, so that its cells wrap
+    inside it; the widest column is the description's."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     for args in (exact_args(ANDERS_PO), exact_args(SAMPLES / "c01_dutch_numbers.pdf", ERP_FORM, ERP_MEANINGS), exact_args(None)):
         lines = named(TESTED, handler(page, "exact_tested")(*args))["lines"]
@@ -4392,7 +4383,7 @@ def test_the_table_of_order_lines_gives_each_column_a_width_inside_the_block(tmp
 
 
 def test_a_pdf_that_cannot_be_opened_is_named_in_every_handler_that_opens_it(tmp_path, madeup_out):
-    """Ruling L11: a sample cut short gets the sentence that says what to do, never a class of the PDF library."""
+    """A sample cut short gets the sentence that says what to do, never a class of the PDF library."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     cut = tmp_path / "cut.pdf"
@@ -4411,7 +4402,7 @@ def test_a_pdf_that_cannot_be_opened_is_named_in_every_handler_that_opens_it(tmp
 
 
 def test_the_summary_is_shown_only_when_the_trial_has_no_problem(tmp_path, madeup_out):
-    """Ruling L12: "Klopt alles, druk dan op Opmaak opslaan" stands only above a reading without problems; a warning alone keeps it."""
+    """The line "Klopt alles, druk dan op Opmaak opslaan" stands only above a reading without problems; a warning alone keeps it."""
     nl = STRINGS["nl"]
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     wrong = named(TESTED, handler(page, "exact_tested")(*exact_args(madeup_out / "MU01_po_v1.pdf")))
@@ -4423,14 +4414,14 @@ def test_the_summary_is_shown_only_when_the_trial_has_no_problem(tmp_path, madeu
     assert refused["summary"] == "" and refused["note"].startswith("Niet opgeslagen: ")
 
 
-def test_the_manual_says_how_the_review_round_reads_a_sample():
+def test_the_manual_says_how_a_sample_is_read():
     exact = manual_sections()["3.17"]
     assert "the first 60 lines" in exact and "\"1000 (1.000)\"" in exact and "\"1 (1.000)\"" in exact
     assert "\"Inkooporder:\"" in exact and "which is two purchase orders in one PDF" not in exact
     assert "another browser tab" in exact and "\"Klopt alles, druk dan op Opmaak opslaan\"" in exact
 
 
-# --- the number recognition of part 1, and the count of the cases that wait for their purchase order (Task 36) ---
+# --- the number recognition of part 1, and the count of the cases that wait for their purchase order ---
 
 from aid.tests.helpers import cases_for_the_count  # noqa: E402
 
@@ -4447,12 +4438,12 @@ def words_shown(value: str, placeholder: str = "") -> dict:
 
 
 def test_the_two_fields_write_the_po_number_pattern_only(tmp_path, madeup_out):
-    """Rule 11 and amendment 3: the two fields are filled from the file at the load and at each select of the settings tab, here with
-    the five words and the six to eight digits of the default, which the file does not hold. "Nummerherkenning opslaan" writes
-    po_number_pattern and nothing else, through update_settings_file: every other key keeps its bytes, the key the file lacks is added
-    at its end, and the fields then show what the file holds. Fields as they were filled write nothing. A refused field writes nothing
-    and is named by its label with its problem. A save from fields filled before the file's pattern changed is refused with the block's
-    note, and the tab selected again fills them with the file as it is."""
+    """The two fields are filled from the file at the load and at each select of the settings tab, here with the five words and the six
+    to eight digits of the default, which the file does not hold. "Nummerherkenning opslaan" writes po_number_pattern and nothing
+    else, through update_settings_file: every other key keeps its bytes, the key the file lacks is added at its end, and the fields
+    then show what the file holds. Fields as they were filled write nothing. A refused field writes nothing and is named by its label
+    with its problem. A save from fields filled before the file's pattern changed is refused with the block's note, and the tab
+    selected again fills them with the file as it is."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
     fill = named(NUMBERS_OPENED, handler(page, "exact_numbers_opened")("nl"))
@@ -4480,7 +4471,7 @@ def test_the_two_fields_write_the_po_number_pattern_only(tmp_path, madeup_out):
         assert (refused["words"], refused["least"], refused["most"], refused["filled"]) == (SAME, SAME, SAME, pattern) and path.read_bytes() == written
     assert nl["settings_buyer_refused"].format(fields=f"{words}: {nl['exact_problem:po_words']}") == (
         "Niet opgeslagen: Woorden waar leveranciers uw inkoopordernummer achter zetten: vul minstens een woord in.")
-    # the file's pattern changed after the fill (another browser tab, or the file itself): refused with the fields' own note (ruling N12)
+    # the file's pattern changed after the fill (another browser tab, or the file itself): refused with the fields' own note
     by_hand(path, po_number_pattern=r"(?i:Order)[\s:#.-]*(\d{6,8})(?!\d)")
     changed = path.read_bytes()
     stale = named(NUMBERS_SAVED, handler(page, "exact_numbers_saved")("Inkooporder", "6", "8", pattern, "nl"))
@@ -4497,9 +4488,9 @@ def test_the_two_fields_write_the_po_number_pattern_only(tmp_path, madeup_out):
 
 
 def test_a_pattern_of_another_form_is_shown_as_an_own_pattern_and_left_alone_while_the_fields_are_empty(tmp_path, madeup_out):
-    """Rule 11: a pattern the fields cannot show is not taken apart: the fields are empty, the field of the words says "eigen patroon (in
-    het instellingenbestand)", and a save with the fields empty writes nothing. Filled in, the fields replace it with a pattern of
-    their form."""
+    """A pattern the fields cannot show is not taken apart: the fields are empty, the field of the words says "eigen patroon (in het
+    instellingenbestand)", and a save with the fields empty writes nothing. Filled in, the fields replace it with a pattern of their
+    form."""
     own = r"REF-(\d{6})"
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | {"po_number_pattern": own}))
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -4513,7 +4504,7 @@ def test_a_pattern_of_another_form_is_shown_as_an_own_pattern_and_left_alone_whi
     assert half["note"] == nl["settings_buyer_refused"].format(
         fields=f"{nl['exact_field:po_digits_least']} {nl['exact_field:po_digits_most']}: {nl['exact_problem:po_digits']}") and path.read_bytes() == before
     relabelled = handler(page, "exact_numbers_relabel")("en", own)
-    assert relabelled[0] == f"### {en['exact_numbers_title']}"                                   # the heading of the fields (ruling N11)
+    assert relabelled[0] == f"### {en['exact_numbers_title']}"                                   # the heading of the fields
     assert relabelled[1] == {"__type__": "update", "label": en["exact_field:po_words"], "info": en["exact_help:po_words"],
                              "placeholder": en["exact_po_number_own"]}
     assert [update["label"] for update in relabelled[2:4]] == [en["exact_field:po_digits_least"], en["exact_field:po_digits_most"]]
@@ -4530,10 +4521,10 @@ def settings_file_values(folder: Path, values: dict) -> dict:
 
 
 def test_the_texts_of_the_number_recognition_and_the_count_of_the_waiting_cases(tmp_path, madeup_out):
-    """The texts of the two fields, of their heading (ruling N11) and of their note when the pattern was changed elsewhere (ruling N12)
-    word for word, and the state line that counts the cases that wait for their purchase order (rule 10): of seven confirmations only
-    the two run while the store does not hold their POs, not a closed, a replaced or a decided one, one in review for another reason,
-    nor one opened without a PO number (ruling N10)."""
+    """The texts of the two fields, of their heading and of their note when the pattern was changed elsewhere, word for word, and the
+    state line that counts the cases that wait for their purchase order: of seven confirmations only the two run while the store does
+    not hold their POs, not a closed, a replaced or a decided one, one in review for another reason, nor one opened without a PO
+    number."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     assert (nl["exact_numbers_title"], en["exact_numbers_title"]) == (
         "Hoe de assistent het inkoopordernummer op een orderbevestiging vindt", "How the assistant finds the purchase order number on an order confirmation")
@@ -4597,15 +4588,14 @@ def test_the_number_recognition_is_wired_in_part_1_of_the_block(tmp_path, madeup
 
 
 def test_the_manual_says_when_a_case_is_checked_again():
-    """The manual after the review round of Task 36: the two hints word for word (2.2) and the guide's word that a decision ends the
-    check again (7, ruling N8); the heading and the note of the fields, and what the default and the fields' form take (3.17, rulings
-    N7, N11 and N12); when a case is checked again, and that a changed number recognition counts for documents that come in after it,
-    with no promise that a restart or an order given again links a case by a new recognition (2.2, 4.4 and 5, ruling N9); that a case
-    without a number waits for nothing (3.17, ruling N2); that a replaced case keeps its files and is passed over by a count (3.1,
-    ruling N14); and the stage of a failing check again in the log (3.6, ruling N13). The second review round: what a restart does
-    (2.2, 3.17, 4.4 and 5, ruling N24), the reason of a guessed link (2.4, 3.17 and 5, ruling N18), and the guard of 3.2's list of what
-    only the installation sets (ruling N25). The third: a decision saved while the runner checks a case again, and the new case that
-    has not run removed then (3.17, rulings N28 and N35), and a guessed case without a version (2.2, 2.4, 3.17 and 7, ruling N29)."""
+    """What the manual says on the check again: the two hints word for word (2.2) and the guide's word that a decision ends the check
+    again (7); the heading and the note of the fields, and what the default and the fields' form take (3.17); when a case is checked
+    again, and that a changed number recognition counts for documents that come in after it, with no promise that a restart or an
+    order given again links a case by a new recognition (2.2, 4.4 and 5); that a case without a number waits for nothing (3.17); that
+    a replaced case keeps its files and is passed over by a count (3.1); the stage of a failing check again in the log (3.6); what a
+    restart does (2.2, 3.17, 4.4 and 5); the reason of a guessed link (2.4, 3.17 and 5); that 3.2's list of what only the installation
+    sets does not hold the number recognition; a decision saved while the runner checks a case again, and the new case that has not
+    run removed then (3.17); and a guessed case without a version (2.2, 2.4, 3.17 and 7)."""
     nl, manual = STRINGS["nl"], manual_sections()
     whole = Path("aid/MANUAL.md").read_text(encoding="utf-8")
     assert f"\"{nl['waiting_hint:po'].format(number='250101')}\"" in manual["2.2"]
@@ -4618,7 +4608,7 @@ def test_the_manual_says_when_a_case_is_checked_again():
     assert "the two differ only in that the fields' form also passes a full stop between the word and the number" in exact
     assert "waits for nothing" in exact and "never for another" in exact
     assert "is not joined to letters or digits by a dash, a full stop, a slash or a comma:" in exact and "(\"Uw referentie:250101\")" in exact
-    for number in ("2.2", "3.17", "4.4", "5"):                  # ruling N24: what a restart does
+    for number in ("2.2", "3.17", "4.4", "5"):                  # what a restart does
         assert "every order of the store counts as filed" in manual[number], number
     for number in ("4.4", "5"):
         assert "counts for documents that come in after" in manual[number], number
@@ -4627,36 +4617,35 @@ def test_the_manual_says_when_a_case_is_checked_again():
                     "and at the first pass after the runner starts: it checks the confirmation", "and at the first pass after the runner "
                     "starts, a new case is opened", "and at the first pass after the runner starts, the runner checks"):
         assert promise not in whole, promise
-    # ruling N18: the reason of a guessed link, its row in 2.4, the advice in 3.17 and the troubleshooting in 5
+    # the reason of a guessed link, its row in 2.4, the advice in 3.17 and the troubleshooting in 5
     from aid.pipeline import GUESSED_PO
     en = STRINGS["en"]
     label, english = nl[f"reason:{GUESSED_PO}"], en[f"reason:{GUESSED_PO}"]
     assert f"| {GUESSED_PO} | {label} | {english} |" in manual["2.4"]
     assert f"\"{label}\"" in exact and "keep coming with" in exact and f"\"{label}\"" in manual["5"] and f"\"{label}\"" in manual["7"]
-    # ruling N25 (the guard of N15b): the settings tab writes po_number_pattern, so 3.2 does not list it as the installation's alone
+    # the settings tab writes po_number_pattern, so 3.2 does not list it as the installation's alone
     installation = manual["3.2"].split("Only the installation sets the rest:")[1].split("Set these in the file")[0]
     assert "`po_number_pattern`" not in installation and "`export_columns`" not in installation and "`capture_token`" in installation
     assert "keeps all its files" in manual["3.1"] and "passes over a case whose `steps/09_close.json` holds the record \"replaced\"" in manual["3.1"]
     assert "`recheck <case>`" in manual["3.6"]
-    # the third review round: a decision saved during the check again wins (3.17, ruling N28), and a guessed case without a version
-    # says so (2.2, 2.4, 3.17 and 7, ruling N29)
+    # a decision saved during the check again wins (3.17), and a guessed case without a version says so (2.2, 2.4, 3.17 and 7)
     assert "also when you decide on it while the runner checks it again" not in whole
     assert ("A decision you save while the runner checks the case again stops that check, unless you save it in the very moment the "
             f"runner closes the old case as replaced; the close then says so: \"{nl['not_closed']}\" When the check stops, the new case "
             "it opened for the confirmation is removed, and so is a new case that an earlier check opened when it has not run yet (it "
-            "has no result and wrote or sent nothing); a new case that has run stays.") in exact                  # ruling N35
+            "has no result and wrote or sent nothing); a new case that has run stays.") in exact                  # what becomes of the new case
     for number in ("2.2", "2.4", "3.17"):
         assert "\"Geen versie van de inkooporder gekozen\"" in manual[number] and "once that version is filed" in manual[number], number
         assert "no hint" in manual[number] and "not counted" in manual[number] and "order pane" in manual[number], number
     assert ("Staat er ook \"Geen versie van de inkooporder gekozen\", dan kent de assistent de versie niet die de bevestiging noemt"
             in manual["7"]) and "zodra die versie binnenkomt" in manual["7"]
-    # the merge with Task 33: the try-out's read-back finds the order as the scan does, by a held number as well
+    # the try-out's read-back finds the order as the scan does, by a held number as well
     read_back = exact.split("**The read-back.**")[1].split("\n")[0]
     assert "or else by a held number, the number of an order the aid knows, of at least four characters" in read_back
     assert "one line whose number has fewer than four characters and is not one the pattern reads" in read_back
 
 
-# --- the connection to Exact, part 2: the columns of an export of order lines set from a sample (Task 39) ---
+# --- the connection to Exact, part 2: the columns of an export of order lines set from a sample ---
 
 CHOSEN = tuple(f"field:{field}" for field in EXPORT_FORM)                                   # the twelve dropdowns, by the field of each
 EXPORT_OPENED = (*CHOSEN, "numbers", "fill_down", "offered", "export_filled")                # the fill of part 2, in its order
@@ -4779,9 +4768,9 @@ def test_saving_writes_the_three_settings_and_keeps_every_other_key(tmp_path, ma
 
 
 def test_a_save_of_the_columns_is_refused_while_the_sample_cannot_be_read_with_them(tmp_path, madeup_out):
-    """Rules 1 and 2, with amendment 2: each problem is named in the page's language and nothing is written: no sample, a field that
-    must be chosen, a column chosen twice, a refusal of the reader, a text column of numbers in the other convention, a file of another
-    type, and a sample that gives no order line; and a settings file that cannot be read."""
+    """Each problem is named in the page's language and nothing is written: no sample, a field that must be chosen, a column chosen
+    twice, a refusal of the reader, a text column of numbers in the other convention, a file of another type, and a sample that gives
+    no order line; and a settings file that cannot be read."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     before = path.read_bytes()
     nl = STRINGS["nl"]
@@ -4855,9 +4844,9 @@ def test_the_part_offers_nothing_on_a_share_link(tmp_path, madeup_out):
 
 
 def test_a_save_of_the_columns_from_a_form_the_file_no_longer_holds_is_refused_and_selecting_the_tab_fills_it_again(tmp_path, madeup_out):
-    """Amendment 2 (ruling L6 of part 1): part 2 keeps what its form was filled with, the three export settings as the file held them
-    (at the load, at each select of the settings tab and after each save). A save from a form that another browser tab overtook, or
-    after the three settings changed in the file itself, writes nothing and says so; a change of part 1's settings does not count."""
+    """Part 2 keeps what its form was filled with, as part 1 does: the three export settings as the file held them (at the load, at each
+    select of the settings tab and after each save). A save from a form that another browser tab overtook, or after the three settings
+    changed in the file itself, writes nothing and says so; a change of part 1's settings does not count."""
     nl = STRINGS["nl"]
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel"},
                                                            "export_fill_down": True}))
@@ -4892,7 +4881,7 @@ def test_a_save_of_the_columns_from_a_form_the_file_no_longer_holds_is_refused_a
 
 def test_the_export_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     """The built page itself: part 2 below part 1 in the block's section, its controls in their order, and each handler's trigger,
-    inputs and outputs; the fill at the load and at each select of the settings tab, as part 1's (amendment 2)."""
+    inputs and outputs; the fill at the load and at each select of the settings tab, as part 1's."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -4921,12 +4910,12 @@ def test_the_export_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     order = [block for block in inside(exact) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown,
                                                                      gr.Checkbox, gr.File, gr.Number))]
     names = [name(block) for block in order]
-    part = names[names.index(f"### {nl['exact_part_export']}"):names.index(f"### {nl['exact_part_articles']}")]    # part 3 follows (Task 42)
+    part = names[names.index(f"### {nl['exact_part_export']}"):names.index(f"### {nl['exact_part_articles']}")]    # part 3 follows
     labels = [field_label(field, "nl") for field in EXPORT_FORM]
     sample, row, numbers, tick, page_language = (nl["exact_export_sample"], nl["exact_export_header_row"], nl["exact_export_field:numbers"],
                                                  nl["exact_export_field:fill_down"], nl["language"])
-    # the settings redesign (Task 6): the sample, its line and the row of the titles in step 1, the dropdowns in step 2, the first rows
-    # of the sample below them, the reading in step 3 and the save bar at the foot; then the way back of part 3's view
+    # the sample, its line and the row of the titles in step 1, the dropdowns in step 2, the first rows of the sample below them, the
+    # reading in step 3 and the save bar at the foot; then the way back of part 3's view
     assert part == [f"### {nl['exact_part_export']}", nl["exact_export_intro"], sample, "export-sample-note", row, *labels, numbers, tick,
                     "export-head", "export-read", "export-lines", f"button {nl['exact_test']}", f"button {nl['exact_export_save']}", "export-note",
                     f"button {nl['exact_title']}"]
@@ -4941,7 +4930,7 @@ def test_the_export_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                                      ["export-note", "exact-state", "export filled", "export-read", "export-lines"])
     assert bound("export_relabel")[0] == [(page_language, "change")]
     shown = {name(block): block for block in order[names.index(f"### {nl['exact_part_export']}"):names.index(f"### {nl['exact_part_articles']}")]}
-    assert shown[sample].file_types is None and (shown[row].precision, shown[row].minimum, shown[row].value) == (0, None, None)   # M3, M4
+    assert shown[sample].file_types is None and (shown[row].precision, shown[row].minimum, shown[row].value) == (0, None, None)   # any file, any row
     assert shown[nl["exact_meaning:line_id"]].info == nl["exact_export_help:line_id"]
     assert [shown[label].info for label in labels if label != nl["exact_meaning:line_id"]] == [None] * 11
     assert [(shown[label].choices, shown[label].value) for label in labels] == [([(nl["exact_export_no_column"], NO_COLUMN)], NO_COLUMN)] * 12
@@ -4987,9 +4976,9 @@ def test_switching_the_language_relabels_the_export_part_and_keeps_what_is_chose
 
 
 def test_the_export_sample_is_read_where_the_page_library_put_it_and_copied_nowhere(tmp_path, madeup_out):
-    """Rule 6: the page library hands the sample over as a file of its own temporary folder (the folder version of Task 30 puts that
-    folder inside the aid's folder). Choosing, testing and saving read it there: no copy of it is made, nothing is filed in the PO store
-    and no case is opened."""
+    """The page library hands the sample over as a file of its own temporary folder (the folder version puts that folder inside the
+    aid's folder). Choosing, testing and saving read it there: no copy of it is made, nothing is filed in the PO store and no case is
+    opened."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     upload = tmp_path / "gradio" / "1b2c3d4e"
     upload.mkdir(parents=True)
@@ -5006,8 +4995,8 @@ def test_the_export_sample_is_read_where_the_page_library_put_it_and_copied_nowh
 
 
 def test_after_a_save_the_runner_files_the_export_and_the_state_says_when(tmp_path, madeup_out):
-    """With the columns saved, an export in the watched folder is filed as looks at its POs at the next pass (Task 40), and the state
-    lines of the block say that the columns are set and when the last export was filed (amendment 3)."""
+    """With the columns saved, an export in the watched folder is filed as looks at its POs at the next pass, and the state lines of the
+    block say that the columns are set and when the last export was filed."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     assert named(EXPORT_SAVED, handler(page, "export_saved")(*export_args(EXPORT_NL)))["note"] == nl["exact_export_saved"]
@@ -5028,17 +5017,16 @@ def test_after_a_save_the_runner_files_the_export_and_the_state_says_when(tmp_pa
 
 
 def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_another_spreadsheet():
-    """Step 6 with amendment 4: MANUAL 3.17 has part 2 (quoting the page word for word, the worked example on EXPORT_nl.csv, the advice
-    to compare three lines with Exact, the test walk B4), says that an export whose titles differ from those saved is listed in the
-    digest under "Overgeslagen" as a spreadsheet without the export's column titles, and 3.2 says that the block writes the three
-    settings. The review round (rulings M1 to M3, M7, M8 and M13): part 2's own advice is asserted within part 2's text; step 5 tells the
-    rows passed over apart; the first and the last order are shown, and a "Totaal" line in the last one means a total row; any file
-    reaches the block's sentences; each refusal names the column or the row where the reader gives one and says what to do; a purchase
-    order known from an export counts among those the assistant knows; and part 1's test walk reports the lines without a count. The
-    second review round (rulings M15 to M18): the last order shown is the order of the file's last order line, also the PO the file
-    names last when that is another, and a "Totaal" line in it means a total row to which the tick gives the number of the order
-    above it; a CSV file is cut at the mark that gives the whole file the most filled cells (ruling M21); the sentence for a file that
-    is no PDF says that its name is the cause; and part 2's test walk reports every line the block shows above the table."""
+    """The manual on part 2: 3.17 has the part (quoting the page word for word, the worked example on EXPORT_nl.csv, the advice to
+    compare three lines with Exact, its test walk), says that an export whose titles differ from those saved is listed in the digest
+    under "Overgeslagen" as a spreadsheet without the export's column titles, and 3.2 says that the block writes the three settings.
+    Part 2's own advice is asserted within part 2's text; step 5 tells the rows passed over apart; the first and the last order are
+    shown, and a "Totaal" line in the last one means a total row; any file reaches the block's sentences; each refusal names the column
+    or the row where the reader gives one and says what to do; a purchase order known from an export counts among those the assistant
+    knows; and part 1's test walk reports the lines without a count. The last order shown is the order of the file's last order line,
+    also the PO the file names last when that is another, and a "Totaal" line in it means a total row to which the tick gives the
+    number of the order above it; a CSV file is cut at the mark that gives the whole file the most filled cells; the sentence for a
+    file that is no PDF says that its name is the cause; and part 2's test walk reports every line the block shows above the table."""
     nl, manual = STRINGS["nl"], manual_sections()
     exact = manual["3.17"]
     part2 = exact[exact.index(f"**Part 2, \"{nl['exact_part_export']}\".**"):]
@@ -5048,48 +5036,48 @@ def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_ano
                 "exact_state_columns_unset", "exact_state_no_export", "exact_export_first_and_last"):
         assert f"\"{nl[key]}\"" in exact, key                                                # quoted word for word
     assert EXPORT_NL_READ in part2 and "Laatste export opgenomen" in exact
-    assert "EXPORT_nl.csv" in part2 and "B4" in part2 and "later parts are to follow" not in exact
-    assert "Compare three lines of that order at least with the same order in Exact" in part2                  # M13: part 2's own advice
+    assert "EXPORT_nl.csv" in part2 and "later parts are to follow" not in exact
+    assert "Compare three lines of that order at least with the same order in Exact" in part2                  # part 2's own advice
     assert "Compare three lines of the first and the last order with Exact's screen" in part2
     assert "report the lines under \"Stand van de koppeling\" in words" in exact and "report the three lines" not in exact
-    assert f"\"{NOT_AN_EXPORT}\"" in part2 and "\"Overgeslagen\"" in part2                   # amendment 4
-    # M1: step 5 tells the rows passed over apart
+    assert f"\"{NOT_AN_EXPORT}\"" in part2 and "\"Overgeslagen\"" in part2                   # how the digest lists another spreadsheet
+    # step 5 tells the rows passed over apart
     assert "the rows without an item code" in part2 and "rows with an item code but no quantity" in part2
     assert "a date, a time or an error value" in part2 and "Excel can turn a code into a date" in part2
-    # M2: the first and the last order, and what a "Totaal" line in the last one means
+    # the first and the last order, and what a "Totaal" line in the last one means
     assert "the first and the last order" in part2 and "make the export without totals" in part2
-    # M3: any file reaches the block, which answers by its own sentences
+    # any file reaches the block, which answers by its own sentences
     assert f"\"{nl['exact_export_refused:file_type']}\"" in part2 and f"\"{nl['exact_problem:not_pdf']}\"" in exact
     assert "Invalid file type" not in exact
-    # M7: each refusal names the column or the row where the reader gives one, and says what to do
+    # each refusal names the column or the row where the reader gives one, and says what to do
     assert "names the column or the row where the reader gives one, and says what to do" in part2
     assert nl["exact_export_refused:no_column"].format(column="\"Netto\"") in part2
-    # M8: a purchase order known from an export counts among those the assistant knows
+    # a purchase order known from an export counts among those the assistant knows
     assert "not counted there" not in exact and "\"uit een export\"" in exact
-    # M15: the order of the file's last order line is shown, also when the file names another PO last
+    # the order of the file's last order line is shown, also when the file names another PO last
     assert "the order of the file's last order line" in part2 and "the order the file names last when that is another one" in part2
     assert "a total row to which the tick gives the number of the order above it" in part2 and "a total row which the tick" not in part2
-    # M16 and M21: the mark that gives the whole file the most filled cells, then the mark of the widest row
+    # the mark that gives the whole file the most filled cells, then the mark of the widest row
     assert "at the mark under which the whole file holds the most filled cells" in part2 and "most rows of three cells" not in part2
     assert "on a tie, at the mark under which the widest row holds the most filled cells" in part2
-    # M17: part 1's sentence for a file that is no PDF names the cause, its name
+    # part 1's sentence for a file that is no PDF names the cause, its name
     assert "a file whose name does not end in .pdf" in exact
-    # M18: part 2's test walk reports every line above the table
+    # part 2's test walk reports every line above the table
     assert ("report in words every line the block shows above the table: the line \"Gelezen: ...\", the line on rows with an item code "
-            "but no quantity, each line \"Niet gelezen\" and each problem (check B4)") in part2
+            "but no quantity, each line \"Niet gelezen\" and each problem") in part2
     settings = manual["3.2"]
     assert "`export_columns`, `export_decimal_comma` and `export_fill_down`" in settings
     rest = settings[settings.index("Only the installation sets the rest"):settings.index("Set these in the file")]
     assert "export_" not in rest
 
 
-# --- the review round of part 2 (rulings M3, M4, M5 and M11) ---
+# --- part 2: any file as a sample, the row of the titles, and samples cut at tabs or commas ---
 
 def test_every_file_reaches_the_sentences_of_the_block(tmp_path, madeup_out):
-    """Ruling M3 (findings 2 and 9): the sample fields of part 1 and of part 2 take any file, so that the page library refuses none in
-    English before a handler runs, and the block answers in the page's language: part 2 with the brief's sentence for a file that is
-    neither .xlsx nor .csv, part 1 with its own sentence for a file whose name does not end in .pdf, which says so (ruling M17: it is
-    true for a PDF saved without its suffix too, which the runner passes by as well)."""
+    """The sample fields of part 1 and of part 2 take any file, so that the page library refuses none in English before a handler runs,
+    and the block answers in the page's language: part 2 with its sentence for a file that is neither .xlsx nor .csv, part 1 with its
+    own sentence for a file whose name does not end in .pdf, which says so (it is true for a PDF saved without its suffix too, which
+    the runner passes by as well)."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -5113,7 +5101,7 @@ def test_every_file_reaches_the_sentences_of_the_block(tmp_path, madeup_out):
         relabelled = named(RELABELLED, handler(page, "exact_relabel")("en", str(other), "comma", [], *[None] * SLOTS))
         assert relabelled["sample_note"] == en["exact_problem:not_pdf"]
     assert path.read_bytes() == before
-    cut = tmp_path / "cut.pdf"                                            # a .pdf that cannot be opened keeps ruling L11's sentence
+    cut = tmp_path / "cut.pdf"                                            # a .pdf that cannot be opened keeps its own sentence
     cut.write_bytes(ANDERS_PO.read_bytes()[:1500])
     assert named(SAMPLE_SHOWN, handler(page, "exact_sample_shown")(str(cut), "nl"))["sample_note"] == nl["exact_problem:unopenable"]
     unnamed = tmp_path / "inkooporder"                                    # a PDF saved without its suffix: refused by its name
@@ -5126,9 +5114,9 @@ def test_every_file_reaches_the_sentences_of_the_block(tmp_path, madeup_out):
 
 
 def test_the_row_field_takes_no_value_or_0_and_part_2_is_filled_and_relabelled(tmp_path, madeup_out):
-    """Ruling M4 (finding 8): the row field has no minimum, and an empty value, 0 or a negative number counts as no row typed, so that
-    the row is found by itself. The events that take the row (each select of the settings tab, the language switch and the row's own
-    change) run through the page library's own preprocessing with these values, and part 2 is filled again and relabelled."""
+    """The row field has no minimum, and an empty value, 0 or a negative number counts as no row typed, so that the row is found by
+    itself. The events that take the row (each select of the settings tab, the language switch and the row's own change) run through
+    the page library's own preprocessing with these values, and part 2 is filled again and relabelled."""
     import asyncio
 
     from gradio.state_holder import SessionState
@@ -5159,11 +5147,11 @@ def test_the_row_field_takes_no_value_or_0_and_part_2_is_filled_and_relabelled(t
 
 
 def test_a_sample_cut_at_tabs_or_commas_offers_its_titles_on_row_1(tmp_path, madeup_out):
-    """Ruling M5 (findings 3 and 11): a tab-separated export with decimal commas, one in UTF-16 with its byte order mark, and a
-    comma-separated one with semicolons in a description: the table of the first rows shows each title in a cell of its own, the row
-    field shows 1, the dropdowns offer the titles, and "Testen" reads what the export reader reads."""
+    """A tab-separated export with decimal commas, one in UTF-16 with its byte order mark, and a comma-separated one with semicolons in a
+    description: the table of the first rows shows each title in a cell of its own, the row field shows 1, the dropdowns offer the
+    titles, and "Testen" reads what the export reader reads."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
-    tabs, wide, commas = write_cut_samples(tmp_path / "samples")      # the reviewers' three samples, as they hold them
+    tabs, wide, commas = write_cut_samples(tmp_path / "samples")      # the three samples that are cut at tabs or commas
     for sample, shown_titles, form in ((tabs, TABS_TITLES, ("Inkooporder", "Artikel", "Aantal", "comma")),
                                        (wide, WIDE_TITLES, ("Inkooporder", "Artikel", "Aantal", "comma")),
                                        (commas, COMMAS_TITLES, ("PO Number", "Item", "Qty", "point"))):
@@ -5183,12 +5171,12 @@ def test_a_sample_cut_at_tabs_or_commas_offers_its_titles_on_row_1(tmp_path, mad
         assert tested["note"] == "" and tested["reading"].startswith("Gelezen: "), sample.name
 
 
-# --- the second review round of part 2 (rulings M15 to M18) ---
+# --- part 2: exports sorted by date, commas in a title line or a footer, one read for a sample, and column titles kept whole ---
 
 def test_testing_an_export_sorted_by_delivery_date_shows_the_order_that_holds_its_total(tmp_path, madeup_out):
-    """Ruling M15 (finding 1 of the check of the fix round): "Testen" on an export sorted by delivery date that ends in a total row, with
-    the tick, shows the order that the total row joins, which is neither the first order nor the PO the file names last, beside those
-    two; on a longer one too, whose total row stands far below the first rows the block shows."""
+    """A press of "Testen" on an export sorted by delivery date that ends in a total row, with the tick, shows the order that the total
+    row joins, which is neither the first order nor the PO the file names last, beside those two; on a longer one too, whose total row
+    stands far below the first rows the block shows."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     chosen = dict.fromkeys(EXPORT_FORM, NO_COLUMN) | SORTED_BY_DATE_COLUMNS | {"numbers": "comma", "fill_down": True}
     for sample, orders, total in ((SORTED_BY_DATE, ["250301", "250302", "250303"], "250302"),
@@ -5201,12 +5189,11 @@ def test_testing_an_export_sorted_by_delivery_date_shows_the_order_that_holds_it
 
 
 def test_a_sample_with_commas_in_its_title_line_or_footer_offers_its_titles(tmp_path, madeup_out):
-    """Rulings M16 and M21 (findings 2 and 5 of the check of the fix round): a semicolon export with a title line and a footer that hold
-    commas, one with the title line only, a tab export with such a title (also in UTF-16) and a sample whose last title holds two
-    commas: the table of the first rows shows each title in a cell of its own, the row field shows the row of the titles, the dropdowns
-    offer them, and "Testen" reads what the export reader reads."""
+    """A semicolon export with a title line and a footer that hold commas, one with the title line only, a tab export with such a title
+    (also in UTF-16) and a sample whose last title holds two commas: the table of the first rows shows each title in a cell of its own,
+    the row field shows the row of the titles, the dropdowns offer them, and "Testen" reads what the export reader reads."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
-    footer, title, tabs, wide, tie = write_title_samples(tmp_path / "samples")      # the checkers' five samples, as they hold them
+    footer, title, tabs, wide, tie = write_title_samples(tmp_path / "samples")      # the five samples with commas in a title or a footer
     for sample, row, titles, fill_down in ((footer, 3, EXPORT_NL_TITLES, True), (title, 3, EXPORT_NL_TITLES, True), (tabs, 3, TITLE_COMMAS, False),
                                            (wide, 3, TITLE_COMMAS, False), (tie, 1, TIE_TITLES, False)):
         shown = named(EXPORT_SAMPLE_SHOWN, handler(page, "export_sample_shown")(str(sample), *NONE_CHOSEN, "nl"))
@@ -5222,9 +5209,9 @@ def test_a_sample_with_commas_in_its_title_line_or_footer_offers_its_titles(tmp_
 
 
 def test_a_select_of_the_tab_or_a_language_switch_with_the_same_sample_reads_it_no_more(tmp_path, madeup_out, monkeypatch):
-    """Ruling M11 (finding 5): choosing a sample reads it once, for its first rows and its titles; a select of the settings tab and a
-    language switch with the same sample (the same path, size and modification time) use what was read; "Testen" reads it once; a sample
-    changed on disk is read again."""
+    """Choosing a sample reads it once, for its first rows and its titles; a select of the settings tab and a language switch with the
+    same sample (the same path, size and modification time) use what was read; "Testen" reads it once; a sample changed on disk is
+    read again."""
     import aid.readers.po_export as po_export
     import aid.review.exact_settings as exact
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -5257,9 +5244,9 @@ def test_a_select_of_the_tab_or_a_language_switch_with_the_same_sample_reads_it_
 
 
 def test_the_tables_of_part_2_keep_their_titles_whole_and_scroll_inside_the_block(tmp_path, madeup_out):
-    """Ruling M12 (as Task 32's ruling L10 for part 1): at 1366 by 768 a column title of part 2's two tables breaks between its words
-    only, never inside one ("Rij" stays whole), and a table wider than the block scrolls sideways inside it: a style rule of the page for
-    the two tables, which the browser check of the review round measured (no title broken inside a word, both tables scrolling)."""
+    """At 1366 by 768 a column title of part 2's two tables breaks between its words only, never inside one ("Rij" stays whole), and a
+    table wider than the block scrolls sideways inside it: a style rule of the page for the two tables, which a check in the browser
+    measured (no title broken inside a word, both tables scrolling)."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     heads = [block.head for block in page.blocks.values() if isinstance(block, gr.HTML) and block.head and "#export-head" in block.head]
@@ -5269,7 +5256,7 @@ def test_the_tables_of_part_2_keep_their_titles_whole_and_scroll_inside_the_bloc
     assert not [block for block in without.blocks.values() if isinstance(block, gr.HTML) and block.head and "#export-head" in block.head]
 
 
-# --- the part "Proefdraaien" at the end of the block, and the switch of the test mode (Task 33) ---
+# --- the part "Proefdraaien" at the end of the block, and the switch of the test mode ---
 
 TRYOUT_OPENED = ("switch", "filled", "why", "controls", "cart", "po", "download", "note")    # the fill of the part, in the order of its outputs
 TRYOUT_MADE = ("po", "download", "note")                    # what "Proefbevestiging maken (pdf)" and "... direct aan de assistent geven" give
@@ -5289,11 +5276,11 @@ def files(folder: Path) -> dict[Path, bytes]:
 
 
 def test_the_try_out_is_offered_in_the_test_mode_without_a_limit_only(tmp_path, madeup_out, monkeypatch):
-    """Rule 1: the part "Proefdraaien" offers a try-out only while test_mode is true and no authorization limit is set; otherwise it
-    shows one line that says why, and its two buttons say the same and write nothing. Offered, its dropdown holds the POs the store
-    knows; "Proefbevestiging maken (pdf)" makes the PDF for the download in the page library's temporary folder, and "Proefbevestiging
-    direct aan de assistent geven" puts it into the watched folder: no other file is written. A PO that gives no try-out is refused
-    with its sentence, and nothing is written."""
+    """The part "Proefdraaien" offers a try-out only while test_mode is true and no authorization limit is set; otherwise it shows one
+    line that says why, and its two buttons say the same and write nothing. Offered, its dropdown holds the POs the store knows;
+    "Proefbevestiging maken (pdf)" makes the PDF for the download in the page library's temporary folder, and "Proefbevestiging direct
+    aan de assistent geven" puts it into the watched folder: no other file is written. A PO that gives no try-out is refused with its
+    sentence, and nothing is written."""
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(tmp_path / "gradio"))              # the page library's temporary folder of this test
     nl, en = STRINGS["nl"], STRINGS["en"]
     for n, values in enumerate(({}, {"test_mode": False}, {"test_mode": True, "authorization_limit": "5000.00"})):
@@ -5326,7 +5313,7 @@ def test_the_try_out_is_offered_in_the_test_mode_without_a_limit_only(tmp_path, 
     assert download.read_bytes() == confirmation_pdf(po, "price_small", NOW) and made_now["po"] == SAME     # made at the page's clock
     assert set(files(tmp_path)) - set(before) == {download}                     # the read-back's own folder is gone again
     assert named(TRYOUT_MADE, handler(page, "tryout_given")("250108", "price_small", "nl")) == {
-        "po": SAME, "download": NO_DOWNLOAD, "note": nl["tryout_given"]}          # the download of the choice before goes (ruling Y14)
+        "po": SAME, "download": NO_DOWNLOAD, "note": nl["tryout_given"]}          # the download of the choice before goes
     inbox = folder / "inbox"
     assert [p.name for p in inbox.iterdir()] == [download.name] and (inbox / download.name).read_bytes() == download.read_bytes()
     assert set(files(tmp_path)) - set(before) == {download, inbox / download.name}               # the work copy is gone again
@@ -5357,8 +5344,8 @@ def test_the_try_out_is_offered_in_the_test_mode_without_a_limit_only(tmp_path, 
 
 
 def test_the_switch_writes_the_test_mode_only(tmp_path, madeup_out):
-    """Rule 10: the switch "Proefstand: de assistent werkt met het test-Exact" writes test_mode into the settings file and nothing else
-    while the parser or Copilot reads (cleared while Azure OpenAI or Foundry reads, it writes the parser as the reader as well:
+    """The switch "Proefstand: de assistent werkt met het test-Exact" writes test_mode into the settings file and nothing else while the
+    parser or Copilot reads (cleared while Azure OpenAI or Foundry reads, it writes the parser as the reader as well:
     test_switching_the_test_mode_off_while_a_service_reads_puts_the_parser_back): the key is added at the end of a file that lacks it
     and replaced where it stands after that, every other key keeping its place and its bytes. The part follows the switch: offered
     while the test mode is on (no limit is set here), the line that says why when off."""
@@ -5389,10 +5376,10 @@ def test_the_switch_writes_the_test_mode_only(tmp_path, madeup_out):
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_switching_the_test_mode_off_while_a_service_reads_puts_the_parser_back(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The review's guard-1: Azure OpenAI and Foundry read in the test mode only. Switching the test mode off while one of them is the
-    reader writes the parser as the reader in the same save, so that the runner, which takes the changed settings at its next pass,
-    reads without AI from then on instead of keeping its old settings, and a start with these settings is not refused; the note says
-    so, and the choice of the reader and the line of what reads now follow (reader_refreshed, after the switch's save)."""
+    """Azure OpenAI and Foundry read in the test mode only. Switching the test mode off while one of them is the reader writes the parser
+    as the reader in the same save, so that the runner, which takes the changed settings at its next pass, reads without AI from then
+    on instead of keeping its old settings, and a start with these settings is not refused; the note says so, and the choice of the
+    reader and the line of what reads now follow (reader_refreshed, after the switch's save)."""
     from aid.runner import _Loop, build_deps
     answering(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, reader=value, **SERVICE_FIELDS[value])
@@ -5421,10 +5408,10 @@ def test_switching_the_test_mode_off_while_a_service_reads_puts_the_parser_back(
 
 
 def test_the_switch_refuses_a_save_when_the_file_changed_meanwhile(tmp_path, madeup_out):
-    """Amendment 3: the switch keeps the value it was filled with, as Task 32's block keeps its form (ruling L6). When the file no
-    longer holds that value (another browser tab, or the file itself, changed it meanwhile), a toggle writes nothing and the switch is
-    filled again from the file, which the note says in the switch's own sentence (ruling Y6); so is a switch whose fill the page no
-    longer knows (the page was started again), and a file that cannot be read refuses with its line and writes nothing."""
+    """The switch keeps the value it was filled with, as the block for the layout keeps its form. When the file no longer holds that value
+    (another browser tab, or the file itself, changed it meanwhile), a toggle writes nothing and the switch is filled again from the
+    file, which the note says in the switch's own sentence; so is a switch whose fill the page no longer knows (the page was started
+    again), and a file that cannot be read refuses with its line and writes nothing."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     shown = named(TRYOUT_OPENED, handler(page, "tryout_opened")("nl"))
@@ -5437,7 +5424,7 @@ def test_the_switch_refuses_a_save_when_the_file_changed_meanwhile(tmp_path, mad
     assert (again["switch"], again["filled"], again["note"]) == (True, True, nl["tryout_switch_refilled"]) and path.read_bytes() == before
     english = named(SWITCHED, handler(page, "test_mode_saved")(True, False, "en"))
     assert (english["switch"], english["note"]) == (True, STRINGS["en"]["tryout_switch_refilled"]) and path.read_bytes() == before
-    # ruling Y6 (finding 8): the switch's own sentence, which asks the buyer to redo nothing
+    # the switch's own sentence, which asks the buyer to redo nothing
     assert nl["tryout_switch_refilled"] == ("De proefstand is intussen op een andere plek gewijzigd; de schakelaar toont nu wat het "
                                             "instellingenbestand bevat.")
     assert STRINGS["en"]["tryout_switch_refilled"] == "The test mode was changed elsewhere meanwhile; the switch now shows what the settings file holds."
@@ -5447,10 +5434,9 @@ def test_the_switch_refuses_a_save_when_the_file_changed_meanwhile(tmp_path, mad
 
 
 def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_out):
-    """Amendment 5: the part is the last of the block "Koppeling met Exact", built by functions of its own, each handler bound as the
-    page shows it, with strings of its own in one block after the block's own strings in each language, so that the parts other tasks
-    add to the block merge beside it. The language switch relabels it and keeps what is chosen. On a share link and without a settings
-    file it is not there."""
+    """The part is the last of the block "Koppeling met Exact", built by functions of its own, each handler bound as the page shows it,
+    with strings of its own in one block after the block's own strings in each language. The language switch relabels it and keeps
+    what is chosen. On a share link and without a settings file it is not there."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -5478,10 +5464,10 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
 
     shown = [block for block in inside(exact) if isinstance(block, (gr.Markdown, gr.Checkbox, gr.Dropdown, gr.Radio, gr.Button, gr.File))]
     part = [name(block) for block in shown][[name(block) for block in shown].index(f"### {nl['tryout_title']}"):]
-    # finding T1 of the rehearsal of 16 November: the answer of the two buttons of the try-out stands right under them, where it stood
-    # under the cart's part, out of view; outside the column tryout-controls, which is hidden while the test mode is off and the note
-    # still says what a toggle of the switch did, and the cart's part in a second column after it (tryout-cart), shown with the first
-    # the settings redesign (Task 6): the switch of the test mode stands in the last row of the block's overview, before the part
+    # the answer of the two buttons of the try-out stands right under them (under the cart's part it was out of view), and outside the
+    # column tryout-controls, which is hidden while the test mode is off and the note still says what a toggle of the switch did; the
+    # cart's part stands in a second column after it (tryout-cart), shown with the first; the switch of the test mode stands in the last
+    # row of the block's overview, before the part
     assert part == [f"### {nl['tryout_title']}", nl["tryout_intro"], "tryout-why", nl["tryout_po"], nl["tryout_change"],
                     f"button {nl['tryout_make']}", f"button {nl['tryout_give']}", "tryout-note", "tryout-download", "tryout-cart-change",
                     f"button {nl['tryout_cart_make']}"]
@@ -5496,8 +5482,8 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     assert note not in inside(controls) and note not in inside(cart_part) and note.parent is controls.parent is cart_part.parent
     [change] = [block for block in inside(exact) if getattr(block, "label", None) == nl["tryout_change"]]
     assert change.choices == [(nl[f"tryout_change:{value}"], value) for value in CHANGES] and change.value == "none"
-    # Task 41: the try-out cart has a choice of its own under a question of its own, with the two changes a cart can show, and one
-    # button; the two questions read differently, so that the page says which choice belongs to the cart
+    # the try-out cart has a choice of its own under a question of its own, with the two changes a cart can show, and one button; the two
+    # questions read differently, so that the page says which choice belongs to the cart
     [cart_change] = [block for block in inside(exact) if getattr(block, "label", None) == nl["tryout_cart_change"]]
     assert cart_change.elem_id == "tryout-cart-change" and cart_change.value == "none" and isinstance(cart_change, gr.Radio)
     assert (nl["tryout_cart_change"], en["tryout_cart_change"]) == ("Wat wijkt af in de proefwinkelwagen?", "What differs in the try-out cart?")
@@ -5512,8 +5498,8 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     assert bound("tryout_given") == ([(f"button {nl['tryout_give']}", "click")], [nl["tryout_po"], nl["tryout_change"], language],
                                      [nl["tryout_po"], "tryout-download", "tryout-note"])
     assert bound("tryout_refreshed") == ([(f"button {nl['exact_refresh']}", "click")], [language, nl["tryout_po"]],
-                                         [*part_outputs, "tryout-download", "tryout-note"])           # ruling Y7: "Stand vernieuwen"
-    assert bound("tryout_chosen") == ([(nl["tryout_po"], "input"), (nl["tryout_change"], "input")], [], ["tryout-download"])   # ruling Y14
+                                         [*part_outputs, "tryout-download", "tryout-note"])           # "Stand vernieuwen"
+    assert bound("tryout_chosen") == ([(nl["tryout_po"], "input"), (nl["tryout_change"], "input")], [], ["tryout-download"])   # the download goes
     assert bound("test_mode_saved") == ([(nl["tryout_switch"], "input")], [nl["tryout_switch"], "filled", language], [*part_outputs, "tryout-note"])
     assert bound("tryout_relabel")[0] == [(language, "change")]
     assert bound("tryout_relabel")[1] == [language, nl["tryout_change"]]
@@ -5536,7 +5522,7 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     for strings in (nl, en):
         keys = list(strings)
         mine = ["exact_state_to_enter", "hand_test_mode", "hand_tryout", *[key for key in keys if key.startswith("tryout_")]]
-        start = keys.index(mine[0])                  # after the block's own strings, those of its parts (part 2 of Task 39) included
+        start = keys.index(mine[0])                  # after the block's own strings, those of its parts included
         assert keys[start:start + len(mine)] == mine and keys[start - 1].startswith("exact_")
         assert not [key for key in keys[start + len(mine):] if key.startswith("exact_")]
     assert [key for key in nl if key.startswith("tryout_")] == [key for key in en if key.startswith("tryout_")]
@@ -5570,10 +5556,9 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
 
 
 def test_the_try_out_cart_button_writes_the_page_and_gives_its_link(tmp_path, madeup_out):
-    """Task 41, rule 6 and amendment 4: "Proefwinkelwagen maken" writes the try-out cart of the order chosen, as it stands in the
-    store, with the change chosen under the cart's own question, "Wat wijkt af in de proefwinkelwagen?", as
-    <cases_root>/tryout/<PO>_<change>.html, once the page read back as the order with that change alone; its note gives the link to
-    it on the capture server, and nothing else is written. A
+    """The button "Proefwinkelwagen maken" writes the try-out cart of the order chosen, as it stands in the store, with the change chosen
+    under the cart's own question, "Wat wijkt af in de proefwinkelwagen?", as <cases_root>/tryout/<PO>_<change>.html, once the page
+    read back as the order with that change alone; its note gives the link to it on the capture server, and nothing else is written. A
     press with no order chosen takes the order filed last. The button is offered where a try-out is, and an order that gives no
     try-out cart is refused with the sentence of its reason, nothing written."""
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -5637,9 +5622,9 @@ def export_of(folder: Path, rows: str) -> None:
 
 
 def test_the_part_follows_the_store(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y7, finding 9: "Stand vernieuwen" fills the part again as the store now stands, the dropdown and its note, keeping the
-    order chosen while the store knows it; and a button pressed with no order chosen fills the dropdown from the store before it
-    answers, so that it never says that the assistant knows no purchase order while the store holds one."""
+    """The button "Stand vernieuwen" fills the part again as the store now stands, the dropdown and its note, keeping the order chosen
+    while the store knows it; and a button pressed with no order chosen fills the dropdown from the store before it answers, so that
+    it never says that the assistant knows no purchase order while the store holds one."""
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(tmp_path / "gradio"))
     folder, page = offered_page(tmp_path, madeup_out)
     nl = STRINGS["nl"]
@@ -5665,8 +5650,8 @@ def test_the_part_follows_the_store(tmp_path, madeup_out, monkeypatch):
 
 
 def test_the_language_switch_keeps_the_note_that_no_order_is_known(tmp_path, madeup_out):
-    """Ruling Y13, finding 14: switching the page's language gives the note that the assistant knows no purchase order in the new
-    language, while the part is offered and the store knows none; once the store knows one, the note is emptied as before."""
+    """Switching the page's language gives the note that the assistant knows no purchase order in the new language, while the part is
+    offered and the store knows none; once the store knows one, the note is emptied."""
     folder, page = offered_page(tmp_path, madeup_out)
     for language in ("en", "nl"):
         assert named(TRYOUT_RELABELLED, handler(page, "tryout_relabel")(language, "none"))["note"] == STRINGS[language]["tryout_none_known"]
@@ -5678,8 +5663,8 @@ def test_the_language_switch_keeps_the_note_that_no_order_is_known(tmp_path, mad
 
 
 def test_the_download_follows_the_choice(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y14: a new choice of the order or of the change, by the buyer, and a press of "Proefbevestiging direct aan de assistent
-    geven" clear the download shown, so that the file offered is always the one of the choice shown."""
+    """A new choice of the order or of the change, by the buyer, and a press of "Proefbevestiging direct aan de assistent geven" clear
+    the download shown, so that the file offered is always the one of the choice shown."""
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(tmp_path / "gradio"))
     folder, page = offered_page(tmp_path, madeup_out)
     PoStore(folder / "po_store").add(madeup_out / "MU08_po_v1.pdf")
@@ -5690,7 +5675,7 @@ def test_the_download_follows_the_choice(tmp_path, madeup_out, monkeypatch):
 
 
 def test_the_order_filed_last_is_chosen(tmp_path, madeup_out):
-    """Ruling Y10, mutant M12: with two purchase orders in the store, the dropdown offers both, the one filed last first and chosen."""
+    """With two purchase orders in the store, the dropdown offers both, the one filed last first and chosen."""
     folder, page = offered_page(tmp_path, madeup_out)
     store = PoStore(folder / "po_store")
     store.add(madeup_out / "MU08_po_v1.pdf")
@@ -5704,17 +5689,16 @@ def test_the_order_filed_last_is_chosen(tmp_path, madeup_out):
 
 
 def test_a_try_out_the_read_back_refuses_says_why_and_writes_nothing(tmp_path, madeup_out, monkeypatch):
-    """Rulings Y1 and Y12 on the page, findings 1, 12 and 15: a try-out is read back before it leaves the page; one refused says why
-    by the sentence of its reason, on both buttons and in both languages, and writes nothing: no download, nothing in the watched
-    folder, and nothing left of the read-back. Never does the page say "Dit is niet gelukt (ValueError)." of a try-out the code
-    knows."""
+    """A try-out is read back before it leaves the page; one refused says why by the sentence of its reason, on both buttons and in both
+    languages, and writes nothing: no download, nothing in the watched folder, and nothing left of the read-back. Never does the page
+    say "Dit is niet gelukt (ValueError)." of a try-out the code knows."""
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(tmp_path / "gradio"))
     folder, page = offered_page(tmp_path, madeup_out)
     export_of(folder, "260001,1,KM-0801,Manometer,3,st,12.50,1,2026-11-16\n"                     # a unit the font cannot print
                       "260001,2,KM-0802,Bout,3,\u03bcm,0.50,1,2026-11-16\n"
-                      "260006,1,KM-0801,Manometer,3,verpakkingseenheid,12.50,1,2026-11-16\n"     # finding 15: a unit too wide
+                      "260006,1,KM-0801,Manometer,3,verpakkingseenheid,12.50,1,2026-11-16\n"     # a unit too wide
                       "260007,1,KM-0802,Bout,3,st,12.50,10000,2026-11-16\n"                      # and a price basis too wide
-                      "IB5,1,KM-5001,Kogelkraan DN25,10,st,12.50,1,2026-11-16\n")                # finding 12: one line, a short number
+                      "IB5,1,KM-5001,Kogelkraan DN25,10,st,12.50,1,2026-11-16\n")                # one line, a short number
     reasons = {"260001": "character", "260006": "value", "260007": "value", "IB5": "not_found"}
     before = files(tmp_path)
     for po_number, reason in reasons.items():
@@ -5728,11 +5712,10 @@ def test_a_try_out_the_read_back_refuses_says_why_and_writes_nothing(tmp_path, m
 
 
 def test_switching_the_test_mode_off_names_the_changes_of_try_outs_still_open(tmp_path, madeup_out):
-    """Ruling Y4(d), finding 5 (the reviewers' s3_switch_off.py): when the switch turns the test mode off while the list "In Exact
-    invoeren" still holds changes that only try-out documents asked, its note says how many and that they are to be dropped, not
-    entered in the real Exact; it still writes test_mode and nothing else (rule 10). It counts the try-out's changes only (ruling Y21):
-    a supplier's own confirmation of the same order (MU08's) stands on the list beside them and is not counted. One change is named in
-    the singular (ruling Y24). Without such changes the note is "Opgeslagen."."""
+    """When the switch turns the test mode off while the list "In Exact invoeren" still holds changes that only try-out documents asked,
+    its note says how many and that they are to be dropped, not entered in the real Exact; it still writes test_mode and nothing else.
+    It counts the try-out's changes only: a supplier's own confirmation of the same order (MU08's) stands on the list beside them and
+    is not counted. One change is named in the singular. Without such changes the note is "Opgeslagen."."""
     from aid.decider import NoDecider
     from aid.execution.writer import PreparedWriter
     from aid.pipeline import Deps, read_with_parser, run_case
@@ -5778,11 +5761,11 @@ def test_switching_the_test_mode_off_names_the_changes_of_try_outs_still_open(tm
     assert len(open_changes(settings.cases_root / "prepared")) == 2               # the supplier's own changes stay, to enter
 
 
-def test_the_documents_say_what_the_second_review_round_of_the_try_out_settled():
-    """The rulings of the second review round of Task 33 in the documents: MANUAL 2.1 says how the digest marks a try-out (Y17);
-    tryout_mark's docstring and the README say that a try-out writes through the prepared writer only (Y18); 3.17 says how wide an
-    item code may be (Y20), names the reason of a version the aid could not choose (Y22), says that the demo folder knows the made-up
-    orders already (Y23), and begins the hand-over's step 1 by opening the block, which step 2 no longer does (Y25)."""
+def test_the_documents_say_how_a_try_out_is_marked_and_written():
+    """What the documents say of a try-out: MANUAL 2.1 says how the digest marks one; tryout_mark's docstring and the README say that a
+    try-out writes through the prepared writer only; 3.17 says how wide an item code may be, names the reason of a version the aid
+    could not choose, says that the demo folder knows the made-up orders already, and begins the hand-over's step 1 by opening the
+    block, which step 2 does not."""
     nl, manual = STRINGS["nl"], manual_sections()
     digest, exact = manual["2.1"], manual["3.17"]
     assert '"(proefdocument)"' in digest and '"(zelf in Exact doen)"' in digest and "leaves its changes out" in digest
@@ -5799,26 +5782,25 @@ def test_the_documents_say_what_the_second_review_round_of_the_try_out_settled()
 
 
 def test_the_manual_walks_the_owners_test_and_the_hand_over_starts_empty_with_the_test_mode_off():
-    """Step 5 and amendment 4: section 3.17 walks the owner's test (a purchase order from the test Exact, a try-out, the result) and
-    names the part's controls as the page does; the hand-over lists of sections 3.16 and 3.17 say that the hand-over starts with an
-    empty data folder and the test mode off; section 3.2 describes the setting."""
+    """Section 3.17 of the manual walks the owner's test (a purchase order from the test Exact, a try-out, the result) and names the
+    part's controls as the page does; the hand-over lists of sections 3.16 and 3.17 say that the hand-over starts with an empty data
+    folder and the test mode off; section 3.2 describes the setting."""
     nl, manual = STRINGS["nl"], manual_sections()
     exact, folder = manual["3.17"], manual["3.16"]
     for key in ("tryout_title", "tryout_switch", "tryout_po", "tryout_change", "tryout_change:price_small", "tryout_make", "tryout_give",
                 "tryout_not_offered", "tryout_given", "hand_test_mode"):
         assert f"\"{nl[key]}\"" in exact, key                                               # quoted word for word
-    assert "B3" in exact and "test Exact" in exact and "nothing made up" in exact
+    assert "no authorization limit in the settings file" in exact and "test Exact" in exact and "nothing made up" in exact
     for section in (exact, folder):
         assert "The hand-over starts with an empty data folder and the test mode off" in section
     assert "`test_mode`" in manual["3.2"] and "`test_mode`" in manual["3.16"]
 
 
-def test_the_documents_say_what_the_review_round_of_the_try_out_settled():
-    """The rulings of the review round of Task 33, in the manual, the README and settings.py: the try-out's reasons and notes quoted
-    word for word in 3.17 (rulings Y1, Y4, Y6, Y12), the sentence on another number as it is after the read-back (Y5), when the
-    dropdown is filled (Y7), the own-PC walk with the launcher and the first cases of a supplier (Y8), the tab's line of the test mode
-    whatever the limit, ended by the switch alone (Y11), and switching the test mode off as a step of its own of the hand-over in 3.16
-    and 3.17 (Y11)."""
+def test_the_documents_quote_the_reasons_of_the_try_out_and_describe_the_test_mode():
+    """What the manual, the README and settings.py say of a try-out and of the test mode: the try-out's reasons and notes quoted word for
+    word in 3.17, that a try-out is made only when the assistant would find its order, when the dropdown is filled, the own-PC walk with
+    the launcher and the first cases of a supplier, the tab's line of the test mode whatever the limit, ended by the switch alone, and
+    switching the test mode off as a step of its own of the hand-over in 3.16 and 3.17."""
     nl, manual = STRINGS["nl"], manual_sections()
     exact, folder, settings_section, tab_section = manual["3.17"], manual["3.16"], manual["3.2"], manual["2.6"]
     sentence = nl["tryout_refused"].format(reason=nl["tryout_reason:no_lines"])
@@ -5832,23 +5814,23 @@ def test_the_documents_say_what_the_review_round_of_the_try_out_settled():
     for gone in ("Dit is niet gelukt (ValueError).", nl["settings_buyer_refilled"], "another number finds its order by the lines",
                  "so that no request to approve an order again can come of it", "prints wrong, which only the owner's own order shows"):
         assert gone not in exact, gone
-    assert "a try-out is made only when the assistant would find its order" in exact and "refused with its reason" in exact     # Y5
-    assert "with \"Stand vernieuwen\", so press \"Stand vernieuwen\" once the state names the order" in exact                      # Y7
-    assert "python3 -m aid.start --settings live/settings.json" in exact and "section 3.4.1" in exact                               # Y8
+    assert "a try-out is made only when the assistant would find its order" in exact and "refused with its reason" in exact     # the read-back
+    assert "with \"Stand vernieuwen\", so press \"Stand vernieuwen\" once the state names the order" in exact     # when the dropdown is filled
+    assert "python3 -m aid.start --settings live/settings.json" in exact and "section 3.4.1" in exact                               # the own-PC walk
     assert f"\"{nl['settings_field:first_cases_review']}\" to 5" in exact and "with 0 the aid takes the price over by itself" in exact
     assert "only its rows on the tab \"In Exact invoeren\" show the change" in exact
-    assert "whatever `authorization_limit` holds" in settings_section and "only the switch ends it" in settings_section            # Y11
+    assert "whatever `authorization_limit` holds" in settings_section and "only the switch ends it" in settings_section  # the line of the test mode
     assert "whatever the authorization limit" in tab_section
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     assert "whatever the authorization limit" in readme and "only the switch on the settings tab ends it" in readme
     assert "only the switch on the settings tab ends it" in " ".join(Path("aid/settings.py").read_text(encoding="utf-8").split())
     assert "2. Switch the test mode off on the settings tab" in folder
-    assert '1. Open "Koppeling met Exact" and switch the test mode off' in exact          # ruling Y25 of the second round
+    assert '1. Open "Koppeling met Exact" and switch the test mode off' in exact          # step 1 opens the block
     for section in (exact, folder, settings_section, tab_section):
         assert not re.search(r"[—–]", section)
 
 
-# --- the connection to Exact, part 3: the columns of an export of articles set from a sample (Task 42) ---
+# --- the connection to Exact, part 3: the columns of an export of articles set from a sample ---
 
 from aid.review.exact_settings import ARTICLE_FORM, article_label, articles_headers  # noqa: E402
 from aid.tests.helpers import write_sheet  # noqa: E402
@@ -5883,9 +5865,9 @@ def articles_args(sample, form: dict | None = None, filled: dict | None = NO_ART
 
 
 def test_part_3_saves_its_columns_and_stores_no_prices(tmp_path, madeup_out):
-    """Amendment 3: part 3 sets the columns of the export of articles and tests them on a sample, as part 2 does for the export of order
-    lines. "Testen" writes nothing; "Opslaan" writes the two settings and nothing else, and stores no price; the tab Prijslijst then
-    takes the export itself."""
+    """Part 3 sets the columns of the export of articles and tests them on a sample, as part 2 does for the export of order lines.
+    "Testen" writes nothing; "Opslaan" writes the two settings and nothing else, and stores no price; the tab Prijslijst then takes
+    the export itself."""
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | NO_ARTICLES))
     nl, en = STRINGS["nl"], STRINGS["en"]
     sample = articles_sample(tmp_path)
@@ -5983,9 +5965,9 @@ def test_a_save_of_part_3_is_refused_with_each_problem_and_writes_nothing(tmp_pa
 
 
 def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path, madeup_out):
-    """The built page: part 3 below part 2 and above the try-out in the block's section, its controls in their order, each
-    handler's trigger, inputs and outputs, its buttons 'Testen' and 'Artikelkolommen opslaan', and the part in English after a switch
-    of the language. On a share link and without a settings file the part is not on the page (rule 11)."""
+    """The built page: part 3 below part 2 and above the try-out in the block's section, its controls in their order, each handler's
+    trigger, inputs and outputs, its buttons 'Testen' and 'Artikelkolommen opslaan', and the part in English after a switch of the
+    language. On a share link and without a settings file the part is not on the page."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -6019,8 +6001,8 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     part = names[names.index(f"### {nl['exact_part_articles']}"):names.index(f"### {nl['tryout_title']}")]
     fields = [f"articles-field-{field}" for field in ARTICLE_FORM]
     test, save = f"button {nl['exact_test']}", f"button {nl['exact_articles_save']}"
-    # the settings redesign (Task 6): the steps of part 2 (the sample, its line and the row of the titles; the dropdowns; the first rows
-    # of the sample below them; the reading) and the save bar at the foot; then the way back of the try-out's view
+    # the same steps as part 2 (the sample, its line and the row of the titles; the dropdowns; the first rows of the sample below them;
+    # the reading) and the save bar at the foot; then the way back of the try-out's view
     assert part == [f"### {nl['exact_part_articles']}", nl["exact_articles_intro"], "articles-sample", "articles-sample-note", "articles-row",
                     *fields, "articles-numbers", "articles-head", "articles-read", "articles-rows", test, save, "articles-note",
                     f"button {nl['exact_title']}"]
@@ -6073,17 +6055,17 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     refused = named(ARTICLES_SAMPLE_SHOWN, handler(page, "articles_sample_shown")(str(old), NO_COLUMN, NO_COLUMN, NO_COLUMN, "en"))
     assert (refused["sample_note"], refused["head"]["data"], refused["row"]) == (en["exact_export_refused:file_type"], [], None)
     assert [refused[name] for name in (*ARTICLE_CHOSEN, "offered")] == [SAME] * 4
-    # rule 11: on a share link and without a settings file the part is not on the page
+    # on a share link and without a settings file the part is not on the page
     for built in (tab(tmp_path / "share", madeup_out, share=True)[1], build_app(deps(tmp_path / "nofile", madeup_out))):
         assert not {getattr(f.fn, "__name__", "") for f in built.fns.values()} & ARTICLES_MINE
     assert ARTICLES_MINE <= {getattr(f.fn, "__name__", "") for f in page.fns.values()}
 
 
 def test_the_sample_of_part_3_is_read_from_the_sheet_the_buyer_sees(tmp_path, madeup_out):
-    """Ruling Z1 of the review round of the price list: the sample of part 3 is read as the export of the articles is read on the tab
-    Prijslijst. A hidden sheet is never read; the one visible sheet that holds data is read, whatever its place; a workbook with more
-    than one such sheet is refused by the names of those sheets, shown as text, under the sample and under "Testen", and nothing is
-    saved. Since ruling Z17 of the second round the sample of part 2 is read by the same rule (the test below)."""
+    """The sample of part 3 is read as the export of the articles is read on the tab Prijslijst. A hidden sheet is never read; the one
+    visible sheet that holds data is read, whatever its place; a workbook with more than one such sheet is refused by the names of
+    those sheets, shown as text, under the sample and under "Testen", and nothing is saved. The sample of part 2 is read by the same
+    rule (the test below)."""
     from openpyxl import Workbook
 
     from aid.review.exact_settings import sample_head
@@ -6111,7 +6093,7 @@ def test_the_sample_of_part_3_is_read_from_the_sheet_the_buyer_sees(tmp_path, ma
     assert shown["head"]["data"] == [["1", *ARTICLE_TITLES], ["2", "KM-1001", "Slang", "12.5"], ["3", "KM-1002", "Klem", "8"]]
     tested = named(ARTICLES_TESTED, handler(page, "articles_tested")(*articles_args(seen)))
     assert tested["reading"] == "2 artikelen gelezen; 0 rijen overgeslagen." and tested["rows"]["value"]["data"][0] == ["2", "KM-1001", "12.5"]
-    assert sample_head(seen)[2] == ARTICLE_TITLES               # one rule for every sample (ruling Z17 of the second round)
+    assert sample_head(seen)[2] == ARTICLE_TITLES               # one rule for every sample
     two = book("twee.xlsx", [("Slangen", [ARTICLE_TITLES, ["KM-1001", "Slang", 12.5]], "visible"),
                              ("_Klemmen_", [ARTICLE_TITLES, ["KM-1002", "Klem", 8]], "visible")])
     before = path.read_bytes()
@@ -6129,10 +6111,9 @@ def test_the_sample_of_part_3_is_read_from_the_sheet_the_buyer_sees(tmp_path, ma
 
 
 def test_the_sample_of_part_2_is_read_from_the_sheet_the_buyer_sees(tmp_path, madeup_out):
-    """Ruling Z17 of the second review round of the price list: part 2's sample, an export of order lines, is read from the one
-    visible sheet that holds data, as every Excel file the aid reads. A hidden first sheet was shown and read as the order. A
-    workbook with more than one visible sheet with data is refused by the names of those sheets, shown as text, under the sample,
-    under "Testen" and at "Opslaan", which writes nothing."""
+    """Part 2's sample, an export of order lines, is read from the one visible sheet that holds data, as every Excel file the aid reads;
+    an earlier version showed a hidden first sheet and read it as the order. A workbook with more than one visible sheet with data is
+    refused by the names of those sheets, shown as text, under the sample, under "Testen" and at "Opslaan", which writes nothing."""
     from aid.tests.test_po_export import ROWS, TITLES, sheets
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -6327,9 +6308,8 @@ def test_postvak_opslaan_writes_the_folder_for_orders_and_refuses_the_same_folde
 
 
 def test_a_save_without_a_folder_for_orders_writes_the_file_as_before(tmp_path, madeup_out):
-    """A file without the two settings of the folder for orders keeps its bytes, but for the settings saved, exactly as before: a
-    save with no folder for orders chosen adds no key. A file that holds a folder for orders gets it emptied (null) by "Geen map voor
-    inkooporders"."""
+    """A file without the two settings of the folder for orders keeps its bytes, but for the settings saved: a save with no folder for
+    orders chosen adds no key. A file that holds a folder for orders gets it emptied (null) by "Geen map voor inkooporders"."""
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]))
     reference = tmp_path / "reference"
     reference.mkdir()
@@ -6384,7 +6364,7 @@ def test_a_save_that_empties_the_folder_for_orders_or_names_another_forgets_its_
 def test_the_state_lines_name_the_folder_for_orders_by_counts_and_times_only(tmp_path, madeup_out):
     """Under "Stand van het postvak" and in "Stand van de assistent" the folder for orders has a sentence of its own after the main
     folder's: not connected yet, connected and not read yet, or connected since, last read and the purchase orders fetched. Without a
-    folder for orders the text is that of before. The state file's delta link never shows."""
+    folder for orders the text is the main folder's alone. The state file's delta link never shows."""
     nl = STRINGS["nl"]
     path, page, made = tab(tmp_path, madeup_out, **SIX, order_folder=SENT_ITEMS, order_folder_name="Postvak IN")
     root = tmp_path / "cases"
@@ -6409,7 +6389,7 @@ def test_the_state_lines_name_the_folder_for_orders_by_counts_and_times_only(tmp
     plain_path, plain, _ = tab(tmp_path / "plain", madeup_out, **SIX)
     (tmp_path / "plain" / "cases").mkdir(exist_ok=True)
     (tmp_path / "plain" / "cases" / "mailbox_state.json").write_text(json.dumps(main), encoding="utf-8")
-    assert handler(plain, "settings_opened")("nl")[6] == first                         # without a folder for orders: as before
+    assert handler(plain, "settings_opened")("nl")[6] == first                         # without a folder for orders: the main folder's alone
 
 
 def test_verbinding_testen_covers_the_folder_for_orders_with_counts_and_times_only(tmp_path, madeup_out):
@@ -6431,7 +6411,7 @@ def test_verbinding_testen_covers_the_folder_for_orders_with_counts_and_times_on
                     + nl["settings_order_tested"].format(count=7, newest=local("2026-11-12T09:30:00+00:00")))
     assert "Geheim" not in note and "s01" not in note
     assert handler(page, "check_connection")(TENANT_ID, CLIENT_ID, "", FOLDER, "nl") == nl["settings_tested"].format(
-        count=12, newest=local("2026-11-12T08:59:00+00:00"))                            # without a folder for orders: as before
+        count=12, newest=local("2026-11-12T08:59:00+00:00"))                            # without a folder for orders: the main folder's alone
     gone = FakeSession({("GET", f"{GRAPH}/me/mailFolders/{FOLDER}"): FakeResponse(json_data={"id": FOLDER, "totalItemCount": 0}),
                         ("GET", f"{GRAPH}/me/mailFolders/{FOLDER}/{order_by}"): FakeResponse(json_data={"value": []}),
                         ("GET", f"{GRAPH}/me/mailFolders/{SENT_ITEMS}"): FakeResponse(404, json_data={"error": {"code": "ErrorItemNotFound"}})})
@@ -6467,9 +6447,9 @@ def test_the_manual_and_the_readme_say_what_the_folder_for_orders_does():
     of a save and the three sentences of its state, word for word (the fixed parts around a time or a count); its test of the folder
     says that it works only while no layout is saved; it says what the aid keeps of that folder, a mark of 12 characters of each e-mail
     with an attachment while the folder is connected, that a forward keeps its "FW:", that one without it is a known limit, and that
-    check A4 decides whether the folder is needed; section 3.17 says that the sender field holds your own address when Exact sends
-    through your Outlook. Section 7 and section 2.7 quote the field and the mark of Bestanden, the README names the settings, and check
-    A4 of the try list names the field. No sentence still counts six settings of the mailbox, and no text holds an em dash."""
+    where Exact's e-mail arrives decides whether the folder is needed; section 3.17 says that the sender field holds your own address
+    when Exact sends through your Outlook. Section 7 and section 2.7 quote the field and the mark of Bestanden, and the README names
+    the settings. No sentence counts six settings of the mailbox, and no text holds an em dash."""
     nl, manual = STRINGS["nl"], manual_sections()
     mailbox = manual["3.14"]
     for key in ("settings_order_folder", "settings_order_folder_help", "settings_order_folder_none", "settings_order_same",
@@ -6480,18 +6460,13 @@ def test_the_manual_and_the_readme_say_what_the_folder_for_orders_does():
     test = mailbox[mailbox.index("A test of the folder for purchase orders"):]
     assert nl["exact_state_unset"].split(". ")[0] + "." in test and "only while no layout is saved" in test
     assert "a mark of 12 characters" in mailbox and "Keep that \"FW:\"" in mailbox
-    # the four points settled for the build: check A4 decides whether the folder is needed, a forward without its "FW:" is a known
-    # limit, the marks are kept while the folder is connected, and the sender field of part 1 holds your own address
-    assert "check A4 of the try list decides" in mailbox and "while the folder is connected" in mailbox and "This is a known limit" in mailbox
-    assert "that address is your own (check A4): fill it in" in manual["3.17"]
+    # where Exact's e-mail arrives decides whether the folder is needed, a forward without its "FW:" is a known limit, the marks are
+    # kept while the folder is connected, and the sender field of part 1 holds your own address
+    assert "depends on where Exact's e-mail with the order arrives" in mailbox and "while the folder is connected" in mailbox and "This is a known limit" in mailbox
+    assert "that address is your own: fill it in" in manual["3.17"]
     assert f"\"{nl['settings_order_folder']}\"" in manual["7"] and nl["files_from_orders"] in manual["7"] and nl["files_from_orders"] in manual["2.7"]
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     assert "`order_folder`" in readme and "`order_folder_name`" in readme
-    plan = Path("docs/superpowers/plans/2026-10-26-checking-aid-implementation.md")
-    if plan.exists():                                 # the try list stands beside aid/ in the repository, not in a copy of aid/ alone
-        text = plan.read_text(encoding="utf-8")
-        check = text[text.index("\nA4. "):text.index("\nA5. ")]
-        assert f"\"{nl['settings_order_folder']}\"" in check and "Verzonden items" in check
     sixes = ("six settings of the work mailbox", "The six settings are written", "validates the six settings", "gives all six", "writes the six settings",
              "the six of the mailbox", "the six settings of the file", "Validate the six settings")
     for path in ("aid/MANUAL.md", "aid/README.md", "aid/review/page.py", "aid/settings.py"):
@@ -6501,8 +6476,8 @@ def test_the_manual_and_the_readme_say_what_the_folder_for_orders_does():
 
 
 def test_page_help_texts_stay_concise_and_details_live_in_manual():
-    """WP19 item 4: every non-warning help and intro text on the page stays within 200 characters in Dutch and English (one
-    sentence, with an example where helpful), warnings/errors/statuses remain intact, and moved detail lives in aid/MANUAL.md."""
+    """Every non-warning help and intro text on the page stays within 200 characters in Dutch and English (one sentence, with an example
+    where helpful), warnings/errors/statuses stay whole, and the longer detail lives in aid/MANUAL.md."""
     help_keys = (
         "files_intro", "files_intro_export", "pricelist_intro", "settings_ai_needs",
         "settings_help:price_pct", "settings_help:lead_time_tolerance_days",
@@ -6518,10 +6493,10 @@ def test_page_help_texts_stay_concise_and_details_live_in_manual():
             # one sentence: no ". " followed by a capitalized word (allowing "J. Jansen")
             stripped = text.replace("J. Jansen", "Jansen")
             assert not re.search(r"\.\s+[A-Z]", stripped), (lang, key, text)
-    # Warnings and safety notices are preserved intact
+    # Warnings and safety notices stand on the page whole
     for warning in ("tryout_switch_help", "pricelist_older", "settings_file_write_route", "waiting_hint:po", "failed_notice", "not_sent:test_mode"):
         assert len(STRINGS["nl"][warning]) >= 180 and len(STRINGS["en"][warning]) >= 180, warning
-    # Moved details live in aid/MANUAL.md
+    # The longer details live in aid/MANUAL.md
     manual = manual_sections()
     assert all(scope in manual["3.15"] for scope in COPILOT_SCOPES)
     assert "does not belong here" in manual["2.8"]
@@ -6531,9 +6506,9 @@ def test_page_help_texts_stay_concise_and_details_live_in_manual():
     assert "part after the at sign" in manual["3.17"]
 
 
-def test_item5_suppliers_and_assistant_primary_empty_state_and_answer(tmp_path, madeup_out):
-    """WP19 item 5: Leveranciers has one primary save button, a stop remove button, and an empty state in place of an empty
-    table; Stand van de assistent has a primary refresh button that gives a visible answer with the refresh time."""
+def test_suppliers_and_assistant_have_one_primary_button_an_empty_state_and_an_answer(tmp_path, madeup_out):
+    """The section "Leveranciers" has one primary save button, a stop remove button, and an empty state in place of an empty table;
+    "Stand van de assistent" has a primary refresh button that gives a visible answer with the refresh time."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -6544,7 +6519,7 @@ def test_item5_suppliers_and_assistant_primary_empty_state_and_answer(tmp_path, 
     sup_tab = section(page, "leveranciers")
     sup_blocks = inside(sup_tab)
     [save_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_save"]]
-    # the settings redesign (Task 4): "Leverancier verwijderen" asks first; the stop button that removes, "Verwijderen", stands in the question
+    # "Leverancier verwijderen" asks first; the stop button that removes, "Verwijderen", stands in the question
     [ask_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_remove"]]
     [rem_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["suppliers_remove_yes"]]
     assert save_btn.variant == "primary" and rem_btn.variant == "stop" and ask_btn.variant == "secondary"
@@ -6578,14 +6553,14 @@ def test_item5_suppliers_and_assistant_primary_empty_state_and_answer(tmp_path, 
 
 
 
-# --- the gate of the settings tab of 27 November: the page and the records (P1 to P7, E1 to E5) ---
+# --- what the page and the manual say of the two services: a wait, the help, the names, a missing key, the refusals and the steps ---
 
 def test_the_waiting_line_names_the_save_that_tests_the_service_again_and_sends_the_buyer_to_the_researcher(tmp_path, madeup_out, key_log,
                                                                                                             monkeypatch):
-    """The gate's P1 and P6. While documents wait for the service that reads, the line told the buyer to "choose the service
-    again", which does nothing while that service is the chosen option, and to read runner.log, which the page marks as the
-    researcher's. The line now names the block's own save, which tests the service again with the stored key while it reads and
-    says what is wrong, and says to pass the matter on to the researcher if that does not help."""
+    """While documents wait for the service that reads, the line names the block's own save, which tests the service again with the
+    stored key while it reads and says what is wrong, and says to pass the matter on to the researcher if that does not help. It does
+    not say to "choose the service again", which does nothing while that service is the chosen option, nor to read runner.log, which
+    the page marks as the researcher's."""
     from aid.review import status as aid_status
     from aid.review.page import _problem_text
     for language in ("nl", "en"):
@@ -6617,8 +6592,8 @@ def test_the_waiting_line_names_the_save_that_tests_the_service_again_and_sends_
 
 
 def test_the_dutch_help_of_a_service_says_where_the_english_manual_tells_what_is_sent():
-    """The gate's P3: the Dutch help under each block pointed to "3.15, The guard", an English heading of a manual that is in
-    English only. It now says in Dutch that the manual is in English, and where in it to look."""
+    """The manual is in English only, "The guard" of section 3.15 included: the Dutch help under each block says in Dutch that the manual
+    is in English, and where in it to look."""
     nl, en = STRINGS["nl"]["settings_ai_service_help"], STRINGS["en"]["settings_ai_service_help"]
     assert "(wat er wordt verstuurd: Engelstalige handleiding, paragraaf 3.15, \"The guard\")" in nl
     assert ", 3.15, The guard)" not in nl
@@ -6626,10 +6601,10 @@ def test_the_dutch_help_of_a_service_says_where_the_english_manual_tells_what_is
 
 
 def test_each_button_and_shared_field_of_the_two_blocks_has_a_name_of_its_own_for_a_screen_reader(tmp_path, madeup_out):
-    """The gate's P5: the two buttons "Sleutel verwijderen", the two fields "Deployment" and the two key boxes had the same name for a
-    screen reader. The page library sets no aria-label on a button, so the page's load script names each by its service, in the
-    language of the page, with the visible text at the start of the name (WCAG 2.5.3), at the load and whenever the page renders
-    anew or the language changes."""
+    """The two buttons "Sleutel verwijderen", the two fields "Deployment" and the two key boxes read the same on the page. The page
+    library sets no aria-label on a button, so the page's load script gives each a name by its service for a screen reader, in the
+    language of the page, with the visible text at the start of the name (WCAG 2.5.3), at the load and whenever the page renders anew
+    or the language changes."""
     import json as json_module
     from aid.review import look
     gr = import_gradio()
@@ -6658,9 +6633,10 @@ def test_each_button_and_shared_field_of_the_two_blocks_has_a_name_of_its_own_fo
 
 @pytest.mark.parametrize("value", SERVICES)
 def test_the_reader_line_says_when_the_service_that_reads_has_no_key_and_what_to_do(tmp_path, madeup_out, key_log, monkeypatch, value):
-    """The gate's P7: with the store emptied by hand, the line said that the service reads while the key line under it said that
-    no key is stored. The line now adds, while the service that reads has no key, that the assistant cannot read with it without
-    a key, and what to do: type the key and press the block's save, or choose the parser. With a key it is the line as before."""
+    """With the store emptied by hand, a line that only says that the service reads would go against the key line under it, which says
+    that no key is stored. So, while the service that reads has no key, the line adds that the assistant cannot read with it without
+    a key, and what to do: type the key and press the block's save, or choose the parser. With a key it says only that the service
+    reads."""
     store = shared_store(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, reader=value, **SERVICE_FIELDS[value])
     shown = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "reader_shown")
@@ -6684,9 +6660,9 @@ def test_the_reader_line_says_when_the_service_that_reads_has_no_key_and_what_to
 
 
 def test_the_refusals_of_an_address_name_microsoft_s_hosts_and_what_to_do():
-    """The first builder's new refusals (the gate's K1 and K2): an endpoint or a full address that is not on Microsoft's own host of
-    the service, or that holds a user name, a password or a port, is refused at the save. The sentence says which forms are taken,
-    and for an endpoint that Azure shows on cognitiveservices.azure.com, what to type instead."""
+    """An endpoint or a full address that is not on Microsoft's own host of the service, or that holds a user name, a password or a port,
+    is refused at the save. The sentence says which forms are taken, and for an endpoint that Azure shows on
+    cognitiveservices.azure.com, what to type instead."""
     for language in ("nl", "en"):
         words = STRINGS[language]
         endpoint = words["service_why:endpoint_form"]
@@ -6699,10 +6675,9 @@ def test_the_refusals_of_an_address_name_microsoft_s_hosts_and_what_to_do():
 
 
 def test_the_manual_starts_the_two_services_on_the_settings_tab_and_marks_the_window_s_steps_as_the_researcher_s():
-    """The gate's P2: the owner decided on 26 November that the services are chosen and their keys typed on the settings tab. The
-    manual's order of the work now starts with the tab, and the steps in a PowerShell window, for which no page step exists, follow
-    under a heading that marks them as the researcher's, not the buyer's. "Your own Azure account" sends each value to the tab's
-    fields first."""
+    """The services are chosen and their keys typed on the settings tab. The manual's order of the work starts with the tab, and the steps
+    in a PowerShell window, for which no page step exists, follow under a heading that marks them as the researcher's, not the
+    buyer's. "Your own Azure account" sends each value to the tab's fields first."""
     part = manual_sections()["3.15"]
     order = part[part.index("The work goes in this order"):]
     order = order[:order.index("**On the settings tab.**")]
@@ -6719,9 +6694,9 @@ def test_the_manual_starts_the_two_services_on_the_settings_tab_and_marks_the_wi
 
 
 def test_the_manual_names_each_refusal_and_limit_of_the_tab_with_what_to_do():
-    """The first builder's new refusals and limits, as the page says them, stand in section 3.15 word for word in Dutch: the new
-    address that asks for the key again, the forms of an address and of a resource, the key in a store that is not encrypted, the
-    waiting documents and what to press, and the service that reads without a key."""
+    """The refusals and limits of the two services, as the page says them, stand in section 3.15 word for word in Dutch: the new address
+    that asks for the key again, the forms of an address and of a resource, the key in a store that is not encrypted, the waiting
+    documents and what to press, and the service that reads without a key."""
     nl, part = STRINGS["nl"], manual_sections()["3.15"]
     service = nl["settings_reader:azure_openai"]
     filled = {"service": service, "field": nl["settings_ai_field:key"], "save": nl["settings_ai_save:azure_openai"]}
@@ -6735,33 +6710,9 @@ def test_the_manual_names_each_refusal_and_limit_of_the_tab_with_what_to_do():
     assert "the test mode is off, so the runner reads without AI from this pass; tick the test mode on the settings tab" in part
 
 
-@pytest.mark.skipif(not (Path("docs/Thesis_Attention_Points.md").is_file() and Path("docs/company-documentation/it-description").is_dir()),
-                    reason="the records for the thesis and for IT are not in this repository")
-def test_the_records_for_the_thesis_and_for_it_say_what_the_tab_now_offers():
-    """The gate's E1, E2, E3 and E5. The thesis attention points say, as dated corrections, that the evaluation run reads through
-    Azure OpenAI chosen on the settings tab and that a choice of AI service on the settings tab is built. The functional
-    description for IT names the API keys among what stays outside the folder, and the technical description says which readers
-    refuse a scan."""
-    points = Path("docs/Thesis_Attention_Points.md").read_text(encoding="utf-8")
-    assert points.count("Corrected on 27 November 2026:") >= 2
-    assert "was no part of the evaluation." not in points and "a choice of AI service in the settings," not in points
-    assert "the timed evaluation run reads the unseen made-up cases through Azure OpenAI" in points
-    assert "a choice of AI service on the settings tab is built" in points
-    # Copilot and the parser are no made-up-only readers: only Azure OpenAI and Foundry read made-up documents in the test mode only
-    assert "(Copilot, Azure OpenAI and Foundry for made-up documents in the test mode only" not in points
-    assert ("(Copilot or the parser without AI, and Azure OpenAI and Foundry for made-up documents in the test mode only)"
-            in points)
-    functional = Path("docs/company-documentation/it-description/Functionele_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
-    assert ("de API-sleutels van Azure OpenAI en Foundry die op het tabblad Instellingen zijn opgeslagen (versleuteld per "
-            "Windows-gebruiker)") in functional
-    technical = Path("docs/company-documentation/it-description/Technische_Beschrijving_Inkoopassistent_2026-11-26.md").read_text(encoding="utf-8")
-    assert "Een scan wordt geweigerd door de parser en door Copilot; de testlezers lezen hem wel." in technical
-    assert "<br>Een scan wordt geweigerd. |" not in technical
+# --- the two switches of "Uw regels" and the two optional rules of a supplier ---
 
-
-# --- P26: the two switches of "Uw regels" and the two rules of a supplier (design of 4 December 2026) ---
-
-def test_the_two_switches_of_p26_are_filled_off_and_a_save_writes_the_one_set(tmp_path, madeup_out):
+def test_the_two_switches_of_the_rules_are_filled_off_and_a_save_writes_the_one_set(tmp_path, madeup_out):
     """The fill shows both switches off for a file that holds neither; a save with one ticked writes that one and nothing else, and
     the form then shows it on; taken off again, the file holds it false."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
@@ -6777,8 +6728,8 @@ def test_the_two_switches_of_p26_are_filled_off_and_a_save_writes_the_one_set(tm
 
 
 def test_the_two_rules_of_a_supplier_are_saved_from_its_form(tmp_path, madeup_out):
-    """The supplier form fills the two ticks of P26 and a save writes the one changed; a new supplier with one of them and nothing
-    else is saved, and a removal takes it out of both lists."""
+    """The supplier form fills the ticks of a supplier's two optional rules (no question about an Incoterm, a price taken over) and a save
+    writes the one changed; a new supplier with one of them and nothing else is saved, and a removal takes it out of both lists."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     assert {part: choose(page, "S07")[part] for part in ("incoterm", "price")} == {"incoterm": False, "price": False}
     saved = save_supplier(page, "S07", incoterm=True)

@@ -94,12 +94,12 @@ def test_a_folder_in_a_record_is_renamed_in_the_form_windows_writes_it():
     assert named_as("/tmp/on/cases", "/tmp/on", "/tmp/off") == "/tmp/off/cases"
 
 
-# --- T1: the option off, the default ---
+# --- the option off, the default ---
 
 def test_the_option_is_off_by_default_and_then_a_fitting_confirmation_still_goes_to_the_service(tmp_path, madeup_out, detected):
     """MU01, which the template table_nl fits, with reader "llm" and the default settings: the service reads it, no template is looked
-    for, and the case's records are those it had before the option existed: the same step files, the same steps in the audit, and
-    no key of the option among the settings the audit records."""
+    for, and the case's records are those of an aid without the option: the same step files, the same steps in the audit, and no key
+    of the option among the settings the audit records."""
     assert Settings.model_fields["template_first"].default is False and SETTINGS.template_first is False
     client = StandIn((whole(madeup_out, "MU01"), 900))
     detected.clear()                                             # the parser's own look, for the answer of the stand-in
@@ -112,14 +112,14 @@ def test_the_option_is_off_by_default_and_then_a_fitting_confirmation_still_goes
     record = audit(c)
     left_out = {"template_first", "always_take_delivery_date", "incoterm_not_needed_suppliers", "price_taken_over_suppliers",
                 "sender_as_supplier_address", "scan_reading", "pack_size_conversion", "combined_lines",
-                "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages", "stuck_files_to_review"}     # left out while at their default (P26, P31)
+                "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages", "stuck_files_to_review"}     # left out while at their default
     assert "template_first" not in record["settings"] and list(record["settings"]) == [
         name for name in Settings.model_fields if name not in left_out]
     assert [(call["kind"], call["output_tokens"]) for call in record["calls"]] == [("reader", 900)]
     assert r.status == "closed"
 
 
-# --- T2: the option on, a template fits and reads whole ---
+# --- the option on, a template fits and reads whole ---
 
 @pytest.mark.parametrize("reader", AI_READERS)
 def test_a_confirmation_a_template_reads_whole_is_read_without_the_service(tmp_path, madeup_out, reader):
@@ -146,7 +146,7 @@ def test_a_confirmation_a_template_reads_whole_is_read_without_the_service(tmp_p
     assert steps_of(c) == sorted([*STEP_FILES, TEMPLATE_FIRST_STEP])
 
 
-# --- T3: the option on, no template fits ---
+# --- the option on, no template fits ---
 
 def test_when_no_template_fits_the_service_reads_and_the_records_say_so(tmp_path, madeup_out, monkeypatch):
     """MU01 while the templates hold no table_nl: no template fits it, so the service reads it as without the option, and the
@@ -161,7 +161,7 @@ def test_when_no_template_fits_the_service_reads_and_the_records_say_so(tmp_path
     assert [call["output_tokens"] for call in audit(c)["calls"]] == [900] and r.status == "closed"
 
 
-# --- T4: the option on, a template fits but its reading is not whole ---
+# --- the option on, a template fits but its reading is not whole ---
 
 def dropped(c) -> dict:
     """The record of the template that was tried, from the step file, checked against the audit's step."""
@@ -232,7 +232,7 @@ def test_a_template_reading_that_leaves_out_an_item_code_of_the_order_leaves_the
     assert outcome(r) == outcome(plain) and not (c.root / "steps" / "02_completeness.json").exists()
 
 
-# --- T5: the option on with reader "parser" ---
+# --- the option on with reader "parser" ---
 
 def test_with_reader_parser_the_option_changes_nothing(tmp_path, madeup_out):
     """Reader "parser": the option has no effect. The parser reads as it does, and the records are those without the option but for
@@ -247,7 +247,7 @@ def test_with_reader_parser_the_option_changes_nothing(tmp_path, madeup_out):
     assert audit(c_on)["calls"] == audit(c_off)["calls"] == []
 
 
-# --- T6: the template reading dropped, and the service's reading leaves out lines ---
+# --- the template reading dropped, and the service's reading leaves out lines ---
 
 def test_after_a_dropped_template_reading_the_guard_works_as_without_the_option(tmp_path, madeup_out, monkeypatch):
     """MU04: its template reading leaves out lines, so it is dropped; the service then reads 5 of the 32 lines twice. The guard reads
@@ -269,7 +269,7 @@ def test_after_a_dropped_template_reading_the_guard_works_as_without_the_option(
     assert audit_steps(c)[:4] == ["po_versions", "template_first", "completeness", "read_document"]
 
 
-# --- T7: the setting, the settings tab and the freeze record ---
+# --- the setting, the settings tab and the freeze record ---
 
 def settings_text(tmp_path, **values) -> str:
     data = json.loads((REPO_ROOT / "aid" / "settings.example.json").read_text(encoding="utf-8")) | values
@@ -334,7 +334,7 @@ def test_the_freeze_record_names_the_option_beside_the_reader(tmp_path, monkeypa
         assert record["template_first"] is on and record["settings"]["reader"] == "llm"
 
 
-# --- T8: what is no confirmation PDF with a text layer goes as it goes today ---
+# --- what is no confirmation PDF with a text layer goes as it goes without the option ---
 
 class Counted:
     """The recorded answers of the test fixtures, with the requests counted."""
@@ -385,7 +385,7 @@ def test_the_manual_and_the_readme_name_the_setting_with_the_page_s_own_words():
     assert "`template_first` (default `false`)" in (REPO_ROOT / "aid" / "README.md").read_text(encoding="utf-8")
 
 
-# --- Added by the review: the kind and the suffix are checked on their own, and a leftover step file goes ---
+# --- the kind and the suffix are checked on their own, and a leftover step file goes ---
 
 def test_only_a_confirmation_kind_with_a_pdf_suffix_goes_to_the_templates(tmp_path, madeup_out):
     """A PDF with a text layer opened as a cart, and the same PDF under a name that is no PDF, are not offered to the templates:

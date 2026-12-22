@@ -14,20 +14,20 @@ so that the title row is copied off the page word for word and never typed. The 
 name does not end in .pdf raises NotPdf, and a file that cannot be opened as a PDF (cut short, damaged, locked or gone) raises
 SampleUnreadable, from every function here that reads the sample, whatever the PDF library raised.
 
-The form. FORM holds the fields of the form besides the title row, in the order of the page: the text before the PO number, before
-the date, before the supplier (or the number of the line that holds the supplier alone), before the version, the currency and the
-delivery terms; the end text; the number convention ("comma" for 1.234,50, "point" for 1,234.50); and the tick that every price is per
-one unit. The title row is the list of words that title_words found, and each word has a dropdown with one of MEANINGS. layout_from_form
+The form. FORM holds the fields of the form besides the title row, in the order of the page: the text before the PO number, before the
+date, before the supplier (or the number of the line that holds the supplier alone), before the version, the currency and the delivery
+terms; the end text; the number convention ("comma" for 1.234,50, "point" for 1,234.50); and the tick that every price is per one
+unit. The title row is the list of words that title_words found, and each word has a dropdown with one of MEANINGS. layout_from_form
 makes the layout of the form and of those meanings, or refuses it with a problem for each field at fault ("po_label", "supplier_line",
-"title_row", "columns"), each a sentence in the page's language that names no value, by the rules PoLayout refuses a layout by (Task
-31, rule 2): an empty PO label, a supplier text and a supplier line together or a line that is no whole number from 1, no title row,
-one of one word or of more than SLOTS words, a word without a meaning, a first word that belongs to the column on its left, a meaning
-of two columns, no item code, and neither a line number nor a quantity. form_from_layout gives the form back for a layout, so that the
-block opens with the saved layout, and as_setting gives a layout as the settings file holds it; saved_values gives the two settings as
-the file holds them, which the page keeps of the moment its form was filled, so that a save from a form that another browser tab
-overtook is refused. senders_from reads the senders, one address or one domain (with or without the at sign before it) to each entry,
-separated by commas, by the rule of the setting po_senders itself; an entry that is neither is named in the problem, since it is what
-the owner typed.
+"title_row", "columns"), each a sentence in the page's language that names no value, by the rules PoLayout refuses a layout by: an
+empty PO label, a supplier text and a supplier line together or a line that is no whole number from 1, no title row, one of one word
+or of more than SLOTS words, a word without a meaning, a first word that belongs to the column on its left, a meaning of two columns,
+no item code, and neither a line number nor a quantity. form_from_layout gives the form back for a layout, so that the block opens
+with the saved layout, and as_setting gives a layout as the settings file holds it; saved_values gives the two settings as the file
+holds them, which the page keeps of the moment its form was filled, so that a save from a form that another browser tab overtook is
+refused. senders_from reads the senders, one address or one domain (with or without the at sign before it) to each entry, separated by
+commas, by the rule of the setting po_senders itself; an entry that is neither is named in the problem, since it is what the owner
+typed.
 
 The proposal. proposal reads the first page of the sample once, and no other page, and proposes the form from it: Proposal(form, found,
 missing). What it looks for, and the word lists it knows the labels and the column titles by, stand in aid/review/layout_proposal.py.
@@ -127,14 +127,14 @@ an article listed twice for one supplier), then the problems. articles_rows give
 (articles_headers): the row, the item code, the price in plain digits with the cell's text in brackets when the two differ, and
 the supplier when the export names one.
 
-The state. state_lines are the lines of "Stand van de koppeling": whether a layout is set; how many POs the aid knows, by a PDF version
-or a look from an export, with the number and the time of what was filed last and the version of a PDF (known, by the time of its
-po.json; a look is named as coming from an export); whether the columns of the export are set; when the last export was filed
+The state. state_lines are the lines of "Stand van de koppeling": whether a layout is set; how many POs the aid knows, by a PDF
+version or a look from an export, with the number and the time of what was filed last and the version of a PDF (known, by the time of
+its po.json; a look is named as coming from an export); whether the columns of the export are set; when the last export was filed
 (last_export, by the time of the po.json of the newest look); how many files lie in the watched folder longer than two passes of the
-runner (unread), which are those the aid could not read, since a file it handled moves to processed/; how many cases wait for their
-PO (cases_waiting_for_po of aid/review/close.py), which the runner checks again when the PO comes in; and, last, how many changes are
+runner (unread), which are those the aid could not read, since a file it handled moves to processed/; how many cases wait for their PO
+(cases_waiting_for_po of aid/review/close.py), which the runner checks again when the PO comes in; and, last, how many changes are
 still to enter in Exact, counted as the tab "In Exact invoeren" counts them (still_to_enter), "?" while that list cannot be read. They
-show no line of a document, no supplier and no amount, so that the owner can report them in words. Later tasks add their lines.
+show no line of a document, no supplier and no amount, so that the owner can report them in words.
 """
 import re
 from collections.abc import Callable

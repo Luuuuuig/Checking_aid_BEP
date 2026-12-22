@@ -85,8 +85,8 @@ STILL_STOPPING = "De inkoopassistent stopt nog. Wacht een minuut voordat u de ma
 NO_AUTOSTART = "De inkoopassistent start niet meer vanzelf wanneer u zich aanmeldt."
 STARTING_UP = "Even geduld: de inkoopassistent wordt nog opgestart. De eerste keer kan dat een paar minuten duren."
 REAL_DOWNLOAD = portable._download               # kept before the fixture below replaces it
-# Rule 9 of the brief: the modules the self-check imports, the page library through the review page's import_gradio().
-RULE_9 = ("aid.start", "aid.runner", "aid.capture_server", "aid.review.page", "gradio", "aid.madeup.generate", "aid.pricelist", "PIL")
+# The modules the self-check imports, the page library through the review page's import_gradio().
+CHECKED_MODULES = ("aid.start", "aid.runner", "aid.capture_server", "aid.review.page", "gradio", "aid.madeup.generate", "aid.pricelist", "PIL")
 
 
 @pytest.fixture(autouse=True)
@@ -427,9 +427,9 @@ def test_the_folders_python_with_its_pth_reads_the_users_own_packages_unless_it_
 
 
 def test_the_folder_takes_every_package_of_the_requirements_the_anthropic_library_included():
-    """The owner's decision of 26 November: the folder carries the Anthropic library, which Foundry and the stand-in need, so that
-    Foundry works from the folder too, as Azure OpenAI does without it. The build gives pip aid/requirements.txt as it is (see
-    test_build_makes_the_folder_and_a_second_build_keeps_data); no line is left out any more."""
+    """The folder carries the Anthropic library, which Foundry and the stand-in need, so that Foundry works from the folder too,
+    as Azure OpenAI does without it. The build gives pip aid/requirements.txt as it is (see
+    test_build_makes_the_folder_and_a_second_build_keeps_data); no line is left out."""
     text = (REPO_ROOT / "aid" / "requirements.txt").read_text(encoding="utf-8")
     assert "anthropic==" in text and "gradio==" in text and "msal-extensions==" in text and "pillow==" in text
     assert text.splitlines()[0].endswith("Python 3.11 or newer.")       # the owner's PC runs 3.11, and the README says so
@@ -651,7 +651,7 @@ def test_the_build_copies_the_program_only_and_names_what_it_leaves_out(tmp_path
     program = ["start.py", "portable.py", "review/page.py", "requirements.txt", "settings.example.json", "README.md", "MANUAL.md",
                "madeup/out/MU01_conf.pdf", "madeup/spec/MU01.json", "madeup/tryout/EXPORT_nl.csv", "extension/manifest.json", "readers/templates/table_nl.json",
                "readers/prompts/decide.md", "messaging/templates/nl/question.txt",
-               "basis_practice/out/PB01_conf.pdf", "basis_practice/spec/PB01.json"]           # the practice set of the price basis, which file 03 reads
+               "basis_practice/out/PB01_conf.pdf", "basis_practice/spec/PB01.json"]           # the practice set of the price basis, for the bake-off
     silent = ["tests/test_start.py", "tests/fixtures/recorded/x.json", "__pycache__/start.cpython-311.pyc", "review/__pycache__/page.pyc",
               ".pytest_cache/v/x", "colab/.ipynb_checkpoints/x.ipynb", "review/old.pyc"]
     named = ["evalscripts/results/necessity_2026-11-10.csv", "evalscripts/results/recorded/model-x/0a1b.json", "live_settings.json",
@@ -715,8 +715,8 @@ def test_first_start_writes_loadable_settings_once(tmp_path):
 
 
 def test_the_first_settings_hold_the_test_mode_on(tmp_path):
-    """Task 33: the first settings file of the folder version has the test mode on, for the owner's test with the test Exact; the
-    example keeps it off, and the hand-over switches it off (MANUAL 3.16 and 3.17). The key stands where the example has it."""
+    """The first settings file of the folder version has the test mode on, for the owner's test with the test Exact; the example
+    keeps it off, and the hand-over switches it off (MANUAL 3.16 and 3.17). The key stands where the example has it."""
     path = portable.first_start(tmp_path / "data")
     written = json.loads(path.read_text(encoding="utf-8"))
     assert written["test_mode"] is True and load_settings(path).test_mode is True
@@ -857,7 +857,7 @@ def test_a_failed_self_check_starts_nothing_and_is_logged(tmp_path, capsys, monk
 
 
 def test_the_self_check_names_each_module_that_cannot_be_imported(monkeypatch):
-    assert portable.SELF_CHECK == RULE_9
+    assert portable.SELF_CHECK == CHECKED_MODULES
     assert portable.self_check() == []                                                       # this Python has every package
     monkeypatch.setitem(sys.modules, "PIL", None)                                            # as when the package is missing
     assert portable.self_check() == ["PIL"] and portable.self_check()[0].reason.startswith("ModuleNotFoundError: ")
@@ -902,13 +902,13 @@ print(json.dumps(found))
 """
 
 
-def test_the_self_check_imports_each_module_of_rule_9_itself():
-    """In a fresh interpreter, once everything imports: each module of rule 9, made missing or made to fail with an error that is no
-    ImportError, comes back alone. The page library is imported through the review page's import_gradio()."""
+def test_the_self_check_imports_each_module_of_its_list_itself():
+    """In a fresh interpreter, once everything imports: each module of SELF_CHECK, made missing or made to fail with an error that
+    is no ImportError, comes back alone. The page library is imported through the review page's import_gradio()."""
     done = subprocess.run([sys.executable, "-B", "-c", SELF_CHECK_EACH], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
     found = json.loads(done.stdout.splitlines()[-1])
-    assert list(found) == list(RULE_9)
+    assert list(found) == list(CHECKED_MODULES)
     for name, results in found.items():
         assert results == [[name], [name]], (name, results)
 
@@ -1434,9 +1434,9 @@ with open(sys.argv[1], "w", encoding="utf-8") as out:
 
 
 def test_the_self_check_imports_every_module_without_a_console(tmp_path):
-    """Under pythonw.exe, which the start file runs, sys.stdin, sys.stdout and sys.stderr are None, so a module that used them while
-    it is imported would fail the self-check of every start without a window. In a fresh interpreter without them, every module of
-    rule 9 imports."""
+    """Under pythonw.exe, which the start file runs, sys.stdin, sys.stdout and sys.stderr are None, so a module that used them
+    while it is imported would fail the self-check of every start without a window. In a fresh interpreter without them, every
+    module of SELF_CHECK imports."""
     out = tmp_path / "missing.txt"
     done = subprocess.run([sys.executable, "-B", "-c", NO_CONSOLE, str(out)], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
@@ -1803,9 +1803,9 @@ DEMO_IN_USE = ("De vorige demonstratie kon niet worden verwijderd: een bestand i
 
 
 def test_a_demonstration_start_while_a_file_of_the_previous_one_is_open_says_to_close_it(tmp_path, quick, monkeypatch, windowless):
-    """A sample of demo\\voorbeelden left open in Excel during a rehearsal: Windows keeps it locked, so the next start cannot empty
-    the folder. Its warning box says which kind of file stops it and what to do, the log names the file, the marker stays and nothing
-    is filled or started; once the file is closed the next start begins afresh."""
+    """A sample of demo\\voorbeelden left open in Excel: Windows keeps it locked, so the next start cannot empty the folder. Its
+    warning box says which kind of file stops it and what to do, the log names the file, the marker stays and nothing is filled or
+    started; once the file is closed the next start begins afresh."""
     windowless()
     demo = demo_folder(tmp_path)
     started_demo(demo)

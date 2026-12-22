@@ -1,6 +1,5 @@
-"""The capture source: a case from a webshop cart page that the buyer captured before ordering, for the pre-check (design
-specification, sections 2 and 4). The page is saved from the browser as HTML or taken as a screenshot, and comes with the number of
-the PO the buyer built the cart for.
+"""The capture source: a case from a webshop cart page that the buyer captured before ordering, for the pre-check. The page is
+saved from the browser as HTML or taken as a screenshot, and comes with the number of the PO the buyer built the cart for.
 
 Which PO that is (cart_order), for a cart read from a page. The buyer makes the order in Exact, gives its export, and fills the cart
 with every item of that order: the aid is sure of an order only on evidence that fits that. Three words first.

@@ -1,5 +1,5 @@
 """Supplier messages: the aid's standard questions to a supplier and its request to the approver, the mailers that send them, the
-replies filed to the case and the wait for an answer (design specification, sections 5 and 6).
+replies filed to the case and the wait for an answer.
 
 render gives the question of an ASK action (the template of its MessageSpec: quantity_unit, line_missing_extra or missing_info) as a
 Message to the supplier's address with the buyer in copy; render_reapproval gives the request to the approver, the buyer in copy, to
@@ -70,9 +70,8 @@ waits on its own), and names apart the cases whose files cannot be read, so that
 gives their case ids. The pipeline's escalate_pending makes each a review item, and its end_empty_waits brings a case back that
 waits while no question of it is out.
 
-Following the messages up (package P31, the setting follow_up_messages; follow_up of aid/pipeline.py acts, this module keeps the
-records and the rules of time). Three things come to the messages folder, and each is left out of every record while the setting
-is off:
+Following the messages up (the setting follow_up_messages; follow_up of aid/pipeline.py acts, this module keeps the records and
+the rules of time). Three things come to the messages folder, and each is left out of every record while the setting is off:
 - A bounced question that was sent once more, to the sender the case kept, is a new question of the case (a SentRecord of the same
   template) that names the question it asks again (SentRecord.resends). That question is settled by it, as an escalation settles
   one (_settled): it is no longer out, and no pass brings it to the buyer as bounced. The new question has its own wait. Sent to
@@ -180,8 +179,8 @@ class SentRecord(BaseModel):
     # that names it belongs to it; left out of a record's JSON otherwise.
     unconfirmed: bool = Field(default=False, exclude_if=lambda value: not value)
     # The review items a question of a close on the review page is about (aid/review/close.py), so that which question about an
-    # item is out is read from sent.jsonl alone, also when the close was cut off before its record was saved (ruling C2 of the
-    # clean-up of Task 44); empty for the questions of the run, which are about no review item, and then left out of the JSON.
+    # item is out is read from sent.jsonl alone, also when the close was cut off before its record was saved; empty for the
+    # questions of the run, which are about no review item, and then left out of the JSON.
     item_ids: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     # The message ids of the questions that a reminder (the template REMINDER) is about, so that a reply to the reminder belongs to
     # them (_belonging); empty for any other message, and then left out of the JSON.
@@ -301,8 +300,8 @@ class _Escalation(BaseModel):
     message_id: str
     reason: str
     at: str
-    # The questions it covers, named when it was made (ruling C3 of the clean-up of Task 44); None in a line of older data, whose
-    # cover is worked out with the wait of the day (_settled).
+    # The questions it covers, named when it was made; None in a line of older data, whose cover is worked out with the wait of
+    # the day (_settled).
     covers: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
     # The number of the last line of the buyer's decisions file (DECISIONS) when it was made: a decision on a later line was made
     # after the questions it covers had ended (question_ends). None when that file could not be read, and in older data.
@@ -948,15 +947,14 @@ def halfway(sent_at: datetime, working_days: int) -> datetime:
     Monday, at the same time of day. Sent on Thursday at 9:00, a wait of three working days ends on Tuesday at 9:00 and its half is
     Friday at 21:00; a wait of one working day ends on Friday at 9:00 and its half is Thursday at 21:00.
 
-    The moment is always before the deadline of the wait (second reading of package P31). Half a wait of one working day for a question
-    sent on a Saturday or a Sunday counts from the Monday, which is the deadline's own day and falls after it (sent on Saturday at 9:00
-    the wait ends on Monday at 9:00 and half of it would be Monday at 21:00), so that no reminder could ever be due. When the moment
-    would not be before the deadline it is the start of the first working day instead, Monday at 0:00, which is before the deadline
-    (Monday at 9:00) and as early as a reminder can go once the weekend is over; the reminder then goes at the first pass after
-    midnight. Only a question sent on a Saturday or a Sunday at exactly 0:00 with a wait of one working day has no working time
-    before its deadline (Monday at 0:00): for it the moment is the deadline itself, and no reminder is due, since a reminder is due
-    only after the moment and before the deadline. The reminder is a courtesy, and none is better than one that comes with the
-    deadline."""
+    The moment is always before the deadline of the wait. Half a wait of one working day for a question sent on a Saturday or a Sunday
+    counts from the Monday, which is the deadline's own day and falls after it (sent on Saturday at 9:00 the wait ends on Monday at
+    9:00 and half of it would be Monday at 21:00), so that no reminder could ever be due. When the moment would not be before the
+    deadline it is the start of the first working day instead, Monday at 0:00, which is before the deadline (Monday at 9:00) and as
+    early as a reminder can go once the weekend is over; the reminder then goes at the first pass after midnight. Only a question sent
+    on a Saturday or a Sunday at exactly 0:00 with a wait of one working day has no working time before its deadline (Monday at 0:00):
+    for it the moment is the deadline itself, and no reminder is due, since a reminder is due only after the moment and before the
+    deadline. The reminder is a courtesy, and none is better than one that comes with the deadline."""
     deadline = _deadline(sent_at, working_days)
     moment = _deadline(sent_at, working_days // 2)
     if working_days % 2:
@@ -1060,11 +1058,11 @@ def record_escalation(case: Case, reason: str, at: datetime, message_id: str | N
 def escalation_line(case: Case, reason: str, at: datetime, message_id: str | None = None, working_days: int | None = None) -> dict:
     """The line of escalated.jsonl of an escalation of a question at `at`, for this reason: {"case_id", "message_id", "reason",
     "at", "covers", "decisions"}. The question is message_id, else the case's latest question. Given the wait of the moment
-    (`working_days`), the line names the questions the escalation covers (ruling C3 of the clean-up of Task 44: the question and
-    the earlier ones whose own wait had ended by then), so that a later change of the wait changes no cover; without it the line
-    names none ("covers" left out), as a line of older data, and its cover is worked out when it is read. "decisions" is the
-    number of the last line of the buyer's decisions file at that moment (decision_lines; left out when it cannot be read). A
-    damaged line of sent.jsonl on the way to the latest question raises ValueError, as for _sent_questions."""
+    (`working_days`), the line names the questions the escalation covers (the question and the earlier ones whose own wait had
+    ended by then), so that a later change of the wait changes no cover; without it the line names none ("covers" left out), as
+    a line of older data, and its cover is worked out when it is read. "decisions" is the number of the last line of the buyer's
+    decisions file at that moment (decision_lines; left out when it cannot be read). A damaged line of sent.jsonl on the way to
+    the latest question raises ValueError, as for _sent_questions."""
     sent = case.root / MESSAGES / SENT_FILE
     questions = _sent_questions(sent) if sent.exists() else []
     if message_id is None:
@@ -1088,13 +1086,13 @@ def decision_lines(root: Path) -> int | None:
 
 
 def question_ends(folder: Path) -> dict[str, int]:
-    """For each question of a case's messages/ folder whose end was noted with the number of lines the buyer's decisions file
-    held then (decision_lines): that number, of its earliest such end. A question ends with an escalation that covers it (a line of
+    """For each question of a case's messages/ folder whose end was noted with the number of lines the buyer's decisions file held
+    then (decision_lines): that number, of its earliest such end. A question ends with an escalation that covers it (a line of
     escalated.jsonl with "decisions"; one that names no cover ends only the question it names) and with a reply filed for it (an
     entry of the list "answers" of the case's audit record with "filed_under" replies and "decisions", file_answer of
     aid/pipeline.py; a reply that names a reminder ends the questions the reminder is about). A decision on a later line was made
-    after the question ended (aid/review/close.py, ruling C1 of the clean-up of Task 44). An escalations file that cannot be read
-    raises as for _wait; an audit record that cannot be read gives no answers."""
+    after the question ended (aid/review/close.py). An escalations file that cannot be read raises as for _wait; an audit record
+    that cannot be read gives no answers."""
     ends: dict[str, int] = {}
 
     def noted(message_id, number) -> None:

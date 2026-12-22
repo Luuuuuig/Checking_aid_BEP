@@ -356,7 +356,7 @@ SEQ_COLUMNS = ["seq_rating", "seq_recorded_at", "seq_status", "closed_by_rule", 
 AID_COLUMNS = LOG_COLUMNS[LOG_COLUMNS.index("aid_runs_in_handling"):LOG_COLUMNS.index("version_selected")] + [
     "aid_version", "flags_raw", "review_items", "could_not_compare", "fallback_reason"]
 RUNNING = "the events export was taken while this case was running: export both files again after the stop"
-RESEARCHERS = ("Criteria 2 and 3 (the boundaries of section 6.3 could be applied without ambiguity; active and passive time could be "
+RESEARCHERS = ("Criteria 2 and 3 (the boundaries of the timing could be applied without ambiguity; active and passive time could be "
                "told apart) are the researcher's judgement: write yes or no in the columns boundaries_unambiguous and "
                "active_passive_apart of timer_check.csv.")
 
@@ -425,7 +425,7 @@ def rows_of(path: Path) -> dict[str, dict[str, str]]:
 
 def without_times(printed: str) -> bool:
     """Whether a text of the terminal holds no time of day and no seconds: neither 09:02 nor 120.0. The sentence on the other two
-    criteria names section 6.3 of the protocol, which is neither."""
+    criteria (RESEARCHERS) is left out before the search."""
     return not re.search(r"\d:\d\d|\d\.\d", printed.replace(RESEARCHERS, ""))
 
 
@@ -841,8 +841,8 @@ def test_with_an_assignment_the_rows_stand_in_the_handling_order_with_what_it_pl
 
 
 def test_while_an_assigned_case_has_no_stop_the_log_is_not_written(tmp_path, capsys):
-    """The log is the first file that sets the seconds beside the condition, and the protocol looks at neither until all timed
-    handling is finished. After a session the check alone is written: it holds no seconds and no time."""
+    """The log is the first file that sets the seconds beside the condition, and neither is looked at until all timed handling
+    is finished. After a session the check alone is written: it holds no seconds and no time."""
     planned, events, timing = fourteen_cases(tmp_path, handled=8)
     out = tmp_path / "records"
     assert log("--out", out, "--assignment", planned, "--events", events, "--timing", timing) == 0
@@ -946,14 +946,14 @@ def counts_of(*numbers: int) -> dict[str, dict[str, int]]:
     ((2, 0, 0, 3, 3, 3), ("all", "all", "all")),                           # still sparse after merging
     ((2, 1, 1, 2, 3, 3), ("2 to 3", "2 to 3", "4 or more")),               # sparse alone, three per condition together
 ])
-def test_the_sparse_band_rule_of_protocol_section_9_2(numbers, merged):
+def test_the_rule_for_sparse_bands_of_lines(numbers, merged):
     """A band with fewer than three cases in either condition is merged with the 2-to-3-line band; if both outer bands are
     sparse, or any band is still sparse after merging, all bands are combined."""
     assert records.analysis_bands(counts_of(*numbers)) == dict(zip(records.BANDS, merged))
 
 
 def test_the_analysis_band_is_the_one_the_analysis_script_gives():
-    """evaluation/analyse.py holds the rule the estimates are made by (sparse_merge). The aid's own repository does not hold that
+    """evaluation/analyse.py holds the rule the estimates are made by (sparse_merge). This repository does not hold that
     file, so the rule is written again in the records; where the file is present the two are compared on every allocation of
     up to four cases per cell."""
     script = REPO_ROOT / "evaluation" / "analyse.py"
@@ -1231,7 +1231,7 @@ def test_log_writes_nothing_into_a_clone_of_a_repository(tmp_path, capsys, marke
 
 
 def test_a_second_run_into_the_same_folder_is_refused_and_changes_nothing(tmp_path, capsys):
-    """Every run of the pilot week needs a folder of its own, and the sentence says so."""
+    """Every run of the command needs a folder of its own, and the sentence says so."""
     events, timing = two_cases().write(tmp_path / "downloads")
     out = tmp_path / "records"
     assert log("--out", out, "--events", events, "--timing", timing, "--check-only") == 0
@@ -1613,11 +1613,11 @@ def section(text: str, heading: str) -> str:
 
 
 def test_the_documents_say_how_the_records_command_is_run_and_what_it_only_reads():
-    """The README, the manual's section 6, the evaluation's README, the README of the blank records, the package's docstring and
-    the results README each name the command where the reader of that document looks for it, with the sentences the owner needs:
-    it only reads the case folders and the PO store, --out is a new folder outside the aid's data folder, the sheet is a record of
-    restricted storage, the aid is stopped first, the order of work, and the Windows form of each subcommand. The parts written for
-    the command hold no dash of the kinds that prose of this repository avoids."""
+    """The README, the manual's section 6, the package's docstring and the results README each name the command where the reader of
+    that document looks for it, with the sentences the owner needs: it only reads the case folders and the PO store, --out is a
+    new folder outside the aid's data folder, the sheet is a record of restricted storage, the aid is stopped first, the order
+    of work, and the Windows form of each subcommand. The parts written for the command hold no dash of the kinds that prose of
+    this repository avoids."""
     command = "-m aid.evalscripts.records"
     readme = (REPO_ROOT / "aid" / "README.md").read_text(encoding="utf-8")
     for subcommand in ("log", "sheet", "counts"):
@@ -1631,24 +1631,10 @@ def test_the_documents_say_how_the_records_command_is_run_and_what_it_only_reads
         assert words in part, words
     for subcommand in ("log", "sheet", "counts"):
         assert f'"<folder>\\python\\python.exe" -I -X utf8 {command} {subcommand} --out' in part
-    # the evaluation's two READMEs stand beside aid/ in the thesis repository; a copy of aid/ alone (the aid's own repository) has
-    # neither, and is checked without them
-    row = ""
-    evaluation_readme = REPO_ROOT / "evaluation" / "README.md"
-    if evaluation_readme.exists():
-        evaluation = evaluation_readme.read_text(encoding="utf-8")
-        assert evaluation.count(command) >= 3 and "timer_check.csv" in evaluation and "raw_output_scores" in evaluation
-        given = re.findall(r"--(?:out|sheet|case-list|seq) (<[^>]+>/\S+|\S+)", evaluation)  # run from the repository root: no path in it
-        assert len(given) >= 8 and all(path.startswith("<restricted folder>/") for path in given), given
-    templates_readme = REPO_ROOT / "evaluation" / "templates" / "README.md"
-    if templates_readme.exists():
-        templates = templates_readme.read_text(encoding="utf-8")
-        row = next(line for line in templates.splitlines() if line.startswith("| `raw_output_scores.csv`"))
-        assert f"{command} sheet" in row and "pre-filled" in row
     package = (REPO_ROOT / "aid" / "evalscripts" / "__init__.py").read_text(encoding="utf-8")
     assert "records" in package and "only reads" in package
     results = (REPO_ROOT / "aid" / "evalscripts" / "results" / "README.md").read_text(encoding="utf-8")
     made_up = section(results, "# The evaluation records: the made-up result")
     assert "recall 13 of 13" in made_up and "recall 12 of 13" in made_up and "--classes mechanical" in made_up
-    for text in (part, made_up, row, package):
+    for text in (part, made_up, package):
         assert "\u2014" not in text and "\u2013" not in text

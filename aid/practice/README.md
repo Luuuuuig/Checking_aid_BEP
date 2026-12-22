@@ -1,6 +1,6 @@
-# The practice documents of P31
+# The practice documents for scans and documents left to the buyer
 
-Made-up documents for package P31 ([design](../../docs/superpowers/specs/2026-12-07-p31-scans-and-documents-left-to-the-buyer-design.md)): scans and photos of made-up confirmations, made-up confirmations in packs with their purchase orders, made-up confirmations that state two or more order lines on one line with their purchase orders, and made-up confirmations that print a line total and no unit price, or a transport charge with no quantity and no unit, with their purchase orders, and the scans that the safety nets of a whole scan are tried on. Nothing in them is real: suppliers are S numbers, item codes KM numbers, orders made-up numbers.
+Made-up documents for the optional steps that [the aid's README](../README.md) lists under "Scans, and documents left to the buyer": scans and photos of made-up confirmations, made-up confirmations in packs with their purchase orders, made-up confirmations that state two or more order lines on one line with their purchase orders, and made-up confirmations that print a line total and no unit price, or a transport charge with no quantity and no unit, with their purchase orders, and the scans that the safety nets of a whole scan are tried on. Nothing in them is real: suppliers are S numbers, item codes KM numbers, orders made-up numbers.
 
 ```bash
 python -m aid.practice.make

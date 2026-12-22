@@ -1,13 +1,13 @@
-"""Tests of the two checks of Task 14 of P31 (aid/proven_amounts.py; the reviewer's sweep of 7 December 2026): a price proven by its line
-total, and a transport charge that states no quantity and no unit.
+"""Tests of the two checks of aid/proven_amounts.py: a price proven by its line total, and a transport charge that states no quantity and
+no unit.
 
-The first check gives a confirmation line that prints a line total and no unit price the price of its order line, when the line's
-quantity times that price, per the order's price basis, is the printed total to the cent and the total stands on the line's own row of the
+The first check gives a confirmation line that prints a line total and no unit price the price of its order line, when the line's quantity
+times that price, per the order's price basis, is the printed total to the cent and the total stands on the line's own row of the
 document. The second gives a transport charge that the matching paired with the order's free-text line for transport the quantity and the
-unit of that order line, when its quantity is 1. The frozen matching and comparison (aid/matching.py, aid/comparison.py) are run here as
-they are, on the document the step gives and the order, so that what the buyer would see is what they find. The documents are small
-made-up ones; the scan is a searchable copy made with a stand-in for the OCR engine (aid/tests/test_supplier_llm.py). No test calls a
-service, a model or the network. Made-up data only."""
+unit of that order line, when its quantity is 1. The matching and the comparison (aid/matching.py, aid/comparison.py) are run here as they
+are, on the document the step gives and the order, so that what the buyer would see is what they find. The documents are small made-up
+ones; the scan is a searchable copy made with a stand-in for the OCR engine (aid/tests/test_supplier_llm.py). No test calls a service, a
+model or the network. Made-up data only."""
 import json
 import random
 from decimal import ROUND_HALF_UP, Decimal
@@ -75,7 +75,7 @@ def text_of(*rows: tuple[int, str], confidence: dict[tuple[int, int], float] | N
 
 
 def prove(document: Document, purchase: Document, text: DocumentText | None = None):
-    """The first check on a confirmation and its order: the pairs by the frozen matching, then the step."""
+    """The first check on a confirmation and its order: the pairs by the matching, then the step."""
     match = match_lines(document, purchase, NoDecider())
     return prove_by_total(document, purchase, match, text if text is not None else text_of((AT, ROW))), match
 
@@ -111,7 +111,7 @@ def test_a_total_that_is_the_quantity_times_the_order_price_gives_the_line_that_
 
 
 def test_the_comparison_leaves_the_same_line_total_only_without_the_step():
-    """The line as the reader gives it, which is what the setting off leaves: "total only", as the made-up case MU06 shows today."""
+    """The line as the reader gives it, which is what the setting off leaves: "total only", as the made-up case MU06 shows."""
     document, purchase = confirmed(printed()), order(ordered())
     match = match_lines(document, purchase, NoDecider())
     assert price_of(findings_of(document, purchase, match)) == [("total only", "1")]
@@ -171,11 +171,11 @@ def test_a_total_that_is_not_exactly_that_sum_gives_no_price(total):
 
 
 def test_a_total_one_cent_off_is_never_made_the_same():
-    """Over many quantities, prices and price bases, with the frozen comparison run as it is: a printed total one cent (or two) beside the
-    sum is never a price the comparison finds the same, and the line stays "total only". The total that is the sum is given the order's
-    price, which the comparison finds the same, wherever the total allows no price that the comparison would flag: every price that a
-    fine grid holds and that makes the printed total, rounded to the cent, is one that rounds to the order's price at the precision the
-    comparison reads it at. A line the step refuses though its total is the sum allows such a price, which the grid then finds."""
+    """Over many quantities, prices and price bases, with the comparison run as it is: a printed total one cent (or two) beside the sum is
+    never a price the comparison finds the same, and the line stays "total only". The total that is the sum is given the order's price,
+    which the comparison finds the same, wherever the total allows no price that the comparison would flag: every price that a fine grid
+    holds and that makes the printed total, rounded to the cent, is one that rounds to the order's price at the precision the comparison
+    reads it at. A line the step refuses though its total is the sum allows such a price, which the grid then finds."""
     rng, given, refused = random.Random(14), 0, 0
     for _ in range(600):
         basis, quantity = rng.choice(("1", "1", "100", "1000")), rng.choice((1, 2, 3, 6, 12, 24, 100, 150, 250, 500, 1000, 2500))
@@ -339,7 +339,7 @@ def test_a_line_and_an_order_that_both_state_no_unit_are_in_the_same_unit():
 def test_a_value_marked_uncertain_is_no_proof(name, why):
     """A quantity that the reader marks as unverified is no basis for a sum: the line is looked at and left, with the reason. A unit that
     it marks so makes the comparison say "unreadable or unverified source" for the price first, and an item code that it marks so makes the
-    frozen matching leave the line to the decider as an uncertain pair: the step looks at neither, and gives nothing."""
+    matching leave the line to the decider as an uncertain pair: the step looks at neither, and gives nothing."""
     value = cited("6", row=ROW) if name == "quantity" else cited("st", "pc") if name == "unit" else cited("KM-3120")
     document = confirmed(printed(**{name: value.model_copy(update={"uncertain": True})}))
     (proven, records), _ = prove(document, order(ordered()))
@@ -443,8 +443,9 @@ def test_an_order_line_without_a_price_or_with_an_unreadable_one_is_no_proof():
 
 
 def test_values_that_are_no_numbers_are_left_to_the_comparison_and_the_step_raises_for_none():
-    """A price, a basis or a quantity that is no number in normal form is a reader's error, which the comparison finds as it does today:
-    the step gives nothing for it and raises nothing, so that the case fails or goes on where it always did."""
+    """A price, a basis or a quantity that is no number in normal form is a reader's error, which the comparison finds as it does
+    without the step: the step gives nothing for it and raises nothing, so that the case fails or goes on where it would without the
+    step."""
     document = confirmed(printed())
     for purchase in (order(ordered(price="abc")), order(ordered(basis="x")), order(ordered(basis="0")), order(ordered(price="NaN"))):
         (proven, records), _ = prove(document, purchase)
@@ -483,7 +484,8 @@ def test_each_line_is_proven_by_its_own_total_and_the_others_are_left_as_they_ar
 
 def test_a_total_on_a_scan_counts_only_from_a_row_read_at_a_confidence_of_090(tmp_path, monkeypatch):
     """The searchable copy of a scan: the total stands on the row of the quantity, and text recognition read the row at 0.99 or, with one
-    weak box among its words, at 0.46. The step proves the price by the first and not by the second (the confidence of Task 5)."""
+    weak box among its words, at 0.46. The step proves the price by the first and not by the second (MIN_CONFIDENCE of
+    aid/readers/ocr_text.py)."""
     words = "1 KM-3120 Pomp 230 V 5 st 421,00 16-11-2026".split()
     purchase = order(ordered(price="84.20", quantity="5", desc="Pomp 230 V"))
     for weak, given in (((), True), ((7,), False), ((2,), False)):
@@ -549,8 +551,8 @@ def settle(document: Document, purchase: Document):
 
 def test_a_transport_charge_gets_the_quantity_and_the_unit_of_the_order_line_when_that_is_one():
     """The order has a free-text line for transport of 1 piece at 45,00; the charge prints "Transportkosten 45,00" and no quantity and no
-    unit (the frozen matching pairs it by its description). It gets 1 and the order line's unit, so that the comparison, run as it is,
-    compares its price as any price, finds the price, the quantity and the unit the same, and its date is the only point left."""
+    unit (the matching pairs it by its description). It gets 1 and the order line's unit, so that the comparison, run as it is, compares
+    its price as any price, finds the price, the quantity and the unit the same, and its date is the only point left."""
     document = confirmed(printed(), charge())
     purchase = order(ordered(), free_text())
     (proven, [record]), match = settle(document, purchase)
@@ -574,7 +576,7 @@ def test_the_same_charge_without_the_step_goes_to_the_buyer_for_its_quantity_its
 
 def test_an_order_line_of_two_leaves_the_charge_alone():
     """The order line states 2 pieces at 22,50: the step does not guess that the charge is for both, and the charge goes to the buyer as it
-    does today."""
+    does without the step."""
     document, purchase = confirmed(printed(), charge()), order(ordered(), free_text(price="22.50", quantity="2"))
     (proven, [record]), _ = settle(document, purchase)
     assert proven == document and record.given is False and record.quantity is None and "2" in record.why
@@ -592,7 +594,7 @@ def test_a_charge_whose_price_differs_is_a_difference_with_both_prices():
                                      {"quantity": DocValue(value="1", text="1"), "unit": DocValue(value="pc", text="st")},
                                      {"quantity": DocValue(value="1", text="1", uncertain=True)}, {"unit": DocValue(uncertain=True)}])
 def test_a_charge_that_states_a_quantity_or_a_unit_is_left_alone(changes):
-    """It is the plan's charge only: one that states neither. A quantity or a unit that is printed, or that the reader could not read, is
+    """Only a charge that states neither is given anything. A quantity or a unit that is printed, or that the reader could not read, is
     the document's own to compare."""
     document, purchase = confirmed(printed(), charge(**changes)), order(ordered(), free_text())
     (proven, records), _ = settle(document, purchase)
@@ -662,7 +664,7 @@ def test_the_words_of_a_transport():
     for text in ("Keuringsrapport 3.1", "Kogelkraan DN25", "Extra verpakking", "Montage en afstellen", "Gereedschapskosten", "", None, "  "):
         assert not names_transport(text), text
     assert all(word == word.casefold() for word in TRANSPORT_WORDS)
-    assert FREE_TEXT_CODES is own_words.FREE_TEXT_CODES and FREE_TEXT_CODES == ("INK",)       # the reviewer's constant, the one source of the code
+    assert FREE_TEXT_CODES is own_words.FREE_TEXT_CODES and FREE_TEXT_CODES == ("INK",)       # the constant of aid/own_words.py, the one source of the code
 
 
 def test_the_documents_of_the_second_check_are_not_changed():
@@ -791,12 +793,12 @@ def test_a_charge_that_prints_no_date_still_has_its_date_missing_on_the_document
 
 
 def test_an_order_line_for_something_else_is_left_alone_though_the_charge_names_transport():
-    """Second reading of P31, finding 6: the module's own words say that a free-text line for something else is left alone, but the check
-    took the order line "or" the document line as naming transport, so that a free-text order line "Montage" (assembly) of quantity 1,
-    paired by the supplier's own words with a document row "Transportkosten", was given the quantity 1 and its unit. The order line
-    itself must name transport: here the order line says "Montage" (and, in the second case, the nothing that a line without a
-    description says), the pair is made by hand as a pairing by the supplier's own words makes it, and the charge is left as it is
-    with no record; the same pair with the order line "Transportkosten" gets its quantity and its unit."""
+    """A free-text line for something else is left alone. An earlier version took the order line "or" the document line as naming
+    transport, so that a free-text order line "Montage" (assembly) of quantity 1, paired by the supplier's own words with a document row
+    "Transportkosten", was given the quantity 1 and its unit. The order line itself must name transport: here the order line says
+    "Montage" (and, in the second case, the nothing that a line without a description says), the pair is made by hand as a pairing by the
+    supplier's own words makes it, and the charge is left as it is with no record; the same pair with the order line "Transportkosten"
+    gets its quantity and its unit."""
     for words in ("Montage", "Keuringsrapport 3.1", None):
         document, purchase = confirmed(printed(), charge(description="Transportkosten")), order(ordered(), free_text(description=words))
         match = MatchResult(pairs=[Pair(po_line_ids=["1"], doc_line_ids=["1"], basis="code", confidence=1.0, kind="matched"),

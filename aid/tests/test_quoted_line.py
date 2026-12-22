@@ -1,8 +1,8 @@
 """Tests of the check of a quoted line and of a value's own text (aid/readers/supplier_llm.py, "Checking the sources", and find_source
-in aid/readers/pdf_text.py). The fault of 2 December: on MU10 the AI service quoted line 8 with "5%" where the text layer prints
-"5 %", and gave the discount's text as "5%"; every value of line 1 became unsure and the buyer got five points "match uncertain" in
-place of one point "price above threshold". White space in a quoted line does not matter, nor a space between a digit and a percent
-sign in a value's own text. Made-up data only; the AI service is a stand-in client, and nothing leaves the PC."""
+in aid/readers/pdf_text.py). The AI service once quoted line 8 of MU10 with "5%" where the text layer prints "5 %", and gave the
+discount's text as "5%"; every value of line 1 became unsure and the buyer got five points "match uncertain" in place of one point
+"price above threshold". White space in a quoted line does not matter, nor a space between a digit and a percent sign in a value's own
+text. Made-up data only; the AI service is a stand-in client, and nothing leaves the PC."""
 import json
 
 from aid.pipeline import run_case
@@ -61,7 +61,7 @@ def outcome(r) -> tuple:
             [(e.rule_id, e.op.kind, e.status) for e in r.write_entries], [(i.finding_id, i.reason) for i in r.review_items])
 
 
-# --- the live case of 2 December ---
+# --- a quote without the space before the percent sign, from the reading to the actions ---
 
 def test_the_recorded_answer_quotes_the_line_as_printed(madeup_out):
     """The ground of the tests below: the recorded answer quotes line 8 with the space, as the text layer prints it."""
@@ -78,8 +78,8 @@ def test_a_quote_without_the_space_before_the_percent_sign_leaves_line_1_certain
 
 
 def test_the_live_case_gives_the_actions_of_the_recorded_answer(tmp_path, madeup_out):
-    """Through the pipeline, the answer as the service gave it on 2 December gives what the recorded answer gives: one action, rule R05
-    "price above threshold", on line 1, and no "match uncertain"."""
+    """Through the pipeline, the answer with the quote as the service once gave it gives what the recorded answer gives: one action,
+    rule R05 "price above threshold", on line 1, and no "match uncertain"."""
     recorded = run(tmp_path / "recorded", madeup_out, RecordedClient(RECORDED))
     live = run(tmp_path / "live", madeup_out, StandIn(quoting_line_1(recorded_answer(madeup_out), QUOTED, "5%")))
     assert outcome(live) == outcome(recorded)
@@ -93,7 +93,7 @@ def test_the_live_case_gives_the_actions_of_the_recorded_answer(tmp_path, madeup
 # --- the quoted line ---
 
 def test_a_quote_with_another_character_leaves_the_values_of_its_line_unsure(madeup_out):
-    """One digit changed ("20,00" quoted as "21,00"): not the line, so every value of line 1 is unsure, as before."""
+    """One digit changed ("20,00" quoted as "21,00"): not the line, so every value of line 1 is unsure."""
     doc = read(madeup_out, quoting_line_1(recorded_answer(madeup_out), PRINTED.replace("20,00", "21,00"), "5 %"))
     first = doc.lines[0]
     assert all(getattr(first, name).uncertain for name in FIELDS if getattr(first, name).value is not None)

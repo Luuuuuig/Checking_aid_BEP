@@ -87,7 +87,7 @@ def places_of(order: DocLine) -> int:
 
 
 def findings(read: DocLine, order: DocLine) -> Findings:
-    """What the frozen comparison finds when the confirmation line `read` answers the order line `order`."""
+    """What the comparison finds when the confirmation line `read` answers the order line `order`."""
     document, purchase = confirmation([read]), po([order])
     return compare(match_lines(document, purchase, NoDecider()), document, purchase, "confirmation")
 
@@ -136,7 +136,7 @@ def pieces_order(price: str = "2.00", quantity: str = "100") -> DocLine:
 # --- the forms of a pack size ---
 
 FORMS = [
-    # the forms of the plan
+    # an example of each of the forms below
     ("1 BOX = 25 PCS", ("25", "box", "pc")),
     ("doos à 25 st", ("25", "box", "pc")),
     ("25 st/doos", ("25", "box", "pc")),
@@ -205,8 +205,8 @@ FORMS = [
 
 
 def test_the_forms_of_a_pack_size_are_parsed():
-    """The forms the plan names and the like give the pack size in its normal form: the count, the pack unit ("box" or "pack", amendment 6
-    of the plan) and the unit as normalize_unit gives it, with a word for pieces ("st", "stuks", "pcs", "Stk", "Stück", "ea") read as "pc"."""
+    """The forms in which a confirmation prints a pack size give it in its normal form: the count, the pack unit ("box" or "pack") and the
+    unit as normalize_unit gives it, with a word for pieces ("st", "stuks", "pcs", "Stk", "Stück", "ea") read as "pc"."""
     wrong = [(text, parse_pack(text), wanted) for text, wanted in FORMS if parse_pack(text) != wanted]
     assert wrong == []
 
@@ -272,9 +272,9 @@ def test_a_unit_as_a_line_states_it_is_a_pack_unit_when_it_is_a_pack_word():
 def test_a_line_in_boxes_converts_to_pieces():
     """Each practice confirmation whose pack size is printed in a column ("1 BOX = 25 PCS"), in the description ("doos à 25 st") or in a
     sentence above the table ("Verpakt per doos van 25 st") is given its pack size, with the text row it stands on as its source, and the
-    line of 4 boxes at 50,00 converts to the order's 100 pieces at 2,00: the quantity times the count, the price divided by it, the
-    unit the order's, each converted value with the origin "pack" and the text and source of the value as printed. The printed line is
-    not changed, and the frozen comparison finds nothing to flag or leave to the buyer."""
+    line of 4 boxes at 50,00 converts to the order's 100 pieces at 2,00: the quantity times the count, the price divided by it, the unit
+    the order's, each converted value with the origin "pack" and the text and source of the value as printed. The printed line is not
+    changed, and the comparison finds nothing to flag or leave to the buyer."""
     for name, text, number in (("p01_column", "1 BOX = 25 PCS", 8), ("p02_description", "doos à 25 st", 8),
                                ("p03_sentence", "Verpakt per doos van 25 st", 7)):
         case = case_named(name)
@@ -303,8 +303,8 @@ def test_a_line_in_boxes_converts_to_pieces():
 
 
 def test_no_pack_size_means_no_conversion():
-    """A confirmation in boxes that prints no pack size anywhere is given none and does not convert: the frozen comparison then leaves
-    its price and its quantity as "unknown unit conversion", as it does today."""
+    """A confirmation in boxes that prints no pack size anywhere is given none and does not convert: the comparison then leaves its
+    price and its quantity as "unknown unit conversion"."""
     case = case_named("p04_none")
     doc, rows = reading_of(case)
     settled = settle(doc, rows)
@@ -371,7 +371,7 @@ def test_a_price_that_does_not_divide_exactly_is_not_converted():
     assert order.unit_price.value == "16.67" and places_of(order) == 2
     for places in (0, 1, 2, 3, 4, 8, 20):
         assert convert(order, settled.lines[0], places) is None, places
-    found = findings(settled.lines[0], order)                                            # so the buyer sees what it is today
+    found = findings(settled.lines[0], order)                                            # so the buyer sees the line as it is printed
     assert sorted(item.reason for item in found.uncompared) == ["unknown unit conversion", "unknown unit conversion"]
     for price, count, places, converted in (("50.00", "8", 2, "6.25"), ("1.00", "8", 2, None), ("1.00", "8", 3, "0.125"), ("10.00", "4", 2, "2.50"),
                                             ("50.00", "25", 2, "2.00"), ("50", "25", 2, "2"), ("0.30", "3", 2, "0.10"), ("0.10", "3", 2, None),
@@ -608,7 +608,7 @@ def test_a_line_whose_row_states_two_sizes_is_in_doubt():
 def test_the_price_basis_the_tests_assume_is_the_one_price_basis_settle_gives(case):
     """These tests give each practice line the price basis per one, assumed, as the LLM reader's settlement leaves a confirmation that
     states no basis. Here the reader's answer without a basis is settled by price_basis.settle itself, then by pack_size.settle, as
-    read_supplier_document will chain them, and each line ends as it does in the tests above."""
+    read_supplier_document chains them, and each line ends as it does in the tests above."""
     doc, rows = reading_of(case)
     for one in doc.lines:
         one.price_basis = DocValue()
@@ -670,8 +670,8 @@ def test_a_sentence_below_the_table_counts_and_a_generic_pack_is_for_packs_only(
 
 
 def test_a_pack_size_of_the_reader_is_proven_where_it_is_printed():
-    """The pack size the reader gives for a line (a later task adds the field to the reading) counts only when its text stands on the
-    text row its source names (or the row before or after it), it reads as its parts, and the document has a text to prove it against;
+    """The pack size the reader gives for a line (the field `pack_size` of its answer) counts only when its text stands on the text
+    row its source names (or the row before or after it), it reads as its parts, and the document has a text to prove it against;
     otherwise it is in doubt, with the reason in words, and never replaced by another."""
     case = case_named("p01_column")
     doc, rows = reading_of(case)
@@ -748,7 +748,7 @@ def test_pack_is_a_word_of_origin():
         DocValue(origin="column")
 
 
-# --- the pack size on the searchable copy of a scan, the reasons a line does not convert, and the lines the pipeline reads in pieces (Task 6b) ---
+# --- the pack size on the searchable copy of a scan, the reasons a line does not convert, and the lines the pipeline reads in pieces ---
 
 def test_a_pack_size_that_only_text_recognition_read_is_in_doubt():
     """On the searchable copy of a scan, a pack size that no field of the reader gave and that stands on a line that only text recognition read
@@ -909,7 +909,7 @@ def test_in_pieces_reads_the_precision_of_the_order_and_says_why_a_line_was_left
 
 
 def test_a_part_of_a_combined_line_in_the_orders_unit_is_left_alone_and_a_part_in_boxes_still_converts():
-    """Package P31's step for two order lines that a supplier confirms as one line (Task 13) splits that line before the matching into parts with ids
+    """The step for two order lines that a supplier confirms as one line (aid/combined_lines.py) splits that line before the matching into parts with ids
     such as "1.1" and "1.2", each answering its own order line, and the pack size converts after the matching, so it works on whatever lines the matching
     paired, by their ids. A part that is already in the order's unit (pieces), also where the document prints a pack size beside it, is left alone and is
     no entry of the notes: nothing is converted, nothing is left, and the comparison finds it the same as its order line. A part in boxes, with its pack
@@ -937,11 +937,11 @@ def test_a_part_of_a_combined_line_in_the_orders_unit_is_left_alone_and_a_part_i
 
 @pytest.mark.parametrize("basis", ["0", "0.00", "-1", "-100", "abc"])
 def test_a_line_whose_price_basis_is_not_a_positive_number_is_never_converted(basis):
-    """Second reading of P31, finding 4: a line in boxes with the price basis "0" (or below zero, or no number) was converted, and the frozen
-    comparison then divided by the basis and raised DivisionByZero, so that the whole case failed, where before the conversion the
-    unit mismatch kept the line out of the price comparison. A price per no quantity, or per a negative one, is no price to convert:
-    the line is never converted, it stays as read, with the reason in words (refusal, and the notes of in_pieces), and the comparison
-    reads it as it read it before the setting existed, without an error; the same line with the basis "1" or "100" converts."""
+    """A line in boxes with the price basis "0" (or below zero, or no number) must not be converted: the comparison would then divide by the
+    basis and raise DivisionByZero, so that the whole case would fail, where without the conversion the unit mismatch keeps the line out of
+    the price comparison. A price per no quantity, or per a negative one, is no price to convert: the line is never converted, it stays as
+    read, with the reason in words (refusal, and the notes of in_pieces), and the comparison reads it as it does with the setting off,
+    without an error; the same line with the basis "1" or "100" converts."""
     answer = document_of(in_boxes(price_basis=basis))
     order = po([pieces_order()])
     assert convert(order.lines[0], answer.lines[0], 2) is None

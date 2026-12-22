@@ -14,8 +14,6 @@ def test_notebook_has_no_secrets_and_parses():
         if c["cell_type"] == "code": ast.parse("".join(l for l in c["source"] if not l.lstrip().startswith(("!", "%"))))
 
 
-# The test below covers what the rulings of the task add to the one above.
-
 def test_notebook_has_five_code_cells_without_outputs_after_a_note_on_the_made_up_set():
     with open("aid/colab/Run_Aid_Colab.ipynb", encoding="utf-8") as f:
         nb = json.load(f)

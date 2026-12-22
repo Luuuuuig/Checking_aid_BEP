@@ -164,7 +164,7 @@ def test_any_other_failure_of_the_llm_reader_is_recorded_with_its_class(two_case
 
 def test_a_corrupt_pdf_is_a_read_failure_of_both_readers(two_cases, tmp_path, capsys):
     """A confirmation whose bytes are no PDF: the parser cannot take its text layer and the LLM reader has no answer for it; both
-    rows hold their error and every field wrong, and the other case is read as before."""
+    rows hold their error and every field wrong, and the other case is read all the same."""
     cases, specs = two_cases
     (cases / "MU01_conf.pdf").write_bytes(b"this is not a PDF")
     out = tmp_path / "necessity.csv"

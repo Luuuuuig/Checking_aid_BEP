@@ -565,7 +565,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
             original=rawprice, target=target, rate=fxinfo, source=loc, item=ident, retail=advice, digest=digest
         )
     if raws:
-        # Keep the existing date, basis, unknown-article and worklist checks.
+        # The checks of the import on the date, the basis, an unknown article and the list "In Exact invoeren" (`guard`) count here as well.
         result = pl.import_price_list(
             path, name, current, pp._Recorder(), now, table=[list(pl.COLUMNS), *raws.values()], check=guard
         )

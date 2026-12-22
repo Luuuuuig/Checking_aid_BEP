@@ -1,7 +1,6 @@
-"""A seeded property test of the list of changes to enter in Exact (Task 35, third review round, K27; made to check what it claims
-in the fourth, K31 and K32), built on the idea of the checkers' model-based harness: random sequences of the events of one place, the
-price of PO 250108's line 1, driven through the real code (by_hand, hand_list.take_back, the page's "Weer op de lijst zetten" as
-page.py makes it, undo_case through the prepared writer, capture_server._close_history), beside a small model of what Exact holds.
+"""A seeded property test of the list of changes to enter in Exact: random sequences of the events of one place, the price of PO
+250108's line 1, driven through the real code (by_hand, hand_list.take_back, the page's "Weer op de lijst zetten" as page.py makes
+it, undo_case through the prepared writer, capture_server._close_history), beside a small model of what Exact holds.
 
 The model. Exact changes only when the buyer enters a value, and he enters it when he ticks a change or a put-back as entered; taking
 such a tick back says the tick was a mistake, and Exact goes back to the value it held before the tick that covered those entries. A
@@ -10,35 +9,33 @@ drop changes nothing in Exact.
 The invariants, after every step:
 - never two open changes at the place;
 - no open change asks the value Exact holds;
-- no open change has a put-back (K11);
-- a put-back the page put on the list stays: it is open, entered, dropped or seen, or a newer row of the place replaced it (K10, K20);
-- the pre-check judges each prepared write by K19's two clauses: the put-back linked to an entry of the change that holds its row,
-  else, for a row that a later row replaced while Exact held its value, the put-back that took that value out of Exact (the first
-  change entered after the row that sets another value, when it puts back a change of the row's value: the put-back that replaced
-  the row, one of that same change made again, or that of the change whose value the row asked again; K29). Such a put-back entered
-  or seen counts the write as undone, open as waiting; while prepared_changes.csv or marks.jsonl cannot be read, no prepared write
-  counts as made and none as waiting (K30);
-- taking a tick back never cancels an undo of one of the change's cases that was entered or seen (K26), and a change with a put-back
-  never returns to the list (K11, by the invariant above);
+- no open change has a put-back;
+- a put-back the page put on the list stays: it is open, entered, dropped or seen, or a newer row of the place replaced it;
+- the pre-check judges each prepared write by two clauses: the put-back linked to an entry of the change that holds its row, else, for
+  a row that a later row replaced while Exact held its value, the put-back that took that value out of Exact (the first change entered
+  after the row that sets another value, when it puts back a change of the row's value: the put-back that replaced the row, one of
+  that same change made again, or that of the change whose value the row asked again). Such a put-back entered or seen counts the
+  write as undone, open as waiting; while prepared_changes.csv or marks.jsonl cannot be read, no prepared write counts as made and
+  none as waiting;
+- taking a tick back never cancels an undo of one of the change's cases that was entered or seen, and a change with a put-back never
+  returns to the list (by the invariant above that no open change has a put-back);
 and, for each press of "Oude waarde op de lijst zetten", that its note, read by its whole text, is true:
-- the note that sends the buyer to the researcher never comes (K20);
-- a note that writes nothing wrote nothing, but for the one line of marks.jsonl that links an undo made with the recipe, which
-  take_back writes before it says that the put-back is on the list or does not return to it;
+- the note that sends the buyer to the researcher never comes;
+- a note that writes nothing wrote nothing, but for the one line of marks.jsonl that links an undo made with the recipe of MANUAL 3.10
+  (undo_case), which take_back writes before it says that the put-back is on the list or does not return to it;
 - "Nog niet teruggedraaid ..." names the put-back on the list, and it is open;
 - "Deze wijziging is al teruggedraaid." is said only while Exact holds the change's old value, or once the buyer entered its put-back
   (or while an entered undo of the recipe that the list passed over and counts again sets the marks apart from Exact: a limit of the
   recipe, MANUAL 3.10);
-- a refusal names the change that hand_list._newer gives, in the state it says, with the note its rule gives (K21's when it asks
-  the old value, K23's when it can never be put back), and its advice can be followed: after the buyer drops the newer change,
-  enters it, or puts it back and ticks its put-back off, the same refusal never comes again (K13, K21, K22), but while an open undo
-  made with the recipe stands after that put-back (K22's "else the note as now");
-- no refusal, and no "komt niet terug", while Exact holds the change's old value already (K20 b); and "komt niet terug" only while
-  something stands in the way of a new put-back: a change on the list, or a newer change whose value Exact holds (K22).
+- a refusal names the change that hand_list._newer gives, in the state it says, with the note that fits it (a note of its own when it
+  asks the old value, and another when it can never be put back), and its advice can be followed: after the buyer drops the newer
+  change, enters it, or puts it back and ticks its put-back off, the same refusal never comes again, except while an open undo made
+  with the recipe stands after that put-back, since no new put-back is made then;
+- no refusal, and no "komt niet terug", while Exact holds the change's old value already; and "komt niet terug" only while something
+  stands in the way of a new put-back: a change on the list, or a newer change whose value Exact holds.
 
-The sequences: thirteen shortest sequences, A to D from the checkers' minimal/ folder, E to H found in the third review round and I
-to M in the fourth (I after the checkers' K19_newest_put_back_clean, K after their probe_model_test_never), and a fixed set of seeds
-of the random generator below. The seeds are this generator's own: none replays a sequence of the checkers' harness, whose
-generator is another. The whole runs in a few seconds, so that the invariants stay checked whenever the list's rules change.
+The sequences: thirteen minimal ones, A to M (MINIMAL), and a fixed set of seeds of the random generator below (SEEDS). The whole
+runs in a few seconds, so that the invariants stay checked whenever the list's rules change.
 """
 import json
 import pathlib
@@ -74,7 +71,9 @@ NAMING = ("hand_put_back_newer_open", "hand_put_back_newer_entered", "hand_put_b
           "hand_put_back_listed")
 REFUSALS = ("hand_put_back_newer_open", "hand_put_back_newer_entered", "hand_put_back_newer_never", "hand_put_back_not_needed")
 
-# The checkers' shortest sequences (their minimal/ folder), in the events of this test.
+# Minimal sequences, in the events of this test: a newer change that asks the old value and is dropped (A), a put-back that is not
+# needed, as Exact holds the old value already (B), a put-back that a newer row, dropped since, replaced (C), and the tick of a
+# change that two cases asked, taken back after the undo of one of the two cases was entered (D).
 MINIMAL = {
     "A": [{"t": "ask", "old": "12.50", "new": "12.70"}, {"t": "tick", "what": "entered", "label": "r0"},
           {"t": "ask", "old": "12.70", "new": "12.50"}, {"t": "put_back", "label": "r0"}, {"t": "tick", "what": "dropped", "label": "r2"},
@@ -90,10 +89,9 @@ MINIMAL = {
           {"t": "tick", "what": "entered", "label": "r0"}, {"t": "undo_case", "case": "c1"}, {"t": "tick", "what": "entered", "label": "u3_0"},
           {"t": "reopen", "label": "r0"}],
 }
-# Four found by the harness during the third review round: a newer change that no longer stands in Exact named by the refusal (E
-# and F), one that answered "al teruggedraaid" for a value Exact no longer holds (G: the 12,90 was asked against a version that
-# still showed 12,70, and its put-back set 12,70 again), and a replaced put-back that the advice asks for, with the rows after it
-# put back themselves (H).
+# Four more: a newer change that no longer stands in Exact, which the refusal must not name (E and F), one that must not answer "al
+# teruggedraaid" for a value Exact no longer holds (G: the 12,90 was asked against a version that still showed 12,70, and its
+# put-back set 12,70 again), and a replaced put-back that the advice asks for, with the rows after it put back themselves (H).
 MINIMAL |= {
     "E": [{"t": "ask", "old": "12.50", "new": "12.70"}, {"t": "tick", "what": "entered", "label": "r0"},
           {"t": "ask", "old": "12.50", "new": "12.60"}, {"t": "tick", "what": "entered", "label": "r2"},
@@ -116,10 +114,9 @@ MINIMAL |= {
           {"t": "tick_put_back", "what": "entered", "label": "r2"},
           {"t": "put_back", "label": "r0", "refused": "hand_put_back_newer_entered", "named": "r2"}],
 }
-# Two of the fourth review round, for K19's second clause (K29): a row replaced by the put-back of the change whose value it asked
-# again, while the put-back of another change of that value waits and is dropped (I, the checkers' K19_newest_put_back_clean); and a
-# row replaced by a newer document, whose value the put-back of that change takes out of Exact all the same (J, the harness's seed
-# 7330).
+# Two for the pre-check's second clause (see the module docstring): a row replaced by the put-back of the change whose value it
+# asked again, while the put-back of another change of that value waits and is dropped (I); and a row replaced by a newer document,
+# whose value the put-back of that change takes out of Exact all the same (J).
 MINIMAL |= {
     "I": [{"t": "ask", "old": "12.50", "new": "12.90"}, {"t": "tick", "what": "entered", "label": "r0"},
           {"t": "ask", "old": "12.90", "new": "12.70"}, {"t": "tick", "what": "entered", "label": "r2"},
@@ -133,9 +130,8 @@ MINIMAL |= {
           {"t": "ask", "old": "12.70", "new": "12.50"}, {"t": "tick", "what": "dropped", "label": "r4"}, {"t": "put_back", "label": "r0"},
           {"t": "tick", "what": "entered", "label": "p6"}],
 }
-# Three more for rules that the random seeds reach seldom: K23's note for a newer change that the aid can never put back (K, the
-# checkers' probe_model_test_never), a replaced put-back whose old value a newer change entered (L), and a dropped put-back that a
-# dropped newer row follows (M).
+# Three more for rules that the random seeds reach seldom: the note for a newer change that the aid can never put back (K), a
+# replaced put-back whose old value a newer change entered (L), and a dropped put-back that a dropped newer row follows (M).
 MINIMAL |= {
     "K": [{"t": "ask", "old": "12.50", "new": "12.70"}, {"t": "tick", "what": "entered", "label": "r0"},
           {"t": "ask", "old": "12.70", "new": "12.90", "case": "c2"}, {"t": "tick", "what": "entered", "label": "r2"},
@@ -148,7 +144,7 @@ MINIMAL |= {
           {"t": "tick", "what": "dropped", "label": "p2"}, {"t": "ask", "old": "12.50", "new": "12.60"},
           {"t": "tick", "what": "dropped", "label": "r4"}, {"t": "put_back", "label": "r0"}],
 }
-SEEDS = [1, 2, 3, 5, 8, 13, 21, 34, 55, 62, 89, 109, 144, 182, 233, 377, 610, 987, 1597, 2584]   # this generator's own
+SEEDS = [1, 2, 3, 5, 8, 13, 21, 34, 55, 62, 89, 109, 144, 182, 233, 377, 610, 987, 1597, 2584]   # of the random generator below (choose)
 STEPS = 30
 
 
@@ -224,11 +220,12 @@ class World:
             for c in self.found()) + f"\n   Exact holds {self.exact}")
 
     def key(self, note: str) -> str:
-        """The key of a note, read by its whole text: K23's note begins as K13's for an entered change."""
+        """The key of a note, read by its whole text: the note for a newer change that can never be put back begins as the one for
+        a newer change that was entered."""
         for key, text in NL.items():
             if key.startswith("hand_") and "{" not in text and text == note:
                 return key
-        note = note.partition(" Let op: ")[0]        # the sentence about another old value follows the note of a put-back made (W10)
+        note = note.partition(" Let op: ")[0]        # the sentence about another old value follows the note of a put-back made
         for key in NAMING:
             if re.fullmatch(re.escape(NL[key]).replace(re.escape("{row}"), ".+"), note, re.S):
                 return key
@@ -236,9 +233,9 @@ class World:
 
     def other_before(self, change, put, found: list) -> str:
         """The sentence that the note of a put-back made now ends with when the aid's own records give another value for what Exact
-        held before the change than the put-back names (the review round of Task 43, W10): by the marks, the value of the last
-        change of the place entered or seen before the change put back; else what the order as it stands shows, when that is
-        neither the value entered nor the value named. "" when the records give no other value."""
+        held before the change than the put-back names: by the marks, the value of the last change of the place entered or seen
+        before the change put back; else what the order as it stands shows, when that is neither the value entered nor the value
+        named. "" when the records give no other value."""
         place = by_hand.place_of(change)
         at = next(index for index, one in enumerate(found) if one.ids == change.ids)
         held = [one.new_value for one in found[:at] if by_hand.place_of(one) == place and one.state in ("entered", "seen")]
@@ -355,9 +352,9 @@ class World:
             if key == "hand_put_back_newer_never" and not never:
                 self.fail(f"never, but the change named is no undo that the aid cannot put back: {note}")
             if key == "hand_put_back_newer_entered" and never:
-                self.fail(f"the change named can never be put back, and the note asks to put it back (K23): {note}")
+                self.fail(f"the change named can never be put back, and the note asks to put it back: {note}")
             if key == "hand_put_back_newer_open" and same(newer.new_value, old):
-                self.fail(f"the change named asks the old value, and the note asks to drop it (K21): {note}")
+                self.fail(f"the change named asks the old value, and the note asks to drop it: {note}")
             again = {"t": "put_back", "label": self.label_of(change), "refused": key, "named": self.label_of(newer)}
             if key == "hand_put_back_newer_open":
                 self.pending = [{"t": "tick", "what": "dropped", "label": self.label_of(newer)}, again]
@@ -370,19 +367,19 @@ class World:
         return None
 
     def check_no_refusal_when_put_back(self, change, key: str, note: str):
-        """No refusal, and no "komt niet terug", while Exact holds the change's old value already (K20 b); and "komt niet terug" only
-        while something stands in the way of a new put-back (K22): a change on the list, or a newer change whose value Exact holds."""
+        """No refusal, and no "komt niet terug", while Exact holds the change's old value already; and "komt niet terug" only while
+        something stands in the way of a new put-back: a change on the list, or a newer change whose value Exact holds."""
         rows = {row.entry_id: row for row in hand_list.prepared_rows(self.prepared, hand_list.KINDS)}
         old = next((rows[x].old_value for x in reversed(change.marked_ids) if x in rows and rows[x].old_value is not None), None)
         if key in REFUSALS + ("hand_reopen_not",) and same(self.exact, old) and not self.recipe_out_of_step():
-            self.fail(f"{key}, while Exact holds the change's old value already (K20 b): {note}")
+            self.fail(f"{key}, while Exact holds the change's old value already: {note}")
         found = self.found()
         at = next(n for n, one in enumerate(found) if set(one.ids) & set(change.ids))
         in_the_way = any(one.state == "open" for one in found) or any(
             one.state in ("entered", "seen") and same(one.new_value, self.exact) and rows[one.ids[-1]].rule_id != UNDO_RULE_ID
             for one in found[at + 1:])
         if key == "hand_reopen_not" and not in_the_way and not self.recipe_out_of_step():
-            self.fail(f"the put-back does not return, while nothing stands in the way of a new one (K22): {note}")
+            self.fail(f"the put-back does not return, while nothing stands in the way of a new one: {note}")
 
     def reopen_(self, ev, i):
         change = self.handled(ev["label"])
@@ -436,9 +433,9 @@ class World:
     def recipe_out_of_step(self) -> bool:
         """Whether the marks and the model part ways because of an undo made with the recipe (undo_case): the value the marks say
         Exact holds (that of the last entered change of the place) is not the model's, and an undo of the recipe has the mark
-        "entered". Such an undo, of a case with no row in the change it belongs to, is passed over while that change's tick is taken
-        back and counts again once it is ticked anew, after the buyer entered that change's value: a limit of the recipe that MANUAL
-        3.10 names, which the model judges allowed."""
+        "entered". Such an undo, of a case with no row in the change it belongs to, is passed over while that change's tick is
+        taken back and counts again once it is ticked anew, after the buyer entered that change's value: a limit of the recipe that
+        MANUAL 3.10 names, which the model allows."""
         held = [one.new_value for one in self.found() if one.state in ("entered", "seen")]
         marks = _marks(self.prepared / MARKS_FILE)[0]
         recipe = {entry for label, entry in self.labels.items() if label.startswith("u")}
@@ -446,12 +443,12 @@ class World:
                 and any(entry in marks and marks[entry].what == "entered" for entry in recipe))
 
     def recipe_undo_open(self) -> bool:
-        """Whether an undo made with the recipe stands open on the list: K22 makes no put-back again while it does."""
+        """Whether an undo made with the recipe stands open on the list: no put-back is made again while it does."""
         recipe = {entry for label, entry in self.labels.items() if label.startswith("u")}
         return any(one.state == "open" and set(one.ids) & recipe for one in self.found())
 
     def judge(self, entry_id: str, found: list):
-        """The put-back that judges a prepared write by K19's two clauses with K29 (see the module docstring), or None."""
+        """The put-back that judges a prepared write by the two clauses of the module docstring, or None."""
         owner = next((one for one in found if entry_id in one.ids), None)
         if owner is None:
             return None
@@ -553,7 +550,7 @@ def choose(rng: random.Random, world: World, i: int) -> dict:
 
 
 @pytest.mark.parametrize("name", sorted(MINIMAL))
-def test_the_checkers_shortest_sequences_keep_the_invariants(tmp_path, name):
+def test_the_shortest_known_sequences_keep_the_invariants(tmp_path, name):
     run(MINIMAL[name], tmp_path / name)
 
 

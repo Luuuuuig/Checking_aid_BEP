@@ -110,7 +110,7 @@ def test_edited(tmp_path):
         r.prepare(f, tmp_path, s, ["E11"], [], True, now, "en")
 
 
-# --- what may go to an AI service: a made-up PDF behind the stand-in's guard, and nothing else (18 December 2026) ---
+# --- what may go to an AI service: a made-up PDF behind the stand-in's guard, and nothing else ---
 
 AI = SETTINGS.model_copy(update={"reader": "azure_openai", "test_mode": True})      # an exploration reader chosen, in the test mode
 
@@ -405,7 +405,7 @@ def test_the_panel_marks_a_task_of_an_advisory_list_and_an_old_task_shows_as_bef
     assert made["fn"]("en")[2]["choices"][0][0].endswith("Missing from Exact export · advisory price · Other · row 3")
 
 
-# --- the price shown with a task of an article the export lacks: currency and price basis (point 4) ---
+# --- the price shown with a task of an article the export lacks: currency and price basis ---
 
 
 def missing_task(tmp_path, csv, monkeypatch, lang="en"):
@@ -554,7 +554,7 @@ def test_codes_of_an_earlier_export_are_never_used_for_later_prices(tmp_path):
 
 
 def test_prices_stored_before_the_codes_were_kept_are_compared_by_the_exact_code_with_one_line(tmp_path):
-    """A store without codes (written before this change) is read, compared by the Exact code alone and says in both languages,
+    """A store without codes (written before the codes were kept) is read, compared by the Exact code alone and says in both languages,
     in one line under the table, how to get the supplier's own codes."""
     path = tmp_path / "exact" / pl.ARTICLES_FILE
     path.parent.mkdir(parents=True)

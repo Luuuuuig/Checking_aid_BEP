@@ -1,9 +1,9 @@
-"""Tests of the pack size in the reading of a confirmation (aid/readers/supplier_llm.py, package P31, Task 6b): the field of the reading schema and its
-paragraph of the instructions, which a request holds only when the reader is asked for the pack size, so that every other request is what it always was;
-the pack size the reader builds from the answer and proves, on a PDF with text and on the searchable copy of a scan; and what the reader settles
-(aid/readers/pack_size.py). The answers are made-up: a model that reads a made-up confirmation of aid/practice/packs as the document prints it. The real
-text recognition reads the scan of one of those confirmations and of one made in a test, once per test session; a stand-in for the engine makes the line
-it cannot be made to read badly. No test calls an AI service."""
+"""Tests of the pack size in the reading of a confirmation (aid/readers/supplier_llm.py): the field of the reading schema and its paragraph of the
+instructions, which a request holds only when the reader is asked for the pack size, so that every other request holds neither; the pack size the reader
+builds from the answer and proves, on a PDF with text and on the searchable copy of a scan; and what the reader settles (aid/readers/pack_size.py). The
+answers are made-up: a model that reads a made-up confirmation of aid/practice/packs as the document prints it. The real text recognition reads the scan
+of one of those confirmations and of one made in a test, once per test session; a stand-in for the engine makes the line it cannot be made to read
+badly. No test calls an AI service."""
 import hashlib
 import json
 
@@ -112,7 +112,7 @@ def uncertain(doc: Document) -> list[str]:
 
 def test_the_reading_schema_asks_for_the_pack_size_only_when_asked():
     """The pack size is one more value of a line (its text as printed, its source and whether it is hard to read, as every value), required in the strict
-    schema that is sent when it is asked for. Without it the schema is what it always was: no `pack_size` among the properties of a line."""
+    schema that is sent when it is asked for. Without it the schema has no `pack_size` among the properties of a line."""
     plain, asked = reading_schema(), reading_schema(pack_size=True)
     assert reading_schema(pack_size=False) == plain and "pack_size" not in json.dumps(plain)
     assert list(plain["$defs"]["ReadLine"]["properties"]) == ["line_id", *LINE_FIELDS]
@@ -124,9 +124,10 @@ def test_the_reading_schema_asks_for_the_pack_size_only_when_asked():
 
 
 def test_a_request_that_is_not_asked_for_the_pack_size_is_what_it_always_was():
-    """Without the pack size the request of every document is byte for byte what it was: a PDF with text keeps the instructions of 7 December and the
-    digest that names its recorded answer, so do the scan MU05 without a copy and the cart screenshot, and a cart page is never asked for a pack size
-    (it has none), whatever the reader is told."""
+    """Without the pack size the request of every document holds nothing of it: a PDF with text keeps the instructions of 7 December
+    2026, the second day of the evaluation run (PLAIN_SYSTEM is their sha256), and the digest that names its recorded answer; so do the scan
+    MU05 without a copy and the cart screenshot, and a cart page is never asked for a pack size (it has none), whatever the reader is
+    told."""
     plain = reading_request(SET / "MU01_conf.pdf")
     assert hashlib.sha256(plain.system.encode("utf-8")).hexdigest() == PLAIN_SYSTEM
     assert reading_request(SET / "MU01_conf.pdf", pack_size=False) == plain and plain.digest() == reading_request(SET / "MU01_conf.pdf").digest()
@@ -150,8 +151,8 @@ def test_the_instructions_for_the_pack_size_follow_the_other_instructions():
 
 
 def test_the_answers_of_a_reader_that_was_not_asked_are_written_as_before(tmp_path):
-    """The reading models leave an empty pack_size out of a dump, so that the answer a perfect model gives for a made-up case (answer_from_spec) is the
-    text it always was and reads back as itself; a pack size that is given stays in. The 21 synthetic answers of the made-up set are made again byte for
+    """The reading models leave an empty pack_size out of a dump, so that the answer a perfect model gives for a made-up case (answer_from_spec) holds
+    no `pack_size` and reads back as itself; a pack size that is given stays in. The 21 synthetic answers of the made-up set are made again byte for
     byte under the digests of their requests, which are the names of the recorded files: the recorded answers of the made-up batch stay as they are."""
     answer = answer_from_spec("MU01")
     assert "pack_size" not in answer and Reading.model_validate_json(answer).model_dump_json() == answer
@@ -170,7 +171,7 @@ def test_the_answers_of_a_reader_that_was_not_asked_are_written_as_before(tmp_pa
 def test_a_model_that_is_asked_gives_each_line_its_pack_size_with_its_source():
     """The practice confirmation with the pack size in a column, read by a model that copies what is printed: the line gets the pack size as the text
     says it (25 pieces to the box), its text as printed and the text line it stands on as its source, with no doubt; the other values of the line are
-    as they always were, none of them uncertain; and the request it was sent is the one that asks for the pack size."""
+    read as printed, none of them uncertain; and the request it was sent is the one that asks for the pack size."""
     doc, client = read("p01_column")
     rows = extract_rows(PACKS / "p01_column.pdf")
     assert doc.lines[0].pack == PackSize(count="25", pack_unit="box", unit="pc", text="1 BOX = 25 PCS",
@@ -183,8 +184,8 @@ def test_a_model_that_is_asked_gives_each_line_its_pack_size_with_its_source():
 
 
 def test_a_pack_size_the_reader_was_not_asked_for_is_never_kept():
-    """A model that gives a pack size all the same, in an answer to a request that did not ask for it, changes nothing: no line has a pack, so a
-    document read without the setting has the records it always had."""
+    """A model that gives a pack size all the same, in an answer to a request that did not ask for it, changes nothing: no line has a pack, so
+    the records of a document read without the setting hold none."""
     path, case = PACKS / "p01_column.pdf", case_named("p01_column")
     answer = printed_answer(case, extract_rows(path))
     client = Says(answer)
@@ -194,9 +195,10 @@ def test_a_pack_size_the_reader_was_not_asked_for_is_never_kept():
 
 
 def test_an_answer_without_the_field_gives_the_pack_size_from_the_row_and_one_that_is_no_pack_size_gives_none_itself():
-    """An answer that leaves the field out altogether (as an answer to the old request does), or gives a null for it (as a route that is not held to
-    the strict schema may), is read as an answer that prints no pack size; the reader's settlement then finds the size the row prints, as it does for
-    any reading. A text that states no pack size ("25", "doos") is none: no line is built from it, and nothing else of the answer changes."""
+    """An answer that leaves the field out altogether (as an answer to a request without the pack size does), or gives a null for it (as a route that
+    is not held to the strict schema may), is read as an answer that prints no pack size; the reader's settlement then finds the size the row prints,
+    as it does for any reading. A text that states no pack size ("25", "doos") is none: no line is built from it, and nothing else of the answer
+    changes."""
     case, path = case_named("p01_column"), PACKS / "p01_column.pdf"
     rows = extract_rows(path)
     answer = printed_answer(case, rows)
@@ -372,7 +374,7 @@ def test_a_pack_size_printed_once_for_the_whole_document_is_proven_on_a_scan_by_
     assert converted is not None and (converted.quantity.value, converted.unit_price.value) == ("100", "2.00")
 
 
-# --- the lines a reading left out, asked once more (part 12e of P31), with the pack size (this task) ---
+# --- the lines a reading left out, asked once more, with the pack size ---
 
 def halves(answer: dict) -> tuple[dict, dict]:
     """The answer of a model for a document of two lines as the two answers of a reading that left the second line out and of the request for it."""
@@ -398,8 +400,8 @@ def test_the_lines_asked_for_once_more_are_asked_for_their_pack_size_and_settled
 
 
 def test_the_lines_asked_for_once_more_are_not_asked_for_a_pack_size_that_the_reading_was_not_asked_for():
-    """Without `pack_size` the request for the lines is the request it was before the pack size existed: its schema and instructions hold no pack
-    size, and a pack size that the model gives all the same is never kept, as in a reading, so that no line of the merged reading has one."""
+    """Without `pack_size` the request for the lines asks for none: its schema and instructions hold no pack size, and a pack size that the model
+    gives all the same is never kept, as in a reading, so that no line of the merged reading has one."""
     case, path = case_named("p05_two_sizes"), PACKS / "p05_two_sizes.pdf"
     first, rest = halves(printed_answer(case, extract_rows(path)))
     client = Says(rest)

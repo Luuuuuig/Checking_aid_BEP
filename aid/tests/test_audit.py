@@ -28,7 +28,7 @@ def test_audit_record_shape(tmp_path):
     assert d["settings"]["authorization_limit"] == "set" and "1" not in json.dumps(d["settings"]["authorization_limit"])
 
 
-# The tests below cover what the brief's rulings add to the test above.
+# --- what the tests below share ---
 
 NOW = datetime(2026, 11, 10, 9, 0)
 FINISHED = datetime(2026, 11, 10, 9, 30)
@@ -403,7 +403,7 @@ def test_the_settings_are_dumped_as_json_with_paths_as_strings(tmp_path):
     assert dumped == settings.model_dump(mode="json") | {"authorization_limit": "set"}          # nothing else is changed
     left_out = {"template_first", "always_take_delivery_date", "incoterm_not_needed_suppliers", "price_taken_over_suppliers",
                 "sender_as_supplier_address", "scan_reading", "pack_size_conversion", "combined_lines",
-                "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages", "stuck_files_to_review"}          # left out while at their default (P26, P31)
+                "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages", "stuck_files_to_review"}          # left out while at their default
     assert list(dumped) == [name for name in Settings.model_fields if name not in left_out]
     assert (dumped["price_pct"], dumped["price_abs"]) == ("2.0", "25.00")                      # decimals as strings
     assert dumped["model"] == SETTINGS.model                                                    # kept as it is

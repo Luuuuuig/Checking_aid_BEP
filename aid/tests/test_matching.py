@@ -23,7 +23,7 @@ CASES = list(dict.fromkeys(row["case_id"] for row in PRESENCE))         # MU01 t
 EXPORT_MAP = {field: field for field in EXPORT_COLUMNS}                  # the made-up export names its columns after the aid's fields
 
 
-# --- the brief's tests ---
+# --- a match by code, a merged line, and a match by description ---
 
 def test_code_match_and_extra():
     r = match_lines(confirmation([line("KM-1", "5"), line("KM-9", "1")]), po([line("KM-1", "5"), line("KM-2", "2")]), NoDecider())
@@ -34,8 +34,8 @@ def test_merged_line(madeup_out):
     r = match_lines(doc, po_doc, NoDecider()); assert any(p.kind == "merged" and len(p.po_line_ids) == 2 for p in r.pairs)
 
 def test_description_similarity_and_uncertain():
-    # The brief's candidate "Hose 10 mm" has a similarity of 2 x 10 / 35 = 0.57 to the PO's description, below SIM_CANDIDATE,
-    # so it would be an extra line; "Hose 10 mm, 2 m" (2 x 15 / 40 = 0.75) is the candidate the test means.
+    # The shorter "Hose 10 mm" has a similarity of 2 x 10 / 35 = 0.57 to the PO's description, below SIM_CANDIDATE, so it
+    # would be an extra line; "Hose 10 mm, 2 m" (2 x 15 / 40 = 0.75) is the candidate the test means.
     po_doc = po([line("", "5", desc="Hydraulic hose 10 mm, 2 m")])
     r = match_lines(confirmation([line("", "5", desc="Hydraulic hose 10mm 2m")]), po_doc, NoDecider())
     assert r.pairs and r.pairs[0].basis == "description"
@@ -45,7 +45,7 @@ def test_description_similarity_and_uncertain():
     assert r3.pairs[0].basis == "model"
 
 
-# The tests below cover what the rulings of 29 October add to the brief's tests above, and those of the review of 30 October.
+# --- helpers: a pair, the lines in the opposite order, and a decider with scripted answers ---
 
 def pair(po_ids: list[str], doc_ids: list[str], basis: str, confidence: float, kind: str = "matched") -> Pair:
     return Pair(po_line_ids=po_ids, doc_line_ids=doc_ids, basis=basis, confidence=confidence, kind=kind)
@@ -259,9 +259,9 @@ def test_the_lines_that_codes_leave_to_the_decider_are_not_matched_by_descriptio
 
 
 def test_a_document_line_whose_own_code_is_uncertain_makes_no_pair_by_code():
-    """Final review, finding 10: an item code the reader marks uncertain is a code nobody could verify, so it never makes a
-    pair by code, not even with a description that is the PO's own: the decider is asked, and without a choice the line is
-    an uncertain pair, basis "code" with HELD_CONFIDENCE. The other lines are matched as before."""
+    """An item code the reader marks uncertain is a code nobody could verify, so it never makes a pair by code, not even
+    with a description that is the PO's own: the decider is asked, and without a choice the line is an uncertain pair,
+    basis "code" with HELD_CONFIDENCE. The other lines are matched as usual."""
     po_doc = po([line("KM-1", "5", desc=HOSE), line("KM-2", "3", desc=VALVE)])
     doc = confirmation([line("KM-1", "5", desc=HOSE), line("KM-2", "3", desc=VALVE)])
     doc.lines[0].item_code = DocValue(value="KM-1", text="KM-1", uncertain=True)
@@ -327,10 +327,10 @@ def test_a_line_with_several_candidates_left_uncertain_has_their_best_similarity
 
 
 def test_a_pair_by_description_or_by_the_model_whose_line_states_the_code_of_another_po_line_is_uncertain():
-    """Final review, finding 11: a document line whose item code states the code of another PO line (KM-1902, taken by code by
-    another line) points one of the PO's codes elsewhere, so a pair by description or by the model with PO line KM-1901 is
-    uncertain, even at a similarity of 0.96 ("2 m" against "3 m"). The supplier's own code, an item code that holds the paired
-    line's code and a line without a code are paired as before."""
+    """A document line whose item code states the code of another PO line (KM-1902, taken by code by another line) points one
+    of the PO's codes elsewhere, so a pair by description or by the model with PO line KM-1901 is uncertain, even at a
+    similarity of 0.96 ("2 m" against "3 m"). The supplier's own code, an item code that holds the paired line's code and a
+    line without a code are paired as usual."""
     three_m = "Hydraulic hose 10 mm, 3 m"
     ratio = SequenceMatcher(None, three_m.lower(), HOSE.lower()).ratio()
     assert ratio >= SIM_MATCH
@@ -505,7 +505,7 @@ def test_the_made_up_set_gives_the_line_presence_of_its_references(case_id, made
     assert r.uncertain == [] and all((p.basis, p.confidence) == ("code", 1.0) for p in r.pairs)
 
 
-# --- end to end, through the pipeline (final review, findings 10 and 11) ---
+# --- end to end, through the pipeline (an item code marked uncertain, and one that states the code of another PO line) ---
 
 def run_mu08(tmp_path, madeup_out, change):
     """MU08 (line 1 confirmed at 12.70 against 12.50, within the price threshold) read by the parser, with `change` applied to its

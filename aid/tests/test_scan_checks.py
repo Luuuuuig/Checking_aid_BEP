@@ -1,12 +1,11 @@
-"""Tests of the checks of a reading on a scan (package P31, Task 10; rows 4.1, 4.6 and 4.32 of the survey of 7 December 2026).
+"""Tests of the checks of a reading on a scan.
 
 With the setting scan_reading on, the intake places a scan by the text of its searchable copy (aid/readers/ocr_text.py) and opens its case
 with the copy and the original, and every later step reads the copy as it reads a PDF with a text layer. Three checks of the pipeline need
-text, and a scan had none for them: the check of the sources of a reading (4.1, which marks a value uncertain when it does not stand where
-it says), the pairing of the lines of the confirmation with the lines of the order by their item codes (4.6, which pairs by code only a
-line whose code is certain), and the settling of the price basis from the rows of the document (4.32, which reads the title of the price
-column and the amount of a line). These tests hold, end to end, that a scan's case gets from the same steps what the case of a PDF with
-text gets:
+text, which a scan itself does not have: the check of the sources of a reading (which marks a value uncertain when it does not stand where
+it says), the pairing of the lines of the confirmation with the lines of the order by their item codes (which pairs by code only a line
+whose code is certain), and the settling of the price basis from the rows of the document (which reads the title of the price column and
+the amount of a line). These tests hold, end to end, that a scan's case gets from the same steps what the case of a PDF with text gets:
 
 - the practice scans s01, s03, s05 (the photo) and s06 and the made-up confirmations MU09 and MU02 scanned in the test as make.py scans
   them, each placed by the intake from the watched folder with the store holding its order, read by the LLM reader over a fake client that
@@ -20,10 +19,10 @@ text gets:
   price basis printed in the title of the price column is settled from the rows of the copy, so that it is settled and not assumed, the
   title scans being the practice set of the price basis (aid/basis_practice) scanned in the test.
 
-The check with the order in hand (aid/readers/order_check.py, the reviewer's) is not given a scan. The owner chose on 7 December 2026 that a scan
-is read by the AI service from its picture and every value is checked by text recognition on the PC, and the check has no such proof: with
-scan_reading on the case of a scan holds the searchable copy first, with its record beside it, and aid/pipeline.py gives the checker no file that
-has such a record. A PDF with a text layer has none, and still goes to the checker as the reviewer built it (the last tests of this file).
+The check with the order in hand (aid/readers/order_check.py) is not given a scan. A scan is read by the AI service from its picture and every
+value is checked by text recognition on the PC, and the check has no such proof: with scan_reading on the case of a scan holds the searchable
+copy first, with its record beside it, and aid/pipeline.py gives the checker no file that has such a record. A PDF with a text layer has none,
+and still goes to the checker (the last tests of this file).
 
 No test calls an AI service or the network. The engine of aid/readers/ocr_text.py is the real one, asked once for each picture in the test
 session and answering from memory after that (Replaying), as the tests of the intake do; nothing is made up but the speed.
@@ -148,9 +147,9 @@ def run(folder: Path, madeup_out: Path, source: Path, answer: str | None, orders
     besides it) and open its case, and run that case through the pipeline: with the LLM reader over a Printing client that gives `answer`,
     or, when `answer` is None, with `reader` if one is given, else with the template parser, the reader of the settings by default; with
     `checker` as the checker of the Deps (the check with the order in hand) when one is given, none otherwise. `folder` holds the case of
-    this run alone. With `by_hand` the intake is expected to leave the scan to the buyer because its PO number was read below the
-    confidence (SCAN_NUMBER_UNFIRM; P31, fix A: a page that is read that badly does not place itself), and the case is opened for it by
-    hand, on the order 250101, with the copy and the original as the intake opens one, as the buyer places a document of the review page."""
+    this run alone. With `by_hand` the intake is expected to leave the scan to the buyer because its PO number was read below the confidence
+    (SCAN_NUMBER_UNFIRM: a page that is read that badly does not place itself), and the case is opened for it by hand, on the order 250101,
+    with the copy and the original as the intake opens one, as the buyer places a document of the review page."""
     folder.mkdir(parents=True, exist_ok=True)
     d = deps(folder, madeup_out, settings=SETTINGS.model_copy(update={"scan_reading": True}))
     for order in orders:
@@ -265,7 +264,7 @@ def test_a_scan_gets_from_the_pipeline_what_a_pdf_with_text_gets(tmp_path, madeu
     assert outcome(scan) == outcome(text)
 
 
-# --- 4.1: the sources of a reading are checked on the copy ---
+# --- the sources of a reading are checked on the copy ---
 
 @pytest.mark.parametrize("name, case_id", PRACTICE_SCANS, ids=lambda one: one.split("_")[0])
 def test_the_sources_of_a_scan_are_checked_and_not_uncertain(tmp_path, madeup_out, ocr, name, case_id):
@@ -311,7 +310,7 @@ def test_a_value_read_otherwise_goes_to_the_buyer_as_that_one_item(tmp_path, mad
     assert len(made["pairs"]) == 3 and made["uncertain_pairs"] == [] and len(made["matches"]) == 15
 
 
-# --- 4.6: the lines of a scan pair by their item codes ---
+# --- the lines of a scan pair by their item codes ---
 
 @pytest.mark.parametrize("name, case_id", PRACTICE_SCANS, ids=lambda one: one.split("_")[0])
 def test_the_lines_of_a_scan_pair_by_their_item_codes(tmp_path, madeup_out, ocr, name, case_id):
@@ -350,7 +349,7 @@ def test_a_line_whose_code_ocr_read_otherwise_is_no_pair_by_code_and_goes_to_the
     assert (made["status"], made["messages"], scan.result.write_entries) == ("review", [], []) and made["flags"] == []
 
 
-# --- 4.32: the price basis is settled from the rows of the copy ---
+# --- the price basis is settled from the rows of the copy ---
 
 def settled_part(case_id: str) -> list[tuple]:
     """The settled part of the spec of a case of the practice set of the price basis: each line's id, basis, origin, whether the basis is in
@@ -483,12 +482,12 @@ class Checking:
 
 @pytest.mark.parametrize("name, case_id", [PRACTICE_SCANS[0], PRACTICE_SCANS[2]], ids=["a scan in a PDF", "a photo"])
 def test_a_scan_with_a_checker_in_its_deps_is_read_by_the_reader_and_never_by_the_checker(tmp_path, madeup_out, ocr, name, case_id):
-    """The owner chose on 7 December 2026 that a scan is read by the AI service from its picture and every value is checked by text
-    recognition on the PC (the proof of Task 5), and the check with the order in hand has no such proof. With a checker in the Deps, the case
-    of the sharp scan s01 and that of the photo s05 (whose original is a JPEG: its copy is the PDF) hold the searchable copy first with its
-    record beside it, and the pipeline gives the checker no file: it is never asked, no step 02_order_check and no order_check.txt are
-    written, the service is sent the one request of the reader (the original, byte for byte, or the picture), the reading is the LLM reader's
-    with every value proven against the copy, and the case ends as the same scan ends in Deps that have no checker."""
+    """A scan is read by the AI service from its picture and every value is checked by text recognition on the PC (the proof of
+    aid/readers/supplier_llm.py), and the check with the order in hand has no such proof. With a checker in the Deps, the case of the sharp
+    scan s01 and that of the photo s05 (whose original is a JPEG: its copy is the PDF) hold the searchable copy first with its record beside
+    it, and the pipeline gives the checker no file: it is never asked, no step 02_order_check and no order_check.txt are written, the service
+    is sent the one request of the reader (the original, byte for byte, or the picture), the reading is the LLM reader's with every value
+    proven against the copy, and the case ends as the same scan ends in Deps that have no checker."""
     answer, checker = answer_from_spec(case_id), Checking()
     scan = run(tmp_path / "scan", madeup_out, PRACTICE / name, answer, checker=checker)
     plain = run(tmp_path / "plain", madeup_out, PRACTICE / name, answer)
@@ -504,8 +503,8 @@ def test_a_scan_with_a_checker_in_its_deps_is_read_by_the_reader_and_never_by_th
 
 def test_a_pdf_with_text_is_still_given_to_the_checker_with_scan_reading_on(tmp_path, madeup_out, ocr):
     """With the same settings (scan_reading on, the made-up set in the store), the made-up confirmation MU01 as a PDF with a text layer has
-    no searchable copy and no record: the pipeline gives its file to the checker as the reviewer built it, once. The Document and the pairs
-    are the checker's, its step and its plain text are written, and the case ends closed, as it does in test_order_check.py."""
+    no searchable copy and no record: the pipeline gives its file to the checker, once. The Document and the pairs are the checker's, its
+    step and its plain text are written, and the case ends closed, as it does in test_order_check.py."""
     checker = Checking(order_checker(StandIn(json.dumps({"answer": "All three lines match the order."}), mu01_check())))
     ran = run(tmp_path, madeup_out, madeup_out / "MU01_conf.pdf", None, checker=checker)
     [first] = ran.case.input_files

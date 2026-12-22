@@ -5,13 +5,12 @@ PDF or of PNG images. A client sends it and returns the text of the answer with 
 knows nothing of what the document is or what the schema means: aid/readers/supplier_llm.py builds the request and reads
 the answer.
 
-- AnthropicClient asks the model through the Anthropic SDK, which reads its key from ANTHROPIC_API_KEY in the environment
-  (in Colab, from Colab Secrets). It streams the answer, because the model's thinking counts toward max_tokens and a long
-  answer then needs a limit the SDK allows only on a stream. It never logs or keeps the document. It also counts the input tokens
-  of a request without running the model (count_tokens), which is how the bake-off estimates its cost before it spends any.
-  The SDK is the development client's own library, which the aid from a folder (aid/portable.py) carries since 26 November; in a
-  Python without it this module imports all the same, with the name anthropic None, and the client raises ReaderError when it is
-  used.
+- AnthropicClient asks the model through the Anthropic SDK, which reads its key from ANTHROPIC_API_KEY in the environment (in
+  Colab, from Colab Secrets). It streams the answer, because the model's thinking counts toward max_tokens and a long answer then
+  needs a limit the SDK allows only on a stream. It never logs or keeps the document. It also counts the input tokens of a
+  request without running the model (count_tokens), which is how the bake-off estimates its cost before it spends any. The SDK is
+  the development client's own library, which the aid from a folder (aid/portable.py) carries; in a Python without it this module
+  imports all the same, with the name anthropic None, and the client raises ReaderError when it is used.
 - RecordedClient replays recorded answers, one JSON file per request named by the request's digest, so that no test calls
   the model. Given a live client, it sends a request it has no answer for and records the answer.
 - A client whose route takes no pictures says so with the attribute takes_images = False (the Copilot client does); a client without

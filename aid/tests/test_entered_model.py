@@ -1,7 +1,7 @@
-"""A seeded property test of the values entered in Exact as they are laid over a version of a purchase order (Task 43, amendment 8),
-on the idea of aid/tests/test_hand_list_model.py: random sequences of events driven through the real code (the prepared writer and
-the write log as a case uses them, by_hand's mark, reopen and reconcile, hand_list.take_back, the files of the PO store) beside a
-small model of what Exact holds for each line by the marks.
+"""A seeded property test of the values entered in Exact as they are laid over a version of a purchase order, on the idea of
+aid/tests/test_hand_list_model.py: random sequences of events driven through the real code (the prepared writer and the write log as
+a case uses them, by_hand's mark, reopen and reconcile, hand_list.take_back, the files of the PO store) beside a small model of what
+Exact holds for each line by the marks.
 
 The world. One purchase order with two articles, each with a price, a delivery date and a quantity. The store holds PDF versions,
 which number the lines 1 and 2, and looks from exports, which hold the lines in the other order and number them 10 and 20, so that a
@@ -293,7 +293,7 @@ class World:
                     self.fail(f"{name}: values were replaced in the version given")
         if any(one.change.tryout for one in entered_values(self.prepared, PO)):
             self.fail("a change of a try-out counts in a supplier's case")
-        # no tick of a supplier's change stands that the order as it stands, filed after it, contradicts (the review round, W9)
+        # no tick of a supplier's change stands that the order as it stands, filed after it, contradicts
         standing = self.store.as_it_stands(PO)
         filed = filed_of(self.store, standing).timestamp()
         for key, held in said[False].items():

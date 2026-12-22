@@ -54,19 +54,19 @@ clock:
   moves it to processed/ as a handled file with one line, the outcome "set_aside" with the whole days since then, says so in
   runner.log ("set aside <file>", with its days) and names it once in the state's skipped list for the next digest, as "set aside
   after <n> days without being read" (SET_ASIDE_REASON) in place of its earlier reasons; one that cannot be moved then is tried again
-  at the next pass, and its failure logged once in a run of the loop as "set aside <file>". With the setting stuck_files_to_review on (off
-  by default; without it nothing of this paragraph's next sentences happens and no record holds the keys it names), a file that is an
-  error at STUCK_PASSES passes in a row (three; package P31, Task 12a, row 1.7 of the table of the design) becomes a review item of the tab "Beoordelen" as
-  well, "Zelf bekijken", once: a line of review_items.jsonl with the reason STUCK, the file's name and its content's sha256, which the
-  page shows with its own words (the kind "stuck" of aid/review/status.py) and the document from the watched folder, and which stays
-  an item, wherever the file goes, until the buyer notes it handled (the file is set aside after STAY_DAYS days all the same). The
-  runner counts the passes in the loop's own record of the file (`passes`, which the state does not keep, so that a restart counts
-  anew), only the passes at which the scan listed an error for the file with its content as it stood, and finds an item written for
-  this stay in review_items.jsonl before it writes one (_item_stands). Its failure to write is logged once in a run of the loop as
-  the stage "review item", and the item tried again at the next pass. Lines that
-  cannot be written wait in the loop, each with the time of its own pass, and are written before the lines of the next write, in
-  their order; the stage "intake file" is logged once in a run of the loop with the number of lines that wait, and once more when they
-  are written. They are lost only when the process ends before they could be written;
+  at the next pass, and its failure logged once in a run of the loop as "set aside <file>". With the setting stuck_files_to_review
+  on (off by default; without it nothing of this paragraph's next sentences happens and no record holds the keys it names), a file
+  that is an error at STUCK_PASSES passes in a row (three) becomes a review item of the tab "Beoordelen" as well, "Zelf bekijken",
+  once: a line of review_items.jsonl with the reason STUCK, the file's name and its content's sha256, which the page shows with its
+  own words (the kind "stuck" of aid/review/status.py) and the document from the watched folder, and which stays an item, wherever
+  the file goes, until the buyer notes it handled (the file is set aside after STAY_DAYS days all the same). The runner counts the
+  passes in the loop's own record of the file (`passes`, which the state does not keep, so that a restart counts anew), only the
+  passes at which the scan listed an error for the file with its content as it stood, and finds an item written for this stay in
+  review_items.jsonl before it writes one (_item_stands). Its failure to write is logged once in a run of the loop as the stage
+  "review item", and the item tried again at the next pass. Lines that cannot be written wait in the loop, each with the time of its
+  own pass, and are written before the lines of the next write, in their order; the stage "intake file" is logged once in a run of
+  the loop with the number of lines that wait, and once more when they are written. They are lost only when the process ends before
+  they could be written;
 - the cases that wait for their PO are checked again (_recheck_waiting), for the POs the scan filed in this pass: the number of each
   PO PDF it filed, also one the store held already, and of each PO whose look an export filed as new or changed (ScanResult
   stored_exports). At the first pass of a run of the loop every PO of the store counts as filed, so that a PO filed while the loop
@@ -89,16 +89,17 @@ clock:
   has a live successor, a case opened after it from input files of the same sha256 and of the same kind that was not itself
   finished as replaced (the newest of them, whatever its PO number and whether or not it waits: a check again cut off before it
   finished the old case opened it), the old case is finished as replaced by it and no case is opened; else a new case is opened
-  from the same input files with that PO number and the old case's sender (P26), at the pass's time but no earlier than one second after the old case was opened, or
-  the first free second after that (open_free), so that a replacement is always opened after the case it replaces, and runs in this
-  pass like any case. The old case leaves the digest's list of cases to report, and the state is saved, before it is finished as
-  replaced (finish_replaced of aid/review/close.py: closed, no supplier, the new case's id in its record), so that no end of the
-  process leaves a replaced case in that list; once it is finished, the intake file gets the line "recheck" of its document, named
-  alone, without its e-mail, with the new case's id, or the line waits in the loop as the scan's lines do. An error of one case is logged as "recheck <case id>" once in a run of the loop, as a failing case is, and the
-  others go on; a check again counts as run only when it reached the case's link, so a pass that files
-  another PO logs no recovery, and the stage of the check again only in a pass that filed a PO (at the first pass of a run, when the
-  store holds one), so that a pass that files nothing logs no recovery of the stage. The case is tried again at the next pass that
-  files its PO, or at the next start;
+  from the same input files with that PO number and the old case's sender, at the pass's time but no earlier than one second after
+  the old case was opened, or the first free second after that (open_free), so that a replacement is always opened after the case
+  it replaces, and runs in this pass like any case. The old case leaves the digest's list of cases to report, and the state is
+  saved, before it is finished as replaced (finish_replaced of aid/review/close.py: closed, no supplier, the new case's id in its
+  record), so that no end of the process leaves a replaced case in that list; once it is finished, the intake file gets the line
+  "recheck" of its document, named alone, without its e-mail, with the new case's id, or the line waits in the loop as the scan's
+  lines do. An error of one case is logged as "recheck <case id>" once in a run of the loop, as a failing case is, and the others
+  go on; a check again counts as run only when it reached the case's link, so a pass that files another PO logs no recovery, and
+  the stage of the check again only in a pass that filed a PO (at the first pass of a run, when the store holds one), so that a
+  pass that files nothing logs no recovery of the stage. The case is tried again at the next pass that files its PO, or at the next
+  start;
 - every case folder under cases_root without steps/08_result.json is run with run_case and its dispositions recorded: the cases the
   scan opened and those an earlier pass that was cut off left without a result. A case cut off after a write or a message is not
   run again: run_case finishes it as review ("run cut off after writes: check the write log"), and it is reported like any case. A
@@ -118,13 +119,13 @@ clock:
   Copilot; a failure that is the document's own (a refusal of the document, or a failure after Copilot read another case) holds
   back no other case. A case is finished as failed, "Copilot could not read this document: <error>", after three refusals of the
   document, or three failures once Copilot read another case after its first one; failures while nothing else is read never
-  finish a case (_run_cases). With the setting templates_after_service_failure on (aid/settings.py, package P31), a confirmation PDF
-  with a text layer is offered to the layout templates before such a case fails: the pipeline answers that error with a template that
-  fits and reads the document whole ("Templates after a failure of the service" in aid/pipeline.py), and the case is compared and
-  routed as any case. The service has just failed the case, so the run that finishes it asks the service nothing else: its decider
-  makes no decision (NoDecider, as with the parser), and a question that only a model could answer goes to the buyer. runner.log
-  then says "read by a layout template after <n> failures of the AI service" in place of "finished as failed after <n> failures",
-  which it says when no template reads the document, as without the setting;
+  finish a case (_run_cases). With the setting templates_after_service_failure on (aid/settings.py), a confirmation PDF with a text
+  layer is offered to the layout templates before such a case fails: the pipeline answers that error with a template that fits and
+  reads the document whole ("Templates after a failure of the service" in aid/pipeline.py), and the case is compared and routed as
+  any case. The service has just failed the case, so the run that finishes it asks the service nothing else: its decider makes no
+  decision (NoDecider, as with the parser), and a question that only a model could answer goes to the buyer. runner.log then says
+  "read by a layout template after <n> failures of the AI service" in place of "finished as failed after <n> failures", which it
+  says when no template reads the document, as without the setting;
 - every open change of a PO line on the list of changes to enter in Exact (aid/execution/by_hand.py, reconcile) is compared with its
   PO as it stands, the latest PDF version or a look from an export filed after it, when that was filed after the change was asked,
   so that a PO PDF that Exact sent after the buyer entered the change, filed by the scan, ticks it off as seen in that version; a
@@ -211,9 +212,9 @@ each message, so that building the Deps asks Microsoft nothing; an account whose
 messages are not sent (aid/messaging/microsoft_mailer.py says why). The Microsoft account of the mailer and of the mailbox is made
 of the settings' tenant and client with the store in default_secrets_dir() (aid/connections/secrets.py), whose token cache the
 review page fills when the buyer signs in; the store is made at its first use, so that one this process may not use never stops
-the command. The clock is datetime.now. The command gives run_loop its settings file, so that the
-settings are read again when the file changes. The host, how the command is started and kept running, the folder and where the
-credentials are kept follow the company's answer (aid/README.md, "Running on the company side").
+the command. The clock is datetime.now. The command gives run_loop its settings file, so that the settings are read again when the
+file changes. The host, how the command is started and kept running, the folder and where the credentials are kept follow what the
+company decides (aid/README.md, "Running on the company side").
 
 The AI service. With reader "llm" the AI service is Microsoft 365 Copilot, CopilotClient of aid/readers/copilot_client.py, asked
 with the same Microsoft account as the mailer and the mailbox: the reader is read_supplier_document over that client for a PDF or a
@@ -229,16 +230,15 @@ takes Copilot's place while the process has AID_STAND_IN=anthropic and the key i
 on: it reads with the Anthropic client, sends a document only when it is byte for byte a file of the made-up set, refuses every other
 document before anything is sent, and no model is asked for a decision (MadeUpDecider classes a made-up scan by its name).
 The two exploration services, Azure OpenAI and Anthropic's models in Microsoft Foundry (aid/readers/exploration.py), read the
-made-up documents of the package and, for the evaluation run (the owner's decision of 26 November 2026), the documents of the
-manifest of the unseen cases, behind the same guard on both ways below, never a company document, and only in the
-test mode, which is their one switch: a mailbox of one's own, to which only made-up mails are sent, may be read with them, and its
-attachments pass the same guard, while the work mailbox is never connected on a PC outside the company. Each is reached in one of
-two ways: with reader "azure_openai" or "foundry", which the settings tab writes once the service answered its test message, from
-the address and the deployment of the settings and the key that the tab keeps in the secrets store of this PC (settings_client;
-the key is read when the Deps are built, at the start and after a change of the settings file); or, for a copy started from a
-window, with reader "llm" while the process has AID_STAND_IN=azure_openai or foundry and the service's environment variables
-(stand_in_for). A refusal of either stops the command with exit code 2, as one of the stand-in does, and no model is asked for a
-decision.
+made-up documents of the package and, for the evaluation run, the documents of the manifest of the unseen cases, behind the same
+guard on both ways below, never a company document, and only in the test mode, which is their one switch: a mailbox of one's own,
+to which only made-up mails are sent, may be read with them, and its attachments pass the same guard, while the work mailbox is
+never connected on a PC outside the company. Each is reached in one of two ways: with reader "azure_openai" or "foundry", which the
+settings tab writes once the service answered its test message, from the address and the deployment of the settings and the key
+that the tab keeps in the secrets store of this PC (settings_client; the key is read when the Deps are built, at the start and
+after a change of the settings file); or, for a copy started from a window, with reader "llm" while the process has
+AID_STAND_IN=azure_openai or foundry and the service's environment variables (stand_in_for). A refusal of either stops the command
+with exit code 2, as one of the stand-in does, and no model is asked for a decision.
 """
 import argparse
 import json
@@ -414,7 +414,7 @@ class _Loop:
             if exc.kind != "test_mode":
                 _log(root, now, SETTINGS, f"SettingsRefused ({named}): the changed settings cannot be used; the settings in use are kept")
                 return
-            # The test mode switched off by hand (the gate's G2): the service stops reading at this pass, as when the switch on the
+            # The test mode switched off by hand: the service stops reading at this pass, as when the switch on the
             # settings tab is used, which writes the parser in its place.
             settings = settings.model_copy(update={"reader": "parser"})
             try:
@@ -561,11 +561,10 @@ def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[s
     so an outage or a lapse never finishes a case. A failure of Azure OpenAI, Foundry or the stand-in that reads nothing and costs
     nothing (a refused key, a rate limit reached, no connection: stand_in.failure_kind "service") is a plain CopilotError, a failure
     of the service as a whole, so the case waits and the failure counts toward no attempt. A reading of Azure OpenAI, Foundry or the
-    stand-in that failed after its request was sent (stand_in.ServiceFailed, the gate's G1) ends the case at once when waiting does
-    not mend it (final: the request refused, or an answer that is no reading), and else after COPILOT_CAP attempts in all, whether
-    or not another case was read since, so that no document is sent again at every pass without end; the count is in the state
-    file, so a restart does not start it again. A case counts as read when the model answered in its run and the service did not
-    fail it.
+    stand-in that failed after its request was sent (stand_in.ServiceFailed) ends the case at once when waiting does not mend it
+    (final: the request refused, or an answer that is no reading), and else after COPILOT_CAP attempts in all, whether or not
+    another case was read since, so that no document is sent again at every pass without end; the count is in the state file, so a
+    restart does not start it again. A case counts as read when the model answered in its run and the service did not fail it.
 
     The note on the service (COPILOT_DOWN, for the digest's line "Copilot werkt niet") is set by a failure of the service as a whole,
     with the number of cases it left waiting, and keeps the time of its first such pass; a pass that reads a case through Copilot
@@ -839,18 +838,18 @@ class _Intake:
 def _intake(root: Path, inbox: Path, state: dict, scan: ScanResult, stayed: dict[str, str | None], now: datetime, failed: set[str],
             intake: _Intake, *, stuck_to_review: bool = False) -> None:
     """Write a line to the intake file for each event of the scan (aid/review/intake.py), but of a file that stays (see the module
-    docstring) none that says the same as the last line of its document, written or waiting (O1), and no "received before" after a line
-    that told a filing (O2); set aside each file that stayed STAY_DAYS days as an error (O8), which the state's skipped list then names
-    once, for the next digest, in place of its earlier reasons (SET_ASIDE_REASON); and keep the record of each file that stays, in the
-    loop (`intake`) and, without the lines that wait, in the state under INTAKE: {"sha256": its content, or None while it cannot be read,
-    "since": the time of the pass that wrote its first line as a staying file, "written": [[file, outcome, detail], ...], the lines that
-    intake.jsonl holds}. A line that waits is added to "written" once its write succeeds (_write_intake), so that a run that ends while
-    lines wait leaves a record from which the next run writes the line of a file that still stays. `stayed` gives the content of each file
-    the record names that is in the folder, read before the scan: None for one that cannot be read. A file stays when the scan left it in
-    the folder, as an error or because it could not be moved (an error in the skipped list). Only with `stuck_to_review` (the setting
-    stuck_files_to_review, off by default) is a file that stays as an error for STUCK_PASSES passes made a review item (_leave_stuck),
-    and only then does the loop's record hold the keys "passes" and "reviewed"; without it nothing is counted, no item is written and
-    the record holds what it held before package P31."""
+    docstring) none that says the same as the last line of its document, written or waiting, and no "received before" after a line that
+    told a filing; set aside each file that stayed STAY_DAYS days as an error, which the state's skipped list then names once, for the
+    next digest, in place of its earlier reasons (SET_ASIDE_REASON); and keep the record of each file that stays, in the loop (`intake`)
+    and, without the lines that wait, in the state under INTAKE: {"sha256": its content, or None while it cannot be read, "since": the
+    time of the pass that wrote its first line as a staying file, "written": [[file, outcome, detail], ...], the lines that intake.jsonl
+    holds}. A line that waits is added to "written" once its write succeeds (_write_intake), so that a run that ends while lines wait
+    leaves a record from which the next run writes the line of a file that still stays. `stayed` gives the content of each file the record
+    names that is in the folder, read before the scan: None for one that cannot be read. A file stays when the scan left it in the folder,
+    as an error or because it could not be moved (an error in the skipped list). Only with `stuck_to_review` (the setting
+    stuck_files_to_review, off by default) is a file that stays as an error for STUCK_PASSES passes made a review item (_leave_stuck), and
+    only then does the loop's record hold the keys "passes" and "reviewed"; without it nothing is counted, no item is written and the
+    record holds what it held before the setting existed."""
     record = intake.record if intake.record is not None else state.get(INTAKE, {})
     stays = {name.split("/")[0] for name, reason in scan.skipped if reason.startswith(ERROR)}
     by_file: dict[str, list[tuple[str, str, str]]] = {}
@@ -1541,9 +1540,9 @@ def build_deps(settings: Settings, environ: Mapping[str, str], account: Microsof
 
     While `environ` has AID_STAND_IN=azure_openai or AID_STAND_IN=foundry, reader "llm" reads through the exploration reader of
     Azure OpenAI or of Anthropic's models in Microsoft Foundry instead (aid/readers/exploration.py), behind the same guard with the
-    made-up folders of the package and the documents of the unseen cases (the evaluation run, by the owner's decision of 26 November
-    2026), and the decider is MadeUpDecider as well. It is refused with ValueError outside the test mode, which is its one switch (a
-    mailbox in the settings is no refusal), and without its environment variables, which a refusal names without a value.
+    made-up folders of the package and the documents of the unseen cases (for the evaluation run), and the decider is MadeUpDecider
+    as well. It is refused with ValueError outside the test mode, which is its one switch (a mailbox in the settings is no refusal),
+    and without its environment variables, which a refusal names without a value.
 
     With reader "azure_openai" or "foundry", which the settings tab writes only once the service answered its test message, the
     reader is that exploration reader whatever `environ` holds: settings_client of aid/readers/exploration.py, behind the same
@@ -1557,7 +1556,7 @@ def build_deps(settings: Settings, environ: Mapping[str, str], account: Microsof
     at once, and a store of another kind than this process can use only once it holds a file of secrets, since before that the look
     finds no key and the key counts as missing (outside Windows, where a folder may be made with a keyring)."""
     reader, decider, lines, checker, scan_reader = read_with_parser, NoDecider(), None, None, None
-    asked = {"pack_size": True} if settings.pack_size_conversion else {}   # P31: the model is asked for the pack size exactly when the setting is on
+    asked = {"pack_size": True} if settings.pack_size_conversion else {}   # the model is asked for the pack size exactly when the setting is on
     if settings.reader in exploration.SERVICES:      # chosen on the settings tab; the key is read from the store of this PC now
         client = exploration.settings_client(settings.reader, settings, KeyLook(default_secrets_dir()), unseen_cases=True)
         reader, decider, lines, checker = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client), order_checker(client)

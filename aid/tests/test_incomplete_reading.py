@@ -55,7 +55,7 @@ def run(d, madeup_out, case: str, po_number: str, client, document: str | None =
 
 
 def parsed(tmp_path, madeup_out, case: str, po_number: str):
-    """The result of the case read by the template parser, in a folder of its own: the outcome as it was before the guard."""
+    """The result of the case read by the template parser, in a folder of its own: the outcome without the guard."""
     d = deps(tmp_path / "parsed", madeup_out)
     return run_case(open_upload_case(d.settings.cases_root, [madeup_out / f"{case}_conf.pdf"], po_number, "confirmation", d.clock()), d)
 
@@ -70,7 +70,7 @@ def outcome(r) -> tuple:
 
 
 def test_a_reading_of_5_of_the_32_lines_of_mu04_is_read_again_and_the_whole_second_reading_is_used(tmp_path, madeup_out):
-    """MU04 as the service read it on 2 December: 5 of its 32 lines, a valid answer. The 27 left out stand on the document, so the
+    """MU04 as an AI service once read it: 5 of its 32 lines, a valid answer. The 27 left out stand on the document, so the
     document is read once more; the second reading is whole and the case goes on as with a whole reading the first time. The record
     shows both readings with their tokens."""
     d = deps(tmp_path, madeup_out)
@@ -129,7 +129,7 @@ def test_a_second_reading_that_fails_leaves_the_first_reading_and_the_case_to_th
 
 
 def test_a_document_without_a_text_layer_is_not_checked(tmp_path, madeup_out):
-    """MU05 is a scan: its reading with one of its three lines is taken as it is, read once, as before the guard."""
+    """MU05 is a scan: its reading with one of its three lines is taken as it is and read once; the guard does not check it."""
     d = deps(tmp_path, madeup_out)
     recorded = json.loads(RecordedClient(RECORDED).complete(reading_request(madeup_out / "MU05_conf.pdf")).text)
     one = json.dumps(recorded | {"lines": recorded["lines"][:1]})
@@ -141,7 +141,7 @@ def test_a_document_without_a_text_layer_is_not_checked(tmp_path, madeup_out):
 
 def test_a_po_line_whose_code_stands_nowhere_on_the_confirmation_is_handled_as_before(tmp_path, madeup_out):
     """MU17: a line of the PO is not on the confirmation, so its code stands nowhere in the text. A whole reading is read once, and
-    the case is what it was: the missing line asked of the supplier."""
+    the case ends as it does without the guard: the missing line is asked of the supplier."""
     client = StandIn((whole(madeup_out, "MU17"), 900))
     c, r = run(deps(tmp_path, madeup_out), madeup_out, "MU17", "250117", client)
     plain = parsed(tmp_path, madeup_out, "MU17", "250117")
@@ -150,7 +150,7 @@ def test_a_po_line_whose_code_stands_nowhere_on_the_confirmation_is_handled_as_b
 
 
 def test_an_extra_line_on_the_confirmation_is_handled_as_before(tmp_path, madeup_out):
-    """MU18: the confirmation has a line that the PO does not have. Read once, and the case is what it was."""
+    """MU18: the confirmation has a line that the PO does not have. Read once, and the case ends as it does without the guard."""
     client = StandIn((whole(madeup_out, "MU18"), 900))
     c, r = run(deps(tmp_path, madeup_out), madeup_out, "MU18", "250118", client)
     plain = parsed(tmp_path, madeup_out, "MU18", "250118")
@@ -166,7 +166,7 @@ def test_a_merged_line_carries_the_codes_it_names(tmp_path, madeup_out):
 
 def test_the_template_reader_is_not_checked(tmp_path, madeup_out):
     """A reader that is no AI service's (the template parser) is taken as it is, also when its reading lacks lines that stand on the
-    document: read once, and the case goes as before, the missing lines asked of the supplier."""
+    document: read once, and the case goes on as without the guard, the missing lines asked of the supplier."""
     calls = []
 
     def short(path, kind):
@@ -181,8 +181,9 @@ def test_the_template_reader_is_not_checked(tmp_path, madeup_out):
 
 
 def test_a_case_that_ran_before_the_guard_opens_and_runs_again(tmp_path, madeup_out):
-    """A case folder as an earlier version left it, without the step of the guard, opens on the review page as before; run again
-    with a whole reading it writes no step of the guard, and a step file of the guard that an earlier attempt left is removed."""
+    """A case folder as an earlier version left it, without the step of the guard, opens on the review page like any other; run
+    again with a whole reading it writes no step of the guard, and a step file of the guard that an earlier attempt left is
+    removed."""
     d = deps(tmp_path, madeup_out)
     c, r = run(d, madeup_out, "MU04", "250104", StandIn((whole(madeup_out, "MU04"), 16400)))
     assert not (c.root / "steps" / NOW_STEPS).exists()

@@ -36,7 +36,7 @@ def test_retrying_writer_falls_back(tmp_path):
     assert Failing.calls == 2 and e.status == "prepared" and e.error == "503"
 
 
-# The tests below cover what the brief's rulings add to the three above.
+# The tests below cover the rules that the three above leave out.
 
 NOW = datetime(2026, 11, 10, 10, 0)
 HEADER = ["entry_id", "case_id", "po_number", "version", "line_id", "article_code", "kind", "old_value", "new_value", "document", "rule_id",
@@ -57,8 +57,8 @@ def make_entry(entry_id, op=None, status="prepared", **more) -> WriteLogEntry:
 
 
 class FakeLive:
-    """Stands in for the live writer of a later task. `script` has one item per call: None to make the change, "failed" to return
-    an entry with status "failed" (nothing written), the entry to return, or the exception to raise. Calls beyond the script make
+    """Stands in for a writer into a system. `script` has one item per call: None to make the change, "failed" to return an
+    entry with status "failed" (nothing written), the entry to return, or the exception to raise. Calls beyond the script make
     the change."""
     name = "fake_live"
 
@@ -418,7 +418,7 @@ def test_one_accepted_write_that_no_attempt_verifies_keeps_the_change_from_the_f
 
 def test_a_write_the_system_ignored_is_still_prepared(tmp_path):
     """A writer whose check reads back the value that was there before the write raises a plain WriterError: the system ignored
-    the write. That is a failed attempt as any other, and after the last one the change is prepared, as before."""
+    the write. That is a failed attempt as any other, and after the last one the change is prepared."""
     ignored = "verify: read back the value from before the write"
     primary = FakeLive(WriterError(ignored), WriterError(ignored))
     e = RetryingWriter(primary, PreparedWriter(tmp_path)).apply(make_op(), "c1", "R04", {}, NOW)

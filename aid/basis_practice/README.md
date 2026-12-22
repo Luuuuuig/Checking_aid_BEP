@@ -1,13 +1,13 @@
 # The practice set of the price basis
 
-In the timed evaluation run of 4 December 2026 the first case with the aid was a confirmation that stated its price basis only once, in the title of its price column. The reader gave no basis for any of its 31 lines, so the comparison left every price uncompared as "unknown price basis", and the run was stopped (P29). The made-up set (`aid/madeup`) prints every basis on its line, so it could not show this. This set holds ten cases, PB01 to PB10, one for each way a confirmation states its price basis; in two of them a line amount disagrees with the basis stated, in a title (PB08) and on a line (PB09). Before the price is compared, the aid settles the basis of each confirmation line in this order:
+In the timed evaluation run of 4 December 2026 the first case with the aid was a confirmation that stated its price basis only once, in the title of its price column. The reader gave no basis for any of its 31 lines, so the comparison left every price uncompared as "unknown price basis", and the run was stopped. The made-up set (`aid/madeup`) prints every basis on its line, so it could not show this. This set holds ten cases, PB01 to PB10, one for each way a confirmation states its price basis; in two of them a line amount disagrees with the basis stated, in a title (PB08) and on a line (PB09). Before the price is compared, the aid settles the basis of each confirmation line in this order:
 
 1. the basis stated on the line;
 2. the basis stated in the title of the price column, or in words for the whole document;
 3. the basis the line's own amount proves: the quantity times the net price over the basis is a money amount printed to the right of the price on the price's own text line, for exactly one basis of 1, 100 or 1000, and never for one equal to the line's quantity (see the cases);
 4. none of these: per one unit, assumed.
 
-When 1 or 2 disagrees with 3, or the title of the price column as the aid reads it states another basis than one read in a title or in words, or than one that only the line amount settled, the basis is in doubt and the price goes to the buyer; a basis stated on the line (1) is checked against its amount only. The set has cases for each of the four and for the doubt of a title and of a line. It serves the bake-off (`aid/evalscripts/bakeoff.py`), which file 03 of the run kit runs, the tests of the settlement, and the screen of the other values (below).
+When 1 or 2 disagrees with 3, or the title of the price column as the aid reads it states another basis than one read in a title or in words, or than one that only the line amount settled, the basis is in doubt and the price goes to the buyer; a basis stated on the line (1) is checked against its amount only. The set has cases for each of the four and for the doubt of a title and of a line. It serves the bake-off (`aid/evalscripts/bakeoff.py`), the tests of the settlement, and the screen of the other values (below).
 
 Nothing here comes from a real company. The suppliers are named Oefenleverancier, Übungslieferant or Practice Supplier with the case number, the PO numbers are 250401 to 250410, the item codes PB-<case><line> (PB-0101 to PB-1003), and the descriptions are generic hydraulic and fastening parts.
 
@@ -21,7 +21,7 @@ The command checks every spec, then draws every case into `out/`: `<case>_po_v1.
 
 The PO is drawn with the drawing of the made-up PO (`po_pages` of `aid/madeup/generate.py`), in the layout po_madeup, so that the aid's PO reader reads it as it reads a made-up PO; every PO line states its basis, 1. The confirmation is drawn in a layout of its own on the same drawing primitives: the spec gives its header rows, the rows of words above its table, the titles of its columns and the text of each cell, as printed. Each column is as wide as its widest text and 10 points, and a column of numbers can stand flush right.
 
-## How the bake-off and file 03 read it
+## How the bake-off reads it
 
 The bake-off reads the set as it reads the made-up set, with the folder and the specs named:
 
@@ -29,7 +29,7 @@ The bake-off reads the set as it reads the made-up set, with the folder and the 
 python3 -m aid.evalscripts.bakeoff --models azure_openai:<deployment> --set aid/basis_practice/out --spec aid/basis_practice/spec --out <file>
 ```
 
-It reads each `<case>_conf.pdf` and scores the reading against the spec's expected reading (`aid/evalscripts/score_reading.py`): the reading of a perfect reader under version 2 of the reader's prompt, before the aid settles any basis. A basis printed once, in the title of the price column or in words, is expected on every line it covers, with that title or those words as its text and their text line as its source; where the document prints no basis anywhere (PB06, PB07, PB10) none is expected. So the score measures the reader, as the bake-off of 30 November did on the made-up set, and a reader that leaves out a basis printed once loses exactly the bases of PB01 to PB05 and PB08. The guard of the exploration readers lets these documents through: `aid/basis_practice/out` is one of the made-up folders of the package (`MADE_UP_FOLDERS` of `aid/readers/stand_in.py`). File 03 of the run kit (`evaluation/run_2026-11-30` of the thesis repository) runs the same command from the copy for Windows, with `--set app\aid\basis_practice\out --spec app\aid\basis_practice\spec`, after the run on the made-up set and into a result file of its own.
+It reads each `<case>_conf.pdf` and scores the reading against the spec's expected reading (`aid/evalscripts/score_reading.py`): the reading of a perfect reader under version 2 of the reader's prompt, before the aid settles any basis. A basis printed once, in the title of the price column or in words, is expected on every line it covers, with that title or those words as its text and their text line as its source; where the document prints no basis anywhere (PB06, PB07, PB10) none is expected. So the score measures the reader, as the bake-off on the made-up set does, and a reader that leaves out a basis printed once loses exactly the bases of PB01 to PB05 and PB08. The guard of the exploration readers lets these documents through: `aid/basis_practice/out` is one of the made-up folders of the package (`MADE_UP_FOLDERS` of `aid/readers/stand_in.py`). For the evaluation run the same command is run from the folder for Windows, with `--set app\aid\basis_practice\out --spec app\aid\basis_practice\spec`, after the run on the made-up set and into a result file of its own.
 
 ## The cases
 
@@ -82,7 +82,7 @@ The spec model refuses a misspelt key, a PO number other than 2504NN, an item co
 
 The screen checks the values beside the basis on these documents: for each case the printed reading (each value as printed, with its text line as its source, and a basis only where the line itself prints one) goes through the LLM reader's own step from an answer to a Document (`_document` of `aid/readers/supplier_llm.py`), with the PDF's text lines and the case's decimal convention, and every field but the basis is compared with the expected reading. It is bounded: these documents and these fields only. `test_the_screen_finds_no_miss_in_the_values_beside_the_basis` keeps it checked, and `test_the_expected_reading_scores_every_field_and_every_source_right` does the same for the expected reading with its bases.
 
-The screen checked 358 values when the set was made (367 since PB09 got its fifth line: 70 header values, 33 lines of 8 values beside the basis, and their 33 bases) and found three that a normaliser did not read, each a form printed on these documents that its word list lacked, the kind of P29's own finding. All three are repaired in `aid/schema.py`, each with a test in `aid/tests/test_schema.py`:
+The screen checked 358 values when the set was made (367 since PB09 got its fifth line: 70 header values, 33 lines of 8 values beside the basis, and their 33 bases) and found three that a normaliser did not read, each a form printed on these documents that its word list lacked. All three are repaired in `aid/schema.py`, each with a test in `aid/tests/test_schema.py`:
 
 | Case, line | Field | Printed | The aid gave | It should give | Repair |
 |---|---|---|---|---|---|

@@ -1,8 +1,8 @@
-"""Tests of the price basis on the review page (P29, section 6 of its core spec): where the price basis of a confirmation line came
-from when its line did not state it, or that the line amount or the column title gives another basis than the one the reading gave,
-said with the price in the decision row and in the column Reden of the lists, in both languages; the bases a row takes from step 02
-of its case; and the reason of the doubt in the manual. The documents and the step files are made here, with the origin and the
-doubt of each basis set by hand as the settlement of the reader (aid/readers/price_basis.py) sets them."""
+"""Tests of the price basis on the review page: where the price basis of a confirmation line came from when its line did not state
+it, or that the line amount or the column title gives another basis than the one the reading gave, said with the price in the
+decision row and in the column Reden of the lists, in both languages; the bases a row takes from step 02 of its case; and the
+reason of the doubt in the manual. The documents and the step files are made here, with the origin and the doubt of each basis set
+by hand as the settlement of the reader (aid/readers/price_basis.py) sets them."""
 import re
 from datetime import datetime
 from html import unescape
@@ -21,7 +21,7 @@ from aid.schema import BasisDoubt, DocLine, DocValue, Document, SourceRef
 from aid.sources.upload import open_upload_case
 from aid.tests.conftest import deps
 from aid.tests.test_hand_tab import manual_sections
-from aid.tests.test_p25_review import blocks
+from aid.tests.test_unpaired_lines import blocks
 from aid.tests.test_review import decision_rows, said, shown_state
 
 NOW = datetime(2026, 11, 12, 9, 0)                                   # the clock of deps()
@@ -86,12 +86,11 @@ def made_case(cases_root: Path, lines: list[DocLine], findings: Findings, items:
     return case
 
 
-def test_the_words_are_the_specs_in_both_languages():
-    """The sentences of a basis, the clause of the conversion and the label of the doubt, word for word as the core spec gives them,
-    with the same fields in both languages, but for two later changes: the assumed basis says what the aid did, not that the document
-    states none (P29 fix round, F8), and the doubt by the line amount says what the reading gave, as the doubt by the title does, not
-    what the document states, since a basis carried from another line or cited where it is not printed is in doubt too (P29 fix wave,
-    P1)."""
+def test_the_words_of_the_basis_in_both_languages():
+    """The sentences of a basis, the clause of the conversion and the label of the doubt, word for word, with the same fields in both
+    languages. The assumed basis says what the aid did, not that the document states none, and the doubt by the line amount says what
+    the reading gave, as the doubt by the title does, not what the document states, since a basis carried from another line or cited
+    where it is not printed is in doubt too."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     keys = ("basis:title", "basis:amount", "basis:assumed", "basis:doubt_amount", "basis:doubt_title", "basis:converted",
             "reason:price basis in doubt")
@@ -146,9 +145,9 @@ def test_a_basis_in_doubt_says_both_bases():
 
 
 def test_a_basis_the_line_amount_settled_names_no_place_for_its_doubt():
-    """A basis that the line's own amount settled while the title of the price column states another (P29 fix round, F4) keeps the
-    amount as its text and the price's own row as its source, which is not where a basis was read: its doubt by the title is said
-    without a place in the decision row too (P29 fix wave, P2). A basis in doubt of any other origin, or of none, keeps its place
+    """A basis that the line's own amount settled while the title of the price column states another keeps the amount as its text
+    and the price's own row as its source, which is not where a basis was read: its doubt by the title is said without a place in
+    the decision row too. A basis in doubt of any other origin, or of none, keeps its place
     (test_a_basis_in_doubt_says_both_bases)."""
     proven = AMOUNT.model_copy(update={"uncertain": True, "doubt": BasisDoubt(basis="1", by="title", text="Prijs per stuk", source=WORDS_ROW)})
     said = {"nl": "De kolomtitel noemt prijseenheid per 1, maar de lezing gaf per 100",
@@ -177,7 +176,7 @@ def test_the_conversion_is_said_only_on_a_difference_or_a_match():
 
 def test_a_basis_on_the_line_has_no_sentence():
     """A basis stated on the price's own line, without a doubt, is said nowhere: the decision row, the point's block in the decision
-    panel of layout B and the lists show the row as they did before the price basis was settled."""
+    panel and the lists show the row as they show one without a basis."""
     plain = FlagRow(item_id="RI1", field="price", line="1", po_value="4.50", doc_value="4.80", po_source="p1 r8: " + PO_ROW.text,
                     doc_source="p1 r11: " + ON_LINE.source.text, thumbnail=None, reason="price above threshold")
     stated = plain.model_copy(update={"bases": [entry(ON_LINE, po_basis="1")]})
@@ -189,8 +188,8 @@ def test_a_basis_on_the_line_has_no_sentence():
 
 def test_the_line_is_named_only_in_a_row_of_several_lines():
     """A row of several document lines (the parts of a split line) names the line of each sentence, as the lists name a line, and a
-    row of one line does not; the decision row escapes the line's id for Markdown, and the point's block in the decision panel of
-    layout B, which escapes its text as HTML, has it as it is."""
+    row of one line does not; the decision row escapes the line's id for Markdown, and the point's block in the decision panel,
+    which escapes its text as HTML, has it as it is."""
     row = price_row(entry(ON_LINE, po_basis="100", line_id="1"), entry(ASSUMED, po_basis="1", line_id="2_a"))
     assert basis_text(row, "nl", place=False) == ["Regel 2_a: Prijseenheid aangenomen: per 1; de assistent vond er geen op de regel, in de kolomtitel of in het regelbedrag"]
     assert basis_text(row, "en", place=True) == ["Line 2\\_a: Price basis assumed: per 1; the assistant found none on the line, in the column title or in the line amount"]
@@ -202,8 +201,8 @@ def test_the_line_is_named_only_in_a_row_of_several_lines():
 
 
 def test_the_block_of_a_point_escapes_the_line_of_its_basis():
-    """The point's block in the decision panel of layout B escapes as HTML the sentence of the basis and the line it was read on,
-    in both languages, and says the line once, as plain text, without the escapes of Markdown."""
+    """The point's block in the decision panel escapes as HTML the sentence of the basis and the line it was read on, in both
+    languages, and says the line once, as plain text, without the escapes of Markdown."""
     title = TITLE.model_copy(update={"source": SourceRef(page=1, line=9, text="Prijs <per 100> & *korting*")})
     for language, place in (("nl", "pagina 1, tekstregel 9"), ("en", "page 1, text line 9")):
         block = _point_html(price_row(entry(title)), language, 2)
@@ -257,7 +256,7 @@ def test_a_price_row_takes_the_bases_of_its_document_lines_from_step_02(tmp_path
 
 def test_a_step_02_that_cannot_be_read_gives_no_bases(tmp_path):
     """The bases are read from step 02 once per view, and a step that is not there or cannot be read as a document gives none, as the
-    values entered in Exact of a step that cannot be read: the rows then say nothing of a basis, and the case shows as before."""
+    values entered in Exact of a step that cannot be read: the rows then say nothing of a basis, and the case shows all the same."""
     case = made_case(tmp_path / "cases", [DocLine(line_id="1", price_basis=TITLE)], Findings(version=None, flags=[FLAG], matches=[], uncompared=[]),
                      [ReviewItem(item_id="RI1", finding_id="F1", reason="price above threshold", field="price", po_value=FLAG.po_value,
                                  doc_value=FLAG.doc_value)], {})
@@ -275,10 +274,10 @@ def test_a_step_02_that_cannot_be_read_gives_no_bases(tmp_path):
 
 def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
     """The decision rows of the review tab, rendered by the page as test_review.py renders them: in the point's block of the decision
-    panel of layout B (_point_html, read back by said of test_review.py as a decision row said it before round 2 of the redesign)
-    the sentence of the basis stands between the values and where they were read, as a paragraph of its own (ia-point-basis) above
-    the fold "Bron", with the line it was read on as plain text escaped as HTML, and the doubt's row, which has no values, says it
-    under its reason. Merged truth of round 2 and P29: the block is HTML, no longer the Markdown of _describe."""
+    panel (_point_html, read back as one text by said of test_review.py) the sentence of the basis stands between the values and
+    where they were read, as a paragraph of its own (ia-point-basis) above the fold "Bron", with the line it was read on as plain
+    text escaped as HTML, and the doubt's row, which has no values, says it under its reason. The block is HTML, not the Markdown of
+    _describe."""
     d = deps(tmp_path, madeup_out)
     findings = Findings(version=None, flags=[FLAG], matches=[], uncompared=[DOUBTED])
     items = [ReviewItem(item_id="RI1", finding_id="F1", reason="price above threshold", field="price", po_value=FLAG.po_value,
@@ -301,16 +300,16 @@ def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
 
 
 def test_the_manual_says_where_a_basis_came_from_and_what_a_doubt_asks():
-    """MANUAL 2.4 holds the reason of the doubt with its two labels, and no longer explains "unknown price basis" as two bases that the
+    """MANUAL 2.4 holds the reason of the doubt with its two labels, and does not explain "unknown price basis" as two bases that the
     aid cannot tell apart, which the comparison converts; 2.2 quotes each sentence of a basis, the clause of the conversion and the
     label of the doubt word for word and names the step file that keeps the basis of a case that closed by itself; it says outright
-    that a basis on its own line gets no sentence and no origin in the record (P29 fix wave, C3), and it gives the doubt as another
-    basis that the line amount or the column title gives than the one read for the line, not as two bases of the confirmation, which
-    would take in two titles that disagree over a line without a basis (P3). The title puts in doubt only a basis read in a title or
-    in words, or one that the line amount settled, never one stated on the line, which is checked against its amount only; the page
-    says where a basis came from only where the aid took it from a title or words, from the amount, or assumed it; the decision row
-    cites the line where the reading placed the basis, and "de lezing" is what the aid read for the line (P29 fix wave 2, RP1, RP2,
-    RP4). The Dutch guide quotes the assumed basis and the doubt; 3.15 names the version of the reading prompt."""
+    that a basis on its own line gets no sentence and no origin in the record, and it gives the doubt as another basis that the line
+    amount or the column title gives than the one read for the line, not as two bases of the confirmation, which would take in two
+    titles that disagree over a line without a basis. The title puts in doubt only a basis read in a title or in words, or one that the
+    line amount settled, never one stated on the line, which is checked against its amount only; the page says where a basis came from
+    only where the aid took it from a title or words, from the amount, or assumed it; the decision row cites the line where the reading
+    placed the basis, and "de lezing" is what the aid read for the line. The Dutch guide quotes the assumed basis and the doubt; 3.15
+    names the version of the reading prompt."""
     manual, nl = manual_sections(), STRINGS["nl"]
     assert "A price whose basis stands on its own line gets no sentence" in manual["2.2"] and "keeps no origin" in manual["2.2"]
     assert "When the confirmation gives a line two bases" not in manual["2.2"]
@@ -355,14 +354,13 @@ LIMITS = ("first order line of the first page", "table on a later page", "second
 def test_the_manual_names_the_known_limits_of_the_price_basis():
     """MANUAL 2.2 lists, after the paragraph on the price basis, where the aid can still settle it wrongly, in the order of the
     practice set's README: where the aid reads a column title itself; a row between the titles and the first order line, read as a
-    second line of the titles; a basis only in words, read by the aid only where its words stand over the price column in such a
-    row; a title that names a unit price, which gives per 1 also under a basis stated right above the titles; the title of the unit
-    column taken for the price column's where that column does not print the quantity or unit as the reading gives it; a price per
-    10 or per 50 that states none; a basis equal to the quantity, assumed per 1 when nothing else states one; a net price column left
-    out; a title it cannot read; two titles that disagree over a line without a basis, a basis marked unreadable without its text and
-    a basis the reading gives where it is not printed, which come to the buyer by the label of their reason with no sentence on the
-    basis; and a silent price per 100 or 1000 that matches the order's price per piece (P29 fix wave: S1, S4, P3; fix wave 2: RS1,
-    RS3, RP2, RP3)."""
+    second line of the titles; a basis only in words, read by the aid only where its words stand over the price column in such a row;
+    a title that names a unit price, which gives per 1 also under a basis stated right above the titles; the title of the unit column
+    taken for the price column's where that column does not print the quantity or unit as the reading gives it; a price per 10 or per
+    50 that states none; a basis equal to the quantity, assumed per 1 when nothing else states one; a net price column left out; a
+    title it cannot read; two titles that disagree over a line without a basis, a basis marked unreadable without its text and a
+    basis the reading gives where it is not printed, which come to the buyer by the label of their reason with no sentence on the
+    basis; and a silent price per 100 or 1000 that matches the order's price per piece."""
     section, nl, en = manual_sections()["2.2"], STRINGS["nl"], STRINGS["en"]
     limits = section[section.index("**Known limits of the price basis.**"):section.index("**The four decisions.**")]
     assert section.index("**The price basis.**") < section.index("**Known limits of the price basis.**")
@@ -373,14 +371,14 @@ def test_the_manual_names_the_known_limits_of_the_price_basis():
 
 
 def test_the_manual_counts_a_line_without_a_basis_as_per_one_only_for_a_confirmation():
-    """MANUAL 3.17 no longer says that a line without a basis counts as per one in every comparison: the order's lines without a basis
-    are per one in the comparison of a confirmation, and a cart is compared with the order as it stands (P29 fix wave, P5)."""
+    """MANUAL 3.17 does not say that a line without a basis counts as per one in every comparison: the order's lines without a basis
+    are per one in the comparison of a confirmation, and a cart is compared with the order as it stands."""
     section = manual_sections()["3.17"]
     assert "in the comparison a line without a basis counts as per one either way" not in section
     assert "in the comparison of a confirmation an order line without a basis counts as per one either way" in section
 
 
-# --- the price basis in layout B outside the block of a single point (the checks of the merge of P29 into round 2) ---
+# --- the price basis in the decision panel outside the block of a single point ---
 
 UNPAIRED_PRICE = Uncompared(field="price", po_line_ids=["1"], doc_line_ids=["1"], reason="match uncertain")
 UNPAIRED_QUANTITY = Uncompared(field="quantity", po_line_ids=["1"], doc_line_ids=["1"], reason="match uncertain")
@@ -396,10 +394,10 @@ ELSEWHERE = {"nl": ("1 prijs buiten de punten hierboven is vergeleken met een pr
 
 
 def test_the_block_of_a_line_that_could_not_be_paired_says_the_basis_of_its_price():
-    """The block of a line that could not be paired (P25, _group_html) says what the price item of its line says of its basis, as the
+    """The block of a line that could not be paired (_group_html) says what the price item of its line says of its basis, as the
     block of a single point does: a paragraph of its own (ia-point-basis) after the sentence of the cause and before the candidate
     lines, with the line it was read on as plain text, escaped as HTML, in both languages. Without the rows of the group the block is
-    as it was, and a basis stated on the line says nothing."""
+    the same but for that paragraph, and a basis stated on the line says nothing."""
     group = PointGroup(1, ("RI1", "RI2"), 1, "missing")
     title = TITLE.model_copy(update={"source": SourceRef(page=1, line=9, text="Preis <je 100> & Stück")})
     candidates = {"RI1": ([DocLine(line_id="1", description=DocValue(value="Klem", text="Klem"))],
@@ -411,7 +409,7 @@ def test_the_block_of_a_line_that_could_not_be_paired_says_the_basis_of_its_pric
         block = _group_html(group, candidates, language, rows)
         sentence = f'<p class="ia-point-basis">{SAID[language]["title"]} ({place}): Preis &lt;je 100&gt; &amp; Stück</p>'
         assert block.count('class="ia-point-basis"') == 1 and sentence in block, block
-        assert block.index('<p class="ia-point-values">') < block.index(sentence) < block.index('<dl class="ia-p25-lines">')
+        assert block.index('<p class="ia-point-values">') < block.index(sentence) < block.index('<dl class="ia-unpaired-lines">')
         assert "<je 100>" not in block
         assert _group_html(group, candidates, language) == _group_html(group, candidates, language, []) == block.replace(sentence, "")
         stated = [rows[0].model_copy(update={"bases": [entry(ON_LINE)]}), rows[1]]
@@ -493,9 +491,9 @@ def test_the_page_draws_the_count_of_the_prices_under_a_basis_from_elsewhere(tmp
 
 
 def test_a_price_whose_basis_is_in_doubt_marks_its_line_on_the_document(tmp_path, monkeypatch):
-    """A price item whose basis is in doubt (K01) is not compared and has no values, so the documents marked none of its lines; the
-    view now marks the line of the confirmation it names, by its unit price as step 02 read it, so that the buyer finds the line the
-    block's head and its sentence of the basis name."""
+    """A price item whose basis is in doubt (K01) is not compared and has no values by which a line of the documents could be
+    marked; the view marks the line of the confirmation it names, by its unit price as step 02 read it, so that the buyer finds the
+    line the block's head and its sentence of the basis name."""
     import aid.review.app as app
     asked = []
     monkeypatch.setattr(app, "_marks", lambda path, pages, read, ocr=None: asked.append(list(read)) or [])

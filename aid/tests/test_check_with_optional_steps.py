@@ -1,13 +1,13 @@
-"""Tests of the check with the order in hand (aid/readers/order_check.py, the reviewer's) beside the steps of package P31 that stand between
-the reading and the comparison (aid/pipeline.py), for the case in which the checker gives the Document and the pairs.
+"""Tests of the check with the order in hand (aid/readers/order_check.py) beside the optional steps that stand between the reading and the
+comparison (aid/pipeline.py), for the case in which the checker gives the Document and the pairs.
 
 When the checker gave them, the model has read the confirmation with the order in hand: it reports each line in the terms of the order line
 (its unit, its price basis), converts packs, and divides a line that combines several order lines over them, and the ids of its lines are the
-ids its pairs name. The steps of P31 then stand as follows, which these tests hold, each on a practice confirmation of aid/practice and a
+ids its pairs name. The optional steps then stand as follows, which these tests hold, each on a practice confirmation of aid/practice and a
 checker whose answers are chosen (no model is asked, nothing leaves the PC):
 
-- Task 13's split of a combined line (setting combined_lines) is not made: it would give the line other ids than its pair names, and the
-  model has divided the line itself. A step file 04_combined.json that an earlier attempt of the case left is removed.
+- the split of a combined line (setting combined_lines) is not made: it would give the line other ids than its pair names, and the model
+  has divided the line itself. A step file 04_combined.json that an earlier attempt of the case left is removed.
 - the pack size (setting pack_size_conversion) is not settled on the document, as its price basis is not, since the model converted the
   pack and its lines stand in the unit of the order; nothing is converted twice, and the step 05_pack_size is not written.
 - the check of a line total (setting proven_by_amounts) runs on the document as it runs on any reading: a line that prints a total and
@@ -140,7 +140,7 @@ def test_the_pairs_of_the_check_are_not_paired_again_in_the_supplier_s_own_words
     assert (match["unmatched_po"], match["extra_doc"]) == (["2"], ["2"])
 
 
-# --- the record of the text recognition beside the file, read by the check only with scan_reading on (second reading of P31, finding 2) ---
+# --- the record of the text recognition beside the file, read by the check only with scan_reading on ---
 
 
 TOTAL_ANSWER = answer_of("253120", "S41", line("1", "1 KM-3120 Kogelkraan DN32 10 st 12,50 1 16-11-2026", value("10", "10"), value("12.50", "12,50"),
@@ -149,8 +149,8 @@ TOTAL_ANSWER = answer_of("253120", "S41", line("1", "1 KM-3120 Kogelkraan DN32 1
 
 def case_with_sidecar(tmp_path, madeup_out, sidecar: str, **settings):
     """The practice confirmation a01_total_equals.pdf copied to a folder of its own with a record of text recognition beside it that holds
-    `sidecar` (the reviewer's probe_ocr_off.py), opened as a case with a checker whose model answers the question and the form (the
-    answers are those of any reading: the tests look at whether the checker was asked and at what the case does)."""
+    `sidecar`, opened as a case with a checker whose model answers the question and the form (the answers are those of any reading: the
+    tests look at whether the checker was asked and at what the case does)."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update=settings))
     d.store.add(PRACTICE / "amounts" / "po_253120.pdf")
     model = StandIn(json.dumps({"answer": "As asked."}), TOTAL_ANSWER)
@@ -164,9 +164,9 @@ def case_with_sidecar(tmp_path, madeup_out, sidecar: str, **settings):
 
 def test_with_scan_reading_off_the_check_never_reads_a_record_beside_the_file(tmp_path, madeup_out):
     """With scan_reading off a record of text recognition beside a PDF means nothing: a PDF with a `<name>.ocr.json` next to it, whatever
-    that file holds (here one that cannot be read), is checked with the order in hand as any PDF is, as before package P31 (the reviewer's
-    probe_ocr_off.py: at the first build of the package the case failed and the checker was asked 0 times). The checker is asked
-    (the question and the form), the step 02_order_check says it was used, and the case does not fail on the record."""
+    that file holds (here one that cannot be read), is checked with the order in hand as any PDF is (an earlier version read the record
+    all the same: the case failed and the checker was asked 0 times). The checker is asked (the question and the form), the step
+    02_order_check says it was used, and the case does not fail on the record."""
     d, case, model = case_with_sidecar(tmp_path, madeup_out, "{}", scan_reading=False)
     result = run_case(case, d)
     assert result.error is None and result.status != "failed" and len(model.requests) == 2
@@ -174,11 +174,11 @@ def test_with_scan_reading_off_the_check_never_reads_a_record_beside_the_file(tm
 
 
 def test_with_scan_reading_on_a_record_that_cannot_be_read_is_a_copy_the_check_leaves_to_the_reader(tmp_path, madeup_out):
-    """With scan_reading on a record that cannot be read marks a copy whose record is unreadable (ruling of the second reading of P31):
-    the order check is left out for it, as for any searchable copy of a scan, since a model's reading of it could not be proven against
-    the record that it must be proven against; the checker is not asked, no step 02_order_check stands, and the check itself does not
-    fail the case. What becomes of the copy is the reader's and the nets' own matter (they read the record again and a copy whose
-    record cannot be read is a case the aid could not finish, listed for the buyer as every failed case is), as before this fix."""
+    """With scan_reading on a record that cannot be read marks a copy whose record is unreadable: the order check is left out for it,
+    as for any searchable copy of a scan, since a model's reading of it could not be proven against the record that it must be proven
+    against; the checker is not asked, no step 02_order_check stands, and the check itself does not fail the case. What becomes of the
+    copy is the reader's and the nets' own matter (they read the record again and a copy whose record cannot be read is a case the aid
+    could not finish, listed for the buyer as every failed case is)."""
     d, case, model = case_with_sidecar(tmp_path, madeup_out, "{}", scan_reading=True)
     result = run_case(case, d)
     assert model.requests == [] and not (case.root / "steps" / "02_order_check.json").exists()

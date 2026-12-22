@@ -1,8 +1,8 @@
-"""Tests of Beoordelen in layout B (round 2 of the page redesign, plan of 4 December 2026, Task 2): three columns in one row, the case
-list (a radio list that feeds today's dropdown "Zaak", which stays as a hidden carrier), the documents stacked in the middle with the
-comparison folded under them, and the decision panel on the right with "Zaak afsluiten" at its foot; the short decision words, the line
-of what is left, the case title, the view without a case, and the language switch. Every handler of today keeps its wiring: what is
-new is new handlers, chained after today's or bound beside them."""
+"""Tests of the tab "Beoordelen" in three columns in one row: the case list (a radio list that feeds the dropdown "Zaak", which stays
+as a hidden carrier), the documents stacked in the middle with the comparison folded under them, and the decision panel on the right
+with "Zaak afsluiten" at its foot; the short decision words, the line of what is left, the case title, the view without a case, and
+the language switch. The handlers of "Zaak" and of the case keep their wiring: the case list, the title and the lines of the panel
+have handlers of their own, chained after those or bound beside them."""
 import json
 import re
 from datetime import timedelta
@@ -16,7 +16,7 @@ from aid.review.i18n import STRINGS
 from aid.review.page import _decision_choices
 from aid.tests.conftest import deps
 from aid.tests.test_review import LATER, NOW, by_elem_id, decision_rows, laid_out, name_of, run, sending_page, shown_state
-from aid.tests.test_round2_frame import _rule
+from aid.tests.test_page_frame import _rule
 
 SHORT = {"nl": ("Overnemen", "Houden", "Vragen", "Onopgelost"), "en": ("Take over", "Keep", "Ask", "Unresolved")}
 DECISIONS = ("confirm", "keep", "ask", "unresolved")
@@ -64,12 +64,12 @@ def followers(page, name: str) -> dict[str, list[str]]:
 
 
 def test_the_work_row_has_cases_docs_and_panel_in_that_order(tmp_path, madeup_out):
-    """Design section 6: under the strip one row (#review-work) of three columns, the case list (#review-cases, about 220 px), the
-    documents (#review-docs) and the decision panel (#review-panel, 388 px); the view without a case (#review-none) stands where the
-    documents and the panel stand while no case is chosen. The case list holds its heading "Zaken" with "Lijst vernieuwen", the list
-    itself and today's dropdown "Zaak", hidden as a carrier; the documents hold the case's evidence (#review-evidence); the panel holds
-    the case title, the case's decisions (#review-case) and, at its foot, "Zaak afsluiten" with its answer (#review-close). The page
-    library's own minimum width of a column and its growth are set per column, so that the style rules set the widths."""
+    """Under the strip stands one row (#review-work) of three columns, the case list (#review-cases, about 220 px), the documents
+    (#review-docs) and the decision panel (#review-panel, 388 px); the view without a case (#review-none) stands where the documents
+    and the panel stand while no case is chosen. The case list holds its heading "Zaken" with "Lijst vernieuwen", the list itself and
+    the dropdown "Zaak", hidden as a carrier; the documents hold the case's evidence (#review-evidence); the panel holds the case
+    title, the case's decisions (#review-case) and, at its foot, "Zaak afsluiten" with its answer (#review-close). The page library's
+    own minimum width of a column and its growth are set per column, so that the style rules set the widths."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
     work = parts["review-work"]
@@ -96,7 +96,7 @@ def test_the_work_row_has_cases_docs_and_panel_in_that_order(tmp_path, madeup_ou
 
 
 def test_the_documents_stand_before_the_decisions_in_the_page(tmp_path, madeup_out):
-    """P25 point 1: the documents first. In the page's order (the reading order of a narrow window) the purchase order stands above the
+    """The documents come first: in the page's order (the reading order of a narrow window) the purchase order stands above the
     supplier's document, both before the decisions and the close; the two frames are stacked in a column (#review-documents), each as
     high as the column gives it (the gallery's height 100 percent), and the lists of the comparison stand in the fold under them."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
@@ -114,9 +114,9 @@ def test_the_documents_stand_before_the_decisions_in_the_page(tmp_path, madeup_o
 
 
 def test_the_case_list_feeds_the_hidden_case_choice(tmp_path, madeup_out):
-    """The case list (#review-case-list, a radio list) is fed with the choices of today's dropdown "Zaak", in the same order with the
+    """The case list (#review-case-list, a radio list) is fed with the choices of the dropdown "Zaak", in the same order with the
     same values, each named on two short lines. A pick in the list (its input, which the page's own updates do not fire) sets the
-    dropdown by the new handler case_list_picked, so that show, case_framed and every other listener of "Zaak" keep their wiring."""
+    dropdown by the handler case_list_picked, so that show, case_framed and every other listener of "Zaak" keep their wiring."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
     assert isinstance(parts["review-case-list"], gradio.Radio) and "ia-scroll" in parts["review-case-list"].elem_classes
@@ -139,11 +139,11 @@ def test_the_case_list_feeds_the_hidden_case_choice(tmp_path, madeup_out):
 
 
 def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_out):
-    """Review Focus 1: the case list and the hidden dropdown never disagree. case_list_followed gives the list the dropdown's choices and
-    its value, on the change of "Zaak" and chained after every listener whose output is "Zaak": the page's load, "Lijst vernieuwen",
-    the language switch, the timer (with the tab's select), "Oudste zaak openen" and "Volgende zaak openen", "Zaak afsluiten", "Als
-    afgehandeld noteren", "Als bevestiging bij deze inkooporder openen" (package P31, Task 7) and the reads after those presses. It takes the case as the browser sent it, as the timer does, so that a
-    case a close has just taken out of the list is no refusal; and it skips the queue."""
+    """The case list and the hidden dropdown never disagree. case_list_followed gives the list the dropdown's choices and its value,
+    on the change of "Zaak" and chained after every listener whose output is "Zaak": the page's load, "Lijst vernieuwen", the language
+    switch, the timer (with the tab's select), "Oudste zaak openen" and "Volgende zaak openen", "Zaak afsluiten", "Als afgehandeld
+    noteren", "Als bevestiging bij deze inkooporder openen" and the reads after those presses. It takes the case as the browser sent
+    it, as the timer does, so that a case a close has just taken out of the list is no refusal; and it skips the queue."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     follow = handler_of(page, "case_list_followed")
     assert bound(page, "case_list_followed") == ([("Zaak", "change")], ["Zaak", "Taal"], ["review-case-list"])
@@ -152,7 +152,7 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
     feeding = {getattr(f.fn, "__name__", "") for f in page.fns.values() if dropdown in f.outputs} - {"case_list_picked", "all_cases_opened"}
     assert feeding == {"opened", "refreshed", "relabel", "queue_ticked", "close", "oldest_opened", "handled_marked", "queue_after_close",
                        "case_rechecked",
-                       "item_placed"}                     # the last: "Als bevestiging bij deze inkooporder openen" (package P31, Task 7)
+                       "item_placed"}                     # the last: "Als bevestiging bij deze inkooporder openen"
     for name in feeding:
         for key, after in followers(page, name).items():
             if dropdown in page.fns[key].outputs:
@@ -163,8 +163,8 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
 
 def test_a_case_that_left_the_list_stays_chosen_in_the_list(tmp_path, madeup_out):
     """A case on screen that left the list (closed in another browser tab) stays chosen in the case list until another case is
-    chosen, in the same place as in today's dropdown (kept), named on two short lines as any case of the list, its status saying
-    why it left ("S07 · 1 punt · 12-11 09:00, afgesloten"); the dropdown's line of a case that left the list says why, as today."""
+    chosen, in the same place as in the dropdown (kept), named on two short lines as any case of the list, its status saying why it
+    left ("S07 · 1 punt · 12-11 09:00, afgesloten"); the dropdown's line of a case that left the list says why too."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     one, _ = run(d, madeup_out, "MU07", "250107")
     decide(one, "RI1", "keep")
@@ -178,15 +178,15 @@ def test_a_case_that_left_the_list_stays_chosen_in_the_list(tmp_path, madeup_out
 
 
 def test_the_case_list_tells_the_page_the_group_of_each_case(tmp_path, madeup_out):
-    """After the second reader: the page's script drew the headings of the case list from the words of each label's second line in
-    the language of the switch, so that during a switch, while the labels were still in the old language, failed cases counted as
-    cases for review; and a case that left the list kept the one-line name of the dropdown and counted as a case for review, under a
-    second heading "Ter beoordeling". The list now tells its groups itself, in its classes, which come in the same answer as its
-    labels: ia-groups- with one letter per case in the list's order (r a case for review, f a failed case, l a document left to the
-    buyer, g a case on screen that left the list) and ia-lang- with the language of its labels. A case that left the list reads on
-    two lines as any case, its state on the second ("S05 · mislukt, door u afgehandeld"), under a heading of its own without a
-    count ("Niet meer op de lijst"); the case title says the state too, read again after the timer and "Lijst vernieuwen" as the
-    list is. The list's frame fades out at its foot (ia-fade)."""
+    """The case list tells its groups itself, in its classes, which come in the same answer as its labels: ia-groups- with one
+    letter per case in the list's order (r a case for review, f a failed case, l a document left to the buyer, g a case on screen
+    that left the list) and ia-lang- with the language of its labels. A script that read the groups from the words of each label's
+    second line, in the language of the switch, would count failed cases as cases for review during a switch, while the labels are
+    still in the old language, and a case that left the list would count as a case for review, under a second heading "Ter
+    beoordeling". A case that left the list reads on two lines as any case, not by the one-line name of the dropdown, its state on
+    the second ("S05 · mislukt, door u afgehandeld"), under a heading of its own without a count ("Niet meer op de lijst"); the case
+    title says the state too, read again after the timer and "Lijst vernieuwen" as the list is. The list's frame fades out at its
+    foot (ia-fade)."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
@@ -207,7 +207,7 @@ def test_the_case_list_tells_the_page_the_group_of_each_case(tmp_path, madeup_ou
     assert title.startswith("## Purchase order 250105 · S05\n\n") and en["case_failed_handled"] in title
     [ticked] = followers(page, "queue_ticked").values()            # the timer and "Lijst vernieuwen" bring the title up to date
     assert "case_titled" in ticked and "case_list_followed" in ticked
-    block = look.PAGE_JS[look.PAGE_JS.index("// layout B of Beoordelen"):]
+    block = look.PAGE_JS[look.PAGE_JS.index("// Beoordelen: the case list and the decision panel"):]
     assert "ia-groups-" in block and "ia-lang-" in block and json.dumps(nl["review_list_gone"], ensure_ascii=False) in block
 
 
@@ -225,24 +225,24 @@ def test_the_panel_stacks_its_parts_and_scrolls_up_and_down(tmp_path, madeup_out
 
 
 def test_the_case_list_is_one_stop_for_the_keyboard():
-    """After the second reader: the page library gives each radio of the case list a name of its own, so that each case was a stop of
-    the Tab key and the arrow keys did nothing. The page's script makes the list one stop, as a radio group of the browser is: only
-    the chosen case (or the first) takes the Tab key (tabIndex 0, the others -1), and the arrow keys move to the case above or under
-    it and choose it. A long name (a document's file, a supplier's name without spaces) wraps inside the list's width, so that the
-    list does not scroll sideways."""
-    block = look.PAGE_JS[look.PAGE_JS.index("// layout B of Beoordelen"):]
+    """The page library gives each radio of the case list a name of its own, so that by itself each case would be a stop of the Tab
+    key and the arrow keys would do nothing. The page's script makes the list one stop, as a radio group of the browser is: only the
+    chosen case (or the first) takes the Tab key (tabIndex 0, the others -1), and the arrow keys move to the case above or under it
+    and choose it. A long name (a document's file, a supplier's name without spaces) wraps inside the list's width, so that the list
+    does not scroll sideways."""
+    block = look.PAGE_JS[look.PAGE_JS.index("// Beoordelen: the case list and the decision panel"):]
     assert "keydown" in block and "ArrowDown" in block and "ArrowUp" in block and "tabIndex" in block
     assert _rule(look.REVIEW_CSS, "#review-case-list .wrap > label")["overflow-wrap"] == "break-word"
 
 
 def test_the_all_cases_table_scrolls_inside_its_frame():
-    """Found in the repair after the second reader: the table of all cases never scrolled inside itself. The page library holds the
-    fold's content as a plain block and keeps each block from scrolling by a style of its own, so the table's frame had no height
-    and ran on under the fold, which scrolled with the table's head, and the fade of ia-fade on that frame hid the table. The frame
-    of the table now fills the fold (its column 100 percent of the fold's content, the frame and the table's own box as flex
-    columns), and the inner box of the table, which carries ia-scroll and ia-fade as well, scrolls under its fixed head and fades out
-    at its foot; the outer frame neither fades nor holds a padding. Under 1100 px, where the fold is as high as what it holds, the
-    frame has a height of its own, and the fold's content and the frame's column are as high as the frame."""
+    """The table of all cases scrolls inside its frame. The page library holds the fold's content as a plain block and keeps each
+    block from scrolling by a style of its own, so that the table's frame would have no height and run on under the fold, which would
+    scroll with the table's head, and the fade of ia-fade on that frame would hide the table. So the frame of the table fills the
+    fold (its column 100 percent of the fold's content, the frame and the table's own box as flex columns), and the inner box of the
+    table, which carries ia-scroll and ia-fade as well, scrolls under its fixed head and fades out at its foot; the outer frame
+    neither fades nor holds a padding. Under 1100 px, where the fold is as high as what it holds, the frame has a height of its own,
+    and the fold's content and the frame's column are as high as the frame."""
     css = look.REVIEW_CSS
     assert _rule(css, "#review-none #review-all > div:has(#review-all-table) > .column")["height"] == "100%"
     frame = _rule(css, "#review-none #review-all-table")
@@ -255,22 +255,22 @@ def test_the_all_cases_table_scrolls_inside_its_frame():
 
 
 def test_the_comparison_tables_scroll_sideways_in_the_fold():
-    """After the second reader: in the middle column the eight columns of a list of the comparison were squeezed into about 670 px,
-    their heads cut ("P", "Re", "Inkoop"). Each table keeps the width it had under the documents before layout B, so that no head is
-    cut, and the fold scrolls sideways (the page library's block of the table scrolls by itself)."""
+    """In the middle column the eight columns of a list of the comparison would be squeezed into about 670 px, their heads cut ("P",
+    "Re", "Inkoop"). So each table is at least 1240 px wide, no head is cut, and the fold scrolls sideways (the page library's block
+    of the table scrolls by itself)."""
     assert _rule(look.REVIEW_CSS, "#review-comparison .table-container")["min-width"] == "1240px"
 
 
 def test_a_decided_point_names_its_decision():
-    """The design and the picture beoordelen-b show the decision taken as a point's state word ("Overnemen"), not a general word: the
-    block holds a word of its own in the state of a decided point (ia-point-word, "Besloten" until the page's script writes the short
-    word of the chosen choice in it, at the load, whenever the page renders anew and at a choice)."""
+    """A decided point shows the decision taken as its state word ("Overnemen"), not a general word: the block holds a word of its
+    own in the state of a decided point (ia-point-word, "Besloten" until the page's script writes the short word of the chosen choice
+    in it, at the load, whenever the page renders anew and at a choice)."""
     from aid.review.page import _point_html
     row = FlagRow(item_id="RI1", field="price", line="1", po_value="1", doc_value="2", po_source="", doc_source="", thumbnail=None,
                   reason="price above threshold")
     html = _point_html(row, "nl", 1)
     assert f'<span class="ia-point-word">{STRINGS["nl"]["point_decided"]}</span>' in html
-    block = look.PAGE_JS[look.PAGE_JS.index("// layout B of Beoordelen"):]
+    block = look.PAGE_JS[look.PAGE_JS.index("// Beoordelen: the case list and the decision panel"):]
     assert ".ia-point-word" in block
 
 
@@ -290,11 +290,11 @@ def test_the_short_words_keep_the_stored_values(tmp_path, madeup_out):
 
 
 def test_each_short_word_carries_its_full_sentence():
-    """Each short word has today's full sentence as its title ("Waarde van de leverancier overnemen", ...), in the page's language:
-    the page's script (its block of layout B at the end of PAGE_JS) sets the title of each choice of a point in the decision panel
+    """Each short word has its full sentence as its title ("Waarde van de leverancier overnemen", ...), in the page's language: the
+    page's script (its block of Beoordelen at the end of PAGE_JS) sets the title of each choice of a point in the decision panel
     from the full sentences of both languages, which i18n.py gives it, at the load, whenever the page renders anew and at the
     language switch. The stored values stay the keys."""
-    block = look.PAGE_JS[look.PAGE_JS.index("// layout B of Beoordelen"):]
+    block = look.PAGE_JS[look.PAGE_JS.index("// Beoordelen: the case list and the decision panel"):]
     titles = {language: {decision: STRINGS[language][decision] for decision in DECISIONS} for language in ("nl", "en")}
     assert json.dumps(titles, ensure_ascii=False) in block
     assert "#review-panel .decision-row" in block and "setAttribute('title'" in block and "MutationObserver" in block
@@ -305,8 +305,8 @@ def test_each_short_word_carries_its_full_sentence():
 def test_the_left_line_counts_after_each_choice(tmp_path, madeup_out):
     """The line under "Zaak afsluiten" (#review-left) says what is left to decide on the case: "Nog 3 punten te besluiten.", "Nog 1 punt
     te besluiten.", and once all is decided "Alles is besloten: u kunt de zaak afsluiten."; nothing without a case, on a document left
-    to the buyer, and on a case that is not in review. It is filled by the new handler left_counted, chained after show and after the
-    save of each point's choice, so that no output is added to today's save."""
+    to the buyer, and on a case that is not in review. It is filled by a handler of its own, left_counted, chained after show and after
+    the save of each point's choice, so that the save itself has no output for it."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU06", "250106")
@@ -329,7 +329,7 @@ def test_the_left_line_counts_after_each_choice(tmp_path, madeup_out):
 
 def test_the_comparison_fold_counts_the_three_lists(tmp_path, madeup_out):
     """Under the documents the three lists stand in one closed fold (#review-comparison), whose label counts them: "Vergelijking ·
-    Afwijkingen 0 · Niet te vergelijken 3 · Overeenkomsten 13", in the page's language, by the new handler comparison_counted, chained
+    Afwijkingen 0 · Niet te vergelijken 3 · Overeenkomsten 13", in the page's language, by the handler comparison_counted, chained
     after show; a case that was not compared and no case show no fold."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     parts = by_elem_id(page)
@@ -380,9 +380,9 @@ def test_no_case_shows_the_all_cases_table_and_oldest(tmp_path, madeup_out):
 
 
 def test_a_long_case_keeps_the_close_in_view(tmp_path, madeup_out):
-    """Review Focus 3: a case of eight points. The decision panel is a frame that scrolls inside itself (ia-scroll) and holds the
-    points; "Zaak afsluiten" and the line of what is left stand outside the points, at the panel's foot, sticky, so that they stay
-    in view while the points scroll; the page does not scroll."""
+    """A case of eight points: the decision panel is a frame that scrolls inside itself (ia-scroll) and holds the points; "Zaak
+    afsluiten" and the line of what is left stand outside the points, at the panel's foot, sticky, so that they stay in view while
+    the points scroll; the page does not scroll."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
     page = build_app(d)
@@ -402,9 +402,9 @@ def test_a_long_case_keeps_the_close_in_view(tmp_path, madeup_out):
 
 
 def test_a_point_shows_its_number_heading_state_values_and_source(tmp_path, madeup_out):
-    """Each point's block in the panel (the picture beoordelen-b): its number, its heading and its state word ("Te besluiten", or
-    "Besloten" once a choice stands, which the style rules read from the checked choice), the values in one line, the reason, and a
-    fold "Bron" that holds today's two source lines. Every text of a document is escaped."""
+    """Each point's block in the panel holds its number, its heading and its state word ("Te besluiten", or "Besloten" once a
+    choice stands, which the style rules read from the checked choice), the values in one line, the reason, and a fold "Bron" that
+    holds the two source lines. Every text of a document is escaped."""
     nl = STRINGS["nl"]
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
@@ -431,7 +431,7 @@ def test_a_point_shows_its_number_heading_state_values_and_source(tmp_path, made
 
 def test_the_case_title_names_the_order_and_its_points(tmp_path, madeup_out):
     """The panel's title (#review-case-title): "Inkooporder 250106 · S06" and under it "3 punten · binnengekomen 12-11-2026 09:00", by
-    the new handler case_titled, chained after show; nothing without a case."""
+    the handler case_titled, chained after show; nothing without a case."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU06", "250106")
     state = shown_state(page, c)
@@ -444,11 +444,11 @@ def test_the_case_title_names_the_order_and_its_points(tmp_path, madeup_out):
     assert "case_titled" in shown
 
 
-def test_the_language_switch_relabels_layout_b(tmp_path, madeup_out):
-    """The words of layout B follow the language switch by one new listener (review_b_relabelled, without the queue, taking the case
-    as the browser sent it), which answers in one request, as the switch has many listeners already: the heading of the case list,
-    the case title, the comparison's label and the line of what is left; the case list follows the relabel of "Zaak"; the points'
-    short words follow the rendering of the rows, which reads the language."""
+def test_the_language_switch_relabels_the_three_columns(tmp_path, madeup_out):
+    """The words of the three columns follow the language switch by one listener of their own (review_b_relabelled, without the
+    queue, taking the case as the browser sent it), which answers in one request, as the switch has many listeners already: the
+    heading of the case list, the case title, the comparison's label and the line of what is left; the case list follows the relabel
+    of "Zaak"; the points' short words follow the rendering of the rows, which reads the language."""
     _, d, page, _ = sending_page(tmp_path, madeup_out)
     assert bound(page, "review_b_relabelled") == ([("Taal", "change")], ["Taal", "Zaak", "State"],
                                                   ["review-cases-title", "review-case-title", "review-comparison", "review-left",
@@ -476,15 +476,15 @@ def test_the_language_switch_relabels_layout_b(tmp_path, madeup_out):
 
 @pytest.mark.parametrize("name", ["REVIEW_CSS"])
 def test_review_css_keeps_the_bans(name):
-    """The bans of PAGE_CSS hold for layout B's rules: no hex colour, no !important, no overflow: hidden, no clip-path, no
-    prefers-color-scheme and nothing fetched; every colour, ground and shadow a style variable, and every corner (border-radius) a
-    style variable or none; a rule inside @media names no root."""
+    """The bans of PAGE_CSS hold for the rules of the tab Beoordelen: no hex colour, no !important, no overflow: hidden, no
+    clip-path, no prefers-color-scheme and nothing fetched; every colour, ground and shadow a style variable, and every corner
+    (border-radius) a style variable or none; a rule inside @media names no root."""
     css = getattr(look, name)
     assert css.strip() and css in look.PAGE_CSS
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", re.sub(r"#[a-z][\w-]*", "", css))
     for banned in ("!important", "overflow: hidden", "clip-path", "prefers-color-scheme", "http", "url(", "rgb(", "rgba(", "@import", "hsl("):
         assert banned not in css, banned
-    from aid.tests.test_round2_frame import _blocks
+    from aid.tests.test_page_frame import _blocks
     for media, rules in _blocks(css).items():
         for head, body in rules:
             for key, value in body.items():

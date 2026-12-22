@@ -128,9 +128,9 @@ def test_a_prepared_folder_lets_the_loop_open_a_case_by_itself(tmp_path, capsys)
     assert "no case run" in capsys.readouterr().out
     settings = load_settings(out / "settings.json")
     assert settings.po_store_root.exists() and len(list(settings.po_store_root.iterdir())) >= 21
-    # The made-up set sends nothing by its settings, not by the absence of a mailbox (ruling S4 of the review round of Task 44):
-    # the prepared folder says send_via "file", so that a sign-in made on its settings tab sends nothing either, and the mailer of
-    # the runner and of the page writes files by choice.
+    # The made-up set sends nothing by its settings, not by the absence of a mailbox: the prepared folder says send_via "file", so
+    # that a sign-in made on its settings tab sends nothing either, and the mailer of the runner and of the page writes files by
+    # choice.
     mailer = build_deps(settings, {}).mailer
     assert settings.send_via == "file" and type(mailer).__name__ == "FileMailer" and mailer.unrouted is None
     assert mailer.out_dir == settings.cases_root / "outbox"

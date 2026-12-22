@@ -24,7 +24,7 @@ SPECS = {spec.case_id: spec for spec in load_specs(MADEUP / "spec")}
 EXPORT_MAP = {field: field for field in EXPORT_COLUMNS}                  # the made-up export names its columns after the aid's fields
 
 
-# --- the brief's tests ---
+# --- the main rules, one test each ---
 
 def test_price_basis_and_decimal_comma():
     po_doc = po([line("KM-1", "3", "12.35", basis="1")]); doc = confirmation([line("KM-1", "3", "1234.50", basis="100")])
@@ -63,7 +63,7 @@ def test_incoterm_missing():
     f = compare(match_lines(doc, po_doc, NoDecider()), doc, po_doc, "confirmation"); assert any(x.field == "required_info" for x in f.flags)
 
 
-# The tests below cover the rulings given with the task, on top of the brief's tests above.
+# --- helpers: the findings of two small documents, the items of one field, and a line to compare ---
 
 def compared(doc, po_doc, kind="confirmation") -> Findings:
     """The findings of `doc` against `po_doc`, their lines matched without a decider."""
@@ -87,7 +87,7 @@ def priced(qty: str, price: str | None, basis: str | None = "1", unit: str | Non
     return [line("KM-1", qty, price, basis=basis, unit=unit, **values)]
 
 
-# --- net_unit_price and the price (ruling 1) ---
+# --- net_unit_price and the price ---
 
 def test_net_unit_price_on_the_line_s_own_basis_and_on_another():
     per_100 = line("KM-1", "200", "12.50", basis="100")
@@ -154,8 +154,8 @@ def test_a_price_basis_on_one_side_only_is_unknown():
 
 
 def test_a_currency_the_po_states_and_the_document_does_not_is_never_a_match():
-    """Final review, finding 31: a currency the document does not state cannot be shown to be the PO's, so its price is not
-    compared, whether the numbers agree or not. A PO that states none, or both stating the same, compares as before."""
+    """A currency the document does not state cannot be shown to be the PO's, so its price is not compared, whether the
+    numbers agree or not. With a PO that states none, or both stating the same, the price is compared."""
     for price in ("12.50", "12.70"):
         f = compared(confirmation(priced("3", price)), po(priced("3", "12.50"), currency="EUR"))
         assert only(f, "price") == ("uncompared", "currency missing") and only(f, "quantity") == ("match", "3")
@@ -195,7 +195,7 @@ def test_quantities_are_compared_as_numbers():
     assert (flag.field, flag.detail, flag.po_value.value, flag.doc_value.value) == ("quantity", "different", "10", "12")
 
 
-# --- units (ruling 2) ---
+# --- units ---
 
 def test_a_unit_missing_on_the_document():                                                                         # MU13
     f = compared(confirmation(priced("4", "12.50", unit=None)), po(priced("4", "12.50")))
@@ -220,7 +220,7 @@ def test_the_same_unit_and_a_po_line_without_a_unit():
     assert fields(None, None) == [("match", "12.50"), ("match", "4"), ("uncompared", "no PO unit")]     # neither states a unit
 
 
-# --- merged and split pairs (rulings 3 and 4) ---
+# --- merged and split pairs ---
 
 def test_a_merged_pair_is_not_compared():                                                                          # MU19
     po_doc = po([line("KM-1", "4", "24.00", basis="1", unit="pc", date="2026-11-16"),
@@ -266,7 +266,7 @@ def test_a_split_pair_with_a_part_that_states_no_unit_or_no_quantity():
     assert [(x.field, x.doc_line_ids, x.detail) for x in f.flags] == [("quantity", ["2"], "missing on the document")]
 
 
-# --- required information (ruling 5) ---
+# --- required information ---
 
 def test_the_incoterm_of_the_confirmation():
     def required(po_term, doc_term, uncertain=False):
@@ -282,7 +282,7 @@ def test_the_incoterm_of_the_confirmation():
     assert (flag.po_line_ids, flag.doc_line_ids, flag.po_value.value, flag.doc_value.value) == ([], [], "DAP Rotterdam", "FCA Venlo")
 
 
-# --- delivery dates (ruling 6) ---
+# --- delivery dates ---
 
 def test_the_details_of_a_delivery_date():
     def delivery(doc_date, po_date="2026-11-16"):
@@ -310,7 +310,7 @@ def test_date_matches_takes_a_week_from_monday_to_friday_and_a_range_with_both_e
             date_matches(po_value, doc_value)
 
 
-# --- the version and the order of the findings (rulings 7 and 8) ---
+# --- the version and the order of the findings ---
 
 def test_the_version_is_the_one_the_po_prints():
     doc = confirmation([line("KM-1", "1")])
@@ -350,7 +350,7 @@ def test_uncertain_pairs_take_their_place_in_po_order():
     assert [m.po_line_ids for m in f.matches] == [["1"]] * 4 + [["3"]] * 4 and f.flags == []
 
 
-# --- uncertain values, uncertain matches and the cart (ruling 9) ---
+# --- uncertain values, uncertain matches and the cart ---
 
 def test_an_uncertain_value_on_either_side_is_never_compared():
     po_doc = po(priced("3", "12.50", date="2026-11-16"), currency="EUR")
@@ -369,7 +369,7 @@ def test_an_uncertain_value_on_either_side_is_never_compared():
 
 
 def test_two_lines_the_decider_puts_on_one_po_line_are_one_split_pair():
-    # Before Task 10's fix the two choices were two matched pairs, and each gave a quantity Match of 10.
+    # In an earlier version the two choices were two matched pairs, and each gave a quantity Match of 10.
     po_doc = po([line("", "10", unit="pc", desc="Hydraulic hose 10 mm, 2 m")])
     doc = confirmation([line("", "10", unit="pc", desc="Hose 10 mm, 2 m"), line("", "10", unit="pc", desc="Hose 10mm 2m")])
     match = match_lines(doc, po_doc, FakeDecider("1", 0.95))
@@ -439,7 +439,7 @@ def test_a_flagged_field_leaves_the_other_fields_of_its_line_compared():
     assert [m.field for m in f.matches] == ["unit", "line_presence"] and f.uncompared == []
 
 
-# --- the made-up set (ruling 10) ---
+# --- the made-up set ---
 
 def made_up_case(case_id: str, madeup_out: Path, tmp_path: Path):
     """The perfect reading of a made-up case, the PO it is compared with (the PDF of the version it answers, or a cart's

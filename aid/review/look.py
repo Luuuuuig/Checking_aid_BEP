@@ -387,10 +387,10 @@ button.secondary:disabled {{ background: {SURFACE_2}; border-color: {LINE_STRONG
 }}
 """
 
-# The settings redesign of 3 December 2026 (docs/superpowers/plans/2026-12-03-settings-redesign-build.md). Its new rules name
+# The style variables. The rules of the settings tab, of the page's frame and of the tabs below name
 # colours, corners and the shadow only as the style variables below (var(--ia-...)), never as a value, so that a look of
-# aid/review/looks.py restyles them by setting the variables on <html data-look="...">. Here they take today's tokens, which is the
-# look "standaard": the rail of the settings tab is today's surface with today's ink, its chosen item in the accent tint with the
+# aid/review/looks.py restyles them by setting the variables on <html data-look="...">. Here they take the tokens above, which is the
+# look "standaard": the rail of the settings tab is the page's surface with its ink, its chosen item in the accent tint with the
 # accent as its mark. The tones are those of TONES: the colour of the words and the tint of the ground.
 IA_TOKENS_CSS = f"""
 :root {{
@@ -428,8 +428,8 @@ IA_TOKENS_CSS = f"""
 }}
 """
 
-# The style rules of each lane of the build, one constant per lane, each written by that lane only and joined into PAGE_CSS below
-# in this order. Five blank lines stand between two of them, so that two lanes at work at the same time change different lines.
+# The style rules of the settings tab, one constant per part, joined into PAGE_CSS below in this order. Five blank lines stand
+# between two of them.
 
 # The bar: the tool's name, the page tabs as pills, the chip of the test mode and the language switch on one line of 56 px. The page
 # tabs are the page library's own list, pulled up into the line of the head (#page-head) after the name, as wide as its tabs and at
@@ -444,7 +444,7 @@ IA_TOKENS_CSS = f"""
 # fit (with 3 px inside the list for the focus ring), so that at 200 percent the first screen of a section shows its content. The fields of a section stand at most 760 px wide. Every colour, corner and shadow is a style
 # variable; a look may set --ia-rail-<tone> for the state words on a dark rail. The rules of the page library that the rail undoes
 # (the tab list as a row, the underline of the chosen tab, the measuring copies of the list) name class names of gradio 6.31.0.
-# lane of Task 2, the frame and the rail: the bar, the page tabs as pills, the settings tab as a rail beside its content
+# part of the settings tab, the frame and the rail: the bar, the page tabs as pills, the settings tab as a rail beside its content
 RAIL_CSS = """
 #page-head { height: 56px; padding: 0; gap: 12px; flex-wrap: nowrap; border-image: linear-gradient(var(--ia-surface), var(--ia-surface)) fill 0 // 100vmax 100vmax 0; box-shadow: 0 1px 0 0 var(--ia-line), -50vmax 1px 0 0 var(--ia-line), 50vmax 1px 0 0 var(--ia-line); }
 #page-head > .block.page-title { flex: 1 1 auto; width: auto; min-width: 176px; }
@@ -499,10 +499,10 @@ RAIL_CSS = """
 
 
 
-# The section "Uw regels" (Task 3): each field a form row (ia-row), its label and its short help line at the left (the page library's
+# The section "Uw regels": each field a form row (ia-row), its label and its short help line at the left (the page library's
 # help of a field, styled as ia-help, the class of a short help line that later sections write themselves) and the field at the
 # right, a number or a time in a narrow field (ia-row-narrow) with its unit after it (ia-unit, its word by ia-unit-<unit>), and
-# today's full help folded under it in a <details> (ia-more, in its own block ia-more-block) that holds both languages, of which the
+# the full help folded under it in a <details> (ia-more, in its own block ia-more-block) that holds both languages, of which the
 # root's is shown; a changed field marked "Gewijzigd, nog niet opgeslagen" with a dot, a refused one "Niet opgeslagen" with its edge
 # in the colour of a problem and the words of its problem (ia-problem-<kind>) under it, both in the field's own column right under
 # its box; the save bar (ia-savebar) at the foot of the section, in view while the section scrolls, with the count of the changes,
@@ -514,7 +514,7 @@ RAIL_CSS = """
 # prefix before the rules inside one. The words of the marks, the problems and the units are strings of the root in the page's
 # language, which the load script names on <html>: Dutch unless English is chosen.
 # The page library draws a text field as a label holding its name, its help and its box (in an input-container), and a choice as a
-# fieldset holding the same; both are laid out as a grid, which names class names of gradio 6.31.0. A tick (the two switches of P26)
+# fieldset holding the same; both are laid out as a grid, which names class names of gradio 6.31.0. A tick (the two switches beside the rules)
 # is a checkbox-container with its name in a label-text, and its help under it: its name is set in the weight of the other rules'
 # names, and a changed tick carries the mark "Gewijzigd, nog niet opgeslagen" after its name.
 _RULE_UNIT_NAMES = ("percent", "euro", "days", "cases", "working-days")
@@ -535,7 +535,7 @@ _RULES_MARK = ("order: 2; flex: 0 0 auto; width: max-content; max-width: var(--i
                "border-radius: var(--ia-radius-s); font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ia-ink);")
 
 
-# lane of Task 3, Uw regels: the form rows, the short help lines, the save bar and the marks of a changed or refused field
+# part of the settings tab, Uw regels: the form rows, the short help lines, the save bar and the marks of a changed or refused field
 RULES_CSS = f"""
 :root {{ --ia-savebar-room: 208px; {_rules_words("nl")} }}
 :root[lang="en"] {{ {_rules_words("en")} }}
@@ -606,14 +606,14 @@ fieldset.block.ia-row.ia-refused::before {{ content: var(--ia-rules-refused); gr
 
 # The head of the section "Leveranciers" holds the help line and "Leverancier toevoegen" at its right; below it the search with its
 # count and the table (suppliers-list) stand beside the form of one supplier (supplier-form), one column that stays in view while a
-# long table scrolls, and that goes below the table where the window has no room for both (at 200 percent). The table of today and
-# the page's dropdown are kept as the carriers of what the handlers of today show, and hidden (ia-hidden-carrier). The table of HTML
+# long table scrolls, and that goes below the table where the window has no room for both (at 200 percent). The page library's table and
+# the page's dropdown are kept as the carriers of what the handlers show, and hidden (ia-hidden-carrier). The table of HTML
 # (aid/review/page.py, suppliers_table_html): hairlines, a tinted head, rows of 36 px, the chosen row in the accent tint, a muted
 # word for what is missing; the question before a removal in the tint of the problem tone with its edge. The table keeps the width
 # of its column (its columns are laid out by its head: the lead time and the two ticks at widths that hold their heads on two lines,
 # the name a share of the rest, the address the remainder), so that a long name or address wraps in its own column, a word wrapped
 # before it is broken, and no column goes behind a scroll bar. Colours, corners and shadows are style variables only.
-# lane of Task 4, Leveranciers: the table of the suppliers, its search and the question before a removal
+# part of the settings tab, Leveranciers: the table of the suppliers, its search and the question before a removal
 SUPPLIERS_CSS = """
 #suppliers-head { align-items: flex-start; gap: 16px; flex-wrap: nowrap; }
 #suppliers-head > .column { min-width: 0; }
@@ -670,7 +670,7 @@ SUPPLIERS_CSS = """
 
 
 
-# The section "Postvak en AI" (aid/review/page.py, plan of 3 December 2026, Task 5): the three status rows on top (mailbox-status) as
+# The section "Postvak en AI" (aid/review/page.py): the three status rows on top (mailbox-status) as
 # ruled rows of a label, the state's icon and word with its detail under it, and the action at the right; the five steps as folds
 # between hairlines, no card boxes, each label led by the mark of its class beside its words: a check (ia-step-done), "!" (ia-step-
 # attention), a cross (ia-step-problem, as the circle with a cross of a status row of a problem) or "i" (ia-step-info, a step that the
@@ -678,7 +678,7 @@ SUPPLIERS_CSS = """
 # kept above it for the focus as under the bar of "Uw regels" (the root's rule stands outside any @media rule, for the reason given
 # there); the tick box of template_first and the code of the browser extension as form rows. In a window below 900 px (a narrow
 # window, or 200 percent zoom) a status row stands as one column. Colours, corners and shadows are style variables only.
-# lane of Task 5, Postvak en AI: the status rows and the folded steps
+# part of the settings tab, Postvak en AI: the status rows and the folded steps
 MAILBOX_CSS = """
 #mailbox-status { max-width: 760px; margin-top: 4px; }
 #mailbox-status .html-container { padding: 0; }
@@ -730,16 +730,16 @@ MAILBOX_CSS = """
 
 
 
-# The section "Koppeling met Exact" (Task 6): the overview's heading "Stand van de koppeling" with "Stand vernieuwen" at its right, the
+# The section "Koppeling met Exact": the overview's heading "Stand van de koppeling" with "Stand vernieuwen" at its right, the
 # state lines as rows under a strong rule, each with hairlines between them (its label at the left, its value or the icon and word of
 # its state, a muted detail), and under the heading "Inrichting" one row per part with its state and a button in the style of a link
 # that opens it; the switch of the test mode under the last row. A part's view: the way back in the style of a link with a chevron,
 # the title, the stepper (three steps, the one shown filled in the accent tint with its number on the accent), the steps, the
 # sample of part 1 in a column beside the fields that goes below them where the window has no room for both (a row that wraps), the
-# buttons "Vorige stap" and "Volgende stap", and the save bar of Task 3 (ia-savebar) with "Testen", the save and its answer. The
+# buttons "Vorige stap" and "Volgende stap", and the save bar (ia-savebar) with "Testen", the save and its answer. The
 # state words carry the colour of their tone beside their icon; a value that is no state has no icon. Colours, corners and shadows
 # are style variables only; the selectors begin at the section (exact-block), so that the page library's own button rules give way.
-# lane of Task 6, Koppeling met Exact: the overview, the part views and their steps
+# part of the settings tab, Koppeling met Exact: the overview, the part views and their steps
 EXACT_CSS = """
 #exact-block .html-container { padding: 0; }
 #exact-state-head { align-items: center; flex-wrap: nowrap; gap: 16px; max-width: 760px; }
@@ -805,14 +805,14 @@ EXACT_CSS = """
 
 
 
-# The section "Stand van de assistent" (Task 7): its lead in muted words; the state as status rows under a strong rule, hairlines
+# The section "Stand van de assistent": its lead in muted words; the state as status rows under a strong rule, hairlines
 # between them, each its label at the left and at the right the icon and word of its state in the colour of its tone over its detail
 # in muted words (a row that tells a problem says what to do there); "Stand van de assistent vernieuwen" with its answer beside it,
 # the answer in ink with the mark of information, as it tells only when the button was pressed; and the log as a quiet box (the
 # second surface, a hairline edge, the lines in a monospace font of the PC) with its label as the heading of the box and its note in
 # muted words right under it. In a window below 900 px (a narrow window, or 200 percent zoom) a row stands as one column. Colours,
 # corners and shadows are style variables only.
-# lane of Task 7, Stand van de assistent: its status rows and the log
+# part of the settings tab, Stand van de assistent: its status rows and the log
 STATE_CSS = """
 #assistant-status { max-width: 760px; }
 #assistant-status .html-container { padding: 0; }
@@ -852,13 +852,12 @@ STATE_CSS = """
 
 PAGE_CSS += IA_TOKENS_CSS + RAIL_CSS + RULES_CSS + SUPPLIERS_CSS + MAILBOX_CSS + EXACT_CSS + STATE_CSS
 
-# The style rules of each lane of round 2 of the redesign (plan of 4 December 2026), one constant per lane, each written by that lane
-# only and joined into PAGE_CSS below, after those of round 1, in this order. Five blank lines stand between two of them, so that two
-# lanes at work at the same time change different lines.
+# The style rules of the page around the settings tab, one constant per part, joined into PAGE_CSS below, after those of the settings
+# tab, in this order. Five blank lines stand between two of them.
 
-# lane of round 2, Task 1, the frame: the page in the window's height, the frames that scroll inside, the strip, the narrow window
+# part of the page, the frame: the page in the window's height, the frames that scroll inside, the strip, the narrow window
 FRAME_CSS = """
-/* The frame (design sections 5 and 9). The page is one frame of the window's height: the page library's room above and under the
+/* The frame. The page is one frame of the window's height: the page library's room above and under the
    page and its width of at most 1280 px are taken off (the one rule that names its container, besides the container's own), so
    that the bar of 56 px stands at the top of the window and the content of a tab is the window's height less the bar's, which
    the tab's column fills. No part of a tab is squeezed to fit (a fold or a block that cuts off what overflows it would be cut):
@@ -869,10 +868,10 @@ FRAME_CSS = """
    its top; ia-fade a frame that runs on, faded out over its last 28 px, with as much room under its last line. The strip of
    Beoordelen is one line of 44 px: its counts and the assistant's problems as status words, each the icon of its tone and its
    words, no filled pill (a problem keeps its tint), "Stand van de assistent openen" a quiet button at its right, and its last
-   line an element of its own (#review-strip-meta), which the lane of Beoordelen places at the foot of the case list. The strip
-   is a plain band with one hairline under it, no card, in every look: round 1 drew its row as a card, which each new look
+   line an element of its own (#review-strip-meta), which REVIEW_CSS places at the foot of the case list. The strip
+   is a plain band with one hairline under it, no card, in every look: the rules above draw its row as a card, which each new look
    repaints under its root, so the band's rule names the row by two ids, which outrank a look's root and one id. Below 1366 px,
-   and so at 1280 x 720, the decision panel is 360 px (the settings' rail is 240 px there by round 1's rules, which stand);
+   and so at 1280 x 720, the decision panel is 360 px (the settings' rail is 240 px there by RAIL_CSS);
    below 1100 px Beoordelen is one column in the order of the page (the case list as one row that scrolls sideways, the
    documents, the decisions), with "Zaak afsluiten" at the window's foot, and a control that takes the keyboard's focus is
    scrolled into view with room for that bar under it. A rule inside @media names no root, as the page library keeps only its
@@ -931,20 +930,20 @@ FRAME_CSS = """
 
 
 
-# lane of round 2, Task 2, Beoordelen in layout B: the case list, the documents and the decision panel
+# part of the page, Beoordelen: the case list, the documents and the decision panel
 REVIEW_CSS = """
-/* Layout B of Beoordelen (design section 6, the pictures beoordelen-b). Under the strip one row (#review-work) fills the rest of
+/* Beoordelen. Under the strip one row (#review-work) fills the rest of
    the tab: the case list (#review-cases, 220 px, on the ground of the rail of each look), the documents (#review-docs) and the
    decision panel (#review-panel, 388 px, 360 px under 1366 px by the frame's rule); while no case is chosen the view without a case
    (#review-none) stands where the documents and the panel stand. Which shows is read from what the page holds: the page library
    leaves a hidden part out of the page, so a case is chosen while #review-case is in it. The panel stands without a case while it
    holds the answer of a close. Only the list, the document frames, the table of all cases and the panel scroll, inside themselves.
    The case list is a radio list drawn as a list of two short lines per case, the radio's dot kept for the keyboard but not drawn,
-   the chosen case on the rail's mark; today's dropdown "Zaak" stays as a hidden carrier. A point in the panel is a block of its
+   the chosen case on the rail's mark; the dropdown "Zaak" stays as a hidden carrier. A point in the panel is a block of its
    own with no line under it: its number, heading and state word, its values, its reason and the fold of its sources over the
    choice in short words as one segmented control, the tick and the note under it. The state word shows "Te besluiten" until a
-   choice stands and the decision taken after (the page's script writes it). Two ids outrank the cards of round 1 and their repaint
-   in each look. After the second reader: the page library's columns wrap and grow by their scale, so the panel says it does not
+   choice stands and the decision taken after (the page's script writes it). Two ids outrank the cards of the rules above and their
+   repaint in each look. The page library's columns wrap and grow by their scale, so the panel says it does not
    wrap and its two parts do not grow (scale 0 in page.py), and so stack, the close at the panel's foot; the case list and the table
    of all cases fade out at their foot (ia-fade, the list's own padding giving the room under its last line), a long name wraps
    inside the list, and the tables of the comparison keep the width they had under the documents, the fold scrolling sideways. The
@@ -952,7 +951,7 @@ REVIEW_CSS = """
    of all cases scrolls in its inner box (which carries ia-scroll and ia-fade too), its frame filling the fold. Below 1100 px the page is
    one column as high as its content, where the open fold, which fills the column in a wide window (flex 1 1 0), had a height of 8 px at
    200 percent zoom and showed none of its lists: there it is as high as its lists up to three quarters of the window and scrolls inside
-   itself (P31, Task 8, since the pack size, a line total and a scan are said in the lists of the fold). */
+   itself (the pack size, a line total and a scan are said in the lists of the fold). */
 #review-work { flex: 1 1 0; min-height: 0; flex-wrap: nowrap; gap: 0; align-items: stretch; }
 #review-cases { flex: 0 0 220px; width: 220px; max-width: 220px; min-width: 0; min-height: 0; gap: 0; padding: 8px 8px 10px; color: var(--ia-rail-ink); background: var(--ia-rail); border-radius: var(--ia-radius-l); box-shadow: 0 0 0 1px var(--ia-line); }
 #review-cases-head { flex: none; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 6px 8px; }
@@ -1032,10 +1031,10 @@ REVIEW_CSS = """
 #review-panel .decision-what .ia-point-values { padding-left: 26px; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
 #review-panel .decision-what .ia-point-reason { padding-left: 26px; }
 #review-panel .decision-what .ia-point-basis { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
-/* What a point says of how its values were found (P31, Task 8): the pack size that converted its line, and a value read from a scan with the two
+/* What a point says of how its values were found: the pack size that converted its line, and a value read from a scan with the two
    readings of a value that the proof of the scan refused; text of a document, so a long word breaks at the edge. */
 #review-panel .decision-what .ia-point-pack, #review-panel .decision-what .ia-point-scan, #review-panel .decision-what .ia-point-check { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
-/* The field that places a document (P31, Task 11): the order and its reason are one long text; room for the arrow, and an ellipsis where it is cut. */
+/* The field that places a document: the order and its reason are one long text; room for the arrow, and an ellipsis where it is cut. */
 #review-place-choice input { text-overflow: ellipsis; padding-right: 36px; }
 #review-panel p.ia-basis-note { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 18px; overflow-wrap: break-word; color: var(--ia-ink); }
 #review-panel .decision-what .ia-point-source { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
@@ -1043,13 +1042,12 @@ REVIEW_CSS = """
 #review-panel .decision-what .ia-point-source > p { margin: 2px 0 0; overflow-wrap: break-word; }
 #review-panel .decision-row:has(input:checked) .ia-point-open { display: none; }
 #review-panel .decision-row:not(:has(input:checked)) .ia-point-decided { display: none; }
-/* The block of a line that could not be paired (P25, Task 3 part B): its two candidate lines as the picture beoordelen-b-mu10
-   draws them, the side's name quiet in a column of its own and each value whole; and a block whose items were decided one by one
+/* The block of a line that could not be paired: its two candidate lines, the side's name quiet in a column of its own and each value whole; and a block whose items were decided one by one
    (decision-settled) decided, though none of its choices is marked. */
-#review-panel .decision-what .ia-p25-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; margin: 2px 0 0; padding-left: 26px; font-size: 13px; line-height: 18px; }
-#review-panel .decision-what .ia-p25-lines > dt { color: var(--ia-muted); }
-#review-panel .decision-what .ia-p25-lines > dd { margin: 0; min-width: 0; color: var(--ia-ink); }
-#review-panel .decision-what .ia-p25-lines .ia-p25-value { white-space: nowrap; }
+#review-panel .decision-what .ia-unpaired-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; margin: 2px 0 0; padding-left: 26px; font-size: 13px; line-height: 18px; }
+#review-panel .decision-what .ia-unpaired-lines > dt { color: var(--ia-muted); }
+#review-panel .decision-what .ia-unpaired-lines > dd { margin: 0; min-width: 0; color: var(--ia-ink); }
+#review-panel .decision-what .ia-unpaired-lines .ia-unpaired-value { white-space: nowrap; }
 #review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-open { display: none; }
 #review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-decided { display: inline-flex; }
 #review-panel .decision-row .form { padding: 0; background: none; border: 0; box-shadow: none; }
@@ -1073,11 +1071,11 @@ REVIEW_CSS = """
 #review-panel:has(#review-gone .prose p) .ia-point-state { display: none; }
 #review-panel:has(#review-gone .prose p) #review-close > .row:first-child { display: none; }
 #review-panel:has(#review-gone .prose p) #review-left { display: none; }
-/* The replies of the suppliers above the decisions (P31, Task 9): each reply a quiet block on the tint with its sender and its time
+/* The replies of the suppliers above the decisions: each reply a quiet block on the tint with its sender and its time
    above its text, which stands as it was written (its line breaks kept, a long word broken at the edge), and the names of its
    attachments in a list under it; a reply that holds no text, or a file that cannot be read, is one sentence in the same block. */
 #review-panel #review-replies { min-width: 0; }
-/* The reasons under the field that places a document (P31, second reader's finding 9): the field's choices are short, and the whole reason of
+/* The reasons under the field that places a document: the field's choices are short, and the whole reason of
    each order stands here, one line to each, wrapped at the edge of the panel instead of cut off at 1366 pixels. */
 #review-panel #review-place-why { min-width: 0; }
 #review-panel #review-place-why .ia-place-why-head { margin: 4px 0 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
@@ -1091,7 +1089,7 @@ REVIEW_CSS = """
 #review-panel .ia-reply-time { white-space: nowrap; }
 #review-panel .ia-reply-files-head { margin: 8px 0 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
 #review-panel .ia-reply-files { margin: 0; padding-left: 18px; font-size: 13px; line-height: 18px; color: var(--ia-ink); overflow-wrap: break-word; }
-/* The help beside a point (P31, part 12c): the closed fold of the other prices of a price's article, in the type of the fold "Bron"
+/* The help beside a point: the closed fold of the other prices of a price's article, in the type of the fold "Bron"
    under it, and under a point "no lead time known for the supplier" or "no address for the supplier" a row of its own, indented
    as the point's text is, with the line that says what to do, the field and its button side by side, and the note of the press. */
 #review-panel .decision-what .ia-point-earlier { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
@@ -1137,29 +1135,29 @@ REVIEW_CSS = """
 
 
 
-# The settings tab made compact (round 2, Task 4, design section 7), so that each section fits one window of 1366 x 768: no line
+# The settings tab made compact, so that each section fits one window of 1366 x 768: no line
 # between rows and no box around a group, the full width of the section, the rows of "Uw regels" as a label (292 px; 236 px below
 # 1366 px), the field with its unit (316 px: a number's field of 84 px, then its unit) and the short help line with its "?"
 # (PAGE_JS), whose fold opens as a popover under the line; the digest, "vanaf" and its time on one row, the help of the time and
 # of "Uiterlijk" as a short line of these rules (the field's own help stays in the page for a screen reader, at a font size of 0,
 # and in full behind the "?"); the save bar a small pane at the right of the first heading, or a whole line under it while it
 # holds a refusal, which wraps there; the table of the suppliers in a frame that scrolls inside itself with its head fixed and
-# round 1's widths of its columns, the form at the right behind one hairline; the steps of "Postvak en AI" one line each with the
+# the column widths of SUPPLIERS_CSS, the form at the right behind one hairline; the steps of "Postvak en AI" one line each with the
 # word of their state and "Openen" (strings of the root in both languages, from aid/review/i18n.py), the save bar of steps 1 to 4
 # right under the one that is open; the overview of Exact as a quiet list with the test mode as a switch, the parts' views with
 # their fields, column choices and samples in frames that scroll inside themselves and fade at their foot (ia-scroll and ia-fade
 # of FRAME_CSS); the log of the assistant fifteen lines of 20 px. A frame's height follows the window's only in a window of at
 # least 1100 x 600 px; below that, and so at 200 percent zoom, it is as high as its content and the page scrolls. Below 1200 px a
-# rule row stands as round 1 drew it, its help under its label, and the save bar takes a line of its own under the first heading
+# rule row stands as RULES_CSS draws it, its help under its label, and the save bar takes a line of its own under the first heading
 # (rules on the window's width: the page library drops @container rules from the page's style). The rules begin with the id of
-# the sections twice (two ids), so that they weigh more than round 1's rules, which the new looks repeat inside the root of their
-# look (aid/review/looks.py); inside @media no comma stands inside brackets. Colours, corners and shadows are style variables only.
-# Merged with P26 (5 December 2026): in a window at least 1200 px wide and at most 800 px high the rule rows take 18 px lines and no
+# the sections twice (two ids), so that they weigh more than the rules of the parts above, which the new looks repeat inside the root
+# of their look (aid/review/looks.py); inside @media no comma stands inside brackets. Colours, corners and shadows are style variables only.
+# In a window at least 1200 px wide and at most 800 px high the rule rows take 18 px lines and no
 # padding, the detail of one change in the save bar stays on one line (cut with an ellipsis; the changed row carries its own mark),
 # and with the test mode on (the row of the own addresses shown) the headings and the section's padding are trimmed as at 760 px.
-# The own addresses scroll inside a box of three lines (two in such a window). The form of a supplier, with P26's four ticks, is
+# The own addresses scroll inside a box of three lines (two in such a window). The form of a supplier, with its four ticks, is
 # tighter there too, and its save button steps aside while the question to remove the supplier stands.
-# lane of round 2, Task 4, Instellingen compact: the rule rows under three headings, the save bar, the supplier form, Exact's parts
+# part of the page, Instellingen compact: the rule rows under three headings, the save bar, the supplier form, Exact's parts
 COMPACT_CSS = "".join(
     f":root{root} {{ " + " ".join(f"--ia-compact-{name}: {json.dumps(STRINGS[code][key], ensure_ascii=False)};" for name, key in (
         ("from", "compact_from"), ("open", "compact_open"), ("state-done", "compact_state:done"),
@@ -1487,15 +1485,15 @@ COMPACT_CSS = "".join(
 
 
 
-# lane of round 2, Task 5, the other tabs: In Exact invoeren, Bestanden and Prijslijst
+# part of the page, the other tabs: In Exact invoeren, Bestanden and Prijslijst
 OTHER_CSS = """
-/* The other tabs (design section 8), each one window high at 1366 x 768. In Exact invoeren: the note about Exact on one line with
+/* The other tabs, each one window high at 1366 x 768. In Exact invoeren: the note about Exact on one line with
    "Lijst vernieuwen" a quiet button at its right; the tick-all with its count, the two actions and the line of a copy on one line;
    the open changes as one table that fills the rest of the window and scrolls inside itself, its head fixed, one hairline under
-   the head and quiet rows, a ticked row tinted, a row's note one line with its icon; the group of tick boxes of today hidden (its
-   carrier); the two pairs of today under the table, each as wide as its label, its dropdown of 280 px and its button, side by side
+   the head and quiet rows, a ticked row tinted, a row's note one line with its icon; the group of tick boxes hidden (its
+   carrier); the two pairs under the table, each as wide as its label, its dropdown of 280 px and its button, side by side
    where both fit and else one under the other, so that no chosen value is cut; the confirmations and the handled changes side by side under them, each scrolling inside its 216 px, the
-   handled changes as one list to pick from (the bullets of today's text hidden, its heading and its sentence kept). Bestanden: no
+   handled changes as one list to pick from (the bullets of its text hidden, its heading and its sentence kept). Bestanden: no
    card, the title and the introduction on one line, a drop zone of 120 px with "Aan de assistent geven" beside it, the page's own
    words drawn over the page library's (--ia-files-drop, --ia-files-types, from files-words, a style element in the page's
    head), the table of what was handled
@@ -1507,7 +1505,7 @@ OTHER_CSS = """
    rows quiet, without a line under each. Below 1366 px (1280 x 720) the left column is 480 px and its parts a little closer and
    lower, so that a viewed list fits the window; below 1100 px the table of In Exact invoeren is as high as its rows up to 70
    percent of the window, its head and sideways scrollbar in reach. A rule that must outweigh a look's repaint of
-   today's card names its element by two ids. The page library writes flex-grow on a column and a form block in their own style
+   the card of the rules above names its element by two ids. The page library writes flex-grow on a column and a form block in their own style
    attribute, which no rule of these outweighs: so the table of In Exact invoeren takes the free height by a weight
    of 1000 against the columns' 1, and the two parts under it are grids, which leave flex-grow aside. */
 .tabitem > .column:has(> #hand-table) { gap: 10px; }
@@ -1656,7 +1654,7 @@ OTHER_CSS = """
 #pricelist-body #pricelist-view { width: 100%; min-height: 36px; }
 #pricelist-body #pricelist-carry-out { align-self: flex-start; }
 #files-head > .block:first-child { flex: 0 0 auto; }
-/* Merged with P27: from 1100 px the price column line stands at the right; with a comparison shown it ends right above the table
+/* From 1100 px the price column line stands at the right; with a comparison shown it ends right above the table
    (align-self: end over the rows beside the block of what waits), and the table, not the note under it, takes the shrink. */
 @media (min-width: 1100px) {
   #pricelist-tier { grid-column: 2; grid-row: 2 / span 3; }
@@ -1688,7 +1686,7 @@ OTHER_CSS = """
   #pricelist-body#pricelist-body > #pricelist-aside#pricelist-aside { grid-column: 1; grid-row: auto; }
   #pricelist-body#pricelist-body #pricelist-result#pricelist-result { grid-column: 1; grid-row: auto; }
 }
-/* The price lists compared with an Exact export (17 and 18 December 2026), after the rules above so that they outweigh them by
+/* The price lists compared with an Exact export, after the rules above so that they outweigh them by
    their place or by one id more. Prijslijst: the note under a comparison runs the full width; what a view offers to choose
    stands at the left under "Bekijken" in a quiet frame, each choice on a line of its own with a rule under it, the chosen ones
    in the tint of the accent, each list scrolling inside 320 px. In Exact invoeren: the head in the tint of the
@@ -1843,13 +1841,13 @@ PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS + BUYER_WORKSPACE_C
 # address. The status line of "Beoordelen" and every note that answers a press on a tab have the class answer (aid/review/page.py).
 # It sets autocomplete "new-password" on the input of each key box of the settings tab (settings-azure_openai-key and
 # settings-foundry-key, _service_block of aid/review/page.py), so that the browser does not offer to remember a key: the page library
-# renders a password box with an empty autocomplete and does not apply the one of html_attributes (the review's code-1). It does so
+# renders a password box with an empty autocomplete and does not apply the one of html_attributes. It does so
 # at the load and again whenever the page renders anew.
 #
 # It gives the controls of the two service blocks of the settings tab that would otherwise share one name a name of their own for a
 # screen reader (named): each "Sleutel verwijderen" button, each "Deployment" field and each key box gets an aria-label that starts
 # with its visible text and names its service (screen_reader_names), in the language of the page, at the load, whenever the page
-# renders anew and at the language switch (the gate's P5). The page library sets no aria-label on a button itself.
+# renders anew and at the language switch. The page library sets no aria-label on a button itself.
 #
 # It also draws the copy buttons of the tab "In Exact invoeren" (copies). The tab gives them in a hidden element (hand-copy-data:
 # _copy_data of aid/review/page.py), by the value of each row's tick box, which the page library writes as the box's name. After
@@ -1862,7 +1860,7 @@ PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS + BUYER_WORKSPACE_C
 # "Niet gekopieerd" for a moment, at the width it had, with its name for a screen reader unchanged. A text of a document is set
 # as text, never read as markup, and never as a pattern of a replacement.
 #
-# It gives the two tab lists of the page, the page tabs and the rail of the settings tab (settings redesign, Task 2), the keyboard
+# It gives the two tab lists of the page, the page tabs and the rail of the settings tab, the keyboard
 # that the page library's tabs lack (tablists): one stop of the Tab key per list, on the chosen tab (or the tab that has the focus),
 # the arrows move the focus to the next or the previous tab, round the end, and Home and End to the first and the last; Enter or
 # space opens the tab as before, so that an arrow never runs the select of a section, which reads files. It names the rail by the
@@ -2012,7 +2010,7 @@ PAGE_JS = """
       copied(button, throughAField(text, button));
     }
   });
-  // round 2, Task 4 (Instellingen compact): the "?" after the short help line of each form row of the settings tab whose field is
+  // Instellingen compact: the "?" after the short help line of each form row of the settings tab whose field is
   // followed by the fold of its full help (an ia-more-block after the field's form), and after the switch of the test mode. The "?"
   // opens that fold as a popover under the line and closes it again; Escape, or a click elsewhere, closes an open one, Escape with
   // the focus back on its "?", and so for the "?" of the suppliers' help (details.ia-question). Its name for a screen reader is the
@@ -2127,7 +2125,7 @@ SERVICE_NAMES = {"azure_openai": "Azure OpenAI", "foundry": "Foundry"}
 def screen_reader_names() -> dict[str, dict[str, str]]:
     """For each language, the name for a screen reader of each control of the two service blocks that shares its visible text with
     the other block, by the selector of the element that takes it: the button "Sleutel verwijderen", the field "Deployment" and the
-    key box (the gate's P5). Each name starts with the visible text, so that a user of speech input can say what is shown."""
+    key box. Each name starts with the visible text, so that a user of speech input can say what is shown."""
     names = {}
     for language, words in STRINGS.items():
         names[language] = {}
@@ -2143,13 +2141,13 @@ PAGE_JS = PAGE_JS.replace("__NAMES__", json.dumps(screen_reader_names(), ensure_
 PAGE_JS = PAGE_JS.replace("__RAIL__", json.dumps({language: words["settings_tab"] for language, words in STRINGS.items()}, ensure_ascii=False))
 
 
-# lane of round 2, Task 2, Beoordelen in layout B: its block at the end of PAGE_JS. It gives each short word of a point's choice in the
-# decision panel ("Overnemen", "Houden", "Vragen", "Onopgelost") today's full sentence as its title, in the page's language, from the
+# part of the page, Beoordelen: its block at the end of PAGE_JS. It gives each short word of a point's choice in the
+# decision panel ("Overnemen", "Houden", "Vragen", "Onopgelost") the full sentence as its title, in the page's language, from the
 # words of i18n.py (decision values by language), and writes the short word of the chosen choice as a decided point's state word; it
 # marks the groups of the case list, a heading before the first case of each group ("Ter beoordeling", "Mislukt", "Zelf bekijken",
 # with their counts, and "Niet meer op de lijst" without one), read from the list's classes, which give the group of each case and
-# the language of the labels in the same answer as the labels (_list_classes of page.py; after the second reader, as the words of a
-# label's second line counted a failed case as one for review while a language switch was under way); it keeps the chosen case in
+# the language of the labels in the same answer as the labels (_list_classes of page.py; the words of a
+# label's second line would count a failed case as one for review while a language switch is under way); it keeps the chosen case in
 # view in the list, and the list at its top once no case is chosen; and it makes the list one stop of the Tab key, as a radio
 # group of the browser is, the arrow keys moving to the case above or under and choosing it (the page library names each radio of
 # the list apart). It does so at the load, whenever the page renders anew, at a choice and at the language switch, and leaves what
@@ -2280,7 +2278,7 @@ _BUYER_NAVIGATION_JS = """
 """
 
 _REVIEW_JS = """
-  // layout B of Beoordelen (round 2 of the redesign, Task 2)
+  // Beoordelen: the case list and the decision panel
   const reviewTitles = __TITLES__;
   const reviewWords = __REVIEW_WORDS__;
   const reviewLanguage = () => { const chosen = document.querySelector('.language-switch input:checked'); return chosen && chosen.value === 'en' ? 'en' : 'nl'; };
@@ -2306,7 +2304,7 @@ _REVIEW_JS = """
       const short = checked && checked.parentElement.querySelector('span');
       if (word && short && word.textContent !== short.textContent) word.textContent = short.textContent;
     });
-    // each document frame names its pages after its label, and fades at its foot while its pages run on under it (gate of round 2)
+    // each document frame names its pages after its label, and fades at its foot while its pages run on under it
     const pageWords = reviewWords[reviewLanguage()].pages;
     document.querySelectorAll('#review-documents .doc-view').forEach((frame) => {
       const name = frame.querySelector(':scope > label');
@@ -2403,22 +2401,22 @@ _REVIEW_JS = _REVIEW_JS.replace("__BUYER_NAVIGATION__", _BUYER_NAVIGATION_JS)
 PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _REVIEW_JS + "}\n"
 
 
-# lane of round 2, Task 5, the other tabs: one block of its own at the end of PAGE_JS. The table of "In Exact invoeren" (hand-table,
-# hand_table_drawn of aid/review/page.py) carries on each row the value of its tick box in today's group (#hand-rows), which stays in
-# the page, hidden, as the carrier of every handler of today. A tick in the table, or the tick-all beside the two actions, ticks the
+# part of the page, the other tabs: one block of its own at the end of PAGE_JS. The table of "In Exact invoeren" (hand-table,
+# hand_table_drawn of aid/review/page.py) carries on each row the value of its tick box in the group (#hand-rows), which stays in
+# the page, hidden, as the carrier of every handler of the tab. A tick in the table, or the tick-all beside the two actions, ticks the
 # box of that value and dispatches its input and change events, as a click on it would, so that tick_buttons and every press read
 # the ticks as before; the table's ticks, the tick-all and its line "{n} van {m} aangevinkt" (the table's data-ticked and data-all)
 # are drawn from the group, whenever the table or the group is drawn anew or a box changes. The tick-all is drawn above the table's
 # head and moved by the script to the start of the line of the two actions (#hand-actions), the one of a drawing before replacing
 # the one of the drawing before it, and taken away while no table is drawn. The script keeps the values the buyer
 # ticked in the table; each time the table is drawn anew (a new data-read: "Lijst vernieuwen", the tab chosen again, the language
-# switch) it ticks again the boxes of those still listed, which a read of the list of today would leave unticked, and forgets those
+# switch) it ticks again the boxes of those still listed, which a read of the list would leave unticked, and forgets those
 # no longer listed; a press of the tab (the two actions, the pairs under the table, the two buttons of the handled changes) forgets
-# them all, so that what a press leaves unticked stays so. A press on a value of the table copies it as the copy buttons of today
+# them all, so that what a press leaves unticked stays so. A press on a value of the table copies it as the copy buttons
 # do (the line hand-copy-said says what it copied, or that copying did not work), the button marked for a moment, its words left as
 # they are. It asks the server nothing itself.
 _OTHER_JS = """
-  // round 2, Task 5 (the other tabs): the table of "In Exact invoeren" and the hidden group of today (see look.py above _OTHER_JS)
+  // The other tabs: the table of "In Exact invoeren" and the hidden group of tick boxes (see look.py above _OTHER_JS)
   const hand = { mine: new Set(), read: null };
   const handGroup = () => new Map(Array.from(document.querySelectorAll('#hand-rows input[type="checkbox"]')).map((box) => [box.name, box]));
   const handTicks = () => Array.from(document.querySelectorAll('#hand-table input.ia-hand-tick'));

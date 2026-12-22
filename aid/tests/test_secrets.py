@@ -45,7 +45,7 @@ def test_the_git_refusal_is_told_without_making_the_store(tmp_path, monkeypatch)
     worktree = tmp_path / "worktree"
     worktree.mkdir()
     (worktree / ".git").write_text("gitdir: /elsewhere/.git/worktrees/w\n", encoding="utf-8")    # a worktree's .git is a file
-    home = tmp_path / "home"                                 # the owner's case: a folder .git in the home folder, above the store
+    home = tmp_path / "home"                                 # a folder .git in the home folder, above the store
     (home / ".git").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))             # what Path.home() reads on Windows
@@ -69,10 +69,9 @@ def refusal(make) -> StoreRefused:
 
 
 def test_a_refused_store_carries_the_folder_that_holds_git_and_its_own_folder(tmp_path):
-    """A refusal carries the folders the review page names (finding 2 of the owner's test): for a store inside a git work tree the
-    store's own folder (directory) and the folder that holds .git (work_tree), for a store made with a kind of store this process
-    has not its own folder and the kind recorded in it (recorded). Its message stays as it was, and a refusal made with a message
-    alone carries none of them."""
+    """A refusal carries the folders the review page names, beside its message: for a store inside a git work tree the store's own
+    folder (directory) and the folder that holds .git (work_tree), for a store made with a kind of store this process has not its own
+    folder and the kind recorded in it (recorded). A refusal made with a message alone carries none of them."""
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
     store = repo / "aid" / "secrets"
@@ -218,7 +217,7 @@ def test_a_folder_keeps_the_kind_of_store_it_was_made_with(tmp_path, monkeypatch
 
 def test_the_lazy_store_is_made_at_its_first_use_and_refused_then(tmp_path):
     """The runner's store: making the Deps never refuses (the runner starts and handles its folder), and the store's refusal comes
-    with the first use of the sign-in, where the mailbox stage logs it. A refusal is a ValueError too, as before."""
+    with the first use of the sign-in, where the mailbox stage logs it. A refusal is a ValueError too."""
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
     lazy = LazySecretStore(repo / "secrets")

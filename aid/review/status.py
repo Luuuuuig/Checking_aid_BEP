@@ -29,8 +29,7 @@ buyer (NEEDS) come first, then the others, each newest first. case_states gives 
 their age, for the tab "Bestanden". state_text and fail_text give the state and the reason in words. failed_step gives the step a
 failed case failed at, one of STEPS, from the last error of its audit record (<case folder>/audit.json), which the pipeline records
 with the step it was in (aid/pipeline.py); nothing of the error's text is read, and a case whose audit record is missing, cannot be
-read or names no step the page knows has none. fail_step_text gives the step in words (package P31, row 2.4 of the table of its
-design).
+read or names no step the page knows has none. fail_step_text gives the step in words.
 
 The cache. A tick of the review page reads the state of every case again, so case_lines keeps what it read of each case folder with
 the size and the modification time of every file its state is told by (_WATCHED: case.json, the result, steps/09_close.json,

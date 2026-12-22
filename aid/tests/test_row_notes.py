@@ -1,10 +1,9 @@
-"""Tests of what the review page says of a value that was read from a scan, of a line that was converted by its pack size, of a price that a
-line total proved, and of a part of a combined line (package P31, Task 8 of its plan, with amendment 7 of 7 December 2026; aid/review/row_notes.py,
-aid/review/app.py, aid/review/page.py).
+"""Tests of what the review page says of a value that was read from a scan, of a line that was converted by its pack size, of a price that a line
+total proved, and of a part of a combined line (aid/review/row_notes.py, aid/review/app.py, aid/review/page.py).
 
 The page says each of them beside the row it belongs to, in the decision panel and in the column Reden of the lists, in both languages, and as text:
 what a document or a record holds is never read as Markdown or as HTML. A value read from a scan is marked "gelezen uit een scan", and its line on the
-picture of the document is marked by the box that text recognition (OCR) found for it; a value that the proof of Task 5 refused shows both readings,
+picture of the document is marked by the box that text recognition (OCR) found for it; a value that the proof of the scan refused shows both readings,
 "OCR: 12,50, gelezen: 12,58", the text of the OCR line against what the AI service read. The made-up scans are the practice scans of aid/practice and
 made-up confirmations scanned in the test, read by the real engine (Replaying of aid/tests/test_scan_checks.py, once per test session); the AI service
 is a fake that gives the reading of a perfect reader. No test calls an AI service or the network."""
@@ -35,7 +34,7 @@ from aid.tests.test_pack_pipeline import run_practice
 from aid.tests.test_pipeline import amounts_run
 from aid.tests.test_price_basis_page import ASSUMED, DOUBT_AMOUNT, made_case
 from aid.tests.test_review import decision_rows, shown_state
-from aid.tests.test_round2_frame import ONE_COLUMN, _rule
+from aid.tests.test_page_frame import ONE_COLUMN, _rule
 from aid.tests.test_scan_checks import PRACTICE, Misreading, ocr, run, said, scanned  # noqa: F401  (ocr and said are fixtures)
 
 SCALE = DPI / 72                       # the pixels of a page image at DPI to a point
@@ -98,9 +97,9 @@ def test_a_value_read_from_a_scan_says_so(tmp_path, madeup_out, ocr):
 
 def test_the_line_of_a_value_from_a_scan_is_marked_by_its_ocr_box(tmp_path, madeup_out, ocr):
     """The page marks the line a difference was read from on the picture of the document. For a searchable copy the mark is the box that OCR found
-    for that line, from the record beside the copy, and no longer the box of the invisible text that stands under the picture (which is level and as
-    tall as its font): the mark lies on the line as it is printed on the picture, whatever the slant of the page. Without the OCR lines the same
-    line is marked as any line of a PDF is."""
+    for that line, from the record beside the copy, and not the box of the invisible text that stands under the picture (which is level and as tall
+    as its font): the mark lies on the line as it is printed on the picture, whatever the slant of the page. Without the OCR lines the same line is
+    marked as any line of a PDF is."""
     scan = run(tmp_path / "scan", madeup_out, scanned(madeup_out / "MU07_conf.pdf", tmp_path / "scans" / "MU07_scan.pdf"), answer_from_spec("MU07"))
     view = load_case_view(scan.case, scan.deps.store)
     copy = scan.case.input_files[0]
@@ -162,11 +161,11 @@ def refused(tmp_path, madeup_out, field: str = "unit_price", read: str = "12,58"
 
 
 def test_a_value_the_proof_refused_shows_both_readings(tmp_path, madeup_out, ocr):
-    """Amendment 7. The scan prints 12,50 for line 2 and the service says 12,58 (a digit misread, or a digit OCR misread: only the two readings tell).
-    The value is uncertain and the buyer gets that one item, "Bron onleesbaar of niet gecontroleerd". The page shows both readings, the part of the OCR
-    line that reads like the value and what the service read: "OCR: 12,50, gelezen: 12,58" in Dutch, "OCR: 12,50, read: 12,58" in English, under the
-    reason in the decision panel and after it in the column Reden, and marks the line of the value on the picture by its OCR box, with the number of
-    its point."""
+    """The scan prints 12,50 for line 2 and the service says 12,58 (a digit misread, or a digit OCR misread: only the two readings tell). The value is
+    uncertain and the buyer gets that one item, "Bron onleesbaar of niet gecontroleerd". The page shows both readings, the part of the OCR line that
+    reads like the value and what the service read: "OCR: 12,50, gelezen: 12,58" in Dutch, "OCR: 12,50, read: 12,58" in English, under the reason in
+    the decision panel and after it in the column Reden, and marks the line of the value on the picture by its OCR box, with the number of its
+    point."""
     ran = refused(tmp_path, madeup_out)
     view = load_case_view(ran.case, ran.deps.store)
     [row] = view.uncompared
@@ -201,7 +200,7 @@ def test_a_digit_ocr_read_otherwise_in_an_item_code_is_shown_in_the_block_of_the
 
 
 @pytest.mark.parametrize("read, line, found", [
-    ("20457", "1 KM-0501 6 st 20657 1 16-11-2026", "20657"),                   # one digit: the amendment's own example
+    ("20457", "1 KM-0501 6 st 20657 1 16-11-2026", "20657"),                   # one digit read otherwise
     ("27,98", "1 KM-0501 Filterelement 6 st 27,90 1 16-11-2026", "27,90"),
     ("KM-1002", "2 KM-1082 Filterelement 4 st 12,50", "KM-1082"),
     ("18-11-2026", "1 KM-0501 6 st 27,90 1 16-11-2026", "16-11-2026"),
@@ -269,7 +268,7 @@ def test_the_language_switch_says_the_notes_of_the_lists_in_the_other_language(t
 
 def test_a_value_that_stands_on_no_line_ocr_read_has_no_ocr_reading_to_show():
     """A value whose source is no line that OCR read (a line of a text layer that stayed, or the line the model named when its quote found none or
-    several lines, whose text is none of the lines') has nothing to put beside it: no note, and the item says what it said before."""
+    several lines, whose text is none of the lines') has nothing to put beside it: no note, and the item says its reason only."""
     line = OcrLine(page=1, line=9, text="2 KM-1002 Filterelement 4 st 12,50", box=(48.0, 200.0, 400.0, 212.0), confidence=0.99)
     own = {(1, 9): line}
     elsewhere = DocValue(value="12.58", text="12,58", source=SourceRef(page=1, line=3, text="Datum: 22.10.2026"), uncertain=True)
@@ -298,10 +297,10 @@ def test_the_words_of_a_scan_are_shown_as_text_and_never_as_markup():
 
 def test_a_converted_line_shows_its_conversion_in_both_languages(tmp_path, madeup_out):
     """p09 of the practice set: 4 boxes at 52,50 with "1 BOX = 25 PCS" on the row of the line (text line 8), against the order's 100 pieces at 2,00.
-    The price per piece is 2,10, a difference the buyer decides. The row of that difference says how the line was read in pieces, as the design has it,
-    "4 box × 25 = 100 st, omgerekend met de verpakking op regel 8 (1 BOX = 25 PCS)": in the point's block as a paragraph of its own under the reason,
-    and in the column Reden of the list, in Dutch and in English. What the line printed (4, box) and the pack size (25, its text, its line) come
-    from step 05_pack_size.json, the pieces from the converted line. The quantity and the unit of that line, which matched in pieces, say it too."""
+    The price per piece is 2,10, a difference the buyer decides. The row of that difference says how the line was read in pieces, "4 box × 25 = 100
+    st, omgerekend met de verpakking op regel 8 (1 BOX = 25 PCS)": in the point's block as a paragraph of its own under the reason, and in the column
+    Reden of the list, in Dutch and in English. What the line printed (4, box) and the pack size (25, its text, its line) come from step
+    05_pack_size.json, the pieces from the converted line. The quantity and the unit of that line, which matched in pieces, say it too."""
     c, result, _ = run_practice(tmp_path, madeup_out, "p09_differs")
     view = load_case_view(c, None)
     [flag] = view.flags
@@ -349,12 +348,12 @@ def test_a_converted_line_that_matched_says_how_in_the_list_of_what_agrees(tmp_p
      "Not converted with the pack size on line 8 (1 BOX = 25 PCS): the pack size is in doubt: the line amount 200,00 is not the quantity 100 times "
      "the price 50,00 (that is 5000.00), so the quantity or the price may not be per box")])
 def test_a_line_left_unconverted_shows_its_reason_in_words(tmp_path, madeup_out, name, nl, en):
-    """A line with a pack size that did not convert goes to the buyer as it always did, with the unit, the price and the quantity as three items, and
-    each of them now says why the aid did not convert it, in words: the reason that step 05_pack_size.json holds, which names the document's own
-    text, put in Dutch where the reason has one of the fixed forms of aid/readers/pack_size.py (a half box, a price that does not divide exactly, a
-    price stated per piece, no quantity, a count that is no number), and, behind a Dutch lead, where it is a doubt of the pack size, reason by reason
-    in Dutch as well (pack_doubt; the document's own words as they stand),
-    which names both sizes and where each stands. Every row of the unit, the price and the quantity of the line says it, once."""
+    """A line with a pack size that did not convert goes to the buyer with the unit, the price and the quantity as three items, and each of them says
+    why the aid did not convert it, in words: the reason that step 05_pack_size.json holds, which names the document's own text, put in Dutch where
+    the reason has one of the fixed forms of aid/readers/pack_size.py (a half box, a price that does not divide exactly, a price stated per piece, no
+    quantity, a count that is no number), and, behind a Dutch lead, where it is a doubt of the pack size, reason by reason in Dutch as well
+    (pack_doubt; the document's own words as they stand), which names both sizes and where each stands. Every row of the unit, the price and the
+    quantity of the line says it, once."""
     c, result, _ = run_practice(tmp_path, madeup_out, name)
     view = load_case_view(c, None)
     rows = [row for row in (*view.flags, *view.uncompared) if row.field in ("price", "quantity", "unit")]
@@ -390,11 +389,11 @@ def test_the_reasons_of_the_pack_size_are_put_in_dutch_by_their_form_and_left_as
 
 
 def test_every_doubt_of_a_pack_size_is_said_in_dutch_on_the_dutch_page():
-    """Second reader's finding 8. pack_reason gave "de verpakking is in twijfel: the line also states 12 PCS, ..." on the Dutch page: the lead
-    was Dutch and the doubt English. Every reason that aid/readers/pack_size.py gives for a pack size in doubt (twelve forms, each quoting the
-    document) is said in Dutch, with the document's own words, places and codes as they stand, and in English as the reason says itself. The doubts
-    are the ones settle gives here (each form once, the ones that join several included), so that a form that settle gains and the page does not
-    know shows as English in this test; and the keys of the forms are the same in both languages."""
+    """On the Dutch page a doubt of a pack size is in Dutch as a whole, and not "de verpakking is in twijfel: the line also states 12 PCS, ...",
+    with a Dutch lead and the doubt in English. Every reason that aid/readers/pack_size.py gives for a pack size in doubt (twelve forms, each
+    quoting the document) is said in Dutch, with the document's own words, places and codes as they stand, and in English as the reason says
+    itself. The doubts are the ones settle gives here (each form once, the ones that join several included), so that a form that settle gains and
+    the page does not know shows as English in this test; and the keys of the forms are the same in both languages."""
     from aid.readers.pack_size import settle
     from aid.review.page import _PACK_DOUBTS, _pack_doubt_parts, pack_doubt, pack_reason
     from aid.tests.test_pack_size import (case_named, document_of, drawn, pack, read_line, reading_of, row_at, source_of)
@@ -533,9 +532,9 @@ def parted_case(tmp_path):
 
 
 def test_the_price_rows_of_a_part_say_how_the_basis_of_their_line_was_found(tmp_path):
-    """Task 13's finding. Step 02 holds the supplier's line as it was read; the parts of a combined line stand only in the records of the split (step
-    04_combined), so the page took the basis of a part's price from nowhere and said nothing of how the basis of its line was found. A part now takes
-    the basis of its line: the price rows of both parts say that the aid assumed per one, as the rows of the line itself would, in both languages."""
+    """Step 02 holds the supplier's line as it was read; the parts of a combined line stand only in the records of the split (step 04_combined), so
+    step 02 alone has no basis for the price of a part and says nothing of how the basis of its line was found. A part takes the basis of its line:
+    the price rows of both parts say that the aid assumed per one, as the rows of the line itself would, in both languages."""
     case = parted_case(tmp_path)
     assert _bases(case) == {"1": ASSUMED, "1.1": ASSUMED, "1.2": ASSUMED}
     view = load_case_view(case)
@@ -549,8 +548,8 @@ def test_the_price_rows_of_a_part_say_how_the_basis_of_their_line_was_found(tmp_
 
 
 def test_a_part_whose_line_has_no_basis_in_step_02_or_whose_record_is_broken_has_none(tmp_path):
-    """A part whose line step 02 does not hold takes nothing from nowhere, and a step 04 that cannot be read as the pipeline writes it gives no part a
-    basis: the case is shown as it was before the parts took the basis of their line."""
+    """A part whose line step 02 does not hold has no basis, and a step 04 that cannot be read as the pipeline writes it gives no part a basis: the
+    case is shown, and the row of the part says nothing of a basis."""
     case = parted_case(tmp_path)
     step = case.root / "steps" / "04_combined.json"
     assert _bases(case) == {"1": ASSUMED, "1.1": ASSUMED, "1.2": ASSUMED}
@@ -564,7 +563,7 @@ def test_a_part_whose_line_has_no_basis_in_step_02_or_whose_record_is_broken_has
 
 def test_the_line_of_a_part_whose_basis_is_in_doubt_is_marked_as_the_line_itself_is():
     """The marks of the page find the supplier's line of a price item whose basis is in doubt by the id of the line; a part has the id of the split
-    ("1.1"), which step 02 does not hold, so its line was not marked. It is marked by the line it is a part of."""
+    ("1.1"), which step 02 does not hold, so its line is marked by the line it is a part of."""
     price = DocValue(value="12.50", text="12,50", source=SourceRef(page=1, line=8, text="x"))
     reading = Document(kind="confirmation", lines=[DocLine(line_id="1", unit_price=price, price_basis=DOUBT_AMOUNT)])
     row = a_row("price", "1", BASIS_DOUBT, bases=[LineBasis(line_id="1.1", basis=DOUBT_AMOUNT, po_basis=None)])
@@ -593,8 +592,8 @@ def test_the_view_marks_the_line_of_a_part_whose_basis_is_in_doubt(tmp_path, mon
 
 
 def test_the_view_of_a_case_that_holds_no_scan_is_what_it_was(tmp_path, madeup_out):
-    """A case from a PDF with text, one whose sidecar cannot be read and one whose step 02 is gone have no note of any kind and the same marks as
-    before: a note is a thing the page adds where it knows one."""
+    """A case from a PDF with text, one whose sidecar cannot be read and one whose step 02 is gone have no note of any kind, and their marks are
+    those of a page without notes: a note is a thing the page adds where it knows one."""
     d = deps(tmp_path, madeup_out)
     c = open_upload_case(d.settings.cases_root, [madeup_out / "MU07_conf.pdf"], "250107", "confirmation", d.clock())
     run_case(c, d)
@@ -606,11 +605,11 @@ def test_the_view_of_a_case_that_holds_no_scan_is_what_it_was(tmp_path, madeup_o
 
 
 def test_at_200_percent_the_open_fold_keeps_the_height_of_its_lists():
-    """The sentences of a match (the pack size of a line, a price a line total proved) stand only in the fold "Vergelijking", whose lists the buyer opens
-    to read them. At 200 percent zoom (a window of 683 x 384, which the page lays out in one column) the open fold had a height of 8 px: the rule that
-    makes it fill the column in a wide window (flex 1 1 0) gives it a height of nothing where the column is as high as its content, so the lists
-    were cut off from the first row. In one column the open fold is as high as its lists up to three quarters of the window, as the frames of the
-    documents are, and scrolls inside itself; in a wide window it fills the column as before."""
+    """The sentences of a match (the pack size of a line, a price a line total proved) stand only in the fold "Vergelijking", whose lists the buyer
+    opens to read them. At 200 percent zoom (a window of 683 x 384, which the page lays out in one column) the rule that makes the open fold fill the
+    column in a wide window (flex 1 1 0) would leave it 8 px high: where the column is as high as its content that rule gives a height of nothing, and
+    the lists would be cut off from the first row. So in one column the open fold is as high as its lists up to three quarters of the window, as the
+    frames of the documents are, and scrolls inside itself; in a wide window it fills the column."""
     fold = "#review-docs #review-comparison:has(> button.open)"
     wide = _rule(look.REVIEW_CSS, fold)
     assert (wide["flex"], wide["max-height"], wide["min-height"]) == ("1 1 0", "none", "0")

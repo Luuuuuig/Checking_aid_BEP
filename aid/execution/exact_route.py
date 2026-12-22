@@ -1,6 +1,5 @@
 """The one plug point of a route into Exact, for the button "Aangevinkte regels in Exact zetten" of the review page's tab "In Exact
-invoeren" (the design of 17 November, docs/superpowers/specs/2026-11-17-click-to-exact-design.md). No route exists yet, so in this
-version route_for gives none and the page shows no button.
+invoeren". No route exists yet, so in this version route_for gives none and the page shows no button.
 
 The plug point. route_for(settings) gives the route the review page is built with (aid/review/__main__.py gives it to build_app as
 its route when there is one), or None. In this version it returns None and builds and reads nothing, not even a value of the settings it is given. It is the one

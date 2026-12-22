@@ -209,11 +209,10 @@ def sheets(path: Path, made: list[tuple[str, list[list], str]], active: int | No
 
 
 def test_a_workbook_is_read_from_the_one_sheet_the_buyer_sees(tmp_path):
-    """Ruling Z17 of the second review round of the price list (the check's probe hidden_orders.py): of a workbook the one visible
-    sheet that holds data is read, wherever it stands and whichever sheet the workbook was saved with in view. A hidden first sheet
-    was read as the order. A workbook with more than one visible sheet with data is refused with the sheets' names, which the text
-    of the error does not hold; it is an export to the scan when one of its sheets holds the titles, so that the refusal is shown,
-    and the store files nothing."""
+    """Of a workbook the one visible sheet that holds data is read, wherever it stands and whichever sheet the workbook was saved
+    with in view. An earlier version read a hidden first sheet as the order. A workbook with more than one visible sheet with data
+    is refused with the sheets' names, which the text of the error does not hold; it is an export to the scan when one of its
+    sheets holds the titles, so that the refusal is shown, and the store files nothing."""
     hidden = sheets(tmp_path / "export.xlsx", [("vorige week", [TITLES, ROWS[2]], "hidden"), ("Leeg", [], "visible"),
                                                ("Orderregels", [TITLES, ROWS[0]], "visible"), ("Diep", [TITLES, ROWS[1]], "veryHidden")], active=1)
     reading = read_export(hidden, NL)
@@ -236,10 +235,10 @@ def test_a_workbook_is_read_from_the_one_sheet_the_buyer_sees(tmp_path):
 
 
 def test_in_a_comma_file_an_order_line_is_read_only_with_the_titles_number_of_cells(tmp_path):
-    """Ruling Z30, the check's c16b file for the export of order lines: a row cut by a decimal comma without quotation marks was
-    read as a price of 12 when its last cell was empty, or when the row was shorter than the titles. In a file cut at commas every
-    filled row below the titles has exactly their number of cells, or the file is refused whole with the row; it is still an export
-    to the scan, and the store files nothing. A semicolon file with short rows and with rows of trailing separators reads as before."""
+    """An earlier version read a row cut by a decimal comma without quotation marks as a price of 12 when its last cell was empty, or
+    when the row was shorter than the titles. In a file cut at commas every filled row below the titles has exactly their number of
+    cells, or the file is refused whole with the row; it is still an export to the scan, and the store files nothing. A semicolon file
+    with short rows and with rows of trailing separators is read all the same."""
     columns = {"po_number": "Inkooporder", "line_id": "Regel", "item_code": "Artikel", "quantity": "Aantal", "unit_price": "Prijs"}
     titles = "Inkooporder,Regel,Artikel,Omschrijving,Aantal,Prijs,Opmerking\n"
     for number, rows in enumerate(("250901,1,KM-1,Bout,10,12,70,\n", "250901,1,KM-1,Bout,10,12\n250901,2,KM-2,Moer,5,0,45\n",
@@ -266,8 +265,8 @@ def test_in_a_comma_file_an_order_line_is_read_only_with_the_titles_number_of_ce
 
 
 def test_a_workbook_with_data_on_a_hidden_sheet_only_is_refused_in_words_that_say_so(tmp_path):
-    """Ruling Z33: a workbook whose only data stands on a hidden sheet has the reason hidden_sheet; it is an export to the scan when
-    that sheet holds the titles, so that the tab "Bestanden" says what to do, and the store files nothing."""
+    """A workbook whose only data stands on a hidden sheet has the reason hidden_sheet; it is an export to the scan when that sheet
+    holds the titles, so that the tab "Bestanden" says what to do, and the store files nothing."""
     hidden = sheets(tmp_path / "export.xlsx", [("vorige week", [TITLES, ROWS[0]], "hidden"), ("Blad2", [], "visible")])
     with pytest.raises(ExportRefused, match=r"^export\.xlsx holds data on a hidden sheet only$") as refused:
         read_export(hidden, NL)
@@ -281,9 +280,8 @@ def test_a_workbook_with_data_on_a_hidden_sheet_only_is_refused_in_words_that_sa
 
 
 def test_an_export_workbook_is_read_as_its_one_sheet_whatever_stands_beside_its_table(tmp_path):
-    """Ruling Z34 (the check's mutants M05 and M11): a note far to the right of the table and a formula in a column without a
-    title are no surplus cells, and a second visible sheet of formatted empty cells is no sheet with data: each workbook is read as
-    its one sheet, and is an export to the scan."""
+    """A note far to the right of the table and a formula in a column without a title are no surplus cells, and a second visible
+    sheet of formatted empty cells is no sheet with data: each workbook is read as its one sheet, and is an export to the scan."""
     from openpyxl.styles import Font
     wide = tmp_path / "wide" / "export.xlsx"
     wide.parent.mkdir()
@@ -375,7 +373,7 @@ def test_a_date_cell_and_a_date_text_with_a_time(tmp_path):
 def test_a_number_cell_formatted_as_a_percentage_is_the_percentage_it_shows(tmp_path):
     """A number cell whose number format shows a percentage holds 0.05 where it shows 5%, and is read as the 5 it shows, in a
     discount column as in any other. A % that the format only writes behind the number, quoted or after a backslash, shows the
-    number itself. The price list reads the same workbook as before: the value each cell holds."""
+    number itself. The price list reads from the same workbook the value each cell holds."""
     columns = NL | {"discount_pct": "Korting"}
     cells = [(0.05, "0%", "5"), (0.125, "0.00%", "12.5"), (1, "0%", "100"), (0.0525, "0.0%", "5.25"), (5, '0" %"', "5"),
              (2.5, "0.0\\%", "2.5"), (0.4, "General", "0.4"), (0, "0%", "0")]
@@ -541,8 +539,8 @@ def test_a_row_with_an_item_code_and_no_quantity_is_passed_over_and_counted(tmp_
 def test_a_row_shorter_than_the_header_row_has_blank_cells(tmp_path):
     """A row that ends before the last column, as a CSV file cut at semicolons or tabs may write it, lacks the values of the columns
     it does not reach; one that ends before the item code is a row without an item code, and one that ends before the quantity a row
-    without a quantity. In a file cut at commas such a row refuses the file since ruling Z30 of the price list's third review
-    round, since a row cut by a decimal comma could not be told from it."""
+    without a quantity. In a file cut at commas such a row refuses the file, since a row cut by a decimal comma could not be told
+    from it."""
     rows = "\n250301,1,KM-3101,Slangklem 16-27 mm,1000\n250301,2,KM-3102,,25\n250301,3,KM-3103\nTotaal\n"
     commas = tmp_path / "commas" / "export.csv"
     commas.parent.mkdir()
@@ -620,9 +618,9 @@ def test_fill_down_takes_the_po_number_of_a_text_line_or_a_group_row(tmp_path, n
 
 def test_with_fill_down_the_row_a_po_number_is_taken_from_gives_the_po_its_supplier(tmp_path):
     """The supplier of a PO is the first filled supplier cell of its rows, counting the row its PO number is taken from with
-    fill_down: a text line that carries the PO number and the supplier (the layout of finding 1 of the review) gives both to the
-    lines below it. A row passed over whose number no line takes gives no supplier, and a supplier cell that is no value on the row
-    a number is taken from is listed as unread by that row and is the PO's supplier, without a value."""
+    fill_down: a text line that carries the PO number and the supplier gives both to the lines below it. A row passed over whose
+    number no line takes gives no supplier, and a supplier cell that is no value on the row a number is taken from is listed as
+    unread by that row and is the PO's supplier, without a value."""
     columns = without("line_id") | {"supplier": "Leverancier"}
     rows = [[*TITLES, "Leverancier"],
             [*ROWS[0], "S21"],                                                                    # row 2: PO 250301 of S21
@@ -732,8 +730,8 @@ def test_no_unit_and_no_price_basis_is_written_into_a_line_that_states_none(tmp_
 @pytest.mark.parametrize("case_id", ["CART01", "CART02"])
 def test_an_empty_map_reads_the_made_up_exports_as_before(madeup_out, case_id):
     """The empty map means every field whose name is a column title of the file. The made-up exports name their nine columns after
-    the fields, so they give the Documents they gave when the batch named each of those columns in its map: each value with its text
-    as the file writes it and its normal form, which the spec holds."""
+    the fields, so they give the Documents that a map naming each of those columns gives: each value with its text as the file
+    writes it and its normal form, which the spec holds."""
     path, spec = madeup_out / f"{case_id}_export.csv", SPECS[case_id]
     expected = Document(kind="po", po_reference=read(spec.po.po_number), source_file=path.name, reader=f"export:{path.name}", lines=[
         DocLine(line_id=line.line_id, item_code=read(line.item_code), description=read(line.description), quantity=read(line.quantity),
@@ -741,7 +739,7 @@ def test_an_empty_map_reads_the_made_up_exports_as_before(madeup_out, case_id):
                 delivery_date=read(line.delivery_date)) for line in spec.po.versions[-1].lines])
     reading = read_export(path, {})
     assert reading == ExportReading(documents=[expected], rows=3, passed_over=0, unread={},
-                                    last_line_po=spec.po.po_number)                # the PO its last line went to (ruling M15)
+                                    last_line_po=spec.po.po_number)                # the PO its last line went to
     assert read_export(path, {field: field for field in EXPORT_COLUMNS}) == reading
 
 
@@ -1070,13 +1068,12 @@ def test_the_try_out_export_is_written_by_the_generator(tmp_path, capsys):
     assert f"try-out files in {tmp_path / 'command'}" in capsys.readouterr().out
 
 
-# --- what the trial read on the settings page needs (Task 39's review round, rulings M1 and M11) ---
+# --- what the trial read on the settings page needs ---
 
 def test_the_rows_passed_over_are_listed_by_their_kind(tmp_path):
-    """The reader passes over the same rows as before, and ExportReading lists them by their kind, so that the trial read on the
-    settings page can say why: the rows whose item code cell is blank, the rows with an item code and a blank quantity, the rows whose
-    item code is a date, a time or an error cell (in unread["item_code"], as before), and the rows that repeat the row of column titles.
-    passed_over counts them all, as before."""
+    """ExportReading lists the rows that the reader passes over by their kind, so that the trial read on the settings page can say why:
+    the rows whose item code cell is blank, the rows with an item code and a blank quantity, the rows whose item code is a date, a time
+    or an error cell (in unread["item_code"]), and the rows that repeat the row of column titles. passed_over counts them all."""
     rows = [TITLES, ROWS[0],
             ["250301", "2", "KM-3102", "Hydrauliekslang 12 mm", None, "m", "4.80", "1", "2026-11-24"],    # row 3: no quantity
             [None, None, None, "Subtotaal"],                                                              # row 4: no item code
@@ -1091,9 +1088,9 @@ def test_the_rows_passed_over_are_listed_by_their_kind(tmp_path):
 
 
 def test_the_reader_records_the_po_its_last_line_went_to(tmp_path):
-    """The reader records the PO number of the last row it read as an order line (Task 39's second review round, ruling M15), so that
-    the trial read on the settings page shows that PO: with fill_down a total row at the end of the file joins the PO of the row above
-    it, which in an export sorted by delivery date is not the PO the file names last. What it reads does not change."""
+    """The reader records the PO number of the last row it read as an order line, so that the trial read on the settings page shows
+    that PO: with fill_down a total row at the end of the file joins the PO of the row above it, which in an export sorted by delivery
+    date is not the PO the file names last. The record changes nothing of what is read."""
     from aid.tests.helpers import SORTED_BY_DATE, SORTED_BY_DATE_COLUMNS, SORTED_BY_DATE_LONG
     reading = read_export(SORTED_BY_DATE, SORTED_BY_DATE_COLUMNS, decimal_comma=True, fill_down=True)
     assert [doc.po_reference.value for doc in reading.documents] == ["250301", "250302", "250303"]       # in the order first named
@@ -1122,18 +1119,18 @@ def test_read_export_table_reads_the_file_once_and_gives_its_table(tmp_path, mon
     assert [cell.kind for cell in table[header + 1]] == ["text"] * len(TITLES) and reading == read_export(path, NL)
 
 
-# --- the second review round of the price list on the page (rulings Z16 and Z17) ---
+# --- a comma file whose decimal commas stand without quotation marks ---
 
 def test_a_csv_row_with_more_cells_than_the_titles_is_never_read_as_an_order_line(tmp_path):
-    """Ruling Z16, for the export of order lines wherever it is given: a comma file whose decimal commas stand without quotation
-    marks has rows with more cells than the row of column titles; a price 12,50 per 100 was read as 12 per 50. Such a file is refused
+    """For the export of order lines wherever it is given: a comma file whose decimal commas stand without quotation marks has rows
+    with more cells than the row of column titles; an earlier version read a price 12,50 per 100 as 12 per 50. Such a file is refused
     whole, with the row named, it is still an export to the scan, so that the refusal is shown and not a skip, and the store files
-    nothing. Empty cells beyond the titles and a quoted comma are read as before."""
+    nothing. A file with empty cells beyond the titles and with quoted commas is read."""
     path = tmp_path / "export.csv"
     path.write_text("Overzicht (verzonnen),,,,,,,,,,,\n" + ",".join(TITLES) + "\n250301,1,KM-3101,Slangklem,1000,st,12,50,100,2026-11-24\n", encoding="utf-8")
     with pytest.raises(ExportRefused, match=r"^export\.csv, row 3: another number of cells than the row of column titles$") as refused:
         read_export(path, NL)
-    assert (refused.value.reason, refused.value.column, refused.value.row) == ("cell_count", None, 3)      # a comma file: ruling Z30
+    assert (refused.value.reason, refused.value.column, refused.value.row) == ("cell_count", None, 3)      # a file cut at commas: not surplus_cells
     assert is_export(path, NL)
     with pytest.raises(ExportRefused):
         PoStore(tmp_path / "store").from_export(path, NL)

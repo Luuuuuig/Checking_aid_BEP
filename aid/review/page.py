@@ -38,7 +38,7 @@ review-case): the banner, the hint and the line of the values entered in Exact, 
 per review item. Then the close (review-close): "Zaak afsluiten", shown with a case in review only, or "Als afgehandeld noteren",
 the status line under them, which holds the answer of a close, of that press and of an undo, and the part to undo a write
 (review-undo), shown while the case has a write made in Exact and not undone, so with the prepared writer never. Last what the
-decisions rest on (review-evidence): under "Documenten" the purchase order on the left and the supplier's document on the right,
+decisions rest on (review-evidence): under "Documenten" the purchase order above and the supplier's document below,
 each page at the full width of its column (the style rules of aid/review/look.py), with the lines that the differences were read
 from marked on both (the marks of the view, aid/review/app.py, which _marked draws: the line's ground in the tint of attention
 inside an edge in its mark colour, nothing else of a page changed), then under "Vergelijking" the lists "Afwijkingen", "Niet te
@@ -47,17 +47,17 @@ zaak."); a case that was not compared, such as one that failed before the compar
 comparison, rather than sentences that are not true of them. The frame of the purchase order shows only while the case has a page of
 one (show, order_pages): a case whose PO number names an order the store does not hold, a case without a PO number for which no
 order is likely (below), a document left to the buyer with no likely order (below) and a cart matched against an export from Exact have
-none, and the supplier's document then takes the width of
-the row, rather than stand beside an empty frame 560 px high; the next case with pages brings the frame back. A case that failed
-before its order was chosen, and one whose run could not choose a version, show the order of their PO number as the store holds it
-now (_stored_order of aid/review/app.py), unmarked; a case opened without a PO number, in review with nothing done on it, shows the
-order that is likely first (placing_shown, below). The first and the last part show while a case is chosen (case_framed);
-the close's part always stands, so that what a close said stays on the screen once the case has left the review and its parts have
-closed. record_shown, on the change of the state of the view and on the language switch, gives each list its table or its sentence
-and the undo part its visibility, from the case's write log as it is then, as undo_shown does after each undo, so that the part
-closes once its last write is undone, and review_texts gives the headings of these parts their language.
+none, and the supplier's document then has the column to itself, rather than stand below an empty frame; the next case with
+pages brings the frame back. A case that failed before its order was chosen, and one whose run could not choose a version, show
+the order of their PO number as the store holds it now (_stored_order of aid/review/app.py), unmarked; a case opened without a
+PO number, in review with nothing done on it, shows the order that is likely first (placing_shown, below). The first and the
+last part show while a case is chosen (case_framed); the close's part always stands, so that what a close said stays on the
+screen once the case has left the review and its parts have closed. record_shown, on the change of the state of the view and on
+the language switch, gives each list its table or its sentence and the undo part its visibility, from the case's write log as it
+is then, as undo_shown does after each undo, so that the part closes once its last write is undone, and review_texts gives the
+headings of these parts their language.
 
-A decision row (spec 2.1.1) says on its left what is decided, each fact once (_describe): the field and the line ("Prijs, regel 1"),
+A decision row says on its left what is decided, each fact once (_describe): the field and the line ("Prijs, regel 1"),
 the purchase order's value first and the supplier's after it, in the form of the page's language (a decimal comma in Dutch, a day as
 16-11-2026), with the reason, and where each value was read, by its page and line in words and the text of that line as it was read
 ("Gelezen op de inkooporder (pagina 1, regel 8): ..."), the lines whose marks the documents show; no item id. On its right stand the
@@ -75,32 +75,32 @@ A price whose basis the aid took from the title of the price column or from word
 unit (DocValue.origin of aid/schema.py), or whose basis is in doubt (DocValue.doubt: the other basis, against the basis the reading
 gave, which need not be printed where the reading cites it; the line's own amount can put any basis in doubt, the title of the price
 column only a basis read in a title or in words, or one that the amount settled, never one stated on the line), says so with the
-price (basis_text): in the block of its point in the decision panel of layout B as a paragraph of its own under the values and
-the reason, above the fold "Bron" (_point_html, plain text escaped as HTML), and in the block of a line that could not be paired
-before its candidate lines (_group_html), each with the line that a basis of a title or of words, or the basis in doubt, was read
-on (none for a basis in doubt that the line amount settled, whose source is the line's own row), and in the column Reden of the
-lists after the reason, without that line. The decision row of before round 2 (_describe, Markdown) says the same between the values
-and where they were read; layout B no longer draws it, and only its tests call it. The prices compared under such a basis that
-have no point in the panel, said only in the column Reden of the closed fold "Vergelijking", are counted under the points
-(basis_note). On a difference or a match
+price (basis_text): in the block of its point in the decision panel as a paragraph of its own under the values and the reason, above
+the fold "Bron" (_point_html, plain text escaped as HTML), and in the block of a line that could not be paired before its candidate
+lines (_group_html), each with the line that a basis of a title or of words, or the basis in doubt, was read on (none for a basis in
+doubt that the line amount settled, whose source is the line's own row), and in the column Reden of the lists after the reason,
+without that line. The earlier decision row (_describe, Markdown) says the same between the values and where they were read; the
+page no longer draws it, and only its tests call it. The prices compared under such a basis that have no point in the panel, said
+only in the column Reden of the closed fold "Vergelijking", are counted under the points (basis_note). On a difference or a match
 whose PO line has another basis it adds that the price was converted to that basis, and a row of several document lines names the
-line of each sentence. A basis stated on the line is not said, so such a row shows as it did before the basis was settled; nor is a
+line of each sentence. A basis stated on the line is not said, so such a row shows no sentence of its basis; nor is a
 basis that the reading gives where it is not printed (carried from another line, or on another row of a line printed over two rows)
 and that no title or amount confirms, which stays uncertain with no origin and no doubt when the line amount proves no basis: its
 price comes as "Bron onleesbaar of niet gecontroleerd" (when the amount proves another basis, it is in doubt, and said as such).
 
-How a row's values were found, beside the row (package P31, Task 8; aid/review/row_notes.py has the records and the rules). Three kinds of note
-stand with a row, in the block of its point in the decision panel as a paragraph each after the basis (ia-point-pack, ia-point-scan, escaped as
-HTML), in the block of a line that could not be paired (_group_html: the scan notes of its items, each once), and in the column Reden of the three
-lists after the reason and the basis (note_texts, plain text, with the check of a delivery date beside a week, check_text): a line converted by its pack size reads "4 doos × 25 = 100 st, omgerekend met de
-verpakking op regel 3 (1 BOX = 25 PCS)" (pack_text), a line with a pack size that was left reads "Niet omgerekend met de verpakking op regel 3
-(1 BOX = 25 PCS): <the reason>", the reason in the language where it has one of the fixed forms of refusal in aid/readers/pack_size.py and as it
-stands behind a Dutch lead where it is a doubt (pack_reason); a price that a line total proved reads "bewezen met het regelbedrag 167,40"
-(total_text, on the row of that price in the list of what agrees); and a value read from a scan reads "De waarde van de leverancier is gelezen uit
-een scan" (scan_text), and a value the proof of the scan refused "De waarde van de leverancier is gelezen uit een scan, maar niet bevestigd door
-tekstherkenning (OCR). OCR: 20657, gelezen: 20457", with, where OCR
-was not sure of the line, how sure. A row of several lines names the line of each sentence, as basis_text does. Every text of a record comes
-from a document and is shown as text, never as Markdown or HTML. The marks on the document of a scan lie on the OCR boxes of the lines
+How a row's values were found, beside the row (aid/review/row_notes.py has the records and the rules). Three kinds of note stand
+with a row, in the block of its point in the decision panel as a paragraph each after the basis (ia-point-pack, ia-point-scan,
+escaped as HTML), in the block of a line that could not be paired (_group_html: the scan notes of its items, each once), and in the
+column Reden of the three lists after the reason and the basis (note_texts, plain text, with the check of a delivery date beside a
+week, check_text): a line converted by its pack size reads "4 doos × 25 = 100 st, omgerekend met de verpakking op regel 3 (1 BOX =
+25 PCS)" (pack_text), a line with a pack size that was left reads "Niet omgerekend met de verpakking op regel 3 (1 BOX = 25 PCS):
+<the reason>", the reason in the language where it has one of the fixed forms of refusal in aid/readers/pack_size.py and as it
+stands behind a Dutch lead where it is a doubt (pack_reason); a price that a line total proved reads "bewezen met het regelbedrag
+167,40" (total_text, on the row of that price in the list of what agrees); and a value read from a scan reads "De waarde van de
+leverancier is gelezen uit een scan" (scan_text), and a value the proof of the scan refused "De waarde van de leverancier is gelezen
+uit een scan, maar niet bevestigd door tekstherkenning (OCR). OCR: 20657, gelezen: 20457", with, where OCR was not sure of the line,
+how sure. A row of several lines names the line of each sentence, as basis_text does. Every text of a record comes from a document
+and is shown as text, never as Markdown or HTML. The marks on the document of a scan lie on the OCR boxes of the lines
 (aid/review/app.py).
 
 The case list of that tab ("Zaak") names each case in one grammar, its order and supplier, what it holds and the time it was
@@ -161,59 +161,61 @@ pages and nothing else of a case (no list, no write to undo, no decision), a clo
 the language switch and "Lijst vernieuwen" treat it as no case; a document on screen that was noted as handled in another browser
 tab keeps its place in the list, "door u afgehandeld", and the line under the field says so, until another case is chosen.
 
-The order beside a document left to the buyer (package P31, Task 7; aid/review/placing.py). A document that waits for the buyer shows,
-in the frame of the purchase order beside it (put there by placing_shown, the step after show: show gives the document's own pages at once, and
-reading its text for the order takes seconds a page with scan_reading on; the second reader's finding 5), the order that is likely first (likely_orders: the order whose number stands in the text
-of its first page or its e-mail, else the orders with the most of their item codes on the page, else the open orders of the supplier
-its sender names), the pages of that order as the store holds it now, and under the notice a field "Bij welke inkooporder hoort dit?"
-(review-place, shown by placing_shown for a document that waits, and for a case opened without a PO number that waits for the buyer with
-nothing done on it (package P31, Task 12a, row 1.9; below), never for any other case) with the likely orders as its choices, short
-("Inkooporder 250101 (S01)"), the first chosen, the whole reason of each in words under the field (review-place-why, reasons_html: "Inkooporder 250101 (S01):
-3 van de 3 artikelcodes staan op het document", wrapped, since the field cut a reason off at 1366 pixels), and any order the
-assistant holds that the buyer types (place_picked shows the pages of the order chosen or typed in the same frame). Under the field
-a warning (review-place-warn) says, in paragraphs, when the document names another purchase order than the one chosen, when the
-supplier its sender names is another than the order's, and when the document names the supplier of another order, and that the
-assistant does not hold an order that was typed; "Als bevestiging bij deze inkooporder openen" (item_placed) opens a case for the
-document with the order chosen (place_item), which the runner reads at its next pass, marks the document handled and says so in the
-line under the buttons; the field is emptied at once when the document changes (place_cleared, the first listener of "Zaak" that reads a document's
-text), and a press places only for the document that placing_shown filled the field for (a gr.State that item_placed takes back), so that
-the orders of the document chosen before are never placed on the one chosen now (finding 4); nothing chosen, an order the assistant does not hold, an item that is handled already and a document that is
-no longer on this PC are answered and open nothing. The document is read as it lies in processed/ of the watched folder (_item_read:
-its first page, the text of its e-mail, and the address its reply goes to, which is no address of the aid's own side); a scan has no
-text layer, so with scan_reading off only its sender gives it orders, and with it on the page reads the document through its searchable
-copy (package P31, Task 8; _item_copy, aid/review/placing.py ItemCopies: made once for each document, kept for the page's life, in a
-folder under <cases_root>/tmp/work) and the text of the copy, the text OCR read, gives the orders and the warnings of a choice; the
-press then opens the case with the copy first and the original second, the record of the copy beside it, as the intake opens a scan's
-case, and a scan whose text recognition fails is not opened ("place_scan_failed"). Every number, name and file shown in the field's warning and in the answer goes
-through _literal, and the field's choices are plain text. The language switch gives the field, its hint, its choices, the warning and
-the button their words (placing_relabelled). A file that stays in the watched folder as an error for three passes (the kind "stuck" of
-aid/review/status.py, package P31, Task 12a, row 1.7) is such a document too, but it has no field: no confirmation to place, so
-_placeable is false for it (_showable is not: the order its text or its sender names stands beside it, finding 3), and its document is found in the watched folder itself while the runner has not set it aside (_item_document).
+The order beside a document left to the buyer (aid/review/placing.py). A document that waits for the buyer shows, in the frame of
+the purchase order beside it (put there by placing_shown, the step after show: show gives the document's own pages at once, and
+reading its text for the order takes seconds a page with scan_reading on), the order that is likely first (likely_orders: the order
+whose number stands in the text of its first page or its e-mail, else the orders with the most of their item codes on the page, else
+the open orders of the supplier its sender names), the pages of that order as the store holds it now, and under the notice a field
+"Bij welke inkooporder hoort dit?" (review-place, shown by placing_shown for a document that waits, and for a case opened without a
+PO number that waits for the buyer with nothing done on it (below), never for any other case) with the likely orders as its choices,
+short ("Inkooporder 250101 (S01)"), the first chosen, the whole reason of each in words under the field (review-place-why,
+reasons_html: "Inkooporder 250101 (S01): 3 van de 3 artikelcodes staan op het document", wrapped, since the field cut a reason off
+at 1366 pixels), and any order the assistant holds that the buyer types (place_picked shows the pages of the order chosen or typed
+in the same frame). Under the field a warning (review-place-warn) says, in paragraphs, when the document names another purchase
+order than the one chosen, when the supplier its sender names is another than the order's, and when the document names the supplier
+of another order, and that the assistant does not hold an order that was typed; "Als bevestiging bij deze inkooporder openen"
+(item_placed) opens a case for the document with the order chosen (place_item), which the runner reads at its next pass, marks the
+document handled and says so in the line under the buttons; the field is emptied at once when the document changes (place_cleared,
+the first listener of "Zaak" that reads a document's text), and a press places only for the document that placing_shown filled the
+field for (a gr.State that item_placed takes back), so that the orders of the document chosen before are never placed on the one
+chosen now; nothing chosen, an order the assistant does not hold, an item that is handled already and a document that is no longer
+on this PC are answered and open nothing. The document is read as it lies in processed/ of the watched folder (_item_read: its first
+page, the text of its e-mail, and the address its reply goes to, which is no address of the aid's own side); a scan has no text
+layer, so with scan_reading off only its sender gives it orders, and with it on the page reads the document through its searchable
+copy (_item_copy, aid/review/placing.py ItemCopies: made once for each document, kept for the page's life, in a folder under
+<cases_root>/tmp/work) and the text of the copy, the text OCR read, gives the orders and the warnings of a choice; the press then
+opens the case with the copy first and the original second, the record of the copy beside it, as the intake opens a scan's case, and
+a scan whose text recognition fails is not opened ("place_scan_failed"). Every number, name and file shown in the field's warning
+and in the answer goes through _literal, and the field's choices are plain text. The language switch gives the field, its hint, its
+choices, the warning and the button their words (placing_relabelled). A file that stays in the watched folder as an error for three
+passes (the kind "stuck" of aid/review/status.py) is such a document too, but it has no field: no confirmation to place, so
+_placeable is false for it (_showable is not: the order its text or its sender names stands beside it), and its document is found in
+the watched folder itself while the runner has not set it aside (_item_document).
 
-A case opened without a PO number (package P31, Task 12a, row 1.9) that is in review with nothing done on it, the case the runner may
-still link to an order that comes in (_placeable_case: checked_again of aid/review/close.py), has the same field, the same frame and the
-same button: placing_shown puts the pages of the order that is likely first (_placing_of_case, by likely_orders on the text of the first page of
-the case's first input file, the searchable copy for a scan, and on the sender the case kept) in the frame of the purchase order, the
-field offers the likely orders, and "Als bevestiging bij deze inkooporder openen" opens a new case for the same input files on the
-order chosen, found by the buyer, and finishes the case as replaced by it (place_case of aid/review/placing.py); the case list then
-offers the new case's order and no longer the old case. A failed case opened without a PO number (failed_unplaced of aid/review/placing.py:
-nothing done on it, not noted as handled; the second reader's finding 2) has the same. A case with a PO number, a failed case that has one,
+A case opened without a PO number that is in review with nothing done on it, the case the runner may still link to an order that
+comes in (_placeable_case: checked_again of aid/review/close.py), has the same field, the same frame and the same button:
+placing_shown puts the pages of the order that is likely first (_placing_of_case, by likely_orders on the text of the first page of
+the case's first input file, the searchable copy for a scan, and on the sender the case kept) in the frame of the purchase order,
+the field offers the likely orders, and "Als bevestiging bij deze inkooporder openen" opens a new case for the same input files on
+the order chosen, found by the buyer, and finishes the case as replaced by it (place_case of aid/review/placing.py); the case list
+then offers the new case's order and no longer the old case. A failed case opened without a PO number (failed_unplaced of
+aid/review/placing.py: nothing done on it, not noted as handled) has the same. A case with a PO number, a failed case that has one,
 a case the buyer has begun on and a case that was replaced have no field.
 
-Help beside a point (package P31, part 12c; aid/review/point_help.py, which has the rules). It only adds to the decision panel: no
-setting turns it on, no decision does anything else, and it is made inside the render of the decision rows, so that the language
-switch, which that render follows, has no listener more and the page's fixed handlers are those of before. A point "Prijsverschil
-boven de drempel" has under its reason, before the fold "Bron", a closed fold "Andere prijzen van dit artikel (n)" (_point_html):
-the other prices of its article from the versions of the order, the list "In Exact invoeren" and the tab "Prijslijst", each with its
-day and where it comes from. A point "Geen levertijd bekend voor de leverancier" and one "Geen e-mailadres van de leverancier" have
-under them a row of their own (help_row, class decision-help): a line that names the supplier, a field, which for the address holds the
-sender the case kept, and a button, and under them the note of the press (help_saver), which saves the field into the settings for
-the supplier the case's saved result names, as the supplier form of the settings tab does, tells that it did, that nothing changed,
-that the field is empty or what the settings refuse, and hands the settings to the page's own actions at once (_Live.take); a name and
-an address stand as text (escaped as HTML above the field, _literal in the note). The rows show on the page of this PC with its
-settings file only, and while the settings, as they are then, hold no value for the supplier. show keeps the help of the case in
-the state of the view (state["help"], the supplier, the sender and the history of each price point), so that the switch reads no
-file again; a fault of reading it means no help.
+Help beside a point (aid/review/point_help.py, which has the rules). It only adds to the decision panel: no setting turns it on, no
+decision does anything else, and it is made inside the render of the decision rows, so that the language switch, which that render
+follows, gets no extra listener and the page no extra fixed handler. A point "Prijsverschil boven de drempel" has under its reason,
+before the fold "Bron", a closed fold "Andere prijzen van dit artikel (n)" (_point_html): the other prices of its article from the
+versions of the order, the list "In Exact invoeren" and the tab "Prijslijst", each with its day and where it comes from. A point
+"Geen levertijd bekend voor de leverancier" and one "Geen e-mailadres van de leverancier" have under them a row of their own
+(help_row, class decision-help): a line that names the supplier, a field, which for the address holds the sender the case kept, and
+a button, and under them the note of the press (help_saver), which saves the field into the settings for the supplier the case's
+saved result names, as the supplier form of the settings tab does, tells that it did, that nothing changed, that the field is empty
+or what the settings refuse, and hands the settings to the page's own actions at once (_Live.take); a name and an address stand as
+text (escaped as HTML above the field, _literal in the note). The rows show on the page of this PC with its settings file only, and
+while the settings, as they are then, hold no value for the supplier. show keeps the help of the case in the state of the view
+(state["help"], the supplier, the sender and the history of each price point), so that the switch reads no file again; a fault of
+reading it means no help.
 
 Above the case list, a strip shows the state of the aid, read from the aid's own files on this PC and never from Microsoft
 (aid/review/status.py): a status word for each state (the icon of its tone and its words, no filled pill) with its number of cases,
@@ -253,40 +255,40 @@ differs from the kept one is sent once more at the next tick, the same list, whi
 review_label as queue_ticked does, so that the label is the same whichever runs last.
 The page library's client (gradio 6.31.0) runs the listeners of one click, change, select or tick one after another, each to its end
 (those of the page load and of a State's change it starts together), and a listener on the queue costs a round trip of the queue, a
-quarter of a second in the browser: the language switch, which thirty-one listeners share on the page of this PC, is as slow as their
-number. So the five handlers that the redesign added to it after its first part (record_shown, review_texts, hand_new_cleared,
-removal_relabelled, files_ticked), each a read of a few files or none, skip the queue (queue=False), and the switch takes about as
-long as before them. The read of the copy buttons of "In Exact invoeren" (copies_opened), which the switch shares since
-16 November, skips it as well.
-Since 16 November seventeen listeners that the switch had before skip the queue too, each a relabel or a read of the aid's own files
-that asks Microsoft nothing: of this tab relabel, the relabel of the names of the tabs "Beoordelen" and "Instellingen", strip_ticked,
-queue_ticked and failed_relabel; of "In Exact invoeren" hand_relabel, done_opened and pricelists_opened; pricelist_relabel;
-files_relabel; buyer_relabel; and of "Koppeling met Exact" exact_relabel, exact_numbers_relabel, export_relabel, articles_relabel,
-tryout_relabel and tryout_cart_relabel. A listener is bound once, so strip_ticked, queue_ticked, done_opened and pricelists_opened
-skip the queue on their other triggers as well (the page load, the timer, the tab selected, "Lijst vernieuwen"); the read of
-done_opened after a press of the tab keeps it. The clear of the answer of a close (close_answer_cleared), added on 16 November
-so that the answer does not keep the language it was given in, skips it too; it is bound first of the switch's listeners that
-skip the queue, so that a close pressed during a switch is not answered before the clear and then wiped by it. Seven of the thirty-one stay on the queue: the
-rendering of the decision rows, which the page library binds itself, the settings tab's own three (settings_relabel, sections_relabelled, the name of "Postvak en AI") and
-the three of that section (reader_shown, ai_relabel, extension_code_relabel). A listener that skips the queue is answered in one
-request, in about a hundredth of a second; after each answer the browser takes its own time before it sends the next request,
-about 0.16 seconds, so the switch stays slower than one press should be. Measured on 16 November in headless Chromium, on fresh
-pages of the made-up demo with a case open, five each: the first switch took 8.1 to 8.3 seconds before (the medians of two runs)
-and 6.0 to 6.1 seconds after, a second switch on the same page 11.0 to 11.7 seconds before and 7.8 to 7.9 seconds after; with no
-case chosen the first switch took 5.3 seconds before and 4.5 seconds after. Each further switch on one page takes longer than the
-one before it, before and after alike: four in a row took 7.7, 10.0, 12.0 and 13.3 seconds before and 5.7, 8.3, 10.8 and 11.7
-seconds after.
+quarter of a second in the browser: the language switch, which 46 listeners share on the page of this PC, is as slow as their
+number. So 39 of them skip the queue (queue=False; test_the_handlers_added_to_the_language_switch_skip_the_queue in
+aid/tests/test_review.py names each). Five of these (record_shown, review_texts, hand_new_cleared, removal_relabelled, files_ticked)
+each read a few files or none, and the switch takes about as long as it would without them. The read of the copy
+buttons of "In Exact invoeren" (copies_opened), which the switch shares, skips it as well. Seventeen other listeners of the switch
+skip the queue too, each a relabel or a read of the aid's own files that asks Microsoft nothing: of this tab relabel, the relabel of
+the names of the tabs "Beoordelen" and "Instellingen", strip_ticked, queue_ticked and failed_relabel; of "In Exact invoeren"
+hand_relabel, done_opened and pricelists_opened; pricelist_relabel; files_relabel; buyer_relabel; and of "Koppeling met Exact"
+exact_relabel, exact_numbers_relabel, export_relabel, articles_relabel, tryout_relabel and tryout_cart_relabel. A listener is bound
+once, so strip_ticked, queue_ticked, done_opened and pricelists_opened skip the queue on their other triggers as well (the page
+load, the timer, the tab selected, "Lijst vernieuwen"); the read of done_opened after a press of the tab keeps it. The clear of the
+answer of a close (close_answer_cleared), there so that the answer does not keep the language it was given in, skips it too; it is
+bound first of the switch's listeners that skip the queue, so that a close pressed during a switch is not answered before the clear
+and then wiped by it. Seven of the 46 stay on the queue: the rendering of the decision rows, which the page library binds
+itself, the settings tab's own three (settings_relabel, sections_relabelled, the name of "Postvak en AI") and the three of that
+section (reader_shown, ai_relabel, extension_code_relabel). A listener that skips the queue is answered in one request, in about a
+hundredth of a second; after each answer the browser takes its own time before it sends the next request, about 0.16 seconds, so the
+switch stays slower than one press should be. Measured on 16 November in headless Chromium, when thirty-one listeners shared the
+switch, before and after those seventeen left the queue, on fresh pages of the made-up demo with a case open, five each: the
+first switch took 8.1 to 8.3 seconds before (the medians of two runs) and 6.0 to 6.1 seconds after, a second switch on the same
+page 11.0 to 11.7 seconds before and 7.8 to 7.9 seconds after; with no case chosen the first switch took 5.3 seconds before and
+4.5 seconds after. Each further switch on one page takes longer than the one before it, before and after alike: four in a row
+took 7.7, 10.0, 12.0 and 13.3 seconds before and 5.7, 8.3, 10.8 and 11.7 seconds after.
 
 Above the tabs, the head of the page (the Row page-head) names the tool, "Inkoopassistent" in both languages, as the page's one h1
 (its class page-title) and as the title of the browser's tab, and holds the language switch (its class language-switch), which the
 style rules of aid/review/look.py show on the right as the pair "Nederlands" and "English". The switch keeps its label "Taal" for a
-screen reader, which reads it, but the page does not show it. Since the settings redesign of 3 December 2026 the head is one bar of
-56 px into whose line the style rules draw the page's tabs, and it holds two more blocks before the switch: the chip "Proefstand
-aan" (test-mode-chip), shown while the test mode is on, and a hidden style element (settings-rail-style) that holds the words of
-the rail of the settings tab; both are filled by rail_filled of _settings_tab (aid/review/rail.py), bound in build_app. Round 2 of
-the redesign (plan of 4 December 2026, Task 5) adds a third, the hidden style element of the drop zones' words (files-words),
-filled by files_words_styled of _files_tab; it stands in the head, since the page library builds a tab's content only once the
-tab is opened, and it is not made on a public share link nor without a settings file, where no tab offers a drop zone.
+screen reader, which reads it, but the page does not show it. The head is one bar of 56 px into whose line the style rules draw the
+page's tabs, and it holds three more blocks before the switch: the chip "Proefstand aan" (test-mode-chip), shown while the test mode
+is on, and a hidden style element (settings-rail-style) that holds the words of the rail of the settings tab, both filled by
+rail_filled of _settings_tab (aid/review/rail.py), bound in build_app; and the hidden style element of the drop zones' words
+(files-words), filled by files_words_styled of _files_tab. That third block stands in the head, since the page library builds a
+tab's content only once the tab is opened, and it is not made on a public share link nor without a settings file, where no tab
+offers a drop zone.
 
 The page has five tabs in one gr.Tabs (its class page-tabs), each with an id: "Beoordelen" (REVIEW_TAB, "beoordelen"), "In Exact
 invoeren" (hand_list.TAB, "invoeren"), "Prijslijst" (pricelist_page.TAB, "prijslijst"), "Bestanden" (FILES_TAB, "bestanden") and
@@ -457,9 +459,9 @@ supplier's prices are removed and a list is put on the list. The press saves and
 aid/pricelist.py), also one that puts no price on the list; when that fails, the note says so after the count. Under the hint of the
 column fields a line (pricelist_tier_shown, pricelist_page.tier_line) names the price column kept for the supplier, the choice of a
 list with several price columns; it is read when the page loads, the tab is selected, another supplier is chosen, the language
-switches and after a press. With round 2's two columns the introduction and the block stand together at the top of the right column
+switches and after a press. In the tab's two columns the introduction and the block stand together at the top of the right column
 (pricelist-aside), and from a window of 1100 px wide the line of the price column stands in that column too, above the comparison
-(OTHER_CSS), so that the steps at the left keep the height they had.
+(OTHER_CSS), so that the steps at the left keep their height.
 
 The tab "Bestanden" (_files_tab; aid/review/intake.py has what it shows and writes) takes a file that does not come in by itself: the
 title "Een bestand aan de assistent geven", an intro that names the export from Exact only while the export's columns are set
@@ -485,40 +487,41 @@ gelukt (<the class of the error>).", which the next read of files_opened that su
 and the note says so. On a public share link and without a settings file the tab offers nothing, as the settings tab does, and
 nothing of it is on the timer.
 
-The settings tab ("Instellingen") holds, under the line of a settings file that cannot be read (below), its five sections in a gr.Tabs
-of its own (settings-sections), the buyer's things first and the installer's after (finding 7 of the owner's test): "Uw regels" (its
-id "regels"), chosen when the page opens, "Leveranciers" ("leveranciers"), "Postvak en AI" ("koppelingen"), "Koppeling met Exact"
-("exact", with the block's id exact-block) and "Stand van de assistent" ("assistent"). A click on a section's name opens it, and so
-does the button beside the strip of the tab "Beoordelen" for the section that handles the problem it names (strip_acted, _SECTIONS);
-the language switch relabels the five. Since the settings redesign of 3 December 2026 the style rules draw the list of the five as a
-rail beside the open section (RAIL_CSS of aid/review/look.py), in three groups, "Dagelijks", "Inrichting" and "Stand", with the
-number of suppliers beside "Leveranciers" and under "Postvak en AI", "Koppeling met Exact" and "Stand van de assistent" an icon and
-a word of their state ("Verbonden", "1 van 3 ingesteld", "Loopt"); these words are generated content of the hidden style element of
-the head (rail_filled, rail_facts and aid/review/rail.py), read again at the load, at the tab's select, at the language switch, at
-the page's timer and after each save that changes them, and the load script gives both tab lists one stop of the Tab key and the
-arrow keys. Each save of the tab names what it saves: "Regels opslaan", "Leverancier opslaan", "Postvak
-opslaan", "Opmaak opslaan", "Nummerherkenning opslaan", "Exportkolommen opslaan" and "Artikelkolommen opslaan". "Uw regels" shows the
-buyer's settings as a form (aid/review/buyer_settings.py has what it shows and writes): in four groups, each field with its label and
-a help text that says what the rule does, without a rule code or a setting's name: "Wat de assistent zelf mag afhandelen" (the two
-price thresholds, the days a delivery date may pass the supplier's lead time, the tick that always takes the delivery date over (P26),
-the first cases of a supplier that always come to the buyer), "Vragen aan leveranciers" (the wait for an answer, the tick that sends a
-question without an address to the sender of the e-mail (P26), the name under the messages), "Dagoverzicht en taal" (daily at a time or
-after every case, the time, the buyer's address, in the test mode the owner's own addresses, the language) and "Fiattering" (the
-approver's address, and a line that the limit itself is set at the installation), under "Regels opslaan". The field of the own
-addresses stands in a part of its own (settings-own-addresses) that shows only while the file's test mode is on: the fill gives its
-visibility (buyer_opened), and so does choosing the section "Uw regels" (own_part_shown), since the switch of the test mode stands
-in the section "Koppeling met Exact"; a hidden field keeps what was typed into it, and a save while the file's test mode is off
-neither reads nor writes it (save_buyer). Above the four groups stands the control "Uiterlijk", which chooses the look of the page in
-this browser (aid/review/looks.py) and writes nothing into the settings file.
+The settings tab ("Instellingen") holds, under the line of a settings file that cannot be read (below), its five sections in a
+gr.Tabs of its own (settings-sections), the buyer's things first and the installer's after: "Uw regels" (its id "regels"), chosen
+when the page opens, "Leveranciers" ("leveranciers"), "Postvak en AI" ("koppelingen"), "Koppeling met Exact" ("exact", with the
+block's id exact-block) and "Stand van de assistent" ("assistent"). A click on a section's name opens it, and so does the button
+beside the strip of the tab "Beoordelen" for the section that handles the problem it names (strip_acted, _SECTIONS); the language
+switch relabels the five. The style rules draw the list of the five as a rail beside the open section (RAIL_CSS of
+aid/review/look.py), in three groups, "Dagelijks", "Inrichting" and "Stand", with the number of suppliers beside "Leveranciers" and
+under "Postvak en AI", "Koppeling met Exact" and "Stand van de assistent" an icon and a word of their state ("Verbonden", "1 van 3
+ingesteld", "Loopt"); these words are generated content of the hidden style element of the head (rail_filled, rail_facts and
+aid/review/rail.py), read again at the load, at the tab's select, at the language switch, at the page's timer and after each save
+that changes them, and the load script gives both tab lists one stop of the Tab key and the arrow keys. Each save of the tab names
+what it saves: "Regels opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan", "Nummerherkenning opslaan",
+"Exportkolommen opslaan" and "Artikelkolommen opslaan". "Uw regels" shows the buyer's settings as a form
+(aid/review/buyer_settings.py has what it shows and writes): under three headings, each field with its label and a help text that
+says what the rule does, without a rule code or a setting's name: "Wat de assistent zelf mag afhandelen" (the two price
+thresholds, the days a delivery date may pass the supplier's lead time, the tick that always takes the delivery date over, the
+first cases of a supplier that always come to the buyer), "Vragen, berichten en fiattering" (the wait for an answer, the tick that
+sends a question without an address to the sender of the e-mail, the name under the messages, the buyer's address, the approver's
+address, in the test mode the owner's own addresses, and a line that the limit itself is set at the installation) and
+"Dagoverzicht, taal en uiterlijk" (daily at a time or after every case, the time, the language), with "Regels opslaan" beside the
+first heading. The field of the own addresses stands in a part of its own (settings-own-addresses) that shows only while the
+file's test mode is on: the fill gives its visibility (buyer_opened), and so does choosing the section "Uw regels"
+(own_part_shown), since the switch of the test mode stands in the section "Koppeling met Exact"; a hidden field keeps what was
+typed into it, and a save while the file's test mode is off neither reads nor writes it (save_buyer). Last under the third heading
+stands the control "Uiterlijk", which chooses the look of the page in this browser (aid/review/looks.py) and writes nothing into
+the settings file.
 "Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the six supplier
 settings name, and a form for one supplier, chosen from a dropdown, which fills the form, or added with its choice "Leverancier
-toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen". Since the settings redesign of 3 December 2026 (Task 4) the
-buyer sees the table as a small piece of HTML (suppliers-table, suppliers_table_html), with a search on name and address above it
-and a count, and the form of one supplier beside it as one column under its title; a click on a row, or Enter on its name, puts
-the supplier into the dropdown, whose change fills the form as before. The dropdown and the table of today stay in the page, hidden
-by a class, as the carriers of what the handlers of today show (_suppliers_wired). "Leverancier toevoegen" stands at the top right
-and empties the form. "Leverancier verwijderen", shown while a supplier is chosen, asks first, in place ("S02 verwijderen? ..."):
-only the button of the question, "Verwijderen", removes, and "Laten staan" closes the question.
+toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen". The buyer sees the table as a small piece of HTML
+(suppliers-table, suppliers_table_html), with a search on name and address above it and a count, and the form of one supplier beside
+it as one column under its title; a click on a row, or Enter on its name, puts the supplier into the dropdown, whose change fills
+the form. The dropdown and the page library's own table stay in the page, hidden by a class, as the carriers of what their handlers
+show (_suppliers_wired). "Leverancier toevoegen" stands at the top right and empties the form. "Leverancier verwijderen", shown
+while a supplier is chosen, asks first, in place ("S02 verwijderen? ..."): only the button of the question, "Verwijderen", removes,
+and "Laten staan" closes the question.
 
 The form shows the file, and a save writes only what the buyer changed. The fourteen fields, the table and the dropdown are filled
 from the settings file when the page loads and each time the settings tab is selected (buyer_opened), so that a change made in the
@@ -579,7 +582,7 @@ the last decision of each item, without a "Leverancier vragen" whose question ha
 in time), also one chosen again while that question was out. Such an item shows no choice, and what the buyer chooses then is a new
 decision, also "Leverancier vragen" again. "Leverancier vragen" is offered on an item with a finding, and on the item of a bounce
 or a silence of a question the run asked itself ("Bericht kwam terug", "Geen antwoord binnen de wachttijd"), where it asks that
-question again (the state's "again", ruling C4 of the clean-up of Task 44).
+question again (the state's "again").
 
 The section "Koppeling met Exact", after "Postvak en AI", holds the block of the connection to Exact (aid/review/exact_settings.py
 has what it shows and writes; _exact_section builds it). It shows the state of the
@@ -667,8 +670,8 @@ store first and takes the order filed last. The language switch keeps the note t
 moment of making, which gives it its date, its title and the time in its file's name, is the clock's of the page's Deps. The note
 that answers the two buttons stands right under them (tryout-note), outside the column of the controls (tryout-controls), which is
 hidden while the test mode is off, as the note also answers the switch; the download and the cart follow in a second column
-(tryout-cart), shown and hidden with the first. The settings redesign puts the switch in the overview of the block and repeats the
-note's answer to a toggle right under it there (exact-switch-note), since the part's own view is hidden while the overview shows.
+(tryout-cart), shown and hidden with the first. The switch itself stands in the overview of the block, which repeats the
+note's answer to a toggle right under it (exact-switch-note), since the part's own view is hidden while the overview shows.
 
 Under the download the part offers a try-out cart for the pre-check in the browser, with a choice of its own under a question of
 its own, "Wat wijkt af in de proefwinkelwagen?": "Niets" or the price of the first line 1 percent higher (aid/tryout.py's
@@ -684,129 +687,128 @@ hierover niets naar een leverancier." (decision_text; decide of aid/review/app.p
 that the aid does not send about such a case as a message not sent.
 
 The section "Postvak en AI" (its label names no installation, because a sign-in that has lapsed sends the buyer there, as the
-digest's two lines say) connects the work mailbox through the buyer's own Microsoft sign-in
-(aid/connections/). The part shows its state first: the signed-in account, read from the token cache only, so that opening the tab
-asks Microsoft nothing, and under "Stand van het postvak" the state of the trigger, from mailbox_state.json
-(aid/sources/microsoft_mail.py), with a sentence of the folder for purchase orders while one is chosen (_orders_text, from
-mailbox_orders_state.json: not connected yet, not read yet, or connected since, last read and the purchase orders fetched), its times in
-the local time of the PC; both are read when the page loads and again each time the
-section is selected (connections_selected). Five numbered steps follow (MAIL_STEPS), each group of buttons with its answer line right under
-it (finding 1 of the owner's test): "1. Gegevens van de app-registratie", the Directory (tenant) ID and the Application (client) ID
-of the app registration; "2. Aanmelden bij Microsoft", where "Aanmelden bij Microsoft" opens Microsoft's sign-in page in a browser
+digest's two lines say) connects the work mailbox through the buyer's own Microsoft sign-in (aid/connections/). The part shows its
+state first: the signed-in account, read from the token cache only, so that opening the tab asks Microsoft nothing, and under "Stand
+van het postvak" the state of the trigger, from mailbox_state.json (aid/sources/microsoft_mail.py), with a sentence of the folder
+for purchase orders while one is chosen (_orders_text, from mailbox_orders_state.json: not connected yet, not read yet, or connected
+since, last read and the purchase orders fetched), its times in the local time of the PC; both are read when the page loads and
+again each time the section is selected (connections_selected). Five numbered steps follow (MAIL_STEPS), each group of buttons with
+its answer line right under it: "1. Gegevens van de app-registratie", the Directory (tenant) ID and the Application (client) ID of
+the app registration; "2. Aanmelden bij Microsoft", where "Aanmelden bij Microsoft" opens Microsoft's sign-in page in a browser
 window on the PC where the page runs, as the tab says, and says that it waits for it, "Aanmelden met een code" shows a code and an
 address and then waits until the code has been entered, and "Afmelden" signs out, the three answering on settings-sign-note; "3. Map
-van het postvak", the mailbox (empty: the account's own; another mailbox signs in with the shared scopes), the folder, chosen from the
-mailbox's folders once signed in ("Mappen ophalen" lists them again, for another mailbox, and a folder listed for another mailbox than
-the one in the field is not saved), "Map voor inkooporders", a second folder of the same mailbox that the runner reads for purchase
-orders only (typically Verzonden items, when Exact sends the orders through the buyer's own Outlook; sync_orders of
-aid/sources/microsoft_mail.py), chosen from the same folders, with the sentence under it that says when to choose it and "Geen map voor
-inkooporders" as its first choice, which a sign-out leaves alone, and "Verbinding testen", which shows how many messages the folder
-holds and when the newest arrived, and the same of the folder for purchase orders in a paragraph of its own, never a subject or a
-sender, or that the sign-in has lapsed (as "Mappen ophalen" does), the two answering on settings-folder-note; "4. Verzenden", how the
-aid sends (send_via), and "Postvak opslaan", the one filled button of the part, which validates the eight settings and writes them
-into the settings file with update_settings_file (aid/settings.py), and the runner takes them over at its next pass (this part is
-filled when the page loads, and its save gives update_settings_file the settings of the mailbox, those of the folder for purchase
-orders only when one is chosen or the file holds one, and it writes those that differ from the file's). A folder for purchase orders
-without a folder, or the same folder as it, is refused before anything is written, each with a sentence that names the way out
-("settings_order_alone", "settings_order_same"). A save that turns the trigger off or names another folder removes the stored
-connection (forget_connection), so that a folder connected again later is read from that moment; one that empties the folder for
-purchase orders removes its connection and the marks of the messages the two folders used, and one that names another folder for
-purchase orders or another mailbox removes its connection (forget_orders); and "5. Documenten lezen", the AI section below.
-The tab never shows a token of the sign-in, and an error by its code ("invalid_grant"), its status ("HTTP 404"), its class, a refused
-field by its label and a browser sign-in that timed out by a fixed line. A store of the sign-in that the PC refuses is said in words,
-with what to do (finding 2 of the owner's test, _refusal_text): a store inside a git work tree by the store's folder and the folder that
-holds .git, a store made by another Windows user or in another kind of session by its folder, each shown as it is, and any other failure
-to make the account by a fixed line. The refusal of a store inside a git work tree stands on the line under the sign-in buttons before
-any press, from the moment the page loads and each time the section is selected (store_checked, which work_tree_refusal tells without making
-anything), and so does the refusal of a store of another kind, which making the page's account of the saved IDs tells, as the account line
-makes it, while the account line says "Niet aangemeld", so that it stands once; the buttons of the other steps, and the choice of the
-reader, then point to that line ("Aanmelden kan niet: onder stap 2, Aanmelden bij Microsoft, staat waarom."). The language switch
-relabels the five steps and empties the new answer lines, but for that refusal, which it gives in the language (sections_relabelled).
-On a page opened on a public share link the tab says only "Niet beschikbaar op een openbare link" and offers nothing, no folder
-included, and on a page built without its settings file (the Colab notebook) it offers nothing either.
+van het postvak", the mailbox (empty: the account's own; another mailbox signs in with the shared scopes), the folder, chosen from
+the mailbox's folders once signed in ("Mappen ophalen" lists them again, for another mailbox, and a folder listed for another
+mailbox than the one in the field is not saved), "Map voor inkooporders", a second folder of the same mailbox that the runner reads
+for purchase orders only (typically Verzonden items, when Exact sends the orders through the buyer's own Outlook; sync_orders of
+aid/sources/microsoft_mail.py), chosen from the same folders, with the sentence under it that says when to choose it and "Geen map
+voor inkooporders" as its first choice, which a sign-out leaves alone, and "Verbinding testen", which shows how many messages the
+folder holds and when the newest arrived, and the same of the folder for purchase orders in a paragraph of its own, never a subject
+or a sender, or that the sign-in has lapsed (as "Mappen ophalen" does), the two answering on settings-folder-note; "4. Verzenden",
+how the aid sends (send_via), and "Postvak opslaan", the one filled button of the part, which validates the eight settings and
+writes them into the settings file with update_settings_file (aid/settings.py), and the runner takes them over at its next pass
+(this part is filled when the page loads, and its save gives update_settings_file the settings of the mailbox, those of the folder
+for purchase orders only when one is chosen or the file holds one, and it writes those that differ from the file's). A folder for
+purchase orders without a folder, or the same folder as it, is refused before anything is written, each with a sentence that names
+the way out ("settings_order_alone", "settings_order_same"). A save that turns the trigger off or names another folder removes the
+stored connection (forget_connection), so that a folder connected again later is read from that moment; one that empties the folder
+for purchase orders removes its connection and the marks of the messages the two folders used, and one that names another folder for
+purchase orders or another mailbox removes its connection (forget_orders); and "5. Documenten lezen", the AI section below. The tab
+never shows a token of the sign-in, and an error by its code ("invalid_grant"), its status ("HTTP 404"), its class, a refused field
+by its label and a browser sign-in that timed out by a fixed line. A store of the sign-in that the PC refuses is said in words, with
+what to do (_refusal_text): a store inside a git work tree by the store's folder and the folder that holds .git, a store made by
+another Windows user or in another kind of session by its folder, each shown as it is, and any other failure to make the account by
+a fixed line. The refusal of a store inside a git work tree stands on the line under the sign-in buttons before any press, from the
+moment the page loads and each time the section is selected (store_checked, which work_tree_refusal tells without making anything),
+and so does the refusal of a store of another kind, which making the page's account of the saved IDs tells, as the account line
+makes it, while the account line says "Niet aangemeld", so that it stands once; the buttons of the other steps, and the choice of
+the reader, then point to that line ("Aanmelden kan niet: onder stap 2, Aanmelden bij Microsoft, staat waarom."). The language
+switch relabels the five steps and empties their answer lines, but for that refusal, which it gives in the language
+(sections_relabelled). On a page opened on a public share link the tab says only "Niet beschikbaar op een openbare link" and offers
+nothing, no folder included, and on a page built without its settings file (the Colab notebook) it offers nothing either.
 
-In the settings redesign (plan of 3 December 2026, Task 5) the part reads as its introduction, three status rows (mailbox-status:
-"Postvak" in the words and tone of the rail with the signed-in account and the sentence of the state above as its detail,
-"Verzenden" and "Documenten lezen", mailbox_status_html), the heading "Inrichting", and the five steps as folds (mail-step-1 to
-mail-step-5) whose label is the step's title with its result in one line and the mark of its class (mail_step_marks): done,
-attention, a problem (a lapsed sign-in, as the rail tells it) or info (a step the watched folder does not need). The account line
-stands in step 2 above its buttons; the line of the state and the steps' headings stay as the carriers of their handlers, hidden.
-"Postvak opslaan" and its answer stand in a save bar under step 4 (mailbox-savebar), the answer in the look of what it says
-(mailbox_answer_toned). A row's action runs in the browser only (MAILBOX_STATUS_JS): it opens its step, and either presses today's
-button there ("Aanmelden bij Microsoft", or "Copilot testen" while Copilot reads), whose answer stands right under it, or puts the
-focus on the step's choice. The rows and the labels are read when the page loads (by the IDs of the file) and, by the IDs typed in
-step 1 as the account line reads them, when the section is chosen, after each save and sign-in of the part (mailbox_status_shown,
-mail_steps_labelled) and at the language switch (mailbox_relabelled, the one listener of its words); at the page's timer, when the
-settings tab is chosen and when a field of step 1 is left they are given again only where they changed (mailbox_followed). The load
-alone opens the step that needs the buyer (mail_steps_opened), so that no later read closes a fold the buyer opened.
+The part reads as its introduction, three status rows (mailbox-status: "Postvak" in the words and tone of the rail with the
+signed-in account and the sentence of the state above as its detail, "Verzenden" and "Documenten lezen", mailbox_status_html), the
+heading "Inrichting", and the five steps as folds (mail-step-1 to mail-step-5) whose label is the step's title with its result in
+one line and the mark of its class (mail_step_marks): done, attention, a problem (a lapsed sign-in, as the rail tells it) or info (a
+step the watched folder does not need). The account line stands in step 2 above its buttons; the line of the state and the steps'
+headings stay as the carriers of their handlers, hidden. "Postvak opslaan" and its answer stand in a save bar under step 4
+(mailbox-savebar), the answer in the look of what it says (mailbox_answer_toned). A row's action runs in the browser only
+(MAILBOX_STATUS_JS): it opens its step, and either presses the step's own button there ("Aanmelden bij Microsoft", or "Copilot
+testen" while Copilot reads), whose answer stands right under it, or puts the focus on the step's choice. The rows and the labels
+are read when the page loads (by the IDs of the file) and, by the IDs typed in step 1 as the account line reads them, when the
+section is chosen, after each save and sign-in of the part (mailbox_status_shown, mail_steps_labelled) and at the language switch
+(mailbox_relabelled, the one listener of its words); at the page's timer, when the settings tab is chosen and when a field of step 1
+is left they are given again only where they changed (mailbox_followed). The load alone opens the step that needs the buyer
+(mail_steps_opened), so that no later read closes a fold the buyer opened.
 
 The AI section of the settings tab, step 5 of "Postvak en AI", is first the line of what reads the documents now (reader_shown): the
 parser, Copilot, or one of the two exploration services for the made-up documents, and Copilot failing as a whole since when, with
-its cause by a status code and the cases that wait for it, or refusing documents, from the runner's digest state and the case folders
-(aid/review/status.py), read when the page loads, when the section is selected, at the language switch and after each choice. Then
-"Documenten lezen met", in this order Copilot, "Azure OpenAI (verzonnen documenten)", "Foundry (verzonnen documenten)" or "zonder AI
-(parser)", writes the setting reader ("llm", "azure_openai", "foundry" or "parser") into the settings file as soon as it is chosen, as
-"Postvak opslaan" writes the settings of the mailbox, and answers on settings-reader-note right under it. Under that line the tick box
-"Bekende indelingen eerst zonder AI lezen" writes the setting template_first as soon as it is ticked or cleared, filled from the
-settings file when the page loads, and answers on the same line. Copilot is written only once
-the tenant and the client are saved, and only once Copilot answered the test message of "Copilot testen", sent with them (finding 6 of
-the owner's test): a refusal writes nothing, keeps the reader of the file and says why by the status code with a hint (400: most often
-no licence or a personal account; 401: sign in for Copilot first; 403: a permission or a consent missing), never by Copilot's own
-words. It is the one choice of the page that sends something to Microsoft, at the buyer's own press, and never when the page loads or
-its language changes. Azure OpenAI and Foundry (the owner's decision of 26 November) are written likewise only once the service answered
-the same test message, sent through settings_client of aid/readers/exploration.py as the runner calls it, of the saved settings and
-of the key in the secrets store of this PC, but without the unseen cases: the page's guard holds the made-up files of the package
-only, the runner's also the manifest of the unseen cases, and the test sends no document at all: a
-refusal writes nothing and says why by the field of the tab, in the page's language (the test mode by its switch, a field or the key
-missing, an address in another form, both Foundry addresses, and Foundry's address beside the other one in the environment of the
-window the aid was started from, by that variable; a mailbox in the settings is no refusal), a store of the keys that the PC refuses with
-its folders as the sign-in says it, and a service that did not answer by its status code with a hint by the field, never by the
-service's own words or a value. Then Microsoft 365 Copilot (aid/readers/copilot_client.py), under a short text of what Copilot needs:
-"Aanmelden voor Copilot" signs in in the browser as "Aanmelden bij Microsoft" does, saying first that it waits, with the permissions of
-the mailbox in the field (mail_scopes) and of Copilot together, and "Copilot testen" sends Copilot one message, "Answer with the word OK
-only.", and shows "Copilot antwoordt" with the first 20 characters of the answer, or the error of the client by its text, which names
-a status and Graph's error code ("Copilot refused: 403 Forbidden") and never a token or a message of Microsoft; the two answer on the
-line under them. Then one block for each exploration service (_service_block), under its name and one sentence of what it is for: its
-fields (for Azure OpenAI the endpoint of the resource and the deployment; for Foundry the name of the resource, or its full address in
-a second field, never both, and the deployment), filled from the settings file when the page loads; a box for its key, which shows no
-key, is never filled and asks the browser not to remember it (autocomplete "new-password", which the page's load script sets,
-PAGE_JS of aid/review/look.py, as the page library does not); the line that says only whether the secrets store of this PC (the store of the Microsoft sign-in in
-default_secrets_dir(), aid/connections/secrets.py) holds the key, read without making the store, which a save of a key alone
-makes (KeyLook of aid/connections/secrets.py); and two buttons that answer on the line under them. Its named save,
-"Azure OpenAI opslaan" or "Foundry opslaan" (no save of the tab reads "Opslaan" alone, finding 7 of the owner's test), refuses an
-address in another form, both Foundry addresses, or a key with a space or a character that is no printable ASCII, by the field;
-while the settings file names that service as the reader, it first sends the test message through the reader of the new fields
-and the key typed, and keeps and writes nothing unless the service answered (the review's keys-1); then it puts a key typed into
-the store, never into the settings file, writes the fields through the tab's own save, puts the key back as it was when that write
-fails, gives the settings file a new modification time when only the key of the service that reads changed, so that the runner
-builds its reader again with it, and empties the box, whatever it gives; with the box empty the key that is stored stays.
-"Sleutel verwijderen" removes the key from the store and, while the settings file names that service as the reader, writes the parser
-in its place, since the runner keeps the key it read until it builds its reader again and a runner started without it is refused. A
-key is never in the settings file, in what the page gives back, in its configuration or in its log.
+its cause by a status code and the cases that wait for it, or refusing documents, from the runner's digest state and the case
+folders (aid/review/status.py), read when the page loads, when the section is selected, at the language switch and after each
+choice. Then "Documenten lezen met", in this order Copilot, "Azure OpenAI (verzonnen documenten)", "Foundry (verzonnen documenten)"
+or "zonder AI (parser)", writes the setting reader ("llm", "azure_openai", "foundry" or "parser") into the settings file as soon as
+it is chosen, as "Postvak opslaan" writes the settings of the mailbox, and answers on settings-reader-note right under it. Under
+that line the tick box "Bekende indelingen eerst zonder AI lezen" writes the setting template_first as soon as it is ticked or
+cleared, filled from the settings file when the page loads, and answers on the same line. Copilot is written only once the tenant
+and the client are saved, and only once Copilot answered the test message of "Copilot testen", sent with them: a refusal writes
+nothing, keeps the reader of the file and says why by the status code with a hint (400: most often no licence or a personal account;
+401: sign in for Copilot first; 403: a permission or a consent missing), never by Copilot's own words. It is the one choice of the
+page that sends something to Microsoft, at the buyer's own press, and never when the page loads or its language changes. Azure
+OpenAI and Foundry are written likewise only once the service answered the same test message, sent through settings_client of
+aid/readers/exploration.py as the runner calls it, of the saved settings and of the key in the secrets store of this PC, but without
+the unseen cases: the page's guard holds the made-up files of the package only, the runner's also the manifest of the unseen cases,
+and the test sends no document at all: a refusal writes nothing and says why by the field of the tab, in the page's language (the
+test mode by its switch, a field or the key missing, an address in another form, both Foundry addresses, and Foundry's address
+beside the other one in the environment of the window the aid was started from, by that variable; a mailbox in the settings is no
+refusal), a store of the keys that the PC refuses with its folders as the sign-in says it, and a service that did not answer by its
+status code with a hint by the field, never by the service's own words or a value. Then Microsoft 365 Copilot
+(aid/readers/copilot_client.py), under a short text of what Copilot needs: "Aanmelden voor Copilot" signs in in the browser as
+"Aanmelden bij Microsoft" does, saying first that it waits, with the permissions of the mailbox in the field (mail_scopes) and of
+Copilot together, and "Copilot testen" sends Copilot one message, "Answer with the word OK only.", and shows "Copilot antwoordt"
+with the first 20 characters of the answer, or the error of the client by its text, which names a status and Graph's error code
+("Copilot refused: 403 Forbidden") and never a token or a message of Microsoft; the two answer on the line under them. Then one
+block for each exploration service (_service_block), under its name and one sentence of what it is for: its fields (for Azure OpenAI
+the endpoint of the resource and the deployment; for Foundry the name of the resource, or its full address in a second field, never
+both, and the deployment), filled from the settings file when the page loads; a box for its key, which shows no key, is never filled
+and asks the browser not to remember it (autocomplete "new-password", which the page's load script sets, PAGE_JS of
+aid/review/look.py, as the page library does not); the line that says only whether the secrets store of this PC (the store of the
+Microsoft sign-in in default_secrets_dir(), aid/connections/secrets.py) holds the key, read without making the store, which a save
+of a key alone makes (KeyLook of aid/connections/secrets.py); and two buttons that answer on the line under them. Its named save,
+"Azure OpenAI opslaan" or "Foundry opslaan" (no save of the tab reads "Opslaan" alone), refuses an address in another form, both
+Foundry addresses, or a key with a space or a character that is no printable ASCII, by the field; while the settings file names that
+service as the reader, it first sends the test message through the reader of the new fields and the key typed, and keeps and writes
+nothing unless the service answered; then it puts a key typed into the store, never into the settings file, writes the fields
+through the tab's own save, puts the key back as it was when that write fails, gives the settings file a new modification time when
+only the key of the service that reads changed, so that the runner builds its reader again with it, and empties the box, whatever it
+gives; with the box empty the key that is stored stays. "Sleutel verwijderen" removes the key from the store and, while the settings
+file names that service as the reader, writes the parser in its place, since the runner keeps the key it read until it builds its
+reader again and a runner started without it is refused. A key is never in the settings file, in what the page gives back, in its
+configuration or in its log.
 
 The part ends with "Code voor de uitbreiding in de browser": the code the browser extension sends to the capture server
 (capture_token of the settings file), one line that cannot be edited, with a button to copy it, filled from the settings file each
 time the page loads, for the buyer to paste into the extension's options. Like the rest of the tab it is on the page of this PC only:
 a page on a public share link, or without its settings file, has none.
 
-The last section, "Stand van de assistent" (_assistant_section, finding 8 of the owner's test), says what the assistant is doing, read
-from the files of this PC by aid/review/status.py and never from Microsoft, each time the section is selected, at a press of "Stand
-van de assistent vernieuwen" and after a press of the strip's button (assistant_shown): a line each for the runner's last pass (the
-modification time of its digest state), or since when it made none once status.PASS_LATE passed without one, or that it made none yet;
-whether the launcher runs (its heartbeat), since when and how often it started the runner; a STOP file next to the settings file; a
-runner the launcher gave up; the mailbox as "Postvak en AI" tells it, and since when its sign-in has lapsed; what reads the documents
-(_reader_text, the line of reader_shown) with the purchase orders that wait for Copilot; and a store of the sign-in that the PC
-refuses (_assistant_lines). A line that tells one of the problems of status.problems, the problems the review tab tells too, is in
-bold. Under them the last status.LOG_LINES lines of <cases_root>/runner.log stand as the runner wrote them, the newest first, in a box
-that cannot be edited (a box and no Markdown, so that an underscore of a case id stays as it is), with a line that says that they are
-for the researcher and stay on this PC: the runner's own words, the one place of the page that shows them, on the page of this PC
-only. A file that cannot be read leaves the section as it is, and the language switch gives it in the language, its lines and its log
-read again (sections_relabelled). In the settings redesign (plan of 3 December 2026, Task 7) the section shows these facts as status
-rows under a lead ("Wat de assistent nu doet en of alles nog werkt. Hier stelt u niets in."), each with the icon and word of its
-state, a problem of status.problems always in the tone of a problem (assistant_status_html, filled by assistant_status_shown on the
-same triggers, after the strip's button and, skipping the queue, at the language switch; and read again at the page's timer, as the
-rail is, by assistant_status_followed); the lines stay in the page, hidden, as what the handlers of today write. The refresh button
-has its answer beside it, and the log stands in a quiet box with its note under it.
+The last section, "Stand van de assistent" (_assistant_section), says what the assistant is doing, read from the files of this PC by
+aid/review/status.py and never from Microsoft, each time the section is selected, at a press of "Stand van de assistent vernieuwen"
+and after a press of the strip's button (assistant_shown): a line each for the runner's last pass (the modification time of its
+digest state), or since when it made none once status.PASS_LATE passed without one, or that it made none yet; whether the launcher
+runs (its heartbeat), since when and how often it started the runner; a STOP file next to the settings file; a runner the launcher
+gave up; the mailbox as "Postvak en AI" tells it, and since when its sign-in has lapsed; what reads the documents (_reader_text, the
+line of reader_shown) with the purchase orders that wait for Copilot; and a store of the sign-in that the PC refuses
+(_assistant_lines). A line that tells one of the problems of status.problems, the problems the review tab tells too, is in bold.
+Under them the last status.LOG_LINES lines of <cases_root>/runner.log stand as the runner wrote them, the newest first, in a box
+that cannot be edited (a box and no Markdown, so that an underscore of a case id stays as it is), with a line that says that they
+are for the researcher and stay on this PC: the runner's own words, the one place of the page that shows them, on the page of this
+PC only. A file that cannot be read leaves the section as it is, and the language switch gives it in the language, its lines and its
+log read again (sections_relabelled). The section shows these facts as status rows under a lead ("Wat de assistent nu doet en of
+alles nog werkt. Hier stelt u niets in."), each with the icon and word of its state, a problem of status.problems always in the tone
+of a problem (assistant_status_html, filled by assistant_status_shown on the same triggers, after the strip's button and, skipping
+the queue, at the language switch; and read again at the page's timer, as the rail is, by assistant_status_followed); the lines stay
+in the page, hidden, as what the handlers above write. The refresh button has its answer beside it, and the log stands in a quiet
+box with its note under it.
 """
 import asyncio
 import hashlib
@@ -856,7 +858,7 @@ from aid.review import hand_list, intake, point_help, price_review, pricelist_pa
 from aid.review import status as aid_status      # the module: the page has a status line of its own
 from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
                             _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items)
-from aid.review.app import _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
+from aid.review.app import _reading, _selected_version, _unpaired      # the lines of a point of a line that could not be paired
 from aid.review.app import _cited                # where a value was read, as the view cites it
 from aid.routing import findings_by_id
 from aid.schema import DocLine, DocValue
@@ -909,7 +911,7 @@ COPILOT_TEST = "Answer with the word OK only."                         # the mes
 SERVICE_FIELDS = {"azure_openai": ("azure_openai_endpoint", "azure_openai_deployment"),
                   "foundry": ("foundry_resource", "foundry_base_url", "foundry_deployment")}
 # The rows of those fields in each block, in their order: Foundry's full address, whose label and example are long, on a row of its
-# own, so that at 1366 by 768 neither breaks inside a word (the review's page-9).
+# own, so that at 1366 by 768 neither breaks inside a word.
 FIELD_ROWS = {"azure_openai": (("azure_openai_endpoint", "azure_openai_deployment"),),
               "foundry": (("foundry_resource",), ("foundry_base_url",), ("foundry_deployment",))}
 MAIL_STEPS = ("ids", "sign_in", "mailbox", "send", "read")             # the five numbered steps of "Postvak en AI" ("mail_step:<step>")
@@ -940,9 +942,9 @@ BUYER_GROUPS = (("handled", ("price_pct", "price_abs", "lead_time_tolerance_days
                 ("questions", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name")),
                 ("digest", ("digest", "digest_time", "buyer_email", "own_addresses", "language")),
                 ("approval", ("approver_email",)))
-# Round 2 of the redesign (plan of 4 December 2026, Task 4): the three headings under which "Uw regels" shows its rules since then
-# (compact_group:<group> of aid/review/i18n.py), each with its fields in the order of the page; the digest and its time share a row,
-# and the control "Uiterlijk" follows the last group. BUYER_GROUPS stays as the order of today's four headings, kept hidden.
+# The three headings under which "Uw regels" shows its rules (compact_group:<group> of aid/review/i18n.py), each with its fields in
+# the order of the page; the digest and its time share a row, and the control "Uiterlijk" follows the last group. BUYER_GROUPS stays
+# as the order of the four headings that the page keeps hidden.
 COMPACT_GROUPS = (("handle", ("price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review")),
                   ("messages", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "buyer_email", "approver_email",
                                 "own_addresses")),
@@ -975,11 +977,11 @@ TICK_SECONDS = 30                                # how often the page reads the 
 # A line of a document that a difference was read from, as the page marks it (_marked): its box this many pixels wider on every side,
 # and an edge this many pixels wide.
 MARK_PAD, MARK_EDGE = 3, 2
-# The number of a mark's point (P25): a disc this many pixels wide, drawn only where the page has this many pixels of left margin
+# The number of a mark's point: a disc this many pixels wide, drawn only where the page has this many pixels of left margin
 # (the disc and a gap of 4, _page_margin); and the dash and the gap of the dashed edge of a line that could not be paired.
 NUMBER_DISC, NUMBER_ROOM, MARK_DASH = 16, 20, (6, 4)
 INK_LEVEL = 160                                  # a pixel darker than this grey is ink of the page (_page_margin); a light fill is not
-GROUP_DECISIONS = ("keep", "ask", "unresolved")  # the choices on the point of a line that could not be paired (P25): no "confirm"
+GROUP_DECISIONS = ("keep", "ask", "unresolved")  # the choices on the point of a line that could not be paired: no "confirm"
 WHEN_FORM = "%d-%m-%Y %H:%M"                     # a time of the mailbox on the tab "Postvak en AI" (_when), the day first as below
 DAY_FORM = "%d-%m-%Y %H:%M"                      # a time in the section "Stand van de assistent" (_day_time), the mailbox's too, and
                                                  # the time of a case or a document in the case list of "Beoordelen" (_day)
@@ -1051,17 +1053,16 @@ def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) 
     """What a price row says of its price basis in the language (see the module docstring): a sentence for each of its document
     lines (FlagRow.bases) whose basis the aid took from a title or words, from the line amount or by assumption (it has an origin),
     or is in doubt; none for a basis stated on the line, nor for one that the reading gives where it is not printed and that nothing
-    confirms or contradicts (uncertain, with no origin and no doubt). A basis read in a column title or in words, one that the line's own amount
-    proves and one assumed per one unit each say so, with "basis:converted" on a difference or a match whose PO line has another
-    basis, to which the price was converted; a basis in doubt says the other basis and the one the reading gave, which is true also
-    of a basis carried from another line or cited where it is not printed. With place, for the decision row of before round 2
-    (_describe, which layout B no longer draws), as Markdown, where a basis read in a title or in words, or the basis of a
-    doubt (by the amount or by the title), was read follows (_place), unless the line amount settled the basis in doubt: its source
-    is then the amount on the line's own row, which is not where a basis was read, so its doubt by the title names no place; without
+    confirms or contradicts (uncertain, with no origin and no doubt). A basis read in a column title or in words, one that the
+    line's own amount proves and one assumed per one unit each say so, with "basis:converted" on a difference or a match whose PO
+    line has another basis, to which the price was converted; a basis in doubt says the other basis and the one the reading gave,
+    which is true also of a basis carried from another line or cited where it is not printed. With place, for the earlier decision
+    row (_describe, which the page no longer draws), as Markdown, where a basis read in a title or in words, or the basis of a doubt
+    (by the amount or by the title), was read follows (_place), unless the line amount settled the basis in doubt: its source is
+    then the amount on the line's own row, which is not where a basis was read, so its doubt by the title names no place; without
     place, for the column Reden of the lists, as plain text. The line is named only in a row of several document lines. With place
-    and without markdown, for the block of a point in the decision panel of layout B (_point_html, and _group_html for a line that
-    could not be paired), which escapes it as HTML, the
-    same sentences with the place as plain text (_place_plain) and the line id as it is."""
+    and without markdown, for the block of a point in the decision panel (_point_html, and _group_html for a line that could not be
+    paired), which escapes it as HTML, the same sentences with the place as plain text (_place_plain) and the line id as it is."""
     strings, said = STRINGS[language], []
     for one in row.bases:
         basis = one.basis
@@ -1287,11 +1288,11 @@ def _write_words(op: WriteOp, strings: dict[str, str]) -> str:
 
 
 def _case_label(summary: CaseSummary, strings: dict[str, str]) -> str:
-    """A case in the dropdown, in one grammar (spec 4.6): its order and supplier, its number of points (_points_summary: a review item,
-    or the items of a line that could not be paired as one) and the time it was opened
-    (_day), "Inkooporder 250107 (S07): 1 punt, 12-11-2026 09:00", then its status when it is not in review; a case made from a
-    try-out has "(proefdocument)" behind it (hand_tryout, the mark of the list "In Exact invoeren"), so that it never looks like a
-    supplier's confirmation of the same order opened in the same minute."""
+    """A case in the dropdown, in one grammar: its order and supplier, its number of points (_points_summary: a review item, or the
+    items of a line that could not be paired as one) and the time it was opened (_day), "Inkooporder 250107 (S07): 1 punt,
+    12-11-2026 09:00", then its status when it is not in review; a case made from a try-out has "(proefdocument)" behind it
+    (hand_tryout, the mark of the list "In Exact invoeren"), so that it never looks like a supplier's confirmation of the same order
+    opened in the same minute."""
     supplier = f" ({summary.supplier})" if summary.supplier else ""
     items = strings["item_one"] if summary.items == 1 else strings["items_many"].format(n=summary.items)
     status = "" if summary.status == "review" else f", {strings[f'status:{summary.status}']}"
@@ -1364,7 +1365,7 @@ def _item_document(item: aid_status.LookItem, watched: Path) -> _Found | None:
     name = Path(email if slash else item.file)
     numbered = re.compile(rf"{re.escape(name.stem)}_([2-9]|[1-9][0-9]+){re.escape(name.suffix)}")
     candidates = []
-    # A file that stays in the watched folder as an error (the kind "stuck", package P31, Task 12a) lies there under its own name, not in
+    # A file that stays in the watched folder as an error (the kind "stuck") lies there under its own name, not in
     # processed/, until the runner sets it aside after STAY_DAYS days; the document of any other item only ever lies in processed/.
     for folder, exact in (((Path(watched), True),) if item.reason == aid_status.STUCK_KIND else ()) + ((Path(watched) / PROCESSED_FOLDER, False),):
         try:
@@ -1474,11 +1475,10 @@ def _placeable(item: aid_status.LookItem | None) -> bool:
 
 
 def _placeable_case(case: Case) -> bool:
-    """Whether the field that places a document is offered for a case (package P31, Task 12a, row 1.9): a confirmation opened without a PO
-    number that waits for the buyer with nothing done on it, the case the runner may still link to an order that comes in (checked_again
-    of aid/review/close.py), and not one that was replaced; and, as the second reader's finding 2 asks, a confirmation opened without a
-    PO number whose run failed, with nothing done on it and not noted as handled (failed_unplaced of aid/review/placing.py), since the
-    aid found no order for it either."""
+    """Whether the field that places a document is offered for a case: a confirmation opened without a PO number that waits for the buyer
+    with nothing done on it, the case the runner may still link to an order that comes in (checked_again of aid/review/close.py), and not
+    one that was replaced; and also a confirmation opened without a PO number whose run failed, with nothing done on it and not noted as
+    handled (failed_unplaced of aid/review/placing.py), since the aid found no order for it either."""
     return (case.kind == "confirmation" and case.po_number is None and not marked_replaced(case.root)
             and (checked_again(case) is not None or failed_unplaced(case)))
 
@@ -1495,15 +1495,15 @@ def reasons_html(store, likely: list[Likely], strings: dict[str, str]) -> str:
 
 def _showable(item: aid_status.LookItem | None) -> bool:
     """Whether the order that is likely for the document of an item is shown beside it: any document that waits for the buyer, a file that
-    the aid could not read (the kind "stuck") included, since an order may be named in its text or by its sender (the second reader's
-    finding 3), though no field places it (_placeable)."""
+    the aid could not read (the kind "stuck") included, since an order may be named in its text or by its sender, though no field places
+    it (_placeable)."""
     return item is not None and item.state == "look"
 
 
 def _case_read(case: Case) -> _ItemRead:
     """The text and the sender of a case opened without a PO number as the field that places it reads them (the counterpart of _item_read for
     a document left to the buyer): the text of the first page of its first input file, the searchable copy for a scan, which is all the
-    case keeps of its document (the e-mail's own text is not kept), and the address it kept as the sender (P26). A file that cannot be read
+    case keeps of its document (the e-mail's own text is not kept), and the address it kept as the sender. A file that cannot be read
     has no text, and no error's text."""
     try:
         text = _first_page_text(case.input_files[0]) if case.input_files else ""
@@ -1551,14 +1551,13 @@ def review_label(lines: list[aid_status.CaseLine], language: str, items: Sequenc
 def _strip_html(lines: list[aid_status.CaseLine], aid: aid_status.Assistant | None, problems: list[aid_status.Problem], now: datetime,
                 language: str, items: Sequence[aid_status.LookItem] = (), service: str | None = None) -> str:
     """The strip of the tab "Beoordelen" (see the module docstring) as HTML: a status word for each state it counts, "Ter beoordeling"
-    always and any other only while its count is above 0, the documents the intake left to the buyer (`items`) that wait for him among
-    them ("Zelf bekijken"), the cases that wait for the AI service named by `service` while an exploration service reads (its label,
-    waits_for of aid/review/status.py) and else by Copilot; and when `aid` is given (the assistant as aid/review/status.py reads it, on
-    the PC's own page with its settings file), a status word for each problem, the most urgent first, and a last line with the
-    runner's last pass, the mailbox, the reader and the time of `now`. Every word goes through html.escape. A status word (round 2
-    of the redesign, design section 6) is the icon of its tone (ICONS of aid/review/rows.py) and its words, without a filled pill; a
-    problem keeps its tint (ia-strip-problem). The last line is an element of its own, #review-strip-meta, which the style rules
-    place."""
+    always and any other only while its count is above 0, the documents the intake left to the buyer (`items`) that wait for him
+    among them ("Zelf bekijken"), the cases that wait for the AI service named by `service` while an exploration service reads (its
+    label, waits_for of aid/review/status.py) and else by Copilot; and when `aid` is given (the assistant as aid/review/status.py
+    reads it, on the PC's own page with its settings file), a status word for each problem, the most urgent first, and a last line
+    with the runner's last pass, the mailbox, the reader and the time of `now`. Every word goes through html.escape. A status word
+    is the icon of its tone (ICONS of aid/review/rows.py) and its words, without a filled pill; a problem keeps its tint
+    (ia-strip-problem). The last line is an element of its own, #review-strip-meta, which the style rules place."""
     strings = STRINGS[language]
     counted = Counter(line.state for line in lines) + Counter(item.state for item in items)
     words = [_chips((_waits_text("chip", state, service, strings, n=counted[state]), tone) for state, tone in _CHIPS
@@ -1586,7 +1585,7 @@ def _problem_text(problem: aid_status.Problem, strings: dict[str, str], service:
         return strings["problem:no_pass"].format(time=_moment(problem.since))
     if problem.kind in ("copilot_down", "copilot_refused", "service_wait"):
         since = _moment(problem.since) if problem.since is not None else ""
-        # the save of the service's block, which tests the service again while it reads (the gate's P1)
+        # the save of the service's block, which tests the service again while it reads
         save = next((strings[f"settings_ai_save:{value}"] for value in aid_status.SERVICE_READERS
                      if strings[f"settings_reader:{value}"] == service), "")
         return strings[f"problem:{problem.kind}_{'one' if problem.n == 1 else 'many'}"].format(since=since, n=problem.n, service=service,
@@ -1597,7 +1596,7 @@ def _problem_text(problem: aid_status.Problem, strings: dict[str, str], service:
 def _waits_text(key: str, state: str, service: str | None, strings: dict[str, str], **values) -> str:
     """The words of a state under `key` ("chip", "state" or "todo"), with `values`: for a case that waits for the AI service
     ("copilot_wait") while an exploration service reads, those that name the service by `service`, its label (waits_for of
-    aid/review/status.py), in place of Copilot ("<key>:service_wait"); else those of the state, as they were."""
+    aid/review/status.py), in place of Copilot ("<key>:service_wait"); else those of the state."""
     if state == "copilot_wait" and service is not None:
         return strings[f"{key}:service_wait"].format(service=service, **values)
     text = strings[f"{key}:{state}"]
@@ -1702,13 +1701,13 @@ def _place(source: str, strings: dict[str, str]) -> str:
 
 
 def _describe(row: FlagRow, language: str) -> str:
-    """The left of the decision row of a review item of before round 2 of the redesign (spec 2.1.1; layout B draws _point_html, and
-    only tests call this one), as Markdown in the language, each fact once: the field and the line
-    in bold ("Prijs, regel 1"); the purchase order's value first and the supplier's after it, in the form of the language (_formed),
-    with the reason by its label ("Inkooporder 12,50 → leverancier 14,00 · Prijsverschil boven de drempel"); and as meta, a paragraph
-    each, what a price row says of its basis (basis_text), then where each value was read (_place), the lines whose marks the
-    documents show. A row without values has no line of values, and one whose item names no field and no line (an item about the
-    whole case) is headed by its reason, which is then not said again. No item id: the column Punt of the lists has it."""
+    """The left of the earlier decision row of a review item (the page draws _point_html in its place, and only tests call this
+    one), as Markdown in the language, each fact once: the field and the line in bold ("Prijs, regel 1"); the purchase order's value
+    first and the supplier's after it, in the form of the language (_formed), with the reason by its label ("Inkooporder 12,50 →
+    leverancier 14,00 · Prijsverschil boven de drempel"); and as meta, a paragraph each, what a price row says of its basis
+    (basis_text), then where each value was read (_place), the lines whose marks the documents show. A row without values has no
+    line of values, and one whose item names no field and no line (an item about the whole case) is headed by its reason, which is
+    then not said again. No item id: the column Punt of the lists has it."""
     strings = STRINGS[language]
     line = f"{strings['line_word']} {hand_list._markdown(row.line)}" if row.line else ""
     head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
@@ -1731,7 +1730,7 @@ def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: b
     the run asked itself (`again`: asked_by_the_run of aid/pipeline.py, the question is asked again), not on a cart, and not on an
     item that asks for a look in Exact after a write of the aid (see decide)."""
     asked = (bool(row.field) or again) and kind != "cart" and row.reason not in LOOKS
-    # the short words of layout B (round 2 of the redesign, Task 2), each with today's full sentence as its title (PAGE_JS)
+    # the short words of the choices, each with its full sentence as its title (PAGE_JS)
     return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision != "ask" or asked]
 
 
@@ -1749,16 +1748,16 @@ def _point_evidence(number: int, targets: Sequence[EvidenceTarget], strings: dic
 
 def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[EvidenceTarget] = (),
                 earlier: point_help.History | None = None) -> str:
-    """A point's block in the decision panel of layout B (round 2 of the redesign, Task 2; the picture beoordelen-b), as HTML in the
-    language, each fact once, as _describe says it: a head with the point's number, the field and the line ("Prijs, regel 1"), or
-    the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
-    the one that the point's choice gives, the page's script naming the decision taken in the second); the values in the form of the
-    language (_formed), with the purchase order first; the reason by its label when the head does not say it; what a price
-    row says of its basis (basis_text, P29), a paragraph each, with the line it was read on, and after the pack and scan sentences the check of a
-    delivery date beside a week (check_text, "18-01-2027 valt niet in week 4 (2027): 7 dagen ervoor."), so that the buyer sees it beside the
-    price without opening a fold; a closed fold of the other prices of the article of a point "price above threshold" (`earlier`,
-    the history of aid/review/point_help.py, left out while the aid knows no other price), before the fold "Bron"; and that fold
-    "Bron" with where each value was read (_place), the lines whose marks the documents show. Every text is escaped."""
+    """A point's block in the decision panel, as HTML in the language, each fact once, as _describe says it: a head with the point's
+    number, the field and the line ("Prijs, regel 1"), or the reason of an item about the whole case, and its state word ("Te
+    besluiten", and "Besloten", of which the style rules show the one that the point's choice gives, the page's script naming the
+    decision taken in the second); the values in the form of the language (_formed), with the purchase order first; the reason by
+    its label when the head does not say it; what a price row says of its basis (basis_text), a paragraph each, with the line it was
+    read on, and after the pack and scan sentences the check of a delivery date beside a week (check_text, "18-01-2027 valt niet in
+    week 4 (2027): 7 dagen ervoor."), so that the buyer sees it beside the price without opening a fold; a closed fold of the other
+    prices of the article of a point "price above threshold" (`earlier`, the history of aid/review/point_help.py, left out while the
+    aid knows no other price), before the fold "Bron"; and that fold "Bron" with where each value was read (_place), the lines whose
+    marks the documents show. Every text is escaped."""
     from aid.review.rows import ICONS
     strings = STRINGS[language]
     line = f"{strings['line_word']} {row.line}" if row.line else ""
@@ -1769,7 +1768,7 @@ def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[Evi
         for key, value in (("po_value", po), ("doc_value", doc)) if value
     ]
     # the state word of a decided point is a word of its own (ia-point-word), "Besloten" until the page's script writes the short
-    # word of the chosen choice in it (the picture beoordelen-b shows the decision taken)
+    # word of the chosen choice in it, which then names the decision taken
     states = (f'<span class="ia-point-state ia-point-open">{ICONS["attention"]}{escape(strings["point_open"])}</span>'
               f'<span class="ia-point-state ia-point-decided">{ICONS["done"]}<span class="ia-point-word">'
               f'{escape(strings["point_decided"])}</span></span>')
@@ -1802,15 +1801,15 @@ def _place_plain(source: str, strings: dict[str, str]) -> str:
 
 
 def _list_day(moment: datetime) -> str:
-    """The time a case came in as the case list of layout B shows it: dd-mm HH:MM."""
+    """The time a case came in as the case list shows it: dd-mm HH:MM."""
     return moment.strftime("%d-%m %H:%M")
 
 
 def _list_case_label(summary: CaseSummary, strings: dict[str, str]) -> str:
-    """A case in the case list of layout B (round 2 of the redesign, Task 2): two short lines, its order, then its supplier, its number
-    of points and the time it came in, "Inkooporder 250106" and "S06 · 3 punten · 03-12 09:00", with its status when it is not in
-    review and the mark of a try-out, as _case_label says them. The supplier stands on the second line, so that the first fits the
-    list's width in both languages."""
+    """A case in the case list of the tab "Beoordelen": two short lines, its order, then its supplier, its number of points and the
+    time it came in, "Inkooporder 250106" and "S06 · 3 punten · 03-12 09:00", with its status when it is not in review and the mark
+    of a try-out, as _case_label says them. The supplier stands on the second line, so that the first fits the list's width in both
+    languages."""
     supplier = f"{summary.supplier} · " if summary.supplier else ""
     items = strings["item_one"] if summary.items == 1 else strings["items_many"].format(n=summary.items)
     try:
@@ -1824,8 +1823,8 @@ def _list_case_label(summary: CaseSummary, strings: dict[str, str]) -> str:
 
 
 def _list_failed_label(line: aid_status.CaseLine, strings: dict[str, str], tryout: bool, handled: bool = False) -> str:
-    """A failed case in the case list of layout B: its order, then its supplier and "mislukt, zelf bekijken" ("mislukt, door u
-    afgehandeld" once the buyer noted it as handled, while it stays on screen), and the mark of a try-out."""
+    """A failed case in the case list: its order, then its supplier and "mislukt, zelf bekijken" ("mislukt, door u afgehandeld" once
+    the buyer noted it as handled, while it stays on screen), and the mark of a try-out."""
     supplier = f"{line.supplier} · " if line.supplier else ""
     mark = f" {strings['hand_tryout']}" if tryout else ""
     state = strings["case_failed_handled" if handled else "case_failed_look"]
@@ -1833,17 +1832,16 @@ def _list_failed_label(line: aid_status.CaseLine, strings: dict[str, str], tryou
 
 
 def _list_item_label(item: aid_status.LookItem, strings: dict[str, str]) -> str:
-    """A document the intake left to the buyer in the case list of layout B: "Document <its file>", then its state ("Zelf bekijken",
-    or "Door u afgehandeld" once the buyer noted it as handled, while it stays on screen) and its time."""
+    """A document the intake left to the buyer in the case list: "Document <its file>", then its state ("Zelf bekijken", or "Door u
+    afgehandeld" once the buyer noted it as handled, while it stays on screen) and its time."""
     state = strings["state:look" if item.state == "look" else "state:looked"]
     return f"{strings['item_name'].format(file=item.file)}\n{strings['review_list_line'].format(items=state, time=_list_day(item.time))}"
 
 
 def _list_kept_label(cases_root: Path, case_id: str, strings: dict[str, str]) -> str:
-    """A case on screen that left the list, in the case list of layout B (after the second reader): on two short lines as any case of
-    the list, its state on the second, as _kept_label says it: its status ("S07 · 1 punt · 12-11 09:00, afgesloten"), "mislukt,
-    door u afgehandeld" for a failed case noted as handled, "Door u afgehandeld" for a document; its id when it can no longer be
-    read."""
+    """A case on screen that left the list, as the case list keeps it: on two short lines as any case of the list, its state on the
+    second, as _kept_label says it: its status ("S07 · 1 punt · 12-11 09:00, afgesloten"), "mislukt, door u afgehandeld" for a
+    failed case noted as handled, "Door u afgehandeld" for a document; its id when it can no longer be read."""
     if aid_status.is_item(case_id):
         item = aid_status.look_item(cases_root, case_id)
         return _list_item_label(item, strings) if item is not None else case_id
@@ -1860,20 +1858,20 @@ def _list_kept_label(cases_root: Path, case_id: str, strings: dict[str, str]) ->
         return case_id
 
 
-# The group of each kind of case in the case list of layout B, one letter each, which the list's classes give the page's script
-# (list_classes in _page): a case for review, a failed case, a document left to the buyer, a case on screen that left the list.
+# The group of each kind of case in the case list, one letter each, which the list's classes give the page's script
+# (_list_classes, below): a case for review, a failed case, a document left to the buyer, a case on screen that left the list.
 _LIST_GROUPS = {"review": "r", "failed": "f", "look": "l", "gone": "g"}
 
 
 def _list_classes(groups: str, language: str) -> list[str]:
-    """The classes of the case list of layout B: a frame that scrolls inside itself and fades out at its foot, the group of each case
-    in the list's order (ia-groups- and a letter of _LIST_GROUPS per case) and the language of its labels (ia-lang-), from which the
-    page's script draws the headings of the groups in the language of the labels they stand over."""
+    """The classes of the case list: a frame that scrolls inside itself and fades out at its foot, the group of each case in the
+    list's order (ia-groups- and a letter of _LIST_GROUPS per case) and the language of its labels (ia-lang-), from which the page's
+    script draws the headings of the groups in the language of the labels they stand over."""
     return ["ia-scroll", "ia-fade", f"ia-groups-{groups}", f"ia-lang-{language}"]
 
 
 class PointGroup(NamedTuple):
-    """A point of the case on the page (P25, point_groups): one review item, or the items "match uncertain" of one supplier's line."""
+    """A point of the case on the page (point_groups): one review item, or the items "match uncertain" of one supplier's line."""
     number: int                                  # 1, 2, ... in the order of the items, a group at its first item
     item_ids: tuple[str, ...]
     line: int | None                             # the supplier's line that could not be paired (Unpaired.line); None for one item
@@ -1881,12 +1879,12 @@ class PointGroup(NamedTuple):
 
 
 def point_groups(rows: list, case: dict) -> list[PointGroup]:
-    """The points of a case (P25 points 2 and 3): the rows of the review items among `rows` (as decision_rows shows them, by the
-    number of their item), each a point of its own, but the items "match uncertain" of one line of the supplier, which are one point
-    together: the items in case["unpaired"] (the view's Unpaired, by item id, which show keeps in the state of the case) with the same
-    supplier's lines. A point carries its line and the cause of the pairing that failed. The points are numbered 1, 2, ... in the
-    order of the items, a group at its first item; the marks on the documents carry these numbers (numbered_marks). A case without
-    "unpaired" has one point per item."""
+    """The points of a case: the rows of the review items among `rows` (as decision_rows shows them, by the number of their item),
+    each a point of its own, but the items "match uncertain" of one line of the supplier, which are one point together: the items in
+    case["unpaired"] (the view's Unpaired, by item id, which show keeps in the state of the case) with the same supplier's lines. A
+    point carries its line and the cause of the pairing that failed. The points are numbered 1, 2, ... in the order of the items, a
+    group at its first item; the marks on the documents carry these numbers (numbered_marks). A case without "unpaired" has one
+    point per item."""
     unpaired = (case or {}).get("unpaired") or {}
     points: list[tuple[list[str], int | None, str | None]] = []
     lines: dict[tuple[str, ...], list[str]] = {}
@@ -1903,12 +1901,12 @@ def point_groups(rows: list, case: dict) -> list[PointGroup]:
 
 
 def group_words(group: PointGroup, language: str) -> tuple[str, str]:
-    """The heading of the point of a line that could not be paired, "Regel {n}: niet gekoppeld", and the one sentence of its cause
-    (design of round 2, section 6), in the language; ("", "") for a point that is one item."""
+    """The heading of the point of a line that could not be paired, "Regel {n}: niet gekoppeld", and the one sentence of its cause,
+    in the language; ("", "") for a point that is one item."""
     if group.cause is None:
         return "", ""
     strings, line = STRINGS[language], group.line if group.line is not None else "?"
-    return strings["p25_unpaired:heading"].format(n=line), strings[f"p25_unpaired:{group.cause}"].format(n=line)
+    return strings["unpaired_line:heading"].format(n=line), strings[f"unpaired_line:{group.cause}"].format(n=line)
 
 
 def _points_of(result: CaseResult) -> list[PointGroup]:
@@ -1922,19 +1920,19 @@ def _points_of(result: CaseResult) -> list[PointGroup]:
 
 
 def _points_summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary:
-    """A case as _summary of aid/review/app.py gives it, with its number of points in place of its number of review items (P25, round
-    2 of the redesign, Task 3): the items "match uncertain" of one supplier's line count as one point, as the decision panel shows
-    them (point_groups), so that the case list, the dropdown "Zaak" and the panel's title count as the panel does. A review item
-    whose id is no item id of the pipeline, which point_groups leaves out, still counts as one."""
+    """A case as _summary of aid/review/app.py gives it, with its number of points in place of its number of review items: the items
+    "match uncertain" of one supplier's line count as one point, as the decision panel shows them (point_groups), so that the case
+    list, the dropdown "Zaak" and the panel's title count as the panel does. A review item whose id is no item id of the pipeline,
+    which point_groups leaves out, still counts as one."""
     summary = _summary(case_id, meta, result)
     merged = sum(len(group.item_ids) - 1 for group in _points_of(result))
     return summary.model_copy(update={"items": summary.items - merged})
 
 
 def _points_left(result: CaseResult, standing: dict) -> int:
-    """The points of a case left to decide (P25): those with an item that is not settled, is no message not sent, and has no decision
-    that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired is left while one
-    of its items is."""
+    """The points of a case left to decide, which row_note and left_counted count: those with an item that is not settled, is no
+    message not sent, and has no decision that stands; a point of a line that could not be paired is left while one of its items
+    is."""
     left = required_review_items(result) - standing.keys()
     groups = _points_of(result)
     grouped = {item_id for group in groups for item_id in group.item_ids}
@@ -1942,7 +1940,7 @@ def _points_left(result: CaseResult, standing: dict) -> int:
 
 
 def _candidates(case: Case) -> dict[str, tuple[list[DocLine], list[DocLine]]]:
-    """The two candidate lines of each review item "match uncertain" of a case (P25 point 3), by item id: the lines of the purchase
+    """The two candidate lines of each review item "match uncertain" of a case, by item id: the lines of the purchase
     order's selected version and of the reading of the supplier's document that the uncertain pair names, as the case's records
     hold them; none for a case whose records cannot be read, and a line a record lacks is left out."""
     try:
@@ -1966,14 +1964,14 @@ def _candidates(case: Case) -> dict[str, tuple[list[DocLine], list[DocLine]]]:
 
 
 def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
-    """A candidate line as the picture beoordelen-b-mu10 draws it, in HTML: on its first line its number and description, "regel 1:
+    """A candidate line of a line that could not be paired, in HTML: on its first line its number and description, "regel 1:
     Terugslagklep DN20", on its second its values, "KM-0101 · 6 st · 20,00", its item code, quantity and unit, price and discount,
-    each as its text on the document and each in a span that does not break (ia-p25-value), so that a code never parts at its
+    each as its text on the document and each in a span that does not break (ia-unpaired-value), so that a code never parts at its
     hyphen; a value without a text is left out, and a line without a description has its values on its first line. Escaped."""
     def text(value: DocValue) -> str:
         return (value.text or value.value or "").strip()
     amount = " ".join(part for part in (text(line.quantity), text(line.unit)) if part)
-    values = " · ".join(f'<span class="ia-p25-value">{escape(value)}</span>'
+    values = " · ".join(f'<span class="ia-unpaired-value">{escape(value)}</span>'
                         for value in (text(line.item_code), amount, text(line.unit_price), text(line.discount_pct)) if value)
     head = " ".join(part for part in (f"{strings['line_word']} {line.line_id}:", text(line.description)) if part)
     return escape(head) + ("<br>" if text(line.description) and values else " " if values else "") + values
@@ -1981,14 +1979,14 @@ def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
 
 def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = (),
                 evidence: Sequence[EvidenceTarget] = ()) -> str:
-    """The block of the point of a line that could not be paired in the decision panel of layout B (P25 points 2 and 3, design of
-    round 2, section 6), as HTML in the language, as _point_html draws a point: a head with the point's number, its heading "Regel 1:
-    niet gekoppeld" (group_words) and its state word; the one sentence of its cause, in the ink of a point's values; and the two
-    candidate lines, the purchase order's first, as the picture beoordelen-b-mu10 draws them: a list whose side names ("Inkooporder",
-    "Leverancier") stand quiet in a column of their own beside each line (ia-p25-lines, _candidate_html). Between the sentence and
-    the candidate lines, what the rows of the point's items (`rows`, as the lists hold them) say of a price basis (basis_text, P29),
-    a paragraph each as _point_html has them, so that a unit price read under a basis from a column title is not judged beside the
-    order's price per one without it. Every text is escaped; the list's rules are in REVIEW_CSS of aid/review/look.py."""
+    """The block of the point of a line that could not be paired in the decision panel, as HTML in the language, as _point_html
+    draws a point: a head with the point's number, its heading "Regel 1: niet gekoppeld" (group_words) and its state word; the one
+    sentence of its cause, in the ink of a point's values; and the two candidate lines, the purchase order's first: a list whose
+    side names ("Inkooporder", "Leverancier") stand quiet in a column of their own beside each line (ia-unpaired-lines,
+    _candidate_html). Between the sentence and the candidate lines, what the rows of the point's items (`rows`, as the lists hold
+    them) say of a price basis (basis_text), a paragraph each as _point_html has them, so that a unit price read under a basis from
+    a column title is not judged beside the order's price per one without it. Every text is escaped; the list's rules are in
+    REVIEW_CSS of aid/review/look.py."""
     from aid.review.rows import ICONS
     strings = STRINGS[language]
     heading, sentence = group_words(group, language)
@@ -1997,7 +1995,7 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
               f'{escape(strings["point_decided"])}</span></span>')
     parts = [f'<p class="ia-point-head"><span class="ia-point-no">{group.number}</span> <strong>{escape(heading)}</strong> {states}</p>',
              f'<p class="ia-point-values">{escape(sentence)}</p>']
-    # what the price item of the line says of its basis (P29), as the block of a single point says it, before the candidate lines
+    # what the price item of the line says of its basis, as the block of a single point says it, before the candidate lines
     by_item = {row.item_id: row for row in rows}
     parts += [f'<p class="ia-point-basis">{escape(said)}</p>' for item_id in group.item_ids if item_id in by_item
               for said in basis_text(by_item[item_id], language, place=True, markdown=False)]
@@ -2008,7 +2006,7 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
     lines = "".join(f'<dt>{escape(strings[side])}</dt><dd>{_candidate_html(line, strings)}</dd>'
                     for side, found in (("po_value", po), ("doc_value", doc)) for line in found)
     if lines:
-        parts.append(f'<dl class="ia-p25-lines">{lines}</dl>')
+        parts.append(f'<dl class="ia-unpaired-lines">{lines}</dl>')
     link = _point_evidence(group.number, evidence, strings)
     if link:
         parts.append(f'<div class="ia-point-links">{link}</div>')
@@ -2016,12 +2014,11 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
 
 
 def basis_note(lists: dict, shown: set, language: str) -> str:
-    """The line under the points of the decision panel of layout B on the prices that were compared under a price basis their line
-    did not state (read in a title or in words, worked out from the line amount, or assumed per 1: basis_text) and that have no
-    point in the panel: the rows of the lists "flags" and "matches" of a price whose item id is not in `shown` (the items the panel
-    draws), with such a basis and none in doubt. They are said with the reason in the column Reden of the lists only, which stand in
-    the closed fold "Vergelijking" in layout B, so the panel counts them and points there, as HTML in the language, escaped;
-    "" when there is none."""
+    """The line under the points of the decision panel on the prices that were compared under a price basis their line did not state
+    (read in a title or in words, worked out from the line amount, or assumed per 1: basis_text) and that have no point in the
+    panel: the rows of the lists "flags" and "matches" of a price whose item id is not in `shown` (the items the panel draws), with
+    such a basis and none in doubt. They are said with the reason in the column Reden of the lists only, which stand in the closed
+    fold "Vergelijking", so the panel counts them and points there, as HTML in the language, escaped; "" when there is none."""
     def elsewhere(row: FlagRow) -> bool:
         return (row.field == "price" and row.item_id not in shown and bool(row.bases)
                 and all(one.basis.doubt is None for one in row.bases) and bool(basis_text(row, language, place=False)))
@@ -2355,14 +2352,14 @@ def _held_back(deps: Deps, address: str) -> str | None:
 
 def _asked_text(case: Case, result: CaseResult, deps: Deps, strings: dict[str, str]) -> str:
     """Where the question of "Leverancier vragen" on the case goes when the case is closed, as the close would send it with `deps`,
-    the Deps of a close as they would be now (spec 2.1.1): with the checks the close makes before it sends, in its order. A mailer
-    that would have no way to send it says why not and what to do ("row_asks_unrouted:<cause>", _unrouted); a supplier without an
-    address (of the case's routing context, as close.py takes it), that the question does not go until one is filled in; in the test
-    mode, an address of the question that the guard would keep back, the supplier's or the buyer's in copy, that the question would
-    not go and what to do (_held_back); the work mailbox with nobody signed in or its store refused, that the question would not go
-    and what to do (_signed_out); a mailer that writes files by the settings' choice (_files_folder), that the question is kept as a
+    the Deps of a close as they would be now: with the checks the close makes before it sends, in its order. A mailer that would
+    have no way to send it says why not and what to do ("row_asks_unrouted:<cause>", _unrouted); a supplier without an address (of
+    the case's routing context, as close.py takes it), that the question does not go until one is filled in; in the test mode, an
+    address of the question that the guard would keep back, the supplier's or the buyer's in copy, that the question would not go
+    and what to do (_held_back); the work mailbox with nobody signed in or its store refused, that the question would not go and
+    what to do (_signed_out); a mailer that writes files by the settings' choice (_files_folder), that the question is kept as a
     file; and else that it goes to the supplier, named and never by its address, and, when the address is the sender the case kept
-    (supplier_address of aid/pipeline.py, P26), to the sender of the e-mail with the confirmation ("row_asks_sender")."""
+    (supplier_address of aid/pipeline.py), to the sender of the e-mail with the confirmation ("row_asks_sender")."""
     supplier = _context(case, result).supplier
     named = _literal(supplier) if supplier else strings["unknown_po"]
     if (cause := _unrouted(deps)) is not None:
@@ -2625,7 +2622,7 @@ def _page(gr, deps: Deps, tab: _Tab):
     cases_root, first = deps.settings.cases_root, STRINGS["nl"]
     empty = {"flags": [], "matches": [], "uncompared": []}
     accounts: dict[tuple[str, str], MicrosoftAccount] = {}      # the Microsoft accounts of the page, by tenant and client, each made once
-    copies = ItemCopies()                        # the searchable copies of the scans left to the buyer, made once for each (package P31, Task 8)
+    copies = ItemCopies()                        # the searchable copies of the scans left to the buyer, made once for each
 
     def sending_mailer(now: Deps) -> Mailer:
         """The mailer of a close, for the settings as they are now: the one send_via names (mailer_of), at the page's clock."""
@@ -2777,7 +2774,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         nothing. A case that failed before its order was chosen shows the order of its PO number (load_case_view of aid/review/app.py).
         The order that is likely first for a document that waits for the buyer, and for a case opened without a PO number, is not read
         here: that needs the text of the document, with scan_reading on the OCR of a whole scan, which takes seconds a page, so
-        its pages come first and placing_shown puts the order into the frame in the next step (the second reader's finding 5)."""
+        its pages come first and placing_shown puts the order into the frame in the next step."""
         nothing = (gr.update(visible=False), [], order_pages([]), *tables(empty, language), gr.update(choices=[], value=None), None,
                    hint_of(None, language), entered_of([], False, language), replied_of([], language))
         now = live.now()
@@ -2801,10 +2798,10 @@ def _page(gr, deps: Deps, tab: _Tab):
         lists = {"flags": view.flags, "matches": view.matches, "uncompared": view.uncompared}
         state = {"case_id": case_id, "kind": case.kind, "lists": lists, "decisions": standing, "articles": _article_items(case),
                  "entered": (view.entered, view.entered_unread), "again": _asked_again(case), "compared": view.compared}
-        state["unpaired"] = view.unpaired             # P25: the items of the lines that could not be paired, for point_groups
+        state["unpaired"] = view.unpaired             # the items of the lines that could not be paired, for point_groups
         state["candidates"] = _candidates(case) if view.unpaired else {}     # and their two lines, for the block of each (_group_html)
         state["replies"] = view.replies               # the replies of the suppliers, for the block above the decisions (replies_html)
-        try:                                          # package P31, part 12c: the help beside the points (aid/review/point_help.py) only adds
+        try:                                          # the help beside the points (aid/review/point_help.py) only adds
             state["help"] = point_help.help_of(case, view.flags + view.uncompared, view.summary.supplier, now.store, cases_root)
         except Exception:                             # to the page: a fault of its reading means no help, never a fault of the page
             state["help"] = point_help.PointHelp(None, None, {})
@@ -2881,9 +2878,9 @@ def _page(gr, deps: Deps, tab: _Tab):
         return save
 
     def group_saver(case_id: str, item_ids: tuple[str, ...]) -> Callable:
-        """The saver of the choice on the point of a line that could not be paired (P25, point_groups): the choice saved at once on
-        every item of the group, in their order, as saver saves one (decision_text), so that the close sees each item decided as
-        today. Only the choices of GROUP_DECISIONS are taken; any other is refused and saves nothing. Its answer is the group's note
+        """The saver of the choice on the point of a line that could not be paired (point_groups): the choice saved at once on every
+        item of the group, in their order, as saver saves one (decision_text), so that the close sees each item decided on its own.
+        Only the choices of GROUP_DECISIONS are taken; any other is refused and saves nothing. Its answer is the group's note
         (row_note) and the hint of the case as it is now; a refusal says why in the note and stops at the item refused, the items
         before it keeping the choice."""
         def group_saved(decision: str | None, language: str, current: dict | None) -> tuple:
@@ -2907,16 +2904,16 @@ def _page(gr, deps: Deps, tab: _Tab):
 
     def help_saver(case_id: str, kind: str, expected: str = "") -> Callable:
         """The press under a point "no lead time known for the supplier" (`kind` "lead_time") or "no address for the supplier"
-        ("address"), for the case `case_id` (package P31, part 12c, rows 4.28 and 4.38): it saves what the field holds into the settings
-        for the supplier that the case's saved result names, as the settings tab saves a supplier (save_lead_time and save_address of
-        aid/review/point_help.py), and answers in the note under the button: that it is saved (the page's own actions use the settings
-        at once), that nothing changed and nothing was saved, that the field is empty, the settings tab's sentence for a value that
-        is refused with the label of its field, that another value was saved meanwhile (the press carries `expected`, the value the settings
-        held when the row was drawn, "" for none, and writes only while they still hold it; after a save it carries the value it
-        saved, so that the buyer may change his own save; the value held is shown as text and nothing is written), or that it did not
-        work with the class of the error. The supplier is read from the case
-        here and not taken from the browser, a name or an address is shown as text (_literal), and without a settings file, on a
-        public link and for a document left to the buyer it saves nothing."""
+        ("address"), for the case `case_id`: it saves what the field holds into the settings for the supplier that the case's saved
+        result names, as the settings tab saves a supplier (save_lead_time and save_address of aid/review/point_help.py), and
+        answers in the note under the button: that it is saved (the page's own actions use the settings at once), that nothing
+        changed and nothing was saved, that the field is empty, the settings tab's sentence for a value that is refused with the
+        label of its field, that another value was saved meanwhile (the press carries `expected`, the value the settings held when
+        the row was drawn, "" for none, and writes only while they still hold it; after a save it carries the value it saved, so
+        that the buyer may change his own save; the value held is shown as text and nothing is written), or that it did not work
+        with the class of the error. The supplier is read from the case here and not taken from the browser, a name or an address is
+        shown as text (_literal), and without a settings file, on a public link and for a document left to the buyer it saves
+        nothing."""
         carried = [expected]
 
         def help_saved(text: str | None, language_now: str) -> dict:
@@ -2954,12 +2951,12 @@ def _page(gr, deps: Deps, tab: _Tab):
         return gr.update(value=text, elem_classes=["row-note", "refused"] if refused else ["row-note"])
 
     def row_note(case: Case, decision: str, language: str) -> str:
-        """The note of a decision row once decision_text saved its decision (spec 2.1.1): "Opgeslagen."; for "Leverancier vragen"
-        where the question goes when the case is closed, or why it would not go, judged with the Deps of a close as they would be
-        now (_asked_text); for "Onopgelost laten" that the item stays open; and last what is left to decide on the case: its points
-        with a review item without a decision that stands (standing_decisions; _points_left, the items of a line that could not be
-        paired one point, P25), but the item of a message not sent, which needs no choice of its own, since the next close sends
-        that message again. A case whose files cannot be read at that moment leaves out what is left."""
+        """The note of a decision row once decision_text saved its decision: "Opgeslagen."; for "Leverancier vragen" where the
+        question goes when the case is closed, or why it would not go, judged with the Deps of a close as they would be now
+        (_asked_text); for "Onopgelost laten" that the item stays open; and last what is left to decide on the case: its points with
+        a review item without a decision that stands (standing_decisions; _points_left, the items of a line that could not be paired
+        one point), but the item of a message not sent, which needs no choice of its own, since the next close sends that message
+        again. A case whose files cannot be read at that moment leaves out what is left."""
         strings = STRINGS[language]
         now = live.sending() if decision == "ask" else live.now()     # for a question, the mailer a close would have now
         parts = [strings["row_saved"], *([strings["row_open"]] if decision == "unresolved" else [])]
@@ -2970,7 +2967,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             standing = standing_decisions(case, now.settings.ask_wait_working_days)
         except (OSError, ValueError, KeyError):  # files that cannot be read at this moment: the note leaves out what it cannot tell
             return " ".join(parts)
-        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
+        left = _points_left(result, standing)          # a point of a line that could not be paired counts once
         return " ".join([*parts, strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1
                          else strings["row_left_many"].format(n=left)])
 
@@ -3275,23 +3272,23 @@ def _page(gr, deps: Deps, tab: _Tab):
                                   now.settings.supplier_emails), strings)
 
     def place_cleared() -> tuple:
-        """The document chosen changed (first of the listeners of "Zaak" that read a document's text): the field that places a document is
-        emptied at once, its choices, its choice and its warning, and the document it was filled for forgotten, before placing_shown reads
-        the new document, which with scan_reading on takes seconds a page. Until that has finished, the field must not show the orders
-        and the warning of the document that was chosen before, nor let a press place the new document on one of them (the second
-        reader's finding 4; item_placed checks the same on the server)."""
+        """The document chosen changed (first of the listeners of "Zaak" that read a document's text): the field that places a
+        document is emptied at once, its choices, its choice and its warning, and the document it was filled for forgotten, before
+        placing_shown reads the new document, which with scan_reading on takes seconds a page. Until that has finished, the field
+        must not show the orders and the warning of the document that was chosen before, nor let a press place the new document on
+        one of them (item_placed checks the same on the server)."""
         return gr.update(choices=[], value=None), gr.update(value="", visible=False), None, gr.update(value="", visible=False)
 
     def placing_shown(case_id: str | None, language_now: str) -> tuple:
         """The case chosen: the field that places a document, shown (review-place) while the document chosen waits for the buyer, or
-        the case opened without a PO number does (_placeable_case, a failed one too) and never for any other case or for none, with the
-        orders likely for the document as its choices in the language, each with its reason in words (option_label), the first of them
-        chosen, and the warning of that choice; the field of a document with no likely order stays empty, for the buyer to type an
-        order. The pages of the order that is likely first go into the frame of the purchase order (the second reader's finding 5:
-        show gave the document's own pages first), also for a file the aid could not read (the kind "stuck", _showable), which has the
-        order beside it and no field. The last output is the document the field was filled for (the id the browser sent), which a
-        press must name again (item_placed): none while the field is hidden. The case comes as the browser sent it (as_sent), and a
-        file that cannot be read leaves the field hidden."""
+        the case opened without a PO number does (_placeable_case, a failed one too) and never for any other case or for none, with
+        the orders likely for the document as its choices in the language, each with its reason in words (option_label), the first
+        of them chosen, and the warning of that choice; the field of a document with no likely order stays empty, for the buyer to
+        type an order. The pages of the order that is likely first go into the frame of the purchase order (show gave the document's
+        own pages first), also for a file the aid could not read (the kind "stuck", _showable), which has the order beside it and no
+        field. The last output is the document the field was filled for (the id the browser sent), which a press must name again
+        (item_placed): none while the field is hidden. The case comes as the browser sent it (as_sent), and a file that cannot be
+        read leaves the field hidden."""
         strings, case_id = STRINGS[language_now], as_sent(case_id)
         hidden = (gr.update(visible=False), gr.update(choices=[], value=None), gr.update(value="", visible=False), gr.update(), None,
                   gr.update(value="", visible=False))
@@ -3363,7 +3360,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         _literal. The press is refused too unless the field was filled for the document now shown: `filled_for` is the document that
         placing_shown filled it for, which the browser sends back (a gr.State), and a field that still holds the orders of the
         document chosen before (its reading takes seconds, or the press crossed the change of the document) is no offer for this
-        one (the second reader's finding 4); a caller that gives none (ANY_DOCUMENT: no browser leaves it out) is not checked."""
+        one; a caller that gives none (ANY_DOCUMENT: no browser leaves it out) is not checked."""
         strings = STRINGS[language_now]
         if filled_for is not ANY_DOCUMENT and (not case_id or filled_for != case_id):
             return strings["refused"], gr.update()
@@ -3456,15 +3453,15 @@ def _page(gr, deps: Deps, tab: _Tab):
             found = []
         return gr.update(selected=SETTINGS_TAB), gr.update(selected=_SECTIONS[_PLACES[found[0].kind] if found else "assistant"])
 
-    # Beoordelen in layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): the case list, the case title, the fold of the
-    # comparison, the line of what is left and the foot of the case list, each by a handler of its own, bound beside today's or
-    # chained after them, so that no handler of today changes. A file that cannot be read leaves on the screen what it showed.
+    # The case list of the tab "Beoordelen", the case title, the fold of the comparison, the line of what is left and the foot of
+    # the case list, each by a handler of its own, bound beside the tab's other handlers or chained after them. A file that cannot
+    # be read leaves on the screen what it showed.
 
     def list_choices(language: str, keep: str | None = None) -> tuple[list[tuple[str, str]], str]:
-        """The case list of layout B: the choices of "Zaak" as choices gives them, in their order and with their values, so that the
-        list and the dropdown never disagree, each named on two short lines (_list_case_label, _list_failed_label, _list_item_label,
-        and _list_kept_label for a case on screen that left the list, kept); with the group of each, one letter of _LIST_GROUPS per
-        choice in their order, for the headings of the list (_list_classes)."""
+        """The case list of the tab "Beoordelen": the choices of "Zaak" as choices gives them, in their order and with their values,
+        so that the list and the dropdown never disagree, each named on two short lines (_list_case_label, _list_failed_label,
+        _list_item_label, and _list_kept_label for a case on screen that left the list, kept); with the group of each, one letter of
+        _LIST_GROUPS per choice in their order, for the headings of the list (_list_classes)."""
         strings = STRINGS[language]
         lines, items = lines_now(), items_now()
         offered = choices(language, lines, items, keep=keep)
@@ -3486,13 +3483,13 @@ def _page(gr, deps: Deps, tab: _Tab):
         return named, groups
 
     def case_list_picked(choice: str | None) -> str | None:
-        """A case picked in the case list of layout B (its input, which the page's own updates do not fire): "Zaak" set to it, whose
-        listeners show the case as they do today."""
+        """A case picked in the case list (its input, which the page's own updates do not fire): "Zaak" set to it, whose listeners
+        show the case."""
         return choice
 
     def case_list_followed(choice: str | None, language_now: str) -> dict:
-        """The case list of layout B follows "Zaak": the choices as list_choices names them and the case chosen, kept in the list when
-        it left it, at the change of "Zaak" and after every listener whose output is "Zaak" (bound in build_app); with them the list's
+        """The case list follows "Zaak": the choices as list_choices names them and the case chosen, kept in the list when it left
+        it, at the change of "Zaak" and after every listener whose output is "Zaak" (bound in build_app); with them the list's
         classes, which tell the page's script the group of each case and the language of the labels (_list_classes), in the same
         answer. The case comes as the browser sent it (as_sent), as the timer takes it."""
         case_id = as_sent(choice)
@@ -3555,12 +3552,12 @@ def _page(gr, deps: Deps, tab: _Tab):
         return gr.update(label=label, visible=compared)
 
     def left_counted(case_id: str | None, current: dict | None, language_now: str) -> str:
-        """The line under "Zaak afsluiten": what is left to decide on the case chosen, as the note of a decision row says it (row_note):
-        its points with a review item without a decision that stands, but the item of a message not sent (_points_left: the items of
-        a line that could not be paired are one point, P25); "Alles is besloten: u kunt de zaak
-        afsluiten." once none is left; nothing without a case, on a document left to the buyer, on a case that is not in review or
-        waiting for its PO (the cases "Zaak afsluiten" shows on, case_framed), or when its files cannot be read. The case comes as the
-        browser sent it (as_sent)."""
+        """The line under "Zaak afsluiten": what is left to decide on the case chosen, as the note of a decision row says it
+        (row_note): its points with a review item without a decision that stands, but the item of a message not sent (_points_left:
+        the items of a line that could not be paired are one point); "Alles is besloten: u kunt de zaak afsluiten." once none is
+        left; nothing without a case, on a document left to the buyer, on a case that is not in review or waiting for its PO (the
+        cases "Zaak afsluiten" shows on, case_framed), or when its files cannot be read. The case comes as the browser sent it
+        (as_sent)."""
         strings, case_id = STRINGS[language_now], as_sent(case_id)
         if not case_id or aid_status.is_item(case_id):
             return ""
@@ -3572,7 +3569,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             standing = standing_decisions(case, live.now().settings.ask_wait_working_days)
         except (OSError, ValueError, KeyError):
             return ""
-        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
+        left = _points_left(result, standing)          # a point of a line that could not be paired counts once
         return strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1 else strings["row_left_many"].format(n=left)
 
     def can_recheck_case(case_id: str | None) -> bool:
@@ -3639,9 +3636,10 @@ def _page(gr, deps: Deps, tab: _Tab):
         return text, gr.update(choices=recheck_choices(language_now), value=None)
 
     def review_b_relabelled(language_now: str, case_id: str | None, current: dict | None) -> tuple:
-        """The language switched: the words of layout B in the language, in one answer, as the switch has many listeners already: the
-        heading of the case list, the case title (case_titled), the label of the fold of the comparison (comparison_counted), the
-        line of what is left (left_counted), and on this PC the recheck controls. The case comes as the browser sent it (as_sent)."""
+        """The language switched: the words of these parts of the tab "Beoordelen" in the language, in one answer, as the switch has
+        many listeners already: the heading of the case list, the case title (case_titled), the label of the fold of the comparison
+        (comparison_counted), the line of what is left (left_counted), and on this PC the recheck controls. The case comes as the
+        browser sent it (as_sent)."""
         strings = STRINGS[language_now]
         base = (f"## {strings['review_cases']}", case_titled(case_id, current, language_now),
                 comparison_counted(current, language_now), left_counted(case_id, current, language_now))
@@ -3664,7 +3662,7 @@ def _page(gr, deps: Deps, tab: _Tab):
     # empties <cases_root>/tmp, where they lie (aid/review/__main__.py).
     with gr.Blocks(analytics_enabled=False, title=first["title"], delete_cache=(3600, 3600)) as app:
         state = gr.State(None)
-        app.group_saver = group_saver                # the saver of a point of an unpaired line (P25), for its block and the tests
+        app.group_saver = group_saver                # the saver of a point of an unpaired line, for its block and the tests
         wanted = gr.State(None)                      # the write of the query to undo, selected when its case is shown
         listed = gr.State(None)                      # the case list as queue_ticked sent it last
         place_for = gr.State(None)    # the document the field that places a document was filled for (placing_shown)
@@ -3677,7 +3675,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 elem_id="test-mode-chip")
             rail_style_element = gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
                                          elem_id="settings-rail-style")
-            # round 2: the style element of the drop zones' words, here as the rail's is, since the page library builds a tab's
+            # the style element of the drop zones' words, here as the rail's is, since the page library builds a tab's
             # content only once it is opened (files_words_styled of _files_tab fills it); none where the tabs offer no drop zone
             files_words = (None if tab.share or tab.file is None else
                            gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
@@ -3693,16 +3691,15 @@ def _page(gr, deps: Deps, tab: _Tab):
                     if acting:
                         strip_action = gr.Button(first_strip.action or "", visible=first_strip.action is not None, size="sm", scale=0,
                                                  min_width=0, elem_id="review-strip-action")
-                # Layout B (round 2 of the redesign, plan of 4 December 2026, Task 2): one row of three columns under the strip, the case
-                # list, the documents and the decision panel; while no case is chosen the view without a case stands where the
-                # documents and the panel stand (REVIEW_CSS of aid/review/look.py shows each by what the page holds). Each part keeps
-                # the components of today, moved, so that every handler keeps its wiring.
+                # One row of three columns under the strip: the case list, the documents and the decision panel; while no case is chosen the
+                # view without a case stands where the documents and the panel stand (REVIEW_CSS of aid/review/look.py shows each by what
+                # the page holds).
                 with gr.Row(elem_id="review-work", equal_height=False):
                     with gr.Column(scale=0, min_width=0, elem_id="review-cases"):
                         with gr.Row(elem_id="review-cases-head"):
                             cases_title = gr.Markdown(f"## {first['review_cases']}", elem_id="review-cases-title")
                             refresh = gr.Button(first["refresh"], size="sm", scale=0, min_width=0)
-                        # the case list, fed with the choices of "Zaak", which stays as the carrier of today's listeners, hidden
+                        # the case list, fed with the choices of "Zaak", which stays as the hidden carrier of the listeners
                         first_named, first_groups = list_choices("nl")
                         case_list = gr.Radio(choices=first_named, value=None, label=first["review_cases"], show_label=False,
                                              container=False, elem_id="review-case-list", elem_classes=_list_classes(first_groups, "nl"))
@@ -3768,7 +3765,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                             if acting:
                                 case_recheck_btn = gr.Button(first["review_recheck"], variant="secondary", size="sm", visible=False,
                                                              elem_id="review-case-recheck")
-                            # package P31, Task 7: the order that a document left to the buyer belongs to, to choose and place
+                            # the order that a document left to the buyer belongs to, to choose and place
                             with gr.Column(visible=False, scale=0, min_width=0, elem_id="review-place") as place_part:
                                 place_choice = gr.Dropdown(choices=[], value=None, label=first["place_choice"], info=first["place_info"],
                                                            allow_custom_value=True, elem_id="review-place-choice")
@@ -3787,7 +3784,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 strings = STRINGS[language_now]
                                 rows = [row for name in ("flags", "uncompared") for row in current["lists"][name] if _REVIEW_ITEM.fullmatch(row.item_id)]
                                 by_item = {row.item_id: row for row in rows}
-                                # one block per point (P25, point_groups), numbered as the marks on the documents are: the items of
+                                # one block per point (point_groups), numbered as the marks on the documents are: the items of
                                 # a line that could not be paired as one block (group_rows), every other item as its own row
                                 for group in point_groups(rows, current):
                                     evidence = current.get("evidence", {}).get(group.number, ())
@@ -3798,11 +3795,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                                         continue
                                     number, row = group.number, by_item[group.item_ids[0]]
                                     chosen = current["decisions"].get(row.item_id, {})
-                                    # one block per point (layout B, the picture beoordelen-b): what is decided on top (its number,
+                                    # one block per point: what is decided on top (its number,
                                     # heading, state word, values, reason and sources, _point_html), under it the choice in short
                                     # words, and under the choice the tick of the article price beside the row's note, which answers
                                     # the choice in the row; the style rules stack the two columns of the row
-                                    found = current.get("help")           # package P31, part 12c: the help beside a point
+                                    found = current.get("help")           # the help beside a point
                                     with gr.Row(elem_classes=classes):
                                         with gr.Column(scale=2, min_width=0):
                                             gr.HTML(_point_html(row, language_now, number, evidence,
@@ -3837,7 +3834,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                                inputs=[radio, tick, language, state], outputs=[note, hint], show_progress="hidden")
                                     help_row(current, language_now, row)
                                 # under the points, the prices compared under a basis their line did not state that have no point
-                                # here (P29), which only the column Reden in the closed fold "Vergelijking" names (basis_note)
+                                # here, which only the column Reden in the closed fold "Vergelijking" names (basis_note)
                                 noted = basis_note(current["lists"], set(by_item), language_now)
                                 if noted:
                                     gr.HTML(noted, apply_default_css=False, container=False, padding=False, js_on_load=None,
@@ -3845,12 +3842,12 @@ def _page(gr, deps: Deps, tab: _Tab):
 
                             def help_row(current: dict, language_now: str, row: FlagRow) -> None:
                                 """The field and the press under a point "no lead time known for the supplier" or "no address for the
-                                supplier" (package P31, part 12c, rows 4.28 and 4.38; aid/review/point_help.py), inside decision_rows, a
-                                row of its own after the point's (class decision-help): a line that names the supplier and what to do, the
-                                field (the lead time in days; the address, filled with the sender of the e-mail the confirmation came in
-                                when the case kept it) with its button, and the note of the press (help_saver). Only on the page of this PC
-                                with its settings file, as the settings tab offers nothing else, and only while the settings, as they are
-                                now, hold no value for the case's supplier (offered). The field is plain text and keyed by the point."""
+                                supplier" (aid/review/point_help.py), inside decision_rows, a row of its own after the point's (class
+                                decision-help): a line that names the supplier and what to do, the field (the lead time in days; the
+                                address, filled with the sender of the e-mail the confirmation came in when the case kept it) with its
+                                button, and the note of the press (help_saver). Only on the page of this PC with its settings file, as the
+                                settings tab offers nothing else, and only while the settings, as they are now, hold no value for the
+                                case's supplier (offered). The field is plain text and keyed by the point."""
                                 found, kind = current.get("help"), point_help.kind_of(row.reason)
                                 if (not acting or found is None or kind not in ("lead_time", "address")
                                         or not point_help.offered(kind, found.supplier, live.now().settings)):
@@ -3871,16 +3868,16 @@ def _page(gr, deps: Deps, tab: _Tab):
 
                             def group_rows(current: dict, language_now: str, group: PointGroup, classes: list[str],
                                            evidence: Sequence[EvidenceTarget]) -> None:
-                                """The block of the point of a line that could not be paired (P25 points 2 and 3, design of round 2,
-                                section 6), inside decision_rows: what is decided on top (_group_html: its number, its heading, its
-                                state word, the sentence of its cause and the two candidate lines), under it the choice in the short
-                                words of GROUP_DECISIONS only ("Houden", "Vragen", "Onopgelost"), and the block's note. Its choice is
-                                saved on every item of the point (group_saver), and the line of what is left follows the save. The
-                                choice shown is the one that stands on every item of the point, none while they differ. Items that
-                                each have a decision that stands but not one choice of the block for all (decided one by one by an
-                                older page, "Overnemen" too) leave the point decided, as the line of what is left and the close see
-                                it: the block then shows no choice, its state word "Besloten" (the class decision-settled) and the
-                                note "Opgeslagen." with the sentence that its items were decided one by one."""
+                                """The block of the point of a line that could not be paired, inside decision_rows: what is decided
+                                on top (_group_html: its number, its heading, its state word, the sentence of its cause and the two
+                                candidate lines), under it the choice in the short words of GROUP_DECISIONS only ("Houden",
+                                "Vragen", "Onopgelost"), and the block's note. Its choice is saved on every item of the point
+                                (group_saver), and the line of what is left follows the save. The choice shown is the one that
+                                stands on every item of the point, none while they differ. Items that each have a decision that
+                                stands but not one choice of the block for all (decided one by one by an older page, "Overnemen"
+                                too) leave the point decided, as the line of what is left and the close see it: the block then shows
+                                no choice, its state word "Besloten" (the class decision-settled) and the note "Opgeslagen." with
+                                the sentence that its items were decided one by one."""
                                 strings, first = STRINGS[language_now], group.item_ids[0]
                                 standing = {current["decisions"].get(item_id, {}).get("decision") for item_id in group.item_ids}
                                 chosen = next(iter(standing)) if len(standing) == 1 else None
@@ -3898,7 +3895,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                                          value=chosen, label=strings["decision"], show_label=False,
                                                          key=f"decision-{current['case_id']}-{first}", interactive=True)
                                         with gr.Row(elem_classes=["decision-foot"]):
-                                            said = (strings["row_saved"] if chosen else f"{strings['row_saved']} {strings['p25_unpaired:apart']}"
+                                            said = (strings["row_saved"] if chosen else f"{strings['row_saved']} {strings['unpaired_line:apart']}"
                                                     if settled else "")
                                             note = gr.Markdown(said, elem_classes=["row-note"],
                                                                key=f"note-{current['case_id']}-{first}", preserved_by_key=None)
@@ -3974,8 +3971,8 @@ def _page(gr, deps: Deps, tab: _Tab):
         opened_oldest = gr.on(triggers=[oldest.click, next_case.click], fn=oldest_opened, inputs=language, outputs=case_choice,
                               show_progress="hidden")
         marked = handled.click(handled_marked, inputs=[case_choice, language], outputs=[status, case_choice], show_progress="hidden")
-        # package P31, Task 7: the field that places a document left to the buyer follows the case chosen, the language and its own
-        # change, and its button opens the case; each takes the case as the browser sent it (preprocess=False), as the timer does
+        # the field that places a document left to the buyer follows the case chosen, the language and its own change, and its
+        # button opens the case; each takes the case as the browser sent it (preprocess=False), as the timer does
         case_choice.change(place_cleared, inputs=None, outputs=[place_choice, place_warn, place_for, place_why],
                            show_progress="hidden", queue=False)
         case_choice.change(placing_shown, inputs=[case_choice, language], outputs=[place_part, place_choice, place_warn, po_gallery, place_for, place_why],
@@ -4009,15 +4006,15 @@ def _page(gr, deps: Deps, tab: _Tab):
         # the view of the case after a close, bound after the counts: the counts take a few hundredths of a second, the view may
         # render the documents again
         closed.then(lambda case_id, language_now: show(case_id, language_now)[:-1], inputs=[case_choice, language], outputs=view)
-        # the lists of the case, each its table or its sentence, and the part to undo a write; the headings of the new parts
+        # the lists of the case, each its table or its sentence, and the part to undo a write; the headings of these parts
         gr.on(triggers=[state.change, language.change], fn=record_shown, inputs=[state, language],
               outputs=[record_part, flags_table, flags_empty, uncompared_table, uncompared_empty, matches_table, matches_empty, undo_part],
               show_progress="hidden", queue=False)
         language.change(review_texts, inputs=language, outputs=[documents_title, record_title, undo_title], show_progress="hidden", queue=False)
-        # Layout B (round 2 of the redesign, Task 2): the case list feeds "Zaak" and follows it, after every listener whose output is
-        # "Zaak" and at its change; the case title, the comparison's fold and the line of what is left follow show and the language
-        # switch (one new listener of the switch, review_b_relabelled, the others chained after it); the foot of the case list
-        # follows the strip. Each takes the case as the browser sent it, as the timer does, and skips the queue.
+        # The case list feeds "Zaak" and follows it, after every listener whose output is "Zaak" and at its change; the case title,
+        # the comparison's fold and the line of what is left follow show and the language switch (one listener of the switch,
+        # review_b_relabelled, the others chained after it); the foot of the case list follows the strip. Each takes the case as the
+        # browser sent it, as the timer does, and skips the queue.
         case_list.input(case_list_picked, inputs=case_list, outputs=case_choice, show_progress="hidden", queue=False)
         case_choice.change(**follow)
         for feeding in (loaded, refreshed_list, relabelled, ticked, closed, opened_oldest, marked, placed):
@@ -4048,7 +4045,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                   outputs=framed, show_progress="hidden", queue=False)
             for saved in sections.saves:
                 saved.then(sections.rail_filled, inputs=language, outputs=framed, show_progress="hidden", queue=False)
-        if pricelist_setup is not None and sections is not None:     # round 2: "Instellen" of Prijslijst opens part 3 of Exact
+        if pricelist_setup is not None and sections is not None:     # "Instellen" of Prijslijst opens part 3 of Exact
             pricelist_setup.click(pricelist_setup_opened, outputs=[tabs, sections.tabs], show_progress="hidden", queue=False).then(
                 None, js=_PRICELIST_PART3_JS, show_progress="hidden")
         if acting:              # bound once all tabs are made, as its outputs are the page's Tabs and the sections of Instellingen
@@ -4102,10 +4099,10 @@ def _copy_data(buttons: dict[str, list[tuple[str, str, str]]], strings: dict[str
     return f'<div id="hand-copy-data" hidden {attributes}></div><p id="hand-copy-said" role="status" aria-live="polite"></p>'
 
 
-# Round 2 of the redesign (plan of 4 December 2026, Task 5): the open changes of "In Exact invoeren" as one table, drawn as HTML
-# (_hand_table, by hand_table_drawn of _hand_tab); each drawing carries a number of its own (data-read), by which the page's script
-# knows that the list was read again. Above the table's head stands the tick-all with its line "{n} van {m} aangevinkt", which the
-# page's script fills from the table's words (data-ticked, data-all), so that it needs no handler of its own.
+# The open changes of "In Exact invoeren" as one table, drawn as HTML (_hand_table, by hand_table_drawn of _hand_tab); each drawing
+# carries a number of its own (data-read), by which the page's script knows that the list was read again. Above the table's head
+# stands the tick-all with its line "{n} van {m} aangevinkt", which the page's script fills from the table's words (data-ticked,
+# data-all), so that it needs no handler of its own.
 _HAND_READS = itertools.count(1)
 # What "Alles selecteren" and "Selectie wissen" of the tab "In Exact invoeren" run in the browser: the tick box above the table set
 # (__TICKED__ is true or false) and its change announced, which the page's script takes as a click on that box. Without a table
@@ -4117,12 +4114,12 @@ _HAND_TICK_ALL = ('<div class="ia-hand-tools"><label class="ia-tick-all"><input 
 
 
 def _hand_table(rows: list[dict], ticked: list[str], strings: dict[str, str]) -> str:
-    """The table of the open changes of "In Exact invoeren" (round 2, Task 5), as hand_list.table_rows gives its rows, in the language
-    of `strings`: a head (tick, Inkooporder, Leverancier, Regel, Artikel, Veld, Oud, the arrow, Nieuw) and a row per change that
-    carries the value of its tick box in today's group (data-value), with a tick box of its own named as that box is (its label in
-    the group) and ticked while its value is among `ticked`; the order number, the item code and the new value are copy buttons, each
-    the value itself with a small copy icon and today's name for a screen reader (hand_copy:<part>), where a copy button of today is
-    offered; a row's note is one muted line under it. Every text from a document or a file is escaped. "" for no row."""
+    """The table of the open changes of "In Exact invoeren", as hand_list.table_rows gives its rows, in the language of `strings`: a
+    head (tick, Inkooporder, Leverancier, Regel, Artikel, Veld, Oud, the arrow, Nieuw) and a row per change that carries the value
+    of its tick box in the group (data-value), with a tick box of its own named as that box is (its label in the group) and ticked
+    while its value is among `ticked`; the order number, the item code and the new value are copy buttons, each the value itself
+    with a small copy icon and its name for a screen reader (hand_copy:<part>), where the row offers that part to copy; a row's note
+    is one muted line under it. Every text from a document or a file is escaped. "" for no row."""
     if not rows:
         return ""
     from aid.review.rows import ICONS
@@ -4172,17 +4169,17 @@ def _css_string(text: str) -> str:
 
 
 def pricelist_setup_opened() -> tuple:
-    """"Instellen" beside the notice of "Prijslijst" that the columns of the export of articles are not set (round 2, Task 5): the tab
-    Instellingen, on its section Koppeling met Exact; the browser then opens part 3's view by its own button (_PRICELIST_PART3_JS),
-    so that round 1's handler of that button runs as on a click."""
+    """"Instellen" beside the notice of "Prijslijst" that the columns of the export of articles are not set: the tab Instellingen,
+    on its section Koppeling met Exact; the browser then opens part 3's view by its own button (_PRICELIST_PART3_JS), so that the
+    handler of that button runs as on a click."""
     gr = import_gradio()
     return gr.update(selected=SETTINGS_TAB), gr.update(selected="exact")
 
 
 # After "Instellen" of "Prijslijst": once the section Koppeling met Exact shows, open part 3 (the export of the articles) as the
 # buyer would. Is its view open already, the focus goes to its way back, as opening it does; is another part's view open, its own
-# way back is pressed, once, and then part 3's button in the overview, whose handler of round 1 opens the view and puts the focus
-# on its way back. It waits at most five seconds.
+# way back is pressed, once, and then part 3's button in the overview, whose own handler opens the view and puts the focus on its
+# way back. It waits at most five seconds.
 _PRICELIST_PART3_JS = """() => { let tries = 0; let backed = false; const go = () => {
   const shown = (found) => Boolean(found) && found.offsetParent !== null;
   const back = document.querySelector('#exact-back-articles');
@@ -4215,12 +4212,12 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     press, so that the label follows at once; None on a public share link and without a settings file. With a route into Exact (the
     route of tab, which build_app was given) the row of buttons above the list begins with the button that puts the ticked changes
     into Exact (changes_written; see "The button into Exact" in the module docstring); without one, nothing of it is made or bound.
-    Round 2 of the redesign (plan of 4 December 2026, Task 5): the group of tick boxes stays in the page, hidden, as the carrier of
-    every handler above; the rows show as one table under it (hand-table, hand_table_drawn after every listener whose output is the
-    group), whose ticks the page's script writes into the group (PAGE_JS of aid/review/look.py); the two choose-and-confirm pairs
-    stand on one line, and the confirmations and the handled changes side by side, the handled changes as one list to pick from
-    (hand-done-list: hand_done_picked sets the dropdown, which stays as the hidden carrier of its two buttons, and
-    hand_done_followed follows the dropdown after every listener that fills it)."""
+    The group of tick boxes stays in the page, hidden, as the carrier of every handler above; the rows show as one table under it
+    (hand-table, hand_table_drawn after every listener whose output is the group), whose ticks the page's script writes into the
+    group (PAGE_JS of aid/review/look.py); the two choose-and-confirm pairs stand on one line, and the confirmations and the handled
+    changes side by side, the handled changes as one list to pick from (hand-done-list: hand_done_picked sets the dropdown, which
+    stays as the hidden carrier of its two buttons, and hand_done_followed follows the dropdown after every listener that fills
+    it)."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -4229,7 +4226,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                         inputs=language, outputs=[notice, hand_tab])
         return None
     prepared = Path(cases_root) / FOLDER
-    route = tab.route                                # the route into Exact of the button; None: no button, the tab as it was
+    route = tab.route                                # the route into Exact of the button; None: no button
     writing = threading.Lock()                       # one row of the button at a time, from its check to its mark
 
     def shown(language_now: str, note: str = "", ticked: list[str] | None = None, chosen: str | None = None) -> tuple:
@@ -4671,10 +4668,10 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         return gr.update(value="", visible=False)
 
     def hand_table_drawn(seen_now: dict | None, ticked: list[str] | None, language_now: str) -> str:
-        """Round 2 (plan of 4 December 2026, Task 5): the table of the open changes (_hand_table), a row for each value of the group
-        of tick boxes as the last read of the list showed them (seen_now, the rows of each block, in their order), each ticked while
-        it is among `ticked`; the list read now gives each row's cells, and a value no longer open is left out. Drawn after every
-        listener whose output is the group, never on the timer; it writes nothing. A list that cannot be read leaves the table."""
+        """The table of the open changes (_hand_table), a row for each value of the group of tick boxes as the last read of the list
+        showed them (seen_now, the rows of each block, in their order), each ticked while it is among `ticked`; the list read now
+        gives each row's cells, and a value no longer open is left out. Drawn after every listener whose output is the group, never
+        on the timer; it writes nothing. A list that cannot be read leaves the table."""
         values = [value for block_values in (seen_now or {}).values() for value in block_values]
         if not values:
             return ""
@@ -4690,13 +4687,13 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         return _hand_table([drawn[value] for value in values if value in drawn], list(ticked or []), STRINGS[language_now])
 
     def hand_done_picked(choice: str | None) -> str | None:
-        """Round 2: a handled change picked in the list: the same change chosen in the dropdown of today, the carrier of its buttons."""
+        """A handled change picked in the list: the same change chosen in the hidden dropdown, the carrier of its buttons."""
         return choice
 
     def hand_done_followed(language_now: str, chosen: str | None) -> dict:
-        """Round 2: after every listener that fills the dropdown of the handled changes, the list to pick from with the same choices, in
-        the language, the change chosen kept while it is listed, hidden while none was handled (the section's sentence says so). A
-        list that cannot be read leaves it as it is."""
+        """After every listener that fills the dropdown of the handled changes, the list to pick from with the same choices, in the
+        language, the change chosen kept while it is listed, hidden while none was handled (the section's sentence says so). A list
+        that cannot be read leaves it as it is."""
         try:
             deps = live.now()
             found = hand_list.done_rows(changes(prepared)[0], deps.clock(), language_now, store=deps.store, cases_root=cases_root)
@@ -4726,11 +4723,11 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         # column, so that the line is in view wherever in a long list the press was
         copies = gr.HTML(_copy_data({}, first), elem_id="hand-copy", container=False, padding=False, apply_default_css=False,
                          js_on_load=None)
-    # the group of today, kept as the hidden carrier of every handler of today (round 2): the table under it shows the rows
+    # the group of tick boxes, kept as the hidden carrier of the handlers of the rows: the table under it shows the rows
     rows = gr.CheckboxGroup(choices=[], value=[], show_label=False, elem_id="hand-rows", elem_classes=["hand-rows"])
     hand_table = gr.HTML("", elem_id="hand-table", elem_classes=["ia-scroll"], container=False, padding=False, apply_default_css=False,
                          js_on_load=None)
-    with gr.Row(elem_id="hand-pairs"):               # the two choose-and-confirm pairs of today on one line
+    with gr.Row(elem_id="hand-pairs"):               # the two choose-and-confirm pairs on one line
         with gr.Row():
             block = gr.Dropdown(choices=[], value=None, label=first["hand_block"], scale=4)
             block_button = gr.Button(first["hand_block_entered"], scale=1)
@@ -4740,15 +4737,15 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     # the tasks of the price lists, shown while one is open: the articles that an Exact export does not hold and the prices that a
     # list does not give (price_review.panel, whose listeners are bound after the tab's own, below)
     bind_price_tasks = price_review.panel(gr, app, hand_tab, refresh, language, cases_root)
-    with gr.Row(elem_id="hand-lower"):               # round 2: the confirmations and the handled changes side by side
+    with gr.Row(elem_id="hand-lower"):               # the confirmations and the handled changes side by side
         with gr.Column(elem_id="hand-confirm-part"):
             confirmations = gr.Markdown("", elem_id="hand-confirmations")         # a task of every day, before the handled changes
-            # the gate of round 2: the confirmations as a table under the heading and the count of today's Markdown, drawn from the
-            # same files whenever that Markdown changes (confirmations_drawn), the Markdown's own list left out by OTHER_CSS
+            # the confirmations as a table under the heading and the count of that Markdown, drawn from the same files whenever it
+            # changes (confirmations_drawn), the Markdown's own list left out by OTHER_CSS
             confirmations_table = gr.HTML("", apply_default_css=False, js_on_load=None, elem_id="hand-confirmations-table")
         with gr.Column(elem_id="hand-done-part"):
             done = gr.Markdown(f"**{first['hand_done']}**", elem_id="hand-done")
-            # round 2: the handled changes as one list to pick from; the dropdown of today stays as the hidden carrier of its buttons
+            # the handled changes as one list to pick from; the dropdown stays as the hidden carrier of its buttons
             done_list = gr.Radio(choices=[], value=None, show_label=False, visible=False, elem_id="hand-done-list")
             with gr.Row(elem_id="hand-done-row"):
                 done_choice = gr.Dropdown(choices=[], value=None, label=first["hand_done_choice"], scale=4,
@@ -4803,8 +4800,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     presses += [reopen_button.click(change_reopened, inputs=[done_choice, language], outputs=[*listed, *under]),
                 put_back_button.click(change_put_back, inputs=[done_choice, language], outputs=[*listed, *under])]
     read_done += presses[-2:]
-    # round 2 (plan of 4 December 2026, Task 5): the table drawn after every listener whose output is the group of tick boxes, and the
-    # list of the handled changes after every listener that fills their dropdown; a pick in that list sets the dropdown
+    # the table drawn after every listener whose output is the group of tick boxes, and the list of the handled changes after every
+    # listener that fills their dropdown; a pick in that list sets the dropdown
     for drawn in (read_list, relabelled, *presses):
         drawn.then(hand_table_drawn, inputs=[seen, rows, language], outputs=hand_table, show_progress="hidden", queue=False)
     for filled in read_done:
@@ -4841,21 +4838,21 @@ def _table_has_rows(data) -> bool:
 
 def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cases_root: Path, hand_tab=None,
                    hand_label_read: Callable[[str], dict] | None = None):
-    """The content of the tab "Prijslijst" and its events, inside the tab (see the module docstring; aid/review/pricelist_page.py has
-    what it shows and writes, aid/pricelist.py the stored article prices): a notice, and under it, shown only while the columns of the
-    export of articles are set, the introduction, the supplier with the small press that asks to take its stored prices away, the row
-    of that question with "Ja, weghalen" and "Niet weghalen" (shown by the press), the answer of a removal and the state of the
-    supplier's stored prices, the export of articles with "Inkoopprijzen opnemen" and a note, and, shown only for a supplier with
-    stored prices, the price list with its five column fields, "Bekijken", the table, a note and "Op de lijst In Exact invoeren
-    zetten"; after "Bekijken" the browser brings that note, the count line, into view (_COUNT_INTO_VIEW). The two file fields are
-    64 px high and the table at most 320 px, so that a view and its press fit the window (round 2: the export's button beside its
-    field, the comparison in a column of its own, pricelist-result, which OTHER_CSS puts at the right). pricelist_tab is the tab
-    itself. The settings are those of the page's own actions as they are now (live), and a time is the clock's of its Deps. Two states of the
+    """The content of the tab "Prijslijst" and its events, inside the tab (see the module docstring; aid/review/pricelist_page.py
+    has what it shows and writes, aid/pricelist.py the stored article prices): a notice, and under it, shown only while the columns
+    of the export of articles are set, the introduction, the supplier with the small press that asks to take its stored prices away,
+    the row of that question with "Ja, weghalen" and "Niet weghalen" (shown by the press), the answer of a removal and the state of
+    the supplier's stored prices, the export of articles with "Inkoopprijzen opnemen" and a note, and, shown only for a supplier
+    with stored prices, the price list with its five column fields, "Bekijken", the table, a note and "Op de lijst In Exact invoeren
+    zetten"; after "Bekijken" the browser brings that note, the count line, into view (_COUNT_INTO_VIEW). The two file fields are 64
+    px high and the table at most 320 px, so that a view and its press fit the window (the export's button beside its field, the
+    comparison in a column of its own, pricelist-result, which OTHER_CSS puts at the right). pricelist_tab is the tab itself. The
+    settings are those of the page's own actions as they are now (live), and a time is the clock's of its Deps. Two states of the
     page keep the upload of the export stored last (so that one press stores one export) and what the last view showed (so that the
     press carries out that view, or nothing). hand_tab is the tab "In Exact invoeren" and hand_label_read the read of its label that
     _hand_tab returns, which follows the press. On a public share link and without a settings file the tab says only that it is not
-    available, as the settings tab does, and offers nothing. Returns "Instellen" beside the notice (round 2, Task 5), whose press
-    build_app binds once the settings tab is made (pricelist_setup_opened); None on a public share link and without a settings file."""
+    available, as the settings tab does, and offers nothing. Returns "Instellen" beside the notice, whose press build_app binds once
+    the settings tab is made (pricelist_setup_opened); None on a public share link and without a settings file."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -5224,11 +5221,10 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
 
     def pricelist_carried_out(list_now, supplier_now, code, price, basis, start, end, prior, lang,
                               picks=None, checks=None, approved=False):
-        """"Op de lijst In Exact invoeren zetten": the view of the plain comparison carried out as before (simple_carried_out), or of
-        the full comparison the price changes that the buyer ticked and approved and the tasks that the buyer ticked
-        (price_review.prepare): (the table, the note, the press inactive, no view kept). Without a view nothing happens. The list
-        is compared again first, and when that no longer gives the view, nothing is carried out and the note says to view the
-        list again."""
+        """"Op de lijst In Exact invoeren zetten": the view of the plain comparison carried out (simple_carried_out), or of the full
+        comparison the price changes that the buyer ticked and approved and the tasks that the buyer ticked (price_review.prepare):
+        (the table, the note, the press inactive, no view kept). Without a view nothing happens. The list is compared again first,
+        and when that no longer gives the view, nothing is carried out and the note says to view the list again."""
         chosen = (code, price, basis, start, end)
         if isinstance(prior, dict) and "plan" in prior and not pr.pdf(list_now):
             return simple_carried_out(list_now, supplier_now, *chosen, prior, lang)
@@ -5355,20 +5351,20 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 gr.update(value=strings["pricelist_carry_out"], interactive=False), None)
 
     def pricelist_setup_shown(language_now: str) -> dict:
-        """Round 2 (plan of 4 December 2026, Task 5): "Instellen" beside the notice, shown while the columns of the export of articles
-        are not set in the settings as they are now, which is when the notice says so; in the language."""
+        """"Instellen" beside the notice, shown while the columns of the export of articles are not set in the settings as they are
+        now, which is when the notice says so; in the language."""
         try:
             unset = not live.settings().article_columns
         except Exception:
             unset = False
         return gr.update(visible=unset, value=STRINGS[language_now]["other_setup"])
 
-    with gr.Row(elem_id="pricelist-empty"):           # round 2: the notice with "Instellen" beside it (pricelist_setup_shown)
+    with gr.Row(elem_id="pricelist-empty"):           # the notice with "Instellen" beside it (pricelist_setup_shown)
         notice = gr.Markdown("", visible=False, elem_id="pricelist-notice")
         setup = gr.Button(first["other_setup"], visible=False, variant="primary", scale=0, min_width=120, elem_id="pricelist-setup")
     with gr.Column(visible=False, elem_id="pricelist-body") as body:
-        # the merge of P27 into round 2: the introduction and P27's block of what waits under it stand together at the top of the right
-        # column (pricelist-aside, OTHER_CSS), above the comparison, so that the steps at the left keep their place
+        # the introduction and under it the block of what waits (pricelist-record) stand together at the top of the right column
+        # (pricelist-aside, OTHER_CSS), above the comparison, so that the steps at the left keep their place
         with gr.Column(elem_id="pricelist-aside"):
             intro = gr.Markdown(first["pricelist_intro"], elem_id="pricelist-intro")
             record = gr.Markdown("", visible=False, elem_id="pricelist-record", latex_delimiters=[])      # a name as it is
@@ -5384,7 +5380,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             no_button = gr.Button(first["pricelist_remove_no"], elem_id="pricelist-remove-no", scale=1)
         remove_note = gr.Markdown("", elem_id="pricelist-remove-note", elem_classes=["answer"], latex_delimiters=[])   # what a removal did
         state = gr.Markdown(first["pricelist_choose_supplier"], elem_id="pricelist-state", latex_delimiters=[])   # a name as it is
-        with gr.Row(elem_id="pricelist-export-row"):     # round 2: the export's field with its button beside it, both low
+        with gr.Row(elem_id="pricelist-export-row"):     # the export's field with its button beside it, both low
             export = gr.File(label=first["pricelist_export"], type="filepath", elem_id="pricelist-export", height=64)  # any file: the tab names another type
             file_button = gr.Button(first["pricelist_file_prices"], interactive=False, elem_id="pricelist-file-prices")
         export_note = gr.Markdown("", elem_id="pricelist-export-note", elem_classes=["answer"], latex_delimiters=[])
@@ -5409,7 +5405,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                     missing_all = gr.Button("Alles selecteren", elem_id="missing-all", min_width=130, scale=1)
                     missing_clear = gr.Button("Selectie wissen", elem_id="missing-clear", min_width=130, scale=1)
                 selected_checks = gr.CheckboxGroup(choices=[], value=[], elem_id="list-selected-checks")
-            with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
+            with gr.Column(elem_id="pricelist-result"):  # the comparison in the right column (OTHER_CSS)
                 table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
                 table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table",
                                      max_height=320)
@@ -5460,7 +5456,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     relabelled = language.change(pricelist_relabel, inputs=[language, supplier, list_file],
                                  outputs=[pricelist_tab, notice, intro, supplier, remove, state, export, file_button, export_note, list_file,
                                           *chosen, hint, view, table_empty, table, note, carry, viewed], queue=False)
-    for shown_notice in (opened, relabelled):        # round 2: "Instellen" follows the notice of columns not set
+    for shown_notice in (opened, relabelled):        # "Instellen" follows the notice of columns not set
         shown_notice.then(pricelist_setup_shown, inputs=language, outputs=setup, show_progress="hidden", queue=False)
     language.change(removal_relabelled, inputs=language, outputs=[confirm, ask, yes_button, no_button, remove_note, asked_remove],
                     show_progress="hidden", queue=False)
@@ -5487,18 +5483,17 @@ def kinds_key(key: str, settings: Settings) -> str:
 
 
 def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root: Path, ticker, words=None) -> None:
-    """The content of the tab "Bestanden" and its events, inside the tab (see the module docstring): the title, the intro (which names the
-    pictures, JPEG and TIFF beside PNG, while scan_reading is on: kinds_key), the upload
-    field with "Aan de assistent geven" and a note, then the heading "Laatst verwerkt" with "Lijst vernieuwen" and the table of what the
-    runner did with the last files (aid/review/intake.py), with a sentence in its place while it has no line (files-empty). files_tab
-    is the tab itself; ticker is the page's gr.Timer, whose tick reads the table again (files_ticked) and gives nothing else. A file
-    given goes into the watched folder of the settings as the page's own actions have them now (live), through intake.accept; nothing
-    else is written. On a public share link and without a settings file the tab says only that it is not available, as the settings
-    tab does, and offers nothing, nor is anything of it on the timer. Round 2 of the redesign (plan of 4 December 2026, Task 5): no
-    card; the title and the intro on one line, the drop zone (120 px) with "Aan de assistent geven" beside it, its words in the
-    page's language (files_words_styled, into `words`, the style element that build_app puts in the page's head, outside the tabs,
-    so that the drop zones of "Prijslijst" have their words also before this tab is opened), and the table of at most 380 px,
-    whose rows scroll inside it."""
+    """The content of the tab "Bestanden" and its events, inside the tab (see the module docstring): the title, the intro (which
+    names the pictures, JPEG and TIFF beside PNG, while scan_reading is on: kinds_key), the upload field with "Aan de assistent
+    geven" and a note, then the heading "Laatst verwerkt" with "Lijst vernieuwen" and the table of what the runner did with the last
+    files (aid/review/intake.py), with a sentence in its place while it has no line (files-empty). files_tab is the tab itself;
+    ticker is the page's gr.Timer, whose tick reads the table again (files_ticked) and gives nothing else. A file given goes into
+    the watched folder of the settings as the page's own actions have them now (live), through intake.accept; nothing else is
+    written. On a public share link and without a settings file the tab says only that it is not available, as the settings tab
+    does, and offers nothing, nor is anything of it on the timer. The tab has no card: the title and the intro stand on one line,
+    the drop zone (120 px) with "Aan de assistent geven" beside it, its words in the page's language (files_words_styled, into
+    `words`, the style element that build_app puts in the page's head, outside the tabs, so that the drop zones of "Prijslijst" have
+    their words also before this tab is opened), and the table of at most 380 px, whose rows scroll inside it."""
     first = STRINGS["nl"]
     if tab.share or tab.file is None:
         key = "settings_share" if tab.share else "settings_no_file"
@@ -5641,11 +5636,11 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
                 gr.update(value=strings["refresh"]), listed, {**kept, "failed": failed})
 
     def files_words_styled(language_now: str) -> str:
-        """Round 2 (plan of 4 December 2026, Task 5): the words of the drop zone in the page's language, as a style element that the
-        page's style rules draw over the page library's own words (OTHER_CSS of aid/review/look.py), which follow the browser's
-        language: what to do, on this drop zone and on the price list's of "Prijslijst" (the export's there, beside its button, has
-        room for its label only), and on this one the types it takes, naming the export
-        only while its columns are set in the settings as they are now, as the intro does."""
+        """The words of the drop zone in the page's language, as a style element that the page's style rules draw over the page
+        library's own words (OTHER_CSS of aid/review/look.py), which follow the browser's language: what to do, on this drop zone
+        and on the price list's of "Prijslijst" (the export's there, beside its button, has room for its label only), and on this
+        one the types it takes, naming the export only while its columns are set in the settings as they are now, as the intro
+        does."""
         strings = STRINGS[language_now]
         try:
             types = strings[kinds_key("other_drop_types", live.settings())]
@@ -5654,10 +5649,10 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         return (f'<style>#files-upload, #pricelist-list {{ --ia-files-drop: {_css_string(strings["other_drop"])}; }} '
                 f'#files-upload {{ --ia-files-types: {_css_string(types)}; }}</style>')
 
-    with gr.Row(elem_id="files-head"):               # round 2: the title and the introduction on one line
+    with gr.Row(elem_id="files-head"):               # the title and the introduction on one line
         title = gr.Markdown(f"## {first['files_title']}", elem_id="files-title")
         intro_text = gr.Markdown(first["files_intro"], elem_id="files-intro")
-    with gr.Row(elem_id="files-give-row"):           # round 2: the drop zone with "Aan de assistent geven" beside it
+    with gr.Row(elem_id="files-give-row"):           # the drop zone with "Aan de assistent geven" beside it
         with gr.Column(scale=4, elem_id="files-drop-part"):
             # any file: the tab names another type itself
             upload = gr.File(label=first["files_choose"], type="filepath", height=120, elem_id="files-upload")
@@ -5671,7 +5666,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
         with gr.Column(scale=1, min_width=160):
             refresh = gr.Button(first["refresh"], elem_id="files-refresh")
     listed = gr.Dataframe(value={"headers": headers("nl"), "data": []}, interactive=False, wrap=True, elem_id="files-table",
-                          column_widths=["18%", "32%", "50%"], max_height=380)     # round 2: its rows scroll inside the window
+                          column_widths=["18%", "32%", "50%"], max_height=380)     # its rows scroll inside the window
     # in the table's place while it has no line; files_ticked shows the one or the other from the page's load on
     empty = gr.Markdown(first["files_empty"], visible=False, elem_id="files-empty", elem_classes=["empty-line"])
     kept = gr.State({"last": None, "failed": False})      # for the session: the upload given last, and whether the note says the list failed
@@ -5687,7 +5682,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
     # the table on the page's timer, and with every other read of it, never the field, the note or what the tab keeps
     gr.on(triggers=[app.load, ticker.tick, files_tab.select, refresh.click, give.click, language.change], fn=files_ticked, inputs=language,
           outputs=[listed, empty], show_progress="hidden", queue=False)
-    if words is not None:                            # round 2: the words of the drop zones, in the page's head (build_app)
+    if words is not None:                            # the words of the drop zones, in the page's head (build_app)
         gr.on(triggers=[app.load, language.change, files_tab.select], fn=files_words_styled, inputs=language, outputs=words,
               show_progress="hidden", queue=False)
 
@@ -5716,7 +5711,7 @@ def _literal(name: str) -> str:
 # --- the settings tab ---
 
 def rail_facts(settings: Settings, state: aid_status.Assistant | None) -> dict:
-    """The facts behind the words of the rail of the settings tab (rail_marks of aid/review/rail.py), from what the page shows today:
+    """The facts behind the words of the rail of the settings tab (rail_marks of aid/review/rail.py), from what the page itself shows:
     the state of the work mailbox as aid/review/status.py reads it for "Postvak en AI" ("no_mailbox" while the assistant reads no
     mailbox and works from the watched folder, "lapsed" while its sign-in has lapsed, "not_connected" before the first connection,
     else "connected"); how many of the three parts of "Koppeling met Exact" are set (the layout of the PO PDF, the export columns and
@@ -6100,13 +6095,13 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
                           choices=_order_choices(strings, folders), value=order_now if order_now in folders else ""), "")
 
     def mailbox_now(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> tuple:
-        """What the status rows and the labels of the steps of "Postvak en AI" tell, read now from the settings file (or the settings
-        in use), the token cache of this PC and the files of the assistant (aid/review/status.py), never from Microsoft: (the
-        settings, the signed-in account or None, the state of the assistant or None when its files cannot be read, its case lines,
-        the time, whether the reader is a service whose key the secrets store lacks, the tenant and the client the account is read
-        for). The account is that of the tenant and the client typed in step 1 when they are given, as today's line of the account
-        reads it (connections_selected, settings_relabel), else that of the IDs of the settings file (the page's load, which fills the
-        fields with them at the same time)."""
+        """What the status rows and the labels of the steps of "Postvak en AI" tell, read now from the settings file (or the
+        settings in use), the token cache of this PC and the files of the assistant (aid/review/status.py), never from Microsoft:
+        (the settings, the signed-in account or None, the state of the assistant or None when its files cannot be read, its case
+        lines, the time, whether the reader is a service whose key the secrets store lacks, the tenant and the client the account is
+        read for). The account is that of the tenant and the client typed in step 1 when they are given, as the line of the account
+        reads it (connections_selected, settings_relabel), else that of the IDs of the settings file (the page's load, which fills
+        the fields with them at the same time)."""
         settings, now = current(), local_now()
         ids = ((settings.ms_tenant_id, settings.ms_client_id) if tenant_now is None and client_now is None
                else (tenant_now or "", client_now or ""))
@@ -6125,9 +6120,9 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
 
     def mailbox_status_shown(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> str:
         """The three status rows on top of "Postvak en AI" (mailbox_status_html), in the language: the mailbox as the rail tells it
-        (rail_facts) with the account of the tenant and the client typed in step 1 (or of the settings file, at the load) and today's
-        sentence of the mailbox, the way of sending, and what reads the documents, in the tone of a problem while its line of step 5
-        tells one (_reader_text) and of attention while a service lacks its key."""
+        (rail_facts) with the account of the tenant and the client typed in step 1 (or of the settings file, at the load) and the
+        mailbox's sentence (_trigger_text), the way of sending, and what reads the documents, in the tone of a problem while its
+        line of step 5 tells one (_reader_text) and of attention while a service lacks its key."""
         strings = STRINGS[language_now]
         settings, name, state, lines, now, key_missing, _ = mailbox_now(language_now, tenant_now, client_now)
         if key_missing:
@@ -6170,8 +6165,8 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
         return labels_of(marks, opened=wanted)
 
     def mailbox_relabelled(language_now: str, tenant_now: str | None = None, client_now: str | None = None) -> tuple:
-        """The language switch, the one listener of the redesign's words of "Postvak en AI": the heading "Inrichting", the status rows
-        and the labels of the five folds in the language, each fold left open or closed as it is, and the labels seen."""
+        """The language switch, in one listener for these words of "Postvak en AI": the heading "Inrichting", the status rows and
+        the labels of the five folds in the language, each fold left open or closed as it is, and the labels seen."""
         return (f"## {STRINGS[language_now]['mailbox_setup']}", mailbox_status_shown(language_now, tenant_now, client_now),
                 *mail_steps_labelled(language_now, tenant_now, client_now))
 
@@ -6201,12 +6196,12 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
     with gr.Tabs(elem_id="settings-sections", selected="regels", overflow_behavior="wrap") as sections:     # drawn as the rail
         rules_section, suppliers_section, supplier_saves = _buyer_section(gr, app, language, settings_tab, file_line, read, write)
         with gr.Tab(first["settings_connections"], id="koppelingen") as connections:
-            # The settings redesign (Task 5): the introduction, three status rows, then the five steps of today as folds, the step that
-            # needs the buyer open when the page loads. Today's line of the state of the mailbox and the steps' headings stay as the
-            # carriers of their handlers, hidden: the first status row tells that line and the folds' labels carry the titles.
-            intro = gr.Markdown(first["settings_intro"], visible=False)       # round 2: the hidden carrier of its relabel
+            # The introduction, three status rows, then the five steps as folds, the step that needs the buyer open when the page
+            # loads. The line of the state of the mailbox and the steps' headings stay as the carriers of their handlers, hidden:
+            # the first status row tells that line and the folds' labels carry the titles.
+            intro = gr.Markdown(first["settings_intro"], visible=False)       # the hidden carrier of its relabel
             gr.HTML(_both_fold_html("settings_intro", "compact_mail_intro"), elem_id="mailbox-intro", apply_default_css=False,
-                    container=False, padding=False, js_on_load=None)          # round 2 (Task 4): one line, the whole behind "Meer uitleg"
+                    container=False, padding=False, js_on_load=None)          # one line, the whole behind "Meer uitleg"
             mailbox_status = gr.HTML("", elem_id="mailbox-status", apply_default_css=False, container=False, padding=False,
                                      js_on_load=MAILBOX_STATUS_JS)
             trigger_title = gr.Markdown(f"## {first['settings_trigger']}", visible=False)
@@ -6249,7 +6244,7 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
                 ai = _ai_section(gr, app, language, tab, tenant, client, mailbox, account_shown, begin, read, write, connections.select,
                                  local_now)
             step_folds = [step_ids, step_sign_in, step_mailbox, step_send, step_read]
-            for carrier in steps:                        # the steps' headings of today, kept for their relabel and hidden
+            for carrier in steps:                        # the steps' headings, kept for their relabel and hidden
                 carrier.visible = False
 
             signed = [account_shown, folder, listed, sign_note, order_folder]
@@ -6272,7 +6267,7 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
                                      note])
             reader_note = ai.note
             _extension_code(gr, app, language, current)
-            # the redesign's rows and folds: read when the page loads (by the IDs of the settings file, which the same load puts in
+            # the status rows and the folds: read when the page loads (by the IDs of the settings file, which the same load puts in
             # the fields), and by the IDs typed in step 1 when the section is chosen, after each save and sign-in that changes what
             # they tell, at the language switch, and, only where they changed, at the page's timer, when the settings tab is chosen
             # and when a field of step 1 is left; the load alone opens the step that needs the buyer. mail_seen holds the labels as
@@ -6304,12 +6299,12 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
     return _Sections(sections, read_after, rail_filled, tuple(saves))
 
 
-# The section "Postvak en AI" in the settings redesign (plan of 3 December 2026, Task 5): three status rows on top, the five steps of
-# today as folds (mail-step-1 to mail-step-5) and "Postvak opslaan" in a save bar under step 4. A row's action is a plain button of the
-# rows' HTML, run in the browser only: it opens the fold of its step when it is closed (the page library draws a fold's label as a
-# button of the class label-wrap, with the class open while it is open). An action that is today's button (data-mail-press) presses
-# that button of the step, found by its class (ia-mail-press-<name>), so that today's handler runs and answers right under it, and
-# puts the focus on it; the other actions put the focus on the step's first control, the checked choice.
+# The section "Postvak en AI": three status rows on top, the five steps as folds (mail-step-1 to mail-step-5) and "Postvak opslaan"
+# in a save bar under step 4. A row's action is a plain button of the rows' HTML, run in the browser only: it opens the fold of its
+# step when it is closed (the page library draws a fold's label as a button of the class label-wrap, with the class open while it is
+# open). An action that stands for a button of its step (data-mail-press) presses that button, found by its class
+# (ia-mail-press-<name>), so that the button's handler runs and answers right under it, and puts the focus on it; the other actions
+# put the focus on the step's first control, the checked choice.
 MAILBOX_STATUS_JS = """
 element.addEventListener('click', (event) => {
   const go = event.target.closest('button[data-mail-step]');
@@ -6329,7 +6324,7 @@ element.addEventListener('click', (event) => {
     if (!shown.length && ++tries < 60) { requestAnimationFrame(settle); return; }
     const first = shown.find((control) => control.type === 'radio' && control.checked) || shown[0];
     if (press && first) {
-      first.click();                             // today's button, with today's handler and its answer right under it
+      first.click();                             // the step's own button, with its handler and its answer right under it
       first.scrollIntoView({ block: 'center' });
     } else {
       head.scrollIntoView({ block: 'start' });
@@ -6342,8 +6337,8 @@ element.addEventListener('click', (event) => {
 
 
 def _mail_press(step: int, press: str, word: str) -> str:
-    """The action of a row that is today's button of a step: its words, and the step and the class (ia-mail-press-<press>) by which
-    MAILBOX_STATUS_JS finds and presses that button."""
+    """The action of a row that stands for a button of a step: its words, and the step and the class (ia-mail-press-<press>) by
+    which MAILBOX_STATUS_JS finds and presses that button."""
     return f'<button type="button" class="ia-status-go" data-mail-step="{step}" data-mail-press="{press}">{escape(word)}</button>'
 
 
@@ -6356,12 +6351,12 @@ def _mail_go(step: int, word: str, name: str) -> str:
 def mailbox_status_html(*, mailbox: str, account: str | None, trigger: str, send_via: str, reader: str, reader_tone: str = "done",
                         reader_detail: str = "", strings: dict[str, str]) -> str:
     """The three status rows on top of "Postvak en AI" as HTML (status_row of aid/review/rows.py), in the language of `strings`:
-    "Postvak", the state of the work mailbox (one of MAILBOX_STATES of aid/review/rail.py) in the words and tone of the rail, with the
-    signed-in account (while the sign-in has lapsed, today's words of a lapse in its place) and today's sentence of the state of the
-    mailbox (_trigger_text) as its detail, and as its action today's button "Aanmelden bij Microsoft" of step 2; "Verzenden", the way
-    of sending (send_via) in the tone info, since it is a choice and not a state, leading to its choice in step 4; "Documenten lezen",
-    what reads the documents (reader) in reader_tone with reader_detail, the line that tells a problem, when there is one, and as its
-    action today's button "Copilot testen" of step 5 while Copilot reads, else leading to the choice of step 5 (MAILBOX_STATUS_JS).
+    "Postvak", the state of the work mailbox (one of MAILBOX_STATES of aid/review/rail.py) in the words and tone of the rail, with
+    the signed-in account (while the sign-in has lapsed, the words of a lapse in its place) and the sentence of the state of the
+    mailbox (_trigger_text) as its detail, and as its action the button "Aanmelden bij Microsoft" of step 2; "Verzenden", the way of
+    sending (send_via) in the tone info, since it is a choice and not a state, leading to its choice in step 4; "Documenten lezen",
+    what reads the documents (reader) in reader_tone with reader_detail, the line that tells a problem, when there is one, and as
+    its action the button "Copilot testen" of step 5 while Copilot reads, else leading to the choice of step 5 (MAILBOX_STATUS_JS).
     Every text is escaped."""
     from aid.review.rail import mark_word
     from aid.review.rows import status_row
@@ -6380,15 +6375,15 @@ def mailbox_status_html(*, mailbox: str, account: str | None, trigger: str, send
 
 def mail_step_marks(settings: Settings, account: str | None, key_missing: bool, strings: dict[str, str],
                     lapsed: bool = False, ids: tuple[str | None, str | None] | None = None) -> list[tuple[str, str]]:
-    """The label and the tone of each of the five steps of "Postvak en AI" (MAIL_STEPS), in the language of `strings`: the step's title
-    of today and its result in one line ("1. Gegevens van de app-registratie: ingevuld"), and "done", "attention" (what the step still
-    needs from the buyer), "problem" or "info". Step 1 by the tenant and the client typed in its fields (`ids`; those of the settings
-    when None): valid IDs as saved are done, valid IDs not saved yet need "Postvak opslaan"; step 2 by the account signed in and
-    whether its sign-in has lapsed (lapsed, as the runner notes it in its digest state: a problem, as the rail tells it); step 3 by the
-    folder chosen, with the mailbox, the folder and the folder for orders as its result; step 4 by the way of sending, always set;
-    step 5 by the reader, which a service without its key in the secrets store of this PC (key_missing) cannot read with. While no
-    folder is chosen and no tenant, client or account is given, the assistant works from the watched folder, a complete way of working:
-    steps 1 to 3 then say that it does not need them, in the tone info."""
+    """The label and the tone of each of the five steps of "Postvak en AI" (MAIL_STEPS), in the language of `strings`: the step's
+    title and its result in one line ("1. Gegevens van de app-registratie: ingevuld"), and "done", "attention" (what the step still
+    needs from the buyer), "problem" or "info". Step 1 by the tenant and the client typed in its fields (`ids`; those of the
+    settings when None): valid IDs as saved are done, valid IDs not saved yet need "Postvak opslaan"; step 2 by the account signed
+    in and whether its sign-in has lapsed (lapsed, as the runner notes it in its digest state: a problem, as the rail tells it);
+    step 3 by the folder chosen, with the mailbox, the folder and the folder for orders as its result; step 4 by the way of sending,
+    always set; step 5 by the reader, which a service without its key in the secrets store of this PC (key_missing) cannot read
+    with. While no folder is chosen and no tenant, client or account is given, the assistant works from the watched folder, a
+    complete way of working: steps 1 to 3 then say that it does not need them, in the tone info."""
     saved = ((settings.ms_tenant_id or "").strip(), (settings.ms_client_id or "").strip())
     typed = saved if ids is None else tuple((value or "").strip() for value in ids)
     valid = is_tenant_id(typed[0]) and is_client_id(typed[1])
@@ -6429,8 +6424,8 @@ def _extension_code(gr, app, language, current: Callable[[], Settings]) -> None:
     language.change(extension_code_relabel, inputs=language, outputs=code)
 
 
-# The section "Uw regels" in the settings redesign (plan of 3 December 2026, Task 3): the unit after each field that has one, by the name
-# of its class (ia-unit-<unit>) and of its word in aid/review/i18n.py (rules_unit:<unit>), which RULES_CSS of aid/review/look.py draws.
+# The section "Uw regels": the unit after each field that has one, by the name of its class (ia-unit-<unit>) and of its word in
+# aid/review/i18n.py (rules_unit:<unit>), which RULES_CSS of aid/review/look.py draws.
 _RULE_UNITS = {"price_pct": "percent", "price_abs": "euro", "lead_time_tolerance_days": "days", "first_cases_review": "cases",
                "ask_wait_working_days": "working-days"}
 
@@ -6442,8 +6437,8 @@ _PROBLEM_KINDS = {code: {text: key.split(":", 1)[1] for key, text in words.items
 # Run in the browser when "Ongedaan maken" is pressed, before the press hides the button: the focus goes to "Regels opslaan" beside
 # it, so that it does not fall to the page and a screen reader keeps its place.
 _RULES_UNDO_FOCUS_JS = "() => { const save = document.querySelector('#rules-savebar button.primary'); if (save) save.focus(); }"
-# Round 2 (Task 4): after "Ongedaan maken" has hidden the save bar, with the button that had the focus, the focus goes to the rule field
-# typed in last (noted by PAGE_JS as window.iaRuleTyped), or else to the first rule field, so that a keyboard keeps its place.
+# After "Ongedaan maken" has hidden the save bar, with the button that had the focus, the focus goes to the rule field typed in last
+# (noted by PAGE_JS as window.iaRuleTyped), or else to the first rule field, so that a keyboard keeps its place.
 _RULES_UNDO_BACK_JS = """() => { setTimeout(() => {
   if (document.activeElement && document.activeElement !== document.body && document.activeElement.offsetParent !== null) return;
   const last = window.iaRuleTyped;
@@ -6465,7 +6460,7 @@ def _rule_classes(field: str, *marks: str) -> list[str]:
 
 
 def _rule_fold_html(field: str) -> str:
-    """Today's full help of a field of "Uw regels", folded under "Meer uitleg" (a <details> of the browser, which needs no handler),
+    """The full help of a field of "Uw regels", folded under "Meer uitleg" (a <details> of the browser, which needs no handler),
     in both languages: the style rules show the one of the page's root, so that the language switch sends the fold nothing and an
     open fold stays open."""
     from aid.review.rows import ICONS
@@ -6475,10 +6470,10 @@ def _rule_fold_html(field: str) -> str:
 
 
 def _both_fold_html(full_key: str, short_key: str | None = None, question: bool = False) -> str:
-    """Round 2 of the redesign (Task 4): a line that stands in the page in both languages (ia-both: the style rules show the one of
-    the page's root, so that the language switch sends it nothing and an open fold stays open): the short line of `short_key`, if
-    given, and today's whole text of `full_key` folded behind "Meer uitleg", or, with `question`, behind a small "?" whose name for a
-    screen reader is "Meer uitleg"."""
+    """A line that stands in the page in both languages (ia-both: the style rules show the one of the page's root, so that the
+    language switch sends it nothing and an open fold stays open): the short line of `short_key`, if given, and the whole text of
+    `full_key` folded behind "Meer uitleg", or, with `question`, behind a small "?" whose name for a screen reader is "Meer
+    uitleg"."""
     from aid.review.rows import ICONS
     if question:
         words = '<span class="ia-q" aria-hidden="true">?</span>' + "".join(
@@ -6500,12 +6495,12 @@ def _rule_fold(gr, field: str):
 
 def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, str | None]], form: list, filled, refused, changes,
                  undo, note, saved, opened) -> None:
-    """The handlers that the redesign adds to "Uw regels" (plan of 3 December 2026, Task 3), beside those of today, whose triggers,
-    inputs and outputs stay as they were. form holds the fourteen fields in the order of BUYER_FIELDS; filled is what the form was
-    filled with; refused holds the refused fields of the last save ({field: [the refused text, the kind of its problem]}); changes
-    is the count of the changes in the save bar, undo its button "Ongedaan maken" and note the answer line of "Regels opslaan";
-    saved is the event of today's save (save_buyer) and opened that of today's fill (buyer_opened). None of them writes the settings
-    file.
+    """The handlers of "Uw regels" for the marks at its fields and the count of the changes in its save bar, beside those that fill,
+    save and relabel the form (buyer_opened, save_buyer and buyer_relabel). form holds the fourteen fields in the order of
+    BUYER_FIELDS; filled is what the form was filled with; refused holds the refused fields of the last save ({field: [the refused
+    text, the kind of its problem]}); changes is the count of the changes in the save bar, undo its button "Ongedaan maken" and note
+    the answer line of "Regels opslaan"; saved is the event of the save (save_buyer) and opened that of the fill (buyer_opened).
+    None of them writes the settings file.
 
     - rules_typed: each key typed into a field (trigger mode always_last, so that of quick keys only the last counts) compares the form
       with what it was filled with, as the save does (changed_fields): a changed field carries the mark ia-changed, which the style
@@ -6514,27 +6509,27 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
       that says saved ("Opgeslagen", "niets gewijzigd") goes once a field is changed, so that the bar never says saved beside a change
       it has not saved; an answer of a refusal stays. It never sends a value to a field, so that nothing typed is lost.
     - rules_settled: the same as rules_typed on the change of a field, which also comes for a value pasted with Ctrl+V or the mouse;
-      such a paste sends no key, so the input event of the page library does not come for it (found at the gate of Task 8). A change
-      the page makes itself (a fill, a save, "Ongedaan maken") is compared too and leaves the form unmarked.
+      such a paste sends no key, so the input event of the page library does not come for it. A change the page makes itself (a
+      fill, a save, "Ongedaan maken") is compared too and leaves the form unmarked.
     - rules_undone ("Ongedaan maken"): the form filled again with the file's values, and what it is filled with, without the marks,
       the refusals, the count and the answer of an earlier save. A script bound to the same press first puts the focus on "Regels
       opslaan", since the press hides the button that has it.
-    - rules_checked, after today's save: the marks as the form now stands, each refused field marked ia-refused and ia-problem-<kind>
+    - rules_checked, after the save: the marks as the form now stands, each refused field marked ia-refused and ia-problem-<kind>
       (the style rules draw the words of its problem under it, in the words of the answer line and in the page's language), the
       refusals kept for rules_typed, and the answer line given the tone of what it says (tone-done "Opgeslagen", tone-info "niets
       gewijzigd", tone-problem otherwise), each drawn with its icon. Only the changed fields are read, and the own addresses only in
       the test mode, as the save reads them. The page library's validator is not used for the words at a field: it clears them
       whenever another event that reads the field starts (a key typed elsewhere, the language switch).
-    - rules_after_fill, after today's fill when the page loads and when the tab is chosen: the marks, the refusals and the count
+    - rules_after_fill, after the fill when the page loads and when the tab is chosen: the marks, the refusals and the count
       taken away.
     - rules_relabelled, the one listener of the section on the language switch: the count and "Ongedaan maken" in the other
-      language; the answer loses its tone, as today's relabel empties it. The short help lines are the fields' own help, which
-      today's relabel (buyer_relabel) gives; the folds hold both languages, and the words of the marks, the refusals and the units
-      are strings of the style rules in the language of the page's root.
+      language; the answer loses its tone, as the relabel (buyer_relabel) empties it. The short help lines are the fields' own help,
+      which that relabel gives; the folds hold both languages, and the words of the marks, the refusals and the units are strings of
+      the style rules in the language of the page's root.
 
     Returns the events of the four handlers that give the count of the changes (rules_typed, rules_settled, rules_undone and
-    rules_checked, in that order) and of rules_after_fill, after which round 2 of the redesign shows or hides the save bar
-    (rules_bar_shown of _buyer_section)."""
+    rules_checked, in that order) and of rules_after_fill, after which _buyer_section shows or hides the save bar
+    (rules_bar_shown)."""
     saved_texts = {STRINGS[code]["settings_buyer_saved"] for code in STRINGS}
     unchanged_texts = {STRINGS[code]["settings_buyer_unchanged"] for code in STRINGS}
 
@@ -6653,22 +6648,22 @@ def _rules_wired(gr, language, read: Callable[[dict[str, str]], tuple[Settings, 
 def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
                    write: Callable) -> tuple:
     """The buyer's two sections of the settings tab and their events, its first two (see the module docstring): "Uw regels", the
-    fourteen settings of buyer_settings.BUYER_FIELDS in the groups of BUYER_GROUPS, each field with its label and its help, under
-    "Regels opslaan", the own addresses of the test mode in a part of their own that shows in the test mode only; and
+    fourteen settings of buyer_settings.BUYER_FIELDS under the headings of COMPACT_GROUPS, each field with its label and its help,
+    and "Regels opslaan", the own addresses of the test mode in a part of their own that shows in the test mode only; and
     "Leveranciers", a table of the suppliers and a form for one supplier. file_line is the line of a settings file that cannot be
     read, which _settings_tab puts above the sections and the handlers here write. read gives the settings in the file (or those in
     use, with the line), and write saves into it (both of _settings_tab). The fill (buyer_opened) runs when the page loads and each
     time settings_tab is selected, and choosing "Uw regels" shows or hides the part of the own addresses by the file's test mode
-    (own_part_shown). Two states of the page hold what the forms were filled with: the fourteen texts, and the supplier form with the
-    supplier it was filled for, so that a save writes what the buyer changed and nothing else. Returns the two sections, which the
-    language switch of _settings_tab relabels, and the events of the save and the removal of a supplier, after which the count of the
-    suppliers on the rail of the settings tab is read again.
+    (own_part_shown). Two states of the page hold what the forms were filled with: the fourteen texts, and the supplier form with
+    the supplier it was filled for, so that a save writes what the buyer changed and nothing else. Returns the two sections, which
+    the language switch of _settings_tab relabels, and the events of the save and the removal of a supplier, after which the count
+    of the suppliers on the rail of the settings tab is read again.
 
-    Since the settings redesign of 3 December 2026 each rule is a form row with a short help line, its full help folded under it, and
-    "Regels opslaan" with its answer stands in a save bar at the foot of "Uw regels", with the count of the changes and "Ongedaan
-    maken"; the handlers that mark and count the changes are those of _rules_wired.
+    Each rule is a form row with a short help line, its full help folded under it, and "Regels opslaan" with its answer stands in a
+    save bar beside the first heading of "Uw regels", with the count of the changes and "Ongedaan maken"; the handlers that mark and
+    count the changes are those of _rules_wired.
 
-    Above the rules, in a column of its own (look-part), stands the control "Uiterlijk" (look-choice), the look of the page in this browser
+    Under the rules, in a column of its own (look-part), stands the control "Uiterlijk" (look-choice), the look of the page in this browser
     (aid/review/looks.py). It saves nothing and no handler of the server reads it: the page's load gives it the look stored in the
     browser, and its change sets the look and stores it, both by a script in the browser; only its words come from the server, by its
     own listener on the language switch (looks_relabelled), which sends no value, so that the look chosen stays."""
@@ -6680,7 +6675,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         return [strings[f"settings_supplier_column:{name}"] for name in ("name", "email", "lead_time", "review", "messages_off", "rules")]
 
     def table(settings: Settings, strings: dict[str, str]) -> dict:
-        """The table of the suppliers: their values as text, a tick as the word for yes, the rules of P26 by their words."""
+        """The table of the suppliers: their values as text, a tick as the word for yes, the two rules of the supplier by their words."""
         data = [[name, email, str(lead), strings["settings_tick"] if review else "", strings["settings_tick"] if off else "",
                  ", ".join(strings[f"suppliers_rule:{rule}"] for rule, on in (("incoterm", incoterm), ("price", price)) if on)]
                 for name, email, lead, review, off, incoterm, price in supplier_rows(settings)]
@@ -6887,27 +6882,27 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
 
     with gr.Tab(first["settings_section:rules"], id="regels") as rules_section:
         headings, fields = [], {}
-        for group, names in BUYER_GROUPS:            # today's four headings: the hidden carriers of their relabel (round 2, Task 4)
+        for group, names in BUYER_GROUPS:            # the four headings, kept hidden as the carriers of their relabel
             headings.append(gr.Markdown(f"## {first[f'settings_group:{group}']}"))
         for heading in headings:
             heading.visible = False
 
         def rule(field: str) -> None:
-            """One rule of the form: its field, and today's full help folded right after it (behind the "?" of PAGE_JS)."""
+            """One rule of the form: its field, and its full help folded right after it (behind the "?" of PAGE_JS)."""
             label, info, row = first[f"settings_field:{field}"], first[f"settings_short:{field}"], _rule_classes(field)
             if field == "digest":
                 fields[field] = gr.Radio(choices=_digest_choices(first), value=None, label=label, info=info, elem_classes=row)
             elif field == "language":
                 fields[field] = gr.Radio(choices=_language_choices(first), value=None, label=label, info=info, elem_classes=row)
-            elif field in BUYER_SWITCHES:                # the two switches of P26, ticks
+            elif field in BUYER_SWITCHES:                # the two switches, ticks
                 fields[field] = gr.Checkbox(value=False, label=label, info=info, elem_classes=row)
             else:
                 fields[field] = gr.Textbox(label=label, info=info, elem_classes=row)
             _rule_fold(gr, field)
 
-        # Round 2 (Task 4): the rules under three headings of their own (COMPACT_GROUPS), the save bar of round 1 at the right of the
-        # first heading, shown only while something is changed (rules_bar_shown), the digest and its time on one row, the own
-        # addresses of the test mode among the messages, and the control "Uiterlijk" last.
+        # The rules under three headings of their own (COMPACT_GROUPS), the save bar at the right of the first heading, shown only
+        # while something is changed (rules_bar_shown), the digest and its time on one row, the own addresses of the test mode among
+        # the messages, and the control "Uiterlijk" last.
         compact_heads = []
         with gr.Column(elem_id="rules-compact"):
             for group, names in COMPACT_GROUPS:
@@ -6939,19 +6934,18 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
             with gr.Column(elem_id="look-part"):
                 look_choice = gr.Radio(choices=look_choices(first), value=DEFAULT_LOOK, label=first["look_choice"],
                                        info=first["look_choice_help"], elem_id="look-choice", elem_classes=["ia-row"])
-                # round 2 (Task 4): its help folded after it in both languages, behind the "?" of PAGE_JS; the line shows a short one
+                # its help folded after it in both languages, behind the "?" of PAGE_JS; the line shows a short one
                 gr.HTML(_both_fold_html("look_choice_help"), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
                         padding=False, js_on_load=None)
         filled = gr.State(None)                      # the fourteen texts the form was filled with
         refusals = gr.State({})                      # the refused fields of the last save (_rules_wired)
     with gr.Tab(first["settings_section:suppliers"], id="leveranciers") as suppliers_section:
-        # The settings redesign (Task 4): the help line with "Leverancier toevoegen" at its right; below it the search and the table
-        # at the left and the form of one supplier at the right, one column, so that more rules per supplier are more rows of it.
-        # The table and the dropdown of today stay, hidden by a class: the handlers of today fill them, the new ones (_suppliers_wired)
-        # draw the table of HTML from the file and put a row's supplier into the dropdown.
-        # Round 2 (Task 4): the search, its count, the "?" with the section's help and "Leverancier toevoegen" on one line; today's
-        # help line stays as the hidden carrier of its relabel. The form is hidden until a row is picked or "Leverancier toevoegen"
-        # is pressed (supplier_form_opened), and has a close button of its own (supplier_form_closed).
+        # The search, its count, the "?" with the section's help and "Leverancier toevoegen" on one line; below it the table at the
+        # left and the form of one supplier at the right, one column, so that more rules per supplier are more rows of it. The page
+        # library's own table and the dropdown stay, hidden by a class: the handlers of this function fill them, and those of
+        # _suppliers_wired draw the table of HTML from the file and put a row's supplier into the dropdown. The help line stays as the
+        # hidden carrier of its relabel. The form is hidden until a row is picked or "Leverancier toevoegen" is pressed
+        # (supplier_form_opened), and has a close button of its own (supplier_form_closed).
         with gr.Row(elem_id="suppliers-head"):
             with gr.Column(scale=1, min_width=0, visible=False):
                 suppliers_title = gr.Markdown(f"### {first['settings_suppliers']}", visible=False)       # the section's label names it
@@ -6986,7 +6980,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 lead_time = gr.Textbox(label=first["settings_supplier_lead_time"], elem_classes=["ia-supplier-lead"])
                 review = gr.Checkbox(value=False, label=first["settings_supplier_review"])
                 off = gr.Checkbox(value=False, label=first["settings_supplier_messages_off"])
-                incoterm = gr.Checkbox(value=False, label=first["settings_supplier_incoterm"])      # the two rules of P26
+                incoterm = gr.Checkbox(value=False, label=first["settings_supplier_incoterm"])      # the two rules of a supplier
                 price = gr.Checkbox(value=False, label=first["settings_supplier_price"])
                 supplier_save = gr.Button(first["settings_supplier_save"], variant="primary")
                 supplier_note = gr.Markdown("", elem_id="settings-supplier-note", elem_classes=["answer"])
@@ -7010,10 +7004,10 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     counted = _rules_wired(gr, language, read, form, filled, refusals, changes, undo, note, saved, opened)
 
     def rules_bar_shown(count_html: str | None, answer: str | None) -> dict:
-        """Round 2 (Task 4): the save bar of "Uw regels" shown while its count of the changes says something or its answer line
-        holds an answer (a save's "Opgeslagen", which the next change empties, or a refusal), and hidden while nothing is changed
-        and nothing is answered; after each handler of round 1 that gives that count, after the form is filled anew and after
-        today's relabel, which clears the answer."""
+        """The save bar of "Uw regels" shown while its count of the changes says something or its answer line holds an answer (a
+        save's "Opgeslagen", which the next change empties, or a refusal), and hidden while nothing is changed and nothing is
+        answered; after each handler that gives that count, after the form is filled anew and after the relabel (buyer_relabel),
+        which clears the answer."""
         return gr.update(visible=bool((count_html or "").strip() or (answer or "").strip()))
 
     typed_event, settled_event, undone_event, checked_event, filled_event = counted
@@ -7038,18 +7032,18 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         "note": supplier_note, "tools": suppliers_tools, "removed": saves[1], "relabelled": relabelled})
 
     def supplier_form_opened() -> dict:
-        """Round 2 (Task 4): a row of the table picked, or "Leverancier toevoegen" pressed: the form of one supplier shown."""
+        """A row of the table picked, or "Leverancier toevoegen" pressed: the form of one supplier shown."""
         return gr.update(visible=True)
 
     def supplier_form_closed() -> dict:
-        """Round 2 (Task 4): the form's close button: the form hidden, and the table at the full width of the section; the supplier
-        chosen stays chosen, and nothing is read or written."""
+        """The form's close button: the form hidden, and the table at the full width of the section; the supplier chosen stays
+        chosen, and nothing is read or written."""
         return gr.update(visible=False)
 
     def compact_relabelled(language_now: str) -> tuple:
-        """Round 2 (Task 4), the one listener of the lane on the language switch: the three headings of "Uw regels" and the close
-        button of the supplier form in the other language. The other words of the lane are strings of the style rules in the
-        language of the page's root, or stand in the page in both languages."""
+        """The language switch, in one listener for these words: the three headings of "Uw regels" and the close button of the
+        supplier form in the other language. The other words of this kind (compact_... of aid/review/i18n.py) are strings of the
+        style rules in the language of the page's root, or stand in the page in both languages."""
         strings = STRINGS[language_now]
         return (*[f"## {strings[f'compact_group:{group}']}" for group, _ in COMPACT_GROUPS], gr.update(value=strings["compact_close"]))
 
@@ -7064,11 +7058,11 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     return rules_section, suppliers_section, saves
 
 
-# The section "Leveranciers" of the settings redesign (plan of 3 December 2026, Task 4). The table of the suppliers is a small piece
-# of HTML (suppliers_table_html), drawn from the settings file, whose row chooses the supplier in the page's own dropdown; that
-# dropdown and the table of today stay in the page, hidden by a class (ia-hidden-carrier), so that every handler of today keeps its
-# triggers, inputs and outputs. A click on a row sends the row's name (SUPPLIERS_TABLE_JS); the name stands in an attribute and as
-# the text of the row's button, escaped, so that a name with any sign stays text.
+# The section "Leveranciers". The table of the suppliers is a small piece of HTML (suppliers_table_html), drawn from the settings
+# file, whose row chooses the supplier in the page's own dropdown; that dropdown and the page library's own table stay in the page,
+# hidden by a class (ia-hidden-carrier), as the triggers, inputs and outputs of the handlers of _buyer_section. A click on a row
+# sends the row's name (SUPPLIERS_TABLE_JS); the name stands in an attribute and as the text of the row's button, escaped, so that a
+# name with any sign stays text.
 SUPPLIERS_TABLE_JS = """
 element.addEventListener('click', (event) => {
   const row = event.target.closest('tr[data-supplier]');
@@ -7101,8 +7095,8 @@ _SUPPLIER_FORM_INTO_VIEW_JS = """() => { setTimeout(() => {
   const top = form.getBoundingClientRect().top;
   if (top >= list.getBoundingClientRect().bottom - 1 && (top < 0 || top > window.innerHeight - 64)) form.scrollIntoView({ block: 'start' });
 }, 80); }"""
-# Round 2 (Task 4): after the form's close button, which the press hides with the form, the focus goes to the chosen supplier's row
-# in the table, or to "Leverancier toevoegen" when no row is chosen.
+# After the form's close button, which the press hides with the form, the focus goes to the chosen supplier's row in the table, or
+# to "Leverancier toevoegen" when no row is chosen.
 _SUPPLIER_CLOSED_FOCUS_JS = """() => { setTimeout(() => {
   const press = document.querySelector('#suppliers-table tr.is-chosen button') || document.querySelector('#suppliers-add');
   if (press) press.focus();
@@ -7146,7 +7140,7 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
         return f'<span class="ia-days">{escape(str(days))} <span class="ia-unit">{escape(unit)}</span></span>'
 
     def rules(incoterm: bool, price: bool) -> str:
-        """The rules of P26 of a supplier, as a line under its name: "Niet naar u:" and each rule its word with a check icon; ""
+        """The two rules of a supplier, as a line under its name: "Niet naar u:" and each rule its word with a check icon; ""
         without one. A column of their own would leave the address too little room at 1366 pixels."""
         words = "".join(f'<span class="ia-suppliers-yes">{ICONS["check"]}<span>{escape(strings[f"suppliers_rule:{rule}"])}</span></span>'
                         for rule, on in (("incoterm", incoterm), ("price", price)) if on)
@@ -7155,7 +7149,7 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
 
     lines = []
     for name, email, days, review, off, *ruled in found:
-        incoterm, price = (list(ruled) + [False, False])[:2]          # a row of five, as before P26, has no rules
+        incoterm, price = (list(ruled) + [False, False])[:2]          # a row of five values has no rules
         named, mine = escape(str(name)), name == chosen
         address = (escape(str(email)).replace("@", "@<wbr>").replace(".", ".<wbr>") if email else
                    f'<span class="ia-suppliers-none">{ICONS["info"]}<span>{escape(strings["suppliers_no_email"])}</span></span>')
@@ -7187,23 +7181,23 @@ def suppliers_count_line(rows: list[list], query: str | None, strings: dict[str,
 
 def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[Settings, str | None]], choices: Callable,
                      form_for: Callable, parts: dict) -> None:
-    """The new handlers of the section "Leveranciers" (plan of 3 December 2026, Task 4), bound beside those of _buyer_section, which
-    stay as they are. parts names the section's blocks; choices gives the dropdown's choices for the settings and form_for the
+    """The handlers of the section "Leveranciers" for its table, its search and the question before a removal, bound beside those of
+    _buyer_section. parts names the section's blocks; choices gives the dropdown's choices for the settings and form_for the
     supplier form for a value of the dropdown (both of _buyer_section). The table (suppliers-table), its count and the form's title
     are drawn again at the page's load, at the section's select, at each key of the search (the last one counts), at each change of
-    the dropdown and at each change of the hidden table of today, which every save, removal and fill of today gives
-    (suppliers_filtered). A row's click puts its supplier into the dropdown, whose change of today fills the form
-    (supplier_row_picked). "Leverancier toevoegen" puts the dropdown on its first choice and empties the form, which the change of
-    the dropdown does not when it is on that choice already (supplier_added). "Leverancier verwijderen" only asks, in place
-    (supplier_remove_asked): the removal of today is bound to the button of the question, "Verwijderen", and "Laten staan", another
-    supplier chosen and the removal itself close the question (supplier_remove_closed). "Leverancier verwijderen" shows only while a
-    supplier is chosen, and the search with its count only while there are suppliers. One listener relabels the new words on the
-    language switch (suppliers_relabelled) without sending a value to the search or a visibility to the question, so that what is
-    typed and an open question stay; since buyer_relabel of today gives the button of the question the words "Leverancier
-    verwijderen" at every switch, a handler bound after it gives it its own word again (supplier_remove_worded). Scripts in the
-    browser move the focus (see above) and, where the form stands below the table, bring the form into view after a row is chosen.
-    The page's timer touches nothing of this section. Returns the events of a row's click and of "Leverancier toevoegen", after
-    which round 2 of the redesign opens the form (supplier_form_opened of _buyer_section)."""
+    the dropdown and at each change of the page library's hidden table, which every save, removal and fill of _buyer_section gives
+    (suppliers_filtered). A row's click puts its supplier into the dropdown, whose change fills the form (supplier_row_picked).
+    "Leverancier toevoegen" puts the dropdown on its first choice and empties the form, which the change of the dropdown does not
+    when it is on that choice already (supplier_added). "Leverancier verwijderen" only asks, in place (supplier_remove_asked): the
+    handler of the removal is bound to the button of the question, "Verwijderen", and "Laten staan", another supplier chosen and the
+    removal itself close the question (supplier_remove_closed). "Leverancier verwijderen" shows only while a supplier is chosen, and
+    the search with its count only while there are suppliers. One listener relabels the words of these parts on the language switch
+    (suppliers_relabelled) without sending a value to the search or a visibility to the question, so that what is typed and an open
+    question stay; since buyer_relabel gives the button of the question the words "Leverancier verwijderen" at every switch, a
+    handler bound after it gives it its own word again (supplier_remove_worded). Scripts in the browser move the focus (see above)
+    and, where the form stands below the table, bring the form into view after a row is chosen. The page's timer touches nothing of
+    this section. Returns the events of a row's click and of "Leverancier toevoegen", after which _buyer_section opens the form
+    (supplier_form_opened)."""
     supplier, carrier, search, table, count, title = (parts[key] for key in ("supplier", "carrier", "search", "table", "count", "title"))
     add, opener, confirm, question, remove, keep = (parts[key] for key in ("add", "opener", "confirm", "question", "remove", "keep"))
     form, note, section, tools = parts["form"], parts["note"], parts["section"], parts["tools"]
@@ -7258,11 +7252,11 @@ def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[S
         return gr.update(visible=False), gr.update(visible=bool(choice) and choice != NEW_SUPPLIER)
 
     def supplier_remove_worded(language_now: str) -> dict:
-        """After buyer_relabel of today, which words the button of the question as "Leverancier verwijderen": its own word again."""
+        """After buyer_relabel, which words the button of the question as "Leverancier verwijderen": its own word again."""
         return gr.update(value=STRINGS[language_now]["suppliers_remove_yes"])
 
     def suppliers_relabelled(language_now: str, query: str | None, choice: str | None) -> tuple:
-        """The page's language switched: the new words of the section in that language, the question for the supplier chosen
+        """The page's language switched: the words of these parts in that language, the question for the supplier chosen
         (shown or not, as it was), the table, its count and the form's title."""
         settings, rows, strings = listed(language_now)
         asked = "" if not choice or choice == NEW_SUPPLIER else asked_text(choice, strings)
@@ -7291,16 +7285,15 @@ def _suppliers_wired(gr, app, language, read: Callable[[dict[str, str]], tuple[S
 
 # The fields of the block "Koppeling met Exact" above the title row, in the order of the page: the six labels and the supplier's line.
 _EXACT_FIELDS = ("po_label", "date_label", "supplier_label", "supplier_line", "version_label", "currency_label", "incoterm_label")
-# The settings redesign (Task 6, design 7.2): each field of part 1 is a form row. The six labels and the supplier's line share one
-# short help line above them (exact-labels-help, as the target picture of part 1 shows it), with today's two helps of the labels
-# folded under it; table_end and senders show a short line of their help beside their label, and today's whole help folded right
-# after the field: the key of that whole help for each of them.
+# Each field of part 1 is a form row. The six labels and the supplier's line share one short help line above them
+# (exact-labels-help), with the two whole helps of the labels folded under it; table_end and senders show a short line of their help
+# beside their label, and the whole help folded right after the field: the key of that whole help for each of them.
 _EXACT_FULL_HELP = {"table_end": "exact_help:table_end", "senders": "exact_help:senders"}
 _EXACT_LABELS_HELP = ("exact_help:po_label", "exact_help:label")
 
 
 def _exact_fold_html(*keys: str) -> str:
-    """Today's whole help of a field of "Koppeling met Exact" (the strings `keys`, a paragraph each), folded under "Meer uitleg" in both
+    """The whole help of a field of "Koppeling met Exact" (the strings `keys`, a paragraph each), folded under "Meer uitleg" in both
     languages, as the folds of "Uw regels" are (_rule_fold_html): the style rules show the one of the page's language, so that the
     language switch sends the fold nothing and an open fold stays open."""
     from aid.review.rows import ICONS
@@ -7311,17 +7304,17 @@ def _exact_fold_html(*keys: str) -> str:
 
 def _exact_labels_help_html() -> str:
     """The short help line shared by the labels of part 1, in both languages (the style rules show the one of the page's language),
-    and today's helps of the labels folded under it."""
+    and the whole helps of the labels folded under it."""
     lines = "".join(f'<p class="ia-help" lang="{code}">{escape(strings["exactview:short:label"])}</p>' for code, strings in STRINGS.items())
     return lines + _exact_fold_html(*_EXACT_LABELS_HELP)
 
-# The section "Koppeling met Exact" of the settings redesign (plan of 3 December 2026, Task 6). It opens on an overview
-# (exact-overview): the state lines of today as rows (exact_state_html), then one row per part with its state and a button that
-# opens it (exact_parts_html), the switch of the test mode under the last. Each part is a view of its own (exact-view-<part>) with a
-# way back to the overview; parts 1, 2 and 3 are guided in three steps, one shown at a time (exact_stepper_html above the steps and
-# exact_step_nav_html under them), the sample of part 1 beside its fields. The components of today stand in the views unchanged,
-# so that every handler of today keeps its triggers, inputs and outputs; the state lines of today stay in the overview, hidden by a
-# class, as the carrier of what their handlers show. The new handlers are bound in _exact_views_wired.
+# The section "Koppeling met Exact". It opens on an overview (exact-overview): the state lines (state_lines of
+# aid/review/exact_settings.py) as rows (exact_state_html), then one row per part with its state and a button that opens it
+# (exact_parts_html), the switch of the test mode under the last. Each part is a view of its own (exact-view-<part>) with a way back
+# to the overview; parts 1, 2 and 3 are guided in three steps, one shown at a time (exact_stepper_html above the steps and
+# exact_step_nav_html under them), the sample of part 1 beside its fields. The controls of a part stand in its view, as the
+# triggers, inputs and outputs of the part's own handlers; the state lines themselves stay in the overview, hidden by a class, as
+# the carrier of what their handlers show. The handlers of the overview, the views and the steps are bound in _exact_views_wired.
 EXACT_PARTS = ("po", "numbers", "export", "articles", "tryout")      # the parts, each a view of its own, in the order of the overview
 EXACT_STEPPED = ("po", "export", "articles")                         # the parts guided in three steps
 _EXACT_STEPS = (1, 2, 3)
@@ -7375,7 +7368,7 @@ def _exact_fact_row(label: str, value: str = "", detail: str = "") -> str:
 
 
 def exact_state_html(settings: Settings, lines: list[str], strings: dict[str, str]) -> str:
-    """The state lines of today (state_lines of aid/review/exact_settings.py, in their order) as rows: the words before a line's
+    """The state lines (state_lines of aid/review/exact_settings.py, in their order) as rows: the words before a line's
     first colon are its label and the words after it its value, of which a second sentence is the detail; a line without a colon
     stands whole. The first line (the layout of the PO) and the third (the columns of the export) are a state: the icon and the word
     of their tone, done while the setting is set and attention while it is not, the word their own value with a capital. Every text
@@ -7523,8 +7516,8 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
         return [(strings[f"exact_numbers:{value}"], value) for value in ("comma", "point")]
 
     def help_of(field: str, strings: dict[str, str]) -> str | None:
-        """The help of a field above the title row beside its label: none, since the settings redesign; the labels share one short
-        line above them, with today's helps folded under it (exact-labels-help)."""
+        """The help of a field above the title row beside its label: none, as the labels share one short line above them, with their
+        whole helps folded under it (exact-labels-help)."""
         return None
 
     def slot_updates(words: list[str], meanings: list, strings: dict[str, str]) -> list:
@@ -7733,16 +7726,16 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
         return gr.Button(first["exact_title"], elem_id=f"exact-back-{part}", elem_classes=["ia-exact-back"], size="sm")
 
     def fold(field: str):
-        """Today's whole help of a field, folded right after it (ia-more-block), a piece of HTML without a listener of its own."""
+        """The whole help of a field, folded right after it (ia-more-block), a piece of HTML without a listener of its own."""
         return gr.HTML(_exact_fold_html(_EXACT_FULL_HELP[field]), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
                        padding=False, js_on_load=None)
 
     # The overview first; then each part as a view of its own, hidden until its row's button opens it (_exact_views_wired).
     with gr.Tab(first["exact_title"], id="exact", elem_id="exact-block") as block:
         with gr.Column(elem_id="exact-overview") as overview:
-            intro = gr.Markdown(first["exact_intro"], visible=False)          # round 2: the hidden carrier of its relabel
+            intro = gr.Markdown(first["exact_intro"], visible=False)          # the hidden carrier of its relabel
             gr.HTML(_both_fold_html("exact_intro", "compact_exact_intro"), elem_id="exact-intro-line", apply_default_css=False,
-                    container=False, padding=False, js_on_load=None)          # round 2 (Task 4): one line, the whole behind "Meer uitleg"
+                    container=False, padding=False, js_on_load=None)          # one line, the whole behind "Meer uitleg"
             with gr.Row(elem_id="exact-state-head"):
                 state_title = gr.Markdown(f"### {first['exact_state_title']}")
                 state = gr.Markdown("", elem_id="exact-state", elem_classes=["ia-hidden-carrier"])     # its lines stand as the rows below
@@ -7764,7 +7757,7 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                     with gr.Column(elem_id="exact-po-step-1") as po_step_1:
                         sample = gr.File(label=first["exact_sample"], type="filepath")      # any file: the block names another type by its sentence
                         sample_note = gr.Markdown("", elem_id="exact-sample-note", elem_classes=["answer"])
-                    # round 2 (Task 4): the fields of step 2 in a frame that scrolls inside and fades at its foot (FRAME_CSS)
+                    # the fields of step 2 in a frame that scrolls inside and fades at its foot (FRAME_CSS)
                     with gr.Column(visible=False, elem_id="exact-po-step-2", elem_classes=["ia-scroll", "ia-fade"]) as po_step_2:
                         fields = {}
                         gr.HTML(_exact_labels_help_html(), elem_id="exact-labels-help", elem_classes=["ia-more-block"], apply_default_css=False,
@@ -7828,7 +7821,7 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
                                                    switch_place)                     # "Proefdraaien"
         place_parent = switch_place.parent           # under the switch, its answer (exact_switch_answered); the place keeps its parent
         with switch_place:
-            # round 2 (Task 4): the switch's help folded right after it, in both languages, behind the "?" of PAGE_JS
+            # the switch's help folded right after it, in both languages, behind the "?" of PAGE_JS
             gr.HTML(_both_fold_html("tryout_switch_help"), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
                     padding=False, js_on_load=None)
             switch_note = gr.Markdown("", elem_id="exact-switch-note", elem_classes=["answer"])
@@ -7868,22 +7861,22 @@ def _exact_section(gr, app, language, settings_tab, read: Callable[[dict[str, st
 
 def _exact_views_wired(gr, app, language, settings_tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
                        clock: Callable[[], datetime], parts: dict) -> None:
-    """The new handlers of the section "Koppeling met Exact" (plan of 3 December 2026, Task 6), bound beside those of _exact_section
-    and its parts, which stay as they are. parts names the section's blocks: the overview with its rows of the state and of the
-    parts, "Stand vernieuwen", the events after which the rows are read again, the five views and their ways back in the order of
-    EXACT_PARTS, and for each part guided in steps its three steps, the column of its sample, its stepper, the buttons under its
-    steps, the event of its "Testen" and what shows its reading; the switch of the test mode's event, the try-out's answer line and
-    the answer line under the switch. The rows are drawn at the page's load, at each select of the settings tab, by "Stand
-    vernieuwen" and after each save of a part and the switch of the test mode (exact_overview_shown). A row's button opens its part
-    (exact_view_opened) and the way back shows the overview again (exact_view_back); which view is open is kept in a state of the
-    page. A step of the stepper, or a button under the steps, shows that step alone (exact_step_shown), and a "Testen" that gave a
-    reading shows the step of the reading (exact_reading_shown); a refused one leaves the step where it was, with the field the
-    refusal names; the step of each part is kept in a state of the page. After each toggle of the switch of the test mode, its answer
-    stands under it (exact_switch_answered: the answer of the part Proefdraaien, whose view is hidden while the overview shows). One
-    listener relabels the new words on the language switch (exact_overview_relabelled), each stepper on the step of its part, and
-    empties the switch's answer; no listener of the switch and none of the page's timer shows or hides a view or a step, so that what
-    is open stays open. Scripts in the browser move the focus after a view or a step is shown. Nothing here writes into the settings
-    file."""
+    """The handlers of the overview, the views and the steps of the section "Koppeling met Exact", bound beside those of
+    _exact_section and its parts. parts names the section's blocks: the overview with its rows of the state and of the parts, "Stand
+    vernieuwen", the events after which the rows are read again, the five views and their ways back in the order of EXACT_PARTS, and
+    for each part guided in steps its three steps, the column of its sample, its stepper, the buttons under its steps, the event of
+    its "Testen" and what shows its reading; the switch of the test mode's event, the try-out's answer line and the answer line
+    under the switch. The rows are drawn at the page's load, at each select of the settings tab, by "Stand vernieuwen" and after
+    each save of a part and the switch of the test mode (exact_overview_shown). A row's button opens its part (exact_view_opened)
+    and the way back shows the overview again (exact_view_back); which view is open is kept in a state of the page. A step of the
+    stepper, or a button under the steps, shows that step alone (exact_step_shown), and a "Testen" that gave a reading shows the
+    step of the reading (exact_reading_shown); a refused one leaves the step where it was, with the field the refusal names; the
+    step of each part is kept in a state of the page. After each toggle of the switch of the test mode, its answer stands under it
+    (exact_switch_answered: the answer of the part Proefdraaien, whose view is hidden while the overview shows). One listener
+    relabels the words of these parts on the language switch (exact_overview_relabelled), each stepper on the step of its part, and
+    empties the switch's answer; no listener of the switch and none of the page's timer shows or hides a view or a step, so that
+    what is open stays open. Scripts in the browser move the focus after a view or a step is shown. Nothing here writes into the
+    settings file."""
     overview, views, backs, stepped = parts["overview"], parts["views"], parts["backs"], parts["stepped"]
     view, steps = parts["view"], parts["steps"]
     shown_steps = [block for part in EXACT_STEPPED for block in (*stepped[part]["steps"], stepped[part]["sample"], stepped[part]["stepper"],
@@ -8178,8 +8171,8 @@ def _export_part(gr, app, language, settings_tab, read: Callable[[dict[str, str]
                 gr.update(label=strings["exact_export_field:fill_down"]), gr.update(value=strings["exact_test"]),
                 gr.update(value=strings["exact_export_save"]), "", "", lines_table([], None, language_now))
 
-    # The settings redesign (Task 6): the part is a view of its own, guided in three steps shown one at a time (_exact_views_wired);
-    # the first rows of the sample, a wide table, stand below the fields in the first two steps.
+    # The part is a view of its own, guided in three steps shown one at a time (_exact_views_wired); the first rows of the sample, a
+    # wide table, stand below the fields in the first two steps.
     with gr.Column(elem_id="export-part"):
         part = gr.Markdown(f"### {first['exact_part_export']}", elem_classes=["ia-exact-title"])
         intro = gr.Markdown(first["exact_export_intro"])
@@ -8408,7 +8401,7 @@ def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, st
                 gr.update(value=strings["exact_test"]), gr.update(value=strings["exact_articles_save"]), "", "",
                 rows_table([], None, language_now))
 
-    # The settings redesign (Task 6): the part is a view of its own, guided in three steps as part 2 is (_exact_views_wired).
+    # The part is a view of its own, guided in three steps as part 2 is (_exact_views_wired).
     with gr.Column(elem_id="articles-part"):
         part = gr.Markdown(f"### {first['exact_part_articles']}", elem_classes=["ia-exact-title"])
         intro = gr.Markdown(first["exact_articles_intro"])
@@ -8454,17 +8447,17 @@ def _articles_part(gr, app, language, settings_tab, read: Callable[[dict[str, st
 
 def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable,
                     clock: Callable[[], datetime], reader: "_Reader | None" = None, switch_place=None):
-    """The part "Proefdraaien met een inkooporder uit Exact" at the end of the block "Koppeling met Exact", with the switch of the test
-    mode, and their events (see the module docstring; aid/tryout.py makes the try-out and reads it back, aid/sources/dropin.py puts
-    it into the watched folder). refresh is the block's button "Stand vernieuwen", which fills the part again; read and write are
-    those of _settings_tab; clock is the time of the page's own actions, the moment a try-out is made, which gives it its date, its
-    title and the time in its file's name. Every control is made once. A state of the page keeps what the switch was filled with,
-    test_mode as the file held it, by which a toggle of a switch that another browser tab overtook is refused, as the block's form is
-    (ruling L6). `reader` is the AI section's choice of the reader with its line, which follow a save of the switch that put the
-    parser in the place of Azure OpenAI or Foundry. switch_place, when given, is the container the switch stands in, apart from
-    the part (the settings redesign puts it in the last row of the overview of "Koppeling met Exact"). Returns the event of the
-    switch, after which the rail of the settings tab and the chip of the test mode are read again, and the part's answer line
-    (tryout-note), which the overview repeats under the switch."""
+    """The part "Proefdraaien met een inkooporder uit Exact" at the end of the block "Koppeling met Exact", with the switch of the
+    test mode, and their events (see the module docstring; aid/tryout.py makes the try-out and reads it back, aid/sources/dropin.py
+    puts it into the watched folder). refresh is the block's button "Stand vernieuwen", which fills the part again; read and write
+    are those of _settings_tab; clock is the time of the page's own actions, the moment a try-out is made, which gives it its date,
+    its title and the time in its file's name. Every control is made once. A state of the page keeps what the switch was filled
+    with, test_mode as the file held it, by which a toggle of a switch that another browser tab overtook is refused, as the block's
+    form is. `reader` is the AI section's choice of the reader with its line, which follow a save of the switch that put the parser
+    in the place of Azure OpenAI or Foundry. switch_place, when given, is the container the switch stands in, apart from the part
+    (it stands in the last row of the overview of "Koppeling met Exact"). Returns the event of the switch, after which the rail of
+    the settings tab and the chip of the test mode are read again, and the part's answer line (tryout-note), which the overview
+    repeats under the switch."""
     first = STRINGS["nl"]
 
     def change_choices(strings: dict[str, str]) -> list[tuple[str, str]]:
@@ -8497,7 +8490,7 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
         if not offers_tryouts(settings):
             return gr.update(), strings["tryout_not_offered"]
         store, dropdown = store_of(settings), gr.update()
-        if not po_number:                                # nothing chosen: the dropdown filled from the store first (ruling Y7)
+        if not po_number:                                # nothing chosen: the dropdown filled from the store first
             known = known_pos(store)
             po_number = known[0][1] if known else None
             dropdown = gr.update(choices=known, value=po_number)
@@ -8519,8 +8512,8 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
         return settings.test_mode, settings.test_mode, why, controls_shown, cart_shown, choices, gr.update(value=None, visible=False), note
 
     def tryout_refreshed(language_now: str, po_now: str | None) -> tuple:
-        """"Stand vernieuwen" (ruling Y7): the switch and the part filled again as the settings file and the store now stand, the PO
-        chosen kept while the store knows it; the download goes when another PO is chosen, or none."""
+        """"Stand vernieuwen": the switch and the part filled again as the settings file and the store now stand, the PO chosen kept
+        while the store knows it; the download goes when another PO is chosen, or none."""
         strings = STRINGS[language_now]
         settings = read(strings)[0]
         why, controls_shown, cart_shown, choices, note = part(settings, strings, keep=po_now)
@@ -8567,7 +8560,7 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
         return dropdown, nothing, strings["tryout_given"]
 
     def tryout_chosen() -> dict:
-        """Another PO or change chosen by the buyer: the download of the choice before goes (ruling Y14)."""
+        """Another PO or change chosen by the buyer: the download of the choice before goes."""
         return gr.update(value=None, visible=False)
 
     def cart_choices(strings: dict[str, str]) -> list[tuple[str, str]]:
@@ -8655,7 +8648,7 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
 
     def tryout_relabel(language_now: str, change_now: str | None) -> tuple:
         """The page's language switched: the part in that language, the change chosen kept, and the note emptied, but for the note
-        that the store knows no PO while the part is offered, which is given in that language (ruling Y13)."""
+        that the store knows no PO while the part is offered, which is given in that language."""
         strings = STRINGS[language_now]
         settings = read(strings)[0]
         offered = offers_tryouts(settings)
@@ -8682,8 +8675,8 @@ def _tryout_section(gr, app, language, settings_tab, refresh, read: Callable[[di
         with gr.Row():
             make = gr.Button(first["tryout_make"])
             give = gr.Button(first["tryout_give"], variant="primary")
-    # the answer of the two buttons right under them, in view (finding T1 of 16 November); outside the column, which is hidden while
-    # the test mode is off, as the note also says what a toggle of the switch did; the cart's part after it, shown with the column
+    # the answer of the two buttons right under them, in view; outside the column, which is hidden while the test mode is off, as
+    # the note also says what a toggle of the switch did; the cart's part after it, shown with the column
     note = gr.Markdown("", elem_id="tryout-note", elem_classes=["answer"])
     with gr.Column(visible=False, elem_id="tryout-cart") as cart_part:
         download = gr.File(value=None, visible=False, interactive=False, show_label=False, elem_id="tryout-download")
@@ -8798,23 +8791,22 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
             CopilotClient(account, session=tab.session).ask(COPILOT_TEST)
         except Exception as error:
             cause, code = _copilot_cause(error)
-            kept = (strings["settings_ai_kept:parser"] if settings.reader == "parser"     # the reader that reads on (the review's page-6)
+            kept = (strings["settings_ai_kept:parser"] if settings.reader == "parser"     # the reader that reads on
                     else strings["settings_ai_kept"].format(reader=strings[f"settings_reader:{settings.reader}"]))
             return strings["settings_ai_switch_refused"].format(cause=_cause_text(cause, code, strings), kept=kept,
                                                                 hint=_copilot_hint(cause, code, strings))
         return None
 
     def save_reader(reader_now: str, language_now: str) -> tuple:
-        """Write the reader chosen into the settings file: (the reader the file then holds, a note). Copilot only once the tenant and
-        the client are saved, and only once it answered the test message, sent with the saved tenant and client (copilot_refusal),
-        so that a Copilot this account cannot use is never chosen (finding 6 of the owner's test): a refusal writes nothing and
-        keeps the reader the file holds. This is the one choice of the page that sends something to Microsoft, at the buyer's own
-        press. Azure OpenAI or Foundry, for made-up documents only, likewise only once the service answered the same test message
-        through settings_client as the runner calls it, of the saved settings and the key in the secrets store, but without the
-        unseen cases, as the test sends no document (service_refusal), and
-        only while the file, read again inside the lock of the write, still has the test mode on (the review's guard-miss-1): the
-        test mode switched off while the test was out refuses the choice with the tab's own sentence and writes nothing. Nothing is
-        written into a file that cannot be read: the note is then the line that says so."""
+        """Write the reader chosen into the settings file: (the reader the file then holds, a note). Copilot only once the tenant
+        and the client are saved, and only once it answered the test message, sent with the saved tenant and client
+        (copilot_refusal), so that a Copilot this account cannot use is never chosen: a refusal writes nothing and keeps the reader
+        the file holds. This is the one choice of the page that sends something to Microsoft, at the buyer's own press. Azure OpenAI
+        or Foundry, for made-up documents only, likewise only once the service answered the same test message through
+        settings_client as the runner calls it, of the saved settings and the key in the secrets store, but without the unseen
+        cases, as the test sends no document (service_refusal), and only while the file, read again inside the lock of the write,
+        still has the test mode on: the test mode switched off while the test was out refuses the choice with the tab's own sentence
+        and writes nothing. Nothing is written into a file that cannot be read: the note is then the line that says so."""
         strings = STRINGS[language_now]
         before, line = read(strings)
         if line is not None:
@@ -8882,7 +8874,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
         except OSError:
             return gr.update()
         text = _reader_text(state, lines, now, strings)
-        if settings.reader in exploration.SERVICES and not _key_known(settings.reader):     # the store emptied by hand (the gate's P7)
+        if settings.reader in exploration.SERVICES and not _key_known(settings.reader):     # the store emptied by hand
             text += "\n\n" + strings["reader_state:no_key"].format(
                 service=strings[f"settings_reader:{settings.reader}"], field=strings["settings_ai_field:key"],
                 save=strings[f"settings_ai_save:{settings.reader}"], parser=strings["settings_reader:parser"],
@@ -8892,7 +8884,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     def reader_refreshed(language_now: str) -> tuple:
         """(the reader of the settings file, the line of what reads now, the answer of the choice emptied), for the choice and its
         lines after a save elsewhere on the tab changed the reader: the switch of the test mode, which puts the parser in the place
-        of a service (_tryout_section), so that no answer of an earlier choice stays under it (the review's code-3)."""
+        of a service (_tryout_section), so that no answer of an earlier choice stays under it."""
         return read(STRINGS[language_now])[0].reader, reader_shown(language_now), ""
 
     def ai_relabel(language_now: str, reader_now: str | None) -> tuple:
@@ -8922,11 +8914,11 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
         """The named save of the block of the service of `value` (save_azure_openai, save_foundry)."""
         def saved(*given) -> tuple:
             """Save the block: (the key box emptied, the line of the key, a note), in this order, so that a runner never reads with
-            fields or a key that did not answer (the review's keys-1):
+            fields or a key that did not answer:
             a. the form, with no network: an address in another form than the reader takes, both Foundry addresses, or a key with a
                space, a line end or a character that is no printable ASCII is refused by its field (_service_form); and a new
                address or resource with the key box empty while a key is stored asks for the key to be typed again, so that the
-               stored key never goes to a new address by a save alone (the gate's K2, _new_address);
+               stored key never goes to a new address by a save alone (_new_address);
             b. while the settings file names this service as the reader, the one test message of "Copilot testen" goes out through
                settings_client as the runner calls it, of the new fields and of the key typed, or else the key stored, but without the
                unseen cases, as the test sends no document; the
@@ -8958,7 +8950,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
                     stored = exploration.key_stored(value, _keys(made_only=True))
                 except Exception:                        # a store that cannot be read: the save of the key says why
                     stored = False
-                if stored:                               # the stored key never goes to a new address by a save alone (K2)
+                if stored:                               # the stored key never goes to a new address by a save alone
                     return "", gr.update(), strings["settings_ai_key_new_address"].format(
                         service=strings[f"settings_reader:{value}"], field=strings["settings_ai_field:key"],
                         save=strings[f"settings_ai_save:{value}"])
@@ -8989,7 +8981,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
                 if undo is not None:
                     try:
                         undo()
-                    except Exception:                    # the store holds the key typed: no "type it again" (the review's code-4)
+                    except Exception:                    # the store holds the key typed: no "type it again"
                         return "", _key_line(value, strings), f"{refused} {strings['settings_ai_key_not_undone']}"
                 return "", _key_line(value, strings), refused + again
             if reading and key and not any(changed) and not _touched(tab.file):
@@ -9008,12 +9000,11 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
             """Remove the key from the secrets store of this PC: (the line of the key, a note, the reader, the line of what reads
             now, the answer of the choice). The runner keeps the key it read until it builds its reader again, and a runner started
             without it is refused: so while the settings file names this service as the reader, the parser is written in its place
-            first, which the runner takes at its next pass, and the key is removed only once that write succeeded, so that the
-            file never names a service whose key is gone (the review's keys-miss-1); the note says so, and the answer of the choice
-            under the reader, which may still say that the service was chosen, is emptied (the review's page-8). A write that is
-            refused removes nothing, and the note says that plainly, with why. A removal that fails after the parser was written
-            says first that the assistant reads without AI from its next pass and that the key is still stored (the review's
-            p2-3). A store the PC refuses is said with its folders."""
+            first, which the runner takes at its next pass, and the key is removed only once that write succeeded, so that the file
+            never names a service whose key is gone; the note says so, and the answer of the choice under the reader, which may
+            still say that the service was chosen, is emptied. A write that is refused removes nothing, and the note says that
+            plainly, with why. A removal that fails after the parser was written says first that the assistant reads without AI from
+            its next pass and that the key is still stored. A store the PC refuses is said with its folders."""
             strings = STRINGS[language_now]
             try:
                 if not exploration.key_stored(value, _keys(made_only=True)):
@@ -9035,7 +9026,7 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
                     return (gr.update(), strings["settings_ai_key_kept"].format(service=strings[f"settings_reader:{value}"], why=why),
                             gr.update(), gr.update(), gr.update())
             shown = ("parser", reader_shown(language_now), "") if switched else (gr.update(), gr.update(), gr.update())
-            written = f"{strings['settings_ai_key_still_stored']} " if switched else ""     # the parser written, the key kept (p2-3)
+            written = f"{strings['settings_ai_key_still_stored']} " if switched else ""     # the parser written, the key kept
             try:
                 _keys().delete(exploration.KEYS[value])
             except StoreRefused as error:
@@ -9064,9 +9055,9 @@ def _ai_section(gr, app, language, tab: _Tab, tenant, client, mailbox, account_s
     known_first.input(save_template_first, inputs=[known_first, language], outputs=[known_first, reader_note], show_progress="hidden",
                       api_visibility="private")
     app.load(services_opened, inputs=language, outputs=[*(box for block in blocks for box in block.fields), *(block.line for block in blocks)])
-    changes = []                                 # the events after which the redesign's rows and folds are read again
+    changes = []                                 # the events after which the status rows and the folds are read again
     for value, block in zip(exploration.SERVICES, blocks):
-        # not in the page's API (the gate's K2): only the page's own buttons call them
+        # not in the page's API: only the page's own buttons call them
         changes.append(block.save.click(service_save(value), inputs=[*block.fields, block.key, language], outputs=[block.key, block.line, block.answer],
                                         api_visibility="private"))
         changes.append(block.remove.click(key_remove(value), inputs=language, outputs=[block.line, block.answer, reader, reader_state, reader_note],
@@ -9093,7 +9084,7 @@ class _Reader(NamedTuple):
                                                  # line and the note, after a save elsewhere (reader_refreshed)
     changes: tuple = ()                          # the saves of the two services' blocks, the removals of their keys, the sign-in
                                                  # for Copilot and the choice of the reader with its line: the events after which
-                                                 # the status rows and the steps' labels of the settings redesign are read again
+                                                 # the status rows and the steps' labels of "Postvak en AI" are read again
 
 
 class _ServiceBlock(NamedTuple):
@@ -9117,16 +9108,16 @@ def _service_block(gr, value: str, strings: dict[str, str]) -> _ServiceBlock:
         with gr.Row():
             fields += [gr.Textbox(label=strings[FIELD_LABELS[field]], placeholder=exploration.EXAMPLES.get(field), elem_id=f"settings-{field}")
                        for field in group]
-    # a box for a key that the browser does not correct or capitalise (the review's keys-5): the page library applies spellcheck,
-    # autocorrect and autocapitalize of html_attributes, but renders a password box with an empty autocomplete and does not apply
-    # the one given here, so the page's load script sets autocomplete "new-password" on it (PAGE_JS of aid/review/look.py, code-1)
+    # a box for a key that the browser does not correct or capitalise: the page library applies spellcheck, autocorrect and
+    # autocapitalize of html_attributes, but renders a password box with an empty autocomplete and does not apply the one given
+    # here, so the page's load script sets autocomplete "new-password" on it (PAGE_JS of aid/review/look.py)
     key = gr.Textbox(label=strings["settings_ai_field:key"], value="", type="password", elem_id=f"settings-{value}-key",
                      html_attributes=gr.InputHTMLAttributes(autocomplete="new-password", spellcheck=False, autocorrect="off",
                                                             autocapitalize="off"))
     line = gr.Markdown("", elem_id=f"settings-{value}-key-line")
     with gr.Row():
         save = gr.Button(strings[f"settings_ai_save:{value}"])
-        # its name for a screen reader names the service (PAGE_JS of aid/review/look.py, the gate's P5)
+        # its name for a screen reader names the service (PAGE_JS of aid/review/look.py)
         remove = gr.Button(strings["settings_ai_key_remove"], elem_id=f"settings-{value}-remove")
     answer = gr.Markdown("", elem_id=f"settings-{value}-note", elem_classes=["answer"])
     return _ServiceBlock(heading, help_line, fields, key, line, save, remove, answer)
@@ -9134,15 +9125,15 @@ def _service_block(gr, value: str, strings: dict[str, str]) -> _ServiceBlock:
 
 def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
                        clock: Callable[[], datetime], ticker=None) -> tuple:
-    """The section "Stand van de assistent" of the settings tab and its events, its last (see the module docstring): the lines of the
-    assistant's state (_assistant_lines), "Stand van de assistent vernieuwen", the last status.LOG_LINES lines of runner.log, the
-    newest first, in a box that cannot be edited, and the line that says whom they are for. They are read from the files of this PC
-    by aid/review/status.py when the section is selected, at a press of its button and after the strip's button of the tab
+    """The section "Stand van de assistent" of the settings tab and its events, its last (see the module docstring): the lines of
+    the assistant's state (_assistant_lines), "Stand van de assistent vernieuwen", the last status.LOG_LINES lines of runner.log,
+    the newest first, in a box that cannot be edited, and the line that says whom they are for. They are read from the files of this
+    PC by aid/review/status.py when the section is selected, at a press of its button and after the strip's button of the tab
     "Beoordelen" (assistant_shown), never from Microsoft. tab is what the settings tab is built with (its settings file), read gives
     the settings in the file (or those in use), and clock the time of the page's Deps in the local time of this PC; ticker is the
-    page's gr.Timer, at whose tick the status rows of the redesign are read again (assistant_status_followed), as the rail is. Returns (the
-    section, its four blocks, the function that gives its lines and its log in a language), for the language switch of
-    _settings_tab, and the function that reads the section again once an event of another tab has run (read_after), for build_app."""
+    page's gr.Timer, at whose tick the status rows are read again (assistant_status_followed), as the rail is. Returns (the section,
+    its four blocks, the function that gives its lines and its log in a language), for the language switch of _settings_tab, and the
+    function that reads the section again once an event of another tab has run (read_after), for build_app."""
     first = STRINGS["nl"]
 
     def texts(language_now: str) -> tuple[str, str]:
@@ -9170,9 +9161,9 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
         return STRINGS[language_now]["assistant_refreshed"].format(time=clock().strftime("%H:%M"))
 
     def assistant_status_shown(language_now: str):
-        """The status rows of the section (assistant_status_html), in the language, read from the files of this PC as today's lines
-        are read: when the section is selected, at a press of its button, after the strip's button of "Beoordelen" and at the
-        language switch. A file that cannot be read leaves the rows as they are."""
+        """The status rows of the section (assistant_status_html), in the language, read from the files of this PC as the lines of
+        the state (assistant_shown) are read: when the section is selected, at a press of its button, after the strip's button of
+        "Beoordelen" and at the language switch. A file that cannot be read leaves the rows as they are."""
         strings = STRINGS[language_now]
         try:
             settings, now = read(strings)[0], clock()
@@ -9190,8 +9181,7 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
         return gr.update() if isinstance(rows, dict) or rows == rows_now else rows
 
     with gr.Tab(first["settings_section:assistant"], id="assistent") as section:
-        # the settings redesign (Task 7): the state as status rows under a lead; today's lines stay, hidden, as what today's
-        # handlers write
+        # the state as status rows under a lead; the lines of the state stay, hidden, as what their handlers write
         status = gr.HTML(f'<p class="ia-state-lead">{escape(first["assistant_lead"])}</p>', elem_id="assistant-status",
                          apply_default_css=False, container=False, padding=False)
         lines = gr.Markdown("", elem_id="assistant-lines", elem_classes=["ia-hidden-carrier"])
@@ -9224,22 +9214,22 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
 
 def assistant_status_html(settings: Settings, state: aid_status.Assistant, lines: list[aid_status.CaseLine], now: datetime,
                           strings: dict[str, str]) -> str:
-    """The section "Stand van de assistent" in the settings redesign (Task 7) as HTML: its lead, then the facts of today's lines
-    (_assistant_lines) as status rows (status_row of aid/review/rows.py), in the language of `strings`, every text escaped:
-    - "Laatste ronde": "Loopt" with the time of the runner's last pass; "Staat stil" or "Nog geen ronde" as a problem, with today's
-      sentence of what to do;
+    """The section "Stand van de assistent" as HTML: its lead, then the facts of the lines of the state (_assistant_lines) as status
+    rows (status_row of aid/review/rows.py), in the language of `strings`, every text escaped:
+    - "Laatste ronde": "Loopt" with the time of the runner's last pass; "Staat stil" or "Nog geen ronde" as a problem, with the
+      line's sentence of what to do;
     - "De starter": "Draait" with since when and how often it started the assistant; "Draait niet" as information (the assistant may
-      have been started by hand); "Gestopt na fouten" as a problem, with today's sentence, when it gave the runner up;
-    - "STOP-bestand", only while one stands next to the settings file: "Aanwezig", a problem, with today's sentence;
+      have been started by hand); "Gestopt na fouten" as a problem, with the line's sentence, when it gave the runner up;
+    - "STOP-bestand", only while one stands next to the settings file: "Aanwezig", a problem, with the line's sentence;
     - "Postvak": the state of the work mailbox in the word and the tone of the rail (rail_facts, rail_marks of aid/review/rail.py) with
-      today's sentence of the mailbox (_trigger_text in DAY_FORM), after today's sentence of a lapse while the sign-in has lapsed;
-    - "Documenten lezen": what reads the documents, done; a problem with today's line (_reader_text) while status.problems holds a
-      problem of reading (copilot_down, copilot_refused, service_wait); information with that line while it tells something else,
+      the sentence of the mailbox (_trigger_text in DAY_FORM), after the line's sentence of a lapse while the sign-in has lapsed;
+    - "Documenten lezen": what reads the documents, done; a problem with the reader's line (_reader_text) while status.problems holds
+      a problem of reading (copilot_down, copilot_refused, service_wait); information with that line while it tells something else,
       such as cases that failed for Copilot in the last days while the runner counts no refusal now;
     - "Wachten op Copilot" (or on the exploration service that reads), only while purchase orders wait for it: how many, and which,
       oldest first, each once;
-    - "Beveiligde opslag", only while the PC refuses the store of the sign-in: "Geweigerd", a problem, with today's sentence.
-    So every problem that today's lines set in bold (status.problems) is a row in the tone of a problem, never told by colour alone."""
+    - "Beveiligde opslag", only while the PC refuses the store of the sign-in: "Geweigerd", a problem, with the line's sentence.
+    So every problem that those lines set in bold (status.problems) is a row in the tone of a problem, never told by colour alone."""
     from aid.review.look import SERVICE_NAMES
     from aid.review.rail import mark_word
     from aid.review.rows import status_row
@@ -9308,11 +9298,11 @@ def _sending_account(tab: _Tab, settings: Settings, accounts: dict[tuple[str, st
 
 
 def _refusal_text(error: Exception, strings: dict[str, str], key: str = "settings_store_refused") -> str:
-    """Why no account can be made, for the line under a button (finding 2 of the owner's test): a store of the sign-in that lies
-    inside a git work tree by its folder and the folder that holds .git, and one made by another Windows user or in another kind of
-    session by its folder, each shown as it is (_literal) and with what to do; any other failure by the fixed line, which names
-    nothing of the error. The folders are shown on the settings tab of this PC only, which a public link does not offer. With
-    `key` "settings_key_refused", the same of the same store as the keeper of the keys of the two exploration services."""
+    """Why no account can be made, for the line under a button: a store of the sign-in that lies inside a git work tree by its
+    folder and the folder that holds .git, and one made by another Windows user or in another kind of session by its folder, each
+    shown as it is (_literal) and with what to do; any other failure by the fixed line, which names nothing of the error. The
+    folders are shown on the settings tab of this PC only, which a public link does not offer. With `key` "settings_key_refused",
+    the same of the same store as the keeper of the keys of the two exploration services."""
     if isinstance(error, StoreRefused) and error.directory is not None:
         if error.work_tree is not None:
             return strings[f"{key}_git"].format(store=_literal(str(error.directory)), work_tree=_literal(str(error.work_tree)))
@@ -9326,7 +9316,7 @@ def _keys(made_only: bool = False):
     Microsoft sign-in in default_secrets_dir(), from which the runner reads them too, made at its first use, so that a store the PC
     refuses is said where it is used (_refusal_text) and nothing is made before. With made_only, a look at it that makes no folder
     and no file (KeyLook of aid/connections/secrets.py, through which the runner reads a key too), so that the page loading, the
-    language switch, a removal and a choice make no store: the store is made by a save of a key alone (the review's page-miss-1)."""
+    language switch, a removal and a choice make no store: the store is made by a save of a key alone."""
     return KeyLook(default_secrets_dir()) if made_only else LazySecretStore(default_secrets_dir())
 
 
@@ -9342,7 +9332,7 @@ def _key_line(value: str, strings: dict[str, str]) -> str:
         return _refusal_text(error, strings, "settings_key_refused")
     except Exception as error:
         return strings["settings_failed"].format(code=type(error).__name__)
-    if stored and getattr(look, "plain", lambda: False)():         # no DPAPI and no keyring: said in plain words (the gate's K4)
+    if stored and getattr(look, "plain", lambda: False)():         # no DPAPI and no keyring: said in plain words
         return strings["settings_ai_key:stored_plain"]
     return strings["settings_ai_key:stored" if stored else "settings_ai_key:none"]
 
@@ -9359,11 +9349,10 @@ def _key_known(value: str) -> bool:
 def _service_form(value: str, values: Mapping[str, str | None], key: str, strings: dict[str, str]) -> str | None:
     """Why the fields and the key typed of a service's block cannot be saved as they are, before anything is sent, kept or written:
     an address in another form than the reader needs (aid/readers/exploration.py: on Microsoft's own host of the service, without a
-    user name or a password), both Foundry addresses, a name of Foundry's resource that is no bare name (the gate's K1), such as an
-    address that belongs in the field of the full address (the review's page-4), or a key with
-    a space, a line end or a character that is no printable ASCII (the review's keys-6); None when they can. A field left empty is
-    no refusal here: the choice of the service names it. A refusal of a field says that the key typed, if any, must be typed
-    again."""
+    user name or a password), both Foundry addresses, a name of Foundry's resource that is no bare name, such as an address that
+    belongs in the field of the full address, or a key with a space, a line end or a character that is no printable ASCII; None when
+    they can. A field left empty is no refusal here: the choice of the service names it. A refusal of a field says that the key
+    typed, if any, must be typed again."""
     again = f" {strings['settings_ai_key_retype']}" if key else ""
     for field, valid in (("azure_openai_endpoint", exploration.endpoint_address),
                          ("foundry_base_url", lambda address: exploration.service_address(address, exploration.BASE_URL_HOSTS))):
@@ -9389,15 +9378,15 @@ def _new_address(value: str, settings: Settings, values: Mapping[str, str | None
 
 def _form_kind(setting: str) -> str:
     """The sentence of an address in another form than its setting needs: the endpoint of Azure OpenAI, the address of the resource
-    only, without a path or a query ("endpoint_form", the review's page-7); any other address, an https address ("form")."""
+    only, without a path or a query ("endpoint_form"); any other address, an https address ("form")."""
     return "endpoint_form" if setting == "azure_openai_endpoint" else "form"
 
 
 def _touched(path: Path) -> bool:
     """Give the settings file a new modification time, at least two seconds after the one it had, so that a runner that reads it
-    again when that time changes builds its reader again (a key changed in the store alone, the review's keys-1); its content is
-    left as it is. Whether the time moved: a file that cannot be touched is left as it is too, and the runner then takes the new
-    key only at its next start (the review's code-miss-1)."""
+    again when that time changes builds its reader again (a key changed in the store alone); its content is left as it is. Whether
+    the time moved: a file that cannot be touched is left as it is too, and the runner then takes the new key only at its next
+    start."""
     try:
         before = path.stat().st_mtime_ns
         after = max(time.time_ns(), before + 2_000_000_000)
@@ -9427,13 +9416,13 @@ def _service_text(value: str, settings: Settings, error: Exception, strings: dic
     """Why the service of `value` was not chosen, as the answer of the choice says it, in the page's language: a store of the keys
     that the PC refuses with its folders (_refusal_text); a refusal of settings_client (exploration.SettingsRefused) by the field of
     the tab and what to do there (the test mode by its switch, an address with the form it needs, and for Foundry's address beside
-    the other one in the environment the variable, which only its name can say); a Python without
-    the library's client for Foundry; and a service that did not answer the test by its status code, or as not reachable or as no
-    usable answer, with a hint by the field of the tab, never by the service's own words: the key for a 401 or a 403, the address
-    and the deployment for a 404, the address and the network for a service that cannot be reached and for a redirect (3xx, which
-    neither client follows: AzureServiceError, or the Anthropic library's APIStatusError), the deployment, which must be a model
-    that reads documents, for a 400, and to try again later for a timeout, a 429, a 5xx and anything else (the review's page-4).
-    The page's log names the class of such an error and its status code only. Never a value or the key."""
+    the other one in the environment the variable, which only its name can say); a Python without the library's client for Foundry;
+    and a service that did not answer the test by its status code, or as not reachable or as no usable answer, with a hint by the
+    field of the tab, never by the service's own words: the key for a 401 or a 403, the address and the deployment for a 404, the
+    address and the network for a service that cannot be reached and for a redirect (3xx, which neither client follows:
+    AzureServiceError, or the Anthropic library's APIStatusError), the deployment, which must be a model that reads documents, for a
+    400, and to try again later for a timeout, a 429, a 5xx and anything else. The page's log names the class of such an error and
+    its status code only. Never a value or the key."""
     service, save = strings[f"settings_reader:{value}"], strings[f"settings_ai_save:{value}"]
     if isinstance(error, StoreRefused):
         return _why_text(_refusal_text(error, strings, "settings_key_refused"), strings)
@@ -9620,9 +9609,9 @@ def _no_token_text(account: MicrosoftAccount, strings: dict[str, str]) -> str:
 
 def _trigger_text(settings: Settings, strings: dict[str, str], form: str = WHEN_FORM) -> str:
     """The state of the trigger for the settings, from mailbox_state.json (aid/sources/microsoft_mail.py), its times in `form`: that
-    of the tab "Postvak en AI" (_when), or DAY_FORM in the section "Stand van de assistent", whose other lines show a day so. While a
-    folder for orders is set (orders_on), the sentence of that folder follows (_orders_text); without one the text is that of before,
-    byte for byte."""
+    of the tab "Postvak en AI" (_when), or DAY_FORM in the section "Stand van de assistent", whose other lines show a day so. While
+    a folder for orders is set (orders_on), the sentence of that folder follows (_orders_text); without one the mailbox's sentence
+    stands alone."""
     if not trigger_on(settings):
         return strings["settings_trigger_off"]
     state = connection_of(settings)

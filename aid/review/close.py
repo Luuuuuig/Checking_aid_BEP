@@ -77,7 +77,7 @@ def close_case(case: Case, deps: Deps) -> CaseResult:
       line_missing_extra, anything else missing_info), one message per template, rendered as the pipeline renders a question and sent
       through deps.mailer to the address the settings give the supplier; without a mailer it is recorded as "not sent (no mailer)".
       "ask" on the item of a bounce or a silence of a question the run asked itself (asked_by_the_run of aid/pipeline.py) sends that
-      question again, its template and its items, gathered with the others of its template (ruling C4 of the clean-up of Task 44).
+      question again, its template and its items, gathered with the others of its template.
       A question can be asked again (below). "ask" on a cart is not sent, as decide refuses it.
     - An item that asks the buyer to look in Exact, because the write of a change was made and not verified or its outcome is not
       known (the reasons LOOKS of aid/pipeline.py; the item names the entry), is decided by what he saw there. "confirm": the
@@ -107,52 +107,51 @@ def close_case(case: Case, deps: Deps) -> CaseResult:
     Nothing is given to a mailer that has no route (the file mailer that mailer_of gives for want of a way to send, or the
     settings file that cannot be read: "not sent (no mailbox connected)" and the like), and nothing is sent about a case whose
     document cannot be read at that moment, since nobody can say then whether it is a try-out ("not sent (document cannot be
-    read)"); neither is written as a file. In the test mode the guard of the mailer keeps back a question or a request whose To or Cc
-    holds an address that is not one of the owner's own (NotOwnAddress of aid/messaging): it is recorded "not sent (test mode: not
-    your own address)", with the cause "test_mode" and no error text, and nothing of it is sent or written; a request to the approver
-    stopped so stays pending, and keeps the case in review at each close until its addresses are own addresses or the test mode is
-    off. A question goes to the address supplier_address of aid/pipeline.py gives: the supplier's in the settings, else, with
-    sender_as_supplier_address, the sender the case kept (P26), its record then holding "address_from": "sender". A supplier
-    without either gives "not sent (no address for the supplier)", with the cause "no_address".
-    In each case nothing is recorded as asked, the case stays in review, and it gets a review item without a finding, once: "message
-    not sent", or "no address for the supplier"; a later failure of the same question gives that item the reason of the latest one
-    (ruling C7 of the clean-up of Task 44). Step 09 keeps which item belongs to which message (the changes of a request under
-    "reapproval_pending", the template of a question under "unsent_questions"), and the next close sends the message again (a request
-    with the changes it makes itself). Once it is sent, that review item is settled without a decision of its own, and so is the item
-    of a question when no item asks it any more (the buyer decided the item otherwise): the saved result marks it "settled", and the
-    review page and the digest leave it out. A mailer that could not confirm the hand-over (HandOverUnconfirmed) leaves the message
-    recorded as sent, with "unconfirmed" true and the id it carries, and in sent.jsonl: it counts as asked, the case waits, and
-    nothing is sent a second time. Nothing about a case made from a try-out is sent (aid/tryout_mark.py): a question or a request of
-    such a case is recorded "not sent (try-out document: nothing is sent)" without asking the mailer; the request counts as settled,
-    and a question keeps the case in review, its item on "ask" not carried out (decide refuses "ask" on such a case, so only a
+    read)"); neither is written as a file. In the test mode the guard of the mailer keeps back a question or a request whose To
+    or Cc holds an address that is not one of the owner's own (NotOwnAddress of aid/messaging): it is recorded "not sent (test
+    mode: not your own address)", with the cause "test_mode" and no error text, and nothing of it is sent or written; a request
+    to the approver stopped so stays pending, and keeps the case in review at each close until its addresses are own addresses
+    or the test mode is off. A question goes to the address supplier_address of aid/pipeline.py gives: the supplier's in the
+    settings, else, with sender_as_supplier_address, the sender the case kept, its record then holding "address_from": "sender".
+    A supplier without either gives "not sent (no address for the supplier)", with the cause "no_address". In each case nothing
+    is recorded as asked, the case stays in review, and it gets a review item without a finding, once: "message not sent", or
+    "no address for the supplier"; a later failure of the same question gives that item the reason of the latest one. Step 09
+    keeps which item belongs to which message (the changes of a request under "reapproval_pending", the template of a question
+    under "unsent_questions"), and the next close sends the message again (a request with the changes it makes itself). Once it
+    is sent, that review item is settled without a decision of its own, and so is the item of a question when no item asks it
+    any more (the buyer decided the item otherwise): the saved result marks it "settled", and the review page and the digest
+    leave it out. A mailer that could not confirm the hand-over (HandOverUnconfirmed) leaves the message recorded as sent, with
+    "unconfirmed" true and the id it carries, and in sent.jsonl: it counts as asked, the case waits, and nothing is sent a
+    second time. Nothing about a case made from a try-out is sent (aid/tryout_mark.py): a question or a request of such a case
+    is recorded "not sent (try-out document: nothing is sent)" without asking the mailer; the request counts as settled, and a
+    question keeps the case in review, its item on "ask" not carried out (decide refuses "ask" on such a case, so only a
     decision written before that refusal comes here).
 
     A question and its item. The question about an item is the latest one sent that names the item: messages/sent.jsonl keeps
     the items a close's question is about ("item_ids"), so that this is known also after a close that was cut off before its
-    record was saved (ruling C2 of the clean-up of Task 44), and the result's message records name them too. It is out while it
-    waits for a reply of its own and no escalation covers it, or bounced and was not shown to the buyer yet (outstanding_questions
-    of aid/messaging: a reply belongs to the question it names, so the reply to one question does not answer another). While its
-    question is out, the item's "ask" stands: a later close leaves it, and "ask" chosen once more on it sends nothing new, also when
-    no record of a close shows that it was asked. Once the question has ended (answered, bounced and shown, or without an answer
-    in time) the "ask" is over and the item is undecided again, as the page shows it (standing_decisions). A decision made after
-    that is a new one, also "ask" again: the close sends the question again, as a new question with a wait of its own. Which
-    decision is new is told by its line in decisions.jsonl: each close keeps the number of the last line it read
-    ("decisions_read"), and the end of a question keeps the number of the last line at that moment (question_ends of
-    aid/messaging: a reply's entry in the audit record, an escalation's line). An "ask" recorded before the item's question ended
-    is over with it, also one written while the question was out (a tick on the row, another choice and back; ruling C1 of the
-    clean-up of Task 44).
+    record was saved, and the result's message records name them too. It is out while it waits for a reply of its own and no
+    escalation covers it, or bounced and was not shown to the buyer yet (outstanding_questions of aid/messaging: a reply belongs
+    to the question it names, so the reply to one question does not answer another). While its question is out, the item's "ask"
+    stands: a later close leaves it, and "ask" chosen once more on it sends nothing new, also when no record of a close shows
+    that it was asked. Once the question has ended (answered, bounced and shown, or without an answer in time) the "ask" is over
+    and the item is undecided again, as the page shows it (standing_decisions). A decision made after that is a new one, also
+    "ask" again: the close sends the question again, as a new question with a wait of its own. Which decision is new is told by
+    its line in decisions.jsonl: each close keeps the number of the last line it read ("decisions_read"), and the end of a
+    question keeps the number of the last line at that moment (question_ends of aid/messaging: a reply's entry in the audit
+    record, an escalation's line). An "ask" recorded before the item's question ended is over with it, also one written while
+    the question was out (a tick on the row, another choice and back).
 
     When every review item is decided "confirm" or "keep", nothing stopped or held the close and no question is open, the case
-    closes: on a confirmation with a PO number the document is attached and the status set from Besteld to Bevestigd, as R01 makes
-    them (each unless it was made already). A question is open when a question of messages/sent.jsonl that this close did not send
-    itself (the run's, or an earlier close's) is still out, whether or not the result's messages hold its record (ruling C2 of the
-    clean-up of Task 44: a run cut off behind its question): the supplier may still answer, so the PO is not confirmed, and none
-    of the operations that the answer was to allow is made. The status is review when the
-    close stopped, a message could not be sent, or an item is undecided (an "ask" that is over among them) or unresolved; else
-    waiting when an item is on "ask" or a question is open (escalate_pending then ends its wait as it ends any other, and puts the
-    case back in review); else closed. So a case waits only while a question of it is out. When a reply or a bounce filed with the
-    case cannot be read at that moment, nobody can say which questions are out: the close then does nothing, the case stays in
-    review, and its record says so ("unread_reply").
+    closes: on a confirmation with a PO number the document is attached and the status set from Besteld to Bevestigd, as R01
+    makes them (each unless it was made already). A question is open when a question of messages/sent.jsonl that this close did
+    not send itself (the run's, or an earlier close's) is still out, whether or not the result's messages hold its record (as
+    after a run that was cut off behind its question): the supplier may still answer, so the PO is not confirmed, and none of
+    the operations that the answer was to allow is made. The status is review when the close stopped, a message could not be
+    sent, or an item is undecided (an "ask" that is over among them) or unresolved; else waiting when an item is on "ask" or a
+    question is open (escalate_pending then ends its wait as it ends any other, and puts the case back in review); else closed.
+    So a case waits only while a question of it is out. When a reply or a bounce filed with the case cannot be read at that
+    moment, nobody can say which questions are out: the close then does nothing, the case stays in review, and its record says
+    so ("unread_reply").
 
     The saved result keeps its review items (and gets the items of the messages not sent), the status, the new writes and messages,
     the error and its digest line. Before it is written back the saved result is read again, after the messages were sent and once
@@ -598,7 +597,7 @@ class _Close:
         else:
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({UNADDRESSED})", cause=NO_ADDRESS)
-        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
+        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so
         try:
             sent = route.send(message)            # through the route judged: a second look might give the file mailer of no route
         except NotOwnAddress:                     # the test mode: an address of the message is none of the owner's own
@@ -616,7 +615,7 @@ class _Close:
 
     def unsent_for(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], cause: str, **whence: str) -> str:
         """Record a message that the close did not give to the mailer, for this cause, and hold the case in review; `whence` says
-        where its address came from, when it was the sender a case kept (P26)."""
+        where its address came from, when it was the sender a case kept."""
         self.held = True
         return self.record(template, items, finding_ids, item_ids, f"not sent ({_NOT_SENT_WORDS.get(cause, cause)})", cause=cause, **whence)
 
@@ -702,12 +701,11 @@ class _Close:
 def standing_decisions(case: Case, working_days: int) -> dict[str, dict]:
     """The decisions that stand on the review items of a case, by item id, as the page shows them: the last decision of each
     item (decisions.jsonl), without an "ask" that is over. An "ask" is over when a close dealt with it (it sent the question, or
-    found one out already), or it was recorded before the item's question ended (ruling C1 of the clean-up of Task 44), and the
-    question about the item is no longer out, with the wait of `working_days`: answered, bounced and shown to the buyer, or
-    without an answer in time. The item then has no choice, and what the buyer chooses next is a new
-    decision, also "ask" once more, which the next close sends as a new question. While the question is out the "ask" stands. A
-    case whose records or messages cannot be read at this moment shows its last decisions as they are; a decisions file that
-    cannot be read raises ValueError (_decisions of aid/review/app.py)."""
+    found one out already), or it was recorded before the item's question ended, and the question about the item is no longer
+    out, with the wait of `working_days`: answered, bounced and shown to the buyer, or without an answer in time. The item then
+    has no choice, and what the buyer chooses next is a new decision, also "ask" once more, which the next close sends as a new
+    question. While the question is out the "ask" stands. A case whose records or messages cannot be read at this moment shows
+    its last decisions as they are; a decisions file that cannot be read raises ValueError (_decisions of aid/review/app.py)."""
     decisions, lines, _ = _decision_log(case)
     try:
         asked, messages = _asked_before(_records(case)), _saved_result(case).messages
@@ -738,12 +736,11 @@ def _asked_before(records: list[dict]) -> dict[str, tuple[dict, int | None]]:
 
 def _dealt_with(decision: dict | None, line: int | None, asked: tuple[dict, int | None] | None, ended: int | None = None) -> bool:
     """Whether the last decision of an item, which stands on this line of decisions.jsonl, is an "ask" that is over with the
-    item's question or that a close dealt with already. Over: the item's question has ended, and the decision was recorded before
-    it did (`ended`, the number of the last line of decisions.jsonl when it ended; None while it is out, or when its end was not
-    noted), also when it was written while that question was out (ruling C1 of the clean-up of Task 44). Dealt with
-    (_asked_before): the decision was among the lines that close had read. A decision made after both is a new one, also when it
-    is "ask" again. For a close that kept no line number, the decision is the one it carried out when the two are the same
-    record."""
+    item's question or that a close dealt with already. Over: the item's question has ended, and the decision was recorded
+    before it did (`ended`, the number of the last line of decisions.jsonl when it ended; None while it is out, or when its end
+    was not noted), also when it was written while that question was out. Dealt with (_asked_before): the decision was among the
+    lines that close had read. A decision made after both is a new one, also when it is "ask" again. For a close that kept no
+    line number, the decision is the one it carried out when the two are the same record."""
     if decision is None or decision["decision"] != "ask":
         return False
     if ended is not None and line is not None and line <= ended:

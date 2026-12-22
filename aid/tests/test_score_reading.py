@@ -20,7 +20,7 @@ SPEC_DIR = REPO_ROOT / "aid" / "madeup" / "spec"
 CASES = [(spec.case_id, "confirmation" if spec.confirmation else "cart") for spec in load_specs(SPEC_DIR)]    # MU01 to MU20, CART01, CART02
 
 
-# --- the tests of the brief ---
+# --- a perfect reading with one value changed, and the choice of a model ---
 
 def test_score_reading_counts(madeup_out):
     exp = expected_fields(Path("aid/madeup/spec/MU01.json"))

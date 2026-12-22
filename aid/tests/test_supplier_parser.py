@@ -23,7 +23,7 @@ CELLS = ("item_code", "description", "quantity", "unit", "unit_price", "price_ba
 def by_name(n): return next(t for t in load_templates() if t.name == n)
 
 
-# --- the tests of the brief ---
+# --- a table in Dutch, a table in German, prose in English, a scan, and two codes on one line ---
 
 @pytest.mark.parametrize("case,layout", [("MU01", "table_nl"), ("MU14", "table_de"), ("MU02", "text_en")])
 def test_parser_reads_layout(madeup_out, case, layout):

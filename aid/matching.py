@@ -2,11 +2,11 @@
 
 match_lines pairs the lines of a document (a confirmation or a cart page) with the lines of the PO version it answers. A
 Pair holds PO lines and the document lines that answer them, the rule that paired them (its basis), how sure that rule is
-(its confidence) and the kind of pair in the words of the scoring manual (section 2): matched (one document line answers
-one PO line), split (several document lines answer one PO line) or merged (one document line answers several PO lines).
-The rules are tried in this order, each on the lines the rules before it left. Each document line ends in exactly one
-place: one pair, one uncertain pair or extra_doc. Each PO line ends in one pair, in unmatched_po, or in the uncertain
-pairs of the document lines whose candidate it is, which can be several; a PO line in a pair is in no uncertain pair.
+(its confidence) and the kind of pair: matched (one document line answers one PO line), split (several document lines
+answer one PO line) or merged (one document line answers several PO lines). The rules are tried in this order, each on
+the lines the rules before it left. Each document line ends in exactly one place: one pair, one uncertain pair or
+extra_doc. Each PO line ends in one pair, in unmatched_po, or in the uncertain pairs of the document lines whose
+candidate it is, which can be several; a PO line in a pair is in no uncertain pair.
 
 A line's code is norm_code of its item code (the value, else the printed text). A text holds a PO code when the printed
 code of a PO line stands in it as a whole word, in any case, outside every longer PO code it holds: the longest are found

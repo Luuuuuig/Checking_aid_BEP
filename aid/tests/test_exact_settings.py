@@ -237,7 +237,7 @@ def test_check_asks_the_reader_itself_last(tmp_path, monkeypatch):
 
 
 def test_the_trial_reads_the_pdf_once(monkeypatch):
-    """Ruling L5: one extraction of the text of the PDF for a whole trial read, the reader's own refusals included."""
+    """One extraction of the text of the PDF for a whole trial read, the reader's own refusals included."""
     import aid.readers.pdf_text as pdf_text
     import aid.readers.po_pdf as po_pdf
     import aid.review.exact_settings as exact
@@ -289,7 +289,7 @@ def test_the_trial_says_whether_the_total_can_be_worked_out(tmp_path, madeup_out
     assert (scan.document, scan.problems, scan.warnings, scan.total) == (None, [NL["exact_problem:scan"]], [], False)
 
 
-# --- what the reader would meet (amendments 2 and 5) ---
+# --- what the reader would meet ---
 
 def test_a_sample_that_would_be_taken_for_a_confirmation_is_named_by_its_line(tmp_path):
     """With a layout set, a PDF whose first page holds a confirmation keyword on a line above the title row is taken for a
@@ -303,7 +303,7 @@ def test_a_sample_that_would_be_taken_for_a_confirmation_is_named_by_its_line(tm
     below = anders(tmp_path, lambda pages: setattr(pages[0][-1].texts[0], "text", "Stuur ons uw orderbevestiging"), "below.pdf")
     assert not titled_confirmation(layout_first_page(below), ANDERS_LAYOUT) and check(below, ANDERS_LAYOUT, "nl") == []
     assert NL["exact_problem:confirmation"].startswith("Regel {line} van de eerste pagina, boven de kopregel, bevat een woord van een "
-                                                       "orderbevestiging")                # amendment 2 with ruling L4's name of the line
+                                                       "orderbevestiging")                # the line is named as one of the first page
 
 
 def test_the_reading_names_the_refusals_and_warnings_of_the_reader_by_the_setting(tmp_path):
@@ -326,7 +326,7 @@ def test_the_reading_names_the_refusals_and_warnings_of_the_reader_by_the_settin
 
 
 def test_two_numbers_after_the_label_are_named_by_their_lines_and_a_longer_label_reads_one(tmp_path):
-    """Ruling L7: the problem names the lines of the first page's table, and the later pages, that hold the different numbers, and says
+    """The problem names the lines of the first page's table, and the later pages, that hold the different numbers, and says
     that a longer text before the number reads the one line that holds the purchase order number. A title "Bestelling 1/2" above
     "Bestelling: IB-2600417", and "Bestelling 2/2" on page 2: the label "Bestelling" reads three numbers, "Bestelling:" one."""
     def titled(pages):
@@ -352,7 +352,7 @@ def test_two_numbers_after_the_label_are_named_by_their_lines_and_a_longer_label
 
 
 def test_a_line_of_the_first_page_and_an_order_line_are_named_apart(tmp_path):
-    """Ruling L4: a line of the first page's table is "Regel n van de eerste pagina"; an order line keeps "Regel n", its own number."""
+    """A line of the first page's table is "Regel n van de eerste pagina"; an order line keeps "Regel n", its own number."""
     def edited(pages):
         without_cell(pages[0][8], "Artikel")                                  # order line 2 without its item code
         pages[0].append(Row([Text(0, "Vermeld de inkooporder op elke factuur.")]))       # line 11 of page 1: the label, no number
@@ -369,24 +369,24 @@ def test_a_line_of_the_first_page_and_an_order_line_are_named_apart(tmp_path):
                                                                                    "Line {line}: no quantity read.")
 
 
-# --- numbers (ruling L1) ---
+# --- numbers and their decimal mark ---
 
 def erp(pdf: Path, numbers: str) -> PoLayout:
-    """The layout of the review's ERP report with the number convention chosen."""
+    """The layout of the made-up ERP report with the number convention chosen."""
     layout, problems = layout_from_form(ERP_FORM | {"numbers": numbers}, ERP_MEANINGS, "nl")
     assert problems == {}, problems
     return layout
 
 
 def column(pdf: Path, numbers: str, field: str) -> list[str]:
-    """One column of the reading of a sample of the review, as the table of order lines shows it."""
+    """One column of the reading of a sample report, as the table of order lines shows it."""
     layout = erp(pdf, numbers)
     header, lines = reading_shown(trial(pdf, layout, "nl").document, "nl", layout)
     return [line[line_headers("nl", layout).index(NL[f"exact_meaning:{field}"])] for line in lines]
 
 
 def test_a_number_reads_as_it_will_be_filed_in_plain_digits_with_the_printed_text_in_brackets():
-    """Ruling L1 (a): one is "1 (1.000)", a thousand "1000 (1.000)", twelve and a half "12.5 (12,50)": a number never reads as a
+    """One is "1 (1.000)", a thousand "1000 (1.000)", twelve and a half "12.5 (12,50)": a number never reads as a
     printed text that means another number."""
     c01, c02, c03 = (SAMPLES / name for name in ("c01_dutch_numbers.pdf", "c02_english_numbers.pdf", "c03_three_decimals.pdf"))
     assert column(c01, "comma", "quantity") == ["1000 (1.000)", "2500 (2.500)", "1000 (1.000)"]          # the right convention
@@ -400,7 +400,7 @@ def test_a_number_reads_as_it_will_be_filed_in_plain_digits_with_the_printed_tex
 
 
 def test_a_number_printed_in_the_other_convention_names_its_column_and_refuses_the_save():
-    """Ruling L1 (b): a number printed with exactly two digits after a comma while the convention is the point, or after a point while
+    """A number printed with exactly two digits after a comma while the convention is the point, or after a point while
     it is the comma, gives a problem that names the column and the convention that fits."""
     c01, c02, c03 = (SAMPLES / name for name in ("c01_dutch_numbers.pdf", "c02_english_numbers.pdf", "c03_three_decimals.pdf"))
     assert check(c01, erp(c01, "point"), "nl") == [NL["exact_problem:convention_comma"].format(column="Prijs")]
@@ -426,7 +426,7 @@ def test_a_number_printed_in_the_other_convention_names_its_column_and_refuses_t
 # --- the sample and the helpers it is read with ---
 
 def test_a_pdf_that_cannot_be_opened_raises_an_error_of_its_own(tmp_path):
-    """Ruling L11: a PDF cut short (half downloaded) cannot be opened; the block's functions say so with SampleUnreadable, which the
+    """A PDF cut short (half downloaded) cannot be opened; the block's functions say so with SampleUnreadable, which the
     page names by its own sentence."""
     cut = tmp_path / "cut.pdf"
     cut.write_bytes(ANDERS_PO.read_bytes()[:1500])
@@ -440,7 +440,7 @@ def test_a_pdf_that_cannot_be_opened_raises_an_error_of_its_own(tmp_path):
 
 
 def test_the_helpers_the_block_uses_have_public_names_and_the_old_names_stay():
-    """Ruling L13: the block imports no private name of the reader or the store; the private names stay as aliases of the public ones."""
+    """The block imports no private name of the reader or the store; the private names stay as aliases of the public ones."""
     import aid.po_store as po_store
     import aid.readers.po_pdf as po_pdf
     import aid.review.exact_settings as exact
@@ -450,7 +450,7 @@ def test_the_helpers_the_block_uses_have_public_names_and_the_old_names_stay():
     assert po_store._total is po_store.po_total
     source = Path(exact.__file__).read_text(encoding="utf-8")
     assert not re.search(r"from aid\.(readers\.po_pdf|po_store) import \(?[^)]*\b_\w", source)
-    assert first_page(ANDERS_PO).splitlines()[5] == "Bestelnummer: IB-2600417 Besteldatum: 03-11-2026"     # the reader reads as before
+    assert first_page(ANDERS_PO).splitlines()[5] == "Bestelnummer: IB-2600417 Besteldatum: 03-11-2026"     # the reader reads the page all the same
 
 
 # --- the state of the connection ---
@@ -508,9 +508,9 @@ def test_the_state_lines_hold_counts_and_no_content(tmp_path, madeup_out):
 
 
 def test_the_state_says_how_many_changes_are_still_to_enter_in_exact(tmp_path, madeup_out):
-    """Amendment 1(b) of Task 33: Task 34's state line, "Nog in te voeren in Exact: {n}.", is the last of the state lines and counts as
-    the tab "In Exact invoeren" counts: the open changes of <cases_root>/prepared (aid/execution/by_hand.py); "?" while that list cannot
-    be read. It names no change."""
+    """The state line "Nog in te voeren in Exact: {n}." is the last of the state lines and counts as the tab "In Exact invoeren"
+    counts: the open changes of <cases_root>/prepared (aid/execution/by_hand.py); "?" while that list cannot be read. It names no
+    change."""
     prepared = tmp_path / "cases" / "prepared"
     d = deps(tmp_path, madeup_out, writer=PreparedWriter(prepared))
     settings = d.settings.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox"})
@@ -528,10 +528,10 @@ def test_the_state_says_how_many_changes_are_still_to_enter_in_exact(tmp_path, m
     assert (NL["exact_state_to_enter"], EN["exact_state_to_enter"]) == ("Nog in te voeren in Exact: {n}.", "Still to enter in Exact: {n}.")
 
 
-# --- the texts of the amendments ---
+# --- labels of several words, the senders, the help of the end text, and the strings of the block ---
 
 def test_a_label_of_several_words_is_taken_and_the_help_says_so(tmp_path):
-    """Amendment 1: a label may be several words, matched as a phrase, and the help of the label fields says so."""
+    """A label may be several words, matched as a phrase, and the help of the label fields says so."""
     phrase = anders(tmp_path, lambda pages: setattr(pages[0][5].texts[0], "text", "Bestelling nr. IB-2600417"), "phrase.pdf")
     layout, problems = layout_from_form(ANDERS_FORM | {"po_label": "Bestelling  nr."}, ANDERS_MEANINGS, "nl")
     assert problems == {} and layout.po_label == "Bestelling  nr." and check(phrase, layout, "nl") == []
@@ -545,7 +545,7 @@ def test_a_label_of_several_words_is_taken_and_the_help_says_so(tmp_path):
 
 
 def test_the_senders_are_checked_as_the_settings_check_them_and_the_help_advises_to_fill_them_in():
-    """Amendment 3: whatever the field takes, the settings take, and the help says why to fill it in."""
+    """Whatever the field takes, the settings take, and the help says why to fill it in."""
     for text in ("inkoop@example.org", "example.org, @example.com", "a.b+c@sub.example.org"):
         senders, problem = senders_from(text, "nl")
         assert problem is None and Settings.model_validate(SETTINGS.model_dump() | {"po_senders": senders}).po_senders == senders, text
@@ -562,7 +562,7 @@ def test_the_senders_are_checked_as_the_settings_check_them_and_the_help_advises
 
 
 def test_the_help_of_the_end_text_names_the_row_under_the_last_line_and_the_page_subtotal():
-    """Amendment 4, with the Dutch word written with its diaeresis, as the page writes such words."""
+    """The help of the end text, with the Dutch word "beëindigt" written with its diaeresis, as the page writes such words."""
     assert NL["exact_help:table_end"] == ("Neem de hele tekst over van de regel direct onder de laatste orderregel, bijvoorbeeld de totaalregel. "
                                           "Een subtotaal per pagina met dezelfde tekst beëindigt de tabel op die pagina.")
     assert EN["exact_help:table_end"] == ("Copy the whole text of the row right under the last order line, for example the total row. A subtotal "
@@ -571,14 +571,14 @@ def test_the_help_of_the_end_text_names_the_row_under_the_last_line_and_the_page
 
 
 def test_the_strings_of_the_block_stand_together():
-    """Amendment 7: the block's strings are one block in each language, so that a merge with another task's strings adds both."""
+    """The block's strings are one block in each language, so that a merge with a change of other strings keeps both."""
     for strings in (NL, EN):
         keys = list(strings)
         mine = [n for n, key in enumerate(keys) if key.startswith("exact_")]
         assert mine and mine == list(range(mine[0], mine[-1] + 1))
 
 
-# --- the number recognition of part 1, and the cases that wait for their purchase order (Task 36) ---
+# --- the number recognition of part 1, and the cases that wait for their purchase order ---
 
 from aid.review.close import cases_waiting_for_po  # noqa: E402
 from aid.review.exact_settings import pattern_from, pattern_parts  # noqa: E402
@@ -619,7 +619,7 @@ def test_the_pattern_from_words_and_digits_and_back():
 
 
 def test_a_number_of_ten_digits_is_not_cut_to_eight():
-    """Rulings N7 and N26: the default does not cut a ten-digit number to eight digits, which would name another purchase order:
+    """The default does not cut a ten-digit number to eight digits, which would name another purchase order:
     find_po_numbers passes over a number that a digit follows at the end of the pattern's group, so the default, as the pattern of the
     fields, takes a longer number whole or not at all."""
     text = "Uw inkooporder 1234567890"
@@ -644,7 +644,7 @@ def test_a_pattern_of_another_form_is_left_alone():
 
 
 def test_the_state_counts_the_cases_that_wait_for_their_purchase_order(tmp_path, madeup_out):
-    """Rule 10 and ruling N10: the block's state names how many cases wait for their purchase order (cases_waiting_for_po of
+    """The block's state names how many cases wait for their purchase order (cases_waiting_for_po of
     aid/review/close.py), and nothing of them. Of seven confirmations only the two that wait count: not a closed one, a replaced one,
     a decided one, one in review for another reason, nor one opened without a PO number."""
     settings = SETTINGS.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox", "cases_root": tmp_path / "cases"})
@@ -656,7 +656,7 @@ def test_the_state_counts_the_cases_that_wait_for_their_purchase_order(tmp_path,
     assert state_lines(settings, store, now, "en")[-2] == EN["exact_state_waiting"].format(n=2) == "Cases that wait for their purchase order: 2."
 
 
-# --- part 2: the export of order lines set from one sample (Task 39) ---
+# --- part 2: the export of order lines set from one sample ---
 
 def test_table_head_and_header_choices_of_a_csv_and_a_workbook_with_title_rows(tmp_path):
     """The first rows of a sample, each with its row number as a spreadsheet numbers it (a blank row counts), cut as the export reader
@@ -682,7 +682,7 @@ def test_table_head_and_header_choices_of_a_csv_and_a_workbook_with_title_rows(t
     # the titles without the spaces around them, each once as the reader compares them (case not counting), an empty cell no title
     assert header_choices(book) == (4, ["Inkooporder", "Artikel", "aantal", "Prijs", "Leverdatum"])
     assert head_headers(table_head(book), "nl") == ["Rij", *"ABCDEFGH"] and head_headers([], "nl") == ["Rij"]
-    # a CSV file is cut at the mark under which the whole file holds the most filled cells (ruling M21): semicolons before commas, also
+    # a CSV file is cut at the mark under which the whole file holds the most filled cells: semicolons before commas, also
     # when a description holds commas; a file of two columns at the mark that cuts a row into two
     commas = tmp_path / "commas.csv"
     commas.write_text("Inkooporder,Artikel,Aantal\n250301,KM-3101,5\n", encoding="utf-8")
@@ -711,7 +711,7 @@ def test_export_from_form_refuses_each_problem_by_its_sentence():
     assert refused({"item_code": NO_COLUMN}, "en") == {"item_code": EN["exact_export_problem:item_code"]}
     assert refused({"po_number": None, "item_code": " "}) == {"po_number": NL["exact_export_problem:po_number"],
                                                              "item_code": NL["exact_export_problem:item_code"]}
-    # a column chosen for more than one field, named once by the field that chose it the second time (ruling M10); titles compared as the
+    # a column chosen for more than one field, named once by the field that chose it the second time; titles compared as the
     # reader compares them
     again = "exact_export_problem:more_than_once"
     assert refused({"net_price": "Prijs"}) == {"net_price": NL[again].format(column="\"Prijs\"")}
@@ -754,7 +754,7 @@ def test_a_full_form_gives_the_three_settings():
 
 def test_export_shown_counts_and_shows_the_first_order(tmp_path):
     values = export_from_form(EXPORT_NL_FORM, "nl")[0]
-    text, lines = export_shown(EXPORT_NL, values, "nl")                       # the first and the last order (ruling M2), "1 rij" (M9)
+    text, lines = export_shown(EXPORT_NL, values, "nl")                       # the first and the last order, and "1 rij" in the singular
     assert (text, lines) == (EXPORT_NL_READ, EXPORT_NL_ORDERS) and export_shown(EXPORT_NL, values, "en")[0] == EXPORT_NL_READ_EN
     assert export_headers(values, "nl") == ["Inkoopordernummer", "Regelnummer", "Artikelcode", "Omschrijving", "Aantal", "Eenheid", "Prijs",
                                             "Prijs per (aantal)", "Leverdatum", "Leverancier"]
@@ -806,18 +806,18 @@ def test_a_refusal_of_the_reader_is_a_fixed_sentence_without_content(tmp_path):
                                                         "first line of each purchase order only, tick that.")
     lacking = values | {"export_columns": values["export_columns"] | {"net_price": "Netto"}, "export_fill_down": True}
     assert export_shown(EXPORT_NL, lacking, "nl") == ("In dit bestand ontbreekt de kolom \"Netto\". Kies bij dat veld een kolom uit dit "
-                                                      "bestand, of \"(staat niet in het bestand)\".", [])          # ruling M7
+                                                      "bestand, of \"(staat niet in het bestand)\".", [])
     assert EN["exact_export_refused:no_column"] == ("This file lacks the column {column}. Choose a column of this file for that field, or "
                                                     "\"(not in the file)\".")
     assert NL["exact_export_refused:unreadable"] == ("De assistent kan dit bestand niet lezen: het is beschadigd, of een cel bevat een waarde "
                                                      "die niet bij het soort cel past. Open het in Excel, sla het opnieuw op en kies het nog "
-                                                     "eens.")                                  # ruling M7; its English stays
+                                                     "eens.")
     assert EN["exact_export_refused:unreadable"] == ("The assistant cannot read this file: it is damaged, or a cell holds what its type does "
                                                      "not allow. Open it in Excel, save it again and choose it once more.")
     total = write_sheet(tmp_path / "total.csv", [["Inkooporder", "Artikel", "Aantal"], ["250301", "KM-3101", "5"], ["Totaal", "TOTAAL", "5"]])
     shown = export_shown(total, {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel"}}, "nl")[0]
     assert shown == NL["exact_export_refused:po_number_no_digit"].format(row=3)
-    # a file of another type: the sentence of the brief, also when the sample is chosen
+    # a file of another type: a sentence of its own, also when the sample is chosen
     old = tmp_path / "export.xls"
     old.write_bytes(EXPORT_NL.read_bytes())
     assert export_shown(old, lacking, "nl") == (NL["exact_export_refused:file_type"], [])
@@ -840,7 +840,7 @@ def test_a_refusal_of_the_reader_is_a_fixed_sentence_without_content(tmp_path):
 
 
 def test_every_reason_the_reader_refuses_a_file_for_has_a_sentence_of_its_own(tmp_path):
-    """Amendment 1: each reason of the export reader's REFUSALS is shown by a sentence of its own in both languages, chosen by the
+    """Each reason of the export reader's REFUSALS is shown by a sentence of its own in both languages, chosen by the
     reason: it names the column or the row where the reader gives them, and never what a cell holds. Every refusal of the reader's own
     tests is met here."""
     from aid.tests.test_po_export import NL as MAP
@@ -880,10 +880,10 @@ def test_every_reason_the_reader_refuses_a_file_for_has_a_sentence_of_its_own(tm
 
 
 def test_a_text_column_in_the_other_convention_is_a_problem_and_a_number_cell_never_is(tmp_path):
-    """Amendment 2 (ruling L1 of part 1): the first order shows its numbers in plain digits with the cell's text in brackets, so the
-    wrong convention shows ("1 (1.000)"); and a text column of numbers with the other convention's decimal mark followed by one, two,
-    four or more digits (ruling M6; exactly three digits prove nothing) is a problem that names the column and the choice that fits.
-    A number cell of a workbook is read as a number whatever the convention says, so it never gives that problem."""
+    """The first order shows its numbers in plain digits with the cell's text in brackets, so the wrong convention shows ("1
+    (1.000)"); and a text column of numbers with the other convention's decimal mark followed by one, two, four or more digits
+    (exactly three digits prove nothing) is a problem that names the column and the choice that fits. A number cell of a workbook is
+    read as a number whatever the convention says, so it never gives that problem."""
     point = export_from_form(EXPORT_NL_FORM | {"numbers": "point"}, "nl")[0]
     tried = export_trial(EXPORT_NL, point, "nl")
     assert tried.problems == [NL["exact_problem:convention_comma"].format(column="\"Prijs\"")]      # "1.000" alone tells nothing
@@ -896,7 +896,7 @@ def test_a_text_column_in_the_other_convention_is_a_problem_and_a_number_cell_ne
     columns = {"po_number": "Inkooporder", "item_code": "Artikel", "quantity": "Aantal", "unit_price": "Prijs", "discount_pct": "Korting"}
     comma = {"export_columns": columns, "export_decimal_comma": True, "export_fill_down": False}
     assert export_trial(english, comma, "en").problems == [EN["exact_problem:convention_point"].format(column="\"Prijs\""),
-                                                           EN["exact_problem:convention_point"].format(column="\"Korting\"")]    # "2.5" too (M6)
+                                                           EN["exact_problem:convention_point"].format(column="\"Korting\"")]    # "2.5" too
     assert export_trial(english, comma | {"export_decimal_comma": False}, "nl").problems == []
     # number cells of a workbook: never; a text cell of a workbook: as in a CSV file
     numbers = {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel", "quantity": "Aantal", "unit_price": "Prijs"},
@@ -911,9 +911,9 @@ def test_a_text_column_in_the_other_convention_is_a_problem_and_a_number_cell_ne
 
 
 def test_the_state_lines_say_whether_the_columns_are_set_and_when_the_last_export_was_filed(tmp_path):
-    """Amendment 3: the state lines gain whether the columns of the export are set and when the last export was filed, from the
-    store's looks (the time of the newest look's po.json, filed_at), in the local time of this PC; never a PO, a supplier or a cell. The
-    count of the cases that wait for their purchase order (Task 36) stays the last line."""
+    """The state lines say whether the columns of the export are set and when the last export was filed, from the store's looks (the
+    time of the newest look's po.json, filed_at), in the local time of this PC; never a PO, a supplier or a cell. The count of the
+    cases that wait for their purchase order and the changes still to enter in Exact are the last two lines."""
     settings = SETTINGS.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox", "cases_root": tmp_path / "cases"})
     store, now = PoStore(settings.po_store_root), datetime.now(timezone.utc)
     assert last_export(store) is None
@@ -926,10 +926,10 @@ def test_the_state_lines_say_whether_the_columns_are_set_and_when_the_last_expor
     assert last_export(store) == store.filed_at("250301", "e1") == datetime.fromtimestamp(filed).astimezone()
     lines = state_lines(settings.model_copy(update=values), store, now, "en")
     local = datetime.fromtimestamp(filed, timezone.utc).astimezone().strftime("%d-%m-%Y %H:%M")
-    assert lines == [EN["exact_state_unset"], EN["exact_state_known_export"].format(count=2, number="250301", time=local),     # ruling M8
+    assert lines == [EN["exact_state_unset"], EN["exact_state_known_export"].format(count=2, number="250301", time=local),     # filed last: an export
                      EN["exact_state_columns_set"], EN["exact_state_export"].format(time=local), EN["exact_state_unread"].format(n=0),
                      EN["exact_state_waiting"].format(n=0),
-                     EN["exact_state_to_enter"].format(n=0)]                    # Task 33's line, the last
+                     EN["exact_state_to_enter"].format(n=0)]                    # the changes still to enter: the last line
     text = " ".join(lines)
     assert not any(content in text for content in ("250302", "S21", "KM-", "Inkooporder", "Artikel"))
     assert (NL["exact_state_columns_set"], NL["exact_state_columns_unset"]) == ("Kolommen van de export: ingesteld.",
@@ -939,7 +939,7 @@ def test_the_state_lines_say_whether_the_columns_are_set_and_when_the_last_expor
     assert (EN["exact_state_export"], EN["exact_state_no_export"]) == ("Last export filed: {time}.", "No export filed yet.")
 
 
-# --- the review round of part 2 (rulings M1 to M13) ---
+# --- the count line, the orders shown, the mark a sample is cut at, the number convention and the purchase orders known ---
 
 PLAIN_MAP = {"po_number": "Inkooporder", "item_code": "Artikel", "description": "Omschrijving", "quantity": "Aantal", "unit_price": "Prijs"}
 
@@ -950,10 +950,10 @@ def set_cell(row: Row, title: str, text: str) -> None:
 
 
 def test_the_count_line_tells_the_rows_passed_over_apart(tmp_path):
-    """Ruling M1 (findings 1 and 7): "{k} rijen zonder artikelcode overgeslagen" counts the rows whose item code cell is blank only;
-    rows with an item code but no quantity get a line of their own, which refuses nothing; an item code that is a date, a time or an
-    error value is a problem that refuses the save, and no line "Niet gelezen" is shown for the item code; a repeated row of column
-    titles is counted nowhere."""
+    """The line "{k} rijen zonder artikelcode overgeslagen" counts the rows whose item code cell is blank only; rows with an item code
+    but no quantity get a line of their own, which refuses nothing; an item code that is a date, a time or an error value is a problem
+    that refuses the save, and no line "Niet gelezen" is shown for the item code; a repeated row of column titles is counted
+    nowhere."""
     received = write_sheet(tmp_path / "received_as_quantity.csv", [
         ["Inkooporder", "Artikel", "Omschrijving", "Besteld", "Ontvangen", "Prijs", "Leverdatum"],
         ["250301", "KM-3101", "Slangklem 16-27 mm", "1000", "1000", "12,50", "24-11-2026"],
@@ -1018,11 +1018,12 @@ def test_the_count_line_tells_the_rows_passed_over_apart(tmp_path):
 
 
 def test_the_trial_shows_the_first_and_the_last_order(tmp_path):
-    """Rulings M2 and M15: with two orders or more the table of the trial shows the lines of the first order, of the order of the file's
-    last order line and of the PO the file names last when that is yet another, each once, its PO number column telling them apart,
-    and the count line ends "Hieronder de eerste en de laatste inkooporder: vergelijk ze met Exact."; with one order the brief's
-    sentence stays. A grand total with a word in the item code column and a sum in the quantity column becomes, with the tick, a line
-    of the order of the file's last order line, which the owner sees; in this export, sorted by PO number, that is the last order."""
+    """With two orders or more the table of the trial shows the lines of the first order, of the order of the file's last order line
+    and of the PO the file names last when that is yet another, each once, its PO number column telling them apart, and the count line
+    ends "Hieronder de eerste en de laatste inkooporder: vergelijk ze met Exact."; with one order it ends "Hieronder de eerste
+    inkooporder: vergelijk haar met Exact." A grand total with a word in the item code column and a sum in the quantity column
+    becomes, with the tick, a line of the order of the file's last order line, which the owner sees; in this export, sorted by PO
+    number, that is the last order."""
     total = write_sheet(tmp_path / "grand_total_qty.csv", [["Inkooporder", "Artikel", "Omschrijving", "Aantal", "Prijs"],
                                                            ["250301", "KM-3101", "Slangklem 16-27 mm", "1000", "12,50"],
                                                            ["250301", "KM-3102", "Hydrauliekslang 12 mm", "25", "4,80"],
@@ -1048,10 +1049,10 @@ def test_the_trial_shows_the_first_and_the_last_order(tmp_path):
 
 
 def test_the_trial_shows_the_order_where_a_total_row_lands(tmp_path):
-    """Ruling M15 (finding 1 of the check of the fix round): in an export sorted by delivery date, with the PO number on every line, the
-    tick gives a total row at the end of the file the PO number of the row above it, which is neither the first order nor the PO the
-    file names last. The trial shows the first order, the order of the file's last order line and the PO the file names last when that
-    is yet another, each once and in that order, so the order that holds "Totaal" is shown; the count line keeps its sentence."""
+    """In an export sorted by delivery date, with the PO number on every line, the tick gives a total row at the end of the file the
+    PO number of the row above it, which is neither the first order nor the PO the file names last. The trial shows the first order,
+    the order of the file's last order line and the PO the file names last when that is yet another, each once and in that order, so
+    the order that holds "Totaal" is shown; the count line keeps its sentence."""
     values = {"export_columns": SORTED_BY_DATE_COLUMNS, "export_decimal_comma": True, "export_fill_down": True}
     tried = export_trial(SORTED_BY_DATE, values, "nl")
     assert tried.problems == [] and export_text(tried, values, "nl") == (
@@ -1069,13 +1070,13 @@ def test_the_trial_shows_the_order_where_a_total_row_lands(tmp_path):
     back = write_sheet(tmp_path / "back.csv", [["Inkooporder", "Artikel"], ["250301", "KM-1"], ["250302", "KM-2"], ["250301", "KM-3"]])
     least = {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel"}}
     assert export_shown(back, least, "nl")[1] == [["250301", "1", "KM-1"], ["250301", "2", "KM-3"], ["250302", "1", "KM-2"]]
-    # the order of the last line is the PO named last, as in an export sorted by PO number: the first and the last, as before
+    # the order of the last line is the PO named last, as in an export sorted by PO number: the first and the last
     assert export_shown(EXPORT_NL, export_from_form(EXPORT_NL_FORM, "nl")[0], "nl")[1] == EXPORT_NL_ORDERS
 
 
 def test_a_file_that_is_no_pdf_is_refused_by_an_error_of_its_own(tmp_path):
-    """Ruling M3: part 1's sample field takes any file, so the block refuses a file that is no PDF, by its name, with an error of its
-    own that the page names by its sentence; a .pdf that cannot be opened keeps SampleUnreadable (Task 32's ruling L11)."""
+    """The sample field of part 1 takes any file, so the block refuses a file that is no PDF, by its name, with an error of its own
+    that the page names by its sentence; a .pdf that cannot be opened keeps SampleUnreadable."""
     for name in ("export.xls", "notes.txt", "order.docx"):
         other = tmp_path / name
         other.write_bytes(ANDERS_PO.read_bytes())                                 # even the bytes of a PDF under another name
@@ -1083,7 +1084,7 @@ def test_a_file_that_is_no_pdf_is_refused_by_an_error_of_its_own(tmp_path):
                      lambda: check(other, ANDERS_LAYOUT, "nl")):
             with pytest.raises(NotPdf):
                 read()
-    for name in ("order", "order.pdf.bak"):                                      # a PDF whose name does not end in .pdf (ruling M17)
+    for name in ("order", "order.pdf.bak"):                                      # a PDF whose name does not end in .pdf
         unnamed = tmp_path / name
         unnamed.write_bytes(ANDERS_PO.read_bytes())
         with pytest.raises(NotPdf):
@@ -1098,10 +1099,10 @@ def test_a_file_that_is_no_pdf_is_refused_by_an_error_of_its_own(tmp_path):
 
 
 def test_the_sample_is_cut_where_its_rows_agree(tmp_path):
-    """Ruling M5 (findings 3 and 11), with the rule of ruling M21 (the mark that gives the whole file the most filled cells): a
-    tab-separated export with decimal commas, one in UTF-16 with its byte order mark, and a comma-separated one with semicolons in a
-    description show each title in a cell of its own on row 1, and the trial reads what the export reader reads."""
-    tabs, wide, commas = write_cut_samples(tmp_path)                 # the reviewers' three samples, as they hold them
+    """By the rule of the mark that gives the whole file the most filled cells, a tab-separated export with decimal commas, one in
+    UTF-16 with its byte order mark, and a comma-separated one with semicolons in a description show each title in a cell of its own
+    on row 1, and the trial reads what the export reader reads."""
+    tabs, wide, commas = write_cut_samples(tmp_path)                 # three samples that an earlier version cut wrongly
     for path, titles, second in ((tabs, TABS_TITLES, ["250301", "KM-3101", "Slangklem", "1000", "12,50", "125,00"]),
                                  (wide, WIDE_TITLES, ["250301", "KM-3101", "Slangklem 16-27 mm", "1.000", "st", "12,50", "100", "24-11-2026",
                                                       "125,00"])):
@@ -1122,11 +1123,11 @@ def test_the_sample_is_cut_where_its_rows_agree(tmp_path):
 
 
 def test_the_sample_is_cut_at_the_mark_that_gives_the_file_the_most_filled_cells(tmp_path):
-    """Rulings M16 and M21 (findings 2 and 5 of the check of the fix round, and the two cases M16 cut wrongly): a CSV sample is cut at
-    the mark under which the whole file holds the most filled cells, since under the file's own mark every row is cut into its columns,
-    while commas or semicolons inside some cells add cells on those rows only; on a tie, at the mark under which the widest row holds the
-    most filled cells; on a tie again, at the first of the reader's marks (semicolon, comma, tab)."""
-    footer, title, tabs, wide, tie = write_title_samples(tmp_path)                 # the checkers' five samples, as they hold them
+    """A CSV sample is cut at the mark under which the whole file holds the most filled cells, since under the file's own mark every
+    row is cut into its columns, while commas or semicolons inside some cells add cells on those rows only; on a tie, at the mark
+    under which the widest row holds the most filled cells; on a tie again, at the first of the reader's marks (semicolon, comma,
+    tab)."""
+    footer, title, tabs, wide, tie = write_title_samples(tmp_path)                 # five samples that an earlier version cut wrongly
     for path, row, titles, columns in ((footer, 3, EXPORT_NL_TITLES, EXPORT_NL_COLUMNS), (title, 3, EXPORT_NL_TITLES, EXPORT_NL_COLUMNS),
                                        (tabs, 3, TITLE_COMMAS, {"po_number": "Inkooporder", "item_code": "Artikel", "quantity": "Aantal",
                                                                 "unit_price": "Prijs"}),
@@ -1138,7 +1139,7 @@ def test_the_sample_is_cut_at_the_mark_that_gives_the_file_the_most_filled_cells
         tried = export_trial(path, {"export_columns": columns, "export_decimal_comma": True, "export_fill_down": fill_down}, "nl")
         assert tried.problems == [] and tried.reading == read_export(path, columns, True, fill_down), path.name
     assert table_head(footer)[0][:2] == ["1", "Openstaande inkooporderregels, alle leveranciers, week 47"]      # the title line whole
-    # the checkers' comma file whose item codes hold a semicolon: as wide at both marks, but more filled cells at the commas (M21)
+    # a comma file whose item codes hold a semicolon: as wide at both marks, but more filled cells at the commas
     semis = tmp_path / "two_columns_comma_semi.csv"
     semis.write_bytes(b"PO Number,Item\r\n250301,KM;3101\r\n250301,KM;3102\r\n")
     assert header_choices(semis) == (1, ["PO Number", "Item"]) and table_head(semis)[1] == ["2", "250301", "KM;3101"]
@@ -1156,7 +1157,7 @@ def test_the_sample_is_cut_at_the_mark_that_gives_the_file_the_most_filled_cells
 
 
 def test_the_decimal_mark_proves_the_convention_with_any_number_of_digits_but_three(tmp_path):
-    """Ruling M6 (finding 4): a number printed with the other convention's decimal mark followed by one, two, four or more digits
+    """A number printed with the other convention's decimal mark followed by one, two, four or more digits
     proves that convention, in part 2 and in part 1 alike; a mark followed by exactly three digits proves nothing."""
     four = write_sheet(tmp_path / "four_decimals_nl.csv", [["Inkooporder", "Artikel", "Omschrijving", "Aantal", "Prijs"],
                                                            ["250301", "KM-3101", "Slangklem 16-27 mm", "25", "0,1250"],
@@ -1184,9 +1185,9 @@ def test_the_decimal_mark_proves_the_convention_with_any_number_of_digits_but_th
 
 
 def test_the_purchase_orders_known_count_the_looks_and_name_what_was_filed_last(tmp_path, madeup_out):
-    """Ruling M8: the state line of the purchase orders the assistant knows counts every PO the store holds as it stands, a PDF version
-    or a look from an export, and names what was filed last: a PDF version as before, or a look "uit een export"; on equal times the PDF
-    counts, and among looks filed at the same time the highest PO number."""
+    """The state line of the purchase orders the assistant knows counts every PO the store holds as it stands, a PDF version or a look
+    from an export, and names what was filed last: a PDF version, or a look "uit een export"; on equal times the PDF counts, and among
+    looks filed at the same time the highest PO number."""
     settings = SETTINGS.model_copy(update={"po_store_root": tmp_path / "store", "watched_folder": tmp_path / "inbox"})
     store, now = PoStore(settings.po_store_root), datetime.now(timezone.utc)
     store.add(madeup_out / "MU08_po_v1.pdf")                                      # PO 250108, a PDF version
@@ -1222,8 +1223,8 @@ def test_the_purchase_orders_known_count_the_looks_and_name_what_was_filed_last(
 
 
 def test_a_count_of_one_takes_the_singular(tmp_path):
-    """Ruling M9 (finding 14): a count of 1 takes the singular in both languages, "(eerste: rij n)" becomes "(rij n)" and "samen" is left
-    out for one order; every other count keeps the brief's sentences."""
+    """A count of 1 takes the singular in both languages, "(eerste: rij n)" becomes "(rij n)" and "samen" is left out for one order;
+    every other count keeps the sentences in the plural."""
     one = write_sheet(tmp_path / "one.csv", [["Inkooporder", "Artikel", "Aantal", "Leverdatum"], ["250301", "KM-3101", "5", "morgen"],
                                              ["250301", "KM-3102", "", "24-11-2026"], ["Totaal", "", "", ""]])
     values = {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel", "quantity": "Aantal", "delivery_date": "Leverdatum"}}
@@ -1237,13 +1238,13 @@ def test_a_count_of_one_takes_the_singular(tmp_path):
         "1 row with an item code but no quantity passed over (row 3). If it is an order line, choose the column with the ordered quantity for "
         "\"Quantity\".",
         "Not read: 1 value in the column \"Leverdatum\" (row 2). The assistant does not compare that value."]
-    for strings in (NL, EN):              # ruling M19: each "_one" key of part 2 beside the key without it, or the key that ends in "_many"
+    for strings in (NL, EN):              # each "_one" key of part 2 beside the key without it, or the key that ends in "_many"
         for key in (key for key in strings if key.startswith("exact_export") and key.endswith("_one")):
             assert key[:-4] in strings or f"{key[:-4]}_many" in strings, key
 
 
 def test_a_sample_is_read_once_for_its_first_rows_and_titles_and_once_for_a_trial(tmp_path, monkeypatch):
-    """Ruling M11 (finding 5): the first rows and the titles of a sample come from one read of the file (sample_head), and a trial reads
+    """The first rows and the titles of a sample come from one read of the file (sample_head), and a trial reads
     it once, for its reading and for the check of the number convention alike."""
     import aid.readers.po_export as po_export
     import aid.review.exact_settings as exact
@@ -1273,13 +1274,13 @@ def test_a_sample_is_read_once_for_its_first_rows_and_titles_and_once_for_a_tria
 
 
 def test_the_table_of_the_first_rows_shows_rows_1_to_15(tmp_path):
-    """Ruling M13 (finding 15): the table of the first rows of a longer sample shows rows 1 to 15, each with its number."""
+    """The table of the first rows of a longer sample shows rows 1 to 15, each with its number."""
     long = write_sheet(tmp_path / "long.csv", [["Inkooporder", "Artikel", "Aantal"], *[["250301", f"KM-{n}", str(n)] for n in range(1, 30)]])
     head = table_head(long)
     assert [row[0] for row in head] == [str(n) for n in range(1, 16)] and head[-1] == ["15", "250301", "KM-14", "14"]
 
 
-# --- part 3: the export of articles (Task 42) ---
+# --- part 3: the export of articles ---
 
 from aid.review.exact_settings import (ARTICLE_FORM, ARTICLE_ROWS, article_label, articles_from_form, articles_headers,  # noqa: E402
                                        articles_rows, articles_text, articles_trial, form_from_articles, saved_articles)
@@ -1294,7 +1295,7 @@ def articles_sample(path: Path, rows: list[list], titles: tuple = ("Artikel", "O
 
 
 def test_the_form_of_part_3_gives_the_two_settings_or_names_what_is_missing():
-    """Amendment 3: part 3 sets the columns of the export of articles and the convention of its numbers, and nothing else."""
+    """Part 3 sets the columns of the export of articles and the convention of its numbers, and nothing else."""
     settings, problems = articles_from_form(ARTICLES_FORM, "nl")
     assert problems == {} and settings == ARTICLES_SAVED
     named, problems = articles_from_form({"item_code": " Artikel ", "price": "Inkoopprijs", "supplier": "Crediteur", "numbers": "point"}, "en")
@@ -1317,7 +1318,7 @@ def test_the_form_of_part_3_gives_the_two_settings_or_names_what_is_missing():
 
 
 def test_the_trial_read_of_part_3_counts_what_it_read_and_names_what_it_passes_over(tmp_path):
-    """Amendment 3: the trial read says how many articles it read and how many rows it passed over, with the count of each reason that
+    """The trial read says how many articles it read and how many rows it passed over, with the count of each reason that
     occurs, a count of one in the singular, and shows the first rows as read; it writes nothing."""
     sample = articles_sample(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "op aanvraag"], ["KM-1003", "Ring", "8,00"],
                                                           ["KM-1003", "Ring", "8,10"], [None, "Totaal", "28,60"], ["KM-1005", "Kap", "1.000"]])
@@ -1389,14 +1390,14 @@ def test_the_trial_read_of_part_3_names_each_problem_by_a_sentence(tmp_path):
         articles_trial(tmp_path / "weg.csv", ARTICLES_SAVED, "nl")
 
 
-# --- the second review round of the price list on the page (rulings Z16 and Z17): the samples of parts 2 and 3 ---
+# --- the samples of parts 2 and 3: rows of uneven length, and data on a hidden sheet only ---
 
 def test_a_sample_with_a_filled_cell_beyond_its_titles_is_refused_with_its_row(tmp_path):
-    """Ruling Z16: the samples of parts 2 and 3 are read as the exports are. A row with a filled cell beyond the last column title,
-    a decimal comma without quotation marks in a comma file, refuses the trial read of the sample ("Testen", and "Opslaan" with it)
-    with the row named, so that no columns are saved from a file cut wrongly; a sample whose rows only end in empty cells is read as
-    before. The first rows of the sample are still shown, as the file is cut, so that the owner sees what is wrong, and so that a
-    heading above the titles that the block took for the titles can still be passed by with "Rij met de kolomnamen"."""
+    """The samples of parts 2 and 3 are read as the exports are. A row with a filled cell beyond the last column title, a decimal
+    comma without quotation marks in a comma file, refuses the trial read of the sample ("Testen", and "Opslaan" with it) with the row
+    named, so that no columns are saved from a file cut wrongly; a sample whose rows only end in empty cells is read. The first rows
+    of the sample are still shown, as the file is cut, so that the owner sees what is wrong, and so that a heading above the titles
+    that the block took for the titles can still be passed by with "Rij met de kolomnamen"."""
     from aid.review.exact_settings import sample_head
     orders = tmp_path / "orders.csv"
     orders.write_text("Inkooporder,Artikel,Aantal,Prijs\n250301,KM-3101,1000,12,50\n250301,KM-3102,25,4.80\n", encoding="utf-8")
@@ -1404,7 +1405,7 @@ def test_a_sample_with_a_filled_cell_beyond_its_titles_is_refused_with_its_row(t
     articles.write_text("Artikelen (verzonnen voorbeeld)\n\nArtikel,Omschrijving,Inkoopprijs\nKM-1001,Slang,12,70\n", encoding="utf-8")
     sentence = ("Rij 2 van dit bestand heeft een ander aantal cellen dan de rij met kolomtitels. In een bestand met komma's als "
                 "scheidingsteken staat er dan meestal een komma in een getal of in een omschrijving zonder aanhalingstekens. Sla het bestand op "
-                "als Excel-bestand (.xlsx) of met puntkomma's als scheidingsteken, en geef het opnieuw.")     # a comma file: ruling Z30
+                "als Excel-bestand (.xlsx) of met puntkomma's als scheidingsteken, en geef het opnieuw.")     # the sentence for a comma file
     values = {"export_columns": {"po_number": "Inkooporder", "item_code": "Artikel", "quantity": "Aantal", "unit_price": "Prijs"},
               "export_decimal_comma": True, "export_fill_down": False}
     tried = export_trial(orders, values, "nl")
@@ -1415,13 +1416,13 @@ def test_a_sample_with_a_filled_cell_beyond_its_titles_is_refused_with_its_row(t
         "a description then usually holds a comma without quotation marks. Save the file as an Excel file (.xlsx) or with semicolons as "
         "the separator, and give it again."]
     assert NL["exact_export_refused:cell_count"].format(row=2) == sentence
-    # ruling Z30, the check's c16b samples: a row with room at its end, and a row shorter than the titles
+    # a row with an empty last column, into which the extra cell falls, and a row shorter than the titles
     orders.write_text("Inkooporder,Artikel,Aantal,Prijs,Opmerking\n250301,KM-3101,1000,12,50,\n", encoding="utf-8")
     assert export_trial(orders, values, "nl").problems == [sentence]
     articles.write_text("Artikel,Omschrijving,Inkoopprijs,Opmerking\nKM-1001,Slang,12.70,\nKM-1002,Klem,8\n", encoding="utf-8")
     assert articles_trial(articles, ARTICLES_SAVED, "nl").problems == [sentence.replace("Rij 2", "Rij 3")]
     orders.write_text("Inkooporder,Artikel,Aantal,Prijs\n250301,KM-3101,1000,12,50\n250301,KM-3102,25,4.80\n", encoding="utf-8")
-    # a semicolon file keeps ruling Z16's sentence, for a filled cell beyond the last title
+    # a semicolon file has the sentence for a filled cell beyond the last title
     semicolons = tmp_path / "puntkomma.csv"
     semicolons.write_text("Inkooporder;Artikel;Aantal;Prijs\n250301;KM-3101;1000;12,50;x\n", encoding="utf-8")
     assert export_trial(semicolons, values, "nl").problems == [NL["exact_export_refused:surplus_cells"].format(row=2)]
@@ -1434,7 +1435,7 @@ def test_a_sample_with_a_filled_cell_beyond_its_titles_is_refused_with_its_row(t
 
 
 def test_a_sample_with_data_on_a_hidden_sheet_only_is_told_so(tmp_path):
-    """Ruling Z33, parts 2 and 3: a sample whose only data stands on a hidden sheet is refused at once, and by the trial read, in
+    """Parts 2 and 3: a sample whose only data stands on a hidden sheet is refused at once, and by the trial read, in
     words that say so."""
     from openpyxl import Workbook
     from aid.review.exact_settings import refusal_text, sample_head

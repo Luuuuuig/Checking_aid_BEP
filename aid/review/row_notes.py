@@ -1,16 +1,17 @@
-"""What the review page says beside a row of how its values were found (package P31, Task 8 of its plan, with its amendment 7). It does not
-import the page library, so that it is tested on its own (aid/tests/test_row_notes.py).
+"""What the review page says beside a row of how its values were found. It does not import the page library, so that it is tested on its own
+(aid/tests/test_row_notes.py).
 
-A case holds three kinds of record that explain a value to the buyer and that the page did not say: the searchable copy of a scan with the record of
-what text recognition read (OCR; aid/readers/ocr_text.py), step 05_pack_size.json of a case whose lines were converted by their pack size
-(aid/readers/pack_size.py), and step 05_amounts.json of a case whose prices were proven by a line total (aid/proven_amounts.py). The view
-(aid/review/app.py) gives each row of its lists the notes that belong to it, the page (aid/review/page.py) says them in the language, as text.
+A case holds three kinds of record that explain a value to the buyer: the searchable copy of a scan with the record of what text recognition read
+(OCR; aid/readers/ocr_text.py), step 05_pack_size.json of a case whose lines were converted by their pack size (aid/readers/pack_size.py), and step
+05_amounts.json of a case whose prices were proven by a line total (aid/proven_amounts.py). The view (aid/review/app.py) gives each row of its lists
+the notes that belong to it, the page (aid/review/page.py) says them in the language, as text.
 
 A value read from a scan (ScanNote). The document of a case from a scan is a searchable copy, and the record beside it lists the lines of the
 copy that OCR read (ocr_record). A value whose source is one of those lines was read from a scan. Two things are said of it:
-- A value of a difference (a Flag) was proven by Task 5's check, the service's reading of the picture and the OCR line agreeing, and is "read from
-  a scan" (why "read"). Nothing is said of a value that matched: the page would say it on every row of every case from a scan.
-- A value that check refused is the one the buyer cannot rely on: it is uncertain, and its item is "unreadable or unverified source" (the item of
+- A value of a difference (a Flag) passed the proof of a scan (aid/readers/supplier_llm.py), the service's reading of the picture and the OCR line
+  agreeing, and is "read from a scan" (why "read"). Nothing is said of a value that matched: the page would say it on every row of every case from
+  a scan.
+- A value that the proof refused is the one the buyer cannot rely on: it is uncertain, and its item is "unreadable or unverified source" (the item of
   the field, its comparison cannot be made) or "match uncertain" (the item code, so that the line cannot be paired). When the check found one line
   for the value's quote, the value's source is that line, with the line's own text, and both readings are known: what the service read (the text it
   gave) and the part of the OCR line that reads like it (ocr_reading), which the page shows as "OCR: 20657, gelezen: 20457" (why "differs"). A quote

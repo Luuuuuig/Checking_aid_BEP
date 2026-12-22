@@ -1,5 +1,5 @@
 """Tests of the three safety nets of a whole scan besides a page cut off at its edge (aid/readers/scan_nets.py, and the pipeline's rules C02,
-C03 and C04 of aid/pipeline.py, "More nets of a scan"; package P31, Task 16; section 6.4 of the design of 7 December 2026).
+C03 and C04 of aid/pipeline.py, "More nets of a scan").
 
 With the setting scan_reading on, the intake places a scan by the text of its searchable copy, and its case reads the copy as it reads a PDF
 with a text layer. A value that cannot be proven on a line of the copy goes to the buyer by itself already; these tests hold the three cases in
@@ -13,10 +13,10 @@ which the whole case goes to the buyer, with a reason of its own in both languag
   aid/readers/ocr_text.py, or its rows slope by more than the slant that module straightens (MAX_SLANT), which the record of the copy says.
 
 The rules are held on copies made with a stand-in for the engine (so that the boxes, the confidences and the slopes are exact), on the practice
-documents of aid/practice/nets read with the real engine (asked once for each picture in the test session, Replaying of
-aid/tests/test_scan_checks.py), and end to end through the intake and the pipeline: the whole case to the buyer under its rule with the evidence in the
-case folder and in the audit, the setting off, a PDF with text and a scan that no net holds back as before, the reasons on the page and in the digest in
-both languages and in the table of the manual. No test calls an AI service or the network.
+documents of aid/practice/nets read with the real engine (asked once for each picture in the test session, Replaying of aid/tests/test_scan_checks.py),
+and end to end through the intake and the pipeline: the whole case to the buyer under its rule with the evidence in the case folder and in the audit,
+the setting off, a PDF with text and a scan that no net holds back, each as without the nets, the reasons on the page and in the digest in both
+languages and in the table of the manual. No test calls an AI service or the network.
 """
 import io
 import json
@@ -444,8 +444,8 @@ def test_two_lines_of_the_reading_that_stand_on_one_row_leave_the_document_unjud
 
 
 def test_a_line_that_prints_its_total_and_no_price_counts_by_the_only_amount_on_its_row(tmp_path, monkeypatch):
-    """A confirmation that prints a line total and no unit price (Task 14): the line has no price to work the amount out from, and the one
-    amount on its row, which is not its quantity, is the amount of the line. Two amounts on such a row are no one amount."""
+    """A confirmation that prints a line total and no unit price: the line has no price to work the amount out from, and the one amount on
+    its row, which is not its quantity, is the amount of the line. Two amounts on such a row are no one amount."""
     rows = [("1", "KM-3120", "Kogelkraan", "6", "st", "167,40"), ("2", "KM-3121", "Klep", "4", "st", "73,20")]
     copy = copy_of(tmp_path / "a", monkeypatch, *rows, ("Totaal", "250,00"))
     document = reading(printed(copy, "1", "KM-3120", "6", None), printed(copy, "2", "KM-3121", "4", None))
@@ -612,12 +612,12 @@ def test_the_same_scan_with_a_total_that_its_lines_reach_closes_as_any_case_does
 
 
 def test_a_dark_scan_goes_whole_to_the_buyer_under_its_rule(tmp_path, madeup_out, ocr):
-    """The practice scan n01 is MU01 as a dark picture: text recognition reads 8 lines of its 10 at a confidence below 0.90, though it reads the
-    codes of the order, so a reading that is perfect cannot be proven on it. The number of the order is read below 0.90 too (the words before the
-    number are misread as well), so since fix A of P31 the intake leaves the scan to the buyer as a number that is not certain, and the case is
-    opened by hand on the order as the review page opens one (a guess, rule G01). The whole case goes to the buyer by the pipeline's rule C02 with its
-    own reason, before G01, and the evidence is the step 02_read_badly with the page, its lines, the lines below the threshold and the lowest
-    confidence. Nothing is asked or prepared, and every finding has C02's reason."""
+    """The practice scan n01 is MU01 as a dark picture: text recognition reads 8 lines of its 10 at a confidence below 0.90, though it reads the codes
+    of the order, so a reading that is perfect cannot be proven on it. The number of the order is read below 0.90 too (the words before the number are
+    misread as well), so the intake leaves the scan to the buyer as a number that is not certain, and the case is opened by hand on the order as the
+    review page opens one (a guess, rule G01). The whole case goes to the buyer by the pipeline's rule C02 with its own reason, before G01, and the
+    evidence is the step 02_read_badly with the page, its lines, the lines below the threshold and the lowest confidence. Nothing is asked or
+    prepared, and every finding has C02's reason."""
     ran = run(tmp_path, madeup_out, DARK, answer_from_spec("MU01"), by_hand=True)
     r = ran.result
     assert r.error is None and r.status == "review" and (r.messages, r.write_entries) == ([], [])

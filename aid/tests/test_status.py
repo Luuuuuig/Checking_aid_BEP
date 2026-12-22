@@ -322,17 +322,17 @@ def test_a_document_left_to_the_buyer_is_read_and_named_in_words_never_by_its_re
         assert status.look_text(reason, "nl") == nl and status.look_text(reason, "en") == en
     for state, nl, en in (("look", "Zelf bekijken", "To look at yourself"), ("looked", "Door u afgehandeld", "Handled by you")):
         assert status.state_text(state, "nl") == nl and status.state_text(state, "en") == en
-    # the reasons of the scan are those the tab Bestanden knows as skips; the one the runner writes for a file that stays as an error (P31,
-    # Task 12a, row 1.7) is no skip of the scan, so that the tab has no skip label for it
+    # the reasons of the scan are those the tab Bestanden knows as skips; the one the runner writes for a file that stays as an error is no
+    # skip of the scan, so that the tab has no skip label for it
     assert {SKIPPED[reason] for reason in status.LOOK_REASONS if reason != STUCK} == {"scan", "numbers", "scan_number", "scan_unfirm", "scan_pages", "scan_supplier"}
     assert STUCK in status.LOOK_REASONS and STUCK not in SKIPPED
     assert status.review_items(tmp_path / "nothing", NOW) == []
 
 
 def test_a_scan_left_to_the_buyer_for_its_number_or_its_supplier_has_a_kind_of_its_own(tmp_path):
-    """P31, Task 4: with scan_reading on, the intake leaves a scan to the buyer when the PO number it read has no item code of that
-    order beside it ("unsure"), and when the order it names is of another supplier than the sender's address names ("supplier"). Each
-    is a document left to the buyer like the others: its id and its time as before, its reason by kind, never the scan's own words."""
+    """With scan_reading on, the intake leaves a scan to the buyer when the PO number it read has no item code of that order beside it
+    ("unsure"), and when the order it names is of another supplier than the sender's address names ("supplier"). Each is a document
+    left to the buyer like the others, with its id, its time and its reason by kind, never the scan's own words."""
     root = tmp_path / "cases"
     root.mkdir()
     digest = hashlib.sha256(b"a made-up scan").hexdigest()
@@ -527,7 +527,7 @@ def test_the_status_module_imports_neither_the_runner_nor_the_digest():
 
 
 def test_a_transient_read_failure_is_not_cached_as_empty(tmp_path, monkeypatch):
-    """WP18 step 5: a failed read of a case folder is not cached as an empty result while the files' sizes and times did not change."""
+    """A failed read of a case folder is not cached as an empty result while the files' sizes and times did not change."""
     root = tmp_path / "cases"
     case_folder = folder(root, "250107", NOW - HOUR, "review")
     real_read_bytes = Path.read_bytes

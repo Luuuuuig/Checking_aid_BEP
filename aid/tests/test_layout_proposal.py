@@ -1,8 +1,9 @@
 """Tests of the proposal of a purchase order layout from one sample PDF: proposal of aid/review/exact_settings.py, on the detection of
-aid/review/layout_proposal.py, without a page. A proposal is a guess that the owner checks against the trial read, so the tests hold it
-to the two made-up layouts and to the ERP report of the review, and to its rules: the supplier's line, the end text, the tick and the
-sender are never proposed; the PO label comes from a known word only; the decimal mark needs proof; a title word that no list knows is
-found by its cells or by arithmetic, or left open; a scan gives nothing; and the sample is read once."""
+aid/review/layout_proposal.py, without a page. A proposal is a guess that the owner checks against the trial read, so the tests hold
+it to the two made-up layouts and to the made-up report of an ERP (aid/tests/fixtures/samples), and to its rules: the supplier's line,
+the end text, the tick and the sender are never proposed; the PO label comes from a known word only; the decimal mark needs proof; a
+title word that no list knows is found by its cells or by arithmetic, or left open; a scan gives nothing; and the sample is read
+once."""
 import re
 from pathlib import Path
 
@@ -341,9 +342,9 @@ def test_the_end_text_the_suppliers_line_the_tick_and_the_sender_are_never_propo
 # --- how it is built ---
 
 def test_a_proposal_reads_the_pdf_once_and_its_first_page_only(monkeypatch):
-    """One extraction of the text of the PDF for a whole proposal, as for a trial read (ruling L5); the detection is given the rows.
-    The proposal looks at page 1 alone, so it reads page 1 alone (pages=[1] of extract_rows), as the folder for purchase orders reads a
-    PDF (is_po_pdf of aid/sources/mailbox.py): a long sample is proposed in the time of one page, and the words of its later pages are
+    """One extraction of the text of the PDF for a whole proposal, as for a trial read; the detection is given the rows. The proposal
+    looks at page 1 alone, so it reads page 1 alone (pages=[1] of extract_rows), as the folder for purchase orders reads a PDF
+    (is_po_pdf of aid/sources/mailbox.py): a long sample is proposed in the time of one page, and the words of its later pages are
     never read. The second made-up PO has two pages."""
     import aid.readers.pdf_text as pdf_text
     import aid.readers.po_pdf as po_pdf
@@ -373,8 +374,8 @@ def test_a_proposal_reads_the_pdf_once_and_its_first_page_only(monkeypatch):
 
 
 def test_the_module_imports_no_private_name_of_the_reader():
-    """Ruling L13: the detection takes the reader's two helpers that cut a row into the cells under a title row by their public
-    names; the names with an underscore stay as aliases. It is built without the page library and without the page's texts."""
+    """The detection takes the reader's two helpers that cut a row into the cells under a title row by their public names; the
+    names with an underscore stay as aliases. It is built without the page library and without the page's texts."""
     import aid.readers.po_pdf as po_pdf
     import aid.review.exact_settings as exact
     import aid.review.layout_proposal as layout_proposal

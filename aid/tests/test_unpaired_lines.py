@@ -1,14 +1,12 @@
-"""Tests of P25 points 1 to 3 on the review page, the part that needs no layout (round 2 of the page redesign, plan of 4 December
-2026, Task 3 part A): the points of one supplier's line that could not be paired as one group (point_groups of aid/review/page.py),
-its heading and the sentence of its cause in both languages, the saver that puts a choice on every item of a group (group_saver),
-and the marks on the two documents with the number of their point and a dashed edge for the lines of an unpaired line; then
-(Task 3 part B) the block of such a line in the decision panel of layout B, its three choices, and the count of a block as one point.
+"""Tests of a supplier's line that could not be paired, on the review page: its points as one group (point_groups of
+aid/review/page.py), its heading and the sentence of its cause in both languages, the saver that puts a choice on every item of a
+group (group_saver), and the marks on the two documents with the number of their point and a dashed edge for the lines of an unpaired
+line; then the block of such a line in the decision panel, its three choices, and the count of a block as one point.
 
 The case of these tests is MU10 (purchase order 250110) run on the recorded reading with the quote of line 1 changed by one digit,
-as MU10 was read before the repair of the quoted line (0659a2c), and with the item code of line 1 marked unsure by the reader
-itself: since the repair of 7 December 2026 the aid finds a value that is printed once without its quote, so a wrong quote alone
-no longer makes the code unsure. The item code of line 1 is then unsure, so line 1 is paired with no line of the purchase order
-and gives five items "match uncertain". Made-up data only; the AI service is a stand-in client, and nothing leaves the PC."""
+which leaves every value of that line unsure (aid/tests/test_quoted_line.py), and with the item code of line 1 marked unsure by the
+reader itself as well. So line 1 is paired with no line of the purchase order and gives five items "match uncertain". Made-up data
+only; the AI service is a stand-in client, and nothing leaves the PC."""
 import io
 import json
 import math
@@ -89,9 +87,9 @@ def row(item_id: str, field: str = "price", line: str = "1") -> FlagRow:
 # --- one group for the points of one line ---
 
 def test_five_uncertain_items_of_one_line_make_one_group(tmp_path, madeup_out):
-    """P25 points 2 and 3: the five items "match uncertain" of the supplier's line 1 are one group, numbered 1, with the line and the
-    cause the case's records give; the state show keeps the case in holds what the grouping reads. Every other item is a group of its
-    own, and the groups are numbered in the order of the items, a group at its first item; rows that are no review item are left out."""
+    """The five items "match uncertain" of the supplier's line 1 are one group, numbered 1, with the line and the cause the case's
+    records give; the state show keeps the case in holds what the grouping reads. Every other item is a group of its own, and the groups
+    are numbered in the order of the items, a group at its first item; rows that are no review item are left out."""
     d, c = unsure_case(tmp_path, madeup_out)
     result = CaseResult.model_validate_json((c.root / "steps" / "08_result.json").read_text(encoding="utf-8"))
     assert [(item.item_id, item.reason) for item in result.review_items] == [(item_id, "match uncertain") for item_id in LINE_1]
@@ -113,7 +111,7 @@ def test_five_uncertain_items_of_one_line_make_one_group(tmp_path, madeup_out):
 
 def test_the_group_names_its_cause_in_one_sentence_in_both_languages(tmp_path, madeup_out):
     """The heading "Regel {n}: niet gekoppeld" / "Line {n}: not paired" and one plain sentence why nothing of the line was compared,
-    word for word as the design (section 6) gives it; an ordinary point has neither."""
+    word for word; an ordinary point has neither."""
     d, c = unsure_case(tmp_path, madeup_out)
     state = shown(d, c)[7]
     [group] = point_groups(rows_of(state), state)
@@ -121,7 +119,7 @@ def test_the_group_names_its_cause_in_one_sentence_in_both_languages(tmp_path, m
         heading, sentence = group_words(group, language)
         assert (heading, sentence) == (HEADING[language], UNSURE[language])
         assert sentence.endswith(".") and sentence.count(".") == 1
-        assert STRINGS[language]["p25_unpaired:unsure"].format(n=1) == sentence
+        assert STRINGS[language]["unpaired_line:unsure"].format(n=1) == sentence
     assert group_words(PointGroup(number=2, item_ids=("RI6",), line=None, cause=None), "nl") == ("", "")
     assert group_words(PointGroup(number=2, item_ids=("RI6",), line=12, cause="missing"), "en")[0] == "Line 12: not paired"
 
@@ -169,8 +167,8 @@ def test_a_choice_through_group_saver_is_saved_on_every_item(tmp_path, madeup_ou
 
 
 def test_keep_on_every_item_of_a_group_lets_the_case_close(tmp_path, madeup_out):
-    """"Houden" on the group keeps the order's values on every item of the line, so the close sees each item decided as today and the
-    case closes; with "Onopgelost" it stays in review."""
+    """"Houden" on the group keeps the order's values on every item of the line, so the close sees each item decided and the case
+    closes; with "Onopgelost" it stays in review."""
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
     state = handler_of(page, "show").fn(c.case_id, "nl")[7]
@@ -183,10 +181,10 @@ def test_keep_on_every_item_of_a_group_lets_the_case_close(tmp_path, madeup_out)
 # --- the marks ---
 
 def test_marks_carry_the_number_of_their_point(tmp_path, madeup_out):
-    """P25 point 1: each mark carries the number of its point (numbered_marks, by point_groups), and _marked draws it in a disc of
-    16 pixels in the mark colour of attention in the page's margin left of the mark, with the number in white (smoothed at its edges,
-    so nearly white); a mark with less than 20 pixels of margin on its left gets no disc. show draws the numbered marks: on MU10 as recorded, the one price flag is point 1 on
-    both documents."""
+    """Each mark carries the number of its point (numbered_marks, by point_groups), and _marked draws it in a disc of 16 pixels in
+    the mark colour of attention in the page's margin left of the mark, with the number in white (smoothed at its edges, so nearly
+    white); a mark with less than 20 pixels of margin on its left gets no disc. show draws the numbered marks: on MU10 as recorded,
+    the one price flag is point 1 on both documents."""
     d, plain = mu10(tmp_path, madeup_out, RecordedClient(RECORDED))
     view = load_case_view(plain, d.store)
     page = shown(d, plain)
@@ -215,7 +213,7 @@ def test_marks_carry_the_number_of_their_point(tmp_path, madeup_out):
 
 
 def test_a_number_stays_in_the_page_margin_beside_a_mark_that_starts_mid_page():
-    """The plan's rule for the number: in the page's left margin beside the mark, left out where the page has no margin of 20
+    """The number of a mark stands in the page's left margin beside the mark, and is left out where the page has no margin of 20
     pixels. A mark whose line starts in the middle of the page (a wrapped line, a second column) has its disc in the margin left of
     the page's ink, at the height of the mark, and never on the ink of the page; on a page whose ink starts at its very edge the
     disc is left out. Nothing of the page's ink changes but under the mark itself."""
@@ -251,9 +249,9 @@ def test_a_line_id_of_other_digits_is_named_by_its_place():
 
 
 def test_the_candidate_lines_get_a_dashed_mark(tmp_path, madeup_out):
-    """P25 point 3: the line of the supplier that could not be paired, and its candidate line of the purchase order, are marked on
-    both documents, once each, with a dashed edge (LineMark.dashed): the edge of the mark has gaps, where a solid mark has none. show
-    draws them with the number of their point."""
+    """The line of the supplier that could not be paired, and its candidate line of the purchase order, are marked on both documents,
+    once each, with a dashed edge (LineMark.dashed): the edge of the mark has gaps, where a solid mark has none. show draws them with
+    the number of their point."""
     d, c = unsure_case(tmp_path, madeup_out)
     view = load_case_view(c, d.store)
     po_pdf = c.read_step("po_versions")["versions"][0]["pdf_path"]
@@ -277,7 +275,7 @@ def test_the_candidate_lines_get_a_dashed_mark(tmp_path, madeup_out):
     assert dashed.getpixel((150, 106)) == solid.getpixel((150, 106))                                              # the same ground
 
 
-# --- the block in the decision panel of layout B (Task 3 part B) ---
+# --- the block in the decision panel ---
 
 def blocks(page, state: dict, language: str = "nl") -> list:
     """The blocks that the decision panel renders for the case of `state` in the language, in their order: each row with the HTML of
@@ -327,11 +325,11 @@ CANDIDATES = {"nl": ("Inkooporder regel 1: Terugslagklep DN20 KM-0101 · 6 st ·
 
 
 def test_five_uncertain_items_of_one_line_show_as_one_block(tmp_path, madeup_out):
-    """P25 points 1 to 3 in layout B: the five items "match uncertain" of the supplier's line 1 show in the decision panel as one block
-    (point_groups), numbered 1 as the marks on both documents are: its heading "Regel 1: niet gekoppeld", its state word, the sentence
-    of its cause and the two candidate lines, the line of the purchase order and the supplier's, each with its description and its
-    values as the documents print them. One radio for the block, keyed by the first item of the point. The documents stand before the
-    decisions in the page, and the marks show draws carry the number of the point, dashed."""
+    """The five items "match uncertain" of the supplier's line 1 show in the decision panel as one block (point_groups), numbered 1 as
+    the marks on both documents are: its heading "Regel 1: niet gekoppeld", its state word, the sentence of its cause and the two
+    candidate lines, the line of the purchase order and the supplier's, each with its description and its values as the documents print
+    them. One radio for the block, keyed by the first item of the point. The documents stand before the decisions in the page, and the
+    marks show draws carry the number of the point, dashed."""
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
     state = handler_of(page, "show").fn(c.case_id, "nl")[7]
@@ -375,8 +373,8 @@ def test_the_block_offers_keep_ask_unresolved_only(tmp_path, madeup_out):
 
 def test_keep_on_the_block_lets_the_case_close(tmp_path, madeup_out):
     """"Houden" chosen on the block, through the save its radio's input runs, keeps the order's values on every item of the line,
-    so the close sees each item decided as today and the case closes; "Onopgelost" before it leaves the case in review. The note of
-    the block says it was saved and that all is decided."""
+    so the close sees each item decided and the case closes; "Onopgelost" before it leaves the case in review. The note of the
+    block says it was saved and that all is decided."""
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
     state = handler_of(page, "show").fn(c.case_id, "nl")[7]
@@ -395,7 +393,7 @@ def test_the_case_counts_a_block_as_one_point(tmp_path, madeup_out):
     """A block counts as one point everywhere on the page: the case's label in the case list and in the hidden dropdown "Zaak" ("1
     punt", not five), the panel's title and the line of what is left under "Zaak afsluiten" ("Nog 1 punt te besluiten."), and the
     note of a saved choice; one choice on the block decides the point. The count is that of point_groups."""
-    from aid.tests.test_review_layout_b import called
+    from aid.tests.test_review_columns import called
 
     nl = STRINGS["nl"]
     d, c = unsure_case(tmp_path, madeup_out)
@@ -417,11 +415,11 @@ def test_the_case_counts_a_block_as_one_point(tmp_path, madeup_out):
 
 
 def test_the_language_switch_keeps_the_block_and_its_choice(tmp_path, madeup_out):
-    """Review Focus 2: with a case open that holds a decided block, the language switch renders the block again in the other language,
-    its heading, its sentence, its candidate lines and its short words (whose titles the page's script sets in the language), with
-    its choice standing and its note saying it is saved; the line of what is left keeps its count, through the switch's listener of
-    layout B (review_b_relabelled)."""
-    from aid.tests.test_review_layout_b import called
+    """With a case open that holds a decided block, the language switch renders the block again in the other language, its heading,
+    its sentence, its candidate lines and its short words (whose titles the page's script sets in the language), with its choice
+    standing and its note saying it is saved; the line of what is left keeps its count, through the switch's listener of the tab
+    Beoordelen (review_b_relabelled)."""
+    from aid.tests.test_review_columns import called
 
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
@@ -440,35 +438,34 @@ def test_the_language_switch_keeps_the_block_and_its_choice(tmp_path, madeup_out
 
 
 def test_the_candidate_lines_stand_beside_their_side_names_with_their_values_whole(tmp_path, madeup_out):
-    """The two candidate lines stand as the picture beoordelen-b-mu10 draws them: each side's name in a column of its own, quiet
-    ("Inkooporder", "Leverancier"), and beside it the line, its number and description on the first line and its values on the
-    second, each value whole (a span that does not break, so that "KM-0101" never parts at its hyphen); the rules are in the
-    page's style, on its variables only."""
+    """Of the two candidate lines each side's name stands in a column of its own, quiet ("Inkooporder", "Leverancier"), and
+    beside it the line, its number and description on the first line and its values on the second, each value whole (a span that
+    does not break, so that "KM-0101" never parts at its hyphen); the rules are in the page's style, on its variables only."""
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
     for language in ("nl", "en"):
         strings = STRINGS[language]
         state = handler_of(page, "show").fn(c.case_id, language)[7]
         [block] = blocks(page, state, language)
-        value = lambda text: f'<span class="ia-p25-value">{text}</span>'
-        assert (f'<dl class="ia-p25-lines"><dt>{strings["po_value"]}</dt><dd>{strings["line_word"]} 1: Terugslagklep DN20<br>'
+        value = lambda text: f'<span class="ia-unpaired-value">{text}</span>'
+        assert (f'<dl class="ia-unpaired-lines"><dt>{strings["po_value"]}</dt><dd>{strings["line_word"]} 1: Terugslagklep DN20<br>'
                 f'{value("KM-0101")} · {value("6 st")} · {value("20,00")}</dd>'
                 f'<dt>{strings["doc_value"]}</dt><dd>{strings["line_word"]} 1: Rückschlagventil DN20<br>'
                 f'{value("KM-0101")} · {value("6 Stk")} · {value("20,00")} · {value("5 %")}</dd></dl>') in block.what.value
     css = look.PAGE_CSS
-    assert "#review-panel .decision-what .ia-p25-lines { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css
-    assert "#review-panel .decision-what .ia-p25-lines > dt { color: var(--ia-muted); }" in css
-    assert "#review-panel .decision-what .ia-p25-lines .ia-p25-value { white-space: nowrap; }" in css
+    assert "#review-panel .decision-what .ia-unpaired-lines { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css
+    assert "#review-panel .decision-what .ia-unpaired-lines > dt { color: var(--ia-muted); }" in css
+    assert "#review-panel .decision-what .ia-unpaired-lines .ia-unpaired-value { white-space: nowrap; }" in css
 
 
 def test_items_decided_one_by_one_show_the_block_decided(tmp_path, madeup_out):
-    """The items of a line that could not be paired that an older page decided one by one, each with a decision that stands but not
-    one choice of the block for all (here "Overnemen" on each, which the block does not offer), show the block decided, as the line
-    of what is left and the close see it: no choice of the block marked, the state word "Besloten" (the row's class
-    decision-settled, whose rules hide "Te besluiten"), and the note "Opgeslagen." with the sentence that its items were decided
-    one by one. One item decided alone leaves the block open, as the line of what is left does."""
+    """The items of a line that could not be paired that an earlier version of the page decided one by one, each with a decision
+    that stands but not one choice of the block for all (here "Overnemen" on each, which the block does not offer), show the block
+    decided, as the line of what is left and the close see it: no choice of the block marked, the state word "Besloten" (the row's
+    class decision-settled, whose rules hide "Te besluiten"), and the note "Opgeslagen." with the sentence that its items were
+    decided one by one. One item decided alone leaves the block open, as the line of what is left does."""
     from aid.review.page import decision_text
-    from aid.tests.test_review_layout_b import called
+    from aid.tests.test_review_columns import called
 
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
@@ -483,10 +480,10 @@ def test_items_decided_one_by_one_show_the_block_decided(tmp_path, madeup_out):
         state = handler_of(page, "show").fn(c.case_id, language)[7]
         [block] = blocks(page, state, language)
         assert block.radio.value is None and "decision-settled" in block.row.elem_classes
-        assert block.note.value == f"{strings['row_saved']} {strings['p25_unpaired:apart']}"
+        assert block.note.value == f"{strings['row_saved']} {strings['unpaired_line:apart']}"
         assert called(page, "left_counted", c.case_id, state, language) == {"review-left": strings["row_all_decided"]}
-    assert STRINGS["nl"]["p25_unpaired:apart"] == "De onderdelen van dit punt zijn elk apart besloten."
-    assert STRINGS["en"]["p25_unpaired:apart"] == "The items of this point were each decided on their own."
+    assert STRINGS["nl"]["unpaired_line:apart"] == "De onderdelen van dit punt zijn elk apart besloten."
+    assert STRINGS["en"]["unpaired_line:apart"] == "The items of this point were each decided on their own."
     css = look.PAGE_CSS
     assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-open { display: none; }" in css
     assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-decided { display: inline-flex; }" in css

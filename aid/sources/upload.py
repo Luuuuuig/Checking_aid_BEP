@@ -1,6 +1,5 @@
-"""The upload source: a case from files the buyer uploads (design specification, section 2), for the evaluation, a demonstration or
-as the fallback when the watched folder cannot be used. The batch runner (aid/batch.py) opens its cases this way; the review page
-offers no upload yet."""
+"""The upload source: a case from files the buyer uploads, for the evaluation, a demonstration or as the fallback when the watched
+folder cannot be used. The batch runner (aid/batch.py) opens its cases this way; the review page offers no upload yet."""
 from datetime import datetime
 from pathlib import Path
 

@@ -3,9 +3,9 @@ price basis in a way of its own.
 
 In the timed evaluation run of 4 December 2026 the first case with the aid was a confirmation that stated its price basis only in the
 title of its price column. The reader gave no basis for any line, so the comparison left every price of the case uncompared as
-"unknown price basis" (P29). The made-up set (aid/madeup) prints every basis on its line, so it could not show this. This set has ten
-cases, PB01 to PB10: a basis in the title of the price column or in words for the whole document, no basis at all, a basis that only
-the line amounts prove, a title that a line amount contradicts, a basis on every line, one of which its line amount contradicts, and a
+"unknown price basis". The made-up set (aid/madeup) prints every basis on its line, so it could not show this. This set has ten cases,
+PB01 to PB10: a basis in the title of the price column or in words for the whole document, no basis at all, a basis that only the line
+amounts prove, a title that a line amount contradicts, a basis on every line, one of which its line amount contradicts, and a
 confirmation with line totals only. aid/basis_practice/README.md describes them.
 
 Each case is one JSON spec in aid/basis_practice/spec (PracticeSpec):

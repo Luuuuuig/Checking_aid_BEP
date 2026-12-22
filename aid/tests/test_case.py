@@ -26,7 +26,7 @@ def test_write_and_read_step(tmp_path):
     assert (c.root / "steps" / "01_read_po.json").exists() and c.read_step("read_po") == {"a": 1}
 
 
-# The tests below cover what the brief's rulings and the case.json format add to the two above.
+# --- the case folder in detail: case.json, the steps, damaged cases and the files that belong to a case ---
 
 NOW = datetime(2026, 11, 3, 9, 0)
 
@@ -181,8 +181,8 @@ def test_a_case_json_that_cannot_be_read_is_skipped_by_the_search_and_refused_by
 
 
 def test_case_json_holds_the_sender_only_when_one_is_given(tmp_path):
-    """P26: the address taken from the e-mail a confirmation came in stands in case.json as `sender`, and only when one is given,
-    so that every other case.json is what it was; load_case and the search read it, and a sender that is no text reads as none."""
+    """The address taken from the e-mail a confirmation came in stands in case.json as `sender`, and only when one is given, so
+    that no other case.json has the key; load_case and the search read it, and a sender that is no text reads as none."""
     f = put(tmp_path, "conf.pdf", b"%PDF-1.4 made up")
     c = open_case(tmp_path / "cases", "confirmation", [f], "250123", NOW, sender="verkoop@s01.example.com")
     assert json.loads((c.root / "case.json").read_text(encoding="utf-8"))["sender"] == "verkoop@s01.example.com"
@@ -197,8 +197,8 @@ def test_case_json_holds_the_sender_only_when_one_is_given(tmp_path):
 
 
 def test_open_case_copies_the_record_of_a_searchable_copy_beside_it_and_lists_it_nowhere(tmp_path):
-    """P31: the searchable copy of a scan (aid/readers/ocr_text.py) has its record beside it, <the copy without .pdf>.ocr.json, and
-    a case that holds the copy must hold the record beside it, or the copy would pass for a PDF with a text layer of its own, whose
+    """The searchable copy of a scan (aid/readers/ocr_text.py) has its record beside it, <the copy without .pdf>.ocr.json, and a
+    case that holds the copy must hold the record beside it, or the copy would pass for a PDF with a text layer of its own, whose
     lines need no confidence. open_case copies the record into input/ with the copy, before case.json is written, and case.json
     lists the copy and the original only. A case opened again from the input files of another (the runner does it for a case that
     waited for its PO) keeps the record, and a file with no record beside it gets nothing more."""

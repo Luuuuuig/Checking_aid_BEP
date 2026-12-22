@@ -4,23 +4,23 @@
                                              [--references FILE [--references-locked YYYY-MM-DD]] [--allow-not-run] [--while-running]
     python -m aid.evalscripts.records counts --out DIR --set SET --classes mechanical|rater --sheet FILE
 
-The evaluation scores what the aid said before anyone reviewed it, item by item, against references built from the documents
-(protocol section 8.2; scoring manual, sections 4 and 8). The record of that is a sheet, raw_output_scores, with one row per
-item, and the totals are derived from its rows and from nothing else. sheet writes that sheet filled in as far as a lookup can
+The evaluation scores what the aid said before anyone reviewed it, item by item, against references built from the documents.
+The record of that is a sheet, raw_output_scores, with one row per item, and the totals are derived from its rows and from
+nothing else. sheet writes that sheet filled in as far as a lookup can
 fill it, from the audit record of each case's run; counts reads a sheet, as it was written or as a rater completed it, and
 writes the counts per field. SET is made-up, development, held-out or challenge, and one sheet holds one control point (--kind):
-the confirmations and the carts are never pooled (protocol section 2).
+the confirmations and the carts are never pooled.
 
 THE SHEET (sheet_rows for one case; reading_of for what it takes of a case folder)
 
-The header is that of evaluation/templates/raw_output_scores.csv. A case has first its version row (no field), then, with
-references, for each reference item one row per item of the aid on it, or one row that says the aid has none; then one row for
-each item of the aid that belongs to no reference item. Without references it has one row per item of the aid, with the
-reference columns and the class empty. The items of the aid are those of the run that counts (aid/evalscripts/case_runs.py): its
-flags (F1, ...), its could-not-compare items (U1, ...) and its matches.
+The header is that of the evaluation's template raw_output_scores.csv, which this repository does not hold (SHEET_COLUMNS below).
+A case has first its version row (no field), then, with references, for each reference item one row per item of the aid on it,
+or one row that says the aid has none; then one row for each item of the aid that belongs to no reference item. Without
+references it has one row per item of the aid, with the reference columns and the class empty. The items of the aid are those of
+the run that counts (aid/evalscripts/case_runs.py): its flags (F1, ...), its could-not-compare items (U1, ...) and its matches.
 
 The references (read_references) have the header of evaluation/templates/references.csv. Their labels are compared without
-capitals and outer spaces and are accepted in the words of the made-up references and of the scoring manual: same (present for
+capitals and outer spaces and are accepted in the words of the made-up references and of the scoring rules: same (present for
 required information), different, missing on the confirmation (missing for required information), cannot be settled (from the
 documents), unresolved, not applicable; the line labels matched, split, merged, missing, extra, unresolved; the version a whole
 number or unresolved. Any other word refuses the file, naming the word and the reference item id: a label without a rule would
@@ -30,7 +30,7 @@ The join. An item of the aid sits on a reference item of the same field: one wit
 the document, every other by the PO line, and required information by the case. One item of the aid can sit on several reference
 items (a merged line). A reference line that the run's own line pairs do not hold is written as "line id not found in the aid's
 reading", without a class: an id in another form must not read as no output, and so as a miss. The field items of a line that is
-wholly missing or extra are written as "not counted: the line is missing or extra" (scoring manual, section 4).
+wholly missing or extra are written as "not counted: the line is missing or extra".
 
 The columns.
 - line_pair_id: "P1+2|D1", "P4|D-" (no line of the document answers), "P-|D3" (answers no PO line): a form that no spreadsheet
@@ -45,7 +45,7 @@ The columns.
   "abstention"; on an item the documents do not settle a could-not-compare item is "justified", a flag "outside the detection
   counts" and a match "match on unsettled item"; no output on an item that is no difference "no output"; an item that does not
   apply "not scored"; an item of the aid without a reference item "cannot be mapped". A flag on a comparable difference is a
-  judgement (scoring manual, section 4, first row): its class stays empty and the note holds "proposal: true flag" or
+  judgement: its class stays empty and the note holds "proposal: true flag" or
   "proposal: false flag (the defect)", and what is left to judge. The proposal is a true flag when the detail of the flag agrees
   with the label, no source fails, and the flag cites the line of the document that the reference cites, where both name one.
 - duplicate_of: a flag with the field, lines, detail, values and sources of an earlier flag of the case is its copy: it names
@@ -65,15 +65,15 @@ The columns.
   uncertain (the aid left the line uncertain), other.
 A case that was not run, and a case whose first output is not kept, have the version row only.
 
-Seven of these words are the documents' own (true flag, false flag, miss, justified, abstention, version-selection error,
-abstention on the version). The others are this tool's and are to be read as defined here.
+Seven of these words are those of the scoring rules (true flag, false flag, miss, justified, abstention,
+version-selection error, abstention on the version). The others are this tool's and are to be read as defined here.
 
 Nothing but ids and fixed words is written: no value of a document, no purchase order number, no name of a folder or a file, no
 supplier and no reason that the aid or a model wrote. The ids of the cases and of the reference items are written as the case
 list and the references give them. The case folders, the stored PO files and the inputs are only read, each file with one read
 of its bytes. The sheet of real cases is a record of restricted storage; only counts may go to the repository.
 
-The order of work (protocol section 7.1). For held-out cases the references and --references-locked, the day they were locked,
+The order of work. For held-out cases the references and --references-locked, the day they were locked,
 are required: the aid's output stays closed while the references are built. The statement is kept in the manifest. A case of the
 case list without a run is refused by its id, unless --allow-not-run: not run is not no output, whose differences are misses.
 
@@ -88,7 +88,7 @@ its version row, and a reference item whose rows disagree. A typing error would 
 The basis (--classes) is written into every row of every file, with the set. Under rater the class of a row is the cell: a row
 that needs a class and has none is unscored, the unscored rows are counted, and no recall and no precision is written while one
 is left. Under mechanical an empty class takes the proposal of the note: this is what the made-up set is counted by, and it is
-no rater's score. For the challenge set no recall and no precision is written (protocol section 8.6). A ratio is written as
+no rater's score. For the challenge set no recall and no precision is written. A ratio is written as
 "12 of 13", which no spreadsheet reads as another number, and as "undefined" over nothing. No interval is computed.
 
 raw_output_counts.csv has a row per field and a row total, computed from the sheet itself. Reference items are counted by their
@@ -96,12 +96,12 @@ id, flags and could-not-compare items by their case and id. Every comparable ref
 (one of its rows is a true flag) or as a miss (misses_by_abstention are the misses with a could-not-compare item); every
 distinct flag counts once, as true or as false, a false flag without a reference item included, and its copies are counted as
 duplicate_flags only. compared_items are the comparable items with a flag or a match, and coverage is their share. Six fields
-are counted where the protocol names five: it has quantity and unit as one field, which the references and the aid keep apart.
+are counted: quantity and unit are counted apart, as the references and the aid keep them.
 raw_output_cases.csv has a row per case of the sheet, the cases with zero counts too. raw_output_totals.csv gives the figures
 per case with their denominators: the cases with output, without output and not run; the version-selection errors and
 abstentions over the cases with a settled version reference; the line-matching errors over the PO lines by line label; the
-false flags per case (protocol section 8.5); the duplicate flags; and the detection figures of the cases with a
-version-selection error (scoring manual, section 4). A case that was not run is in the number of cases and outside every
+false flags per case; the duplicate flags; and the detection figures of the cases with a
+version-selection error. A case that was not run is in the number of cases and outside every
 denominator. The counts read the sheet alone: the counting code imports nothing of the module that reads the case folders.
 """
 import argparse
@@ -129,14 +129,14 @@ from aid.routing import findings_by_id
 from aid.schema import DocValue
 from aid.versioning import VersionChoice
 
-# The header of the sheet: that of evaluation/templates/raw_output_scores.csv.
+# The header of the sheet: that of the evaluation's template raw_output_scores.csv, which this repository does not hold.
 SHEET_COLUMNS = ("case_id", "reference_item_id", "line_pair_id", "field", "reference_label", "flag_id", "detection_class",
                  "duplicate_of", "source_traceable", "comparable", "version_status", "line_match_status", "note")
 
 FIELDS = ("price", "quantity", "unit", "delivery_date", "line_presence", "required_info")
 PAIR_FIELDS = FIELDS[:4]                         # the fields of a line pair
 # The labels of a reference item, in the words the sheet writes, and the other words a references file may use for them: the
-# scoring manual says present and missing for required information, the made-up references same and missing on the confirmation.
+# scoring rules say present and missing for required information, the made-up references same and missing on the confirmation.
 SAME, DIFFERENT, MISSING = "same", "different", "missing on the confirmation"
 UNSETTLED, UNRESOLVED, NOT_APPLICABLE = "cannot be settled", "unresolved", "not applicable"
 LABELS = {SAME: SAME, DIFFERENT: DIFFERENT, MISSING: MISSING, UNSETTLED: UNSETTLED, "cannot be settled from the documents": UNSETTLED,
@@ -145,7 +145,7 @@ REQUIRED_LABELS = LABELS | {"present": SAME, "missing": MISSING}
 DIFFERENCES = (DIFFERENT, MISSING)               # the labels of a reference difference
 NOT_COMPARABLE = (UNSETTLED, UNRESOLVED)         # the labels of an item the documents do not settle
 # The item types of a references file, each with the field its items have ("" where the row names it), and the line labels with
-# the labels of a line-presence item that go with each (scoring manual, section 2).
+# the labels of a line-presence item that go with each.
 VERSION_ITEM, PRESENCE_ITEM, FIELD_ITEM, REQUIRED_ITEM = "version", "line presence", "field", "required information"
 ITEM_FIELDS = {VERSION_ITEM: "", PRESENCE_ITEM: "line_presence", FIELD_ITEM: None, REQUIRED_ITEM: "required_info"}
 EXTRA = "extra"
@@ -473,7 +473,7 @@ def _row(case_id: str, item: ReferenceItem | None, **cells: str) -> dict[str, st
 
 
 def _uncounted(items: Sequence[ReferenceItem]) -> list[ReferenceItem]:
-    """The field items of a line that is wholly missing or extra, which are not counted (scoring manual, section 4): those that carry
+    """The field items of a line that is wholly missing or extra, which are not counted: those that carry
     that line label themselves, and those of a PO line whose line-presence item is labelled missing."""
     missing = {item.line_id for item in items if item.item_type == PRESENCE_ITEM and item.line_label == "missing"}
     return [item for item in items if item.item_type == FIELD_ITEM
@@ -586,7 +586,7 @@ def _line_match(item: ReferenceItem, place: str) -> str:
 
 def _copies(flags: Sequence[Flag]) -> dict[str, str]:
     """The flags that repeat an earlier flag of the case, each with the id of the first: the same field, lines, detail, values and
-    sources (scoring manual, section 4: the same item, assertion and source)."""
+    sources (the same item, assertion and source)."""
     def told(flag: Flag) -> tuple:
         values = tuple(None if value is None else (value.value, value.source and (value.source.page, value.source.line))
                        for value in (flag.po_value, flag.doc_value))
@@ -875,7 +875,7 @@ TOTAL_COLUMNS = ("set", "classes", "quantity", "value", "denominator", "what_the
 UNDEFINED = "undefined"
 WITHHELD = "withheld: unscored rows"
 NOT_FOR_CHALLENGE = "not reported: challenge set"
-SIX_FIELDS = "Six fields are counted where the protocol names five: it has quantity and unit as one field."
+SIX_FIELDS = "Six fields are counted: quantity and unit are counted apart."
 SET_WORDS = {"made-up": "the aid's behaviour on made-up documents; no claim about real documents",
              "development": "development cases: not part of the results",
              "held-out": "the aid's raw output on the held-out cases (claim 1)",
@@ -914,7 +914,7 @@ class _Scored:
 
 
 def count(rows: Sequence[Mapping[str, str]], set_name: str, classes: str) -> Counts:
-    """The counts of protocol section 8.2 from the rows of a sheet (read_sheet, or sheet_rows) and nothing else. `classes` is the
+    """The counts from the rows of a sheet (read_sheet, or sheet_rows) and nothing else. `classes` is the
     basis: RATER takes the class of every row as it stands in the sheet; MECHANICAL takes the proposal of the note for a row
     without one. The set and the basis go into every row. See the module docstring for what each column counts."""
     scored = [_scored(row, classes) for row in rows]
@@ -1078,7 +1078,7 @@ def _totals(scored: Sequence[_Scored], cases: Sequence[Mapping[str, object]]) ->
              (group + "false flags", size["false_flags"], size["flags"], "their distinct flags on comparable items"),
              (group + "unscored rows", size["unscored_rows"], "", ""),
              ("fields counted", len(FIELDS), len(FIELDS) - 1,
-              "the fields the protocol names: it has quantity and unit as one field (section 2), which are counted apart here")]
+              "the fields with quantity and unit as one field; they are counted apart here")]
     return rows
 
 
@@ -1119,13 +1119,13 @@ def counts_files(counts: Counts) -> dict[str, bytes]:
 
 SHEET_MANIFEST, COUNTS_MANIFEST = "sheet_manifest.json", "counts_manifest.json"
 UNCONFIRMED = f"The set could not be confirmed from the sheet: no {SHEET_MANIFEST} stands beside it."
-KINDS = ("confirmation", "cart")                 # the control points; one sheet holds one (protocol section 2: never pooled)
+KINDS = ("confirmation", "cart")                 # the control points; one sheet holds one, and they are never pooled
 PROPOSALS_NOTE = ("the classes of the lookup rows are filled; a flag on a comparable difference has no class and a proposal in its "
                   "note: a rater confirms or corrects every such row before counts --classes rater")
 ABANDONED_NOTE = "attempts abandoned on a service failure leave no record in a case folder"
 SOURCES_NOTE = "the source is checked for the values of flags only: the values the aid shows as matching are not checked"
 RESTRICTED = "The sheet is a record of restricted storage: only counts may go to the repository."
-ORDER_OF_WORK = ("Held-out cases (protocol section 7.1): the sheet is made only after the references are locked, and for the cases "
+ORDER_OF_WORK = ("Held-out cases: the sheet is made only after the references are locked, and for the cases "
                  "handled by hand only after all timed handling is finished.")
 
 
@@ -1301,7 +1301,7 @@ def _sheet_made(parser: argparse.ArgumentParser, sheet: Path, set_name: str) -> 
 
 
 def _order_of_work(args: argparse.Namespace, parser: argparse.ArgumentParser) -> str:
-    """Refuse a sheet that the order of work of the protocol does not allow, and give the day the references were locked as it
+    """Refuse a sheet that the order of work does not allow, and give the day the references were locked as it
     was stated, "" without the statement. For held-out cases the references and the statement that they are locked are required
     (the aid's output stays closed while the references are built); for the challenge set the references are."""
     if args.set == "held-out" and not (args.references and args.references_locked):

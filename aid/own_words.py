@@ -4,8 +4,8 @@ A purchase order can hold a line without an article of its own: a free-text line
 item code (FREE_TEXT_CODES: "INK" at the company of the pilot). A supplier answers such a line in its own words, with its own
 article number or with none. No rule of aid/matching.py pairs the two: neither line names a code of the other, and their
 descriptions are too unlike for a candidate (rule 4), so the decider is not asked, the PO line ends as missing and the document
-line as extra, and the buyer gets two differences that are none. Found on 7 December 2026 by reading every confirmation of the
-unseen set perfectly and holding the result against its answer key: 19 of its 100 cases had such a line.
+line as extra, and the buyer gets two differences that are none. With every confirmation of the unseen set read perfectly and
+the result held against the set's answer key (7 December 2026), 19 of its 100 cases had such a line.
 
 pair_own_words asks the decider about these lines, after match_lines. It asks once for each document line that answers no PO
 line, when at least one free-text PO line is unanswered, with a Decision of kind "line_match": the options are the line ids of

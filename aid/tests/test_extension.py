@@ -85,10 +85,10 @@ def test_the_content_script_reads_a_cell_as_the_reader_does():
 
 
 def test_the_banner_shows_the_aids_own_title_when_its_answer_has_one():
-    """Task 41, ruling Q21: the answer of a cart of whose purchase order the aid is not sure carries a title, and the banner shows
-    it in place of the title of the verdict; an answer without one, or with one that is no text, keeps the title of its verdict,
-    and so does every reply that is no answer. The title is set as text, never as markup, as every other part of the banner. The
-    title of the verdict "differences" is what it was, for a script that a browser loaded before this round."""
+    """The answer of a cart of whose purchase order the aid is not sure carries a title, and the banner shows it in place of the
+    title of the verdict; an answer without one, or with one that is no text, keeps the title of its verdict, and so does every
+    reply that is no answer. The title is set as text, never as markup, as every other part of the banner. The title of the
+    verdict "differences" keeps its words, for a script that a browser loaded before answers carried a title."""
     script = (EXTENSION / "content.js").read_text(encoding="utf-8")
     render = " ".join(_function(script, "render").split())
     assert ('if (answer && COLOURS[answer.verdict]) { kind = answer.verdict; // The aid\'s own title, when its answer has one (a cart '

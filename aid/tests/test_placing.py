@@ -1,8 +1,8 @@
-"""Tests of the order beside a document left to the buyer, and of placing it (package P31, Task 7 of its plan, with amendment 5 of 7
-December 2026): which orders a document is likely to belong to (aid/review/placing.py), what the buyer is warned of when he chooses
-one, how the page shows the order beside the document and places it, and the order that a failed case, or a case without a selected
-version, shows (aid/review/app.py). Made-up documents only: the made-up set, and the practice scans of aid/practice, whose text
-stands as the text recognition of Task 2 would give it. No AI service and no network."""
+"""Tests of the order beside a document left to the buyer, and of placing it: which orders a document is likely to belong to
+(aid/review/placing.py), what the buyer is warned of when he chooses one, how the page shows the order beside the document and
+places it, and the order that a failed case, or a case without a selected version, shows (aid/review/app.py). Made-up documents
+only: the made-up set, and the practice scans of aid/practice, whose text stands as text recognition would give it. No AI service
+and no network."""
 import json
 import shutil
 from html import escape
@@ -89,9 +89,9 @@ def mail_item(d, tmp_path: Path, subject: str, attachment: Path, name: str, at: 
 # --- which orders a document is likely to belong to ---
 
 def test_the_likely_order_of_a_scan_is_the_one_whose_codes_stand_on_it(tmp_path, madeup_out):
-    """The text of a scan (the lines of its searchable copy, Task 2) names no order, but the item codes of its table stand on it: the
-    order with the most of its item codes on the page comes first, with how many that is. A scan whose text is empty, as a scan is
-    today, and that has no sender, gives no order."""
+    """The text of a scan (the lines of its searchable copy) names no order, but the item codes of its table stand on it: the order
+    with the most of its item codes on the page comes first, with how many that is. A scan whose text is empty, as that of a scan is
+    without text recognition, and that has no sender, gives no order."""
     d = deps(tmp_path, madeup_out)
     root, store, item = d.settings.cases_root, d.store, an_item()
     text = scan_text("s01_sharp_MU01.pdf")
@@ -124,7 +124,7 @@ def test_a_document_that_names_two_orders_offers_both(tmp_path, madeup_out):
 def test_the_sender_names_the_supplier_whose_orders_are_offered(tmp_path, madeup_out):
     """With no number and no item code on the page the open orders of the supplier that the sender's address names are offered: the
     address is that of a supplier in the settings (supplier_emails), compared without regard to case, else the address that earlier
-    cases kept as their sender (P26) when they name one supplier. Another address, and no address, name no supplier."""
+    cases kept as their sender when they name one supplier. Another address, and no address, name no supplier."""
     d = deps(tmp_path, madeup_out)
     root, store, item = d.settings.cases_root, d.store, an_item()
     file_orders(store, tmp_path, {"250151": ("S01", [("KM-9101", "5", "10.00")])})
@@ -167,8 +167,8 @@ def test_the_open_orders_of_the_supplier_leave_out_the_orders_that_a_case_closed
 
 
 def test_the_sender_of_a_document_is_the_address_of_its_e_mail_unless_it_is_the_buyers_own(tmp_path, madeup_out):
-    """item_sender reads the address a reply to the e-mail goes to, as the intake keeps it for a case (P26), and none for an e-mail of
-    the aid's own side (the buyer forwarded it) or of a sender of the PO e-mails. email_text is the subject and the body."""
+    """item_sender reads the address a reply to the e-mail goes to, as the intake keeps it for a case, and none for an e-mail of the
+    aid's own side (the buyer forwarded it) or of a sender of the PO e-mails. email_text is the subject and the body."""
     mail = tmp_path / "mail.eml"
     email(mail, "Bevestiging PO 250101", madeup_out / "MU01_conf.pdf")
     assert item_sender(mail, ["buyer@example.com", None], []) == S07
@@ -179,14 +179,14 @@ def test_the_sender_of_a_document_is_the_address_of_its_e_mail_unless_it_is_the_
     assert email_text(tmp_path / "gone.eml") == "" and item_sender(tmp_path / "gone.eml", [], []) is None
 
 
-# --- when the page gives no item code: the total and the number of lines (amendment 5) ---
+# --- when the page gives no item code: the total and the number of lines ---
 
 def test_without_an_item_code_the_senders_orders_are_ranked_by_total_and_lines(tmp_path, madeup_out):
-    """Amendment 5. A confirmation of S01 whose page names no item code of any order, but prints three lines and a total of 250,00,
-    ranks the open orders of the sender's supplier by how close their total and their number of lines are: the order with three
-    lines and that total first, then the ones that are close in one of the two or in both, the one that is far off in both last.
-    `count` says how many of the two figures agree: the number of lines exactly, the total within one percent. With no total on
-    the page the lines alone rank them (the newest filed first among equals), and with no lines the total alone."""
+    """A confirmation of S01 whose page names no item code of any order, but prints three lines and a total of 250,00, ranks the
+    open orders of the sender's supplier by how close their total and their number of lines are: the order with three lines and
+    that total first, then the ones that are close in one of the two or in both, the one that is far off in both last. `count` says
+    how many of the two figures agree: the number of lines exactly, the total within one percent. With no total on the page the
+    lines alone rank them (the newest filed first among equals), and with no lines the total alone."""
     d = deps(tmp_path, madeup_out)
     root, store, item = d.settings.cases_root, d.store, an_item()
     emails = {"S01": "sales@s01.example.com"}
@@ -229,13 +229,13 @@ def test_the_figures_of_a_page_are_read_whatever_the_form_of_its_numbers():
     assert page_figures("1 Bout\n2 Moer") == Figures(None, None)                # rows without an amount are no lines
 
 
-# --- what the buyer is warned of when he chooses an order (amendment 5) ---
+# --- what the buyer is warned of when he chooses an order ---
 
 def test_the_choice_warns_when_the_document_names_another_order_or_another_supplier(tmp_path, madeup_out):
-    """Amendment 5. The document is the made-up confirmation of S01 for order 250101, forwarded in an e-mail of S07. Chosen for its
-    own order, nothing but the sender's supplier is another (S07). Chosen for the order 250107, of S07, the document names another
-    order (250101) and another supplier (S01, named on its page). An order that is not held names no supplier to compare, and a
-    number that the document names but the store does not hold counts as another order as well."""
+    """The document is the made-up confirmation of S01 for order 250101, forwarded in an e-mail of S07. Chosen for its own order,
+    nothing but the sender's supplier is another (S07). Chosen for the order 250107, of S07, the document names another order
+    (250101) and another supplier (S01, named on its page). An order that is not held names no supplier to compare, and a number
+    that the document names but the store does not hold counts as another order as well."""
     d = deps(tmp_path, madeup_out)
     root, store = d.settings.cases_root, d.store
     emails = {"S01": "sales@s01.example.com", "S07": S07}
@@ -274,7 +274,7 @@ def test_a_review_item_shows_its_likely_order_beside_it(tmp_path, madeup_out):
     assert [image.tobytes() for image in shown[1]] == images_of(madeup_out / "MU01_conf.pdf")      # the document stays in its frame
     choice = placing_of["review-place-choice"]
     assert choice["choices"] == [("Inkooporder 250101 (S01)", "250101"), ("Inkooporder 250102 (S02)", "250102"), ("Inkooporder 250107 (S07)", "250107")]
-    reasons = placing_of["review-place-why"]                              # the whole reason of each order stands under the field (finding 9)
+    reasons = placing_of["review-place-why"]                              # the whole reason of each order stands under the field
     assert reasons == {"__type__": "update", "visible": True, "value": (
         f'<p class="ia-place-why-head">{NL["place_reasons_title"]}</p><ul class="ia-place-why">'
         f"<li>Inkooporder 250101 (S01): {NL['place_why:number_codes'].format(count=3)}</li>"
@@ -374,9 +374,9 @@ def test_the_placing_controls_follow_the_language_switch(tmp_path, madeup_out):
 # --- an order number, a supplier or a file with marks is shown as text ---
 
 def test_an_order_number_with_marks_is_shown_as_text(tmp_path, madeup_out):
-    """Review focus 5. The number of an order, the name of a supplier and the name of a file may hold the marks of Markdown and of
-    HTML: the warning and the answer line, which are Markdown, show them as they are (escaped), the field's choices, which are plain
-    text, keep them as typed, and nothing is ever markup."""
+    """The number of an order, the name of a supplier and the name of a file may hold the marks of Markdown and of HTML: the warning
+    and the answer line, which are Markdown, show them as they are (escaped), the field's choices, which are plain text, keep them
+    as typed, and nothing is ever markup."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     marked, firm = "2588_[x](y)", "*Acme* <b>BV</b>"
@@ -446,8 +446,8 @@ def test_placing_an_item_opens_its_case_and_handles_the_item(tmp_path, madeup_ou
 
 
 def test_a_case_may_open_with_several_files_one_of_which_is_the_document(tmp_path, madeup_out):
-    """With the files of the case given in their order (the searchable copy of a scan first and then the original, as the intake of
-    Task 4 opens the case of a scan), the case holds them in that order, and one of them must be the document the scan noted."""
+    """With the files of the case given in their order (the searchable copy of a scan first and then the original, as the intake
+    opens the case of a scan), the case holds them in that order, and one of them must be the document the scan noted."""
     d = deps(tmp_path, madeup_out, settings=SETTINGS.model_copy(update={"watched_folder": tmp_path / "inbox"}))
     root = d.settings.cases_root
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
@@ -512,7 +512,7 @@ def test_a_failed_case_shows_its_order(tmp_path, madeup_out):
     """A case that failed before its version was chosen holds the order of its PO number in step 01, and the page shows it beside the
     supplier's document, as the store holds it now: the latest PDF version, with no mark on it. A case for which the run could not
     choose a version (the confirmation quotes a version that is not stored) shows it too, and a case without a PO number, or whose
-    order the store does not hold, shows none; a case with a selected version shows it marked, as before."""
+    order the store does not hold, shows none; a case with a selected version shows it marked."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     failed, result = run(d, madeup_out, "MU05", "250105")
     assert result.status == "failed" and result.version is None
@@ -536,12 +536,12 @@ def test_a_failed_case_shows_its_order(tmp_path, madeup_out):
     for case in (numberless, unknown):
         assert load_case_view(case, d.store).po_pages == [] and load_case_view(case).po_pages == []
     assert handler_of(page, "show").fn(unknown.case_id, "nl")[2] == NO_PAGES              # it has a PO number the store does not hold
-    # a case opened without a PO number has the order that is likely first beside its document, which the page finds (P31, Task 12a, row
-    # 1.9; before it showed none): the view of the case holds no such page, the page adds them
+    # a case opened without a PO number has the order that is likely first beside its document, which the page finds: the view of the
+    # case holds no such page, the page adds them
     assert handler_of(page, "show").fn(numberless.case_id, "nl")[2] == NO_PAGES
     shown = called(page, "placing_shown", numberless.case_id, "nl")["Inkooporder"]
     assert shown["visible"] is True and [image.tobytes() for image in shown["value"]] == images_of(d.store.as_it_stands("250102").pdf_path)
-    reviewed, _ = run(d, madeup_out, "MU07", "250107", now=LATER + timedelta(minutes=3))       # a selected version stays as it was, marked
+    reviewed, _ = run(d, madeup_out, "MU07", "250107", now=LATER + timedelta(minutes=3))       # with a selected version: that one, marked
     marked = load_case_view(reviewed, d.store)
     assert marked.po_marks and len(marked.po_pages) == 1
 
@@ -555,7 +555,7 @@ def test_a_failed_case_whose_order_is_a_look_from_an_export_shows_no_order_pages
     assert result.status == "failed" and load_case_view(case, d.store).po_pages == [] and load_case_view(case).po_pages == []
 
 
-# --- P31, Task 12a, row 1.7: a file that stays in the watched folder as an error is a review item, and its document is there ---
+# --- a file that stays in the watched folder as an error is a review item, and its document is there ---
 
 def stuck_item(d, madeup_out: Path, name: str = "Inkooporder 250101.pdf"):
     """A purchase order PDF that the layout of the settings does not fit, put into the watched folder: it stays there as an error, and
@@ -606,8 +606,8 @@ def test_a_stuck_file_shows_its_own_words_and_its_document_from_the_watched_fold
 
 def test_the_field_that_places_a_document_is_not_offered_for_a_stuck_file(tmp_path, madeup_out):
     """A file that the aid could not read is no document to place on an order: the field of the placing is hidden for it, its press is
-    refused and opens no case. The order that its text names is shown beside it all the same (the second reader's finding 3, in
-    test_a_stuck_file_shows_the_order_its_text_names_but_no_field). Every other document that waits keeps the field."""
+    refused and opens no case. The order that its text names is shown beside it all the same
+    (test_a_stuck_file_shows_the_order_its_text_names_but_no_field). Every other document that waits keeps the field."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
     item = stuck_item(d, madeup_out)
@@ -635,7 +635,7 @@ def test_a_stuck_e_mail_is_found_in_the_watched_folder_and_shows_no_page(tmp_pat
     mail.set_content("Bijgaand onze bevestiging.")
     mail.add_attachment(b"not a PDF", maintype="application", subtype="pdf", filename="kapot.pdf")
     (inbox / "m.eml").write_bytes(bytes(mail))
-    loop = _Loop(d.model_copy(update={"settings": d.settings.model_copy(update={"stuck_files_to_review": True})}))     # the setting of row 1.7
+    loop = _Loop(d.model_copy(update={"settings": d.settings.model_copy(update={"stuck_files_to_review": True})}))     # a stuck file becomes a review item
     for _ in range(3):
         _pass(loop)
     [item] = aid_status.review_items(d.settings.cases_root, NOW)
@@ -644,7 +644,7 @@ def test_a_stuck_e_mail_is_found_in_the_watched_folder_and_shows_no_page(tmp_pat
     assert handler_of(page, "show").fn(item.item_id, "nl")[1] == []
 
 
-# --- P31, Task 12a, row 1.9: the order beside a case opened without a PO number, and placing it ---
+# --- the order beside a case opened without a PO number, and placing it ---
 
 SENDER = "sales@s07.example.com"
 
@@ -662,11 +662,11 @@ def numberless(d, tmp_path: Path, madeup_out: Path, case_id: str = "MU02", at: d
 
 
 def test_a_case_opened_without_a_po_number_shows_the_order_that_is_likely_first_beside_its_document(tmp_path, madeup_out):
-    """Row 1.9. A case that was opened without a PO number, in review, has the order its document most likely belongs to in the frame of
-    the purchase order beside the document (the order whose item codes stand on its first page, by likely_orders), as a document left to
-    the buyer has it, and the field "Bij welke inkooporder hoort dit?" with the likely orders and their reasons, the first chosen, and
-    the button that places it: the same controls (review-place) as a review item has. With a sender kept with the case (P26) the
-    open orders of the supplier its address names follow the order the codes give."""
+    """A case that was opened without a PO number, in review, has the order its document most likely belongs to in the frame of the
+    purchase order beside the document (the order whose item codes stand on its first page, by likely_orders), as a document left to the
+    buyer has it, and the field "Bij welke inkooporder hoort dit?" with the likely orders and their reasons, the first chosen, and the
+    button that places it: the same controls (review-place) as a review item has. With a sender kept with the case the open orders of
+    the supplier its address names follow the order the codes give."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     case = numberless(d, tmp_path, madeup_out)
     pdf = lambda number: d.store.as_it_stands(number).pdf_path                          # noqa: E731
@@ -811,9 +811,9 @@ def test_a_new_case_is_opened_after_the_case_it_replaces(tmp_path, madeup_out):
 
 
 def test_a_document_placed_from_an_e_mail_keeps_the_reply_address_when_the_setting_is_on(tmp_path, madeup_out):
-    """Second reader's finding 6. place_case gave open_free the sender of the case, place_item gave it none, so that a document placed
-    from its e-mail lost the address to answer to, which matters with sender_as_supplier_address (P26): with the setting on the case
-    the press opens keeps the address the e-mail came from (item_sender, none for an e-mail of the aid's own side), as the case of a
+    """An earlier version of place_item gave open_free no sender, where place_case gave it that of the case, so that a document placed
+    from its e-mail lost the address to answer to, which matters with sender_as_supplier_address: with the setting on the case the
+    press opens keeps the address the e-mail came from (item_sender, none for an e-mail of the aid's own side), as the case of a
     scanned e-mail keeps it; with the setting off it keeps none, as a case of the intake does. place_item itself keeps the sender it
     is given."""
     path, d, page, _ = sending_page(tmp_path, madeup_out, sender_as_supplier_address=True)
@@ -830,11 +830,11 @@ def test_a_document_placed_from_an_e_mail_keeps_the_reply_address_when_the_setti
     assert load_case(tmp_path / "off" / "cases", one.name).sender is None
 
 
-# --- the second reader's findings 2 to 5 on the order beside a document and on placing it ---
+# --- the order beside a failed case and beside a stuck file, a press for another document, and what the page shows first ---
 
 def failed_numberless(d, tmp_path: Path, madeup_out: Path, case_id: str = "MU02", at: datetime = LATER, sender: str | None = None):
-    """A confirmation that prints no PO number, opened without one, whose run failed because the reader could not read it (the
-    probe test_p1.py of the second reader): a failed case with no PO number, nothing done on it. Returns the case."""
+    """A confirmation that prints no PO number, opened without one, whose run failed because the reader could not read it: a
+    failed case with no PO number, nothing done on it. Returns the case."""
     pdf = drawn_confirmation(tmp_path / f"{case_id}_mislukt.pdf", case_id, drop=("po_reference",))
     case = open_case(d.settings.cases_root, "confirmation", [pdf], None, at, sender=sender)
 
@@ -846,10 +846,10 @@ def failed_numberless(d, tmp_path: Path, madeup_out: Path, case_id: str = "MU02"
 
 
 def test_a_failed_case_without_a_po_number_shows_its_likely_order_and_the_place_field(tmp_path, madeup_out):
-    """Second reader's finding 2. A case that failed and was opened without a PO number has the likely orders of its document beside
-    it and the field that places it, as a waiting case without a number has them: the order whose item codes stand on its first page
-    (250102), the open orders of the sender's supplier after it, and the press opens a new case on the order chosen and finishes the
-    failed case as replaced. A failed case that the buyer noted as handled, and one with a PO number, have none."""
+    """A case that failed and was opened without a PO number has the likely orders of its document beside it and the field that
+    places it, as a waiting case without a number has them: the order whose item codes stand on its first page (250102), the open
+    orders of the sender's supplier after it, and the press opens a new case on the order chosen and finishes the failed case as
+    replaced. A failed case that the buyer noted as handled, and one with a PO number, have none."""
     from aid.review.close import replaced
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     root = d.settings.cases_root
@@ -875,9 +875,9 @@ def test_a_failed_case_without_a_po_number_shows_its_likely_order_and_the_place_
 
 
 def test_a_stuck_file_shows_the_order_its_text_names_but_no_field(tmp_path, madeup_out):
-    """Second reader's finding 3. A file that stayed in the watched folder as an error shows the order that is likely for it in the
-    frame of the purchase order (its own text names 250101), as any document left to the buyer does, but the field that places a
-    document stays hidden and its press is refused: a file the aid could not read is no confirmation to place."""
+    """A file that stayed in the watched folder as an error shows the order that is likely for it in the frame of the purchase
+    order (its own text names 250101), as any document left to the buyer does, but the field that places a document stays hidden
+    and its press is refused: a file the aid could not read is no confirmation to place."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     item = stuck_item(d, madeup_out)
     chosen = called(page, "placing_shown", item.item_id, "nl")
@@ -889,10 +889,10 @@ def test_a_stuck_file_shows_the_order_its_text_names_but_no_field(tmp_path, made
 
 
 def test_a_press_for_a_document_whose_field_was_filled_for_another_is_refused(tmp_path, madeup_out):
-    """Second reader's finding 4. placing_shown tells which document the field was filled for (review-place-for); a press places only
-    for the document that field was filled for. While the first OCR of document B runs, the field still holds the orders of A: the
-    pair (A's order, B) is refused with the page's refusal and opens no case, and the field is cleared at once when the document
-    changes (place_cleared), before placing_shown has finished."""
+    """placing_shown tells which document the field was filled for (review-place-for); a press places only for the document that
+    field was filled for. While the first OCR of document B runs, the field still holds the orders of A: the pair (A's order, B) is
+    refused with the page's refusal and opens no case, and the field is cleared at once when the document changes (place_cleared),
+    before placing_shown has finished."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
     root = d.settings.cases_root
@@ -912,9 +912,9 @@ def test_a_press_for_a_document_whose_field_was_filled_for_another_is_refused(tm
 
 
 def test_the_pages_of_a_document_are_shown_before_the_order_beside_it_is_read(tmp_path, madeup_out, monkeypatch):
-    """Second reader's finding 5. show gives the pages of a document left to the buyer, and of a case opened without a PO number, at
-    once: it reads no text for the order beside it (with scan_reading on that is the OCR of a whole scan, seconds a page). The order
-    that is likely first comes in the following step, placing_shown, into the same frame."""
+    """show gives the pages of a document left to the buyer, and of a case opened without a PO number, at once: it reads no text for
+    the order beside it (with scan_reading on that is the OCR of a whole scan, seconds a page). The order that is likely first comes
+    in the following step, placing_shown, into the same frame."""
     from aid.review import page as page_module
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
@@ -939,14 +939,14 @@ def test_the_pages_of_a_document_are_shown_before_the_order_beside_it_is_read(tm
 
 
 def test_the_reason_of_an_order_is_read_whole_under_the_field_at_1366_pixels(tmp_path, madeup_out):
-    """Second reader's finding 9 (shot_item_a.png of the reader's probe): the field's choice read "Inkooporder 250101 (S01): het nummer van" at
-    1366 pixels, the rest of the reason cut off by the field, which does not wrap. The choices are now short and the whole reason of each
-    order stands in a block of its own under the field (review-place-why), one line to each, which wraps at the edge of the panel
-    (overflow-wrap: break-word, never nowrap, never a width of its own) in the type of the other help of the panel, with the colours of the
-    style variables. The block sits between the field and its warning, and is empty and hidden while the field is."""
+    """In an earlier version the field's choice read "Inkooporder 250101 (S01): het nummer van" at 1366 pixels, the rest of the reason cut off
+    by the field, which does not wrap. So the choices are short and the whole reason of each order stands in a block of its own under the field
+    (review-place-why), one line to each, which wraps at the edge of the panel (overflow-wrap: break-word, never nowrap, never a width of its
+    own) in the type of the other help of the panel, with the colours of the style variables. The block sits between the field and its warning,
+    and is empty and hidden while the field is."""
     from aid.review import look
     from aid.tests.test_review import by_elem_id, laid_out
-    from aid.tests.test_round2_frame import _blocks
+    from aid.tests.test_page_frame import _blocks
     rules = {head: body for found in _blocks(look.REVIEW_CSS).values() for head, body in found}
     block, head, items = (rules[f"#review-panel #review-place-why{tail}"] for tail in ("", " .ia-place-why-head", " .ia-place-why"))
     assert block == {"min-width": "0"} and items["overflow-wrap"] == "break-word" and items["color"] == "var(--ia-ink)" and head["color"] == "var(--ia-muted)"
@@ -962,7 +962,7 @@ def test_the_reason_of_an_order_is_read_whole_under_the_field_at_1366_pixels(tmp
     assert [one for one in inside if one] == ["review-place", "review-place-choice", "review-place-why", "review-place-warn", "review-place-go"]
 
 
-# --- P31, Task 12a, row 1.5: the pictures of a JPEG or TIFF document left to the buyer are shown ---
+# --- the pictures of a JPEG or TIFF document left to the buyer are shown ---
 
 def test_the_pictures_of_a_jpeg_or_tiff_file_are_shown_as_its_pages(tmp_path):
     """_pages of aid/review/app.py draws a PDF and takes a PNG as it is; a JPEG or TIFF file, which the scan reads while scan_reading is
@@ -987,7 +987,7 @@ def test_the_pictures_of_a_jpeg_or_tiff_file_are_shown_as_its_pages(tmp_path):
     assert app._pages(broken) == [] and app._pages(tmp_path / "not-there.tif") == []
     png = tmp_path / "pagina.png"
     Image.new("RGB", (30, 40), "white").save(png)
-    assert app._pages(png) == [png.read_bytes()]                                          # a PNG is as it was
+    assert app._pages(png) == [png.read_bytes()]                                          # a PNG as it is
 
 
 def test_a_tiff_left_to_the_buyer_shows_its_pictures_on_the_review_tab(tmp_path, madeup_out, monkeypatch):
@@ -1013,7 +1013,7 @@ def test_a_tiff_left_to_the_buyer_shows_its_pictures_on_the_review_tab(tmp_path,
     assert called(page, "case_framed", item.item_id, "nl")["review-failed"]["value"] == NL["item_notice"].format(reason=NL["look:unsure"])
 
 
-# --- a document left to the buyer that is a scan: the text of its searchable copy (package P31, Task 8, the open hook of Task 7) ---
+# --- a document left to the buyer that is a scan: the text of its searchable copy ---
 
 CODES_ONLY = ("S05", "Datum: 22.10.2026", "1 KM-0501 Filterelement 10 micron 6 st 27,90")      # a scan whose copy holds an item code of 250105 and no keyword
 
@@ -1047,10 +1047,11 @@ def says(monkeypatch):
 
 
 def test_a_scan_left_to_the_buyer_is_offered_the_orders_whose_codes_stand_on_its_copy(tmp_path, madeup_out, says):
-    """Task 7 left a hook: a document left to the buyer that is a scan had no text (its original has no text layer), so its field rested on its sender.
-    With scan_reading on the page reads the document through its searchable copy, as the intake does, and the likely orders come from the copy's text:
-    the order whose item code stands on the scan is offered first with its reason in words, and its pages stand in the frame beside the scan. With
-    scan_reading off nothing changes: no text, no order. The copy is made once for the document, however many times the page asks for its text."""
+    """A document left to the buyer that is a scan has no text of its own (its original has no text layer), so that without scan_reading its field
+    rests on its sender. With scan_reading on the page reads the document through its searchable copy, as the intake does, and the likely orders come
+    from the copy's text: the order whose item code stands on the scan is offered first with its reason in words, and its pages stand in the frame
+    beside the scan. With scan_reading off: no text, no order. The copy is made once for the document, however many times the page asks for its
+    text."""
     path, d, page, _ = sending_page(tmp_path, madeup_out, scan_reading=True)
     item = a_scan_item(d, tmp_path)
     reads = says.reads                                                       # the intake's own copy
@@ -1075,10 +1076,10 @@ def test_a_scan_left_to_the_buyer_is_offered_the_orders_whose_codes_stand_on_its
 
 
 def test_the_press_opens_a_scan_with_its_copy_the_original_and_the_record(tmp_path, madeup_out, says):
-    """"Als bevestiging bij deze inkooporder openen" on a scan opens the case with the files the intake opens a scan's case with (package P31, Task 4):
-    the searchable copy first and the original second, the record of the copy beside it in the case's input folder, so that every step reads the copy
-    as it reads a PDF with text and the reader finds the original beside it, byte for byte, to send the service the picture. The case is the buyer's
-    (found by "buyer"), the item is handled, and the press made no second reading of the picture."""
+    """"Als bevestiging bij deze inkooporder openen" on a scan opens the case with the files the intake opens a scan's case with: the searchable copy
+    first and the original second, the record of the copy beside it in the case's input folder, so that every step reads the copy as it reads a PDF
+    with text and the reader finds the original beside it, byte for byte, to send the service the picture. The case is the buyer's (found by "buyer"),
+    the item is handled, and the press made no second reading of the picture."""
     from aid.readers.ocr_text import ocr_record
     from aid.readers.supplier_llm import reading_request
     path, d, page, _ = sending_page(tmp_path, madeup_out, scan_reading=True)
@@ -1097,7 +1098,7 @@ def test_the_press_opens_a_scan_with_its_copy_the_original_and_the_record(tmp_pa
     assert sorted(path.name for path in (case.root / "input").iterdir()) == ["bevestiging.png", "bevestiging.searchable.ocr.json", "bevestiging.searchable.pdf"]
     record = ocr_record(copy)
     assert (record.original, record.sha256) == ("bevestiging.png", item.sha256) and record.lines[-1].text == CODES_ONLY[-1]
-    request = reading_request(copy)                                          # the case reads the copy as the cases of Task 4 are read
+    request = reading_request(copy)                                          # the case reads the copy as the case of a scan that the intake opened
     assert request.pdf is None and request.images == [original.read_bytes()]
     assert aid_status.look_item(d.settings.cases_root, item.item_id).handled_at == NOW and says.reads == after_viewing and reads < after_viewing
 
@@ -1132,8 +1133,8 @@ def test_the_press_of_a_photo_opens_the_case_with_the_copy_of_the_jpeg(tmp_path,
 
 
 def test_with_scan_reading_off_the_press_opens_the_original_alone(tmp_path, madeup_out, monkeypatch):
-    """Today's behaviour is the default: with the setting off the press gives place_item the original and nothing else, no copy is made, no engine is
-    asked, and the case's input folder holds the picture alone."""
+    """With the setting off, which is the default, the press gives place_item the original and nothing else, no copy is made, no engine is asked, and
+    the case's input folder holds the picture alone."""
     from aid.tests.test_mailbox import forbid
     engine = forbid(monkeypatch)
     path, d, page, _ = sending_page(tmp_path, madeup_out)
@@ -1147,9 +1148,9 @@ def test_with_scan_reading_off_the_press_opens_the_original_alone(tmp_path, made
 
 
 def test_text_recognition_that_fails_leaves_the_field_as_it_was_and_the_press_opens_nothing(tmp_path, madeup_out, says, monkeypatch):
-    """The engine fails on the page (its models are missing, the picture cannot be read): the page shows the field as it did without a text, resting on
-    the sender, and no error's text; the press says in words that the text recognition failed and opens no case and marks nothing, in both languages,
-    since a case on the original alone would read a scan with no check of what it reads. Nothing is left in the work folder."""
+    """The engine fails on the page (its models are missing, the picture cannot be read): the page shows the field as without a text, resting on the
+    sender, and no error's text; the press says in words that the text recognition failed and opens no case and marks nothing, in both languages, since
+    a case on the original alone would read a scan with no check of what it reads. Nothing is left in the work folder."""
     from aid.readers import ocr_text
     path, d, page, _ = sending_page(tmp_path, madeup_out, scan_reading=True)
     item = a_scan_item(d, tmp_path)
@@ -1170,7 +1171,7 @@ def test_text_recognition_that_fails_leaves_the_field_as_it_was_and_the_press_op
 def test_the_copy_of_a_scan_is_made_for_each_document_and_again_when_its_folder_is_gone(tmp_path, madeup_out, says):
     """The copies the page keeps stand in folders of their own under <cases root>/tmp/work, one for each document (by its sha256), and the runner empties
     that folder when it starts: a copy whose files are gone is made again, never reused as a name. A document with text, which has no picture page, is
-    read as before and gets no copy."""
+    read by that text and gets no copy."""
     path, d, page, _ = sending_page(tmp_path, madeup_out, scan_reading=True)
     item = a_scan_item(d, tmp_path)
     called(page, "placing_shown", item.item_id, "nl")
@@ -1187,7 +1188,7 @@ def test_the_copy_of_a_scan_is_made_for_each_document_and_again_when_its_folder_
 
 def test_a_document_with_text_gets_no_copy_with_scan_reading_on(tmp_path, madeup_out, says):
     """An e-mail that names two purchase orders, with the PDF of MU01 (a text layer on its page) attached, is left to the buyer; with scan_reading on the
-    page reads its text as before and makes no copy: no picture page, no reading of a picture, no folder of copies, and the press opens the case with the PDF
+    page reads that text and makes no copy: no picture page, no reading of a picture, no folder of copies, and the press opens the case with the PDF
     alone."""
     from aid.sources.mailbox import scan_folder
     path, d, page, _ = sending_page(tmp_path, madeup_out, scan_reading=True)

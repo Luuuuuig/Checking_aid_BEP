@@ -1,9 +1,9 @@
-"""Tests of the section "Uw regels" in the settings redesign (plan of 3 December 2026, Task 3): each rule as a form row with its
-short help line and its full help folded under "Meer uitleg", the marks of a changed and of a refused field, the count of the
-changes and "Ongedaan maken" in the save bar at the foot of the section, the look of the answer of the save, and their style rules
-(RULES_CSS of aid/review/look.py). The handlers of today (buyer_opened, save_buyer, buyer_relabel) keep their wiring; the new ones
-are rules_typed, rules_undone, rules_checked, rules_after_fill and rules_relabelled, and a script in the browser that keeps the
-focus in the save bar when "Ongedaan maken" goes."""
+"""Tests of the section "Uw regels" of the settings tab: each rule as a form row with its short help line and its full help folded
+under "Meer uitleg", the marks of a changed and of a refused field, the count of the changes and "Ongedaan maken" in the section's
+save bar, the look of the answer of the save, and their style rules (RULES_CSS of aid/review/look.py). The handlers that fill, save
+and relabel the form (buyer_opened, save_buyer, buyer_relabel) keep their wiring; beside them stand rules_typed, rules_undone,
+rules_checked, rules_after_fill and rules_relabelled, and a script in the browser that keeps the focus in the save bar when "Ongedaan
+maken" goes."""
 import html
 import re
 
@@ -20,7 +20,7 @@ SHORT = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_revi
 UNITS = {"price_pct": "percent", "price_abs": "euro", "lead_time_tolerance_days": "days", "first_cases_review": "cases",
          "ask_wait_working_days": "working-days"}
 FILLED = dict(zip(BUYER_FIELDS, SHOWN))
-N = len(BUYER_FIELDS)                                  # the fields of the form: fourteen since P26
+N = len(BUYER_FIELDS)                                  # the fields of the form: fourteen
 SAME = {"__type__": "update"}
 NEW = ("rules_typed", "rules_undone", "rules_checked", "rules_after_fill", "rules_relabelled", "rules_settled")
 SAVED, UNCHANGED = STRINGS["nl"]["settings_buyer_saved"], STRINGS["nl"]["settings_buyer_unchanged"]
@@ -41,7 +41,7 @@ def bound(page, name: str):
 
 
 def fields_of(page) -> dict:
-    """The twelve fields of "Uw regels" by their names."""
+    """The fields of "Uw regels" by their names."""
     nl = STRINGS["nl"]
     labels = {nl[f"settings_field:{field}"]: field for field in BUYER_FIELDS}
     return {labels[block.label]: block for block in inside(section(page, "regels")) if getattr(block, "label", None) in labels}
@@ -63,22 +63,22 @@ def refusal(field: str, kind: str) -> list[str]:
 
 
 def typed(**changes) -> list:
-    """The twelve texts of the form, BUYER as the page shows it with the changes typed over it."""
+    """The values of the form, BUYER as the page shows it with the changes typed over it."""
     return [changes.get(field, FILLED[field]) for field in BUYER_FIELDS]
 
 
 # --- the rows and their help ---
 
 def test_each_rule_field_has_a_short_help_and_its_full_help_folded(tmp_path, madeup_out):
-    """Each field of "Uw regels" is a form row (ia-row): its label as today, one short help line in place of today's paragraph, and
-    today's full help right after the field, folded under "Meer uitleg" in a <details> of its own (ia-more), which the page library
-    cannot put into a field's help; the own addresses' fold stands with its field in the part of the test mode."""
+    """Each field of "Uw regels" is a form row (ia-row): its label, one short help line, and its full help right after the field,
+    folded under "Meer uitleg" in a <details> of its own (ia-more), which the page library cannot put into a field's help; the own
+    addresses' fold stands with its field in the part of the test mode."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     fields = fields_of(page)
-    # round 2, Task 4 (Instellingen compact): the rules stand in the order of the three headings of the design, with the two
-    # switches of P26 under the margin of the delivery date and under the wait for an answer
+    # the rules stand in the order of the section's three headings (COMPACT_GROUPS), with the two switches under the margin of the
+    # delivery date and under the wait for an answer
     assert list(fields) == [field for group, grouped in COMPACT_GROUPS for field in grouped]
     assert list(fields) == ["price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review",
                             "ask_wait_working_days", "sender_as_supplier_address", "buyer_name", "buyer_email", "approver_email",
@@ -98,9 +98,9 @@ def test_each_rule_field_has_a_short_help_and_its_full_help_folded(tmp_path, mad
 
 
 def test_the_short_helps_exist_in_both_languages():
-    """A short help line for each of the twelve rules, in Dutch and English, of at most twelve words, written from today's help
-    with its meaning kept (the Dutch ones of the mockups, mockup-content/regels.ts of the design's folder); no em dash, no code of a
-    rule and no name of a setting. The new words of the section exist in both languages."""
+    """A short help line for each of the rules, in Dutch and English, of at most twelve words, written from the full help with its
+    meaning kept; no em dash, no code of a rule and no name of a setting. The other words of the section (of the folds, the marks, the
+    count of the changes and the units) exist in both languages."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     for field in BUYER_FIELDS:
         for strings in (nl, en):
@@ -242,12 +242,12 @@ def test_undo_brings_back_the_file_values(tmp_path, madeup_out):
 
 
 def test_a_refused_field_is_marked_and_the_answer_says_why(tmp_path, madeup_out):
-    """After a press of "Regels opslaan" the save of today still refuses and says why in the answer line; then rules_checked marks
-    each refused field (ia-refused, beside its mark of a change, and ia-problem-<kind>, the kind of its problem, whose words of today
-    the style rules draw under the field in the page's language), keeps the refusals in a state for rules_typed, and gives the
-    answer line the tone of a problem. Fields that are not changed are not checked, as the save does not read them; nor are the own
-    addresses while the test mode is off. The page library's validator is not used: it clears its words at a field whenever another
-    event that reads the field starts (a key typed elsewhere, the language switch)."""
+    """After a press of "Regels opslaan" the save (save_buyer) refuses and says why in the answer line; then rules_checked marks each
+    refused field (ia-refused, beside its mark of a change, and ia-problem-<kind>, the kind of its problem, whose words the style
+    rules draw under the field in the page's language), keeps the refusals in a state for rules_typed, and gives the answer line the
+    tone of a problem. Fields that are not changed are not checked, as the save does not read them; nor are the own addresses while
+    the test mode is off. The page library's validator is not used: it clears its words at a field whenever another event that reads
+    the field starts (a key typed elsewhere, the language switch)."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
     fields = fields_of(page)
@@ -299,7 +299,7 @@ def test_save_clears_the_marks(tmp_path, madeup_out):
 
 
 def test_the_marks_are_cleared_when_the_form_is_filled_again(tmp_path, madeup_out):
-    """When the page loads and the settings tab is chosen, the fill of today (buyer_opened) gives the form the file's values; then
+    """When the page loads and the settings tab is chosen, the fill (buyer_opened) gives the form the file's values; then
     rules_after_fill takes the marks, the refusals and the count away."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     fill, after, typed_fn = bound(page, "buyer_opened"), bound(page, "rules_after_fill"), bound(page, "rules_typed")
@@ -313,10 +313,9 @@ def test_the_marks_are_cleared_when_the_form_is_filled_again(tmp_path, madeup_ou
 # --- the save bar ---
 
 def test_the_save_button_and_answer_stand_in_the_savebar(tmp_path, madeup_out):
-    """The section's own save button and its answer line stand in a bar at the foot of the section (ia-savebar), the last part of
-    the section, which stays in view while the section scrolls; beside them the count of the changes and "Ongedaan maken", hidden
-    while nothing is changed. The save keeps its name and its listener. Since round 2 (Task 4, Instellingen compact) the bar stands
-    beside the first heading (rules-first-head), shown only while a rule is changed (rules_bar_shown, test_round2_compact.py)."""
+    """The section's own save button and its answer line stand in a bar (ia-savebar) beside the first heading (rules-first-head), shown
+    only while a rule is changed (rules_bar_shown, test_settings_compact.py); in it also the count of the changes and "Ongedaan
+    maken", hidden while nothing is changed. The save is save_buyer, bound to the press of its button alone."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -337,11 +336,11 @@ def test_the_save_button_and_answer_stand_in_the_savebar(tmp_path, madeup_out):
 
 
 def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
-    """The new words of the section turn English and back with the page's language by one listener on the switch, without the
-    queue: the count of the changes and "Ongedaan maken"; the answer loses its tone as the relabel of today empties it. The short
-    help lines follow the fields' own relabel (buyer_relabel), and what is typed stays. The folds of the full help hold both
-    languages and the style rules show the one of the root, so the switch sends them nothing and an open fold stays open; the words
-    of the marks, the refusals and the units follow the root's language as well."""
+    """The words of the save bar turn English and back with the page's language by one listener on the switch, without the queue:
+    the count of the changes and "Ongedaan maken"; the answer loses its tone as the relabel of the fields (buyer_relabel) empties it.
+    The short help lines follow that relabel, and what is typed stays. The folds of the full help hold both languages and the style
+    rules show the one of the root, so the switch sends them nothing and an open fold stays open; the words of the marks, the refusals
+    and the units follow the root's language as well."""
     path, page, _ = tab(tmp_path, madeup_out, **BUYER)
     en = STRINGS["en"]
     f = bound(page, "rules_relabelled")
@@ -350,7 +349,7 @@ def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
     assert f.inputs == [language, *bound(page, "rules_typed").inputs[:N + 1]]
     assert [block.elem_id for block in f.outputs] == ["rules-changes", "rules-undo", "settings-buyer-note"]
     folds = [block for block in inside(section(page, "regels")) if getattr(block, "elem_classes", None) == ["ia-more-block"]]
-    assert len(folds) == N + 1 and not [g for g in page.fns.values() for block in folds if block in g.outputs]     # round 2: and the look's
+    assert len(folds) == N + 1 and not [g for g in page.fns.values() for block in folds if block in g.outputs]     # one per field, and the look's
     changes, undo, note = f.fn("en", *typed(price_pct="3"), FILLED)
     assert en["rules_count:one"] in changes["value"] and changes["visible"] is True
     assert undo == {"__type__": "update", "value": en["rules_undo"], "visible": True} and note == {"__type__": "update", "elem_classes": ["answer"]}
@@ -388,7 +387,7 @@ def test_rules_css_is_written_in_style_variables_under_the_bans():
         for part in re.split(r",(?![^()]*\))", selector):                     # not the commas inside :is(...)
             assert re.match(r"\s*(:root|\.block\.ia-|fieldset\.block\.ia-|\.ia-|#rules-|#settings-sections (#rules-|#look-choice |\.ia-)|#settings-sections\s*$)", part), part
     assert "position: sticky; bottom: 0;" in css
-    assert ".answer" not in css.replace(".ia-answer", "")                       # the one rule of the class answer stays today's
+    assert ".answer" not in css.replace(".ia-answer", "")                       # the one rule of the class answer stands outside RULES_CSS
 
 
 def test_rules_css_gives_the_words_of_the_marks_and_units_in_both_languages():
@@ -424,10 +423,10 @@ def test_each_new_handler_has_a_name_of_its_own(tmp_path, madeup_out, name):
 
 @pytest.mark.parametrize("look_id", ("standaard", "grootboek", "glas", "glas-donker"))
 def test_the_words_and_marks_of_the_section_hold_their_contrast_in_every_look(look_id):
-    """The new words of the section on their grounds, in each look: "Meer uitleg" in the colour of a link (--ia-ring, which the looks
-    give the links) on the section; the words of a mark on the tint of its tone; the words of a refusal under a field and the count of
-    the changes on the section; and the icon of the answer's tone, its sign in the section's colour on the tone's colour, 4.5:1 as
-    well, though a mark needs 3:1."""
+    """The words and marks of the section on their grounds, in each look: "Meer uitleg" in the colour of a link (--ia-ring, which the
+    looks give the links) on the section; the words of a mark on the tint of its tone; the words of a refusal under a field and the
+    count of the changes on the section; and the icon of the answer's tone, its sign in the section's colour on the tone's colour,
+    4.5:1 as well, though a mark needs 3:1."""
     from aid.review import looks
     from aid.tests.test_settings_tab import contrast
     tokens = looks.look_tokens(look_id)
@@ -460,9 +459,9 @@ def test_the_focus_never_hides_behind_the_save_bar():
     assert int(re.search(r"\.block\.ia-answer \{ max-height: (\d+)px; \}", low)[1]) < cap
     narrow = css.split("@media (max-width: 1099.98px), (max-height: 599.98px) {")[1].split("\n}\n")[0]
     assert ":root" not in narrow and ":root" not in low
-    # In a narrow or low window, and so at 200 percent zoom, the bar stays at the foot of the window as design 7.3 asks (the gate of
-    # Task 8 found it out of view there, below the section): it is lower, with less padding, smaller buttons, the save button at its
-    # own width and the old and the new value of one change left out, so that it stays within the room kept for it.
+    # In a narrow or low window, and so at 200 percent zoom, the bar stays at the foot of the window (a static bar would be out of view
+    # there, below the section): it is lower, with less padding, smaller buttons, the save button at its own width and the old and the
+    # new value of one change left out, so that it stays within the room kept for it.
     assert "position: static" not in css
     assert ".ia-savebar { gap: 4px 8px; padding: 8px 28px; }" in narrow
     assert "#settings-sections .ia-savebar > button { min-height: 36px; padding: 6px 12px; }" in narrow
@@ -471,10 +470,10 @@ def test_the_focus_never_hides_behind_the_save_bar():
 
 
 def test_the_classes_of_the_rows_are_there_for_the_later_sections():
-    """The plan's classes for the later sections (Tasks 4 to 6): ia-row for a form row, ia-row-narrow for a short field, ia-unit
-    on a field's block with its unit after the field (its word from a modifier class ia-unit-<unit>), ia-help for a short help line
-    (the page library's help of a row looks the same), ia-more for the fold of the full help, ia-savebar for a save bar whose buttons
-    keep their size in any section of the settings tab, and ia-changed and ia-refused as the marks of a field."""
+    """The classes made for any section of the settings tab: ia-row for a form row, ia-row-narrow for a short field,
+    ia-unit on a field's block with its unit after the field (its word from a modifier class ia-unit-<unit>), ia-help for a short help
+    line (the page library's help of a row looks the same), ia-more for the fold of the full help, ia-savebar for a save bar whose
+    buttons keep their size in any section of the settings tab, and ia-changed and ia-refused as the marks of a field."""
     css = look.RULES_CSS
     assert ".ia-help, .block.ia-row .info-text {" in css or ".block.ia-row .info-text, .ia-help {" in css
     assert ".block.ia-row.ia-unit > label.container::after {" in css
@@ -495,9 +494,9 @@ def test_the_mark_and_the_words_stand_right_under_the_field():
     assert "validation-error" not in css
 
 
-# --- P26: the two switches ---
+# --- the two switches: a later delivery date taken over, the sender of the e-mail asked ---
 
-def test_the_two_switches_of_p26_are_ticks_beside_the_rules_they_change(tmp_path, madeup_out):
+def test_the_two_switches_are_ticks_beside_the_rules_they_change(tmp_path, madeup_out):
     """"Leverdatum van de leverancier altijd overnemen" is a tick right under the margin of the delivery date, and "Afzender van de
     e-mail gebruiken" a tick right under the wait for an answer; each with its short help and its full help folded under it."""
     gr = import_gradio()
@@ -524,8 +523,8 @@ def test_a_switch_shows_on_and_off_in_the_save_bar():
 
 
 def test_a_switch_is_set_as_a_rule_and_marked_when_changed():
-    """A tick of P26 has its name in the weight of the other rules' names, and a changed tick carries the mark "Gewijzigd, nog niet
-    opgeslagen" after its name, as a changed field carries it under its box (seen in a browser on 4 December 2026)."""
+    """The tick of a switch has its name in the weight of the other rules' names, and a changed tick carries the mark "Gewijzigd, nog
+    niet opgeslagen" after its name, as a changed field carries it under its box."""
     css = look.RULES_CSS
     assert ".block.ia-row > label.checkbox-container > .label-text { font-weight: 600; color: var(--ia-ink); }" in css
     assert ".block.ia-row.ia-changed > label.checkbox-container::after { content: var(--ia-rules-changed);" in css

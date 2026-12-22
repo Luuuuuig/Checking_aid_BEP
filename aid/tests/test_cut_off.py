@@ -1,11 +1,11 @@
 """Tests of the rule of a scan whose page is cut off at its bottom edge (aid/readers/cut_off.py, and the pipeline's rule C01 of
-aid/pipeline.py, "A scan cut off at its edge"; package P31, Task 15; section 6.4 of the design of 7 December 2026).
+aid/pipeline.py, "A scan cut off at its edge").
 
 With the setting scan_reading on, the intake places a scan by the text of its searchable copy, and its case reads the copy as it reads a PDF
 with a text layer. A scan whose picture ends where its table does not, so that the item lines stop at its bottom edge and the lines under the
-edge are not on the document, used to leave the order lines under the edge unmatched, and the rules asked the supplier about a line missing
-(R07) that the supplier had confirmed. These tests hold that such a scan goes to the buyer as a whole case, with a reason of its own in both
-languages and nothing asked or prepared, and that no scan whose last line only stands low on its page is taken for one:
+edge are not on the document, would otherwise leave the order lines under the edge unmatched, and the rules would ask the supplier about a
+line missing (R07) that the supplier has confirmed. These tests hold that such a scan goes to the buyer as a whole case, with a reason of its
+own in both languages and nothing asked or prepared, and that no scan whose last line only stands low on its page is taken for one:
 
 - the rule itself, on copies made with a stand-in for the engine, so that the page and its boxes are exact: the edge of the rule, one item
   line alone, a page without one, a footer, two pages, a code that stands inside another;
@@ -13,8 +13,8 @@ languages and nothing asked or prepared, and that no scan whose last line only s
   whose last line stands low on its page with paper under it, is not;
 - the pipeline, end to end, over the practice scans placed by the intake (with the helpers of the tests of the checks of a scan, aid/tests/
   test_scan_checks.py): the whole case to the buyer under C01 with the evidence in the case folder and in the audit, also when the reading has
-  the line that is not on the scan; the setting off, a PDF with text and a scan that is not cut off as before; the reason on the page and in
-  the digest in both languages and in the table of the manual.
+  the line that is not on the scan; the setting off, a PDF with text and a scan that is not cut off, each without an action of the rule; the
+  reason on the page and in the digest in both languages and in the table of the manual (aid/MANUAL.md).
 
 No test calls an AI service or the network. The real engine is that of aid/readers/ocr_text.py, asked once for each picture of the test
 session (Replaying of aid/tests/test_scan_checks.py).
@@ -186,11 +186,11 @@ def audit_of(ran) -> dict:
 
 
 def test_a_scan_cut_off_at_its_edge_goes_whole_to_the_buyer_and_the_supplier_is_asked_nothing(tmp_path, madeup_out, ocr):
-    """The practice scan s08, MU01 cut off under its second line, read as it prints (two lines of three): the purchase order has a third
-    line that the scan does not hold, and the rules used to ask the supplier about it (R07, "line missing"). The picture ends 2 points under
-    the second line, so the case goes to the buyer whole, by the pipeline's own rule C01 with the reason that the scan is cut off: one REVIEW
-    action that covers the finding of the missing line, no question, no message, nothing prepared or written, and every review item has that
-    reason. The evidence is a step of the case, 02_cut_off, and of the audit, with the decision of the rule."""
+    """The practice scan s08, MU01 cut off under its second line, read as it prints (two lines of three): the purchase order has a third line
+    that the scan does not hold, and without the rule for a cut scan the supplier would be asked about it (R07, "line missing"). The picture
+    ends 2 points under the second line, so the case goes to the buyer whole, by the pipeline's own rule C01 with the reason that the scan is
+    cut off: one REVIEW action that covers the finding of the missing line, no question, no message, nothing prepared or written, and every
+    review item has that reason. The evidence is a step of the case, 02_cut_off, and of the audit, with the decision of the rule."""
     ran = run(tmp_path, madeup_out, CUT, printed(2))
     r = ran.result
     assert r.error is None and r.status == "review" and (r.messages, r.write_entries) == ([], [])
@@ -217,8 +217,8 @@ def test_the_same_page_goes_whole_to_the_buyer_when_the_reading_has_the_line_tha
 
 
 def test_with_the_setting_off_the_cut_scan_is_left_to_the_rules_as_before(tmp_path, madeup_out, ocr):
-    """The case of the cut scan, run again with scan_reading off, is what it was before the rule: no step of the evidence, no action of
-    C01, and the supplier is asked about the line that the scan lacks (R07), which is what the rule is there to stop."""
+    """The case of the cut scan, run again with scan_reading off, has no step of the evidence and no action of C01, and the supplier is
+    asked about the line that the scan lacks (R07), which is what the rule is there to stop."""
     ran = run(tmp_path, madeup_out, CUT, printed(2))
     assert [a.rule_id for a in ran.result.actions] == ["C01"] and (ran.case.root / "steps" / SCAN_CUT_STEP).exists()
     off = ran.deps.model_copy(update={"settings": ran.deps.settings.model_copy(update={"scan_reading": False})})

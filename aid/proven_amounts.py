@@ -1,12 +1,12 @@
-"""A price proven by its line total, and a transport charge (Task 14 of package P31; the reviewer's sweep of 7 December 2026).
+"""A price proven by its line total, and a transport charge.
 
-The reviewer read the 100 made-up cases of the run and listed what the aid still hands to the buyer. Two causes can move without a frozen
-file, each by a check of a sum before the frozen comparison (aid/comparison.py), as the pack size of aid/readers/pack_size.py and the
-combined lines of aid/combined_lines.py are: the model gives the values with the order in hand, code checks that the numbers stand on the
-page and that the sums fit, and the buyer's tolerances decide. Both are behind the setting proven_by_amounts (aid/settings.py), off by
-default, and aid/pipeline.py calls them after the lines are matched and before they are compared ("A price proven by its line total, and
-a transport charge" there). Neither reads for the model, and neither ever makes a difference a match: the comparison, run as it is, finds
-what it finds on the document they give.
+The 100 made-up cases built for the evaluation were read through on 7 December 2026, and what the aid still handed to the buyer was
+listed. Two of the causes can be taken away without a change to a frozen file, each by a check of a sum before the frozen comparison
+(aid/comparison.py), as the pack size of aid/readers/pack_size.py and the combined lines of aid/combined_lines.py are: the model gives
+the values with the order in hand, code checks that the numbers stand on the page and that the sums fit, and the buyer's tolerances
+decide. Both are behind the setting proven_by_amounts (aid/settings.py), off by default, and aid/pipeline.py calls them after the lines
+are matched and before they are compared ("A price proven by its line total, and a transport charge" there). Neither reads for the
+model, and neither ever makes a difference a match: the comparison, run as it is, finds what it finds on the document they give.
 
 A line that prints a line total and no unit price. The comparison leaves such a line's price uncompared, "total only", for a line that
 prints an amount that is not its quantity or its discount, and the case goes to the buyer, though the price may be the order's to the cent.
@@ -29,8 +29,8 @@ amount) and gives it the unit price of its order line when all of these hold:
 - the total stands on the line's own row of the document: the row is the text line of the document that holds what the quantity's source
   quotes (the page and the line number the model gave only choose between two lines that hold it), and the quantity's own text stands
   there. On a searchable copy of a scan (aid/readers/ocr_text.py) that row must also have been read by text recognition at a confidence of
-  at least MIN_CONFIDENCE, as the proof of a value of a scan is (Task 5): a row read at less proves no total. A document without text
-  lines, such as a picture without a copy, proves none;
+  at least MIN_CONFIDENCE, as the proof of a value of a scan is: a row read at less proves no total. A document without text lines, such
+  as a picture without a copy, proves none;
 - one of the amounts printed on that row, with two decimals as the comparison reads an amount and not the quantity or a percentage or
   after a minus sign, is the order's price times the quantity divided by the basis, rounded half up to the cent: exactly, to the cent. A
   total one cent beside it proves nothing.
@@ -56,10 +56,10 @@ that the aid supplies because the document states none), when all of these hold:
   the order line is a free-text code;
 - the order line names transport in its description (names_transport: transport, vracht, fracht, freight, carriage, verzend, versand,
   shipping, bezorg), so that a free-text line for something else is left alone, whatever the document line says (a free-text line
-  "Montage" paired with a document row "Transportkosten" is not given a quantity and a unit; second reading of package P31);
+  "Montage" paired with a document row "Transportkosten" is not given a quantity and a unit);
 - the document line states no quantity and no unit (nothing, not even a text, and nothing marked unreadable), and states a price that is
   not marked unreadable, the order line states one, and the quantity of the order line is 1 and neither it nor its unit is marked
-  unreadable. An order line of two is not guessed to be confirmed twice: the charge goes to the buyer as it does today.
+  unreadable. An order line of two is not guessed to be confirmed twice: the charge goes to the buyer as it does without the step.
 The charge's price is then compared as any price: the same, or a flag with both prices. Its date is not given: a charge that prints none
 stays a point for the buyer, as the routing treats a date missing on the document, and one that prints its date is compared on it.
 
@@ -69,17 +69,17 @@ whether it gave anything or not, so that the case folder says why a line was lef
 numbers: nothing is ever rounded but the sum, to the cent, as the supplier rounds its total.
 
 Known limits. The first check reads the amounts of one text row: a total on a second row of a wrapped line, a total that a supplier prints
-once for several lines and a line combined by combined_lines (the printed total is that of the sum, not of the part) are left to the
-buyer. A line in packs (aid/readers/pack_size.py) is proven only after its pack size has converted it, so that its quantity and unit are
-the order's: the pipeline gives this step the document as the conversion gives it. A line that prints no unit is left to the buyer when
-the order states one. On a scan the total is read by text recognition: the model's own reading of it is only the quote of the row, which
-the proof of Task 5 matches against the OCR line (the prompt asks for the whole row) and then replaces by the copy's own text as the source,
-so a digit that OCR misreads at a confidence of MIN_CONFIDENCE or more into exactly the order's sum, on a quote that left the total out, would
-be taken for the total. FREE_TEXT_CODES (the constant of aid/own_words.py, which the pairing of lines in the supplier's own words uses as
-well) and TRANSPORT_WORDS name the made-up and the buyer's own words (the made-up orders of the run print
-the free-text line "Transportkosten" under the code INK); a free-text line for transport under another code, or in other words, is not
-settled until they name it, and a free-text line for something else whose words begin like those of a transport ("Transportband op maat") is
-taken for a transport line, which only gives it the quantity and the unit of an order line of one: its price is still compared.
+once for several lines and a line combined by combined_lines (the printed total is that of the sum, not of the part) are left to the buyer. A
+line in packs (aid/readers/pack_size.py) is proven only after its pack size has converted it, so that its quantity and unit are the order's:
+the pipeline gives this step the document as the conversion gives it. A line that prints no unit is left to the buyer when the order states
+one. On a scan the total is read by text recognition: the model's own reading of it is only the quote of the row, which the proof of a value
+of a scan matches against the OCR line (the prompt asks for the whole row) and then replaces by the copy's own text as the source, so a digit
+that OCR misreads at a confidence of MIN_CONFIDENCE or more into exactly the order's sum, on a quote that left the total out, would be taken
+for the total. FREE_TEXT_CODES (the constant of aid/own_words.py, which the pairing of lines in the supplier's own words uses as well) and
+TRANSPORT_WORDS name the made-up and the buyer's own words (the made-up orders of the run print the free-text line "Transportkosten" under the
+code INK); a free-text line for transport under another code, or in other words, is not settled until they name it, and a free-text line for
+something else whose words begin like those of a transport ("Transportband op maat") is taken for a transport line, which only gives it the
+quantity and the unit of an order line of one: its price is still compared.
 """
 import re
 import unicodedata
@@ -95,7 +95,7 @@ from pydantic import BaseModel
 from aid.comparison import _AMOUNT, _decimals, _net, _price_values, _printed_price, _prints_an_amount
 from aid.matching import MatchResult, norm_code
 from aid.matching import _text as _printed_text
-from aid.own_words import FREE_TEXT_CODES      # the item code of a free-text line of the buyer's ERP: the reviewer's constant, the one source
+from aid.own_words import FREE_TEXT_CODES      # the item code of a free-text line of the buyer's ERP: the constant of own_words, the one source
 from aid.readers.ocr_text import MIN_CONFIDENCE, ocr_record
 from aid.readers.pdf_text import TextLine, _squash, extract_lines
 from aid.schema import DocLine, DocValue, Document, SourceRef, normalize_number
@@ -206,7 +206,7 @@ class _Text:
 def _look(po: Document, doc: Document, order: DocLine, line: DocLine, proof: _Text) -> tuple[Total, DocLine | None] | None:
     """The record of a line the comparison would call "total only" and the line given the order's price when its total proves it, else
     None in its place; None for a line the comparison would not call "total only", which the step does not look at, and for a line whose
-    values no sum can be worked out from (a number that is none: the comparison finds that, and raises as it does today)."""
+    values no sum can be worked out from (a number that is none: the comparison finds that, and raises as it does without this step)."""
     try:
         return _look_at(po, doc, order, line, proof)
     except (ArithmeticError, TypeError, ValueError):
@@ -218,7 +218,7 @@ def _look_at(po: Document, doc: Document, order: DocLine, line: DocLine, proof: 
         price, own = _net(order), _net(line)
         if price is None or own is not None or not _prints_an_amount(line):
             return None
-    except (InvalidOperation, ValueError):                 # a value that is no number: the comparison raises for it, as it does today
+    except (InvalidOperation, ValueError):                 # a value that is no number: the comparison raises for it, as it does without this step
         return None
     if any(value.uncertain for value in (doc.currency, po.currency, *_price_values(order), *_price_values(line))):
         return None                                        # "unreadable or unverified source" comes first in the comparison
@@ -451,7 +451,7 @@ def _decimal(text: str | None) -> Decimal | None:
 
 def _priced(line: DocLine) -> Decimal | None:
     """The line's net price as the comparison counts it; None when it states no price, and for a price that is no number, which the
-    comparison raises for as it does today."""
+    comparison raises for as it does without this step."""
     try:
         return _net(line)
     except (InvalidOperation, ValueError):

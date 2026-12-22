@@ -1,5 +1,5 @@
 """A stand-in for Microsoft 365 Copilot that reads the made-up documents only: the development client over the Anthropic SDK, in
-Copilot's place, for a demonstration on the owner's own PC while Copilot has no licence (the plan's amendments of 16 November).
+Copilot's place, for a demonstration on the owner's own PC while Copilot has no licence.
 
 It is on only while the process has the environment variable AID_STAND_IN set to "anthropic" (active), with ANTHROPIC_API_KEY beside it,
 and only while the settings have the test mode on (stand_in_for). No setting switches it on: the settings tab cannot save it, and a
@@ -18,8 +18,8 @@ which fails at the pass that reads it, as one whose document Copilot could not r
 the one test message of the settings tab (StandIn.ask). A try-out confirmation that the settings tab makes is no file of the set
 either, since it is made from a purchase order the aid knows: it is refused too. A failure of the service is a CopilotError, which
 the runner counts as a failure of the AI service: the case is left without a result, so that the made-up document is not used up.
-How it goes on depends on the failure (failure_kind, the gate's G1): a key it refuses, a rate limit reached or no connection reads
-nothing and costs nothing, and the case waits for a later pass, as with Copilot; a refused request or an answer that is no reading
+How it goes on depends on the failure (failure_kind): a key it refuses, a rate limit reached or no connection reads nothing and
+costs nothing, and the case waits for a later pass, as with Copilot; a refused request or an answer that is no reading
 (ServiceFailed, final) ends the case at once, as a document the service could not read; no answer in time, an overload or a
 failure of the servers (ServiceFailed) is tried again at later passes, at most three attempts in all for the document (COPILOT_CAP
 of aid/runner.py).
@@ -34,19 +34,18 @@ reader, by its bytes.
 The test mode is read when the runner builds its reader: a runner that runs keeps the stand-in when the test mode is switched off
 on the settings tab (the changed settings are then not taken, and runner.log says so) until it is started again.
 
-The stand-in needs the library of the development client, which the folder for Windows carries since 26 November (aid/portable.py);
-in a Python without it stand_in_for says so and nothing is sent.
+The stand-in needs the library of the development client, which the folder for Windows carries (aid/portable.py); in a Python
+without it stand_in_for says so and nothing is sent.
 
 AID_STAND_IN also takes the values "azure_openai" and "foundry" (VALUES; active is true for each of the three, and value says which):
 stand_in_for then gives the exploration reader of Azure OpenAI or of Anthropic's models in Microsoft Foundry instead
-(aid/readers/exploration.py), behind the same guard, with texts that name the service. Its allowed set is the one of "anthropic",
-the made-up folders and the manifest, since by the owner's decision of 26 November 2026 the timed evaluation run reads the cases of
-evaluation/unseen_cases through Azure OpenAI; the one-document check and the bake-off build their guard without the manifest
-(exploration.guarded). It is refused, in this order, outside the test mode, which is its one switch (a mailbox in the settings is no
-refusal), and without its environment variables (foundry also without the Anthropic library's client for Foundry). A count of the
-tokens of a request (StandIn.count_tokens) sends the request as well, so it passes the same check first, and a failure of the
-service in a count is a CopilotError as in an answer. The value "anthropic" works as before: its texts and its allowed set with the
-manifest.
+(aid/readers/exploration.py), behind the same guard, with texts that name the service. Its allowed set is the one of "anthropic", the
+made-up folders and the manifest, since the timed evaluation run reads the cases of evaluation/unseen_cases through Azure OpenAI; the
+one-document check and the bake-off build their guard without the manifest (exploration.guarded). It is refused, in this order,
+outside the test mode, which is its one switch (a mailbox in the settings is no refusal), and without its environment variables
+(foundry also without the Anthropic library's client for Foundry). A count of the tokens of a request (StandIn.count_tokens) sends
+the request as well, so it passes the same check first, and a failure of the service in a count is a CopilotError as in an answer.
+The value "anthropic" works as before: its texts and its allowed set with the manifest.
 """
 import hashlib
 import json
@@ -101,15 +100,15 @@ class ServiceFailed(CopilotError):
 
 
 def failure_kind(error: Exception) -> str:
-    """What a failure of the client of a service calls for (the gate's G1): FINAL for one that waiting does not mend, a refusal of
-    the request (Azure OpenAI's AzureRequestRefused, the Anthropic library's status 400, 413, 422 and any other 4xx but those below)
-    or an answer that is no reading (a status 200 whose body cannot be read, the library's APIResponseValidationError); SERVICE for a
-    failure of the service as a whole that reads nothing and costs nothing (a key refused, 401 or 403, a deployment not found, 404, a
-    rate limit reached, 429, which is Azure OpenAI's AzureLimit and the library's RateLimitError, a redirect, no connection), which
-    leaves the case waiting as with Copilot and counts toward no attempt, however long the limit takes to clear; AGAIN for one that
-    may pass (no answer in time, 408, 409, a 5xx) and for anything else, which may have been read and billed and is therefore tried
-    at most COPILOT_CAP times. The clients of Azure OpenAI and Foundry wait for no Retry-After header: the runner's next pass is the
-    wait (the stand-in's own client keeps the library's two retries, which do wait for it)."""
+    """What a failure of the client of a service calls for: FINAL for one that waiting does not mend, a refusal of the request (Azure
+    OpenAI's AzureRequestRefused, the Anthropic library's status 400, 413, 422 and any other 4xx but those below) or an answer that
+    is no reading (a status 200 whose body cannot be read, the library's APIResponseValidationError); SERVICE for a failure of the
+    service as a whole that reads nothing and costs nothing (a key refused, 401 or 403, a deployment not found, 404, a rate limit
+    reached, 429, which is Azure OpenAI's AzureLimit and the library's RateLimitError, a redirect, no connection), which leaves the
+    case waiting as with Copilot and counts toward no attempt, however long the limit takes to clear; AGAIN for one that may pass (no
+    answer in time, 408, 409, a 5xx) and for anything else, which may have been read and billed and is therefore tried at most
+    COPILOT_CAP times. The clients of Azure OpenAI and Foundry wait for no Retry-After header: the runner's next pass is the wait
+    (the stand-in's own client keeps the library's two retries, which do wait for it)."""
     from aid.readers import azure_client       # here: azure_client needs nothing of this module, but keeps the import light
     if isinstance(error, (azure_client.AzureKeyRefused, azure_client.AzureNotFound, azure_client.AzureLimit,
                           azure_client.AzureNoConnection)):

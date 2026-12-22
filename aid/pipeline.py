@@ -58,8 +58,8 @@ is not "no difference") and the routing hands the case to the buyer. The decider
 answers as a call in the audit, for the version and for the lines alike, and a model decider (LlmDecider) is named as the decider's
 model of the audit. A reader that returns its model's response with the Document has the call recorded, and a reading by the LLM
 reader names the reader's model, with the version and the hash of its prompt. Each decision of the audit cites the settings its rule
-read (RULE_SETTINGS of aid/routing.py; for R10 also those of the rule it took its writes from; and the setting of package P26 that
-decided the action, when one did) and the findings the action covers, by the ids the routing gives them.
+read (RULE_SETTINGS of aid/routing.py; for R10 also those of the rule it took its writes from; and the optional setting that decided
+the action, when one did: Action.setting) and the findings the action covers, by the ids the routing gives them.
 
 A case whose PO number was found otherwise than as the one number of the PO number pattern (case.json's po_found_by: a held number
 chosen among the pattern's numbers, a held number when the pattern found none, the quick read by lines, or the runner's check again of
@@ -71,58 +71,57 @@ that the buyer sees that nothing was compared and decides that item as any other
 could only guess by the cart's items (aid/sources/capture.py: an order the aid is not sure of, or one that was sent already): its
 action has the reason GUESSED_CART, by which the review page and the digest name that guess in its own words.
 
-The check with the order in hand. On 7 December 2026 the owner decided to turn the reading around (aid/readers/order_check.py): a
-run with a checker (Deps.checker, which the runner gives a run with an AI service) first asks the model one free question, the
-order and the confirmation in hand, and then asks it to put its own answer into a form; the Document and the pairs of step 04 come
-from that form. It applies to a confirmation in a PDF whose PO has exactly one stored version, which the requests give the model, but
-not to the searchable copy of a scan (a first file with the record of the text recognition beside it, ocr_record of
-aid/readers/ocr_text.py): a scan is read by the AI service from its picture and every value is checked by text recognition on the PC, as the
-owner chose on 7 December 2026, so it is read as described below, by the reader with its values proven (package P31, the setting
-scan_reading), and every other PDF goes to the checker. Step 02_order_check is then written and recorded in the audit: {"used": true, "prompt_version", "question": the text that went
-out, "free_answer": the model's answer in its own words, "answer": that answer in the form}; the audit holds the two calls, and
-its model of the reader is that of the check. The question and the model's own answer are also written as plain text to
-order_check.txt in the case's folder, for the owner to read. When the checker raises (the service refuses a request, the form does not follow
-its schema or holds no line, or anything else stops the check), the step holds {"used": false, "reason"}, and the confirmation
-is read as described below, as it is
-for a PO with several versions, a scan's copy, a file that is no PDF, a cart and a run without a checker, which write no such step. A
-document of the check is not read again and its price basis is not settled: the model reports in the terms of the order. Nor is its pack
-size settled, and the split of two order lines confirmed as one line (below) is not made on it, since the model converts packs and divides
-a combined line over its order lines itself and the ids of its lines are those its pairs name; its pairs are not paired again in the
-supplier's own words (pair_own_words) either. The steps after the pairs, the conversion by the pack size and the check of a line total and
-of a transport charge (below), are the same for it as for any reading: they find the lines of its pairs by their ids, and the first finds
-nothing to convert on lines that are already in the unit of the order.
+The check with the order in hand (aid/readers/order_check.py). A run with a checker (Deps.checker, which the runner gives a run with an
+AI service) first asks the model one free question, with the order and the confirmation in hand, and then asks it to put its own answer
+into a form; the Document and the pairs of step 04 come from that form. It applies to a confirmation in a PDF whose PO has exactly one
+stored version, which the requests give the model, but not to the searchable copy of a scan (a first file with the record of the text
+recognition beside it, ocr_record of aid/readers/ocr_text.py): a scan is read by the AI service from its picture and every value is
+checked by text recognition on the PC, so it is read as described below, by the reader with its values proven (the setting
+scan_reading), and every other PDF goes to the checker. Step 02_order_check is then written and recorded in the audit: {"used": true,
+"prompt_version", "question": the text that went out, "free_answer": the model's answer in its own words, "answer": that answer in the
+form}; the audit holds the two calls, and its model of the reader is that of the check. The question and the model's own answer are
+also written as plain text to order_check.txt in the case's folder, for the owner to read. When the checker raises (the service refuses
+a request, the form does not follow its schema or holds no line, or anything else stops the check), the step holds {"used": false,
+"reason"}, and the confirmation is read as described below, as it is for a PO with several versions, a scan's copy, a file that is no
+PDF, a cart and a run without a checker, which write no such step. A document of the check is not read again and its price basis is not
+settled: the model reports in the terms of the order. Nor is its pack size settled, and the split of two order lines confirmed as one
+line (below) is not made on it, since the model converts packs and divides a combined line over its order lines itself and the ids of
+its lines are those its pairs name; its pairs are not paired again in the supplier's own words (pair_own_words) either. The steps after
+the pairs, the conversion by the pack size and the check of a line total and of a transport charge (below), are the same for it as for
+any reading: they find the lines of its pairs by their ids, and the first finds nothing to convert on lines that are already in the
+unit of the order.
 
-A scan cut off at its edge (package P31, Task 15; the setting scan_reading of aid/settings.py). A scan can end where its picture ends and
-not where its table does: a sheet that the scanner cut short, a photo whose frame stopped in the middle of the table. The lines under the
-edge are then not on the document, and the comparison would find the order lines for them unmatched and the rules would ask the supplier
-about "a line missing" that the supplier did confirm (rule R07). With the setting on, and the first file of a confirmation's case the
-searchable copy of a scan (aid/readers/ocr_text.py, with its record beside it), cut_off of aid/readers/cut_off.py judges the copy once the
-document is read: on a page, the lowest line that holds an item code, of the PO's versions of step 01 or of the reading, stands so near the
-bottom edge that the next line of the table, at the table's own pitch, would not fit under it (its docstring says exactly when, and what it
-cannot tell). Then one REVIEW action of the pipeline's own rule SCAN_CUT_RULE, "C01", with the reason SCAN_CUT_OFF, covers the whole case as
-INCOMPLETE_RULE does (below), after an action of I01 and before one of G01 or L01: nothing is written or asked, nothing leaves the list
-"In Exact invoeren", and the buyer checks the confirmation himself. Step 02_cut_off, {"page", "line", "text", "bottom", "height", "gap",
-"pitch", "limit"}, is written and recorded in the audit only when the page is judged cut off: the lowest item line of the page, its place and
-the room under it in points, and the room the next line would need; a step file that an earlier attempt of the case left is removed when the
-run writes none. With the setting off, for a PDF with text, for a scan that has no copy, for a cart and for a page whose item lines end
-with room under them nothing of this happens.
+A scan cut off at its edge (the setting scan_reading of aid/settings.py). A scan can end where its picture ends and not where its table does:
+a sheet that the scanner cut short, a photo whose frame stopped in the middle of the table. The lines under the edge are then not on the
+document, and the comparison would find the order lines for them unmatched and the rules would ask the supplier about "a line missing" that
+the supplier did confirm (rule R07). With the setting on, and the first file of a confirmation's case the searchable copy of a scan
+(aid/readers/ocr_text.py, with its record beside it), cut_off of aid/readers/cut_off.py judges the copy once the document is read: on a page,
+the lowest line that holds an item code, of the PO's versions of step 01 or of the reading, stands so near the bottom edge that the next line
+of the table, at the table's own pitch, would not fit under it (its docstring says exactly when, and what it cannot tell). Then one REVIEW
+action of the pipeline's own rule SCAN_CUT_RULE, "C01", with the reason SCAN_CUT_OFF, covers the whole case as INCOMPLETE_RULE does (below),
+after an action of I01 and before one of G01 or L01: nothing is written or asked, nothing leaves the list "In Exact invoeren", and the buyer
+checks the confirmation himself. Step 02_cut_off, {"page", "line", "text", "bottom", "height", "gap", "pitch", "limit"}, is written and
+recorded in the audit only when the page is judged cut off: the lowest item line of the page, its place and the room under it in points, and
+the room the next line would need; a step file that an earlier attempt of the case left is removed when the run writes none. With the setting
+off, for a PDF with text, for a scan that has no copy, for a cart and for a page whose item lines end with room under them nothing of this
+happens.
 
-More nets of a scan (package P31, Task 16; section 6.4 of the design). Three more judges of aid/readers/scan_nets.py read the searchable copy of a
-scan, or its record, once the document is read, and send the whole case to the buyer as C01 does, each under a rule and a reason of its own: C02 with
-the reason SCAN_DARK when read_badly finds a page that holds item lines (the item codes of the PO's versions and of the reading) of which more than half
-of the lines text recognition read at a confidence below MIN_CONFIDENCE (step 02_read_badly.json); C03 with the reason SCAN_TOTAL when
-total_disagrees finds that the confirmation prints the amount of every line and a total and the amounts of the lines found, added up to the cent, are no
-total it prints and not the sum and the tax it prints (step 02_total_disagrees.json: the sum, the tax, the difference from the last total, each line's
-amount and each total with its row); C04 with the reason SCAN_UPRIGHT when not_upright finds, in the record of the copy, a page that text recognition
-could not turn upright: no box read from any page, or boxes still on their side after the turns, or rows that slope by more than MAX_SLANT (step
-02_not_upright.json). Each is an action of its own, in the order C01, C02, C03, C04, as I01 and C01 are: the first of the rules that hold the whole case
-takes every finding and each other stands alone, so that every reason has its review item, and nothing is written or asked, nothing leaves the list "In
-Exact invoeren", and the buyer checks the confirmation himself. Each step file is written, and recorded in the audit, only when its judge finds
-something, and removed when a run writes none. They run only with the setting scan_reading on, for a confirmation whose first file is the searchable
-copy of a scan with its record; a PDF with text, a scan without a copy and a cart are never judged.
+More nets of a scan. Three more judges of aid/readers/scan_nets.py read the searchable copy of a scan, or its record, once the document is read, and
+send the whole case to the buyer as C01 does, each under a rule and a reason of its own: C02 with the reason SCAN_DARK when read_badly finds a page
+that holds item lines (the item codes of the PO's versions and of the reading) of which more than half of the lines text recognition read at a
+confidence below MIN_CONFIDENCE (step 02_read_badly.json); C03 with the reason SCAN_TOTAL when total_disagrees finds that the confirmation prints the
+amount of every line and a total and the amounts of the lines found, added up to the cent, are no total it prints and not the sum and the tax it
+prints (step 02_total_disagrees.json: the sum, the tax, the difference from the last total, each line's amount and each total with its row); C04 with
+the reason SCAN_UPRIGHT when not_upright finds, in the record of the copy, a page that text recognition could not turn upright: no box read from any
+page, or boxes still on their side after the turns, or rows that slope by more than MAX_SLANT (step 02_not_upright.json). Each is an action of its
+own, in the order C01, C02, C03, C04, as I01 and C01 are: the first of the rules that hold the whole case takes every finding and each other stands
+alone, so that every reason has its review item, and nothing is written or asked, nothing leaves the list "In Exact invoeren", and the buyer checks
+the confirmation himself. Each step file is written, and recorded in the audit, only when its judge finds something, and removed when a run writes
+none. They run only with the setting scan_reading on, for a confirmation whose first file is the searchable copy of a scan with its record; a PDF with
+text, a scan without a copy and a cart are never judged.
 
-An incomplete reading. An AI service may answer with a valid reading that holds fewer lines than the document (MU04 on 2 December
-2026: 5 of its 32 lines, an answer not cut off). A reading by the LLM reader (its reader "llm:...") of a document with a text layer
+An incomplete reading. An AI service may answer with a valid reading that holds fewer lines than the document (in one reading of
+MU04: 5 of its 32 lines, an answer not cut off). A reading by the LLM reader (its reader "llm:...") of a document with a text layer
 is checked against the item codes of the lines of the PO's versions of step 01 (of a cart, the last): a code that stands in the text
 layer as a word of its own, while no line of the reading carries it in its item code or its description, is a line the reading left
 out. A code that stands nowhere in the text is a line that is really not on the document, and leaves nothing out; a scan, a picture
@@ -134,20 +133,20 @@ the reading used still leaves lines out, one REVIEW action of the pipeline's own
 incomplete_reason(<the number of lines left out>), covers the whole case as GUESSED_RULE does (below) and comes before an action of
 G01 or L01: nothing is written or asked, nothing leaves the list "In Exact invoeren", and the buyer checks the confirmation himself.
 
-Lines asked for once more (package P31, the setting reread_missing_lines, row 4.2 of the table of its design; off by default). With the
-setting on and a reader of lines in the Deps (Deps.lines_reader: the runner gives one for each AI reader), a reading used that still
-leaves lines out is followed, before the case comes to the buyer, by one more request to the service of the reader, for those lines
-only: the item codes the reading used left out are named in the request, and what the service gives is added to the reading used
-(read_missing_lines of aid/readers/supplier_llm.py), each value of the lines worked out and proven as any value is, for a scan on the
-lines of its searchable copy. The merged reading is used when it leaves nothing out and every line the service gave carries one of the
-codes asked for; the case then goes on as one whose reading was whole, with no rule I01. It changes nothing when the service gave a
-line that carries none of the codes asked for, when it still leaves one of them out, and when its request failed with a ReaderError (any
-other failure of the service is raised, as at the second reading): the reading used stays as it was, with the count of lines it
-left out, and the case goes to the buyer by rule I01 as it does without the setting. Step 02_completeness then also holds
-"lines_asked": {"codes": the codes asked for, "merged": bool, "added": the lines added (when merged), "refused": why the answer was
-not used and "lines": the lines it gave (when it was refused), "error": the error of a request that failed, "input_tokens",
-"output_tokens", "request_id"}; its "complete" says whether the reading used is whole, and the audit's calls count the request. With
-the setting off, or without a reader of lines (the parser, a recorded reader), nothing of this happens and every record is what it was.
+Lines asked for once more (the setting reread_missing_lines of aid/settings.py, off by default). With the setting on and a reader of
+lines in the Deps (Deps.lines_reader: the runner gives one for each AI reader), a reading used that still leaves lines out is followed,
+before the case comes to the buyer, by one more request to the service of the reader, for those lines only: the item codes the reading
+used left out are named in the request, and what the service gives is added to the reading used (read_missing_lines of
+aid/readers/supplier_llm.py), each value of the lines worked out and proven as any value is, for a scan on the lines of its searchable
+copy. The merged reading is used when it leaves nothing out and every line the service gave carries one of the codes asked for; the case
+then goes on as one whose reading was whole, with no rule I01. It changes nothing when the service gave a line that carries none of the
+codes asked for, when it still leaves one of them out, and when its request failed with a ReaderError (any other failure of the service
+is raised, as at the second reading): the reading used stays as it was, with the count of lines it left out, and the case goes to the
+buyer by rule I01 as it does without the setting. Step 02_completeness then also holds "lines_asked": {"codes": the codes asked for,
+"merged": bool, "added": the lines added (when merged), "refused": why the answer was not used and "lines": the lines it gave (when it
+was refused), "error": the error of a request that failed, "input_tokens", "output_tokens", "request_id"}; its "complete" says whether
+the reading used is whole, and the audit's calls count the request. With the setting off, or without a reader of lines (the parser, a
+recorded reader), nothing of this happens and every record is what it was.
 With the setting pack_size_conversion on as well, the request also asks for the pack size of each line, as the reading does (see "The pack
 size" below), and the pack sizes of the merged reading are settled over the whole document.
 The audit's record of the reader's model names the hash of the system prompt the request carried (LlmResponse.system), which for the
@@ -166,27 +165,26 @@ recorded in the audit in both cases; a step file that an earlier attempt of the 
 page, a file that is no PDF, a PDF without a text layer, a document of another kind and a run with reader "parser" go as without the
 option, and write no such step. With the option off nothing of this happens, and the records are those of a run without it.
 
-Templates after a failure of the service (package P31, row 2.3 of the table of its design; the setting templates_after_service_failure
-of aid/settings.py, off by default). A case whose reading failed because the AI service could not read the document does not fail at
-once when a layout template can read it: with the setting on, a confirmation PDF with a text layer is offered to the templates
-(detect_template and read_with_template, as under "Known layouts first") and the template's reading is used when it is whole, by the
-same test: the template reader raised nothing, it gave lines, each line has a quantity and a unit price that could be read, and no
-item code of the PO's versions of step 01 stands in the text layer while no read line carries it. The reading is the document of step
-02, its reader "parser:<template>", with no call and no tokens in the audit, and the case goes on as any case: it is compared and
-routed. The failure that offers the templates is a ReaderError whose text begins SERVICE_COULD_NOT_READ ("Copilot could not read this
-document"), which the review page calls "fail:copilot": the error that the runner's reader gives a case it gives up after the failures
-of the AI service (_finish of aid/runner.py), and the refusal of a document by the guard of an exploration reader (aid/readers/
-stand_in.py, aid/readers/exploration.py). Any other failure of a reader is no failure of the service for this setting: not the
-CopilotError that the runner carries past a case so that a later pass reads it again, nor an answer that was unusable twice, nor a PDF
-the reader does not take. A scan, a PDF without a text layer, a PDF with a page that is a picture (a template would read the text
-pages only, and a line on the picture would read as a line the confirmation leaves out), a cart page, a file that is no PDF and a
-document of another kind go as without the setting, and so does a document whose templates "Known layouts first" has offered
-already: the same look would find the same. Step 02_template_after_failure, {"service_failure": the reader's error, "read_by":
-"template" or "none", "template": the name of the template that fitted or null, "reason": null or why its reading is not used, in
-plain words}, is written and recorded in the audit whenever the templates were offered after such a failure; when no template reads
-the document the case fails with the reader's own error, as without the setting, and a step file that an earlier attempt of the case
-left is removed when this run writes none. With the setting off nothing of this happens, and the records are those of a run without
-it.
+Templates after a failure of the service (the setting templates_after_service_failure of aid/settings.py, off by default). A case
+whose reading failed because the AI service could not read the document does not fail at once when a layout template can read it: with
+the setting on, a confirmation PDF with a text layer is offered to the templates (detect_template and read_with_template, as under
+"Known layouts first") and the template's reading is used when it is whole, by the same test: the template reader raised nothing, it
+gave lines, each line has a quantity and a unit price that could be read, and no item code of the PO's versions of step 01 stands in
+the text layer while no read line carries it. The reading is the document of step 02, its reader "parser:<template>", with no call and
+no tokens in the audit, and the case goes on as any case: it is compared and routed. The failure that offers the templates is a
+ReaderError whose text begins SERVICE_COULD_NOT_READ ("Copilot could not read this document"), which the review page calls
+"fail:copilot": the error that the runner's reader gives a case it gives up after the failures of the AI service (_finish of
+aid/runner.py), and the refusal of a document by the guard of an exploration reader (aid/readers/stand_in.py,
+aid/readers/exploration.py). Any other failure of a reader is no failure of the service for this setting: not the CopilotError that
+the runner carries past a case so that a later pass reads it again, nor an answer that was unusable twice, nor a PDF the reader does
+not take. A scan, a PDF without a text layer, a PDF with a page that is a picture (a template would read the text pages only, and a
+line on the picture would read as a line the confirmation leaves out), a cart page, a file that is no PDF and a document of another
+kind go as without the setting, and so does a document whose templates "Known layouts first" has offered already: the same look would
+find the same. Step 02_template_after_failure, {"service_failure": the reader's error, "read_by": "template" or "none", "template":
+the name of the template that fitted or null, "reason": null or why its reading is not used, in plain words}, is written and recorded
+in the audit whenever the templates were offered after such a failure; when no template reads the document the case fails with the
+reader's own error, as without the setting, and a step file that an earlier attempt of the case left is removed when this run writes
+none. With the setting off nothing of this happens, and the records are those of a run without it.
 
 Entered values. The aid changes nothing in Exact: the buyer enters each change from the list "In Exact invoeren" and ticks it off,
 or the aid sees it in a newer print of the order (aid/execution/by_hand.py). Which version is selected never rests on those marks:
@@ -239,65 +237,64 @@ No other action changes, so that R01 stays last. Where the whole case goes to th
 one action keeps every finding and K01 makes none; the review page names the doubt by the line. The decision of K01 in the audit
 also holds the price basis of each line in doubt, as step 02 holds it.
 
-Two order lines confirmed as one line (package P31, Task 13; the setting combined_lines of aid/settings.py, off by default). A supplier may
-confirm the order lines 1 and 2 of one article on one line, with the sum of their quantities ("verdicht"): the frozen matching reads such a
-line as one uncertain pair with both order lines, "match uncertain", and the case goes to the buyer though everything agrees. With the setting
-off nothing below happens and every record is what it was before the setting existed. With it on, a line of a confirmation (never of a cart)
-that states the sum of the quantities of two or more lines of the selected version, as Exact holds it by step 03_entered, for one article,
-in the same unit and at the same price per the same price basis, is split before the matching into one part for each of those order lines
-(split_combined of aid/combined_lines.py, whose docstring says exactly when a line is split, and when it is not: a part of the quantity,
-order lines at different prices, a second line of the confirmation with the same article, an article on one order line only). Each part
-is the line as the reader gave it, with the quantity of its order line, and its id is that of the line and the number of the part, "1.1"
-and "1.2" for line 1. The comparison then reads the split document: each part is paired with its order line by the step (match_parts), as
-rule 1 of the matching pairs a line by a quantity, and compared with it as any pair is, so that a price, a unit and a day that agree are
-matches, a price that differs from both order lines is a difference on each, and a day that is too late for one of them is a difference on
-that order line alone; the lines left, that are no part and answer no part, are matched by the frozen matching as always. The prepared
-changes and the questions of a part are those of its own order line. Step 04_combined, {"combined": [{"line_id", "item_code", "quantity",
-"unit", "parts": [{"line_id", "po_line_id", "quantity"}]}]}, is written, and recorded in the audit before the match, only when a line was
-split; a step file that an earlier attempt of the case left is removed when the run splits nothing. Step 02 holds the reading as it was
-read, so the ids of the parts stand in the steps from 04 on and in the findings, and the review page says of each split "regel 1 en 2
-samen bevestigd op één regel". The lines of the document by id (the price bases that K01 reads) are those of the split document. No line is
-split when the check with the order in hand gave the document and the pairs (above).
+Two order lines confirmed as one line (the setting combined_lines of aid/settings.py, off by default). A supplier may confirm the order lines
+1 and 2 of one article on one line, with the sum of their quantities ("verdicht"): the frozen matching reads such a line as one uncertain pair
+with both order lines, "match uncertain", and the case goes to the buyer though everything agrees. With the setting off nothing below happens
+and every record is what it was before the setting existed. With it on, a line of a confirmation (never of a cart) that states the sum of the
+quantities of two or more lines of the selected version, as Exact holds it by step 03_entered, for one article, in the same unit and at the
+same price per the same price basis, is split before the matching into one part for each of those order lines (split_combined of
+aid/combined_lines.py, whose docstring says exactly when a line is split, and when it is not: a part of the quantity, order lines at different
+prices, a second line of the confirmation with the same article, an article on one order line only). Each part is the line as the reader gave
+it, with the quantity of its order line, and its id is that of the line and the number of the part, "1.1" and "1.2" for line 1. The comparison
+then reads the split document: each part is paired with its order line by the step (match_parts), as rule 1 of the matching pairs a line by a
+quantity, and compared with it as any pair is, so that a price, a unit and a day that agree are matches, a price that differs from both order
+lines is a difference on each, and a day that is too late for one of them is a difference on that order line alone; the lines left, that are
+no part and answer no part, are matched by the frozen matching as always. The prepared changes and the questions of a part are those of its
+own order line. Step 04_combined, {"combined": [{"line_id", "item_code", "quantity", "unit", "parts": [{"line_id", "po_line_id",
+"quantity"}]}]}, is written, and recorded in the audit before the match, only when a line was split; a step file that an earlier attempt of
+the case left is removed when the run splits nothing. Step 02 holds the reading as it was read, so the ids of the parts stand in the steps
+from 04 on and in the findings, and the review page says of each split "regel 1 en 2 samen bevestigd op één regel". The lines of the document
+by id (the price bases that K01 reads) are those of the split document. No line is split when the check with the order in hand gave the
+document and the pairs (above).
 
-The pack size (package P31, part 5 of its design; the setting pack_size_conversion of aid/settings.py, off by default). A supplier may state
-a line in packs ("4 box at 50,00") while the purchase order states it in pieces ("100 st at 2,00") and print the pack size beside it ("1 BOX =
-25 PCS"); the comparison compares a price and a quantity only in one unit, so such a line went to the buyer. With the setting on the reader built
-from the settings asks the model for the pack size of each line (build_deps of aid/runner.py; read_supplier_document of
-aid/readers/supplier_llm.py, with pack_size), and step 02 holds the document with the pack size of each line settled (settle_file of
-aid/readers/pack_size.py: the model's, proven where it is printed, else the one the text rows print, in doubt where the document gives two or
-an amount disagrees; DocLine.pack). The LLM reader settles its own reading when it was asked, and the pipeline settles every reading of a
-confirmation once more when the setting is on, which changes nothing in a reading that is settled and settles the reading of the parser, of a
-template and of a model that was not asked, as it does the price basis of a reading that is not the model's. After the lines are matched and
-before they are compared, the line of each matched or split pair that its pack size converts to the unit of its purchase order line (in_pieces of
-aid/readers/pack_size.py: the quantity times the pack size, the price divided by it, exact at the precision of the order's price, never rounded)
-is given to the comparison in the order's unit: the comparison then compares pieces with pieces, and a converted price that differs is a flag with
-both prices (the flag's value of the confirmation keeps the text and the source of the price as printed). The other steps keep the document as
-read. A pair that is not compared by value (merged, uncertain), a line without a pack size or with one in doubt, a quantity that is no whole
-number of pieces and a price that does not divide exactly are compared as printed, "unknown unit conversion" as before. Step 05_pack_size,
-{"version": n, "converted": [{"line_id", "po_line_id", "places", "printed", "converted"}], "left": [{"line_id", "po_line_id", "reason", "pack"}]},
-is written and recorded in the audit only when it has something to say: for each line converted, the line as printed with its pack size (the line
-of step 02) beside the line as the comparison read it, so that the page can say "4 doos x 25 = 100 st", and for each line with a pack size that
-did not convert, why in words; a step file that an earlier attempt of the case left is removed when the run writes none. With the setting off
-nothing of this happens and every record is what it was.
+The pack size (the setting pack_size_conversion of aid/settings.py, off by default). A supplier may state a line in packs ("4 box at 50,00") while
+the purchase order states it in pieces ("100 st at 2,00") and print the pack size beside it ("1 BOX = 25 PCS"); the comparison compares a price
+and a quantity only in one unit, so such a line goes to the buyer while the setting is off. With the setting on the reader built from the settings
+asks the model for the pack size of each line (build_deps of aid/runner.py; read_supplier_document of aid/readers/supplier_llm.py, with
+pack_size), and step 02 holds the document with the pack size of each line settled (settle_file of aid/readers/pack_size.py: the model's, proven
+where it is printed, else the one the text rows print, in doubt where the document gives two or an amount disagrees; DocLine.pack). The LLM reader
+settles its own reading when it was asked, and the pipeline settles every reading of a confirmation once more when the setting is on, which
+changes nothing in a reading that is settled and settles the reading of the parser, of a template and of a model that was not asked, as it does
+the price basis of a reading that is not the model's. After the lines are matched and before they are compared, the line of each matched or split
+pair that its pack size converts to the unit of its purchase order line (in_pieces of aid/readers/pack_size.py: the quantity times the pack size,
+the price divided by it, exact at the precision of the order's price, never rounded) is given to the comparison in the order's unit: the
+comparison then compares pieces with pieces, and a converted price that differs is a flag with both prices (the flag's value of the confirmation
+keeps the text and the source of the price as printed). The other steps keep the document as read. A pair that is not compared by value (merged,
+uncertain), a line without a pack size or with one in doubt, a quantity that is no whole number of pieces and a price that does not divide exactly
+are compared as printed, "unknown unit conversion" as before. Step 05_pack_size, {"version": n, "converted": [{"line_id", "po_line_id", "places",
+"printed", "converted"}], "left": [{"line_id", "po_line_id", "reason", "pack"}]}, is written and recorded in the audit only when it has something
+to say: for each line converted, the line as printed with its pack size (the line of step 02) beside the line as the comparison read it, so that
+the page can say "4 doos x 25 = 100 st", and for each line with a pack size that did not convert, why in words; a step file that an earlier
+attempt of the case left is removed when the run writes none. With the setting off nothing of this happens and every record is what it was.
 
-A price proven by its line total, and a transport charge (package P31, Task 14; the setting proven_by_amounts of aid/settings.py, off by
-default; the reviewer's sweep of 7 December 2026). Two causes of a case that goes to the buyer can move without a frozen file, each by a check
-of a sum between the matching and the comparison (aid/proven_amounts.py, whose docstring says exactly when each applies): a confirmation line
-that prints a line total and no unit price, which the comparison leaves as "total only", gets the price of its order line when its quantity
-times that price, per the order's price basis, is the printed total to the cent and the total stands on the line's own row of the document
-(on a scan, a row that text recognition read at 0.90 or more); and a transport charge that the matching paired with the order's free-text line
-for transport, and that states no quantity and no unit, gets that order line's quantity and unit when its quantity is 1, so that its price is
-compared as any price. With the setting off nothing below happens and every record is what it was before the setting existed. With it on, for
-a confirmation of a case whose version is selected, the step runs at the start of the comparison, after the version as the comparison reads it
-(step 05_po_basis) and before the comparison itself, which then reads the document the step gives (the other steps keep the document as read,
-and step 02 has no price for such a line). The step never takes a price from a total that is not exactly that sum and never gives a price that
-differs from the order's, so no difference is made a match, and a line it leaves goes to the buyer as it did: the review item of a line that
-kept "total only" shows the order's price times the quantity (6 x 27.90 = 167.40) as the order's value and the amounts printed on the line's
-row as the document's, with that row as their source. Step 05_amounts, {"version": n, "totals": [{"line_id", "po_line_id", "quantity", "price",
-"basis", "expected", "printed", "given", "text", "source", "why"}], "charges": [{"line_id", "po_line_id", "item_code", "quantity", "unit",
-"given", "why"}]}, is written and recorded in the audit before the comparison, only when a line or a charge was looked at, and says for each
-whether it was given something and, if not, why in words; a step file that an earlier attempt of the case left is removed when the run writes
-none. A cart, a case without a selected version and a document that is no confirmation are not looked at.
+A price proven by its line total, and a transport charge (the setting proven_by_amounts of aid/settings.py, off by default). Two causes that
+send a case to the buyer can be taken away without a change to a frozen file, each by a check of a sum between the matching and the comparison
+(aid/proven_amounts.py, whose docstring says exactly when each applies): a confirmation line that prints a line total and no unit price, which
+the comparison leaves as "total only", gets the price of its order line when its quantity times that price, per the order's price basis, is the
+printed total to the cent and the total stands on the line's own row of the document (on a scan, a row that text recognition read at 0.90 or
+more); and a transport charge that the matching paired with the order's free-text line for transport, and that states no quantity and no unit,
+gets that order line's quantity and unit when its quantity is 1, so that its price is compared as any price. With the setting off nothing below
+happens and every record is what it was before the setting existed. With it on, for a confirmation of a case whose version is selected, the
+step runs at the start of the comparison, after the version as the comparison reads it (step 05_po_basis) and before the comparison itself,
+which then reads the document the step gives (the other steps keep the document as read, and step 02 has no price for such a line). The step
+never takes a price from a total that is not exactly that sum and never gives a price that differs from the order's, so no difference is made a
+match, and a line it leaves goes to the buyer as it did: the review item of a line that kept "total only" shows the order's price times the
+quantity (6 x 27.90 = 167.40) as the order's value and the amounts printed on the line's row as the document's, with that row as their source.
+Step 05_amounts, {"version": n, "totals": [{"line_id", "po_line_id", "quantity", "price", "basis", "expected", "printed", "given", "text",
+"source", "why"}], "charges": [{"line_id", "po_line_id", "item_code", "quantity", "unit", "given", "why"}]}, is written and recorded in the
+audit before the comparison, only when a line or a charge was looked at, and says for each whether it was given something and, if not, why in
+words; a step file that an earlier attempt of the case left is removed when the run writes none. A cart, a case without a selected version and
+a document that is no confirmation are not looked at.
 
 The context of the routing. The supplier is the PO's: that of the selected version, else of the latest stored version (a PO keeps its
 supplier), else the name the document prints, as for a cart whose export names no supplier; but for a try-out cart (aid/tryout.py),
@@ -313,17 +310,16 @@ Execution carries out the actions in their order, so that R01, the routing's las
   or prepared because the aid has no write route (the prepared writer as the writer), is done with. A change the writer could only
   prepare after the write route failed, which the entry's error says (as the fallback of RetryingWriter gives it), is a review item
   "prepared change: apply by hand", and a change it could not make at all (status "failed") a review item "write failed: <why>":
-  a failed call becomes a prepared change and a review item (design specification, section 6). A change the system accepted that
-  no attempt could check (status "done" with an error, as RetryingWriter returns the entry of an UnverifiedWrite) is logged as
-  made and is a review item "write made, not verified: check in Exact": it is never prepared. Neither is a change whose write got
-  no answer, or no clear one, and that no read settled (the entry of an UnknownWrite, outcome_not_known): it is logged the same
-  way and is a review item "write outcome not known: check in Exact". Once a write waits for the buyer so,
-  no later operation of the case goes to the writer: each is a review item "not applied: an earlier write failed (<the write>)",
-  or, behind one of the two that ask the buyer to look in Exact, where no write failed, "not applied: an earlier change waits for
-  a look in Exact (<the write>)",
-  without an entry and without a line in the write log, so that a PO is never confirmed (R01's set_status) over a correction that
-  was not made. An R10 action then sends its request to the approver to approve the PO again (template "reapproval",
-  render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none.
+  a failed call becomes a prepared change and a review item. A change the system accepted that no attempt could check (status
+  "done" with an error, as RetryingWriter returns the entry of an UnverifiedWrite) is logged as made and is a review item "write
+  made, not verified: check in Exact": it is never prepared. Neither is a change whose write got no answer, or no clear one, and
+  that no read settled (the entry of an UnknownWrite, outcome_not_known): it is logged the same way and is a review item "write
+  outcome not known: check in Exact". Once a write waits for the buyer so, no later operation of the case goes to the writer:
+  each is a review item "not applied: an earlier write failed (<the write>)", or, behind one of the two that ask the buyer to
+  look in Exact, where no write failed, "not applied: an earlier change waits for a look in Exact (<the write>)", without an
+  entry and without a line in the write log, so that a PO is never confirmed (R01's set_status) over a correction that was not
+  made. An R10 action then sends its request to the approver to approve the PO again (template "reapproval", render_reapproval of
+  aid/messaging) for the changes it made before such a failure, and no request when it made none.
 - An ASK action sends its question to the supplier (render of aid/messaging), to the address settings.supplier_emails gives the PO's
   supplier, or, with sender_as_supplier_address and none there, to the sender the case kept (supplier_address; its record then
   holds "address_from": "sender"), the buyer in copy; its table shows each item's PO lines as the routing joins them ("1, 2"), with the item code and the
@@ -334,26 +330,26 @@ A message goes through deps.mailer and is recorded in the result and the audit: 
 gives them, the finding ids, the status and the time. A message sent has the status "sent" and the message id, addressees, subject,
 time and refused copies (refused_cc, the buyer's copy that the server refused, which needs no review item) of the mailer's record,
 which then goes to the case's messages/sent.jsonl. Without a mailer each message is "not sent (no mailer)". A message that nothing
-can send is not asked (ruling C12 of the clean-up of Task 44): when the mailer, or for send_via "auto" the mailer it gives for this
-message, is the file mailer given for want of a way to send (its `unrouted`, mailer_of of aid/messaging/microsoft_mailer.py: no
-mailbox connected, or the mail server's password not set), nothing is written as a file and nothing counts as asked; the message
-is "not sent (no mailbox connected)" or "not sent (mail server password not set)", with that "cause" (UNROUTED_WORDS). With
-send_via "file" the file mailer writes by choice, and its message counts as sent. In the test mode the mailer's guard keeps a message
-back whose To or Cc holds an address that is not one of the owner's own (NotOwnAddress of aid/messaging): it is "not sent (test mode:
-not your own address)", with the cause "test_mode" and no error text, nothing is sent or written, and each of its findings is a
-review item "message not sent", as for a message that nothing can send; the mark of a missing way to send is read first, and wins. A
-question to a supplier the settings give no address is "not sent (no address for the supplier)", and a message the mailer cannot
-send, whatever it raises, is "not sent (<the error's class>)", the audit keeping the error's text: each finding of the message is
-then a review item, "no address for the supplier" or "message not sent" (also for a message nothing can send), and the run goes on,
-so that the case comes to the buyer, who chooses "Leverancier vragen" on the item once a way to send is there. A mailer that could
-not confirm the hand-over of a message (HandOverUnconfirmed of aid/messaging: the failure came at or after it) leaves it unknown
-whether the message left: the message is recorded as sent, with "unconfirmed" true and the id it would carry, and its record goes to
-sent.jsonl, so that a reply or a bounce that names it is filed with the case and belongs to its question, the case waits, and nothing
-is sent a second time under another id. No message about a case made from a try-out document is sent (tryout_case of
-aid/tryout_mark.py: its document's first row is the try-out's): without asking the mailer, each is recorded as "not sent (try-out
-document: nothing is sent)", and each finding of the message is a review item with the reason "try-out document: nothing is sent", so
-that the case comes to the buyer instead of waiting for an answer. Such a case writes through the prepared writer only, never through
-the Exact writer (tryout_writer), and it is not counted among a supplier's closed cases.
+can send does not count as asked: when the mailer, or for send_via "auto" the mailer it gives for this message, is the file mailer
+given for want of a way to send (its `unrouted`, mailer_of of aid/messaging/microsoft_mailer.py: no mailbox connected, or the mail
+server's password not set), nothing is written as a file and nothing counts as asked; the message is "not sent (no mailbox
+connected)" or "not sent (mail server password not set)", with that "cause" (UNROUTED_WORDS). With send_via "file" the file mailer
+writes by choice, and its message counts as sent. In the test mode the mailer's guard keeps a message back whose To or Cc holds an
+address that is not one of the owner's own (NotOwnAddress of aid/messaging): it is "not sent (test mode: not your own address)", with
+the cause "test_mode" and no error text, nothing is sent or written, and each of its findings is a review item "message not sent", as
+for a message that nothing can send; the mark of a missing way to send is read first, and wins. A question to a supplier the settings
+give no address is "not sent (no address for the supplier)", and a message the mailer cannot send, whatever it raises, is "not sent
+(<the error's class>)", the audit keeping the error's text: each finding of the message is then a review item, "no address for the
+supplier" or "message not sent" (also for a message nothing can send), and the run goes on, so that the case comes to the buyer, who
+chooses "Leverancier vragen" on the item once a way to send is there. A mailer that could not confirm the hand-over of a message
+(HandOverUnconfirmed of aid/messaging: the failure came at or after it) leaves it unknown whether the message left: the message is
+recorded as sent, with "unconfirmed" true and the id it would carry, and its record goes to sent.jsonl, so that a reply or a bounce
+that names it is filed with the case and belongs to its question, the case waits, and nothing is sent a second time under another id.
+No message about a case made from a try-out document is sent (tryout_case of aid/tryout_mark.py: its document's first row is the
+try-out's): without asking the mailer, each is recorded as "not sent (try-out document: nothing is sent)", and each finding of the
+message is a review item with the reason "try-out document: nothing is sent", so that the case comes to the buyer instead of waiting
+for an answer. Such a case writes through the prepared writer only, never through the Exact writer (tryout_writer), and it is not
+counted among a supplier's closed cases.
 
 The status: review when the case has a review item, from a REVIEW action, a write or a message not sent (a question of the same case
 is sent all the same, but the buyer has to act), else waiting when an action is ASK, else closed; a request for re-approval does not
@@ -375,14 +371,14 @@ own wait had ended by then. Only the messages of the cases that wait are read. A
 and the others go on. end_empty_waits, which the runner calls after it, brings a case back to the buyer that waits while no
 question of it is out, so that no case waits for good.
 
-Follow-up (package P31, rows 4.39 to 4.41 of the table of its design; the setting follow_up_messages of aid/settings.py, off by
-default). With the setting off nothing below happens and every record is what it was before the setting existed. With it on, the
-runner sets Deps.follows_up for the cases it runs, and calls follow_up at each pass, after it has run the new cases and before
-escalate_pending, so that the case of a bounce that was sent once more is not brought to the buyer as bounced. The batch, the capture
-server and every other caller run as without the setting. No message of the follow-up goes around a check that keeps a message from a
-supplier: each goes through the mailer of the Deps, so through the guard of the test mode, and not about a document that bears the
-try-out mark or whose mark cannot be read (mark_for_sending of aid/tryout_mark.py), and not through a mailer that has no way to send,
-and no message to a supplier on messages_off_suppliers, to whom the aid sends nothing by itself (a message to the approver is none).
+Follow-up (the setting follow_up_messages of aid/settings.py, off by default). With the setting off nothing below happens and every
+record is what it was before the setting existed. With it on, the runner sets Deps.follows_up for the cases it runs, and calls
+follow_up at each pass, after it has run the new cases and before escalate_pending, so that the case of a bounce that was sent once
+more is not brought to the buyer as bounced. The batch, the capture server and every other caller run as without the setting. No
+message of the follow-up goes around a check that keeps a message from a supplier: each goes through the mailer of the Deps, so
+through the guard of the test mode, and not about a document that bears the try-out mark or whose mark cannot be read
+(mark_for_sending of aid/tryout_mark.py), and not through a mailer that has no way to send, and no message to a supplier on
+messages_off_suppliers, to whom the aid sends nothing by itself (a message to the approver is none).
 - A message that could not be sent. When the mailer raises (anything but the guard's refusal) or nothing can send the message (no
   mailbox connected, no password), and nothing else brings the case to the buyer (no REVIEW action, no review item, no failure), the
   run records the message as not sent, as before, but makes no review item of it. The message is kept as it was made, in the result
@@ -434,7 +430,7 @@ reads it; it answers the question it names and no other question of the case (ai
 escalate_pending, an automatic reply changes nothing, and neither does an e-mail of the aid's own side (the buyer's own reply to
 all, by its sender), which is no supplier's answer.
 
-record_dispositions writes the aid's own decisions on a case to its disposition log (evaluation protocol v2, section 6.4).
+record_dispositions writes the aid's own decisions on a case to its disposition log (dispositions.csv in the case's folder).
 """
 import csv
 import json
@@ -501,7 +497,7 @@ UNROUTED_WORDS = {"no_mailbox": "no mailbox connected", "no_password": "mail ser
                   TEST_MODE: "test mode: not your own address"}
 SENT = "sent"                                    # the status of a message the mailer sent
 UNADDRESSED = "no address for the supplier"      # why a question was not sent; with UNSENT, the reasons of their review items
-SENDER_ADDRESS = "sender"                        # address_from of a message sent to the sender a case kept (P26, supplier_address)
+SENDER_ADDRESS = "sender"                        # address_from of a message sent to the sender a case kept (supplier_address)
 UNSENT = "message not sent"
 BOUNCED = "message bounced"                      # the reason of the review item of a question that bounced
 UNREADABLE = "unreadable"                        # escalate_pending's reason for a case whose files it cannot read
@@ -568,9 +564,9 @@ def _guessed(case) -> bool:
     return case.po_found_by is not None and case.po_found_by != PLACED_BY_BUYER
 
 def supplier_address(settings: Settings, supplier: str, case: Case) -> tuple[str | None, bool]:
-    """The address a question to the supplier goes to, and whether it is the sender of the e-mail the case's confirmation came in
-    (package P26): the supplier's address in supplier_emails first; else, with sender_as_supplier_address, the sender the case
-    kept (Case.sender, aid/sources/mailbox.py); else none (None, False), and the question is not sent for want of an address. The
+    """The address a question to the supplier goes to, and whether it is the sender of the e-mail the case's confirmation came
+    in: the supplier's address in supplier_emails first; else, with sender_as_supplier_address, the sender the case kept
+    (Case.sender, aid/sources/mailbox.py); else none (None, False), and the question is not sent for want of an address. The
     pipeline, the close (aid/review/close.py) and the review page's line on "Leverancier vragen" take the address from here."""
     if address := settings.supplier_emails.get(supplier):
         return address, False
@@ -630,9 +626,8 @@ class ReviewItem(BaseModel):
     # The question whose bounce or silence the item reports (escalate_pending), by its message id: on the item of a question the
     # run asked itself the buyer can ask again (asked_by_the_run). None otherwise, and then left out of the JSON.
     question: str | None = pydantic.Field(default=None, exclude_if=lambda value: value is None)
-    # True once the message the item reports as not sent was sent after all, or no item asks it any more (aid/review/close.py,
-    # ruling C7 of the clean-up of Task 44): the item is done, and the review page and the digest leave it out. Left out of the
-    # JSON while false.
+    # True once the message the item reports as not sent was sent after all, or no item asks it any more (aid/review/close.py):
+    # the item is done, and the review page and the digest leave it out. Left out of the JSON while false.
     settled: bool = pydantic.Field(default=False, exclude_if=lambda value: not value)
 
 
@@ -644,7 +639,7 @@ class UnsentMessage(BaseModel):
     items: list[dict]                            # the items of a question, as the routing gives them and the message record keeps them
     finding_ids: list[str]                       # the findings of its action, which become review items if it is never sent
     message: Message                             # the message as it was made, to the address it was made for
-    whence: dict[str, str] = {}                  # {"address_from": "sender"} when that address was the sender the case kept (P26)
+    whence: dict[str, str] = {}                  # {"address_from": "sender"} when that address was the sender the case kept
     attempts: int = 0                            # the tries again made so far
     at: str                                      # when it was last tried, in ISO form: it is tried again at a pass that comes after that
     index: int                                   # the place of its record among the messages of the result
@@ -1074,25 +1069,24 @@ class _Run:
         """Whether the PDF is the searchable copy of a scan, for the check with the order in hand, which does not apply to one: a file
         with the record of the text recognition beside it (ocr_record of aid/readers/ocr_text.py). Only with the setting scan_reading on
         (the caller asks only then): a record beside a PDF means nothing while it is off, and is never read, so that a file with a
-        `<name>.ocr.json` next to it is checked as any PDF was before package P31. A record that cannot be read (ocr_record raises
-        ValueError) makes the file a copy whose record is unreadable, and that counts as a copy: the check is not asked, since the
-        model's reading of such a file could not be proven against the record that it must be proven against, and the case does not
-        fail on it here: the reader, which reads the record again, says what to do with it."""
+        `<name>.ocr.json` next to it is then checked as any other PDF. A record that cannot be read (ocr_record raises ValueError) makes
+        the file a copy whose record is unreadable, and that counts as a copy: the check is not asked, since the model's reading of such
+        a file could not be proven against the record that it must be proven against, and the case does not fail on it here: the reader,
+        which reads the record again, says what to do with it."""
         try:
             return ocr_record(path) is not None
         except ValueError:
             return True
 
     def checked(self, versions: list[PoVersion]) -> tuple[Document, MatchResult] | None:
-        """Step 02 by the check with the order in hand (see that paragraph of the module docstring): the Document and the pairs of
-        the checker's answer for a confirmation in a PDF whose PO has exactly one stored version; None when the run has no
-        checker, when the check does not apply, and when the checker raises, so that the confirmation is then read as before.
-        The check does not apply to the searchable copy of a scan (package P31): a file with the record of the text recognition
-        beside it (ocr_record of aid/readers/ocr_text.py; only with the setting scan_reading on, never otherwise, so that with it off the
-        check is what it was; a record that cannot be read makes the file a copy whose record is unreadable, left to the reader as a
-        copy is, see is_copy_of_a_scan) is left to the reader, which proves each value of a scan against that
-        text, as the owner chose on 7 December 2026. Step 02_order_check is written, and recorded in the audit, whenever the
-        checker was asked; a step file that an earlier attempt of the case left is removed when this run writes none."""
+        """Step 02 by the check with the order in hand (see that paragraph of the module docstring): the Document and the pairs of the
+        checker's answer for a confirmation in a PDF whose PO has exactly one stored version; None when the run has no checker, when the
+        check does not apply, and when the checker raises, so that the confirmation is then read as before. The check does not apply to
+        the searchable copy of a scan: a file with the record of the text recognition beside it (ocr_record of aid/readers/ocr_text.py;
+        only with the setting scan_reading on, never otherwise, so that with it off the check is what it was; a record that cannot be
+        read makes the file a copy whose record is unreadable, left to the reader as a copy is, see is_copy_of_a_scan) is left to the
+        reader, which proves each value of a scan against that text. Step 02_order_check is written, and recorded in the audit, whenever
+        the checker was asked; a step file that an earlier attempt of the case left is removed when this run writes none."""
         record, started = None, time.monotonic()
         try:
             checker = self.deps.checker
@@ -1192,7 +1186,7 @@ class _Run:
         `doc` too, with the error in the record; any other failure is raised. With the setting pack_size_conversion on the request also
         asks for the pack size of each line (pack_size=True), as the reading did, and the pack sizes of the merged reading are settled
         over the whole document."""
-        asked = {"pack_size": True} if self.settings.pack_size_conversion else {}     # P31: as the reader is asked, and as before when off
+        asked = {"pack_size": True} if self.settings.pack_size_conversion else {}     # as the reader is asked, and as before when the setting is off
         try:
             merged, response = self.deps.lines_reader(path, self.case.kind, answer, left_out, **asked)
         except ReaderError as error:
@@ -1386,7 +1380,7 @@ class _Run:
             self.record(action, template, items, f"not sent ({UNADDRESSED})")
             self.review_findings(UNADDRESSED, action.finding_ids)
             return
-        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
+        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so
         try:
             sent = route.send(message)
         except NotOwnAddress:                        # the test mode: an address of the message is none of the owner's own
@@ -1733,7 +1727,7 @@ def _closed_cases(cases_root: Path, supplier: str, this_case: str) -> int:
 
 def _thresholds(action: Action, ctx: CaseContext, settings: Settings) -> dict:
     """The settings the action's rule read (RULE_SETTINGS), and for an R10 action those of the rule it took its writes from, by name,
-    as JSON values, and the setting of P26 that decided the action, when one did (Action.setting of aid/routing.py). The
+    as JSON values, and the optional setting that decided the action, when one did (Action.setting of aid/routing.py). The
     authorization limit is "set" or "unset", never its amount, and supplier_lead_times holds the entry of the case's supplier
     alone."""
     values = settings.model_dump(mode="json", exclude={"authorization_limit"})
@@ -1945,11 +1939,11 @@ _STATUS = re.compile(rb'"status":\s*"(\w+)"')    # the status of a saved result,
 
 
 def asked_by_the_run(result: CaseResult, item: ReviewItem) -> dict | None:
-    """The message record of the question that the run asked itself and whose bounce or silence the review item reports (the
-    item's question, escalate_pending), when it is one: a question of the result's messages that was sent and that no close of the
-    review page sent (its rule is the routing's, not the buyer's B01). On such an item the buyer can ask again: the close sends that
-    question again, with its template and items, as a new question (ruling C4 of the clean-up of Task 44). None for any other
-    item, the item of a question asked on the page among them: there the buyer asks again on the item the question was about."""
+    """The message record of the question that the run asked itself and whose bounce or silence the review item reports (the item's
+    question, escalate_pending), when it is one: a question of the result's messages that was sent and that no close of the review
+    page sent (its rule is the routing's, not the buyer's B01). On such an item the buyer can ask again: the close sends that
+    question again, with its template and items, as a new question. None for any other item, the item of a question asked on the
+    page among them: there the buyer asks again on the item the question was about."""
     if item.question is None:
         return None
     return next((message for message in result.messages if message.get("message_id") == item.question and message.get("status") == SENT
@@ -2163,14 +2157,13 @@ def _send_bounced_again(root: Path, deps: Deps, now: datetime) -> None:
 
 
 def _ask_the_sender(root: Path, deps: Deps, now: datetime, wait: EndedWait) -> None:
-    """Send the question of `wait`, which bounced, once more to the sender of the e-mail its case's confirmation came in, when the
-    case waits, keeps a sender that no question of the case went to yet (so that none is sent to the same address twice, however
-    often a question bounces), and the result holds the record of the question (its template and items). The new question is a line
-    of sent.jsonl that names the one it asks again, which settles it; the result gets its record, and the audit record and
-    messages/follow_up.jsonl the line of the bounce. A question that cannot be sent, the guard of the test mode among the reasons,
-    is recorded as such and not tried again: it is brought to the buyer as bounced. Nothing is sent while the setting
-    sender_as_supplier_address is off (second reading of package P31): the sender was kept only because it was on, and the aid writes to
-    a sender only while it is."""
+    """Send the question of `wait`, which bounced, once more to the sender of the e-mail its case's confirmation came in, when the case
+    waits, keeps a sender that no question of the case went to yet (so that none is sent to the same address twice, however often a
+    question bounces), and the result holds the record of the question (its template and items). The new question is a line of
+    sent.jsonl that names the one it asks again, which settles it; the result gets its record, and the audit record and
+    messages/follow_up.jsonl the line of the bounce. A question that cannot be sent, the guard of the test mode among the reasons, is
+    recorded as such and not tried again: it is brought to the buyer as bounced. Nothing is sent while the setting
+    sender_as_supplier_address is off: the sender was kept only because it was on, and the aid writes to a sender only while it is."""
     if not deps.settings.sender_as_supplier_address:
         return                                   # the setting that lets the aid write to the sender is off now, whatever it was when the case was opened
     found = _waiting_result(root, wait.case_id)
@@ -2294,7 +2287,7 @@ def _note_answer(case: Case, filed: Path, now: datetime, question: str) -> None:
         return
     if isinstance(record, dict):
         answer = {"file": filed.name, "filed_under": filed.parent.name, "at": now.isoformat(), "message_id": question}
-        if (decisions := decision_lines(case.root)) is not None:     # how far the buyer's decisions went when it came (ruling C1)
+        if (decisions := decision_lines(case.root)) is not None:     # how far the buyer's decisions went when it came
             answer["decisions"] = decisions
         _write_json(path, record | {"answers": [*record.get("answers", []), answer]})
 
@@ -2333,9 +2326,9 @@ _LINE_FIELDS = {"po_line_price": "price", "po_line_date": "delivery_date", "po_l
 
 
 def record_dispositions(case: Case, result: CaseResult, case_id: str | None = None) -> Path:
-    """Append the aid's own decisions on the case to <case root>/dispositions.csv, the disposition log of evaluation protocol v2
-    (section 6.4), with the header of evaluation/templates/dispositions.csv (DISPOSITION_COLUMNS), and return its path. The header
-    is written once, on a file that is new or empty.
+    """Append the aid's own decisions on the case to <case root>/dispositions.csv, the disposition log of the case, with the
+    header of evaluation/templates/dispositions.csv (DISPOSITION_COLUMNS), and return its path. The header is written once, on a
+    file that is new or empty.
 
     case_id is the evaluation's id of the case when the caller gives one (the batch gives the case_id of cases.csv), else the aid's
     folder id; version_selected is the version the aid selected. One row per write entry, in the order of the writes: decision "Exact

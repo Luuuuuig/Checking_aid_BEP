@@ -1,9 +1,9 @@
-"""Tests of the help that stands beside a point on the tab "Beoordelen" (package P31, part 12c of its plan, rows 4.14, 4.28, 4.38 and
-4.57 of the table of its design): beside a point "price above threshold" the other prices of its article, from the versions of the
-order, the list "In Exact invoeren" and the tab "Prijslijst"; beside a point "no lead time known for the supplier" and one "no address
-for the supplier" a field and one press that save the supplier's lead time or e-mail address into the settings, as the settings tab
-saves them (aid/review/point_help.py, and the decision rows of aid/review/page.py); and a label of its own for a run that was cut off.
-Made-up data only: the made-up set, made-up price lists and made-up settings files. No AI service and no network."""
+"""Tests of the help that stands beside a point on the tab "Beoordelen": beside a point "price above threshold" the other prices of
+its article, from the versions of the order, the list "In Exact invoeren" and the tab "Prijslijst"; beside a point "no lead time known
+for the supplier" and one "no address for the supplier" a field and one press that save the supplier's lead time or e-mail address
+into the settings, as the settings tab saves them (aid/review/point_help.py, and the decision rows of aid/review/page.py); and a label
+of its own for a run that was cut off. Made-up data only: the made-up set, made-up price lists and made-up settings files. No AI
+service and no network."""
 import codecs
 import json
 import os
@@ -97,7 +97,7 @@ def earlier_of(d, case, supplier: str = "S07", item_id: str = "RI1") -> point_he
     return point_help.help_of(case, view.flags + view.uncompared, supplier, d.store, d.settings.cases_root).earlier[item_id]
 
 
-# --- row 4.14: the other prices of the article beside a point "price above threshold" ---
+# --- the other prices of the article beside a point "price above threshold" ---
 
 def test_the_reasons_that_get_help_are_those_of_the_routing_and_the_pipeline():
     """The help goes by the reasons as the routing and the pipeline write them: a price above the threshold (R05), a delivery date
@@ -109,14 +109,13 @@ def test_the_reasons_that_get_help_are_those_of_the_routing_and_the_pipeline():
 
 
 def test_the_other_prices_of_the_article_come_from_the_order_the_list_and_the_price_list(tmp_path, madeup_out):
-    """Row 4.14. The point "price above threshold" on line 1 (KM-0701, order price 13,20 in version 2) has the prices that the aid
-    knows of the article, oldest first, each with its day and where it comes from: the other versions of the order in the store (not
-    the one the case was compared with) by the date they print, a look from an export by the day the store filed it and the name of
-    the export, the supplier's purchase price of the stored export of articles (the tab "Prijslijst") with the day it was stored and
-    the name of its file, the article prices that the list "In Exact invoeren" holds as entered or seen with the day of the mark, and
-    last the supplier's price as the aid knows it now, which is the stored price with the entered prices laid over it, when that is
-    another price. A price that was only prepared, one the buyer dropped and one that another supplier's list entered are none of
-    these."""
+    """The point "price above threshold" on line 1 (KM-0701, order price 13,20 in version 2) has the prices that the aid knows of the
+    article, oldest first, each with its day and where it comes from: the other versions of the order in the store (not the one the
+    case was compared with) by the date they print, a look from an export by the day the store filed it and the name of the export,
+    the supplier's purchase price of the stored export of articles (the tab "Prijslijst") with the day it was stored and the name of
+    its file, the article prices that the list "In Exact invoeren" holds as entered or seen with the day of the mark, and last the
+    supplier's price as the aid knows it now, which is the stored price with the entered prices laid over it, when that is another
+    price. A price that was only prepared, one the buyer dropped and one that another supplier's list entered are none of these."""
     path, d, page, case = two_versions(tmp_path, madeup_out)
     other_prints(tmp_path, d)
     root = d.settings.cases_root
@@ -258,7 +257,7 @@ def test_a_point_without_other_prices_has_no_history(tmp_path, madeup_out):
     assert point_help.earlier_html(point_help.History((), 0), "nl") == "" and point_help.earlier_html(None, "en") == ""
 
 
-# --- row 4.14 on the page ---
+# --- the other prices on the page ---
 
 def decision_blocks(page, state: dict, language: str = "nl") -> dict:
     """What the review tab renders in the decision panel for the case of `state` in the language (gr.render, which a test can only
@@ -302,10 +301,10 @@ def earlier_lines(html: str) -> list[str]:
 
 
 def test_a_price_point_shows_the_other_prices_of_its_article_in_both_languages(tmp_path, madeup_out):
-    """Row 4.14 on the page: under the values and the reason of the point "price above threshold", before the fold "Bron", stands a
-    closed fold "Andere prijzen van dit artikel (n)" with one line per price, oldest first: the price in the form of the language (a
-    decimal comma in Dutch, a point in English), where it comes from and its day as dd-mm-yyyy in both. The case shown holds the
-    history in its state, so that the language switch reads no file again. A point without other prices has no fold."""
+    """Under the values and the reason of the point "price above threshold", before the fold "Bron", stands a closed fold "Andere
+    prijzen van dit artikel (n)" with one line per price, oldest first: the price in the form of the language (a decimal comma in
+    Dutch, a point in English), where it comes from and its day as dd-mm-yyyy in both. The case shown holds the history in its
+    state, so that the language switch reads no file again. A point without other prices has no fold."""
     path, d, page, case = two_versions(tmp_path, madeup_out)
     other_prints(tmp_path, d)
     state = shown_state(page, case)
@@ -365,7 +364,7 @@ def test_a_fault_of_the_help_never_stops_the_case_from_showing(tmp_path, madeup_
     assert "ia-point-earlier" not in decision_blocks(page, state)["points"]["RI1"] and len(state["lists"]["flags"]) == 1
 
 
-# --- rows 4.28 and 4.38: the supplier's lead time and address, saved from the case ---
+# --- the supplier's lead time and address, saved from the case ---
 
 def settings_of(tmp_path, **values) -> tuple[Path, dict]:
     """A made-up settings file whose bytes are odd on purpose: a byte order mark, four spaces of indentation, the line ends of
@@ -425,10 +424,10 @@ def test_a_save_that_changes_nothing_writes_nothing(tmp_path):
 
 
 def test_a_save_writes_only_while_the_settings_hold_the_value_the_row_was_offered_with(tmp_path):
-    """Second reader's finding: a press carries the value the settings held when the row was offered ("" for none) and writes only
-    while the settings still hold it. Another value saved meanwhile (by the buyer in another tab, or on the settings tab) is not
-    overwritten: the answer is "conflict" with the value held now, and the file keeps its bytes and its modification time. The same
-    text as the one held is "unchanged" whatever was carried, and the value that was carried is the one that is replaced."""
+    """A press carries the value the settings held when the row was offered ("" for none) and writes only while the settings still
+    hold it. Another value saved meanwhile (by the buyer in another tab, or on the settings tab) is not overwritten: the answer is
+    "conflict" with the value held now, and the file keeps its bytes and its modification time. The same text as the one held is
+    "unchanged" whatever was carried, and the value that was carried is the one that is replaced."""
     path, data = settings_of(tmp_path, supplier_emails={"Acme": "buyer-own@acme.example.com"}, supplier_lead_times={"Acme": 9})
     os.utime(path, ns=(1_700_000_000_000_000_000,) * 2)
     before, stamp = path.read_bytes(), path.stat().st_mtime_ns
@@ -508,7 +507,7 @@ def test_the_supplier_is_named_as_the_case_names_it(tmp_path):
     assert data["supplier_lead_times"][ODD_NAME + " "] == 7 and data["supplier_emails"][ODD_NAME + " "] == "verkoop@s07.example.com"
 
 
-# --- rows 4.28 and 4.38 on the page ---
+# --- the lead time and the address on the page ---
 
 def lead_time_case(tmp_path, madeup_out, **values):
     """MU14 with no lead time known for its supplier S14: the point "no lead time known for the supplier" on its delivery date. Returns
@@ -521,8 +520,8 @@ def lead_time_case(tmp_path, madeup_out, **values):
 
 def address_case(tmp_path, madeup_out, sender: str | None = S07_SENDER):
     """MU07 in review whose question to S07 the close could not send for want of an address, the case keeping the sender of the e-mail
-    its confirmation came in (P26) unless `sender` is None: the item "no address for the supplier" beside the price point. Returns
-    (the settings file, the Deps, the page, the case)."""
+    its confirmation came in unless `sender` is None: the item "no address for the supplier" beside the price point. Returns (the
+    settings file, the Deps, the page, the case)."""
     path, d, page, _ = sending_page(tmp_path, madeup_out, send_via="file", supplier_emails={})
     case = sender_case(d, madeup_out, sender)
     decide(case, "RI1", "ask")
@@ -532,7 +531,7 @@ def address_case(tmp_path, madeup_out, sender: str | None = S07_SENDER):
 
 
 def test_a_point_without_a_lead_time_has_a_field_and_one_press_that_saves_it(tmp_path, madeup_out):
-    """Row 4.28. Under the point "no lead time known for the supplier" stand a line that names the supplier and what to do, the field
+    """Under the point "no lead time known for the supplier" stand a line that names the supplier and what to do, the field
     "Levertijd in dagen" and the button "Levertijd opslaan", in the decision panel and not on the settings tab. The press saves the
     days into supplier_lead_times (the supplier as the case names it) as the settings tab saves them, and the note under the button
     says so. The same press again says that nothing changed and writes nothing. The field and the button follow the page's
@@ -580,10 +579,10 @@ def test_the_press_of_a_lead_time_refuses_what_the_settings_refuse(tmp_path, mad
 
 
 def test_a_point_without_an_address_has_a_field_with_the_address_of_the_email_and_one_press(tmp_path, madeup_out):
-    """Row 4.38. Under the item "no address for the supplier" stand a line that names the supplier and what to do, the field
-    "E-mailadres voor vragen", filled with the address of the e-mail the confirmation came in when the case kept it (the sender,
-    P26), and the button "Adres opslaan", beside that item and not beside the price point. One press saves that address into
-    supplier_emails, as the settings tab does; the next close sends the question to the saved address."""
+    """Under the item "no address for the supplier" stand a line that names the supplier and what to do, the field "E-mailadres
+    voor vragen", filled with the address of the e-mail the confirmation came in when the case kept it (the sender), and the
+    button "Adres opslaan", beside that item and not beside the price point. One press saves that address into supplier_emails,
+    as the settings tab does; the next close sends the question to the saved address."""
     path, d, page, case = address_case(tmp_path, madeup_out)
     state = shown_state(page, case)
     assert (state["help"].supplier, state["help"].sender) == ("S07", S07_SENDER)
@@ -620,10 +619,10 @@ def test_a_typed_address_is_saved_and_one_that_is_no_address_is_refused_on_the_p
 
 
 def test_a_press_after_another_value_was_saved_meanwhile_writes_nothing_and_says_so(tmp_path, madeup_out):
-    """Second reader's finding, probe p_save.py: the row is drawn while the settings hold no lead time and no address; the buyer
-    (another tab, or the settings tab) saves one; the press of the first row then writes nothing and says so in both languages, with
-    the value now held shown as text, in the colour of a problem. The same text again is "unchanged"; after a press that saved, the
-    next press replaces what that press saved (the row follows its own save)."""
+    """The row is drawn while the settings hold no lead time and no address; the buyer (another tab, or the settings tab) saves one;
+    the press of the first row then writes nothing and says so in both languages, with the value now held shown as text, in the
+    colour of a problem. The same text again is "unchanged"; after a press that saved, the next press replaces what that press saved
+    (the row follows its own save)."""
     path, d, page, case = lead_time_case(tmp_path, madeup_out)
     [one] = decision_blocks(page, shown_state(page, case))["helps"].values()
     settings = json.loads(path.read_text(encoding="utf-8"))
@@ -726,7 +725,7 @@ def test_the_help_adds_no_handler_and_no_listener_to_the_page(tmp_path, madeup_o
     assert [getattr(f.fn, "__name__", "") for f in page.fns.values() if getattr(f, "rendered_in", None) is not None].count("help_saved") == 1
 
 
-# --- row 4.57: a label for a run that was cut off ---
+# --- a label for a run that was cut off ---
 
 def cut_off_case(d, madeup_out):
     """A case whose run was cut off after a message (the case folder holds messages/sent.jsonl and no result), finished as review by
@@ -739,8 +738,8 @@ def cut_off_case(d, madeup_out):
 
 
 def test_a_run_that_was_cut_off_has_a_label_of_its_own_in_both_languages(tmp_path, madeup_out):
-    """Row 4.57. The reason "run cut off after writes: check the write log" had no label, so the page and the digest said "Andere
-    reden" ("Another reason"); it has its own, a sentence that says what happened and what to do, in Dutch and in English, and the
+    """The reason "run cut off after writes: check the write log" has a label of its own, a sentence that says what happened and
+    what to do, in Dutch and in English, so that the page and the digest do not say "Andere reden" ("Another reason") for it; the
     reason that no label names still says "other"."""
     assert CUT_OFF == "run cut off after writes: check the write log"
     labels = {language: reason_label(CUT_OFF, STRINGS[language]) for language in ("nl", "en")}

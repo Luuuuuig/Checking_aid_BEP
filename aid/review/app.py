@@ -1,5 +1,5 @@
-"""The review page of the checking aid: the cases that wait for the buyer, one case per screen, and the buyer's decisions on them
-(design specification, section 5, "The review page"). Dutch, with an English switch.
+"""The review page of the checking aid: the cases that wait for the buyer, one case per screen, and the buyer's decisions on them.
+Dutch, with an English switch.
 
 The review page is three modules. This one holds the view: the functions that read the case folder (aid/case.py) for the page, and
 decide, which records a decision; aid/review/close.py carries the decisions out (close_case, undo); aid/review/page.py is the gradio
@@ -12,81 +12,79 @@ page has one module to import from.
     decide            a decision of the buyer on a review item, appended to <case root>/decisions.jsonl
 
 The view. doc_pages are the pages of the supplier's document (the case's first input file) as PNG images at 100 dpi, rendered with
-render_page of aid/readers/pdf_text.py; a PNG cart is its own one page and an HTML cart has none, its rows being in the lists; a JPEG
-or TIFF file (a document left to the buyer that the scan read with scan_reading on) is drawn as PNG pictures, a page for each frame.
-po_pages are the pages of the PDF of the selected PO version, none for a look from an export; when step 01 names the store's copy
-of a PDF that is no longer there (the folder of the aid was moved), the page looks the version up in the store as it is now. A case
-that has no selected version (its run failed before one was chosen, or could not choose one) shows the order of its PO number in
-their place (_stored_order): the latest version of that PO as the store holds it now (PoStore.candidates), else as step 01 holds
-it, with no mark on it, since no value was read from it; a case without a PO number, and one whose order neither holds, shows none here
-(package P31, Task 7; the page itself adds the order that is likely first beside a case without a PO number that waits for the buyer,
-aid/review/page.py, order_beside_case, Task 12a). The three lists are built from the result's findings: a row per flag, per match and per uncompared item;
-then `flags` gets a row for each review item that no row carries (an item without a finding, such as "new supplier" on a case without findings, or a second item on
-one finding), but a settled one (the item of a message not sent that was sent since: ReviewItem.settled), which the count of a
-case's items leaves out as well. A row's
-item_id is that of the first review item that names its finding (RI1, RI2, ...), else the finding's id (F1, ...; U1, ... as the
-routing numbers the uncompared items; M1, M2, ... for the matches, which have no id), and the page offers the four decisions on
-every row whose item_id is a review item ("ask" only where decide takes it). A row shows its values in normal form (else as printed; a match its value on both
-sides, an uncompared item none), its sources as "p<page> r<line>: <text>", and its reason: the review item's, else the flag's
-detail or the uncompared item's reason. A price row also holds its bases: the price basis of each document line of its finding as
-step 02 of the case holds the lines (_bases: the last line of an id counts, as in the comparison; none when the step cannot be
-read), on a difference or a match with the basis of its PO line as the routing context holds it ("1" for a PO line that states
-none), and on an uncompared item without one; but only when one of those bases did not stand on its line or is in doubt
-(DocValue.origin and DocValue.doubt of aid/schema.py), which the page says (basis_text of aid/review/page.py), so that a row whose
-bases all stood on their lines is as it was. A part of a combined line (below) has the basis of the line it is a part of (_parents), which step
-02 holds and the part's own id does not. A case in which lines of the supplier's confirmation were split, each into one part for the
-order line it answers (step 04_combined of aid/pipeline.py; package P31, Task 13), has one more row at the end of `matches` for each split,
-with the field "line_presence", the order lines in `line` and the value "combined", which the page says as "regel 1 en 2 samen bevestigd op
-één regel" (a row that names no finding, as the matches have none); a step that cannot be read adds none. thumbnail is None, kept for a
-later crop of the cited line. reapproval_banner is true when the PO is above the buyer's authorization, by the routing context of step 06,
-or by the selected version of step 01 without it.
-entered names the values entered in Exact that the case was compared with in place of the selected version's own, as step
-03_entered of the case holds them (aid/pipeline.py), and entered_unread says that the list of them could not be read when the case
-ran; the page says either above the decisions. A case without that step has neither. A row also holds the notes of the case's records that say
-how its values were found (package P31, Task 8; aid/review/row_notes.py, which has the rules and the meaning of each): packs, the lines of its
-finding that the pack size converted or left (step 05_pack_size.json), on the rows of the price, the quantity and the unit; totals, the lines whose
-price a line total proved (step 05_amounts.json), on the rows of the price; and scans, the values of its finding that were read from a scan, on the
-rows of the differences, and the values that the proof of the scan refused, with both readings, on the rows "unreadable or unverified source" and
-"match uncertain". The page says them (note_texts of aid/review/page.py); a case without such a record has none. replies are the replies of the
-suppliers that
-are filed with the case (the folder messages/replies/ of the case folder, read by aid/review/replies.py), newest first, each with its
-sender, its time, its plain text, cut at 4000 characters, and the names of its attachments, or, for a file that cannot be read, as a
-reply that says so and holds nothing of it but its name; the page shows them above the decisions (replies_html of aid/review/page.py),
-and a case with no reply has none. compared is False for a case whose result holds no findings: nothing was compared, as when the run
-failed before the comparison or had no version to compare with; the page then shows no comparison.
+render_page of aid/readers/pdf_text.py; a PNG cart is its own one page and an HTML cart has none, its rows being in the lists; a JPEG or
+TIFF file (a document left to the buyer that the scan read with scan_reading on) is drawn as PNG pictures, a page for each frame. po_pages
+are the pages of the PDF of the selected PO version, none for a look from an export; when step 01 names the store's copy of a PDF that is
+no longer there (the folder of the aid was moved), the page looks the version up in the store as it is now. A case that has no selected
+version (its run failed before one was chosen, or could not choose one) shows the order of its PO number in their place (_stored_order):
+the latest version of that PO as the store holds it now (PoStore.candidates), else as step 01 holds it, with no mark on it, since no value
+was read from it; a case without a PO number, and one whose order neither holds, shows none here (the page itself adds the order that is
+likely first beside a case without a PO number that waits for the buyer: placing_shown of aid/review/page.py). The three lists are built
+from the result's findings: a row per flag, per match and per uncompared item; then `flags` gets a row for each review item that no row
+carries (an item without a finding, such as "new supplier" on a case without findings, or a second item on one finding), but a settled one
+(the item of a message not sent that was sent since: ReviewItem.settled), which the count of a case's items leaves out as well. A row's
+item_id is that of the first review item that names its finding (RI1, RI2, ...), else the finding's id (F1, ...; U1, ... as the routing
+numbers the uncompared items; M1, M2, ... for the matches, which have no id), and the page offers the four decisions on every row whose
+item_id is a review item ("ask" only where decide takes it). A row shows its values in normal form (else as printed; a match its value on
+both sides, an uncompared item none), its sources as "p<page> r<line>: <text>", and its reason: the review item's, else the flag's detail
+or the uncompared item's reason. A price row also holds its bases: the price basis of each document line of its finding as step 02 of the
+case holds the lines (_bases: the last line of an id counts, as in the comparison; none when the step cannot be read), on a difference or
+a match with the basis of its PO line as the routing context holds it ("1" for a PO line that states none), and on an uncompared item
+without one; but only when one of those bases did not stand on its line or is in doubt (DocValue.origin and DocValue.doubt of
+aid/schema.py), which the page says (basis_text of aid/review/page.py), so that a row whose bases all stood on their lines gets no such
+note. A part of a combined line (below) has the basis of the line it is a part of (_parents), which step 02 holds and the part's own id
+does not. A case in which lines of the supplier's confirmation were split, each into one part for the order line it answers (step
+04_combined of aid/pipeline.py), has one more row at the end of `matches` for each split, with the field "line_presence", the order lines
+in `line` and the value "combined", which the page says as "regel 1 en 2 samen bevestigd op één regel" (a row that names no finding, as
+the matches have none); a step that cannot be read adds none. thumbnail is None, kept for a later crop of the cited line.
+reapproval_banner is true when the PO is above the buyer's authorization, by the routing context of step 06, or by the selected version of
+step 01 without it.
+entered names the values entered in Exact that the case was compared with in place of the selected version's own, as step 03_entered of
+the case holds them (aid/pipeline.py), and entered_unread says that the list of them could not be read when the case ran; the page says
+either above the decisions. A case without that step has neither. A row also holds the notes of the case's records that say how its values
+were found (aid/review/row_notes.py, which has the rules and the meaning of each): packs, the lines of its finding that the pack size
+converted or left (step 05_pack_size.json), on the rows of the price, the quantity and the unit; totals, the lines whose price a line
+total proved (step 05_amounts.json), on the rows of the price; and scans, the values of its finding that were read from a scan, on the
+rows of the differences, and the values that the proof of the scan refused, with both readings, on the rows "unreadable or unverified
+source" and "match uncertain". The page says them (note_texts of aid/review/page.py); a case without such a record has none. replies are
+the replies of the suppliers that are filed with the case (the folder messages/replies/ of the case folder, read by
+aid/review/replies.py), newest first, each with its sender, its time, its plain text, cut at 4000 characters, and the names of its
+attachments, or, for a file that cannot be read, as a reply that says so and holds nothing of it but its name; the page shows them above
+the decisions (replies_html of aid/review/page.py), and a case with no reply has none. compared is False for a case whose result holds no
+findings: nothing was compared, as when the run failed before the comparison or had no version to compare with; the page then shows no
+comparison.
 
-The marks. doc_marks and po_marks mark the lines that the values of the differences (the rows of `flags`) were read from, on the
-pages of the supplier's document and of the selected version's PDF (the file whose pages po_pages holds): the same sources that a
-row cites as "p<page> r<line>", the document's value marking the supplier's document and the PO's value the purchase order. A mark
-(LineMark) is the line's page, the line's box in pixels of the page image as _pages renders it at DPI (its box in points by
-line_boxes of aid/readers/pdf_text.py, measured from the page's top left corner, where the image starts also on a page whose
-MediaBox does not start at 0 0, times DPI/72) and the item of its row; for a line of a searchable copy of a scan that OCR read, the box OCR found
-for it on the picture (the record beside the copy: OcrLine.box, in points from the page's corner, cut to the page image where it reaches over its
-edge), which holds the line as it is printed whatever the slant of the page, where the box of the invisible text under the picture is level and as
-tall as its font (package P31, Task 8). Only a PDF gets marks: a PNG or an HTML cart, an export, a
-scan without a text layer and a file that is gone get none, and so does a source whose line has no box. The values that the proof of a scan
-refused (row_notes) are marked too, as a difference's value is: the line of the OCR reading beside the service's, by the item of its row. A page whose image differs
-from the page's size in points times DPI/72 by more than 2 pixels (a page cut to a crop box) gets none, and so do a page that its
-/Rotate turns, which the aid does not mark (its text layer and its turned image need not agree where a line stands, as with a turn
-written as 90.0), and a line that does not lie on the page's image (text of the text layer printed above or beside the page, hidden
-or cut off), so that a mark is never drawn in the wrong place; reading the boxes never raises into the page: any error means no
-marks. The matches and the uncompared items are not marked, but for a line that could not be paired (below): its lines get a
-mark whose edge the page draws dashed (LineMark.dashed), the supplier's line on the supplier's document and each candidate line of
-the purchase order on the purchase order, once each, by the first item of the line; such a line is marked where a source of its
-reading cites it (its item code's, else its description's, else that of another of its values), by the same rules as above. A
-price item whose basis is in doubt (the pipeline's rule K01, BASIS_DOUBT) is uncompared and has no values, so the supplier's lines
-whose basis is in doubt are marked too, as a difference is, by the item and by the line's unit price as step 02 read it, else by
-another of its values as a line that could not be paired is (_doubted_lines), so that the buyer finds the line its block names. The
-page draws the marks on the page images it shows, each with the number of its point (LineMark.number, which the view leaves
-empty: aid/review/page.py numbers the points).
+The marks. doc_marks and po_marks mark the lines that the values of the differences (the rows of `flags`) were read from, on the pages of
+the supplier's document and of the selected version's PDF (the file whose pages po_pages holds): the same sources that a row cites as
+"p<page> r<line>", the document's value marking the supplier's document and the PO's value the purchase order. A mark (LineMark) is the
+line's page, the line's box in pixels of the page image as _pages renders it at DPI (its box in points by line_boxes of
+aid/readers/pdf_text.py, measured from the page's top left corner, where the image starts also on a page whose MediaBox does not start at
+0 0, times DPI/72) and the item of its row; for a line of a searchable copy of a scan that OCR read, the box OCR found for it on the
+picture (the record beside the copy: OcrLine.box, in points from the page's corner, cut to the page image where it reaches over its edge),
+which holds the line as it is printed whatever the slant of the page, where the box of the invisible text under the picture is level and
+as tall as its font. Only a PDF gets marks: a PNG or an HTML cart, an export, a scan without a text layer and a file that is gone get
+none, and so does a source whose line has no box. The values that the proof of a scan refused (row_notes) are marked too, as a
+difference's value is: the line of the OCR reading beside the service's, by the item of its row. A page whose image differs from the
+page's size in points times DPI/72 by more than 2 pixels (a page cut to a crop box) gets none, and so do a page that its /Rotate turns,
+which the aid does not mark (its text layer and its turned image need not agree where a line stands, as with a turn written as 90.0), and
+a line that does not lie on the page's image (text of the text layer printed above or beside the page, hidden or cut off), so that a mark
+is never drawn in the wrong place; reading the boxes never raises into the page: any error means no marks. The matches and the uncompared
+items are not marked, but for a line that could not be paired (below): its lines get a mark whose edge the page draws dashed
+(LineMark.dashed), the supplier's line on the supplier's document and each candidate line of the purchase order on the purchase order,
+once each, by the first item of the line; such a line is marked where a source of its reading cites it (its item code's, else its
+description's, else that of another of its values), by the same rules as above. A price item whose basis is in doubt (the pipeline's rule
+K01, BASIS_DOUBT) is uncompared and has no values, so the supplier's lines whose basis is in doubt are marked too, as a difference is, by
+the item and by the line's unit price as step 02 read it, else by another of its values as a line that could not be paired is
+(_doubted_lines), so that the buyer finds the line its block names. The page draws the marks on the page images it shows, each with the
+number of its point (LineMark.number, which the view leaves empty: aid/review/page.py numbers the points).
 
-A line that could not be paired (P25 of the open work packages, points 2 and 3). The review items whose reason is "match uncertain"
-on an uncompared item of that reason (an uncertain pair of the matching, which compares nothing of its lines) are in `unpaired`
-(Unpaired), by item id: the supplier's lines of the pair, the first as the number the page names it by (its id when that is a
-whole number, else its place in the reading), and the cause, read from the reading of the supplier's document that the case was
-compared on (step 02 of the case, read_document): "unsure" when that line's item code is marked uncertain, "missing" when it has
-none, else "other" (a code on several lines of the order, the code of another line, a line claimed twice, candidates by their
-description only, or a reading that cannot be read). The page shows the items of one such line as one point.
+A line that could not be paired. The review items whose reason is "match uncertain" on an uncompared item of that reason (an
+uncertain pair of the matching, which compares nothing of its lines) are in `unpaired` (Unpaired), by item id: the supplier's lines
+of the pair, the first as the number the page names it by (its id when that is a whole number, else its place in the reading), and
+the cause, read from the reading of the supplier's document that the case was compared on (step 02 of the case, read_document):
+"unsure" when that line's item code is marked uncertain, "missing" when it has none, else "other" (a code on several lines of the
+order, the code of another line, a line claimed twice, candidates by their description only, or a reading that cannot be read). The
+page shows the items of one such line as one point.
 """
 import io
 import json
@@ -289,10 +287,10 @@ def _reading(case: Case) -> Document | None:
 
 
 def _unpaired(result: CaseResult, reading: Document | None) -> tuple[dict[str, Unpaired], list[tuple[str, str]], list[tuple[str, str]]]:
-    """The review items "match uncertain" of the case (P25, see the module docstring), by item id: each item whose reason is "match
+    """The review items "match uncertain" of the case (see the module docstring), by item id: each item whose reason is "match
     uncertain" on an uncompared item of that reason, with the supplier's lines of its uncertain pair, the first of them as a number
-    and the cause. Then, for the marks, the first item of each such line of the supplier with that line's id, and the first item
-    of each candidate line of the purchase order with that line's id. A settled item is left out, as the page leaves it out."""
+    and the cause. Then, for the marks, the first item of each such line of the supplier with that line's id, and the first item of
+    each candidate line of the purchase order with that line's id. A settled item is left out, as the page leaves it out."""
     by_id = findings_by_id(result.findings) if result.findings is not None else {}
     unpaired, doc_lines, po_lines = {}, {}, {}
     for item in result.review_items:
@@ -335,7 +333,7 @@ def _cited_lines(document: Document | None, lines: list[tuple[str, str]], notes:
     """For each (item id, line id) the item id with a value of that line of the document that has a source (_marks marks the line
     the source cites): its item code, else its description, else the first of its other values with a source. Where the proof of a scan refused
     the item code of the line (`notes`, RowNotes.code_source), the line is the OCR line that holds the code, which is the line the code is
-    printed on, where the source the model gave a value that was refused is a guess on a scan (package P31, Task 8)."""
+    printed on, where the source the model gave a value that was refused is a guess on a scan."""
     found = {line.line_id: line for line in (document.lines if document is not None else [])}
     cited = []
     for item_id, line_id in lines:
@@ -353,7 +351,7 @@ def _doubted_lines(reading: Document | None, uncompared: list[FlagRow], parents:
     """For each uncompared row of a price item whose basis is in doubt (BASIS_DOUBT), each of its document lines whose basis is in
     doubt with the item id: that line's unit price as the reading holds it when it has a source, else a value of the line with a
     source (_cited_lines); none without a reading. A part of a combined line (`parents`, _parents) is the line it is a part of, which
-    step 02 holds and its own id does not (package P31, Task 8)."""
+    step 02 holds and its own id does not."""
     found = {line.line_id: line for line in (reading.lines if reading is not None else [])}
     doubted = []
     for row in uncompared:
@@ -395,7 +393,7 @@ def _combined(case: Case) -> list[Combined]:
 
 def _parents(case: Case) -> dict[str, str]:
     """The line of the supplier's confirmation that each part of a combined line is a part of, by the id of the part ("1.1" -> "1"): the parts
-    stand in the records of the split and not in step 02, which holds the line as it was read (package P31, Task 13's finding and Task 8)."""
+    stand in the records of the split and not in step 02, which holds the line as it was read."""
     return {part.line_id: record.line_id for record in _combined(case) for part in record.parts}
 
 
@@ -412,7 +410,7 @@ def _bases(case: Case) -> dict[str, DocValue]:
     """The price basis of each line of the case's step 02, by line id, the last line of an id counting as in the comparison
     (aid/comparison.py); none for a case without the step, or whose step cannot be read as a document. Each part of a combined line
     (_parents) has the basis of the line it is a part of, whose id step 02 holds and the part's does not, so that the price rows of a
-    part say how the basis of their line was found (package P31, Task 13's finding)."""
+    part say how the basis of their line was found."""
     try:
         document = Document.model_validate(case.read_step("read_document"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -610,12 +608,11 @@ def _selected_version(case: Case, result: CaseResult) -> PoVersion | None:
 
 def _stored_order(case: Case, store: PoStore | None) -> PoVersion | None:
     """The order shown beside the document of a case that has no selected version (see the module docstring): the latest version of
-    the case's PO number as `store` holds it now, which is what PoStore.candidates gives for the case's kind (its latest PDF version;
-    for a cart, or a PO that has no PDF, the PO as it stands, a look from an export, which has no pages), else the last version of
-    step 01. None for a case without a PO number, for an order neither the store nor step 01 holds, and for a step 01 that cannot be
-    read. A store that cannot be read, whatever the fault, leaves the order to step 01 and is no fault of the page: a case that
-    failed because the store failed (it never wrote its step 01) is shown all the same, with the supplier's document (package P31,
-    row 2.4)."""
+    the case's PO number as `store` holds it now, which is what PoStore.candidates gives for the case's kind (its latest PDF
+    version; for a cart, or a PO that has no PDF, the PO as it stands, a look from an export, which has no pages), else the last
+    version of step 01. None for a case without a PO number, for an order neither the store nor step 01 holds, and for a step 01
+    that cannot be read. A store that cannot be read, whatever the fault, leaves the order to step 01 and is no fault of the page: a
+    case that failed because the store failed (it never wrote its step 01) is shown all the same, with the supplier's document."""
     if not case.po_number:
         return None
     if store is not None:
@@ -689,18 +686,18 @@ def decide(case: Case, item_id: str, decision: Decision, article_update: bool = 
     "confirm" takes the supplier's value into the system, "keep" keeps the PO's value, "ask" asks the supplier, "unresolved" leaves
     the item open. On an item without a finding, "confirm" and "keep" both acknowledge it. article_update, on a price, also updates
     the article's price. Refused with ValueError, recording nothing: a decision that is not one of the four, an item that is not a
-    review item of the case, and "ask" on an item without a finding (there is no value to ask about; but the item of a bounce or
-    a silence of a question the run asked itself takes it, and the close asks that question again: asked_by_the_run of
-    aid/pipeline.py, ruling C4 of the clean-up of Task 44), on a cart (the buyer
-    corrects a cart or its PO before ordering) or on an item that asks him to look in Exact, because a write was made and not
-    verified or its outcome is not known (it is no question for the supplier: "confirm" lets the change stand and "keep" has the
-    close put the old value back, see close_case). "ask" on any item of a case made from a try-out document is refused with
-    NothingAsked, a ValueError of its own, since the aid sends nothing about a try-out (aid/tryout_mark.py). Any decision on a
-    capture case that is marked as replaced (marked_replaced) is refused too: another case took its place. The capture server is
-    another process and marks without a lock, so the mark is looked at twice: before anything else, and again after the line was
-    appended. When the case was marked meanwhile, the line is taken out again (_take_back) and the decision refused in the same
-    way, so that no decision is saved in a case that is finished as replaced; the server, for its part, reads a case again after
-    its mark and takes the mark back when it then finds a decision (aid/capture_server.py, _replace)."""
+    review item of the case, and "ask" on an item without a finding (there is no value to ask about; but the item of a bounce or a
+    silence of a question the run asked itself takes it, and the close asks that question again: asked_by_the_run of
+    aid/pipeline.py), on a cart (the buyer corrects a cart or its PO before ordering) or on an item that asks him to look in Exact,
+    because a write was made and not verified or its outcome is not known (it is no question for the supplier: "confirm" lets the
+    change stand and "keep" has the close put the old value back, see close_case). "ask" on any item of a case made from a try-out
+    document is refused with NothingAsked, a ValueError of its own, since the aid sends nothing about a try-out
+    (aid/tryout_mark.py). Any decision on a capture case that is marked as replaced (marked_replaced) is refused too: another case
+    took its place. The capture server is another process and marks without a lock, so the mark is looked at twice: before anything
+    else, and again after the line was appended. When the case was marked meanwhile, the line is taken out again (_take_back) and
+    the decision refused in the same way, so that no decision is saved in a case that is finished as replaced; the server, for its
+    part, reads a case again after its mark and takes the mark back when it then finds a decision (aid/capture_server.py,
+    _replace)."""
     if decision not in get_args(Decision):
         raise ValueError(f"unknown decision {decision!r}: expected one of {', '.join(get_args(Decision))}")
     if marked_replaced(case.root):

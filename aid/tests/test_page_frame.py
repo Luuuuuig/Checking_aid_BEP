@@ -1,14 +1,14 @@
-"""Tests of round 2 of the page redesign (plan of 4 December 2026): first those of its foundation (Task 0), the empty constants of
-aid/review/look.py into which each lane of round 2 writes its style rules, joined into PAGE_CSS after those of round 1, and the
-anchors in aid/review/i18n.py under which each lane adds its words; then those of the frame (Task 1)."""
+"""Tests of the page around the settings tab: first those of what its parts share, the constants of aid/review/look.py that hold the
+style rules of each part, joined into PAGE_CSS after those of the settings tab, and the anchors in aid/review/i18n.py under which the
+words of each part stand; then those of the frame."""
 import ast
 from pathlib import Path
 
 from aid.review import look
 
-ROUND1 = ("IA_TOKENS_CSS", "RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS")
-LANES = ("FRAME_CSS", "REVIEW_CSS", "COMPACT_CSS", "OTHER_CSS")
-ANCHORS = ("frame", "review", "p25", "compact", "other")
+SETTINGS_PARTS = ("IA_TOKENS_CSS", "RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS")
+PARTS = ("FRAME_CSS", "REVIEW_CSS", "COMPACT_CSS", "OTHER_CSS")
+ANCHORS = ("frame", "review", "unpaired", "compact", "other")
 REVIEW = Path(look.__file__).parent
 
 
@@ -18,13 +18,12 @@ def _names(node) -> list[str]:
     return [node.id] if isinstance(node, ast.Name) else ["?"]
 
 
-def test_page_css_holds_the_round2_constants_in_order():
-    """PAGE_CSS includes the constants of round 1 and then the constant of each lane of round 2, in the order of the plan, joined
-    by one "PAGE_CSS +=" of their own after that of round 1; each lane's constant is a string defined in a block of its own after
-    STATE_CSS, under a comment that names its lane, at least five unchanged lines from the next, so that two lanes at work at the
-    same time change different lines of look.py."""
-    assert all(isinstance(getattr(look, name), str) for name in LANES)
-    joined = "".join(getattr(look, name) for name in ROUND1 + LANES)
+def test_page_css_holds_the_page_constants_in_order():
+    """PAGE_CSS includes the constants of the settings tab and then the constant of each part of the page, in this order, joined by
+    one "PAGE_CSS +=" of their own after that of the settings tab; each part's constant is a string defined in a block of its own
+    after STATE_CSS, under a comment that names the part, at least five lines from the next."""
+    assert all(isinstance(getattr(look, name), str) for name in PARTS)
+    joined = "".join(getattr(look, name) for name in SETTINGS_PARTS + PARTS)
     assert look.PAGE_CSS.endswith(joined + look.BUYER_WORKSPACE_CSS)
     source = (REVIEW / "look.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
@@ -33,22 +32,22 @@ def test_page_css_holds_the_round2_constants_in_order():
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             where.setdefault(node.targets[0].id, (node.lineno, node.end_lineno))
-    assert [name for name in where if name in LANES] == list(LANES)
+    assert [name for name in where if name in PARTS] == list(PARTS)
     assert where["FRAME_CSS"][0] > where["STATE_CSS"][1]
-    for name in LANES:
+    for name in PARTS:
         above = lines[where[name][0] - 2]
-        assert above.startswith("#") and "lane" in above.lower() and "round 2" in above.lower(), (name, above)
-    for before, after in zip(LANES, LANES[1:]):
+        assert above.startswith("# part of the page,"), (name, above)
+    for before, after in zip(PARTS, PARTS[1:]):
         assert where[after][0] - 1 - where[before][1] >= 5, (before, after)
     joins = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
              and node.target.id == "PAGE_CSS"]
-    assert [_names(node.value) for node in joins] == [list(ROUND1), [*LANES, "BUYER_WORKSPACE_CSS"]]
+    assert [_names(node.value) for node in joins] == [list(SETTINGS_PARTS), [*PARTS, "BUYER_WORKSPACE_CSS"]]
     assert joins[1].lineno > where["OTHER_CSS"][1] > joins[0].lineno
 
 
-def test_i18n_holds_a_round2_anchor_for_each_lane_in_each_language():
-    """Under the comment "# round 2: <lane>" in each language block each lane of round 2 adds its words, after the words of round 1,
-    so that lanes at work at the same time change different lines of i18n.py; five blank lines stand before each next anchor."""
+def test_i18n_holds_an_anchor_for_each_page_part_in_each_language():
+    """Under the comment "# page part: <part>" in each language block stand the words of each part of the page, after the words of the
+    settings tab; five blank lines stand before each next anchor."""
     from aid.review import i18n
     lines = (REVIEW / "i18n.py").read_text(encoding="utf-8").splitlines()
     tree = ast.parse("\n".join(lines))
@@ -56,15 +55,15 @@ def test_i18n_holds_a_round2_anchor_for_each_lane_in_each_language():
     blocks = {key.value: (value.lineno, value.end_lineno) for key, value in zip(strings.value.keys, strings.value.values)}
     assert set(blocks) == set(i18n.STRINGS) == {"nl", "en"}
     for language, (first, last) in blocks.items():
-        found = [at for at in range(first, last) if lines[at - 1].strip().startswith("# round 2:")]
-        assert [lines[at - 1].strip() for at in found] == [f"# round 2: {anchor}" for anchor in ANCHORS], language
-        state = [at for at in range(first, last) if lines[at - 1].strip() == "# settings redesign: state"]
+        found = [at for at in range(first, last) if lines[at - 1].strip().startswith("# page part:")]
+        assert [lines[at - 1].strip() for at in found] == [f"# page part: {anchor}" for anchor in ANCHORS], language
+        state = [at for at in range(first, last) if lines[at - 1].strip() == "# settings tab: state"]
         assert len(state) == 1 and found[0] > state[0], language
         for one, two in zip(found, found[1:]):
             assert two - one >= 6 and all(not lines[at - 1].strip() for at in range(two - 5, two)), (language, one, two)
 
 
-# --- Task 1: the frame and the narrow window ---
+# --- the frame and the narrow window ---
 
 import re
 from datetime import datetime
@@ -125,14 +124,13 @@ def _rule(css: str, selector: str, media: str = "") -> dict[str, str]:
 
 
 def test_frame_css_gives_the_page_the_window_height():
-    """Design section 5: the page is one frame of the window's height. The page library's room above, under and beside the page and
-    its width of at most 1280 px are taken off, so that the bar of 56 px stands at the top of the window and the work area runs to
-    its foot; the content of a tab is the window's height less the bar's (calc(100vh - 56px)), the column of the tab fills it, and
-    on Beoordelen the strip is one line of 44 px. No part of a tab is squeezed to fit that height: a part whose content would be
-    cut so (a fold, a list in a block that cuts off what overflows it) keeps its height, and a tab that is still higher runs on
-    under the window, as before. Below 1280 px, where the page tabs take a row of their own under the bar, the tab's
-    content takes what the bar and that row leave of the window; below 1100 px the page may scroll, so the content is as high as it
-    is."""
+    """The page is one frame of the window's height. The page library's room above, under and beside the page and its width of at
+    most 1280 px are taken off, so that the bar of 56 px stands at the top of the window and the work area runs to its foot; the
+    content of a tab is the window's height less the bar's (calc(100vh - 56px)), the column of the tab fills it, and on Beoordelen
+    the strip is one line of 44 px. No part of a tab is squeezed to fit that height: a part whose content would be cut so (a fold,
+    a list in a block that cuts off what overflows it) keeps its height, and a tab that is still higher runs on under the window.
+    Below 1280 px, where the page tabs take a row of their own under the bar, the tab's content takes what the bar and that row
+    leave of the window; below 1100 px the page may scroll, so the content is as high as it is."""
     css = look.FRAME_CSS
     assert css.strip() and css in look.PAGE_CSS
     main = _rule(css, ".gradio-container > .main.app")
@@ -154,10 +152,10 @@ def test_frame_css_gives_the_page_the_window_height():
 
 
 def test_frame_css_defines_ia_scroll_and_ia_fade():
-    """Two classes that a later lane gives to a frame: ia-scroll, a frame that scrolls inside itself (overflow: auto, and the head
-    of a table in it stays at its top on a ground of its own), and ia-fade, a frame that runs on and fades out over its last 28 px
-    (a CSS mask, in both spellings Chromium reads), with as much room under its last line, so that the last line reads whole once
-    the frame is scrolled to its end."""
+    """Two classes that the parts of the page give to a frame: ia-scroll, a frame that scrolls inside itself (overflow: auto, and
+    the head of a table in it stays at its top on a ground of its own), and ia-fade, a frame that runs on and fades out over its
+    last 28 px (a CSS mask, in both spellings Chromium reads), with as much room under its last line, so that the last line reads
+    whole once the frame is scrolled to its end."""
     css = look.FRAME_CSS
     scroll = _rule(css, ".ia-scroll")
     assert (scroll["overflow"], scroll["min-height"]) == ("auto", "0")
@@ -184,9 +182,9 @@ def _lines():
 
 
 def test_strip_counts_are_status_words_without_a_pill():
-    """Design sections 5 and 6: the strip's counts are status words, each the icon of its tone (status_row's icons of
-    aid/review/rows.py) and its words, with no filled pill around it; a problem of the assistant is a status word too and keeps its
-    tint. The words are those of today in both languages, escaped, and no chip of today is left on the strip."""
+    """The strip's counts are status words, each the icon of its tone (status_row's icons of aid/review/rows.py) and its words,
+    with no filled pill around it; a problem of the assistant is a status word too and keeps its tint. The words are those of
+    STRINGS in both languages, escaped, and the strip holds no filled chip (the classes chip and chips)."""
     from aid.review import page, rows
     from aid.review import status as aid_status
     from aid.review.i18n import STRINGS
@@ -217,8 +215,8 @@ def test_strip_counts_are_status_words_without_a_pill():
 
 def test_strip_meta_has_its_own_element():
     """The strip's last line (the runner's last pass, the mailbox, the reader and the time it was read) stands in an element of its
-    own, #review-strip-meta, after the status words, which the lane of Beoordelen places at the foot of the case list; without the
-    assistant (a public share link) there is none."""
+    own, #review-strip-meta, after the status words, and the page shows it at the foot of the case list instead of in the strip;
+    without the assistant (a public share link) there is none."""
     from aid.review import page
     from aid.review.i18n import STRINGS
     for language in ("nl", "en"):
@@ -233,10 +231,9 @@ def test_strip_meta_has_its_own_element():
 
 
 def test_narrow_rules_put_beoordelen_in_one_column_under_1100px():
-    """Design section 9. Below 1366 px, and so in a window of 1280 x 720 ("as at 1366, a little tighter"), the decision panel is
-    360 px and the settings' rail 240 px (round 1's rule, in a block of the same width, which the frame leaves as it is); the plan's
-    "max-width: 1279px" for the panel would leave a window of 1280 px out, and the design wins. The block of the one column comes
-    after it, so that its rule for the panel wins below 1100 px.
+    """Below 1366 px, and so in a window of 1280 x 720, the decision panel is 360 px and the settings' rail 240 px (the rule of
+    RAIL_CSS, in a block of the same width, which the frame leaves as it is); "max-width: 1279px" for the panel would leave a window
+    of 1280 px out. The block of the one column comes after it, so that its rule for the panel wins below 1100 px.
     Below 1100 px, and so at 200 percent zoom, Beoordelen is one column in reading order (the case list, the documents, the
     decisions, as they stand in the page): the work row a column, each part the full width, the case list one row that scrolls
     sideways, the decision panel no frame of its own (the page scrolls), and "Zaak afsluiten" (#review-close) sticky at the window's
@@ -246,8 +243,8 @@ def test_narrow_rules_put_beoordelen_in_one_column_under_1100px():
     assert (panel["flex"], panel["width"], panel["max-width"]) == ("0 0 360px", "360px", "360px")
     assert all("#review-panel" not in head for head, _ in _blocks(css).get(NARROW, []))
     assert css.index(f"@media {TIGHT}") < css.index(f"@media {ONE_COLUMN}")
-    # the settings' rail is round 1's, 240 px under 1366 px and one row under 1100 px (RAIL_CSS); the frame leaves it, since a rule
-    # of its own here, after round 1's, would undo the row under 1100 px
+    # the settings' rail has its rules in RAIL_CSS, 240 px under 1366 px and one row under 1100 px; the frame leaves it, since a
+    # rule of its own here, after those of RAIL_CSS, would undo the row under 1100 px
     assert _rule(look.RAIL_CSS, "#settings-sections", "(max-width: 1365.98px)")["grid-template-columns"] == "240px minmax(0, 1fr)"
     assert _rule(look.RAIL_CSS, "#settings-sections", ONE_COLUMN)["grid-template-columns"] == "minmax(0, 1fr)"
     assert "#settings-sections" not in css
@@ -271,7 +268,7 @@ def test_narrow_rules_put_beoordelen_in_one_column_under_1100px():
 
 
 def test_frame_css_keeps_the_bans():
-    """The bans of PAGE_CSS (round 1) hold for the frame: no hex colour, no !important, no overflow: hidden, no clip-path, no
+    """The bans of PAGE_CSS hold for the frame: no hex colour, no !important, no overflow: hidden, no clip-path, no
     prefers-color-scheme and nothing fetched; every colour, ground, edge colour and shadow is a style variable (or none or
     transparent), so that each look restyles it; and the only rules that name the page library's container are the one that takes
     its room and width off and the container's own, which keeps cutting off only what overflows sideways."""
@@ -296,11 +293,11 @@ def test_frame_css_keeps_the_bans():
 
 
 def test_strip_row_is_a_band_with_a_hairline_in_every_look():
-    """Design sections 5 and 6 and the pictures of Beoordelen: the strip is a plain band with one hairline under it, no card (no
-    edge all round, no corner, no shadow, no ground of its own), in every look. Round 1 drew the strip's row as a card (today's rule
-    of the cards, in aid/review/look.py) and each new look repaints that card (or, in Grootboek, flattens it) under its root
-    (:root[data-look=...], one pseudo-class and one attribute before the id); the frame's rule names the row by two ids (the row and
-    the strip in it), so that it outranks those in each look without naming a root."""
+    """The strip is a plain band with one hairline under it, no card (no edge all round, no corner, no shadow, no ground of its
+    own), in every look. The rule of the cards in aid/review/look.py draws the strip's row as a card, and each new look repaints
+    that card (or, in Grootboek, flattens it) under its root (:root[data-look=...], one pseudo-class and one attribute before the
+    id); the frame's rule names the row by two ids (the row and the strip in it), so that it outranks those in each look without
+    naming a root."""
     from aid.review import looks
     css = look.FRAME_CSS
     band = _rule(css, "#review-strip-row:has(#review-strip)")

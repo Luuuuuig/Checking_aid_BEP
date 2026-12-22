@@ -85,7 +85,7 @@ def test_the_runner_reads_with_the_stand_in_in_the_test_mode_and_asks_no_model_f
         other = tmp_path / "MU05_conf.pdf"
         other.write_bytes(MADE_UP_PDF.read_bytes() + b"\n")
         deps.reader(other, "confirmation")
-    with pytest.raises(ValueError, match=NO_LLM.split(":")[0]):                    # without the variable: Copilot's rule, as before
+    with pytest.raises(ValueError, match=NO_LLM.split(":")[0]):                    # without the variable: Copilot's own rule
         build_deps(settings, {"ANTHROPIC_API_KEY": "made-up-key-for-the-test"})
 
 
@@ -101,8 +101,8 @@ def test_the_stand_in_is_refused_outside_the_test_mode_and_without_the_key(tmp_p
 
 
 def test_the_stand_in_says_when_the_python_has_no_anthropic_library(tmp_path, monkeypatch):
-    """A Python without the development client's library (the folder for Windows carries it since 26 November): the stand-in then
-    says to start the aid with a Python that has it, and sends nothing."""
+    """A Python without the development client's library (the folder for Windows carries it): the stand-in then says to start the aid
+    with a Python that has it, and sends nothing."""
     monkeypatch.setattr(llm_client, "anthropic", None)
     settings, _ = settings_file(tmp_path, reader="llm", test_mode=True)
     with pytest.raises(ValueError, match="Anthropic library"):

@@ -18,13 +18,13 @@ buyer.
   unreachable service is not an answer. Each answer carries what its call took (tokens, seconds, cost, request id) for
   the audit record and the cost per case, an unusable or refused one too; they are None when no response came.
 
-A decision may carry pictures (Decision.images, PNG bytes; package P31). The intake gives the question about the kind of a scan,
-with scan_reading on, the picture of its first page (aid/sources/mailbox.py), so that the model is shown the scan and not only the
-text that OCR read from it. An LlmDecider sends them as the images of its request (LlmRequest.images) only over a route that takes
-pictures (takes_images of aid/readers/llm_client.py): the Azure OpenAI and Foundry clients do, and the Copilot client, which says
-takes_images = False and refuses a request with an image, does not, so that a decider over Copilot is asked the text of the page and
-nothing else, as it always was. The user text then adds PICTURES_TEXT, and the request of a decision with no picture, or one put over a
-route without pictures, is what it was before decisions could carry any, byte for byte.
+A decision may carry pictures (Decision.images, PNG bytes). The intake gives the question about the kind of a scan, with scan_reading
+on, the picture of its first page (aid/sources/mailbox.py), so that the model is shown the scan and not only the text that OCR read
+from it. An LlmDecider sends them as the images of its request (LlmRequest.images) only over a route that takes pictures (takes_images
+of aid/readers/llm_client.py): the Azure OpenAI and Foundry clients do, and the Copilot client, which says takes_images = False and
+refuses a request with an image, does not, so that a decider over Copilot is asked the text of the page and nothing else, as it always
+was. The user text then adds PICTURES_TEXT, and the request of a decision with no picture, or one put over a route without pictures, is
+what it was before decisions could carry any, byte for byte.
 """
 import json
 from decimal import Decimal
