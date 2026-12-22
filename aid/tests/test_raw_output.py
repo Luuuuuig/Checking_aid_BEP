@@ -1091,10 +1091,10 @@ def test_no_recall_and_no_precision_for_the_challenge_set():
 
 
 @pytest.mark.parametrize("set_name,classes,words,never", [
-    ("made-up", "mechanical", "the aid's behaviour on made-up documents", "claim 1"),
-    ("development", "mechanical", "development cases: not part of the results", "claim 1"),
-    ("held-out", "rater", "the aid's raw output on the held-out cases (claim 1)", "made-up"),
-    ("held-out", "mechanical", "not the scored record", "(claim 1)"),
+    ("made-up", "mechanical", "the aid's behaviour on made-up documents", "scored record"),
+    ("development", "mechanical", "development cases: not part of the results", "scored record"),
+    ("held-out", "rater", "the aid's raw output on the held-out cases (the scored record)", "made-up"),
+    ("held-out", "mechanical", "not the scored record", "(the scored record)"),
 ])
 def test_the_first_printed_line_names_the_set_and_the_basis_and_claims_no_more_than_the_set_allows(set_name, classes, words, never):
     counted = count(changed(small_sheet(), "C01", "F1", detection_class="true flag"), set_name, classes)
@@ -1312,7 +1312,7 @@ def test_counts_writes_three_files_and_a_manifest_from_the_sheet_alone(made_up, 
     printed = command("counts", "--out", out, "--set", "made-up", "--classes", "mechanical", "--sheet", tmp_path / "records" / name)
     assert printed.startswith("Set made-up, classes mechanical: the aid's behaviour on made-up documents")
     assert "recall 12 of 13; precision 12 of 12" in printed and "Cases: 20; without output: 2; not run: 0" in printed
-    assert "claim 1" not in printed
+    assert "scored record" not in printed
     assert sorted(path.name for path in out.iterdir()) == ["counts_manifest.json", "raw_output_cases.csv", "raw_output_counts.csv",
                                                            "raw_output_totals.csv"]
     with open(out / "raw_output_counts.csv", encoding="utf-8", newline="") as file:
@@ -1342,13 +1342,13 @@ def test_counts_refuses_a_sheet_with_a_cell_outside_its_list_and_writes_nothing(
                                                         "--sheet", sheet, refused=True)
 
 
-def test_counts_of_a_sheet_that_a_rater_filled_say_claim_1_only_for_the_held_out_set(tmp_path, command):
+def test_counts_of_a_sheet_that_a_rater_filled_say_scored_record_only_for_the_held_out_set(tmp_path, command):
     sheet = tmp_path / "filled.xlsx"
     sheet.write_bytes(sheet_xlsx(changed(small_sheet(), "C01", "F1", detection_class="true flag")))
     printed = command("counts", "--out", tmp_path / "counts", "--set", "held-out", "--classes", "rater", "--sheet", sheet)
-    assert "(claim 1)" in printed.splitlines()[0] and "recall 1 of 5; precision 1 of 2" in printed
+    assert "(the scored record)" in printed.splitlines()[0] and "recall 1 of 5; precision 1 of 2" in printed
     printed = command("counts", "--out", tmp_path / "other", "--set", "development", "--classes", "rater", "--sheet", sheet)
-    assert "claim 1" not in printed and "not part of the results" in printed
+    assert "scored record" not in printed and "not part of the results" in printed
 
 
 def test_counts_refuses_a_set_that_differs_from_the_set_of_the_sheet(made_up, tmp_path, command):

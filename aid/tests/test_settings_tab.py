@@ -5039,7 +5039,7 @@ def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_ano
     assert "EXPORT_nl.csv" in part2 and "later parts are to follow" not in exact
     assert "Compare three lines of that order at least with the same order in Exact" in part2                  # part 2's own advice
     assert "Compare three lines of the first and the last order with Exact's screen" in part2
-    assert "report the lines under \"Stand van de koppeling\" in words" in exact and "report the three lines" not in exact
+    assert "read the lines under \"Stand van de koppeling\"." in exact and "read the three lines" not in exact
     assert f"\"{NOT_AN_EXPORT}\"" in part2 and "\"Overgeslagen\"" in part2                   # how the digest lists another spreadsheet
     # step 5 tells the rows passed over apart
     assert "the rows without an item code" in part2 and "rows with an item code but no quantity" in part2
@@ -5062,8 +5062,8 @@ def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_ano
     assert "on a tie, at the mark under which the widest row holds the most filled cells" in part2
     # part 1's sentence for a file that is no PDF names the cause, its name
     assert "a file whose name does not end in .pdf" in exact
-    # part 2's test walk reports every line above the table
-    assert ("report in words every line the block shows above the table: the line \"Gelezen: ...\", the line on rows with an item code "
+    # part 2's test walk has every line above the table read
+    assert ("read every line the block shows above the table: the line \"Gelezen: ...\", the line on rows with an item code "
             "but no quantity, each line \"Niet gelezen\" and each problem") in part2
     settings = manual["3.2"]
     assert "`export_columns`, `export_decimal_comma` and `export_fill_down`" in settings

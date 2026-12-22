@@ -1586,7 +1586,7 @@ def test_the_three_subcommands_on_a_demo_folder_only_read_it(demo_folder, tmp_pa
             total = rows_of_field(counted / "raw_output_counts.csv")["total"]
             assert (total["differences"], total["detections"], total["false_flags"], total["recall"], total["unscored_rows"]) == (
                 str(differences), str(differences), "0", f"{differences} of {differences}", "0")
-            assert "claim 1" not in (counted / "raw_output_counts.csv").read_text(encoding="utf-8")
+            assert "scored record" not in (counted / "raw_output_counts.csv").read_text(encoding="utf-8")
         assert "--sheet: " in refused(capsys, main, ["counts", "--out", str(tmp_path / "never"), "--set", "made-up",
                                                      "--classes", "rater", "--sheet", str(case_list_file)])
         unchanged()

@@ -748,7 +748,7 @@ def test_the_documents_describe_the_list_the_undo_and_what_the_buyer_does_in_exa
     assert "and after them the article prices, each named \"artikel KM-0801:" in page_doc and "in blocks per purchase order" not in page_doc
     # roles, no names, and nothing waits on an answer
     assert "checks orders for the buyer. It does two checks." in manual["1"] and "bel of mail de onderzoeker.\n" in guide
-    assert "The company supervisor stipulated" in readme and "docs/" not in readme
+    assert "The company requires Copilot as the AI platform" in readme and "docs/" not in readme
     for words in ("has not come yet", "his answer", "waits on", "'s answer"):
         assert words not in manual["3.1"] and words not in manual["3.3"], words
     assert "Microsoft sign-in on the settings tab" in manual["3.1"] and "the company's written permission" in manual["3.1"]

@@ -878,12 +878,12 @@ NOT_FOR_CHALLENGE = "not reported: challenge set"
 SIX_FIELDS = "Six fields are counted: quantity and unit are counted apart."
 SET_WORDS = {"made-up": "the aid's behaviour on made-up documents; no claim about real documents",
              "development": "development cases: not part of the results",
-             "held-out": "the aid's raw output on the held-out cases (claim 1)",
+             "held-out": "the aid's raw output on the held-out cases (the scored record)",
              "challenge": "constructed functional challenges: counts only, no recall and no precision, never pooled with the "
                           "natural cases"}
 BASIS_WORDS = {MECHANICAL: "the classes are the mechanical proposals of the sheet, not scored by a rater",
                RATER: "the classes are those a rater gave; a row that is not judged yet is unscored"}
-HELD_OUT_PROPOSALS = "the held-out cases by the mechanical proposals of the sheet: not the scored record of claim 1"
+HELD_OUT_PROPOSALS = "the held-out cases by the mechanical proposals of the sheet: not the scored record"
 
 
 @dataclass(frozen=True)

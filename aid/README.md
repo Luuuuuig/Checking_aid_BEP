@@ -128,7 +128,7 @@ The practice documents for these steps are made-up scans and confirmations with 
 
 ## The AI service
 
-The AI service of the aid is a Microsoft service of the Copilot family in the company's tenant. The company supervisor stipulated that the AI platform must be Copilot and that the data are for internal use only. The researcher takes this as any AI service of Microsoft's Copilot family; the company's AI service is Microsoft 365 Copilot. The model sits behind one interface, `LlmClient`, so the service can change without changing the modules that use it.
+The AI service of the aid is a Microsoft service of the Copilot family in the company's tenant. The company requires Copilot as the AI platform and allows its data for internal use only. The researcher takes this to cover any AI service of Microsoft's Copilot family; the company's AI service is Microsoft 365 Copilot. The model sits behind one interface, `LlmClient`, so the service can change without changing the modules that use it.
 
 According to the researcher, the reading at the company may go to the company's Copilot or to Azure OpenAI. This build sends company documents to Microsoft 365 Copilot only, as the first point below says, and lets Azure OpenAI and Foundry read made-up documents only (`aid/readers/exploration.py`). A route to Azure OpenAI for company documents is open work.
 
