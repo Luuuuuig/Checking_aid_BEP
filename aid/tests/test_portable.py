@@ -31,7 +31,8 @@ VERSION = (3, 11, 9)                             # a version whose release page 
 URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PAGE, CAPTURE = "http://127.0.0.1:7860/", "http://127.0.0.1:7870/health"
 CMD_FILES = {"Inkoopassistent starten.cmd": "--start", "Inkoopassistent stoppen.cmd": "--stop",
-             "Inkoopassistent niet meer vanzelf starten.cmd": "--no-autostart"}
+             "Inkoopassistent niet meer vanzelf starten.cmd": "--no-autostart",
+             "Inkoopassistent hulpbestand maken.cmd": "--support"}
 DEMO_FILES = {"Demonstratie starten.cmd": "--demo", "Demonstratie stoppen.cmd": "--demo-stop"}
 FOLDER = sorted([*CMD_FILES, *DEMO_FILES, "LEESMIJ.txt", "python", "app"])
 ORIGINAL_PTH = b"python311.zip\r\n.\r\n\r\n# Uncomment to run site.main() automatically\r\n#import site\r\n"
@@ -56,7 +57,7 @@ LEESMIJ = ("Deze map is de inkoopassistent. Buiten deze map zet de assistent all
            "Voor het tabblad Prijslijst staan in de map voorbeelden in de map demo een verzonnen export van artikelen uit Exact en "
            "een verzonnen prijslijst van leverancier S04; het tabblad is al ingesteld: kies S04, geef de prijslijst en druk op "
            "Bekijken. In de map "
-           "data staan de instellingen en alle documenten die de assistent verwerkt: kopieer of verstuur die map niet. Zet deze map op "
+           "data staan de instellingen en alle documenten die de assistent verwerkt: kopieer of verstuur die map niet. Hulp nodig: dubbelklik op Inkoopassistent hulpbestand maken. Dat maakt een tekstbestand in de map hulp, in de map data, dat u eerst kunt lezen: er staan geen documenten in; adressen, bestandsnamen, de namen van leveranciers die de assistent kent, wachtwoorden en sleutels zijn eruit gehaald. Stuur dat bestand aan uw beheerder, en niet de map data. Komt het dagoverzicht niet binnen op de tijd die u bij Uw regels hebt ingesteld, dan staat de assistent stil: dubbelklik op Inkoopassistent starten. Zet deze map op "
            "de eigen schijf van de pc, niet in een map die met OneDrive wordt gesynchroniseerd; verplaatst u de map, dubbelklik dan "
            "opnieuw op Inkoopassistent starten. "
            r"Kies een kort pad zoals C:\Inkoopassistent, want Windows kan paden van meer dan 260 tekens weigeren. "
@@ -358,7 +359,7 @@ def test_the_start_files_call_the_python_of_their_own_folder_and_hold_no_absolut
     # the start: the folder's pythonw.exe, which has no console, through "start", so that the file's window ends at once; no pause
     assert files["Inkoopassistent starten.cmd"] == START_LINE and "pause" not in START_LINE and "python.exe" not in START_LINE
     # the stop and the end of the start at logon keep their window, with python.exe, and wait for a key
-    for name in ("Inkoopassistent stoppen.cmd", "Inkoopassistent niet meer vanzelf starten.cmd"):
+    for name in ("Inkoopassistent stoppen.cmd", "Inkoopassistent niet meer vanzelf starten.cmd", "Inkoopassistent hulpbestand maken.cmd"):
         assert files[name].startswith(f'@"%~dp0python\\python.exe" -I -X utf8 -m aid.portable {CMD_FILES[name]} "%~dp0data"'), name
         assert files[name].endswith(" & pause\r\n"), name
     # the demonstration: the same Pythons and windows, on the folder demo beside data

@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 import pytest
 import requests
 
+import aid.patient_replace as patient_replace
 import aid.runner
 import aid.sources.microsoft_mail as microsoft_mail
 from aid.connections.microsoft import SHARED_SCOPES, MicrosoftAccount, MicrosoftUnreachable, SignInNeeded
@@ -706,7 +707,8 @@ def test_a_secrets_store_this_process_cannot_use_is_one_line_of_the_mailbox_what
     (secrets / "backend").write_text("made-up-kind\n", encoding="utf-8")
     path = settings_file(tmp_path, ms_tenant_id=TENANT_ID, ms_client_id=CLIENT_ID, mail_folder=FOLDER, send_via=send_via, digest="per_case")
     assert main(["--settings", str(path), "--max-passes", "2", "--poll-seconds", "0"]) == 0
-    [line] = mailbox_lines(tmp_path / "cases")
+    # the mailbox that cannot be read is now noted for the digest (aid/review/attention.py), which the per-case mode sends once, written as a file
+    [line] = [line for line in mailbox_lines(tmp_path / "cases") if "the digest is written" not in line]
     assert "mailbox: StoreRefused: " in line and "'made-up-kind'" in line
 
 
@@ -1210,11 +1212,12 @@ def test_a_failure_of_the_aids_own_folders_ends_the_sync_and_the_next_one_places
         rename = os.replace
 
         def replace(source, target):
-            if str(target).endswith(".order.pdf") and not refused:
+            if str(target).endswith(".order.pdf") and len(refused) < patient_replace.TRIES:      # through every try of this sync
                 refused.append(target)
                 raise PermissionError(13, "made-up: the file is held by another program", str(target))
             return rename(source, target)
         monkeypatch.setattr(os, "replace", replace)
+        monkeypatch.setattr(patient_replace, "sleep", lambda seconds: None)
     else:
         write = microsoft_mail._write_json
 

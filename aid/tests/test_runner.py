@@ -874,6 +874,7 @@ def test_the_finishing_run_does_not_ask_the_order_check_either(tmp_path, madeup_
     refuses (so that the reading is the parser's, as it is without a service) is asked once by each of the three runs that fail, the
     ordinary run of the third pass included, and not by the run that finishes the case: after the third pass it has been asked three
     times, not four, and the case is read by its template and closed."""
+    from aid.readers.llm_client import ReaderError
     from aid.tests.helpers import answer_from_spec
     session = copilot_session(failing_for("250101", answer_from_spec("MU02")))
     d = with_templates_after_failure(copilot_deps(tmp_path, madeup_out, session))
@@ -1195,7 +1196,7 @@ def test_the_runner_passes_the_open_changes_and_open_rows_alone_make_no_per_case
     shutil.copy(madeup_out / "MU08_conf.pdf", d.settings.watched_folder)          # the price of PO line 1 and the article's price
     run_loop(d, tmp_path / "STOP", poll_seconds=0, max_passes=1)
     [daily] = texts()
-    assert daily.splitlines()[:3] == ["Dagoverzicht 12-11-2026", "", f"In Exact in te voeren: 2 wijzigingen. Open het tabblad In Exact invoeren: {link}"]
+    assert daily.splitlines()[:3] == ["Dagoverzicht 12-11-2026", "", f"In Exact in te voeren: 2 wijzigingen en 1 bevestiging om bij te voegen. Open het tabblad In Exact invoeren: {link}"]
     assert f'In Exact invoeren: <a href="{escape(link)}">' in (d.settings.cases_root / "digests" / "2026-11-12.html").read_text(encoding="utf-8")
     per_case = d.model_copy(update={"settings": d.settings.model_copy(update={"digest": "per_case"})})
     run_loop(per_case, tmp_path / "STOP", poll_seconds=0, max_passes=2)           # nothing new: the open changes make no digest
@@ -1205,13 +1206,14 @@ def test_the_runner_passes_the_open_changes_and_open_rows_alone_make_no_per_case
     shutil.copy(madeup_out / "MU14_conf.pdf", d.settings.watched_folder)          # a case: the article's price and MU14's date are open
     run_loop(per_case, tmp_path / "STOP", poll_seconds=0, max_passes=1)
     [newest] = [text for text in texts() if "250114" in text]
-    assert newest.splitlines()[2] == f"In Exact in te voeren: 2 wijzigingen. Open het tabblad In Exact invoeren: {link}"
+    assert newest.splitlines()[2] == f"In Exact in te voeren: 2 wijzigingen en 2 bevestigingen om bij te voegen. Open het tabblad In Exact invoeren: {link}"
     for change in open_changes(prepared):
         mark(prepared, change.ids, "dropped", AFTER_DIGEST_TIME)
     shutil.copy(madeup_out / "MU01_conf.pdf", d.settings.watched_folder)          # nothing open any more: a digest without the line
     run_loop(per_case, tmp_path / "STOP", poll_seconds=0, max_passes=1)
     [last] = [text for text in texts() if "250101" in text]
-    assert "In Exact" not in last and "tab=invoeren" not in last and len(texts()) == 3
+    assert last.splitlines()[2].startswith("In Exact bij te voegen: 3 bevestigingen.") and "wijziging" not in last.splitlines()[2]    # the confirmations still wait
+    assert len(texts()) == 3
     assert not (d.settings.cases_root / "runner.log").exists()
 
 
@@ -1255,7 +1257,7 @@ def test_a_damaged_line_that_the_csv_reader_cannot_parse_is_counted_and_the_dige
     run_loop(later, tmp_path / "STOP", poll_seconds=0, max_passes=2)
     texts = [message_from_bytes(path.read_bytes(), policy=policy.default).get_content() for path in digests_in(out)]
     [newest] = [text for text in texts if "13-11-2026" in text]
-    assert newest.splitlines()[2].startswith("In Exact in te voeren: 3 wijzigingen.") and "250114" in newest
+    assert newest.splitlines()[2].startswith("In Exact in te voeren: 3 wijzigingen en 2 bevestigingen om bij te voegen.") and "250114" in newest
     assert not (d.settings.cases_root / "runner.log").exists()
 
 
@@ -3530,7 +3532,7 @@ def test_in_the_test_mode_the_runner_asks_no_supplier_outside_ones_own_addresses
     assert not (root / "outbox").exists() and not list(tmp_path.rglob("*.eml")) and not (case / "messages" / "sent.jsonl").exists()
     [text] = (root / "digests").glob("*.txt")
     lines = [line.strip() for line in text.read_text(encoding="utf-8").splitlines()]
-    assert lines[lines.index("Wacht op u") + 2] == "- Bericht niet verzonden (ontbrekende of extra regel, regel 3)"
+    assert lines[lines.index("Wacht op u") + 2] == "- Bericht niet verzonden (ontbrekende of extra regel, regel 3): KM-1703 → niet op het document"
     [line] = (root / "runner.log").read_text(encoding="utf-8").splitlines()
     assert " digest: " in line and "@" not in line
 
@@ -3982,3 +3984,28 @@ def test_with_stuck_files_to_review_off_a_file_that_stays_makes_no_item_and_no_n
     passes(loop, now, range(10, 14))
     assert [line["file"] for line in review_lines(on)] == ["kapot.pdf"]
     assert set(loop.intake.record["kapot.pdf"]) == {"sha256", "since", "written", "waiting", "passes", "reviewed"}
+
+
+def test_the_runner_keeps_the_folder_of_ready_pdfs_while_the_switch_is_on(tmp_path, madeup_out):
+    """The switch hand_helpers: at the end of a pass the confirmations that wait to be attached have a copy in
+    <cases_root>/prepared/bijvoegen, named by order and supplier; with the switch off the folder is not made."""
+    from aid.execution import attach_marks
+    from aid.execution.attach_folder import folder_of
+    from aid.review.hand_list import confirmation_rows
+
+    off = loop_deps(tmp_path / "off", madeup_out, clock=AFTER_DIGEST_TIME)
+    off = off.model_copy(update={"writer": PreparedWriter(off.settings.cases_root / "prepared")})
+    shutil.copy(madeup_out / "MU01_conf.pdf", off.settings.watched_folder)
+    run_loop(off, tmp_path / "STOP", poll_seconds=0, max_passes=1)
+    assert not folder_of(off.settings.cases_root).exists()
+    on = loop_deps(tmp_path / "on", madeup_out, clock=AFTER_DIGEST_TIME)
+    on = on.model_copy(update={"writer": PreparedWriter(on.settings.cases_root / "prepared"),
+                               "settings": on.settings.model_copy(update={"hand_helpers": True})})
+    shutil.copy(madeup_out / "MU01_conf.pdf", on.settings.watched_folder)
+    run_loop(on, tmp_path / "STOP", poll_seconds=0, max_passes=1)
+    folder = folder_of(on.settings.cases_root)
+    assert [path.name for path in folder.iterdir()] == ["250101 S01 MU01_conf.pdf"]
+    [row] = confirmation_rows(on.settings.cases_root / "prepared", AFTER_DIGEST_TIME)
+    attach_marks.mark_done(on.settings.cases_root / "prepared", [row["entry_id"]], AFTER_DIGEST_TIME)
+    run_loop(on, tmp_path / "STOP", poll_seconds=0, max_passes=1)
+    assert list(folder.iterdir()) == []                                          # ticked: the copy leaves

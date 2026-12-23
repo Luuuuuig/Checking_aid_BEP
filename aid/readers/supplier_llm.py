@@ -173,7 +173,7 @@ import logging
 import re
 import unicodedata
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterator, Literal, NamedTuple
@@ -434,7 +434,7 @@ def read_supplier_document(path: Path, client: LlmClient, kind: Kind = "confirma
     request = reading_request(path, kind, prompt_version, pictures=getattr(client, "takes_images", True), pack_size=packs)
     reading, response = _ask(client, request, path)
     document = _documented(path, reading, kind, prompt_version, language, settle, client.name, packs)
-    return document, replace(response, system=request.system)
+    return document, replace(response, system=request.system, saw_pictures=getattr(client, "takes_images", True))
 
 
 def read_missing_lines(path: Path, client: LlmClient, answer: str, codes: list[str], kind: Kind = "confirmation",
@@ -458,7 +458,7 @@ def read_missing_lines(path: Path, client: LlmClient, answer: str, codes: list[s
     asked, response = _ask(client, request, path, empty_ok=True)
     reading = earlier.model_copy(update={"lines": [*earlier.lines, *asked.lines]})
     document = _documented(path, reading, kind, prompt_version, language, settle, client.name, packs)
-    return document, replace(response, system=request.system)
+    return document, replace(response, system=request.system, saw_pictures=getattr(client, "takes_images", True))
 
 
 def _ask(client: LlmClient, request: LlmRequest, path: Path, empty_ok: bool = False) -> tuple[Reading, LlmResponse]:
@@ -811,6 +811,31 @@ def _stands_next_to(number: str, unit: str, line: str) -> bool:
     return False
 
 
+_DAY_OR_WEEK = re.compile(r"\d+[-./]\d+[-./]\d+|\d{4}[-/ ]?W\d{1,2}|(?:week|wk|kw|cw)\b[\s.:-]*\d{1,2}(?:\s*[-/]\s*\d{4})?|(?:kw|wk|cw)\d{1,2}(?:/\d{4})?"
+                          r"|\d{1,2}(?:\.|\s|-)*[^\W\d_]{3,9}\.?[\s-]*\d{4}", re.IGNORECASE)
+
+
+def _another_day(text: str, line: str) -> bool:
+    """Whether the line prints a day or a week besides `text`, a delivery date, that is another one. A day in a week that the line prints as well is
+    the same one; a week without its year is one of the year of the day beside it."""
+    def days(said: str, near: date | None) -> tuple[date, date] | None:
+        read = normalize_date(said.strip(), near)
+        if read is None:
+            return None
+        first, _, last = read.partition("/")
+        if "W" in read:
+            monday = date.fromisocalendar(int(read[:4]), int(read[-2:]), 1)
+            return monday, monday + timedelta(days=6)
+        return date.fromisoformat(first), date.fromisoformat(last or first)
+
+    rest = " | ".join(line.split(text)) if text in line else line
+    others = [found[0] for found in _DAY_OR_WEEK.finditer(rest)]
+    years = [found[0] for one in (text, *others) if (found := days(one, None))]
+    near = years[0] if years else date.today()
+    own = days(text, near)
+    return any(found is not None and (own is None or found[0] > own[1] or found[1] < own[0]) for found in (days(one, near) for one in others))
+
+
 def _number_before(text: str, gaps: set[int], at: int) -> bool:
     """Whether a number runs on into position `at` from the left: a digit stands before it, or a separator that follows a digit, with no
     white space between them in the line (`gaps`, see _spaced). White space right before `at` ends the number."""
@@ -909,12 +934,15 @@ class _ScanProof:
         is held to the plain match). A quantity must stand next to the unit the reading gives for the row, before or after it, with
         white space or without, when that unit stands on the line as a whole token (_stands_next_to), so that the 10 of "10 micron" is
         not the quantity of a row that says "6 st"; when the unit does not stand on the line, the quantity is held to the match of any
-        other number. This is the proof of a scan only: a PDF with text is proven as it was (_proven_source)."""
+        other number. A delivery date is not proven on a row that prints another day (_another_day): the day asked for beside the day
+        confirmed. This is the proof of a scan only: a PDF with text is proven as it was (_proven_source)."""
         if confidence < MIN_CONFIDENCE:
             return False
         if not (_stands_in(text, on_line) if field == "description" else _stands_whole(text, on_line, unit=field == "unit")):
             return False
         if field == "quantity" and unit and _stands_whole(unit, on_line, unit=True) and not _stands_next_to(text, unit, on_line):
+            return False
+        if field == "delivery_date" and row and _another_day(text, on_line):
             return False
         if not row or (code is not None and _stands_whole(code, on_line)):
             return True

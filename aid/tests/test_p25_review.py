@@ -368,7 +368,7 @@ def test_the_block_offers_keep_ask_unresolved_only(tmp_path, madeup_out):
         assert block.save.inputs == [block.radio, language_block, state_block]
         assert block.save.outputs == [block.note, called_handler(page, "show").outputs[8]]
         assert [f.fn.__name__ for f in block.then] == ["left_counted"]
-        titles = json.dumps({one: {decision: STRINGS[one][decision] for decision in ("confirm", "keep", "ask", "unresolved")}
+        titles = json.dumps({one: {decision: STRINGS[one][decision] for decision in ("confirm", "keep", "ask", "unresolved", "sent", "resend")}
                              for one in ("nl", "en")}, ensure_ascii=False)
         assert titles in look.PAGE_JS
 
@@ -384,10 +384,10 @@ def test_keep_on_the_block_lets_the_case_close(tmp_path, madeup_out):
     note, _ = block.save.fn("unresolved", "nl", state)
     assert close_case(c, d).status == "review"
     note, _ = block.save.fn("keep", "nl", state)
-    assert note["value"] == f"{STRINGS['nl']['row_saved']} {STRINGS['nl']['row_all_decided']}"
+    assert note["value"] == f"{STRINGS['nl']['row_saved']} {STRINGS['nl']['effect_keep']} {STRINGS['nl']['row_all_decided']}"
     assert {item_id: record["decision"] for item_id, record in _decisions(c).items()} == dict.fromkeys(LINE_1, "keep")
     [block] = blocks(page, state)
-    assert block.radio.value == "keep" and block.note.value == STRINGS["nl"]["row_saved"]
+    assert block.radio.value == "keep" and block.note.value == f"{STRINGS['nl']['row_saved']} {STRINGS['nl']['effect_keep']}"
     assert close_case(c, d).status == "closed"
 
 
@@ -491,3 +491,40 @@ def test_items_decided_one_by_one_show_the_block_decided(tmp_path, madeup_out):
     assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-open { display: none; }" in css
     assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-decided { display: inline-flex; }" in css
     assert close_case(c, d).status == "closed"
+
+
+def outgoing_of(page, state: dict, language: str = "nl"):
+    """The block with the id review-outgoing that the decision panel renders for the state (the fold of the message that closing sends)."""
+    from gradio.context import LocalContext
+    [renderable] = page.default_config.renderables
+    token = LocalContext.blocks_config.set(page.default_config)
+    try:
+        renderable.apply(state, language)
+    finally:
+        LocalContext.blocks_config.reset(token)
+    found = [one for one in page.default_config.blocks.values() if getattr(one, "elem_id", None) == "review-outgoing"]
+    return found[-1] if found else None
+
+
+def test_the_point_of_a_line_that_could_not_be_paired_shows_the_message_that_asking_sends(tmp_path, madeup_out):
+    """A case with only a point of an unpaired line, "Vragen" chosen on it: the page shows the fold with the message that the close
+    then sends (outgoing_messages), the choice's listener refreshes the fold, and the fold is empty when "Houden" is chosen."""
+    from html import escape
+
+    from aid.review.close import outgoing_messages
+    d, c = unsure_case(tmp_path, madeup_out)
+    d = d.model_copy(update={"settings": d.settings.model_copy(update={"supplier_emails": {"S10": "sales@s10.example.com"}})})
+    page = build_app(d)
+    from aid.review.app import decide
+    for item in LINE_1:
+        decide(c, item, "ask")
+    state = handler_of(page, "show").fn(c.case_id, "nl")[7]
+    fold = outgoing_of(page, state)
+    [sent] = outgoing_messages(c, d)
+    assert fold is not None and "Bericht dat bij afsluiten naar S10 gaat" in fold.value and escape(sent.message.subject) in fold.value
+    assert escape(sent.message.body.splitlines()[0]) in fold.value and "niet met zekerheid koppelen" in fold.value
+    assert [f for f in page.default_config.fns.values() if f.outputs == [fold] and f.trigger_after is not None]
+    for item in LINE_1:
+        decide(c, item, "keep")
+    state = handler_of(page, "show").fn(c.case_id, "nl")[7]
+    assert outgoing_of(page, state).value == ""

@@ -140,6 +140,8 @@ _CHIPS = "\n".join(f".chip.{name} {{ color: {tone.text}; background: {tone.tint}
 # class of a Markdown on its block and again on the text inside it. The figures line up where they are compared (tables, decision
 # rows, the list of In Exact invoeren, chips and the fold), and nowhere else, since in the PC's fallback faces they spread the
 # hyphens of a day ("16 - 11 - 2026").
+from aid.review.setup_css import SETUP_CSS          # noqa: E402
+
 PAGE_CSS = f"""
 /* the container cuts off what overflows sideways, as the page library's own overflow: hidden does, but makes no box that scrolls,
    so that a bar can stay at the top of the window while a list under it scrolls (position: sticky) */
@@ -452,7 +454,9 @@ RAIL_CSS = """
 #test-mode-chip { flex: 0 0 auto; width: auto; align-self: center; }
 .ia-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
 .ia-chip.tone-attention { color: var(--ia-attention); background: var(--ia-attention-tint); box-shadow: inset 0 0 0 1px var(--ia-attention); }
-.page-tabs { --ia-bar-name: 192px; --ia-bar-right: 396px; }
+.page-tabs { --ia-bar-name: 192px; --ia-bar-right: 340px; }
+@media (min-width: 1500px) { .page-tabs { --ia-bar-right: 448px; } }
+@media (min-width: 1600px) { .page-tabs { --ia-bar-right: 622px; } }
 .page-tabs > .tab-wrapper { position: relative; z-index: 2; height: 56px; width: max-content; max-width: calc(100% - var(--ia-bar-name) - var(--ia-bar-right)); margin: calc(-56px - var(--layout-gap)) 0 0 var(--ia-bar-name); padding: 0; border-bottom: 0; border-image: none; box-shadow: none; }
 .page-tabs > .tab-wrapper > .tab-container { height: 56px; align-items: center; flex-wrap: nowrap; background: none; }
 @media (max-width: 1279.98px) {
@@ -636,6 +640,7 @@ SUPPLIERS_CSS = """
 .ia-suppliers th.ia-col-lead { width: 88px; }
 .ia-suppliers th.ia-col-review { width: 64px; }
 .ia-suppliers th.ia-col-off { width: 108px; }
+.ia-suppliers th.ia-col-language { width: 104px; }
 .ia-suppliers-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
 .ia-suppliers-rules .ia-suppliers-yes { color: var(--ia-muted); }
 .ia-suppliers .ia-num { text-align: right; }
@@ -1013,11 +1018,16 @@ REVIEW_CSS = """
 #review-panel #review-gone { flex: none; padding: 12px 16px 0; }
 #review-panel #review-gone .prose p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
 #review-panel #review-case-title { flex: none; padding: 12px 16px 4px; }
+/* The notes and the entered values above the points (aid/review/notes_view.py): a block that keeps its height in the panel, whatever the panel holds below it,
+   and a long sentence that breaks inside the width. */
+#review-panel #review-entered { flex: none; min-height: fit-content; }
+#review-panel #review-entered .prose { overflow-wrap: break-word; }
 #review-panel #review-case-title .prose h2 { margin: 0; padding: 0; font-size: 18px; line-height: 24px; border: 0; box-shadow: none; }
 #review-panel #review-case-title .prose p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
 #review-panel #review-case { flex: none; gap: 8px; padding: 0 16px 8px; background: none; border: 0; border-radius: 0; box-shadow: none; }
 #review-panel #review-case > .block:has(.prose h2) { display: none; }
 #review-panel #review-case > .column { gap: 2px; min-width: 0; }
+#review-panel #review-case > .notice { flex: 0 0 auto; }
 #review-case-recheck { align-self: flex-start; width: auto; }
 #review-panel:has(#review-gone .prose p) #review-case-recheck { display: none; }
 #review-panel .row.decision-row { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 10px 0; border: 0; }
@@ -1035,6 +1045,35 @@ REVIEW_CSS = """
 /* What a point says of how its values were found (P31, Task 8): the pack size that converted its line, and a value read from a scan with the two
    readings of a value that the proof of the scan refused; text of a document, so a long word breaks at the edge. */
 #review-panel .decision-what .ia-point-pack, #review-panel .decision-what .ia-point-scan, #review-panel .decision-what .ia-point-check { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+/* The facts of a point (the facts round, aid/review/point_facts.py): one line of facts, the AI service's note, the verdict of a whole-case rule,
+   and one closed fold "Uitleg"; quiet, in the ink of a value, the AI's words in a grey quote. */
+#review-panel .decision-what .ia-point-facts, #review-panel .decision-what .ia-point-verdict { padding-left: 26px; overflow-wrap: break-word; color: var(--ia-ink); }
+#review-panel .decision-what .ia-point-fold, #review-panel .decision-what .ia-point-model { padding-left: 26px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .decision-what .ia-point-fold > summary, #review-panel .decision-what .ia-point-model > summary { cursor: pointer; color: var(--ia-ring); width: max-content; }
+#review-panel .decision-what .ia-point-fold > p, #review-panel .decision-what .ia-point-fold > div { margin: 2px 0 0; overflow-wrap: break-word; }
+#review-panel .ia-point-model { margin: 2px 0 0 26px; padding: 4px 8px; font-size: 13px; line-height: 18px; color: var(--ia-muted); border-left: 3px solid var(--ia-control); }
+#review-panel .decision-what .ia-point-fold .ia-point-model { margin-left: 0; }
+#review-panel .ia-model-title { display: block; font-size: 12px; }
+#review-panel .ia-model-text { white-space: pre-wrap; overflow-wrap: break-word; color: var(--ia-ink); font-style: italic; }
+#review-panel .ia-model-mismatch { margin: 2px 0 0; color: var(--ia-ink); }
+#review-panel .decision-row .wrap > label[data-key]::after { content: attr(data-key); margin-left: 4px; font-size: 10px; line-height: 12px; color: var(--ia-muted); vertical-align: super; }
+#review-panel .decision-row .wrap > label.selected[data-key]::after { color: var(--ia-on-accent); }
+#review-panel .decision-bulk { align-items: center; gap: 6px; padding: 6px 0; flex-wrap: wrap; }
+#review-panel[data-bulk='off'] .decision-bulk { display: none; }
+#review-panel .decision-bulk .block { min-width: 0; }
+#review-panel .decision-bulk button { flex: 0 0 auto; min-width: max-content; }
+#review-panel .decision-bulk .decision-bulk-title { flex: 1 0 100%; }
+#review-panel .decision-bulk .decision-bulk-title p { margin: 0; font-size: 13px; line-height: 18px; }
+#review-panel .decision-above ul { margin: 2px 0 0; padding-left: 20px; }
+#review-panel .ia-done { font-size: 13px; line-height: 18px; color: var(--ia-ink); }
+#review-panel .ia-done p { margin: 0; }
+#review-panel .decision-above { padding: 4px 0; }
+#review-panel .block.decision-above, #review-panel .decision-above > .html-container { padding-top: 0; padding-bottom: 0; }
+#review-panel .block.ia-shortcuts-mark { display: none; }
+/* The answer of a choice says what the choice will do, so it takes the whole width, under the tick of the article price and not beside it. */
+#review-panel .row.decision-foot > .form, #review-panel .row.decision-foot > .block.row-note { flex: 1 1 100%; }
+#review-panel .row.decision-foot .block.row-note .prose, #review-panel .row.decision-foot .block.row-note .prose * { font-size: 13px; line-height: 18px; font-weight: 500; }
+#review-panel .row.decision-foot label > span { font-size: 14px; line-height: 20px; }
 /* The field that places a document (P31, Task 11): the order and its reason are one long text; room for the arrow, and an ellipsis where it is cut. */
 #review-place-choice input { text-overflow: ellipsis; padding-right: 36px; }
 #review-panel p.ia-basis-note { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 18px; overflow-wrap: break-word; color: var(--ia-ink); }
@@ -1091,6 +1130,15 @@ REVIEW_CSS = """
 #review-panel .ia-reply-time { white-space: nowrap; }
 #review-panel .ia-reply-files-head { margin: 8px 0 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
 #review-panel .ia-reply-files { margin: 0; padding-left: 18px; font-size: 13px; line-height: 18px; color: var(--ia-ink); overflow-wrap: break-word; }
+#review-panel .ia-reply-question { margin: 0 0 4px; padding: 6px 12px; border-left: 4px solid var(--ia-line); }
+#review-panel .ia-reply-question-head { margin: 0 0 4px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .ia-reply-question .ia-reply-text { font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .ia-outgoing { margin: 8px 0 0; font-size: 14px; line-height: 20px; }
+#review-panel .ia-outgoing > summary { cursor: pointer; color: var(--ia-ink); }
+#review-panel .ia-outgoing-subject { margin: 6px 0 4px; font-size: 13px; line-height: 18px; color: var(--ia-muted); overflow-wrap: break-word; }
+#review-panel .ia-ai-note { margin: 10px 0 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .ia-ai-part { background: var(--ia-accent-tint); color: inherit; border: 1px solid var(--ia-muted); border-radius: var(--ia-radius-s); padding: 0 2px; }
+#review-panel .ia-sr { position: absolute; left: -200vw; white-space: nowrap; }
 /* The help beside a point (P31, part 12c): the closed fold of the other prices of a price's article, in the type of the fold "Bron"
    under it, and under a point "no lead time known for the supplier" or "no address for the supplier" a row of its own, indented
    as the point's text is, with the line that says what to do, the field and its button side by side, and the note of the press. */
@@ -1512,6 +1560,7 @@ OTHER_CSS = """
    of 1000 against the columns' 1, and the two parts under it are grids, which leave flex-grow aside. */
 .tabitem > .column:has(> #hand-table) { gap: 10px; }
 #hand-rows { display: none; }
+#hand-rows-set { display: none; }
 .form:has(> #hand-rows) { display: none; }
 #hand-lower ~ .block { display: none; }
 #hand-table > .html-container, #hand-copy > .html-container { padding: 0; }
@@ -1565,6 +1614,8 @@ OTHER_CSS = """
 #hand-pairs .container { display: flex; align-items: center; gap: 10px; }
 #hand-pairs .container > span { flex: 0 0 auto; margin: 0; font-weight: 400; color: var(--ia-muted); }
 #hand-pairs .container > .wrap { flex: 0 0 280px; width: 280px; }
+#hand-pairs > #hand-pricelist-download-note { flex: 1 1 100%; }                 /* one line under the row, not a column beside it */
+#hand-pricelist-download-note .prose p { margin: 0; max-width: none; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
 #hand-lower { flex: 0 0 216px; flex-wrap: nowrap; align-items: stretch; gap: 28px; min-height: 0; }
 #hand-lower > .column { min-height: 0; gap: 6px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--ia-line); }
 #hand-confirm-part { flex: 1.3 1 0; display: grid; grid-template-rows: minmax(0, 1fr); }
@@ -1732,6 +1783,49 @@ OTHER_CSS = """
 }
 """
 
+# The figures of the tab "Overzicht", in one block of their own (aid/review/activity.py, supplier_figures.py and habits.py draw the HTML that
+# these rules style): a table of numbers on the white card, its head in the quiet colour of the other tables, its numbers right-aligned in
+# figures of one width, a zero fainter than a count; the lists of reasons under it, one line to a reason with its number at the right; the
+# figures of one supplier, two lines to an ordinary row, with a quiet word beside the number of orders of a supplier with fewer than five and
+# the line under the table that says what it means; and a suggestion of a rule, a sentence with the room for the buyer's two buttons. Every
+# colour, corner and size is one the page has (the style variables --ia-*, 13 and 14 px type, 8 and 12 px corners). The block ends
+# BUYER_WORKSPACE_CSS, so that it stands in PAGE_CSS where the joins of the two rounds put the last lane.
+FIGURES_CSS = """
+.ia-fig { font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+.ia-fig-scroll { overflow-x: auto; scrollbar-width: thin; }
+.ia-fig-table { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; border-collapse: separate; border-spacing: 0;
+  font-variant-numeric: tabular-nums; }
+.ia-fig-table th, .ia-fig-table td { padding: 5px 10px; text-align: left; vertical-align: bottom; font-size: 14px; line-height: 20px; background: transparent;
+  border: 0; border-bottom: 1px solid var(--ia-line); }
+.ia-fig-table thead th { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-muted); background: var(--ia-tint);
+  border-bottom-color: var(--ia-line-strong); }
+.ia-fig-table tbody th { font-weight: 600; white-space: nowrap; color: var(--ia-ink); }
+.ia-fig-table th.ia-r, .ia-fig-table td.ia-r { text-align: right; }
+.ia-fig-table td.ia-zero { color: var(--ia-muted); }
+.ia-fig-table tbody tr:hover th, .ia-fig-table tbody tr:hover td { background: var(--ia-tint); }
+.ia-fig-block { max-width: 640px; margin: 16px 0 0; }
+.ia-fig-block h4 { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ia-ink); }
+.ia-fig-block ul { margin: 0; padding: 0; list-style: none; }
+.ia-fig-block li { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; border-bottom: 1px solid var(--ia-line); }
+.ia-fig-label { min-width: 0; overflow-wrap: break-word; }
+.ia-fig-count { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ia-fig-block p, p.ia-fig-none { margin: 0; color: var(--ia-muted); }
+.ia-fig-sup th, .ia-fig-sup td { vertical-align: top; }
+.ia-fig-sup tbody th { white-space: normal; overflow-wrap: break-word; }
+.ia-fig-line { min-width: 8rem; overflow-wrap: break-word; }
+.ia-fig-sup .ia-fig-line { min-width: 0; white-space: nowrap; }
+.ia-fig-line:first-child { font-weight: 600; }
+.ia-fig-line + .ia-fig-line { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+.ia-fig-few { font-size: 13px; font-weight: 400; color: var(--ia-muted); white-space: nowrap; }
+.ia-fig-period { margin: 0 0 8px; color: var(--ia-muted); }
+.ia-fig-note, .ia-fig-key { margin: 12px 0 0; color: var(--ia-muted); }
+.ia-fig-key + .ia-fig-note { margin-top: 4px; }
+.ia-fig-habit-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ia-fig-nowrap { white-space: nowrap; }
+.ia-fig-habit { padding: 10px 12px; color: var(--ia-ink); background: var(--ia-tint); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m);
+  overflow-wrap: break-word; }
+"""
+
 
 
 
@@ -1769,8 +1863,8 @@ BUYER_WORKSPACE_CSS = """
 #review-panel .ia-point-value > strong { font-size: 15px; font-variant-numeric: tabular-nums; }
 #review-panel .ia-point-arrow { align-self: center; color: var(--ia-muted); }
 #review-panel .ia-point-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-left: 26px; }
-#review-panel .ia-point-links .ia-point-source { padding-left: 0; }
-#review-panel .ia-point-links .ia-point-source[open] { flex-basis: 100%; }
+#review-panel .ia-point-links .ia-point-source, #review-panel .ia-point-links .ia-point-fold { padding-left: 0; }
+#review-panel .ia-point-links .ia-point-source[open], #review-panel .ia-point-links .ia-point-fold[open] { flex-basis: 100%; }
 #review-panel .ia-point-links summary { min-height: 26px; line-height: 26px; }
 .ia-review-link, .ia-show-evidence {
   min-height: 28px; padding: 2px 0; border: 0; background: none; color: var(--ia-ring);
@@ -1832,9 +1926,219 @@ BUYER_WORKSPACE_CSS = """
   #review-documents .ia-active-mark, #review-panel #review-case .decision-row.ia-active-point { outline: 2px solid Highlight; }
   .ia-review-link, .ia-show-evidence { color: LinkText; }
 }
+""" + FIGURES_CSS
+
+
+
+
+
+
+# lane of the tab Overzicht (package P32, part J), the orders that wait: its block at the end of the lanes of round 2
+OVERVIEW_CSS = """
+/* The tab Overzicht (aid/review/overview.py, aid/review/overview_tab.py): its parts stand one under the other in the width of the
+   window, each a title, one sentence that counts, a table of lines in a frame that scrolls inside itself (at most 336 px high, its
+   head fixed) and one sentence under it for what the list leaves out. A first delivery that has passed or is near has the
+   attention tone and its words; a sentence about a folder that could not be read has the tone and its icon too. The number of an
+   order is the copy button of the page (.ia-copy), whose answer is the line of the part (.ia-ov-said). A line opens on a press
+   (the button at its left, or the line itself): the open line is tinted, and under it stands one card, at most 760 px wide. The
+   card holds, for a changed order, what changed in one sentence for each change; the buttons that choose the language of the
+   message; its subject; the buttons, of which the one filled button is the link that opens the mail program; under them the
+   sentence about that link when there is something to say; and the text, in a box of at most 200 px that scrolls. While a line is
+   open its frame may be as high as 520 px (72 percent of the window), so that the card shows whole. What the buyer left out, or
+   has seen, stands in a fold under the list. The answer of a press is the note beside "Lijst vernieuwen" (#overview-note); that of
+   a press on a changed order is the line right above that list (#overview-changed-note). The
+   fold of the old orders (#overview-all, a closed accordion between the two parts) holds its help, the field for a date of 180 px
+   with its button beside it, and the line that says which day is left out. Every colour, corner and shadow is a style variable. */
+#overview-open > .html-container, #overview-changed > .html-container { padding: 0; }
+#overview-intro .prose p { margin: 0; max-width: none; font-size: 15px; line-height: 22px; color: var(--ia-muted); }
+#overview-head { align-items: center; flex-wrap: nowrap; gap: 12px; }
+#overview-head > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 32px; padding: 4px 12px; }
+#overview-head > .block { flex: 1 1 0; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+#overview-note .prose p, #overview-changed-note .prose p { margin: 0; max-width: none; font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+#overview-changed-note { scroll-margin-top: 12px; }
+#overview-changed-note:not(:has(p)) { margin-bottom: calc(0px - var(--layout-gap, 16px)); }   /* empty, it takes no room */
+.ia-ov { display: flex; flex-direction: column; gap: 8px; max-width: 1100px; margin: 0 0 12px; color: var(--ia-ink); font-size: 14px; line-height: 20px; }
+.ia-ov-title { margin: 8px 0 0; font-size: 19px; line-height: 26px; font-weight: 600; letter-spacing: -0.015em; color: var(--ia-ink); }
+.ia-ov-count { margin: 0; font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+.ia-ov-said { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ia-done); }
+.ia-ov-said:empty { display: none; }
+.ia-ov-said.refused { color: var(--ia-problem); }
+.ia-ov-scroll { max-height: 336px; background: var(--ia-surface); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); }
+.ia-ov-scroll:has(tr.ia-open) { max-height: min(520px, 72vh); }
+.ia-ov-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ia-ov-table th {
+  padding: 6px 10px; text-align: left; font-size: 13px; font-weight: 600; color: var(--ia-muted);
+  box-shadow: inset 0 -1px 0 var(--ia-line-strong); white-space: nowrap;
+}
+.ia-ov-table td { padding: 5px 10px; vertical-align: top; color: var(--ia-ink); white-space: nowrap; border-bottom: 1px solid var(--ia-line); }
+.ia-ov-table tbody tr:last-child td { border-bottom: 0; }
+.ia-ov-table th.ia-r, .ia-ov-table td.ia-r { text-align: right; }
+.ia-ov-table td.ia-ov-supplier { min-width: 140px; white-space: normal; overflow-wrap: break-word; }
+.ia-ov-table .ia-ov-toggle { width: 32px; padding-right: 0; }
+.ia-ov .ia-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; white-space: nowrap; border: 0; opacity: 0; }
+.ia-ov .ia-muted, .ia-ov-asked { color: var(--ia-muted); }
+.ia-ov-asked { display: block; font-size: 13px; line-height: 18px; }
+.ia-ov .tone-attention { color: var(--ia-attention); }
+.ia-ov-tag { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; vertical-align: top; }
+.ia-ov-tag .ia-icon, .ia-ov-left .ia-icon, .ia-ov-failed .ia-icon, .ia-ov-noaddress .ia-icon, .ia-ov-toolong .ia-icon {
+  flex: none; width: 14px; height: 14px;
+}
+.ia-ov-left, .ia-ov-cut { margin: 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+.ia-ov-left.tone-attention { display: flex; align-items: flex-start; gap: 6px; }
+.ia-ov-left.tone-attention .ia-icon { margin-top: 2px; }
+.ia-ov-failed {
+  display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 6px 10px; font-size: 14px; line-height: 20px;
+  color: var(--ia-problem); background: var(--ia-problem-tint); border-radius: var(--ia-radius-s);
+}
+.ia-ov-failed .ia-icon { margin-top: 3px; }
+.ia-ov-table tr.ia-ov-row[data-act] { cursor: pointer; }
+.ia-ov-table tr.ia-ov-row[data-act]:hover td { background: var(--ia-tint); }
+.ia-ov-table tr.ia-ov-row.ia-open td { background: var(--ia-accent-tint); border-bottom-color: transparent; }
+.ia-ov-open {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px 0; padding: 0;
+  color: var(--ia-muted); background: none; border: 1px solid transparent; border-radius: var(--ia-radius-s); cursor: pointer;
+}
+.ia-ov-open:hover { background: var(--ia-surface); border-color: var(--ia-control); }
+.ia-ov-open .ia-icon { width: 16px; height: 16px; }
+.ia-ov-open[aria-expanded="true"] .ia-icon { transform: rotate(90deg); }
+.ia-ov-table tr.ia-ov-detail td { padding: 0 10px 12px; white-space: normal; background: var(--ia-tint); border-bottom: 1px solid var(--ia-line); }
+.ia-ov-card {
+  display: flex; flex-direction: column; gap: 10px; max-width: 760px; padding: 12px 14px;
+  background: var(--ia-surface); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m);
+}
+.ia-ov-lead { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ia-ink); }
+.ia-ov-changes { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 0 20px; font-size: 14px; line-height: 20px; list-style: disc; }
+.ia-ov-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ia-ov-label { font-size: 13px; font-weight: 600; color: var(--ia-muted); }
+.ia-ov-subject { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
+.ia-ov-subject-text { min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+.ia-ov-text {
+  max-height: 200px; margin: 0; padding: 10px 12px; overflow: auto; font: inherit; font-size: 14px; line-height: 20px;
+  white-space: pre-wrap; overflow-wrap: break-word; color: var(--ia-ink); background: var(--ia-tint);
+  border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m);
+}
+.ia-ov-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ia-ov-button, .ia-ov-choice {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; font: inherit; font-size: 14px; font-weight: 600; line-height: 20px;
+  color: var(--ia-ink); text-decoration: none; background: var(--ia-surface); border: 1px solid var(--ia-control);
+  border-radius: var(--ia-radius-m); cursor: pointer;
+}
+.ia-ov-button:hover, .ia-ov-choice:hover { background: var(--ia-surface-2); border-color: var(--ia-muted); }
+.ia-ov-choice[aria-pressed="true"] { background: var(--ia-accent-tint); border-color: var(--ia-accent); }
+.ia-ov a.ia-ov-primary, .ia-ov a.ia-ov-primary:visited { color: var(--ia-on-accent); background: var(--ia-accent); border-color: var(--ia-accent); }
+.ia-ov a.ia-ov-primary:hover { background: var(--ia-accent-hover); border-color: var(--ia-accent-hover); }
+.ia-ov-button.copied { color: var(--ia-done); background: var(--ia-done-tint); border-color: var(--ia-done); }
+.ia-ov-button.refused { color: var(--ia-problem); background: var(--ia-problem-tint); border-color: var(--ia-problem); }
+.ia-ov-noaddress, .ia-ov-toolong { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 14px; line-height: 20px; }
+.ia-ov-noaddress .ia-icon, .ia-ov-toolong .ia-icon { margin-top: 3px; }
+#overview-all { max-width: 1100px; margin: 0 0 12px; }
+#overview-all-help .prose p { margin: 0; max-width: 70ch; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+#overview-all-row { align-items: flex-end; flex-wrap: wrap; gap: 8px 12px; }
+#overview-all-row > button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 40px; }
+#overview-all-row > .block { flex: 0 0 180px; min-width: 160px; }
+#overview-all-now .prose p { margin: 0; max-width: none; font-size: 15px; line-height: 22px; color: var(--ia-ink); }
+#overview-all-back { flex: 0 0 auto; align-self: flex-start; width: auto; min-width: 0; }
+.ia-ov-fold { margin: 0; }
+.ia-ov-fold > summary { padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--ia-ink); cursor: pointer; }
+.ia-ov-fold[open] > summary { margin-bottom: 8px; }
+/* "Een zaak terugvinden" (aid/review/overview_find.py): a title and one row (the field, the period, "Zoeken"); a search puts its results
+   under it in a frame of about ten rows that scrolls inside itself, and the case file of a pressed row in a card under them */
+#overview-find, #overview-found, #overview-case { gap: 8px; }
+#overview-find { max-width: 1100px; margin: 0 0 12px; }
+#overview-find-title .ia-ov { margin: 0; }
+#overview-find-row { align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+#overview-find-row > .block, #overview-find-row > button { flex: 0 0 auto; width: auto; min-width: 0; }
+#overview-find-row > #overview-find-text { flex: 0 1 400px; min-width: 300px; }
+#overview-find-row > button { min-height: 40px; }
+#overview-find-title > .html-container, #overview-found-list > .html-container, #overview-case-file > .html-container { padding: 0; }
+#overview-find-period, #overview-activity-by { margin: 0 -2px; padding: 0 2px; border-radius: var(--ia-radius-s); }
+#overview-found-list .ia-scroll { max-height: min(480px, 62vh); background: var(--ia-surface); border: 1px solid var(--ia-line);
+  border-radius: var(--ia-radius-m); }
+#overview-found-list tbody tr.ia-open td { background: var(--ia-accent-tint); }
+#overview-found-close, #overview-case-open, #overview-case-close, #overview-case-docs { flex: 0 0 auto; align-self: flex-start; width: auto;
+  min-width: 0; }
+#overview-case { padding: 12px 16px; background: var(--ia-surface); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-m); }
+#overview-case-head { justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
+#overview-case-note .prose p, #overview-case-unshown .prose p { margin: 0; max-width: none; font-size: 15px; line-height: 22px; }
+#overview-case-note .prose:empty, #overview-case-unshown .prose:empty { display: none; }
+/* the suggestions for a fixed rule (aid/review/overview_habits.py): each sentence with its two buttons beside it */
+#overview-habits { gap: 0; max-width: 1100px; }
+#overview-habits-list > .html-container { padding: 0; }
+.ia-ov-habits .ia-fig-habit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ia-ov-habits .ia-fig-habit p { flex: 1 1 460px; margin: 0; }
+/* the folds of the figures (aid/review/overview_figures.py), closed at first: their choices in one row, then the answer, the file and
+   the table */
+#overview-activity, #overview-suppliers { max-width: 1100px; }
+.ia-fig-row { align-items: flex-end; flex-wrap: wrap; gap: 8px 12px; }
+.ia-fig-row > .block, .ia-fig-row > button { flex: 0 0 auto; width: auto; min-width: 0; }
+.ia-fig-row > button { min-height: 40px; }
+.ia-fig-row > .form { flex: 0 0 auto; flex-wrap: nowrap; gap: 12px; }
+.ia-fig-row > .form > .block { flex: 0 0 auto; width: 140px; }
+.ia-fig-row > .form > #overview-suppliers-supplier { width: 260px; }
+#overview-activity-download, #overview-activity-more, #overview-suppliers-download { flex: 0 0 auto; align-self: flex-start; width: auto;
+  min-width: 0; }
+#overview-activity-fold .html-container, #overview-suppliers-fold .html-container { padding: 0; }
+#overview-activity-note .prose p, #overview-suppliers-note .prose p { margin: 0; max-width: none; font-size: 15px; line-height: 22px; }
+#overview-activity-note .prose:empty, #overview-suppliers-note .prose:empty { display: none; }
 """
 
-PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS + BUYER_WORKSPACE_CSS
+PAGE_CSS += FRAME_CSS + REVIEW_CSS + COMPACT_CSS + OTHER_CSS + BUYER_WORKSPACE_CSS + OVERVIEW_CSS
+
+
+
+
+
+# Find a case again (aid/review/finder.py and aid/review/dossier.py), one block of its own: the list of the cases a search found, in the form
+# of the table of the suppliers (a row to press, its button the name of the case, a chip for its state), and the case file (a title, a lead
+# and its parts, each under an h3, at most 760 px wide as the fields of a section are). Only the variables of the page and the sizes of its
+# other lists: 13, 14, 15 and 17 px type, 18, 20, 22 and 24 px lines, 6, 8 and 12 px corners.
+FIND_CSS = """
+.ia-find-scroll { overflow-x: auto; }
+.ia-find { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 20px; color: var(--ia-ink); }
+.ia-find th {
+  text-align: left; vertical-align: bottom; padding: 6px 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-muted);
+  background: var(--ia-tint); border-top: 1px solid var(--ia-line-strong); border-bottom: 1px solid var(--ia-line-strong);
+}
+.ia-find td { padding: 8px; vertical-align: top; border-bottom: 1px solid var(--ia-line); overflow-wrap: break-word; }
+.ia-find th.ia-col-day { width: 104px; }
+.ia-find th.ia-col-order { width: 38%; }
+.ia-find th.ia-col-state { width: 25%; }
+.ia-find tbody tr { cursor: pointer; }
+.ia-find tbody tr:hover { background: color-mix(in srgb, var(--ia-ink) 5%, transparent); }
+.ia-find-day { white-space: nowrap; color: var(--ia-muted); }
+.ia-find-order button {
+  all: unset; max-width: 100%; cursor: pointer; font-weight: 600; color: var(--ia-ink); border-radius: var(--ia-radius-s); overflow-wrap: break-word;
+}
+.ia-find-order button:focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 2px; }
+.ia-find-mark, .ia-find-hit, .ia-find-open { display: block; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+.ia-find-open { margin-top: 4px; font-weight: 600; color: var(--ia-attention); }
+.ia-find-state .chip { max-width: 100%; }
+.ia-find-note { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
+.ia-dossier { max-width: 760px; color: var(--ia-ink); }
+.ia-dossier-title {
+  margin: 0 0 6px; padding: 0 0 8px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ia-ink);
+  border-bottom: 1px solid var(--ia-line); overflow-wrap: break-word;
+}
+.ia-dossier-lead { margin: 0 0 12px; font-size: 15px; line-height: 22px; color: var(--ia-ink); overflow-wrap: break-word; }
+.ia-dossier-part { margin: 0; padding: 12px 0 4px; border-top: 1px solid var(--ia-line); }
+.ia-dossier-part h3 { margin: 0 0 6px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ia-ink); }
+.ia-dossier-part p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--ia-ink); overflow-wrap: break-word; }
+.ia-dossier-list { margin: 0 0 8px; padding-left: 20px; font-size: 14px; line-height: 20px; color: var(--ia-ink); overflow-wrap: break-word; }
+.ia-dossier-list li { margin: 0 0 8px; }
+.ia-dossier-list .ia-dossier-list { margin: 4px 0 0; }
+.ia-dossier-list .ia-dossier-list li { margin: 0 0 2px; }
+.ia-dossier-reply {
+  margin: 0 0 8px; padding: 0 0 0 12px; font-size: 14px; line-height: 20px; color: var(--ia-ink); border-left: 4px solid var(--ia-line);
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+.ia-nowrap { white-space: nowrap; }
+.ia-dossier-part p.ia-dossier-unreadable, p.ia-dossier-unreadable {
+  margin: 0 0 8px; padding: 8px 12px; font-size: 14px; line-height: 20px; color: var(--ia-muted); background: var(--ia-tint);
+  border-left: 4px solid var(--ia-control); border-radius: var(--ia-radius-s);
+}
+"""
+PAGE_CSS += FIND_CSS
+PAGE_CSS = SETUP_CSS + PAGE_CSS               # the set-up parts of the settings tab (aid/review/setup_css.py), before the rest
 
 # Run once by gradio when the page has loaded. It names the page's language on <html> (nl, and en while English is chosen; gradio's
 # own page says en), so that a screen reader and the browser read the page in its language; and it marks each answer line
@@ -2155,7 +2459,7 @@ PAGE_JS = PAGE_JS.replace("__RAIL__", json.dumps({language: words["settings_tab"
 # the list apart). It does so at the load, whenever the page renders anew, at a choice and at the language switch, and leaves what
 # is right as it is, so that its own change does not call it again without end. The headings are elements of the script, outside
 # the radio's own labels, which it never changes.
-_REVIEW_WORDS = {language: {"titles": {decision: words[decision] for decision in ("confirm", "keep", "ask", "unresolved")},
+_REVIEW_WORDS = {language: {"titles": {decision: words[decision] for decision in ("confirm", "keep", "ask", "unresolved", "sent", "resend")},
                             "groups": {"review": words["state:review"], "failed": words["state:failed"], "look": words["state:look"],
                                        "gone": words["review_list_gone"]},
                             "pages": {"one": words["review_pages_one"], "many": words["review_pages"]},
@@ -2295,6 +2599,14 @@ _REVIEW_JS = """
       if (title && label.getAttribute('title') !== title) label.setAttribute('title', title);
       if (title && input.getAttribute('aria-description') !== title) input.setAttribute('aria-description', title);
     });
+    const keyed = !!document.getElementById('ia-shortcuts-on');         // the setting review_shortcuts: the digits stand on the choices
+    const digits = { confirm: '1', keep: '2', ask: '3', unresolved: '4' };
+    document.querySelectorAll('#review-panel .decision-row .wrap > label').forEach((label) => {
+      const input = label.querySelector('input');
+      const digit = keyed && input ? digits[input.value] : null;
+      if (digit && label.dataset.key !== digit) label.dataset.key = digit;
+      if (!digit && label.dataset.key) delete label.dataset.key;
+    });
     document.querySelectorAll('#review-panel .decision-row').forEach((row) => {
       // the full sentence of the choice that has the keyboard's focus, as a line under the control (the style rules show it)
       const control = row.querySelector('fieldset');
@@ -2306,6 +2618,19 @@ _REVIEW_JS = """
       const short = checked && checked.parentElement.querySelector('span');
       if (word && short && word.textContent !== short.textContent) word.textContent = short.textContent;
     });
+    // the row above the points counts the points without a choice (a single choice does not draw it again), and goes below two
+    const above = document.querySelector('#review-panel .decision-bulk');
+    const panel = document.getElementById('review-panel');
+    let gone = false;
+    if (above) {
+      const left = Array.from(document.querySelectorAll('#review-panel .decision-row')).filter((row) => !row.querySelector('.wrap > label > input:checked')).length;
+      const said = above.querySelector('.decision-bulk-title p');
+      if (said && left > 1 && said.textContent !== said.textContent.replace(/[0-9]+/, left)) said.textContent = said.textContent.replace(/[0-9]+/, left);
+      gone = left < 2;
+    }
+    // the mark stands on the panel: the page library uses the element of the row again for a point of the next case, and a style on it
+    // would hide that point
+    if (panel && gone !== (panel.dataset.bulk === 'off')) { if (gone) panel.dataset.bulk = 'off'; else delete panel.dataset.bulk; }
     // each document frame names its pages after its label, and fades at its foot while its pages run on under it (gate of round 2)
     const pageWords = reviewWords[reviewLanguage()].pages;
     document.querySelectorAll('#review-documents .doc-view').forEach((frame) => {
@@ -2380,6 +2705,26 @@ _REVIEW_JS = """
   document.addEventListener('focusin', reviewLaidOut, true);
   document.addEventListener('focusout', () => setTimeout(reviewLaidOut, 0), true);
   document.addEventListener('load', reviewLaidOut, true);              // a page of a document drawn: its frame may run on now
+  // the keys 1 to 4 choose Overnemen, Houden, Vragen and Onopgelost on the first open point, while no text field has the focus and only with
+  // the setting review_shortcuts; the buttons stay the way in for everyone else
+  // one press decides one point (a held key repeats), and only a point that is on the screen (not while another tab is shown)
+  document.addEventListener('keydown', (event) => {
+    if (!document.getElementById('ia-shortcuts-on') || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const value = { '1': 'confirm', '2': 'keep', '3': 'ask', '4': 'unresolved' }[event.key];
+    const at = event.target;
+    if (!value || (at instanceof HTMLElement && (at.isContentEditable || at.matches('textarea, select, input:not([type=radio]):not([type=checkbox]):not([type=button])')))) return;
+    const open = Array.from(document.querySelectorAll('#review-panel .decision-row')).find((row) => !row.querySelector('.wrap > label > input:checked'));
+    const choice = open && open.getClientRects().length && open.querySelector('.wrap > label > input[value="' + value + '"]');
+    if (!choice) return;
+    event.preventDefault();
+    choice.click();
+  }, true);
+  // a fold of the panel that a press opens comes into view: the message that goes out stands under the last point, at the foot of the panel
+  document.addEventListener('click', (event) => {
+    const summary = event.target instanceof Element && event.target.closest('#review-panel summary');
+    const fold = summary && summary.parentElement;
+    if (fold) requestAnimationFrame(() => requestAnimationFrame(() => { if (fold.open) fold.scrollIntoView({ block: 'nearest' }); }));
+  }, true);
   // the arrow keys in the case list, as in a radio group of the browser: the case above or under (Home and End the first and the
   // last) takes the focus and is chosen, by a click on its radio, which the list's input listener answers as a pick
   document.addEventListener('keydown', (event) => {
@@ -2419,14 +2764,51 @@ PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _REVIEW_JS + "}\n"
 # they are. It asks the server nothing itself.
 _OTHER_JS = """
   // round 2, Task 5 (the other tabs): the table of "In Exact invoeren" and the hidden group of today (see look.py above _OTHER_JS)
-  const hand = { mine: new Set(), read: null };
+  const hand = { mine: new Set(), read: null, want: null, due: false, turn: 0, cleared: 0, pressed: null };
   const handGroup = () => new Map(Array.from(document.querySelectorAll('#hand-rows input[type="checkbox"]')).map((box) => [box.name, box]));
-  const handTicks = () => Array.from(document.querySelectorAll('#hand-table input.ia-hand-tick'));
-  const handSet = (box, on) => {
-    if (!box || box.checked === on) return;
-    box.checked = on;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    box.dispatchEvent(new Event('change', { bubbles: true }));
+  const handTicks = () => Array.from(document.querySelectorAll('#hand-table input.ia-hand-tick')).filter((tick) => !tick.closest('.ia-filtered'));
+  // the values that are ticked: what was last set, until the hidden group shows it, and then the group's own boxes
+  const handChecked = (group) => hand.want || new Set(Array.from(group.values()).filter((box) => box.checked).map((box) => box.name));
+  // sets the group to these ticks in one event, however many boxes change: the whole list goes to the listener of #hand-rows-set
+  const handPush = () => {
+    if (hand.due) return;
+    hand.due = true;
+    setTimeout(() => {
+      hand.due = false;
+      const proxy = document.querySelector('#hand-rows-set textarea, #hand-rows-set input');
+      if (!hand.want || !proxy) return;
+      window.iaHandTicked = Array.from(handGroup().keys()).filter((value) => hand.want.has(value));
+      hand.turn += 1;
+      proxy.value = String(hand.turn);
+      proxy.dispatchEvent(new Event('input', { bubbles: true }));
+    }, 0);
+  };
+  const handSet = (values, on) => {
+    const group = handGroup();
+    const want = new Set(handChecked(group));
+    values.forEach((value) => {
+      if (!group.has(value)) return;
+      if (on) want.add(value); else want.delete(value);
+    });
+    hand.want = want;
+    handPush();
+  };
+  // ticks or unticks the steps of these tick boxes, as the buyer did it himself
+  const handMany = (ticks, on) => {
+    const values = ticks.map((tick) => tick.dataset.value);
+    values.forEach((value) => (on ? hand.mine.add(value) : hand.mine.delete(value)));
+    hand.cleared = 0;
+    handSet(values, on);
+    handSync();
+  };
+  // "Selectie wissen": every tick goes, also of a row or block the search hides, and the page says how many of those there were
+  window.iaHandClear = () => {
+    const checked = handChecked(handGroup());
+    const hidden = Array.from(document.querySelectorAll('#hand-table .ia-filtered input.ia-hand-tick')).filter((tick) => checked.has(tick.dataset.value));
+    hand.mine.clear();
+    handSet(Array.from(checked), false);
+    hand.cleared = hidden.length;
+    handSync();
   };
   const handSync = () => {
     const frame = document.querySelector('#hand-table .ia-hand-frame');
@@ -2441,18 +2823,20 @@ _OTHER_JS = """
         moved.forEach((old) => old.remove());
       }
     }
-    let group = handGroup();
+    const group = handGroup();
     if (frame && frame.dataset.read !== hand.read) {
       hand.read = frame.dataset.read;
-      Array.from(hand.mine).forEach((value) => (group.has(value) ? handSet(group.get(value), true) : hand.mine.delete(value)));
-      group = handGroup();
+      hand.want = null;
+      Array.from(hand.mine).forEach((value) => { if (!group.has(value)) hand.mine.delete(value); });
+      if (hand.mine.size) handSet(Array.from(hand.mine), true);
     }
+    if (hand.want && Array.from(group.values()).every((box) => box.checked === hand.want.has(box.name))) hand.want = null;
+    const checked = handChecked(group);
     const ticks = handTicks();
     let ticked = 0;
-    ticks.forEach((tick) => {
-      const box = group.get(tick.dataset.value);
-      const on = Boolean(box && box.checked);
-      if (on) ticked += 1;
+    document.querySelectorAll('#hand-table input.ia-hand-tick').forEach((tick) => {       // a row the search hides too
+      const on = checked.has(tick.dataset.value);
+      if (on && !tick.closest('.ia-filtered')) ticked += 1;
       if (tick.checked !== on) tick.checked = on;
       const row = tick.closest('tr');
       if (row) row.classList.toggle('ia-ticked', on);
@@ -2471,23 +2855,29 @@ _OTHER_JS = """
     all.indeterminate = ticked > 0 && ticked < ticks.length;
   };
   const handLater = () => setTimeout(handSync, 0);
+  // a press that disables its button would drop the focus to the top of the page: it goes to the answer of the press instead
+  const handSaid = () => ((document.getElementById('hand-note') || {}).textContent || '').trim();
+  const handFocus = () => {
+    const press = hand.pressed;
+    const note = document.getElementById('hand-note');
+    if (!press || !note) return;
+    const lost = !document.activeElement || document.activeElement === document.body || (document.activeElement === press.button && press.button.disabled);
+    if (!lost || !handSaid() || (handSaid() === press.said && !press.button.disabled)) return;
+    hand.pressed = null;
+    note.tabIndex = -1;
+    note.focus({ preventScroll: true });
+  };
+  new MutationObserver(handFocus).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+  document.addEventListener('focusin', (event) => { if (hand.pressed && event.target !== hand.pressed.button) hand.pressed = null; }, true);
   handSync();
   new MutationObserver(handSync).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('change', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    const noted = (value, on) => (on ? hand.mine.add(value) : hand.mine.delete(value));
     if (target.matches('#hand-table input.ia-hand-tick')) {
-      noted(target.dataset.value, target.checked);
-      handSet(handGroup().get(target.dataset.value), target.checked);
-      handLater();
+      handMany([target], target.checked);
     } else if (target.matches('#hand-tick-all-box')) {
-      const group = handGroup();
-      handTicks().forEach((tick) => {
-        noted(tick.dataset.value, target.checked);
-        handSet(group.get(tick.dataset.value), target.checked);
-      });
-      handLater();
+      handMany(handTicks(), target.checked);
     } else if (target.closest('#hand-rows')) {
       handLater();
     }
@@ -2495,7 +2885,11 @@ _OTHER_JS = """
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    if (target.closest('#hand-actions .row > button, #hand-pairs button, #hand-done-row button')) hand.mine.clear();
+    const pressed = target.closest('#hand-actions .row > button, #hand-pairs button, #hand-done-row button');
+    if (pressed) {
+      hand.mine.clear();
+      hand.pressed = { button: pressed, said: handSaid() };
+    }
     const press = target.closest('#hand-table button[data-copy]');
     if (!press) return;
     event.preventDefault();
@@ -2521,3 +2915,14 @@ _OTHER_JS = """
   });
 """
 PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + _OTHER_JS + "}\n"
+
+# the blocks of the tab "In Exact invoeren" (switch hand_helpers): their script, in a module of their own (their rules ride in the head of the
+# tab, _hand_tab of aid/review/page.py)
+from aid.review import order_blocks_look  # noqa: E402
+
+PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + order_blocks_look.JS + "}\n"
+
+# another section of the settings tab opens at its top (aid/review/rail.py)
+from aid.review.rail import SECTION_TOP_JS  # noqa: E402
+
+PAGE_JS = PAGE_JS[:PAGE_JS.rindex("}")] + SECTION_TOP_JS + "}\n"

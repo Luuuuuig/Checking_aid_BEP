@@ -192,7 +192,7 @@ from aid.case import Case, _write_json, find_cases_by_hash, load_case, sha256_fi
 from aid.comparison import Findings, Flag
 from aid.execution.by_hand import FOLDER as PREPARED, KINDS as LIST_KINDS, changes, held_now, place_of, same_value
 from aid.execution.writer import LOG_FILE as WRITE_LOG_FILE, WriteLog, WriteLogEntry
-from aid.messaging import MESSAGES, SENT_FILE
+from aid.messaging import MESSAGES, SENT_FILE, may_have_sent
 from aid.notify import review_link
 from aid.pipeline import GUESSED_CART, LOOKS, RESULT_FILE, UNREAD_LIST, CaseResult, Deps, _waits_for_the_buyer, record_dispositions, run_case
 from aid.po_store import PoStore, PoVersion
@@ -467,7 +467,7 @@ def _acted(case: Case) -> bool:
     sent, an undo, or a close that closed it or carried something out. A press of the close button that left the case in review
     and carried nothing out (no item decided) is no act: its record holds the status review, no item carried out, no write and no
     message. Raises what reading the case's files raises."""
-    if _written(case.root / WRITE_LOG_FILE) or _written(case.root / DECISIONS_FILE) or (case.root / MESSAGES / SENT_FILE).exists():
+    if _written(case.root / WRITE_LOG_FILE) or _written(case.root / DECISIONS_FILE) or (case.root / MESSAGES / SENT_FILE).exists() or may_have_sent(case):
         return True
     return any(record.get("action") != "close" or record.get("status") != "review" or record.get("carried_out")
                or record.get("write_entries") or record.get("messages") for record in _close_records(case))

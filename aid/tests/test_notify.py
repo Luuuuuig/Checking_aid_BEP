@@ -84,7 +84,7 @@ def test_dutch_writes():
         "Behandelde zaken", f"- {closed.digest_line}",
         f"    - prijs regel 1: 12,50 → 12,70 [ongedaan maken]({links['e1']})",
         f"    - aantal regel 1: 2,5 → 3 [ongedaan maken]({links['e2']})",
-        f"    - levertijd regel 1: 2026-11-16 → 2026-W48 [ongedaan maken]({links['e3']})",
+        f"    - leverdatum regel 1: 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026 [ongedaan maken]({links['e3']})",
         "    - artikelprijs KM-1001: onbekend → 12,70 (voorbereid)",
         "    - status: Besteld → Bevestigd (mislukt)",
         f"    - bijlage MU01_conf.pdf [ongedaan maken]({links['e6']})"]
@@ -108,7 +108,7 @@ def test_english_digest():
     assert block(d.text, "Handled cases")[1:3] == [f"- {closed.digest_line}", f"    - price line 1: 1234.50 → 1240.00 [undo]({undo_link(ENGLISH, closed.case_id, 'e1')})"]
     assert block(d.text, "Handled cases")[3:6] == [f"    - quantity line 1: 2.5 → 3 [undo]({undo_link(ENGLISH, closed.case_id, 'e2')})",
                                                     "    - article price KM-1001: 12.50 → 12.70 (prepared)",
-                                                    "    - delivery date line 1: 2026-11-16 → 2026-11-20 (failed)"]
+                                                    "    - delivery date line 1: 16-11-2026 → 20-11-2026 (failed)"]
     assert block(d.text, "Waiting for you")[1:] == [f"- PO 250107 (S07): [review]({review_link(ENGLISH, review.case_id)})", "    - New supplier"]
     assert block(d.text, "Question sent to the supplier")[1:] == ["- PO 250106 (S06): missing or extra line"]
     assert block(d.text, "Failed")[1:] == ["- PO unknown: ReaderError: no template for scan.pdf"]
@@ -504,3 +504,15 @@ def test_a_reply_a_skipped_scan_and_a_scan_that_failed_at_reading_have_their_lab
         assert f"{escape(label)}</li>" in d.html
     assert "text layer" not in d.text + d.html and "more detail" not in d.text + d.html and "class unknown" not in d.text + d.html
     assert "    - supplier answered: read the reply" not in d.text.splitlines()          # the reason as the records hold it
+
+
+def test_the_digest_names_a_standard_charge_as_a_prepared_new_line_in_both_languages():
+    """A standard charge (kind po_line_add) is a prepared change: "regel toevoegen Transportkosten: 45,00 (voorbereid)", and in English "add line
+    Transportkosten: 45.00 (prepared)", counted with the prepared changes of the case line."""
+    add = entry("po_line_add", None, "45.00", entry_id="e1").model_copy(update={"status": "prepared"})
+    add = changed(add, line_id=None, description="Transportkosten", quantity="1")
+    for settings, words in ((SETTINGS, "    - regel toevoegen Transportkosten: 45,00 (voorbereid)"),
+                            (ENGLISH, "    - add line Transportkosten: 45.00 (prepared)")):
+        closed = case_result("250101_20261118T090000", "closed", writes=[add], supplier="S01", language=settings.language)
+        d = build_digest([closed], [], settings, DAY)
+        assert words in d.text.splitlines() and "1 " in closed.digest_line

@@ -16,6 +16,7 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 from openpyxl import Workbook
+import pypdfium2 as pdfium
 from PIL import Image, ImageChops
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
@@ -35,7 +36,7 @@ from aid.readers.supplier_parser import load_templates
 from aid.sources import mailbox
 from aid.sources.mailbox import (CASE_ID_TRIES, CONTEXT_CHARS, FOUND_HELD_NUMBER, KEYWORDS, NO_ORDER_LINES, NOT_AN_EXPORT, TITLE_CLASSES,
                                  TITLE_LINES,
-                                 ScanResult, classify_attachment, extract_eml, find_po_numbers, held_numbers, open_free, reply_address,
+                                 SMALL_PICTURE, ScanResult, classify_attachment, extract_eml, find_po_numbers, held_numbers, open_free, reply_address,
                                  scan_folder, sender_of, titled_confirmation)
 from aid.tests.conftest import REPO_ROOT, SETTINGS
 from aid.tests.fakes import FakeDecider
@@ -2864,7 +2865,7 @@ def test_a_scan_opens_its_case_with_its_copy_when_scan_reading_is_on(tmp_path, m
 
 
 def test_a_scan_stays_with_the_buyer_when_scan_reading_is_off(tmp_path, madeup_out, monkeypatch):
-    """With scan_reading off, as it is by default, nothing of the intake changes: a scan is a review item ("no text layer; class
+    """With scan_reading off nothing of the intake changes: a scan is a review item ("no text layer; class
     unknown"), a JPEG file is a file of a type that is not read, no document is looked at for pictures, and no page is read with OCR."""
     def looked_at(path):
         raise AssertionError("a document was looked at for pictures")
@@ -2882,6 +2883,154 @@ def test_a_scan_stays_with_the_buyer_when_scan_reading_is_off(tmp_path, madeup_o
     assert [item["file"] for item in review_items(tmp_path)] == ["MU05_conf.pdf", "s01_sharp_MU01.pdf"] and case_names(tmp_path) == []
     assert sorted(path.name for path in (inbox / "processed").iterdir()) == ["MU05_conf.pdf", "s01_sharp_MU01.pdf", "s05_photo_MU10.jpg"]
     assert not (tmp_path / "cases" / "tmp").exists() and engine.reads == 0
+
+
+def test_a_pc_without_text_recognition_leaves_a_scan_to_the_buyer_with_the_setting_on(tmp_path, madeup_out, monkeypatch):
+    """scan_reading is on by default (22 December 2026). A PC that lacks the packages of the text recognition works as with the setting off: a scan
+    is a review item and a photo a file of a type that is not read, never an error that comes back at each pass."""
+    monkeypatch.setattr("aid.readers.ocr_text.installed", lambda: False)
+    engine = forbid(monkeypatch)
+    store_with(tmp_path, madeup_out, "MU05", "MU10")
+    inbox = inbox_of(tmp_path)
+    put(inbox, madeup_out / "MU05_conf.pdf")
+    put(inbox, PRACTICE / "s05_photo_MU10.jpg")
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and r.skipped == [("MU05_conf.pdf", "no text layer; class unknown"), ("s05_photo_MU10.jpg", "unsupported file type: .jpg")]
+    assert list(inbox.glob("*.*")) == [] and engine.reads == 0
+
+
+def test_text_recognition_that_does_not_start_leaves_a_scan_to_the_buyer(tmp_path, madeup_out, monkeypatch):
+    """The packages are there and Windows refuses one of their files (a blocked DLL): the import fails. That too is a PC without the text
+    recognition, and no scan stays in the inbox as an error at each pass."""
+    import builtins
+    real = builtins.__import__
+
+    def refused(name, *args, **kwargs):
+        if name.split(".")[0] == "onnxruntime":
+            raise ImportError("DLL load failed while importing onnxruntime_pybind11_state")
+        return real(name, *args, **kwargs)
+    ocr_text.starts.cache_clear()
+    monkeypatch.setattr(builtins, "__import__", refused)
+    try:
+        assert ocr_text.installed() and not ocr_text.starts() and not ocr_text.reads_scans(SCAN_ON)
+        store_with(tmp_path, madeup_out, "MU05")
+        inbox = inbox_of(tmp_path)
+        put(inbox, madeup_out / "MU05_conf.pdf")
+        r = scan(tmp_path, inbox, settings=SCAN_ON)
+        assert r.skipped == [("MU05_conf.pdf", "no text layer; class unknown")] and [item["file"] for item in review_items(tmp_path)] == ["MU05_conf.pdf"]
+        assert list(inbox.glob("*.*")) == []
+    finally:
+        ocr_text.starts.cache_clear()
+
+
+def test_a_small_picture_beside_a_confirmation_is_skipped_quietly_and_a_picture_alone_is_not(tmp_path, madeup_out, monkeypatch):
+    """The logo under an e-mail is too small to be a page: no text recognition, no item for the buyer. When it is all the e-mail holds, the
+    buyer looks at it, and so at a small picture that somebody gives by hand."""
+    engine = forbid(monkeypatch)
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    logo = tmp_path / "image001.jpg"
+    Image.new("RGB", (260, 90), "white").save(logo)
+    png = tmp_path / "logo.png"
+    Image.new("RGB", (780, 300), "white").save(png)
+    write_eml(inbox / "m.eml", attachments=[madeup_out / "MU01_conf.pdf", logo, png])
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert len(r.new_cases) == 1 and r.skipped == [("m.eml/image001.jpg", SMALL_PICTURE), ("m.eml/logo.png", SMALL_PICTURE)]
+    assert review_items(tmp_path) == [] and engine.reads == 0
+
+
+@pytest.mark.parametrize("other", ["logo", "logo and terms"])
+def test_a_confirmation_sent_as_a_small_screenshot_beside_a_logo_is_read(tmp_path, madeup_out, ocr, other):
+    """A buyer of the supplier pastes a screenshot of the confirmation in the e-mail, 700 pixels wide, above the logo of the signature. No other part
+    of the e-mail can be the confirmation, so the screenshot is read as any picture is, and the logo is skipped. A Word file beside them is no
+    document the aid reads and changes nothing."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    page = pdfium.PdfDocument(str(madeup_out / "MU01_conf.pdf"))[0].render(scale=1.6).to_pil().convert("RGB")
+    shot = page.crop((0, 0, 790, 560))
+    assert max(shot.size) < 800
+    shot.save(tmp_path / "image002.png")
+    Image.new("RGB", (260, 90), "white").save(tmp_path / "image001.png")
+    files = [tmp_path / "image002.png", tmp_path / "image001.png"]
+    if other == "logo and terms":
+        (tmp_path / "terms.docx").write_bytes(b"x")
+        files.append(tmp_path / "terms.docx")
+    write_eml(inbox / "m.eml", subject="Orderbevestiging 250101", attachments=files)
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert len(r.new_cases) == 1 and r.new_cases[0].startswith("250101_") and review_items(tmp_path) == []
+    assert ("m.eml/image001.png", SMALL_PICTURE) in r.skipped and "m.eml/image002.png" not in [name for name, _ in r.skipped]
+
+
+def terms_pdf(path: Path) -> Path:
+    from reportlab.pdfgen import canvas
+
+    page = canvas.Canvas(str(path))
+    for n, text in enumerate(("Algemene voorwaarden", "Artikel 1. Toepasselijkheid", "Deze voorwaarden gelden voor elke levering.", "Artikel 2. Betaling binnen 30 dagen.")):
+        page.drawString(50, 780 - 20 * n, text)
+    page.save()
+    return path
+
+
+@pytest.mark.parametrize("beside", ["terms", "banner"])
+def test_a_confirmation_on_a_small_screenshot_is_read_when_no_other_part_of_the_e_mail_is_one(tmp_path, madeup_out, ocr, beside):
+    """790 pixels wide, beside a PDF of terms or the wide banner of a signature: neither is the confirmation, so the screenshot is read."""
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    page = pdfium.PdfDocument(str(madeup_out / "MU01_conf.pdf"))[0].render(scale=1.6).to_pil().convert("RGB")
+    page.crop((0, 0, 790, 560)).save(tmp_path / "image001.png")
+    if beside == "terms":
+        other = terms_pdf(tmp_path / "voorwaarden.pdf")
+    else:
+        other = tmp_path / "image002.png"
+        Image.new("RGB", (1000, 160), "navy").save(other)
+    write_eml(inbox / "m.eml", subject="Orderbevestiging 250101", attachments=[tmp_path / "image001.png", other])
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert [name[:7] for name in r.new_cases] == ["250101_"] and "m.eml/image001.png" not in [name for name, _ in r.skipped]
+
+
+@pytest.mark.parametrize("words, item", [("", False), ("S01 b.v. www.example.com", False), ("tekst " * 40, True)], ids=["a logo", "a logo with words", "a page of text"])
+def test_a_larger_logo_beside_terms_is_no_work_for_the_buyer_and_a_page_of_text_is(tmp_path, madeup_out, ocr, words, item):
+    """600 pixels wide beside a PDF that is no confirmation: it is read, and what holds a few words is the logo it looks like."""
+    from PIL import ImageDraw, ImageFont
+
+    inbox = inbox_of(tmp_path)
+    logo = Image.new("RGB", (600, 500), "white")
+    for n in range(0, len(words.split()), 5):
+        ImageDraw.Draw(logo).text((20, 20 + 10 * n), " ".join(words.split()[n:n + 5]), fill="black", font=ImageFont.load_default(24))
+    logo.save(tmp_path / "image001.png")
+    write_eml(inbox / "m.eml", subject="Voorwaarden", attachments=[tmp_path / "image001.png", terms_pdf(tmp_path / "voorwaarden.pdf")])
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert r.new_cases == [] and ("m.eml/voorwaarden.pdf", "other") in r.skipped
+    assert ("m.eml/image001.png", "no text layer; class unknown" if item else SMALL_PICTURE) in r.skipped and len(review_items(tmp_path)) == item
+
+
+def test_a_screenshot_beside_a_confirmation_that_is_known_already_is_skipped(tmp_path, madeup_out, monkeypatch):
+    """The same confirmation sent once more, with a logo of 600 pixels: the document of the e-mail is the one a case holds."""
+    engine = forbid(monkeypatch)
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    Image.new("RGB", (600, 200), "white").save(tmp_path / "image001.png")
+    write_eml(inbox / "a.eml", attachments=[madeup_out / "MU01_conf.pdf"])
+    assert len(scan(tmp_path, inbox, settings=SCAN_ON).new_cases) == 1
+    write_eml(inbox / "b.eml", attachments=[tmp_path / "image001.png", madeup_out / "MU01_conf.pdf"])
+    r = scan(tmp_path, inbox, settings=SCAN_ON, now=NOW + timedelta(hours=1))
+    assert sorted(r.skipped) == [("b.eml/MU01_conf.pdf", "duplicate"), ("b.eml/image001.png", SMALL_PICTURE)] and engine.reads == 0
+
+
+def test_a_scan_with_the_line_of_a_scanner_at_its_edge_is_read(tmp_path, madeup_out, ocr):
+    """A scanner or a fax server lays a line of text over the top of the page: "Ontvangen 21-10-2026 om 09:14 uur, pagina 1"."""
+    from reportlab.pdfgen import canvas
+
+    store_with(tmp_path, madeup_out, "MU01")
+    inbox = inbox_of(tmp_path)
+    pdfium.PdfDocument(str(madeup_out / "MU01_conf.pdf"))[0].render(scale=200 / 72).to_pil().convert("L").save(tmp_path / "page.png")
+    page = canvas.Canvas(str(inbox / "scan.pdf"))
+    page.drawImage(str(tmp_path / "page.png"), 0, 0, 595, 842)
+    page.setFont("Helvetica", 7)
+    page.drawString(20, 830, "Ontvangen 21-10-2026 om 09:14 uur, pagina 1")
+    page.save()
+    r = scan(tmp_path, inbox, settings=SCAN_ON)
+    assert [name[:7] for name in r.new_cases] == ["250101_"] and r.skipped == []
 
 
 @pytest.mark.parametrize("wrong", ["250102", "259999"], ids=["another held order", "no order held"])

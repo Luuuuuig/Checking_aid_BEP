@@ -89,7 +89,9 @@ Engine readings are taken one at a time.
 
 Limits. Handwriting, and scripts other than the Latin one, are not read.
 """
+import functools
 import hashlib
+import importlib.util
 import io
 import json
 import math
@@ -110,6 +112,8 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import getDescent, stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from aid.durable import write_bytes
+from aid.patient_replace import patient_replace
 from aid.readers.pdf_text import LINE_TOLERANCE, RENDER_LOCK, TextLine, extract_rows
 
 MIN_CONFIDENCE = 0.90        # a line OCR read at less than this proves no value (design 6.4)
@@ -119,6 +123,7 @@ MAX_PICTURE_PAGES = 20       # a document with more picture pages is not read: a
 FLOOR = 0.3                  # the lowest score the engine still gives back; its own default is 0.5
 PICTURE_COVER = 0.5          # a picture page: its images cover at least this part of the page...
 PICTURE_WORDS = 5            # ...and at most this many visible words stand over them
+PAGE_EDGE = 0.06             # but for those in this part of the page at its top and its foot, where a scanner or a fax server adds a line
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tif", ".tiff")
 PICTURE_FORMATS = ("PNG", "JPEG", "MPO", "TIFF")
 ROW_PITCH = LINE_TOLERANCE + 0.5      # points: rows are written at least this far apart, so that extract_lines tells them apart
@@ -200,6 +205,42 @@ class Reading(NamedTuple):
 
 
 # --- the engine ---
+
+
+def installed() -> bool:
+    """Whether text recognition is on this PC: its two packages are installed and its three models are in the package of the engine. Looked
+    for without importing them (importlib.util.find_spec), so that it takes no time."""
+    try:
+        rapid = importlib.util.find_spec("rapidocr")
+        if rapid is None or importlib.util.find_spec("onnxruntime") is None or not rapid.origin:
+            return False
+        models = Path(rapid.origin).resolve().parent / "models"
+        return all((models / name).is_file() for name in MODELS.values())
+    except Exception:
+        return False
+
+
+@functools.lru_cache(maxsize=1)
+def starts() -> bool:
+    """Whether the engine can be loaded: Windows may refuse a file of a package that is there. Tried once in a process, in under a second."""
+    try:
+        import onnxruntime  # noqa: F401
+        from rapidocr import RapidOCR  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+def usable() -> bool:
+    """Whether text recognition is on this PC and starts."""
+    return installed() and starts()
+
+
+def reads_scans(settings) -> bool:
+    """Whether the aid reads scans now: the setting scan_reading is on, as it is by default, and text recognition is on this PC and starts.
+    Without it a scan goes to the buyer, as with the setting off."""
+    return bool(settings.scan_reading) and usable()
+
 
 _ENGINE = None
 _ENGINE_LOCK = threading.Lock()          # one engine is made, whichever thread asks first
@@ -366,7 +407,8 @@ def _page_of(page) -> _Page:
             if not text:
                 continue
             x0, y0, x1, y1 = item.get_bounds()
-            if any(box[0] <= (x0 + x1) / 2 <= box[2] and box[1] <= (y0 + y1) / 2 <= box[3] for box in images):
+            middle, edge = (y0 + y1) / 2, PAGE_EDGE * (top - bottom)
+            if bottom + edge <= middle <= top - edge and any(box[0] <= (x0 + x1) / 2 <= box[2] and box[1] <= middle <= box[3] for box in images):
                 words_over += len(text.split())
             corners = ((x0 - left, top - y1), (x1 - left, top - y1), (x1 - left, top - y0), (x0 - left, top - y0))
             kept.append(Segment(corners, _writable(text), 1.0, False))
@@ -743,13 +785,14 @@ class _Made:
     look: OcrPage
 
 
-def searchable_copy(src: Path, dest: Path) -> OcrRecord:
+def searchable_copy(src: Path, dest: Path, dpi: float = DPI) -> OcrRecord:
     """Write the searchable copy of `src` to `dest` and its record beside it, to dest.with_suffix(".ocr.json"), and return the record.
     A PDF page that is a picture page is read and written as the picture of the page with its lines as invisible text; every other page
     is taken over as it is; a PNG, JPEG or MPO file becomes a PDF of one page, and a TIFF file a PDF of a page for each frame. A file
     with no picture page is copied as it is, with a record without lines, and no OCR is run. Raises FileNotFoundError for a file that is
     not there and ValueError for a file that cannot be read, or when dest is src. The record is written before the copy, so that a copy
-    never stands without it."""
+    never stands without it. `dpi` is the resolution the pages are read at: a second reading of a price list takes another one
+    (aid/review/list_scan.py)."""
     src, dest = Path(src), Path(dest)
     if not src.is_file():
         raise FileNotFoundError(src)
@@ -769,7 +812,8 @@ def searchable_copy(src: Path, dest: Path) -> OcrRecord:
     made: dict[int, _Made] = {}
     for number, page in enumerate(pages, 1):
         if page.picture:
-            made[number] = _made_page(_load_picture(src, number - 1) if is_file else _render(src, number - 1), page, is_file)
+            picture = _at(_load_picture(src, number - 1), dpi) if is_file else _render(src, number - 1, dpi)
+            made[number] = _made_page(picture, page, is_file, dpi)
     if not made:
         data = src.read_bytes()
     elif len(made) == len(pages):
@@ -785,13 +829,18 @@ def searchable_copy(src: Path, dest: Path) -> OcrRecord:
     return record
 
 
-def _made_page(picture: Image.Image, page: _Page, is_file: bool) -> _Made:
+def _at(picture: Image.Image, dpi: float) -> Image.Image:
+    """The picture of a file, which stands for DPI, at another resolution."""
+    return picture if dpi == DPI else _within_cap(picture.resize((round(picture.width * dpi / DPI), round(picture.height * dpi / DPI))))
+
+
+def _made_page(picture: Image.Image, page: _Page, is_file: bool, dpi: float = DPI) -> _Made:
     """A picture page read and laid out: turned upright, its boxes in points on the page, the words of its text layer that stay put in
     and the OCR boxes over them left out, and the rows made."""
     upright = _upright(picture)
     picture = upright.picture
     if is_file:
-        width, height = picture.width * 72 / DPI, picture.height * 72 / DPI
+        width, height = picture.width * 72 / dpi, picture.height * 72 / dpi
     else:
         width, height = page.size[::-1] if upright.quarter else page.size
     scale_x, scale_y = width / picture.width, height / picture.height
@@ -912,8 +961,8 @@ def _sha256(path: Path) -> str:
 def _replace(path: Path, data: bytes) -> None:
     """Write the file whole or not at all: to a name beside it first, then put in its place."""
     part = path.with_name(path.name + ".part")
-    part.write_bytes(data)
-    os.replace(part, path)
+    write_bytes(part, data)
+    patient_replace(part, path)
 
 
 def ocr_record(pdf: Path) -> OcrRecord | None:

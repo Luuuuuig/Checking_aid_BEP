@@ -11,7 +11,11 @@ orderbevestiging van leverancier {{ supplier }} afwijkt van de order:
 {% set kinds = {"po_line_price": "Prijs van de orderregel", "po_line_date": "Leverdatum van de orderregel",
                 "po_line_quantity": "Aantal van de orderregel", "article_price": "Artikelprijs"} %}
 {% for change in changes %}
+{% if change.kind == "po_line_add" %}
+- Nieuwe regel op de order: {{ change.description }}, aantal 1, bedrag {{ change.new_value }}
+{% else %}
 - {{ kinds.get(change.kind, change.kind) }}, {% if change.line_id %}regel {{ change.line_id }}{% else %}artikel {{ change.article_code }}{% endif %}: oude waarde {{ change.old_value or "onbekend" }}, nieuwe waarde {{ change.new_value or "geen" }}
+{% endif %}
 {% endfor %}
 
 De order ligt boven het bedrag dat de inkoper zelf mag fiatteren. Wilt u

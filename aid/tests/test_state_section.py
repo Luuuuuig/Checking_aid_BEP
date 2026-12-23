@@ -19,7 +19,7 @@ from aid.review import status as aid_status
 from aid.review.i18n import STRINGS
 from aid.review.page import DAY_FORM, _trigger_text, _when, assistant_status_html, build_app, import_gradio
 from aid.review.rows import ICONS
-from aid.settings import load_settings
+from aid.settings import Slip, load_settings
 from aid.tests.conftest import deps
 from aid.tests.test_settings_tab import FOLDER, SIX, section, tab
 from aid.tests.test_status import launcher_state
@@ -75,8 +75,18 @@ def settings(tmp_path, madeup_out):
     return load_settings(path)
 
 
+SET_UP_ROWS = {STRINGS[language][f"assistant_row:{key}"] for language in ("nl", "en") for key in ("limit", "digest", "disk", "settings_file")}
+
+
 def shown(settings, assistant: aid_status.Assistant, lines=(), language: str = "nl") -> list[tuple[str, str, str, str]]:
-    return rows(assistant_status_html(settings, assistant, list(lines), NOW, STRINGS[language]))
+    """The rows of the facts of today. The rows of the set-up work (the authorization limit, the daily digest, a full disk, a settings file
+    with a slip, aid/tests/test_attention.py and test_ready.py) stand after them and are left out here."""
+    return [row for row in rows(assistant_status_html(settings, assistant, list(lines), NOW, STRINGS[language])) if row[0] not in SET_UP_ROWS]
+
+
+def set_up(settings, assistant: aid_status.Assistant, language: str = "nl") -> list[tuple[str, str, str, str]]:
+    """Only the rows of the set-up work."""
+    return [row for row in rows(assistant_status_html(settings, assistant, [], NOW, STRINGS[language])) if row[0] in SET_UP_ROWS]
 
 
 # --- the rows ---
@@ -200,14 +210,16 @@ def test_the_rows_stand_in_the_place_of_todays_lines_which_stay_hidden_as_their_
     path, page, made = tab(tmp_path, madeup_out, **SIX)
     assistant = section(page, "assistent")
     status, lines = with_id(page, "assistant-status"), with_id(page, "assistant-lines")
-    assert isinstance(status, gr.HTML) and assistant.children[0] is status
+    assert isinstance(status, gr.HTML) and assistant.children[2] is status      # after the fold "Klaar voor gebruik?" and the self-test
     assert "ia-hidden-carrier" in lines.elem_classes and lines in inside(assistant)
     row = with_id(page, "assistant-refresh-row")
     assert isinstance(row, gr.Row) and [block.elem_id for block in inside(row)[1:]] == ["assistant-refresh", "assistant-note"]
     note = with_id(page, "assistant-note")
     # "Stand bijgewerkt om ..." as information: the answer tells that the button was pressed and when, not that the read succeeded
     assert note.elem_classes == ["answer", "ia-answer", "tone-info"]
-    order = [block.elem_id for block in inside(assistant) if getattr(block, "elem_id", None)]
+    set_up = {"ready-fold", "ready-lead", "ready-rows", "selftest-block", "selftest-button", "selftest-answer", "help-contact-block",
+              "help-contact", "help-contact-note", "support-button", "support-answer"}              # the set-up parts at the top and the foot
+    order = [block.elem_id for block in inside(assistant) if getattr(block, "elem_id", None) and block.elem_id not in set_up]
     assert order == ["assistant-status", "assistant-lines", "assistant-refresh-row", "assistant-refresh", "assistant-note",
                      "assistant-log-box", "assistant-log", "assistant-log-help"]
 
@@ -227,7 +239,7 @@ def test_the_log_stays_with_its_note(tmp_path, madeup_out):
 
 def test_the_rows_are_read_on_todays_triggers_and_relabelled_without_the_queue(tmp_path, madeup_out):
     """assistant_status_shown is bound where today's lines are read: the section chosen, "Stand van de assistent vernieuwen" pressed,
-    and after the strip's button of "Beoordelen" (chained after today's read, so that the strip's button keeps its one follower); and
+    after a save of who helps, and after the strip's button of "Beoordelen" (chained after today's read, so that the strip's button keeps its one follower); and
     on the language switch, skipping the queue, as the one listener of the section's new words. It reads the language only and
     writes the rows only."""
     path, page, made = tab(tmp_path, madeup_out, **SIX)
@@ -239,9 +251,11 @@ def test_the_rows_are_read_on_todays_triggers_and_relabelled_without_the_queue(t
     assert targets == sorted([sorted([(assistant._id, "select"), (refresh._id, "click")], key=str), [(language._id, "change")]])
     [switch] = [f for f in bound if f.targets == [(language._id, "change")]]
     assert switch.queue is False
-    [chained] = [f for f in bound if f.trigger_after is not None]
-    after = page.fns[chained.trigger_after]
-    assert getattr(after.fn, "__name__", "") == "assistant_shown" and page.fns[after.trigger_after].fn.__name__ == "strip_acted"
+    chained = [page.fns[f.trigger_after] for f in bound if f.trigger_after is not None]
+    assert all(getattr(after.fn, "__name__", "") == "assistant_shown" for after in chained)
+    before = [page.fns[after.trigger_after] for after in chained]
+    # who helps stands under the log: it follows a save of the helper
+    assert sorted(getattr(f.fn, "__name__", "") for f in before) == ["help_contact_saved", "strip_acted"]
     writes = {getattr(f.fn, "__name__", "") for f in page.fns.values() if status in f.outputs}
     assert writes == {NAME, FOLLOWED}
 
@@ -325,3 +339,21 @@ def test_the_state_css_is_written_on_the_variables_and_keeps_the_bans():
     assert "#assistant-status .ia-status-row" in css and "@media (max-width: 899.98px)" in css
     [note] = re.findall(r"#assistant-note \.prose p \{([^}]*)\}", css)            # the refresh answer in ink, as information
     assert "color: var(--ia-ink)" in note and "--ia-done" not in note
+
+
+def test_the_rows_of_the_set_up_work_state_the_limit_by_its_state_the_digest_note_and_the_silent_stops(settings):
+    nl = STRINGS["nl"]
+    on = settings.model_copy(update={"authorization_limit": "5000.00", "digest": "daily", "digest_time": "16:30"})
+    rows_now = set_up(on, state())
+    assert rows_now[0] == ("Fiatteringsgrens", "done", "Ingesteld", nl["settings_limit_set"]) and "5000" not in str(rows_now)
+    assert rows_now[1] == ("Dagoverzicht", "info", "16:30", nl["assistant_digest_note"].format(time="16:30"))
+    off = settings.model_copy(update={"authorization_limit": None, "digest": "per_case"})
+    assert set_up(off, state()) == [("Fiatteringsgrens", "attention", "Niet ingesteld", nl["settings_limit_unset"])]
+    since = datetime(2026, 11, 12, 8, 0)
+    broken = state(mailbox=aid_status.Mailbox("read", since, since, 3, None, aid_status.MailboxError(since, "missing", "404")),
+                   disk=(400_000_000, 10 ** 12), slip=Slip("json", 78, 19))
+    found = {row[0]: row for row in set_up(off, broken)}
+    assert found["Schijf"][1:3] == ("problem", "Bijna vol") and "0,4 GB" in found["Schijf"][3] and "Maak ruimte vrij" in found["Schijf"][3]
+    assert found["Instellingenbestand"][1] == "problem" and "Regel 78, teken 19 van het bestand klopt niet." in found["Instellingenbestand"][3]
+    mailbox = [row for row in rows(assistant_status_html(off, broken, [], NOW, nl)) if row[0] == "Postvak" and row[1] == "problem"]
+    assert mailbox and "de map bestaat niet meer" in mailbox[0][3] and "Geef dit door aan" in mailbox[0][3]

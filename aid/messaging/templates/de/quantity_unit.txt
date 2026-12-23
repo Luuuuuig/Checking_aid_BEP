@@ -1,0 +1,18 @@
+Sehr geehrte Damen und Herren,
+
+vielen Dank für Ihre Auftragsbestätigung zu unserer Bestellung PO {{ po }}.
+Bei der Prüfung haben wir einen Unterschied bei der Menge oder der Einheit festgestellt:
+
+{{ table([("Position", "line_id"), ("Artikelcode", "item_code"), ("Bezeichnung", "description"),
+          ("Unser Wert", "po_value"), ("Ihr Wert", "doc_value")], items) }}
+
+Stimmt die Menge oder die Einheit auf Ihrer Bestätigung, oder handelt es sich um ein Versehen? Falls es ein Versehen ist, senden Sie uns bitte eine korrigierte Auftragsbestätigung.
+
+Bitte antworten Sie innerhalb von {{ wait_days }} {{ "Arbeitstag" if wait_days == 1 else "Arbeitstagen" }} auf diese E-Mail.
+
+Mit freundlichen Grüßen
+
+Einkauf
+{% if buyer_name %}
+{{ buyer_name }}
+{% endif %}

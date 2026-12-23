@@ -40,6 +40,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -49,6 +50,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
+from aid.durable import sync, sync_folder, sync_path
 from aid.patient_replace import patient_replace
 
 CaseKind = Literal["confirmation", "cart"]
@@ -66,6 +68,7 @@ class Case:
     input_files: list[Path]      # the copies in input/, in the order they were given
     po_found_by: str | None = None   # how the PO number was found when not as the pattern's one number (case.json); else None
     sender: str | None = None        # the address of the e-mail the confirmation came in, when the scan kept it (case.json); else None
+    answers: str | None = None       # the id of the case whose question the e-mail of this confirmation answered (case.json, P32); else None
 
     def write_step(self, n: int, name: str, payload: BaseModel | dict) -> Path:
         """Write the output of a step to steps/{n:02d}_{name}.json and return the path.
@@ -95,12 +98,13 @@ def sha256_file(path: Path) -> str:
 
 
 def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None,
-              sender: str | None = None) -> Case:
+              sender: str | None = None, answers: str | None = None) -> Case:
     """Create the folder of a new case, copy the input files into it, with the record that stands beside a searchable copy (see the
     module docstring), and write case.json. found_by says how the PO number was found when not as the one number of the PO number
     pattern (aid/sources/mailbox.py); case.json holds it as po_found_by, and only then.
     sender is the address of the e-mail the confirmation came in, which the scan keeps for a question to the supplier (P26);
-    case.json holds it as sender, and only then.
+    case.json holds it as sender, and only then. answers is the id of the case whose question the e-mail answered, when its attachment is
+    read as a confirmation (the setting linked_confirmations); case.json holds it as answers, and only then.
 
     Nothing is created when the call is refused. It raises ValueError for a kind that does not exist,
     a PO number that cannot be part of a folder name, or two files with the same name; FileNotFoundError
@@ -131,13 +135,15 @@ def open_case(cases_root: Path, kind: str, files: list[Path], po_number: str | N
         for f in files:
             copy = root / "input" / f.name
             shutil.copy2(f, copy)                  # copy2 keeps the modification time, the capture date of a saved cart page
+            sync_path(copy)                        # on the disk before case.json names it
             record = f.with_suffix(SIDECAR)        # the record of a searchable copy goes with it (see the module docstring)
             if record.is_file():
                 shutil.copy2(record, copy.with_suffix(SIDECAR))
+                sync_path(copy.with_suffix(SIDECAR))
             entries.append({"name": copy.name, "sha256": sha256_file(copy), "bytes": copy.stat().st_size})
         meta = {"case_id": case_id, "kind": kind, "po_number": po_number,
                 "opened_at": now.isoformat(), "files": entries} | ({"po_found_by": found_by} if found_by is not None else {}) | (
-                    {"sender": sender} if sender is not None else {})
+                    {"sender": sender} if sender is not None else {}) | ({"answers": answers} if answers is not None else {})
         _write_json(root / "case.json", meta)     # last: a folder without a case.json is not a case
     except BaseException:
         # Refused halfway (a path longer than Windows takes, a full disk, a file that went in between): the folder this call made
@@ -220,17 +226,21 @@ def _case_from_meta(root: Path, meta: dict) -> Case:
     return Case(case_id=root.name, root=root, kind=meta["kind"], po_number=meta["po_number"],
                 input_files=[root / "input" / f["name"] for f in meta["files"]],
                 po_found_by=found if isinstance(found := meta.get("po_found_by"), str) else None,
-                sender=sender if isinstance(sender := meta.get("sender"), str) else None)
+                sender=sender if isinstance(sender := meta.get("sender"), str) else None,
+                answers=answers if isinstance(answers := meta.get("answers"), str) else None)
 
 
 def _write_json(path: Path, data) -> None:
     """Write data as JSON (UTF-8, one-space indent, final newline). The file appears whole or not at
-    all: a Colab session can end at any moment, and every case.json is read when a new document arrives. When the system refuses
+    all, also after a power cut (aid/durable.py): a Colab session can end at any moment, and every case.json is read when a new document arrives. When the system refuses
     the rename with PermissionError (on Windows another program may hold the file for a moment), it is tried again for about
     2 seconds (aid/patient_replace.py) before the last refusal is raised."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+        sync(f)                                  # on disk before the rename: a power cut leaves the old file or the new, never an empty one
     patient_replace(tmp, path)
+    sync_folder(path)
 
 
 # Under cases_root, the folder where a part keeps a copy of a document for a moment, never in the system's temporary folder, which lies
@@ -240,20 +250,34 @@ def _write_json(path: Path, data) -> None:
 TEMPORARY, WORK = "tmp", "work"
 
 
+_COPIES = threading.Lock()                       # the folders in use below are counted under this lock
+_IN_USE: dict[str, list] = {}                    # by work folder: [the copies in use now, the folders made for the first of them]
+
+
 @contextmanager
 def work_copy_folder(work: Path, prefix: str) -> Iterator[Path]:
     """A folder of its own in the work folder (<cases_root>/tmp/work) for the time of the block, for a copy of a document, removed
     afterwards with what it holds. The folders made on the way (the work folder, the temporary folder above it, the cases root) go
-    again afterwards when they are empty, so that a part leaves no folder of its own behind."""
+    again afterwards when they are empty, so that a part leaves no folder of its own behind. Several copies may be in use at once, in
+    threads (the runner reads documents side by side): the folders made on the way go when the last copy is done, never under a copy
+    that another thread has just begun."""
     work = Path(work)
-    made = [folder for folder in (work, work.parent, work.parent.parent) if not folder.exists()]      # the innermost first
-    work.mkdir(parents=True, exist_ok=True)
+    key = str(work)
+    with _COPIES:
+        use = _IN_USE.get(key) or [0, [folder for folder in (work, work.parent, work.parent.parent) if not folder.exists()]]   # innermost first
+        work.mkdir(parents=True, exist_ok=True)      # when this raises, nothing is counted
+        _IN_USE[key] = use
+        use[0] += 1
     try:
         with tempfile.TemporaryDirectory(prefix=prefix, dir=work) as folder:
             yield Path(folder)
     finally:
-        for folder in made:
-            try:
-                folder.rmdir()
-            except OSError:                      # not empty: the review page's files, or a case
-                break
+        with _COPIES:
+            use[0] -= 1
+            if use[0] == 0:
+                del _IN_USE[key]
+                for folder in use[1]:
+                    try:
+                        folder.rmdir()
+                    except OSError:              # not empty: the review page's files, or a case
+                        break

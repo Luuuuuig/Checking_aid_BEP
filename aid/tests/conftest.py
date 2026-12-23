@@ -22,6 +22,7 @@ DRAWN_MADEUP = ("MU05_conf.pdf", "MU16_conf.pdf", "CART02.png")
 # settings.json outside the repository.
 _example = load_settings(REPO_ROOT / "aid" / "settings.example.json")
 SETTINGS = Settings.model_validate(_example.model_dump() | {
+    "scan_reading": False,                                            # on in the example; a test about scans turns it on itself
     "first_cases_review": 0,                                          # the new-supplier rule fires only where a test sets it
     "authorization_limit": Decimal("5000"),                           # made-up test limit
     "supplier_lead_times": {f"S{i:02d}": 10 for i in range(1, 23)},   # the made-up suppliers S01 to S22
@@ -68,6 +69,14 @@ def no_keyring(monkeypatch, request):
     for module in ("aid.connections.secrets", "aid.runner", "aid.review.page"):
         monkeypatch.setattr(f"{module}.default_secrets_dir", secrets_dir)
     monkeypatch.setattr(msal, "PublicClientApplication", no_microsoft)
+
+
+@pytest.fixture(autouse=True)
+def disk_with_room(monkeypatch):
+    """The disk has room in every test, so that no test of the page, the digest or the alerts depends on how full the disk is of the PC
+    that runs it. A folder that is not there fails as it does without this; a test of a full disk sets its own numbers."""
+    asked = shutil.disk_usage
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: asked(path)._replace(total=500 * 10**9, used=300 * 10**9, free=200 * 10**9))
 
 
 @pytest.fixture(scope="session")

@@ -24,6 +24,7 @@ the answer.
 import base64
 import hashlib
 import json
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
@@ -73,6 +74,9 @@ class LlmResponse:
     # The system prompt of the request this answer is to, set by the LLM reader that built the request (see the module docstring): None
     # for an answer that no reader has marked. It is no part of what an answer is, so it does not count in a comparison or show in a repr.
     system: str | None = field(default=None, compare=False, repr=False)
+    # Whether the route of the request takes pictures (takes_images), set by the same reader: False when a scan was sent as the text that text
+    # recognition read. None for an answer that no reader has marked.
+    saw_pictures: bool | None = field(default=None, compare=False, repr=False)
 
 
 class ReaderError(Exception):
@@ -127,6 +131,7 @@ class RecordedClient:
         """Write `response` as the answer to `req` and return its file."""
         data = asdict(response) | {"cost_eur": None if response.cost_eur is None else str(response.cost_eur)}
         data.pop("system")                       # the prompt of the request is the request's, and its digest names the file
+        data.pop("saw_pictures")                 # and whether the route takes pictures is said by the client that is asked
         self.dir.mkdir(parents=True, exist_ok=True)
         path = self.dir / f"{req.digest()}.json"
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -148,6 +153,7 @@ class AnthropicClient:
         self.effort = effort
         self.price_per_mtok = price_per_mtok
         self._sdk = None
+        self._lock = threading.Lock()            # the SDK client is made once, whichever thread asks first
 
     def complete(self, req: LlmRequest) -> LlmResponse:
         """Send the request as one user message, the PDF as a document block or each image as an image block and then the
@@ -178,11 +184,12 @@ class AnthropicClient:
         return self._client().messages.count_tokens(**self._arguments(req)).input_tokens
 
     def _client(self):
-        if self._sdk is None:
-            if anthropic is None:
-                raise ReaderError("the anthropic package is not installed: this Python cannot use the development client")
-            self._sdk = anthropic.Anthropic()
-        return self._sdk
+        with self._lock:
+            if self._sdk is None:
+                if anthropic is None:
+                    raise ReaderError("the anthropic package is not installed: this Python cannot use the development client")
+                self._sdk = anthropic.Anthropic()
+            return self._sdk
 
     def _arguments(self, req: LlmRequest) -> dict:
         """What messages.stream and messages.count_tokens both take of the request: the model, the system prompt, the one user

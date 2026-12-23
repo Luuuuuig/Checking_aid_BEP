@@ -1300,6 +1300,20 @@ def test_an_item_code_that_is_the_start_of_a_longer_code_is_not_proven(tmp_path,
     assert uncertain_names(doc) == []
 
 
+@pytest.mark.parametrize("days, taken, proven", [
+    (("16-11-2026", "21-12-2026"), "16-11-2026", False), (("16-11-2026", "21-12-2026"), "21-12-2026", False),
+    (("16-11-2026", "16-11-2026"), "16-11-2026", True), (("16-11-2026",), "16-11-2026", True),
+    (("wk", "47/2026", "wk", "51/2026"), "wk 47/2026", False), (("wk", "47", "16-11-2026"), "16-11-2026", True),
+    (("wk", "47/2026", "16-11-2026"), "wk 47/2026", True),
+    (("16-11-2026", "-", "20-11-2026"), "16-11-2026 - 20-11-2026", True), (("16-11-2026", "wk", "51"), "16-11-2026", False)])
+def test_a_day_is_not_proven_on_a_row_of_a_scan_that_prints_another_one(tmp_path, monkeypatch, days, taken, proven):
+    """The columns "Gewenst" and "Bevestigd" beside each other: the day asked for stands on the row as well as the day confirmed, and the order holds
+    the first. Which one the service took cannot be told from the row, and no total speaks of days, so the buyer looks."""
+    words = ["1", "KM-0501", "Filterelement", "W10", "6", "st", "27,90", *days]
+    doc = read_row(tmp_path, monkeypatch, words, "KM-0501", quantity="6", unit="st", unit_price="27,90", delivery_date=taken)
+    assert doc.lines[0].delivery_date.uncertain is not proven and uncertain_names(doc) == []
+
+
 def test_a_quantity_must_stand_next_to_the_unit_the_reading_gives(tmp_path, monkeypatch):
     """The row has "10 micron" in its description and "6 st" for the quantity. The service says quantity 10 and unit st: 10 stands on the row, but not next to
     "st", so it is not proven; 6 stands next to it, with a space or without. When the unit the reading gives does not stand on the row as a whole token (here

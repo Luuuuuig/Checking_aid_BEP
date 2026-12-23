@@ -28,6 +28,14 @@ STAY_DAYS days (aid/runner.py says how). The outcomes, OUTCOMES, with their deta
     auto      an e-mail filed with its case as an automatic reply (an out-of-office notice): the id of its case
     own       an e-mail filed with its case as a message of the aid's own side (the buyer's own reply to all, which names the
               question and is no supplier's answer): the id of its case
+    reply_case  an attachment of a supplier's reply read as a confirmation, a case opened for it that records the case it answers: its
+              id (the setting linked_confirmations)
+    reply_guess the same for one that names no order and was placed on the order of the case it answers: its id
+    older     an older confirmation that arrived after a newer one and holds the same values, finished as replaced: the id of the newer case
+    withdrawn the open changes of the list "In Exact invoeren" that a confirmation took off because it names the old value again:
+              "<its case id> <the number of changes>"
+    replaced  a case replaced by a newer confirmation of its order, or an older one that holds the same values: the id of the case that
+              replaced it (the line names the replaced case's document)
     recheck   a case that waited for its PO, checked again as a new case: the id of the new case
     recheck_manual a confirmation submitted again on purpose as a new case: the id of the new case
     unread    a case opened from a scan, which failed at reading because the document has no text to read (unread_scan of
@@ -73,7 +81,7 @@ from aid.readers.po_export import EXPORT_SUFFIXES, REFUSALS
 from aid.review import status as aid_status     # the module: what a case is now, read when the table is read
 from aid.review.i18n import STRINGS
 from aid.sources.dropin import FALLBACK, drop
-from aid.sources.mailbox import DOCUMENT_SUFFIXES, NO_ORDER_LINES, NOT_AN_EXPORT, PICTURE_DOCUMENTS, SCAN_NUMBER, SCAN_NUMBER_UNFIRM, SCAN_SUPPLIER, TOO_MANY_PAGES
+from aid.sources.mailbox import DOCUMENT_SUFFIXES, NO_ORDER_LINES, NOT_AN_EXPORT, PICTURE_DOCUMENTS, SCAN_NUMBER, SCAN_NUMBER_UNFIRM, SCAN_SUPPLIER, SMALL_PICTURE, TOO_MANY_PAGES
 from aid.sources.mailbox import _append_lines    # JSON lines appended in one write, a line a crash cut off ended first, as review_items.jsonl
 from aid.sources.mailbox import is_order_file, safe_name
 from aid.tryout_mark import TRYOUT_OUTSIDE, case_is_tryout
@@ -83,8 +91,10 @@ ACCEPTED = (*DOCUMENT_SUFFIXES, ".eml", *EXPORT_SUFFIXES)       # ".pdf", ".png"
 PICTURES = tuple(suffix for suffix in PICTURE_DOCUMENTS if suffix not in DOCUMENT_SUFFIXES)
 INTAKE_FILE = "intake.jsonl"                                      # <cases_root>/intake.jsonl
 REASONS = ("type", "export", "empty")                             # why accept refuses a file (NotAccepted.reason)
-OUTCOMES = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck", "recheck_manual", "unread", "skipped", "error", "set_aside")
-OPENED = ("case", "guess", "recheck", "recheck_manual")           # the outcomes of a line that opened a case, its id the detail
+OUTCOMES = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck", "recheck_manual", "unread", "skipped", "error", "set_aside",
+            "reply_case", "reply_guess", "replaced", "older", "withdrawn")
+OPENED = ("case", "guess", "recheck", "recheck_manual", "reply_case", "reply_guess",
+          "replaced")           # the outcomes of a line that opened a case, its id the detail
 UNKNOWN = "unknown"                                               # the PO part of the id of a case opened without a PO number
 TABLE_LINES = 20                                                  # the lines the table shows
 _BLOCK = 1 << 16                                                  # the bytes recent reads from the end of the file at a time
@@ -103,7 +113,8 @@ GIVEN = ("ocr", "decider")
 SKIPPED = {"duplicate": "duplicate", "no attachment": "no_attachment", NOT_AN_EXPORT: "not_an_export", TRYOUT_OUTSIDE: "tryout",
            "no text layer; class unknown": "scan", "more than one PO number": "numbers", "packing_slip": "class", "invoice": "class",
            "quotation": "class", "other": "class", NO_ORDER_LINES: "no_order_lines", SCAN_NUMBER: "scan_number",
-           SCAN_SUPPLIER: "scan_supplier", SCAN_NUMBER_UNFIRM: "scan_unfirm", TOO_MANY_PAGES: "scan_pages"}
+           SCAN_SUPPLIER: "scan_supplier", SCAN_NUMBER_UNFIRM: "scan_unfirm", TOO_MANY_PAGES: "scan_pages",
+           SMALL_PICTURE: "small_picture"}
 # The reasons for which the export reader refuses a file (ExportRefused.reason, REFUSALS of aid/readers/po_export.py), each with the
 # key of its label after "files_error:": a row with an item code and no PO number; the columns of the file, a column of the map that no
 # row holds or a title that stands twice; a row of a CSV file that is cut otherwise than its titles; a workbook with more than one
@@ -195,7 +206,14 @@ def shown(event: dict, language: str) -> str:
     if outcome == "export":
         orders, _, new = detail.partition(" ")
         return strings["files_outcome:export_one" if orders == "1" else "files_outcome:export"].format(n=orders, m=new)
-    if outcome in ("case", "guess", "recheck"):
+    if outcome == "withdrawn":
+        case_id, _, count = detail.partition(" ")
+        count, _, why = count.partition(" ")
+        number = _po_of(case_id)
+        return strings[f"files_outcome:withdrawn{'_' + why if why else ''}"].format(number=number or "?", n=count)
+    if outcome == "older":
+        return strings["files_outcome:older"].format(case=detail)
+    if outcome in ("case", "guess", "recheck", "reply_case", "reply_guess", "replaced"):
         number = _po_of(detail)
         if number is None:
             return strings["files_outcome:case_unknown"]
@@ -279,7 +297,13 @@ def _formed(outcome: str, detail: str) -> bool:
         return bool(number and v) and _COUNT.fullmatch(version) is not None
     if outcome == "export":
         return len(counts := detail.split(" ")) == 2 and all(_COUNT.fullmatch(count) for count in counts)
-    if outcome in ("case", "guess", "recheck", "recheck_manual", "answer", "bounce", "auto", "own", "unread"):
+    if outcome == "withdrawn":
+        case_id, space, count = detail.partition(" ")
+        count, _, why = count.partition(" ")
+        if why not in ("", "other", "charge"):
+            return False
+        return bool(space) and _CASE_ID.fullmatch(case_id) is not None and _COUNT.fullmatch(count) is not None
+    if outcome in ("case", "guess", "recheck", "recheck_manual", "reply_case", "reply_guess", "replaced", "older", "answer", "bounce", "auto", "own", "unread"):
         return _CASE_ID.fullmatch(detail) is not None
     if outcome == "set_aside":
         return _COUNT.fullmatch(detail) is not None

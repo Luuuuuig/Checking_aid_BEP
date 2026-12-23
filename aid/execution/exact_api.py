@@ -198,7 +198,9 @@ class ExactApiWriter:
 
     def _path(self, op: WriteOp) -> str:
         """The path of the operation's resource: the endpoint of its kind with the values filled in, each quoted as one segment."""
-        key = _ENDPOINT_OF_KIND[op.kind]
+        key = _ENDPOINT_OF_KIND.get(op.kind)
+        if key is None:                                # po_line_add: no endpoint adds a line, so the writer leaves it to the fallback that prepares it
+            raise WriterError(f"{op.kind} cannot be made through the API")
         template = self.endpoints.get(key)
         if template is None:
             raise WriterError(f"no endpoint {key!r} is configured, so {op.kind} cannot be made through the API")

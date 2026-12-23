@@ -6,6 +6,8 @@
     python -m aid.start --settings <file> --resume [--testshop] [...] [--background]        delete STOP, then start as above
     python -m aid.start --settings <file> [--testshop] [--poll-seconds N] --install-autostart   Windows: start at logon, and now
     python -m aid.start --settings <file> --remove-autostart                                Windows: no longer start at logon
+    python -m aid.start --settings <file> --restore-settings [...]                          a settings file with a slip: put the last
+                                                                                            working copy back, then start
 
 The launcher starts the runner (python -m aid.runner), the review page (python -m aid.review) and the capture server
 (python -m aid.capture_server) as child processes, with the Python that runs the launcher itself (its full path, because on Windows
@@ -31,7 +33,11 @@ of their own, so that a Ctrl-C or a hangup of the terminal reaches the launcher 
 
 Before anything is started: the settings file is read with load_settings (when it does not exist the launcher says so, when it
 cannot be read it says why, by the fields and never a value, and ends with exit code 2; so it does, with the one sentence of
-aid/settings.py, for a file in which exact_base_url is set, since no command builds a write route into Exact); a STOP file is obeyed; a launcher that
+aid/settings.py, for a file in which exact_base_url is set, since no command builds a write route into Exact). For a file with a
+slip it also says, in Dutch, where the slip is and what to do, and, when a working copy is kept (settings.laatste-werkende.json),
+of which date and time it is: on Windows without a console (the start at logon) a box asks whether to put it back, and stays above
+the other windows until it is answered; elsewhere the line names --restore-settings, which puts it back without asking. The broken
+file is kept as settings.met-fout.json, and after Yes the start goes on. A STOP file is obeyed; a launcher that
 already runs on the settings folder is left alone; a runner that the last launcher may have left running is given time to end (see
 the state file below); and the two addresses of the review page and the capture server are asked. They are fixed, so only one
 launcher runs on a PC: when one answers, nothing is started, the line says so (a launcher on other settings is stopped with --stop
@@ -114,11 +120,13 @@ import threading
 import time
 import traceback
 import urllib.request
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+from aid.alerts import DesktopAlerts
 from aid.patient_replace import patient_replace
-from aid.settings import WriteRouteSet, load_settings
+from aid.settings import LAST_WORKING, WITH_SLIP, WriteRouteSet, load_settings, restore_last_working, slip
 
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent   # the folder that holds the package aid: the parts' working folder
 STOP_FILE = "STOP"                               # the runner's stop switch (aid/runner.py), next to the settings file
@@ -518,8 +526,9 @@ class _Part:
 
 class _Supervisor:
     def __init__(self, settings_file: Path, parts: dict[str, list[str]], spawn, clock, sleep, wall, poll_seconds: float | None,
-                 log: _Log, tie=None, ignore_after_stop: bool = False):
+                 log: _Log, tie=None, ignore_after_stop: bool = False, alerts=None):
         self.settings_file, self.folder = settings_file, settings_file.parent
+        self.alerts = alerts if alerts is not None else DesktopAlerts(settings_file, log, wall, clock)    # a message box for a stand-still
         self.spawn, self.clock, self.sleep, self.wall, self.log = spawn, clock, sleep, wall, log
         self.tie = tie if tie is not None else _Job()
         self.parts = [_Part(name, cmd) for name, cmd in parts.items()]
@@ -833,6 +842,7 @@ class _Supervisor:
                 self.remove_state()
                 return False
             self.beat()
+            self.alerts.tick()                   # with the setting desktop_alerts on: a message box when the aid stands still (aid/alerts.py)
             self.pause(TICK)
 
     def run(self) -> int:
@@ -1317,6 +1327,75 @@ def _settings_problem(settings_file: Path) -> str | None:
     return None
 
 
+def _helper(copy: Path) -> str:
+    """Who to ask for help: the help_contact of the last working copy, else "uw beheerder"."""
+    try:
+        named = json.loads(copy.read_text(encoding="utf-8-sig")).get("help_contact")
+    except (OSError, ValueError, AttributeError):
+        named = None
+    return named.strip() if isinstance(named, str) and named.strip() else "uw beheerder"
+
+
+def mend(settings_file: Path, ask: Callable[[str], bool] | None, tell: Callable[[str], None], log: Callable[[str], None]) -> bool | None:
+    """The way out of a settings file with a slip, in Dutch. True when the file can be used now; False when it still holds the slip,
+    said through tell with where the file stands and what to do; None when there is no slip to mend (the file is fine, or cannot be
+    opened at all, or names a write route, which has its own refusal). ask puts the question whether the last working copy may come back and is None where nothing can be asked: tell
+    then names the command that does it. The file is looked at again after the question: one that was mended meanwhile stays."""
+    found = slip(settings_file)
+    if found is None or found.kind not in ("json", "fields") or "exact_base_url" in found.fields:   # that one has its own sentence
+        return None
+    copy = settings_file.with_name(LAST_WORKING)
+    if found.kind == "json":
+        head = f"Het instellingenbestand heeft een fout op regel {found.line}, teken {found.char}. De assistent start niet."
+        repair = f"herstel regel {found.line}"
+    else:
+        head = f"In het instellingenbestand klopt dit niet: {', '.join(found.fields)}. De assistent start niet."
+        repair = "herstel wat hierboven staat"
+    left = (f"Het bestand staat hier: {settings_file}\nOpen het met Kladblok, {repair}, sla het op en start de assistent opnieuw. "
+            f"Lukt dat niet, vraag dan {_helper(copy)}.")
+    if not copy.is_file() or slip(copy) is not None:
+        tell(f"{head}\n\nEr is geen werkende versie bewaard.\n{left}")
+        return False
+    when = datetime.fromtimestamp(copy.stat().st_mtime).strftime("%d-%m-%Y %H:%M")
+    kept = f"{head}\n\nEr is een werkende versie bewaard van {when}."
+    if ask is None:
+        tell(f"{kept}\nTerugzetten en starten (de kapotte blijft bewaard als {WITH_SLIP}):\n"
+             f'"{sys.executable}" -m aid.start --settings "{settings_file}" --restore-settings\n{left}')
+        return False
+    yes = ask(f"{kept}\n\nWilt u de laatste werkende instellingen terugzetten? De kapotte blijven bewaard als {WITH_SLIP}.")
+    if slip(settings_file) is None:                       # mended by someone else while the question stood
+        return True
+    if not yes:
+        tell(f"{head}\n\n{left}")
+        return False
+    try:
+        restore_last_working(settings_file)
+    except (OSError, ValueError) as exc:
+        log(f"the last working settings could not be put back ({type(exc).__name__})")
+        tell(f"Terugzetten is niet gelukt.\n\n{head}\n{left}")
+        return False
+    log(f"the last working settings, of {when}, were put back; the file with the slip is kept as {WITH_SLIP}")
+    return True
+
+
+def _mend_here(args, settings_file: Path, log: _Log) -> bool | None:
+    """mend as this start can talk: with --restore-settings the answer is yes; without a console on Windows (the start at logon,
+    where sys.stdout is None) Windows' own boxes ask and tell; else the words are printed."""
+    if sys.stdout is None and _windows():
+        from aid.portable import BOX
+
+        ask, tell = BOX.ask, lambda text: BOX(text, True)
+    else:
+        ask, tell = None, _print
+    if args.restore_settings:
+        ask = lambda text: True
+    try:
+        return mend(settings_file, ask, tell, log)
+    except Exception as exc:                              # a box Windows cannot show must not end the start with a traceback
+        log.fault(exc, f"the way out of the settings file failed ({type(exc).__name__})")
+        return None
+
+
 def _command(args, settings: Path, log: _Log) -> int:
     if args.status or args.stop:
         if not settings.is_file():               # before anything is written: no STOP file and no log in a folder that is not the aid's
@@ -1334,7 +1413,8 @@ def _command(args, settings: Path, log: _Log) -> int:
     problem = _settings_problem(settings)
     if problem is not None:
         log(problem)                             # to stdout, and to start.log when its folder can be made
-        return 2
+        if _mend_here(args, settings, log) is not True:
+            return 2
     if args.install_autostart:
         return install_autostart(settings, args.testshop, args.poll_seconds, sys.executable)
     if args.resume:
@@ -1355,6 +1435,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--poll-seconds", type=float, default=None, help="the runner's seconds between passes (default its own, 60)")
     parser.add_argument("--background", action="store_true",
                         help="for a start and for --resume: start the launcher without a window and return")
+    parser.add_argument("--restore-settings", action="store_true",
+                        help="a settings file with a slip: put the last working copy back without asking, then start")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--status", action="store_true", help="how the launcher and the parts are")
     action.add_argument("--stop", action="store_true", help="create STOP and wait for the parts to end")

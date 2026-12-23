@@ -855,7 +855,7 @@ def test_every_reason_the_reader_refuses_a_file_for_has_a_sentence_of_its_own(tm
             assert ("{row}" in sentence) == (reason in rows_named), reason
             assert ("{column}" in sentence) == (reason in ("no_column", "double_column")), reason
             assert ("{names}" in sentence) == (reason == "several_sheets"), reason
-        assert "pricelist_refused:sheets" not in strings        # one sentence, under one key, wherever a workbook is given
+        assert strings["pricelist_refused:sheets"] not in sentences  # a price list has a choice of its sheet, and a sentence that names it
         assert "{row}" in strings["exact_export_refused:unreadable_row"]              # a workbook cell that cannot be read, by its row
     for language in ("nl", "en"):
         strings = STRINGS[language]

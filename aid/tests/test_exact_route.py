@@ -308,7 +308,8 @@ def test_without_a_route_the_tab_has_no_button_and_never_reads_the_routes_log(tm
     names = {getattr(f.fn, "__name__", "") for f in page.fns.values()}
     assert WRITE not in names
     buttons = [block.value for block in inside(hand_tab(page)) if isinstance(block, gr.Button)]
-    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 12       # with the five of 18 December 2026
+    assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 15       # with the five of 18 December 2026,
+    # "Prijslijst niet invoeren", and the two of the blocks, which the tab's style hides without the switch hand_helpers
 
 
 # --- the page with a route: the button and its press ---
@@ -649,7 +650,7 @@ def test_a_mark_refused_after_a_verified_write_says_the_value_is_in_exact(tmp_pa
     change_folder = [other_prepared]
     result = pressed(other, [value_of(listed_by(other, "list_opened", "en"), "price 12.50")], "en")
     assert result["note"] == EN["hand_exact_replaced_one"] and mark_lines(other_prepared) == []        # S4: the newer row asks another value
-    assert "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.90" in texts_of(result)
+    assert "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.90 (was 12.70, changed today)" in texts_of(result)
 
 
 def test_a_mark_refused_because_the_marks_are_held_keeps_its_note(tmp_path, madeup_out, monkeypatch):
@@ -1018,7 +1019,7 @@ def test_a_write_whose_change_a_newer_row_replaced_during_the_call_says_that_the
     result = pressed(page, [value_of(listed, PRICE), value_of(listed, ARTICLE)])
     assert mark_lines(prepared) == [] and [line["outcome"] for line in log_lines(prepared)] == [None, "verified", None, "verified"]
     assert result["note"] == nl_en("hand_exact_replaced_many")[0].format(n=2)
-    assert "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,90" in texts_of(result)
+    assert "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,90 (was 12,70, vandaag gewijzigd)" in texts_of(result)
     other, other_prepared, _, other_clock = route_page(tmp_path / "en", madeup_out, StandIn(during=replaced), cases=("MU08",))
     folder[0] = other_prepared
     other_clock.later()

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from aid import patient_replace
 from aid.execution.by_hand import mark, open_changes
 from aid.execution.writer import WriteLog
 from aid.pricelist import current_prices, kept_columns, store_current, stored_prices
@@ -31,6 +32,9 @@ EVERY_OUTCOME = [item("KM-1001", "12.70"), item("KM-1002", "8.00"), item("KM-999
                  item("KM-1003", "450.00", basis="100"), item("KM-1004", "3.50", valid_from="2027-01-01"),
                  item("KM-1004", "3.10", valid_to="2026-06-30"), item("KM-1004", "3.40"), item("KM-1004", "3.45"), item("", "9.99"),
                  item("KM-1003", "5.10", valid_from="binnenkort"), item("KM-1003", "5.10", valid_to="tot nader order")]
+
+NOT_FOUND_EN = " Not found in the export: supplier's code, currency, unit."
+NOT_FOUND = " Niet gevonden in de export: code van de leverancier, valuta, eenheid."      # the sentence of what the export gave
 
 
 def files_of(*folders: Path) -> dict:
@@ -211,7 +215,9 @@ def test_a_file_the_tab_refuses_is_named_by_a_sentence(tmp_path):
         for check in (checked_export, list_titles):
             with pytest.raises(ListRefused) as refused:
                 check(path)
-            assert refused.value.reason == reason and name not in str(refused.value), name
+            old = check is list_titles and name.endswith(".xls")       # a price list in an old Excel format is told how to save it
+            wanted = "old_excel" if old else "list_type" if check is list_titles and reason == "type" else reason
+            assert refused.value.reason == wanted and name not in str(refused.value), name
     checked_export(good)
     type_error, empty = ListRefused("type"), ListRefused("empty")
     assert refusal_text(type_error, "artikelen.xls", "nl") == "artikelen.xls is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv."
@@ -370,10 +376,10 @@ def test_two_suppliers_exports_one_after_the_other_keep_each_others_prices(tmp_p
     suppliers, and a newer export of the first replaces its own prices only."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
-    assert filed(page, tmp_path, "S01")["export_note"] == "Inkoopprijzen van S01 opgenomen: 2 artikelen; 0 rijen overgeslagen."
+    assert filed(page, tmp_path, "S01")["export_note"] == "Inkoopprijzen van S01 opgenomen: 2 artikelen; 0 rijen overgeslagen." + NOT_FOUND
     clock.later(5)
     second = filed(page, tmp_path, "S02", "s02.xlsx", [["KM-2001", "Bout", 3.2], ["KM-2002", "Moer", "0,10"], ["KM-2003", "Pen", None]])
-    assert second["export_note"] == "Inkoopprijzen van S02 opgenomen: 2 artikelen; 1 rij overgeslagen."
+    assert second["export_note"] == "Inkoopprijzen van S02 opgenomen: 2 artikelen; 1 rij overgeslagen." + NOT_FOUND
     assert (second["supplier"]["choices"], second["supplier"]["value"]) == (["S01", "S02"], "S02")
     assert second["state"] == "Inkoopprijzen van S02 opgenomen op 20-11-2026 09:20 uit s02\\.xlsx: 2 artikelen."
     assert current_prices(root, "S01") == ({"KM-1001": "12.50", "KM-1002": "8.00"}, "2026-11-20T09:15:00")       # as they were
@@ -385,7 +391,7 @@ def test_two_suppliers_exports_one_after_the_other_keep_each_others_prices(tmp_p
     assert opened["state"] == "Purchase prices of S01 filed on 20-11-2026 09:15 from artikelen\\.csv: 2 articles."
     clock.later(5)
     newer = filed(page, tmp_path, " s01 ", "nieuw.csv", [["KM-1001", "Slang", "12,90"]], language="en")
-    assert newer["export_note"] == "Purchase prices of S01 filed: 1 article; 0 rows passed over." and newer["supplier"]["value"] == "S01"
+    assert newer["export_note"] == "Purchase prices of S01 filed: 1 article; 0 rows passed over." + NOT_FOUND_EN and newer["supplier"]["value"] == "S01"
     assert current_prices(root, "S01") == ({"KM-1001": "12.90"}, "2026-11-20T09:25:00") and current_prices(root, "S02")[1] == "2026-11-20T09:20:00"
     assert list(stored_prices(root)) == ["S01", "S02"]
 
@@ -529,7 +535,7 @@ def test_the_press_carries_out_the_view_or_nothing(tmp_path, madeup_out):
     assert carried(page, listed, "S01", done["viewed"]) == {"table": SAME, "note": SAME, "carry": INACTIVE, "viewed": None}
     assert len(hand.prepared_lines(root)) == rows == 3
     # a change of the list's file, a new choice of the supplier and a column chosen by the buyer each end the view on the page
-    assert handler(page, "pricelist_column_chosen")() == (INACTIVE, None)
+    assert handler(page, "pricelist_column_chosen")() == (INACTIVE, None, None)
     chosen = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", "nl")
     assert (chosen["carry"], chosen["viewed"], chosen["note"], chosen["table"]["data"]) == (INACTIVE, None, "", [])
     again = called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, "S02", listed, "nl")
@@ -568,10 +574,10 @@ def test_a_price_list_the_tab_cannot_view_is_named_by_a_sentence(tmp_path, madeu
     assert field.file_types is None
     emptied = [{"__type__": "update", "choices": [("(staat niet in het bestand)", "")], "value": ""}] * 5
     for name, data, dutch, english in (
-            ("lijst.doc", b"no document", "lijst\\.doc is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv.",
-             "lijst\\.doc was not accepted: the assistant reads Excel (.xlsx) and CSV here."),
-            ("[x](y) lijst.xls", b"a;b", "\\[x\\]\\(y\\) lijst\\.xls is niet aangenomen: de assistent leest hier Excel (.xlsx) en csv.",
-             "\\[x\\]\\(y\\) lijst\\.xls was not accepted: the assistant reads Excel (.xlsx) and CSV here."),
+            ("lijst.doc", b"no document", "lijst\\.doc is niet aangenomen: de assistent leest hier Excel (.xlsx), csv, pdf en foto's of scans (.jpg, .png, .tif).",
+             "lijst\\.doc was not accepted: the assistant reads Excel (.xlsx), CSV, PDF and photos or scans (.jpg, .png, .tif) here."),
+            ("[x](y) lijst.xls", b"a;b", NL["pricelist_refused:old_excel"].format(name="\\[x\\]\\(y\\) lijst\\.xls"),
+             EN["pricelist_refused:old_excel"].format(name="\\[x\\]\\(y\\) lijst\\.xls")),
             ("leeg.csv", b"", "leeg\\.csv is niet aangenomen: het bestand is leeg.", "leeg\\.csv was not accepted: the file is empty."),
             ("kapot.xlsx", b"no workbook", NL["exact_export_refused:unreadable"], EN["exact_export_refused:unreadable"])):
         upload = uploaded(tmp_path, name, data)
@@ -624,7 +630,7 @@ def test_the_columns_of_a_list_are_kept_for_the_supplier_and_filled_again(tmp_pa
     listed = price_list(tmp_path, "lijst S01.xlsx", [("KM-1001", "Slang", 12.7, 1, "2026-11-01"), ("KM-1002", "Klem", 840, 100, None)], titles=titles)
     fields = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", "nl")
     offered = [("(staat niet in het bestand)", ""), *[(title, title) for title in titles]]
-    assert [fields[name] for name in COLUMN_FIELDS] == [{"__type__": "update", "choices": offered, "value": ""}] * 5     # no title is the aid's
+    assert [fields[name] for name in COLUMN_FIELDS] == [{"__type__": "update", "choices": offered, "value": value} for value in ("", "", "", "Ingangsdatum", "")]   # a day's title is heeded
     columns = ["Artikelnummer", "Nettoprijs", "Per", "Ingangsdatum", ""]
     clock.later(10)
     view = viewed(page, listed, "S01", columns)
@@ -640,11 +646,11 @@ def test_the_columns_of_a_list_are_kept_for_the_supplier_and_filled_again(tmp_pa
     # the next list of the supplier, whose titles differ in capitals: the fields are filled from the kept map, as the file spells them
     newer = price_list(tmp_path, "lijst december.csv", [("KM-1001", "12,90", "1", "")], titles=("ARTIKELNUMMER", "nettoprijs", "Per", "Einddatum"))
     again = called(page, "pricelist_file_chosen", LIST_CHOSEN, newer, " s01 ", "nl")
-    assert [again[name]["value"] for name in COLUMN_FIELDS] == ["ARTIKELNUMMER", "nettoprijs", "Per", "", ""]
+    assert [again[name]["value"] for name in COLUMN_FIELDS] == ["ARTIKELNUMMER", "nettoprijs", "Per", "", "Einddatum"]
     assert called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, "S01", newer, "nl")["column:price"]["value"] == "nettoprijs"
     # another supplier has no kept map: its fields are filled from the titles that equal the aid's own
     other = called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, "S02", newer, "nl")
-    assert [other[name]["value"] for name in COLUMN_FIELDS] == [""] * 5
+    assert [other[name]["value"] for name in COLUMN_FIELDS] == ["", "", "", "", "Einddatum"]
     own = called(page, "pricelist_file_chosen", LIST_CHOSEN, price_list(tmp_path, "eigen.csv", LISTED), "S02", "nl")
     assert [own[name]["value"] for name in COLUMN_FIELDS] == OWN
     assert [own[name]["value"] for name in COLUMN_FIELDS] != [called(page, "pricelist_file_chosen", LIST_CHOSEN, price_list(
@@ -706,9 +712,9 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     tab = pricelist_tab(page)
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     assert [(child.label, child.id) for child in tab.parent.children] == [
-        ("Beoordelen", "beoordelen"), ("In Exact invoeren", "invoeren"), ("Prijslijst", "prijslijst"), ("Bestanden", "bestanden"),
-        ("Instellingen", "instellingen")]
-    given, kept, asked_remove = [block for block in inside(tab) if isinstance(block, gr.State)]
+        ("Beoordelen", "beoordelen"), ("In Exact invoeren", "invoeren"), ("Overzicht", "overzicht"), ("Prijslijst", "prijslijst"),
+        ("Bestanden", "bestanden"), ("Instellingen", "instellingen")]
+    opened_tasks, given, kept, reopened, began, emptied, days_put, asked_remove = [block for block in inside(tab) if isinstance(block, gr.State)]
     by_id = {block.elem_id: block for block in inside(tab) if getattr(block, "elem_id", None)}
 
     def name(component) -> str:
@@ -720,24 +726,39 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
             return "given"
         if component is kept:
             return "viewed"
+        if component is reopened:
+            return "reopened"
+        if component is began:                                                               # what stood in the fields when a comparison began, and it
+            return "began"
+        if component is emptied:                                                             # whether the check after a comparison emptied the table
+            return "emptied"
+        if component is days_put:                                                            # the days of the list that the page itself put there
+            return "days_put"
         if component is asked_remove:
             return "asked_remove"
+        if component is opened_tasks:                                                        # whether every task of a long list is drawn
+            return "opened_tasks"
         return component.elem_id
 
     def bound(fn_name: str) -> tuple:
-        [f] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == fn_name]
+        f, *again = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == fn_name]
+        assert not again or fn_name == "pricelist_shown", fn_name                            # it runs again after "Vergelijk met de prijzen van"
         return (sorted((name(page.blocks[block]) if block != page._id else "page", event) for block, event in f.targets),
                 [name(component) for component in f.inputs], [name(component) for component in f.outputs])
 
     columns = [f"pricelist-column-{column}" for column in LIST_COLUMNS]
-    order = [name(block) for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.File, gr.Dataframe, gr.Dropdown))]
+    more = [f"pricelist-{field}" for field in ("header-row", "sheet", "qty-col", "at-qty", "disc-col", "disc-fixed", "compare-on")]
+    days = ["pricelist-list-from", "pricelist-list-to"]                      # the days of the list as a whole
+    order = [name(block) for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.File, gr.Dataframe, gr.Dropdown, gr.Textbox))]
     # merged: round 2's "Instellen" beside the notice, and P27's block of what waits under the introduction and the line of the
-    # price column under the hint
-    assert order == ["pricelist-notice", "pricelist-setup", "pricelist-intro", "pricelist-record", "pricelist-supplier", "pricelist-remove",
-                     "pricelist-remove-ask", "pricelist-remove-yes", "pricelist-remove-no", "pricelist-remove-note", "pricelist-state",
-                     "pricelist-export", "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
-                     "pricelist-tier", "pricelist-view", "list-all-prices", "missing-all", "missing-clear", "pricelist-table-empty",
-                     "pricelist-table", "pricelist-note", "pricelist-carry-out"]
+    # price column under the hint; package P32: the copies that wait under that block, "Meer keuzes voor deze lijst" (more), the press
+    # that draws every task of a long list, and under the table the press of the day the prices start and the one that remembers
+    assert order == ["pricelist-notice", "pricelist-setup", "pricelist-intro", "pricelist-record", "pricelist-open-waiting", "pricelist-supplier",
+                     "pricelist-remove", "pricelist-remove-ask", "pricelist-remove-yes", "pricelist-remove-no", "pricelist-remove-note",
+                     "pricelist-state", "pricelist-export", "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns,
+                     "pricelist-columns-hint", "pricelist-tier", *more, *days, "pricelist-view", "list-all-prices", "missing-more", "missing-all",
+                     "missing-clear", "pricelist-table-empty", "pricelist-table", "pricelist-note", "pricelist-carry-out",
+                     "pricelist-compare-day", "pricelist-remember", "pricelist-remember-note"]
     assert bound("pricelist_opened") == ([("page", "load"), ("tab", "select")], ["pricelist-supplier", "language"],
                                          ["pricelist-notice", "pricelist-body", "pricelist-supplier", "pricelist-state", "pricelist-list-part"])
     after_view = ["pricelist-table", "pricelist-note", "pricelist-carry-out", "viewed"]
@@ -754,11 +775,16 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert isinstance(beside, gr.Row) and by_id["pricelist-supplier"] in inside(beside) and by_id["pricelist-state"] not in inside(beside)
     assert bound("pricelist_file_chosen") == ([("pricelist-list", "change")], ["pricelist-list", "pricelist-supplier", "language", "list-detailed"],
                                               [*columns, *after_view])
-    assert bound("pricelist_column_chosen") == (sorted((column, "input") for column in [*columns, "list-detailed"]), [], ["pricelist-carry-out", "viewed"])
-    assert bound("pricelist_shown") == ([("pricelist-view", "click")], ["pricelist-list", "pricelist-supplier", *columns, "language", "list-detailed"], after_view)
+    assert bound("pricelist_column_chosen") == (sorted((column, "input") for column in [*columns, *more, "pricelist-per-piece", *days, "list-detailed"]), [],
+                                                ["pricelist-carry-out", "viewed", "reopened"])
+    assert bound("pricelist_buttons_gone") == ([("viewed", "change")], ["viewed"], ["pricelist-compare-day", "pricelist-remember"])
+    assert bound("pricelist_choice_reset") == (sorted([("pricelist-list", "change"), ("pricelist-supplier", "change"), ("pricelist-column-price", "input"),
+                                                       ("pricelist-header-row", "input"), ("pricelist-sheet", "input")]), [], ["pricelist-discount-choice"])
+    assert bound("pricelist_shown") == ([("pricelist-discount-choice", "input"), ("pricelist-view", "click")],
+                                        ["pricelist-list", "pricelist-supplier", *columns, "language", "list-detailed", *more, "pricelist-per-piece", *days, "pricelist-discount-choice"], [*after_view, "began"])
     assert bound("pricelist_carried_out") == ([("pricelist-carry-out", "click")],
                                               ["pricelist-list", "pricelist-supplier", *columns, "viewed", "language",
-                                               "list-selected-prices", "list-selected-checks", "list-confirmed"], after_view)
+                                               "list-selected-prices", "list-selected-checks", "list-confirmed", *more, "pricelist-per-piece", *days, "pricelist-discount-choice"], after_view)
     assert bound("pricelist_relabel") == ([("language", "change")], ["language", "pricelist-supplier", "pricelist-list"],
                                           ["tab", "pricelist-notice", "pricelist-intro", "pricelist-supplier", "pricelist-remove", "pricelist-state", "pricelist-export",
                                            "pricelist-file-prices", "pricelist-export-note", "pricelist-list", *columns, "pricelist-columns-hint",
@@ -770,7 +796,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert (supplier.label, supplier.info, supplier.allow_custom_value, supplier.choices) == (
         "Leverancier", "Kies de leverancier, of typ de naam bij een nieuwe leverancier.", True, [])
     assert (by_id["pricelist-export"].label, by_id["pricelist-list"].label) == ("Export van de artikelen uit Exact (Excel of csv)",
-                                                                                "Prijslijst (Excel, csv of pdf)")
+                                                                                "Prijslijst (Excel, csv, pdf of scan)")
     assert (by_id["pricelist-file-prices"].value, by_id["pricelist-view"].value, by_id["pricelist-carry-out"].value) == (
         "Inkoopprijzen opnemen", "Bekijken", "Op de lijst In Exact invoeren zetten")
     assert by_id["pricelist-remove"].value == "Inkoopprijzen van deze leverancier weghalen"
@@ -787,7 +813,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert english["tab"] == {"__type__": "update", "label": "Price list"} and english["notice"] == {"__type__": "update", "value": "", "visible": False}
     assert english["intro"] == EN["pricelist_intro"] and english["state"].startswith("Purchase prices of S01 filed on 20-11-2026 09:15 from")
     assert english["supplier"] == {"__type__": "update", "label": "Supplier", "info": "Choose the supplier, or type the name for a new supplier."}
-    assert (english["export"]["label"], english["list"]["label"]) == ("Export of the articles from Exact (Excel or CSV)", "Price list (Excel, CSV or PDF)")
+    assert (english["export"]["label"], english["list"]["label"]) == ("Export of the articles from Exact (Excel or CSV)", "Price list (Excel, CSV, PDF or scan)")
     assert (english["file_button"]["value"], english["view"]["value"]) == ("File purchase prices", "View")
     assert english["remove"] == {"__type__": "update", "value": "Remove this supplier's purchase prices"}
     assert english["carry"] == {"__type__": "update", "value": "Put on the list Enter in Exact", "interactive": False}
@@ -873,7 +899,7 @@ def test_only_the_sheet_the_buyer_sees_is_read(tmp_path, madeup_out):
                                                       ("Artikelen", [TITLES, ["KM-1001", "Slang", 12.5], ["KM-1002", "Klem", 8]], "visible"),
                                                       ("Diep", [TITLES, ["KM-1001", "Slang", 1.11]], "veryHidden")])
     assert called(page, "prices_filed", PRICES_FILED, export, "S01", "nl", None)["export_note"] == (
-        "Inkoopprijzen van S01 opgenomen: 2 artikelen; 0 rijen overgeslagen.")
+        "Inkoopprijzen van S01 opgenomen: 2 artikelen; 0 rijen overgeslagen." + NOT_FOUND)
     assert stored_prices(root)["S01"].prices == {"KM-1001": "12.5", "KM-1002": "8"}
     stored = hand.files_of(root)
     two = sheets_file(tmp_path, "twee.xlsx", [("Slangen", [TITLES, ["KM-1001", "Slang", 12.7]], "visible"), ("oud", [TITLES], "hidden"),
@@ -901,10 +927,10 @@ def test_only_the_sheet_the_buyer_sees_is_read(tmp_path, madeup_out):
     both = sheets_file(tmp_path, "lijsten.xlsx", [("Slangen", [head, ["KM-1001", 12.7]], "visible"),
                                                   ("_Klemmen_ <i>", [head, ["KM-1002", 8.4]], "visible")])
     chosen = called(page, "pricelist_file_chosen", LIST_CHOSEN, both, "S01", "nl")
-    assert chosen["note"] == NL["exact_export_refused:several_sheets"].format(names=f"Slangen, {marked}") and chosen["column:price"]["value"] == ""
+    assert chosen["note"] == NL["pricelist_refused:sheets"].format(names=f"Slangen, {marked}") and chosen["column:price"]["value"] == ""
     english = viewed(page, both, "S01", ["item_code", "price", "", "", ""], "en")
     assert (english["note"], english["table"]["data"], english["carry"], english["viewed"]) == (
-        EN["exact_export_refused:several_sheets"].format(names=f"Slangen, {marked}"), [], INACTIVE, None)
+        EN["pricelist_refused:sheets"].format(names=f"Slangen, {marked}"), [], INACTIVE, None)
     assert hand.files_of(root) == stored
 
 
@@ -1343,6 +1369,7 @@ def test_the_kept_columns_are_data_beside_the_stored_prices(tmp_path, madeup_out
         raise PermissionError("made-up: the file is held")
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr(os, "replace", refuse)
+        patched.setattr(patient_replace, "sleep", lambda seconds: None)          # a held file is tried again: no wait here
         with pytest.raises(PermissionError):
             keep_columns(root, "S03", {"item_code": "A", "price": "B"})
     assert file.read_bytes() == held and sorted(one.name for one in file.parent.iterdir()) == ["article_prices.json", "pricelist_columns.json"]
@@ -1483,7 +1510,7 @@ def test_a_suppliers_name_with_marks_is_shown_as_text(tmp_path, madeup_out):
     shown_name = _literal(name)
     assert shown_name != name and "\\*S01\\*" in shown_name and "\\<b\\>" in shown_name
     stored = filed(page, tmp_path, name)
-    assert stored["export_note"] == f"Inkoopprijzen van {shown_name} opgenomen: 2 artikelen; 0 rijen overgeslagen."
+    assert stored["export_note"] == f"Inkoopprijzen van {shown_name} opgenomen: 2 artikelen; 0 rijen overgeslagen." + NOT_FOUND
     assert stored["state"] == f"Inkoopprijzen van {shown_name} opgenomen op 20-11-2026 09:15 uit artikelen\\.csv: 2 artikelen."
     assert stored["supplier"]["value"] == name                                                  # the dropdown holds the name itself
     for language in ("nl", "en"):
@@ -1495,7 +1522,7 @@ def test_a_suppliers_name_with_marks_is_shown_as_text(tmp_path, madeup_out):
     assert none == NL["pricelist_state_none"].format(supplier=_literal(other)) and other not in none
     assert viewed(page, price_list(tmp_path, "lijst.csv", LISTED), other)["note"] == none
     english = filed(page, tmp_path, name, language="en")
-    assert english["export_note"] == f"Purchase prices of {shown_name} filed: 2 articles; 0 rows passed over."
+    assert english["export_note"] == f"Purchase prices of {shown_name} filed: 2 articles; 0 rows passed over." + NOT_FOUND_EN
 
 
 # --- the second review round of the tab (rulings Z16 to Z27) ---
@@ -1582,11 +1609,10 @@ def test_a_heading_above_the_column_titles_is_told_so(tmp_path, madeup_out):
              uploaded(tmp_path, "kop met scheidingstekens.csv", ("Prijslijst 2027;;\n;;\n" + body).encode()),
              uploaded(tmp_path, "kop komma.csv", ("Prijslijst 2027\n" + body.replace(";", ",").replace("12,70", "12.70").replace("8,40", "8.40")).encode()),
              book, wide]
-    for language, sentence in (("nl", "De kolomtitels moeten in de eerste rij van het bestand staan: haal de regels erboven weg en geef het "
-                                      "bestand opnieuw."),
-                               ("en", "The column titles must stand in the first row of the file: remove the lines above them and give the file "
-                                      "again.")):
-        for upload in files:
+    rows = [3, 3, 2, 3, 2]                       # the row where each of these lists holds its titles: named, never read by itself
+    for language in ("nl", "en"):
+        for upload, row in zip(files, rows):
+            sentence = STRINGS[language]["pricelist_refused:title_row"].format(row=row)
             chosen = called(page, "pricelist_file_chosen", LIST_CHOSEN, upload, "S01", language)
             assert chosen["note"] == sentence, Path(upload).name
             assert chosen["column:item_code"]["choices"] == [(STRINGS[language]["exact_export_no_column"], "")], Path(upload).name
@@ -1603,7 +1629,7 @@ def test_a_heading_above_the_column_titles_is_told_so(tmp_path, madeup_out):
     assert viewed(page, below, "S01", ["Artikelnummer", "Nettoprijs", "", "", ""])["note"] == "2 prijzen veranderen, 0 blijven gelijk, 0 rijen overgeslagen."
     with pytest.raises(ListRefused) as heading:
         list_table(Path(book))
-    assert heading.value.reason == "heading"
+    assert heading.value.reason == "title_row"
 
 
 def test_a_press_whose_own_log_cannot_be_written_says_what_is_true(tmp_path, madeup_out, monkeypatch):
@@ -1751,12 +1777,14 @@ def test_a_supplier_filed_under_another_spelling_can_be_taken_away(tmp_path, mad
     calls, replace = [], module.os.replace
 
     def held(source, target):
-        calls.append(Path(target).name)
-        if len(calls) == 2:
+        name = Path(target).name
+        calls.append(name)
+        if name != calls[0]:                                # the second file of the removal is held at every try, not for a moment
             raise PermissionError(13, "made-up: the file is held")
         return replace(source, target)
     with monkeypatch.context() as patched:
         patched.setattr(module.os, "replace", held)
+        patched.setattr(patient_replace, "sleep", lambda seconds: None)
         failed = removed(page, "S01 B.V.")
     assert failed["export_note"] == "Dit is niet gelukt (PermissionError)." and len(calls) >= 2
     assert all(failed[name] == hand.SAME for name in PRICES_REMOVED if name != "export_note") and files_of(root / "exact") == before
@@ -2065,7 +2093,7 @@ def test_the_lines_that_no_test_held(tmp_path, madeup_out):
     assert kept_columns(root) == {"S01": {"item_code": "Artikelnummer", "price": "Nettoprijs"}}
     (root / "exact" / "article_prices.json").write_text("{", encoding="utf-8")                # the stored prices can no longer be read
     clock.later(10)
-    assert filed(page, tmp_path, "s01", "artikelen weer.csv")["export_note"] == "Inkoopprijzen van s01 opgenomen: 2 artikelen; 0 rijen overgeslagen."
+    assert filed(page, tmp_path, "s01", "artikelen weer.csv")["export_note"] == "Inkoopprijzen van s01 opgenomen: 2 artikelen; 0 rijen overgeslagen." + NOT_FOUND
     assert list(stored_prices(root)) == ["s01"]
     chosen = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "s01", "nl")
     assert [chosen[name]["value"] for name in COLUMN_FIELDS] == columns and chosen["note"] == ""
@@ -2176,7 +2204,7 @@ TEXTS = {
     "pricelist_refused:columns": ("De kolommen van dit bestand zijn anders dan ingesteld: controleer Instellingen, Koppeling met Exact, deel 3.",
                                   "The columns of this file differ from those set: check Settings, Connection to Exact, part 3."),
     "pricelist_refused:supplier": ("Kies eerst de leverancier van wie deze artikelen zijn.", "First choose the supplier whose articles these are."),
-    "pricelist_list": ("Prijslijst (Excel, csv of pdf)", "Price list (Excel, CSV or PDF)"),
+    "pricelist_list": ("Prijslijst (Excel, csv, pdf of scan)", "Price list (Excel, CSV, PDF or scan)"),
     "pricelist_column:item_code": ("Kolom met de artikelcode", "Column with the item code"),
     "pricelist_column:price": ("Kolom met de prijs", "Column with the price"),
     "pricelist_column:basis": ("Kolom met de prijs per (mag leeg)", "Column with the price per (may be empty)"),
@@ -2354,7 +2382,8 @@ def test_every_text_of_the_brief_and_the_amendments_stands_in_the_strings():
     assert {key: (NL[key], EN[key]) for key in REDESIGN} == REDESIGN
     assert {key: (NL[key], EN[key]) for key in NEW_ARTICLES} == NEW_ARTICLES
     assert {key: (NL[key], EN[key]) for key in P27_TEXTS} == P27_TEXTS
-    mine = {key for key in NL if key.startswith(("pricelist", "exact_articles", "exact_part_articles", "hand_pricelist"))}
+    from aid.review.i18n import PRICES_NL
+    mine = {key for key in NL if key.startswith(("pricelist", "exact_articles", "exact_part_articles", "hand_pricelist")) and key not in PRICES_NL}
     assert mine == {key for key in (*TEXTS, *BEYOND, *RULED, *RULED_AGAIN, *REDESIGN, *NEW_ARTICLES, *P27_TEXTS)
                     if key.startswith(("pricelist", "exact_articles", "exact_part_articles", "hand_pricelist"))}
     for gone in ("ook bij een andere leverancier", "also with another supplier", "De wijzigingen staan op de lijst.", "Niet op de lijst gezet ("):
@@ -2404,11 +2433,11 @@ def test_the_documents_say_what_the_price_list_tab_does(tmp_path):
     tab, part, press = manual["4.3"], manual["3.17"], manual["2.6"]
     assert tab.startswith("### 4.3 The price-list import and its undo\n") and "python3 -m aid.pricelist --file" in tab
     assert tab.index("**The tab \"Prijslijst\".**") < tab.index("**The command.**")
-    assert [number for number in manual if number.startswith("2.")] == [f"2.{n}" for n in range(1, 9)]       # section 2 is not renumbered
+    assert [number for number in manual if number.startswith("2.")] == [f"2.{n}" for n in range(1, 10)]      # not renumbered: the overview came last
     assert manual["2.7"].startswith("### 2.7 The tab Bestanden\n") and manual["2.8"].startswith("### 2.8 Your settings on the page\n")
-    assert ("The page has five tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Prijslijst\" (section 4.3), "
+    assert ("The page has six tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Overzicht\" (section 2.9), \"Prijslijst\" (section 4.3), "
             "\"Bestanden\" (section 2.7) and \"Instellingen\" (section 2.8).") in manual["2.2"]
-    assert "The page has five tabs:" in manual["3.7"] and "\"Prijslijst\", a supplier's price list compared with" in manual["3.7"]
+    assert "The page has six tabs:" in manual["3.7"] and "\"Prijslijst\", a supplier's price list compared with" in manual["3.7"]
     assert "the tabs \"In Exact invoeren\", \"Prijslijst\" and \"Bestanden\" and the settings tab say only" in manual["3.7"]
     assert "four tabs" not in whole
     # 4.3 quotes the tab word for word
@@ -2662,8 +2691,9 @@ def test_the_tab_keeps_its_fields_low_and_brings_the_count_of_a_view_into_view(t
     tab = pricelist_tab(page)
     by_id = {block.elem_id: block for block in inside(tab) if getattr(block, "elem_id", None)}
     assert (by_id["pricelist-export"].height, by_id["pricelist-list"].height, by_id["pricelist-table"].max_height) == (64, 64, 320)   # round 2
-    [(index, view)] = [(index, f) for index, f in page.fns.items() if getattr(f.fn, "__name__", "") == "pricelist_shown"]
-    [scroll] = [f for f in page.fns.values() if f.trigger_after == index]
+    [(index, view)] = [(index, f) for index, f in page.fns.items()          # the press "Bekijken", not "Vergelijk per ..."
+                       if getattr(f.fn, "__name__", "") == "pricelist_shown" and (by_id["pricelist-view"]._id, "click") in f.targets]
+    [scroll] = [f for f in page.fns.values() if f.trigger_after == index and f.fn is None]
     assert scroll.fn is None and (scroll.inputs, scroll.outputs) == ([], [])
     assert "getElementById(\"pricelist-note\")" in scroll.js and "scrollIntoView" in scroll.js and not re.search(r"https?:|//", scroll.js)
     assert "brings the count line into view" in hand.manual_sections()["4.3"]
@@ -2771,16 +2801,15 @@ P27_TEXTS = {
     "pricelist_record_saved_one": ("{time} {supplier}, {file}, prijskolom \"{column}\": {prices} op de lijst, bewaard als {table}",
                                    "{time} {supplier}, {file}, price column \"{column}\": {prices} on the list, saved as {table}"),
     "pricelist_tier": ("Prijskolom van {supplier}: \"{column}\", gekozen bij de laatste prijslijst die op de lijst In Exact invoeren is gezet. "
-                       "Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vergelijkt de assistent alleen de kolom die bij Kolom met "
-                       "de prijs staat.",
+                       "Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent boven de tabel welke voor u geldt. Bij "
+                       "deze kolom staat dan vorige keer.",
                        "Price column of {supplier}: \"{column}\", chosen at the last price list put on the list Enter in Exact. When a list has "
-                       "several price columns, such as one per customer tier, the assistant compares only the column chosen under Column with the "
-                       "price."),
-    "pricelist_tier_none": ("Heeft de lijst meer prijskolommen, zoals per klantniveau, kies dan bij Kolom met de prijs de kolom die voor u geldt. "
-                            "De assistent onthoudt die keuze voor deze leverancier zodra u de lijst op de lijst In Exact invoeren zet.",
-                            "When the list has several price columns, such as one per customer tier, choose the one that applies to you under "
-                            "Column with the price. The assistant keeps that choice for this supplier once you put the list on the list Enter "
-                            "in Exact."),
+                       "several price columns, such as one per customer tier, the assistant asks above the table which one applies to you. This "
+                       "column then says last time."),
+    "pricelist_tier_none": ("Heeft de lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent boven de tabel welke voor u geldt. "
+                            "De assistent onthoudt uw antwoord voor deze leverancier zodra u de lijst op de lijst In Exact invoeren zet.",
+                            "When the list has several price columns, such as one per customer tier, the assistant asks above the table which one "
+                            "applies to you. The assistant keeps your answer for this supplier once you put the list on the list Enter in Exact."),
 }
 
 
@@ -2833,11 +2862,11 @@ def test_the_lines_of_the_record_say_what_waits_and_name_one_in_the_singular():
     assert saved_line([saved[0], noted(at - timedelta(days=200), "S07", "oud.csv", 0)], "nl").startswith(
         "**Bewaarde vergelijkingen.** 20-11-2026 09:25 S01")
     assert tier_line("S01", "Zilver", "nl") == ("Prijskolom van S01: \"Zilver\", gekozen bij de laatste prijslijst die op de lijst In Exact invoeren "
-                                                "is gezet. Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vergelijkt de assistent alleen "
-                                                "de kolom die bij Kolom met de prijs staat.")
+                                                "is gezet. Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent boven de "
+                                                "tabel welke voor u geldt. Bij deze kolom staat dan vorige keer.")
     assert tier_line("S01", "Zilver", "en") == ("Price column of S01: \"Zilver\", chosen at the last price list put on the list Enter in Exact. When "
-                                                "a list has several price columns, such as one per customer tier, the assistant compares only the "
-                                                "column chosen under Column with the price.")
+                                                "a list has several price columns, such as one per customer tier, the assistant asks above the table "
+                                                "which one applies to you. This column then says last time.")
     assert tier_line("S01", None, "nl") == NL["pricelist_tier_none"] and tier_line("S01", "", "en") == EN["pricelist_tier_none"]
     assert tier_line("", "Zilver", "nl") == ""
     for language in ("nl", "en"):
@@ -2849,8 +2878,8 @@ def test_the_lines_of_the_record_say_what_waits_and_name_one_in_the_singular():
 def test_a_list_with_several_price_columns_is_compared_on_the_column_chosen_and_the_choice_is_kept(tmp_path, madeup_out):
     """P27, point 1: a price list with a price column per customer tier. The buyer chooses under "Kolom met de prijs" which column is
     compared with the purchase price in Exact's export; another choice compares another tier. Put on the list, the choice is kept for
-    the supplier beside the other columns, the next list of the supplier comes with it chosen, the line under the column fields names
-    it, and the record keeps the column compared."""
+    the supplier beside the other columns, the next list of the supplier asks again and says which one it was (Yijie, 22 December 2026;
+    test_price_tiers_page.py), the line under the column fields names it, and the record keeps the column compared."""
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     root = d.settings.cases_root
     tier = the(page, "pricelist_tier_shown")
@@ -2871,7 +2900,7 @@ def test_a_list_with_several_price_columns_is_compared_on_the_column_chosen_and_
     assert tier("S01", "nl") == tier_line("S01", "Zilver", "nl") and tier(" s01 ", "en") == tier_line("S01", "Zilver", "en")
     newer = price_list(tmp_path, "staffel S01 2027.xlsx", [("KM-1001", 14.1, 12.9, 12.1)], titles=TIERS)
     again = called(page, "pricelist_file_chosen", LIST_CHOSEN, newer, "S01", "nl")
-    assert [again[name]["value"] for name in COLUMN_FIELDS] == ["Artikel", "Zilver", "", "", ""]
+    assert [again[name]["value"] for name in COLUMN_FIELDS] == ["Artikel", "", "", "", ""]
     assert tier("S02", "nl") == NL["pricelist_tier_none"]                     # another supplier keeps no choice
 
 

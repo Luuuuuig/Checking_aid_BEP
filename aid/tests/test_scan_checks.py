@@ -37,6 +37,7 @@ from pathlib import Path
 
 import pytest
 
+from aid import pipeline
 from aid.basis_practice.generate import load_specs as load_basis_specs
 from aid.basis_practice.generate import perfect_reading
 from aid.case import Case, load_case, open_case
@@ -200,6 +201,16 @@ def basis_of(line: DocLine) -> tuple[str | None, str | None, bool, tuple[str, st
     itself), whether it is uncertain, and the basis of its doubt with what gives it."""
     basis = line.price_basis
     return basis.value, basis.origin, basis.uncertain, (basis.doubt.basis, basis.doubt.by) if basis.doubt is not None else None
+
+
+def held_apart(found: dict) -> dict:
+    """An outcome without what a rule that holds the whole case changes: its status, its actions, its items and its messages."""
+    return {name: value for name, value in found.items() if name not in ("status", "actions", "items", "messages")}
+
+
+def doubted(ran: Ran) -> list[str]:
+    """The fields of the review items of a case, in their order; an item about the whole case has none."""
+    return [item.field for item in ran.result.review_items if item.field]
 
 
 def outcome(ran: Ran) -> dict:
@@ -425,7 +436,8 @@ def test_a_reading_that_no_ai_service_made_is_settled_by_the_pipeline_with_the_r
                (BASIS / "out" / f"{case_id}_po_v1.pdf",), reader=printed_reader(case_id))
     doc = read_document(scan.case)
     assert doc.reader == "printed" and ocr_record(scan.case.input_files[0]) is not None
-    assert [(line.line_id, *basis_of(line)) for line in doc.lines] == settled_part(case_id) and outcome(scan)["items"] == items
+    assert [(line.line_id, *basis_of(line)) for line in doc.lines] == settled_part(case_id) and doubted(scan) == [field for field, _ in items if field]
+    assert ("C05", "REVIEW", pipeline.SCAN_ALONE) in outcome(scan)["actions"]          # one reading of a scan: the whole case goes to the buyer
 
 
 def test_a_basis_stated_in_the_price_cell_of_a_scan_is_a_certain_basis_and_the_price_is_compared(tmp_path, madeup_out, ocr):
@@ -450,18 +462,21 @@ def test_a_scan_read_by_the_template_parser_is_settled_from_its_copy_as_the_pdf_
     text = run(tmp_path / "text", madeup_out, madeup_out / "MU09_conf.pdf", None)
     assert scan.client is None and read_document(scan.case).reader == read_document(text.case).reader
     assert [basis_of(line) for line in read_document(scan.case).lines] == [("100", None, False, None), ("1", None, False, None)]
-    assert outcome(scan) == outcome(text) and outcome(scan)["items"] == [("price", "price above threshold")]
+    assert held_apart(outcome(scan)) == held_apart(outcome(text)) and outcome(text)["items"] == [("price", "price above threshold")]
+    assert ("C05", "REVIEW", pipeline.SCAN_ALONE) in outcome(scan)["actions"]          # one reading of a scan: the whole case goes to the buyer
 
 
 def test_a_route_that_takes_no_pictures_gets_the_same_checks_and_the_same_outcome(tmp_path, madeup_out, ocr):
     """The Copilot client takes no pictures: it is sent the copy as a PDF with a text layer, and every check is the same, so the sharp scan
-    s01 ends as it does over a route that takes pictures and as the PDF with text does: no value uncertain, three pairs by code."""
+    s01 is read as it is over a route that takes pictures and as the PDF with text is: no value uncertain, three pairs by code. The case goes to
+    the buyer all the same, since the service was sent the text of text recognition and no picture (C05)."""
     answer = answer_from_spec("MU01")
     text_only = run(tmp_path / "text only", madeup_out, PRACTICE / "s01_sharp_MU01.pdf", answer, takes_images=False)
     pictures = run(tmp_path / "pictures", madeup_out, PRACTICE / "s01_sharp_MU01.pdf", answer)
     [request] = text_only.client.requests
     assert request.images == [] and request.pdf == text_only.case.input_files[0].read_bytes()
-    assert outcome(text_only) == outcome(pictures) and outcome(text_only)["uncertain"] == [] and len(outcome(text_only)["pairs"]) == 3
+    assert held_apart(outcome(text_only)) == held_apart(outcome(pictures)) and outcome(text_only)["uncertain"] == [] and len(outcome(text_only)["pairs"]) == 3
+    assert ("C05", "REVIEW", pipeline.SCAN_ALONE) in outcome(text_only)["actions"] and outcome(pictures)["status"] == "closed"
 
 
 # --- the check with the order in hand is not given a scan, and still gets a PDF with text ---

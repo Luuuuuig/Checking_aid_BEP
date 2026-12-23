@@ -4,7 +4,7 @@ replies filed to the case and the wait for an answer (design specification, sect
 render gives the question of an ASK action (the template of its MessageSpec: quantity_unit, line_missing_extra or missing_info) as a
 Message to the supplier's address with the buyer in copy; render_reapproval gives the request to the approver, the buyer in copy, to
 approve a PO again after the aid changed it while it is above the buyer's authorization. The text is in the templates of
-templates/nl/ and templates/en/, in the language of the settings: plain text that Jinja2 renders without escaping, and a variable a
+templates/nl/, templates/en/ and templates/de/, in the language of the settings: plain text that Jinja2 renders without escaping, and a variable a
 template lacks fails the rendering. A question lists its items in a table (line, item code, description, our value, your value)
 and asks for an answer by reply within the wait of the settings (ask_wait_working_days); the request lists the changes. Besides
 that wait, a message shows no setting but the buyer's name and the addresses: never the authorization limit, nor a PO's total.
@@ -39,7 +39,10 @@ The messages of a case are kept in <case root>/messages/:
     auto/            the automatic messages, such as an out-of-office notice or a mail server's notice of a delay
     own/             the messages of the aid's own side, such as the buyer's own reply to all
     escalated.jsonl  a JSON line {"case_id", "message_id", "reason", "at"} per question whose wait ended in review (record_escalation)
+    sending.jsonl    two JSON lines per message handed to a mailer: {"id", "state": "sending", "template", "items", "at"} before it leaves
+                     and {"id", "state": "done", "outcome", "at"} after it (hand_over); a case that sent nothing has no such file
     follow_up.jsonl  a JSON line per message followed up, written only with the setting follow_up_messages (record_follow_up)
+    text/            the subject and text of each message sent, <message id>.txt, written after its line of sent.jsonl (keep_text)
 
 Filing. The watched folder files the answers: scan_folder (aid/sources/mailbox.py) calls file_answer of aid/pipeline.py for each
 e-mail, which finds the case by the message ids the e-mail names (named_ids: the Message-ID that its In-Reply-To or References header
@@ -97,8 +100,9 @@ import shutil
 import smtplib
 import ssl
 import uuid
-from collections.abc import Callable, Iterable
-from datetime import datetime, timedelta
+from collections.abc import Callable, Collection, Iterable
+from contextvars import ContextVar
+from datetime import date, datetime, timedelta
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesHeaderParser
@@ -109,18 +113,24 @@ from typing import NamedTuple, Protocol, get_args
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from pydantic import BaseModel, Field
 
+from aid import patient_replace
+from aid.durable import sync, write_bytes
 from aid.audit import AUDIT_FILE
 from aid.case import Case
 from aid.execution.ops import WriteOp
 from aid.routing import CaseContext, MessageSpec, Template
+from aid.messaging import sentences
 from aid.settings import Settings
 
 TEMPLATES = Path(__file__).parent / "templates"  # one folder per language: nl/, en/
 REAPPROVAL = "reapproval"                        # the template of the request to the approver to approve a PO again
 REMINDER = "reminder"                            # the template of the reminder of a question that has no answer yet (follow_up_messages)
-QUESTIONS = get_args(Template)                   # the templates of the questions to a supplier (the ASK actions of the routing)
+POINT_OTHER = "point_other"                      # the fourth question: one plain sentence per point, for a price, a delivery date or an uncompared point
+QUESTIONS = (*get_args(Template), POINT_OTHER)   # the templates of the questions to a supplier (the ASK actions of the routing, and the page's)
 MESSAGES = "messages"                            # the folder of the messages in the case folder, and what it holds
 SENT_FILE, ESCALATED_FILE, REPLIES, BOUNCES, AUTO, OWN = "sent.jsonl", "escalated.jsonl", "replies", "bounces", "auto", "own"
+SENDING_FILE = "sending.jsonl"                   # in the messages folder: each message announced before it leaves, and its outcome (hand_over)
+TEXT_FOLDER = "text"                             # in the messages folder: the text of each message sent, one file for each (keep_text)
 FOLLOW_UP_FILE = "follow_up.jsonl"               # in the messages folder: what was done to follow the messages up (follow_up_messages)
 DECISIONS = "decisions.jsonl"                    # the buyer's decisions in the case folder (aid/review/app.py, DECISIONS_FILE)
 _PREFIX = r"(?:re|fwd?|fw|aw|antw|wg|tr|doorst)\s*:"                            # a reply or forward prefix, as mail programs write it
@@ -152,9 +162,29 @@ AUTO_REPLY = re.compile(_LEAD +                                                 
 MESSAGE_ID = re.compile(r"<([^<>@\s]+)@[^<>\s]*>")    # a Message-ID, "<local part@domain>", whose local part is the aid's message id
 NO_DOMAIN = "aid.invalid"                        # the domain of a Message-ID whose sender has no address
 SMTP_TIMEOUT = 30                                # seconds
-_SUBJECTS = {"question": {"nl": "Vraag over orderbevestiging PO {po}", "en": "Question about order confirmation PO {po}"},
+_SUBJECTS = {"question": {"nl": "Vraag over orderbevestiging PO {po}", "en": "Question about order confirmation PO {po}",
+                          "de": "Frage zur Auftragsbestätigung PO {po}"},
              REAPPROVAL: {"nl": "Inkooporder PO {po} opnieuw ter fiattering", "en": "PO {po} for approval again"},
-             REMINDER: {"nl": "Herinnering: vraag over orderbevestiging PO {po}", "en": "Reminder: question about order confirmation PO {po}"}}
+             REMINDER: {"nl": "Herinnering: vraag over orderbevestiging PO {po}", "en": "Reminder: question about order confirmation PO {po}",
+                        "de": "Erinnerung: Frage zur Auftragsbestätigung PO {po}"}}
+
+
+# The id that hand_over chose and announced for the message it is giving to the mailer, and how the mailer keeps another one before the
+# message leaves (keep_message_id); None outside a hand-over.
+_ANNOUNCED: ContextVar[tuple[str, Callable[[str], None]] | None] = ContextVar("announced", default=None)
+
+
+def new_message_id() -> str:
+    """The part before the "@" of the Message-ID a mailer gives its message: the one hand_over announced for it, else a new one."""
+    announced = _ANNOUNCED.get()
+    return announced[0] if announced is not None else uuid.uuid4().hex
+
+
+def keep_message_id(message_id: str) -> None:
+    """Keep, before the message leaves, the id it will carry when that is not the announced one (Exchange may give its own)."""
+    announced = _ANNOUNCED.get()
+    if announced is not None and announced[0] != message_id:
+        announced[1](message_id)
 
 
 class Message(BaseModel):
@@ -189,6 +219,10 @@ class SentRecord(BaseModel):
     # The message id of the bounced question that this question asks again, to the sender the case kept (follow_up_messages of
     # aid/settings.py): the bounced question is settled by it (_settled). None for any other message, and then left out of the JSON.
     resends: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    # The token of the announcement (sending.jsonl) that this message was sent under (hand_over): by it a record that stands in sent.jsonl
+    # settles its announcement, and a message that waited for a pass is found again when the process stopped after it left. None for a
+    # record made without one, and then left out of the JSON.
+    announced: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Mailer(Protocol):
@@ -315,36 +349,77 @@ def render(spec: MessageSpec, case: Case, ctx: CaseContext, settings: Settings, 
     """The question of an ASK action to the supplier at supplier_email, the buyer in copy, in the language of the settings: the
     template of the spec, with its items in a table. An item gives its line_id (else its po_line_ids, joined by ", "), its
     item_code and description (blank when it has none), its po_value and its doc_value."""
-    return render_question(spec.template, spec.items, ctx.po_number, case, settings, supplier_email)
+    return render_question(spec.template, spec.items, ctx.po_number, case, settings, supplier_email, supplier_language(settings, ctx.supplier))
 
 
-def render_question(template: str, items: list[dict], po_number: str, case: Case, settings: Settings, supplier_email: str) -> Message:
+def supplier_language(settings: Settings, supplier: str | None) -> str:
+    """The language of the questions and reminders to the supplier: its entry of supplier_languages, else the language of the settings."""
+    return settings.supplier_languages.get(supplier or "", settings.language)
+
+
+def render_ask(template: str, items: list[dict], case: Case, ctx: CaseContext, settings: Settings, supplier_email: str) -> Message:
+    """The question of a template and its items to the supplier of the context, in the language of that supplier (render_question)."""
+    return render_question(template, items, ctx.po_number, case, settings, supplier_email, supplier_language(settings, ctx.supplier))
+
+
+def render_question(template: str, items: list[dict], po_number: str, case: Case, settings: Settings, supplier_email: str,
+                    language: str | None = None) -> Message:
     """render for a question that is made from what a case keeps (its template, its items and its PO number) and not from the
-    context of a run: the same question, as it is sent once more after a bounce (follow_up of aid/pipeline.py)."""
-    body = _templates(settings.language).get_template(f"{template}.txt").render(
+    context of a run: the same question, as it is sent once more after a bounce (follow_up of aid/pipeline.py). The fourth template
+    (POINT_OTHER) is said in plain sentences, one for each point (aid/messaging/sentences.py), and raises ValueError when no point can
+    be said; `language` is the supplier's, else that of the settings."""
+    language = language or settings.language
+    if template == POINT_OTHER or settings.plain_messages:
+        made = sentences.question(items, po_number, language, settings.ask_wait_working_days, settings.buyer_name, plain=settings.plain_messages)
+        if made is not None:
+            return Message(to=[supplier_email], cc=[settings.buyer_email], subject=made[0], body=made[1], template=template, case_id=case.case_id)
+        if template == POINT_OTHER:
+            raise ValueError("no point of the question can be said")
+        # plain_messages, but no point of this question can be said (its items hold too little): the table of its template, as before
+    body = _templates(language).get_template(f"{template}.txt").render(
         po=po_number, items=[_row(item) for item in items], wait_days=settings.ask_wait_working_days, buyer_name=settings.buyer_name)
-    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][settings.language].format(po=po_number),
+    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][language].format(po=po_number),
                    body=body, template=template, case_id=case.case_id)
 
 
-def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings) -> Message:
+def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings, lines: dict | None = None,
+                      currency: str | None = None, quoted: dict[str, str] | None = None) -> Message:
     """The request to the approver, the buyer in copy, to approve the PO again after the aid made these changes to it, because the
     supplier's confirmation differs from the order while the PO is above the buyer's authorization; for a case of the kind cart
     (ctx.kind), which has no confirmation yet, because the cart at the supplier differs from the order. Each change is listed with
     its kind, its line or article and its old and new value. The context names no case, so the message's case_id is empty and the
-    caller sets it."""
+    caller sets it. With plain_messages on and the lines of the order given (by line id, with their currency), it is made of one
+    sentence for each change instead: the article, how many, from what to what and what it costs more or less on that line
+    (sentences.approval), still never the total of the order or the limit; `quoted` then holds, by line id, the price the confirmation
+    prints where it is not the price that is written (sentences.quoted_prices)."""
+    if settings.plain_messages and lines is not None:
+        made = sentences.approval(ops, lines, ctx.po_number, ctx.supplier, ctx.kind == "cart", settings.language, settings.buyer_name, currency,
+                                  quoted=quoted)
+        if made is not None:
+            return Message(to=[settings.approver_email], cc=[settings.buyer_email], subject=made[0], body=made[1], template=REAPPROVAL, case_id="")
     body = _templates(settings.language).get_template(f"{REAPPROVAL}.txt").render(
         po=ctx.po_number, supplier=ctx.supplier, changes=ops, buyer_name=settings.buyer_name, cart=ctx.kind == "cart")
     return Message(to=[settings.approver_email], cc=[settings.buyer_email], body=body, template=REAPPROVAL, case_id="",
                    subject=_SUBJECTS[REAPPROVAL][settings.language].format(po=ctx.po_number))
 
 
-def render_reminder(questions: list[SentRecord], case: Case, settings: Settings) -> Message:
-    """The reminder of questions that have no answer yet (the setting follow_up_messages), in the language of the settings: to the
-    address the latest of the questions went to, the buyer in copy. Its text names each question by its subject and the day it was
-    sent, once when several share both, and asks for the answer to be given by replying to that e-mail; a supplier who has answered
-    already may ignore it. It is no question: it has the template REMINDER, which is not among QUESTIONS."""
-    po, language = case.po_number or "", settings.language
+def render_reminder(questions: list[SentRecord], case: Case, settings: Settings, result=None) -> Message:
+    """The reminder of questions that have no answer yet (the setting follow_up_messages), in the language of the supplier (its entry
+    of supplier_languages, else that of the settings): to the address the latest of the questions went to, the buyer in copy. Its text
+    names each question by its subject and the day it was sent, once when several share both, and asks for the answer to be given by
+    replying to that e-mail; a supplier who has answered already may ignore it. With plain_messages on and the saved result of the
+    case given, it names the open points themselves, as the sentences of the questions (the items of the records of `result` for these
+    questions), when it finds them; from more than one e-mail it names their days and asks for one answer to all. It is no question: it has the template REMINDER, which is not among QUESTIONS."""
+    po = case.po_number or ""
+    language = supplier_language(settings, getattr(result, "supplier", None))
+    if settings.plain_messages and result is not None:
+        ids = {question.message_id for question in questions}
+        items = [item for record in result.messages if record.get("message_id") in ids for item in record.get("items", [])]
+        days = [sentences.day_text(datetime.fromisoformat(question.sent_at).date(), language) for question in questions]
+        made = sentences.reminder(items, po, language, list(dict.fromkeys(days)), settings.buyer_name, mails=len(ids))
+        if made is not None:
+            return Message(to=list(questions[-1].to), cc=[settings.buyer_email], subject=made[0], body=made[1], template=REMINDER,
+                           case_id=case.case_id)
     asked = list(dict.fromkeys((question.subject, _day(question.sent_at, language)) for question in questions))     # each line once
     body = _templates(language).get_template(f"{REMINDER}.txt").render(
         po=po, count=len(questions), asked=[{"subject": subject, "sent_on": day} for subject, day in asked], buyer_name=settings.buyer_name)
@@ -354,7 +429,7 @@ def render_reminder(questions: list[SentRecord], case: Case, settings: Settings)
 
 def _day(sent_at: str, language: str) -> str:
     """The day a message was sent as a reminder names it: 12-11-2026 in Dutch, 2026-11-12 in English."""
-    return datetime.fromisoformat(sent_at).strftime("%d-%m-%Y" if language == "nl" else "%Y-%m-%d")
+    return datetime.fromisoformat(sent_at).strftime({"nl": "%d-%m-%Y", "de": "%d.%m.%Y"}.get(language, "%Y-%m-%d"))
 
 
 @functools.cache
@@ -401,9 +476,9 @@ class FileMailer:
     def send(self, msg: Message) -> SentRecord:
         if self.guard is not None:               # the test mode: only to the own addresses, before anything is written
             self.guard.check(msg)
-        message_id, sent_at = uuid.uuid4().hex, self.clock()
+        message_id, sent_at = new_message_id(), self.clock()
         self.out_dir.mkdir(parents=True, exist_ok=True)
-        (self.out_dir / f"{message_id}.eml").write_bytes(bytes(_email(msg, self.sender, sent_at, message_id)))
+        write_bytes(self.out_dir / f"{message_id}.eml", bytes(_email(msg, self.sender, sent_at, message_id)))      # synced: a copy that is a record
         return _sent(message_id, msg, sent_at)
 
 
@@ -449,7 +524,7 @@ class SmtpMailer:
             password = os.environ[self.password_env]
         except KeyError:
             raise MailerError(f"KeyError: the environment variable {self.password_env} is not set", "no_password") from None
-        message_id, sent_at = uuid.uuid4().hex, self.clock()
+        message_id, sent_at = new_message_id(), self.clock()
         mail, step, given, answered, refused = _email(msg, self.sender, sent_at, message_id), "connect to", False, False, {}
         try:
             with smtplib.SMTP(self.host, self.port, timeout=SMTP_TIMEOUT) as smtp:
@@ -578,9 +653,288 @@ def _sent(message_id: str, msg: Message, sent_at: datetime, refused_cc: int = 0)
 
 # --- the case folder: the messages sent, the replies and the wait ---
 
-def record_sent(case: Case, rec: SentRecord) -> None:
-    """Append the record of a message sent to <case root>/messages/sent.jsonl, creating the folder and the file on first use."""
+def record_sent(case: Case, rec: SentRecord, message: Message | None = None) -> None:
+    """Append the record of a message sent to <case root>/messages/sent.jsonl, creating the folder and the file on first use. Given
+    the message that was sent, its text is kept beside the record afterwards (keep_text), which a failure there never stops."""
     _append_line(case.root / MESSAGES / SENT_FILE, rec.model_dump_json())
+    if message is not None:
+        keep_text(case, rec, message)
+
+
+def keep_text(case: Case, rec: SentRecord, message: Message) -> None:
+    """Keep the subject and the text of a message sent in <case root>/messages/text/<message id>.txt: the subject, a blank line and the
+    text. Written after the record; a failure is not raised, since a message that was sent must never come to nothing for it."""
+    try:
+        folder = case.root / MESSAGES / TEXT_FOLDER
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{_safe(rec.message_id)}.txt").write_text(f"{message.subject}\n\n{message.body}\n", encoding="utf-8")
+    except Exception:
+        return
+
+
+def kept_text(case: Case, message_id: str) -> tuple[str, str] | None:
+    """The subject and the text kept for a message (keep_text), None for an older message that has none or a file that cannot be read."""
+    try:
+        subject, _, body = (case.root / MESSAGES / TEXT_FOLDER / f"{_safe(message_id)}.txt").read_text(encoding="utf-8").partition("\n\n")
+    except (OSError, ValueError):
+        return None
+    return subject, body.strip("\n")
+
+
+def _safe(message_id: str) -> str:
+    """A message id as a file name: letters, digits, dots, hyphens and underscores only."""
+    return re.sub(r"[^\w.-]", "_", message_id)
+
+
+def announce_send(case: Case, template: str, items: list[dict], at: datetime, token: str | None = None, message: Message | None = None,
+                  message_id: str | None = None, extra: dict | None = None) -> str:
+    """Write, before a message is given to a mailer, the line that says it is about to leave (template, items, time) to
+    <case root>/messages/sending.jsonl, and return the token that note_outcome closes it with. A case that never hands a message
+    to a mailer has no such file. `token` names the announcement when the caller has to find it again (a message tried again: the
+    same token for the same try); else one is made. hand_over also keeps the message itself, the id of its Message-ID and the
+    fields it will set on its record (`extra`): by them an answer is filed, and the buyer can say the message left or have it
+    sent, when a stop leaves the announcement without an outcome."""
+    token = token or uuid.uuid4().hex
+    line = {"id": token, "state": "sending", "template": template, "items": items, "at": at.isoformat()}
+    line |= ({"message": message.model_dump(mode="json")} if message is not None else {}) | (
+        {"message_id": message_id} if message_id else {}) | ({"extra": extra} if extra else {})
+    _append_line(case.root / MESSAGES / SENDING_FILE, json.dumps(line, ensure_ascii=False))
+    return token
+
+
+def note_outcome(case: Case, token: str, outcome: str, at: datetime, message_id: str | None = None, record: SentRecord | None = None) -> None:
+    """Write the line with the outcome of an announced message: "sent", "unconfirmed" (the hand-over was not confirmed, and counts as
+    sent), "failed" (the mailer raised a known error, so that the message did not leave), "unrecorded" (it left and its record could not be
+    written; the line keeps it, repair_unrecorded writes it later), "recorded" (that repair), "reported" (the buyer was told that it
+    is not recorded) or "unknown" (a later run found no outcome
+    and handed the case to the buyer)."""
+    line = {"id": token, "state": "done", "outcome": outcome, "at": at.isoformat()} | ({"message_id": message_id} if message_id else {}) | (
+        {"record": record.model_dump(mode="json")} if record is not None else {})
+    _append_line(case.root / MESSAGES / SENDING_FILE, json.dumps(line, ensure_ascii=False))
+
+
+def _sending_lines(case: Case) -> list[dict]:
+    """The lines of sending.jsonl that can be read; a line that a stop tore is passed over."""
+    path = case.root / MESSAGES / SENDING_FILE
+    if not path.exists():
+        return []
+    found = []
+    for text in path.read_bytes().split(b"\n"):
+        try:
+            line = json.loads(text) if text.strip() else None
+        except ValueError:
+            continue
+        if isinstance(line, dict) and isinstance(line.get("id"), str):
+            found.append(line)
+    return found
+
+
+def unfinished_sends(case: Case) -> list[dict]:
+    """The announced messages of the case that have no outcome, in the order announced: a message may have left, and nobody can say
+    whether it did. A case that announced nothing has none."""
+    lines = _sending_lines(case)
+    done = {line["id"] for line in lines if line.get("state") == "done"}
+    open_ = [line for line in lines if line.get("state") == "sending" and line["id"] not in done]
+    if open_:                                    # a record of sent.jsonl that carries the token settles its announcement as sent
+        recorded = {record.announced for record in _records_with_tokens(case)}
+        open_ = [line for line in open_ if line["id"] not in recorded]
+    return open_
+
+
+def _records_with_tokens(case: Case) -> list[SentRecord]:
+    """The records of sent.jsonl that carry the token of an announcement; a line that cannot be read is passed over."""
+    path = case.root / MESSAGES / SENT_FILE
+    found = []
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return found
+    for text in data.split(b"\n"):
+        if b'"announced"' not in text:
+            continue
+        try:
+            record = SentRecord.model_validate_json(text)
+        except ValueError:
+            continue
+        if record.announced:
+            found.append(record)
+    return found
+
+
+def sent_with_token(case: Case, token: str) -> SentRecord | None:
+    """The record of sent.jsonl that was written under the announcement with this token, else None: the message left."""
+    return next((record for record in _records_with_tokens(case) if record.announced == token), None)
+
+
+def may_have_sent(case: Case) -> bool:
+    """Whether a message of the case may have left: it has an announcement (sending.jsonl) that did not end with the outcome "failed", a
+    known error of the mailer, by which the message did not leave. A case that never announced a message, or whose every announcement
+    failed, sent nothing."""
+    lines = _sending_lines(case)
+    failed = {line["id"] for line in lines if line.get("state") == "done" and line.get("outcome") == "failed"}
+    return any(line.get("state") == "sending" and line["id"] not in failed for line in lines)
+
+
+def settle_unfinished(case: Case, at: datetime) -> None:
+    """Give each announced message without an outcome the outcome "unknown", once the buyer has been told that it may have left."""
+    for line in unfinished_sends(case):
+        note_outcome(case, line["id"], "unknown", at)
+
+
+class Handed(NamedTuple):
+    """What hand_over gives back: the record of the message the mailer sent, and whether it was written to sent.jsonl."""
+    record: SentRecord
+    recorded: bool                               # False: the message left, and its record could not be written (it is kept in sending.jsonl)
+
+
+def doubtful_sends(case: Case) -> dict[str, dict]:
+    """The announced messages of the case of which nobody can say whether they left and that the buyer has not decided about yet, by
+    their token, in the order announced: the line that announced each (with the id kept last, "message_id"), when it has the message
+    itself, the outcome is missing or "unknown", and no record of sent.jsonl carries the token."""
+    lines = _sending_lines(case)
+    announced: dict[str, dict] = {}
+    for line in lines:
+        if line.get("state") == "sending" and "message" in line:
+            announced[line["id"]] = line
+        elif line.get("state") == "id" and line["id"] in announced:
+            announced[line["id"]] = announced[line["id"]] | {"message_id": line.get("message_id")}
+    outcomes = {line["id"]: line.get("outcome") for line in lines if line.get("state") == "done"}
+    recorded = {record.announced for record in _records_with_tokens(case)} if announced else set()
+
+    def undecided(token: str) -> bool:
+        if outcomes.get(token, "unknown") == "resent":       # a stop before the second send was announced leaves it undecided
+            return not any(other.startswith(f"{token}-again") and outcomes.get(other) != "failed" for other in announced)
+        return outcomes.get(token, "unknown") == "unknown" and token not in recorded
+
+    return {token: line for token, line in announced.items() if undecided(token)}
+
+
+def announcement(case: Case, token: str) -> dict | None:
+    """The line that announced the message of this token, with the id kept last; None when the case holds none with the message."""
+    found = None
+    for line in _sending_lines(case):
+        if line["id"] == token and line.get("state") == "sending" and "message" in line:
+            found = line
+        elif line["id"] == token and line.get("state") == "id" and found is not None:
+            found = found | {"message_id": line.get("message_id")}
+    return found
+
+
+def left_as(case: Case, token: str) -> SentRecord | None:
+    """The record of sent.jsonl of the doubtful message of this token, or of a second send of it: it is known to have left."""
+    return next((record for record in _records_with_tokens(case)
+                 if record.announced == token or record.announced.startswith(f"{token}-again")), None)
+
+
+def record_as_sent(case: Case, token: str, at: datetime) -> SentRecord:
+    """The buyer found the doubtful message of this token in Sent items: write its record to sent.jsonl (the id it carries, the time
+    it was announced, the fields hand_over would have set) with its text beside it, and give its announcement the outcome
+    "confirmed". KeyError when the case holds no such doubtful message."""
+    line = doubtful_sends(case)[token]
+    message = Message.model_validate(line["message"])
+    record = _sent(line["message_id"], message, datetime.fromisoformat(line["at"])).model_copy(
+        update=line.get("extra", {}) | {"announced": token})
+    record_sent(case, record, message)
+    note_outcome(case, token, "confirmed", at, record.message_id)
+    return record
+
+
+def send_again(case: Case, route: Mailer, token: str, at: datetime) -> Handed:
+    """The buyer says the doubtful message of this token is not in Sent items: give the message that was announced to the mailer, once,
+    through hand_over, under a token of its own. Its old announcement gets the outcome "resent" before the send, so that a stop in
+    this send leaves one doubtful message, the new one; a mailer that raises gives the old one back its outcome "unknown", and what
+    it raised is raised again. KeyError when the case holds no such doubtful message."""
+    line = doubtful_sends(case)[token]
+    tries = sum(1 for other in _sending_lines(case) if other.get("state") == "sending" and other["id"].startswith(f"{token}-again"))
+    note_outcome(case, token, "resent", at)
+    try:
+        return hand_over(case, route, Message.model_validate(line["message"]), line["items"], at, f"{token}-again{tries + 1}",
+                         **line.get("extra", {}))
+    except Exception:
+        note_outcome(case, token, "unknown", at)
+        raise
+
+
+def _reserve(case: Case) -> None:
+    """Make sure, before a message leaves, that the messages folder takes a line (the announcement is written to it by the caller)
+    and that sent.jsonl, when it exists, can be opened for appending: a file that another program holds then stops the message
+    before it leaves, and nothing is sent that could not be recorded. The file is not created: it exists only once a message was sent."""
+    folder = case.root / MESSAGES
+    folder.mkdir(parents=True, exist_ok=True)
+    if (folder / SENT_FILE).exists():
+        for wait in (*patient_replace.WAITS, None):      # another program may hold the file for a moment, as _append_line waits for it
+            try:
+                with open(folder / SENT_FILE, "ab"):
+                    return
+            except PermissionError:
+                if wait is None:
+                    raise
+                patient_replace.sleep(wait)
+
+
+def hand_over(case: Case, route: Mailer, message: Message, items: list[dict], at: datetime, token: str | None = None, **extra) -> Handed:
+    """Give a message to the mailer `route` the one way every path does: check that the case folder can record it (_reserve), announce
+    it (announce_send), send it, write its record to sent.jsonl and its text beside it (record_sent, with the token of the announcement and
+    the fields of `extra` set on it, such as item_ids) and then its outcome. `token` names the announcement when the caller has to find the
+    record again after a stop (a message tried again). What the mailer raises is raised again after its outcome "failed" was written, and a
+    folder that cannot be written before the send raises OSError with nothing sent. A stop of the process (a BaseException) leaves the
+    announcement without an outcome. A hand-over that was not confirmed returns the record marked unconfirmed, as it counts as sent. A record that cannot be
+    written after the send is no failure of the run: the outcome "unrecorded" keeps the whole record, the message is not sent again,
+    and repair_unrecorded writes the record later (the runner's pass does it, and tells the buyer when it cannot)."""
+    _reserve(case)
+    message_id = uuid.uuid4().hex
+    token = announce_send(case, message.template, items, at, token, message, message_id, extra)
+
+    def keep(name: str) -> None:
+        _append_line(case.root / MESSAGES / SENDING_FILE, json.dumps({"id": token, "state": "id", "message_id": name}))
+
+    held = _ANNOUNCED.set((message_id, keep))
+    try:
+        sent, outcome = route.send(message), "sent"
+    except HandOverUnconfirmed as doubt:
+        sent, outcome = doubt.record.model_copy(update={"unconfirmed": True}), "unconfirmed"
+    except Exception:
+        note_outcome(case, token, "failed", at)
+        raise
+    finally:
+        _ANNOUNCED.reset(held)
+    kept = sent.model_copy(update=extra | {"announced": token})
+    try:
+        record_sent(case, kept, message)
+    except OSError:
+        keep_text(case, kept, message)           # another file: it stands beside the record that repair_unrecorded writes later
+        try:
+            note_outcome(case, token, "unrecorded", at, sent.message_id, kept)
+        except OSError:                          # the announcement then stays without an outcome: the buyer is told all the same
+            pass
+        return Handed(sent, False)
+    note_outcome(case, token, outcome, at, sent.message_id)
+    return Handed(sent, True)
+
+
+def _outcomes(case: Case) -> dict[str, dict]:
+    """The last line with an outcome of each announced message, by its id."""
+    return {line["id"]: line for line in _sending_lines(case) if line.get("state") == "done"}
+
+
+def unrecorded_sends(case: Case) -> list[dict]:
+    """The lines of outcome "unrecorded", or "reported" once the buyer was told, of the case: messages that left and whose record is
+    not in sent.jsonl yet."""
+    return [line for line in _outcomes(case).values() if line.get("outcome") in ("unrecorded", "reported")]
+
+
+def repair_unrecorded(case: Case, at: datetime) -> tuple[int, int]:
+    """Write to sent.jsonl the record of each message that left and could not be recorded (hand_over), and note it as recorded.
+    Returns (the number repaired, the number that still cannot be written)."""
+    done, left = 0, 0
+    for line in unrecorded_sends(case):
+        try:
+            record_sent(case, SentRecord.model_validate(line["record"]))
+            note_outcome(case, line["id"], "recorded", at, line.get("message_id"))
+            done += 1
+        except (OSError, ValueError, KeyError):
+            left += 1
+    return done, left
 
 
 def file_reply(case: Case, eml: Path, own: Iterable[str | None] = ()) -> Path:
@@ -957,16 +1311,17 @@ def halfway(sent_at: datetime, working_days: int) -> datetime:
     before its deadline (Monday at 0:00): for it the moment is the deadline itself, and no reminder is due, since a reminder is due
     only after the moment and before the deadline. The reminder is a courtesy, and none is better than one that comes with the
     deadline."""
+    off = getattr(working_days, "off", frozenset())
     deadline = _deadline(sent_at, working_days)
-    moment = _deadline(sent_at, working_days // 2)
+    moment = _deadline(sent_at, working_days // 2, off)
     if working_days % 2:
         moment += timedelta(hours=12)
-        while moment.weekday() >= 5:
+        while moment.weekday() >= 5 or moment.date() in off:
             moment += timedelta(days=1)
     if moment < deadline:
         return moment
     start = sent_at.replace(hour=0, minute=0, second=0, microsecond=0)       # the start of the first working day on or after the sending
-    while start.weekday() >= 5:
+    while start.weekday() >= 5 or start.date() in off:
         start += timedelta(days=1)
     return start if sent_at <= start < deadline else deadline
 
@@ -1117,13 +1472,17 @@ def question_ends(folder: Path) -> dict[str, int]:
     return ends
 
 
-def _deadline(sent_at: datetime, working_days: int) -> datetime:
-    """The end of the wait: sent_at plus the working days, Saturday and Sunday skipped (no holidays), at the same time of day. Sent on
-    Friday 20 November at 16:00 with 3 working days, the deadline is Wednesday 25 November at 16:00."""
-    deadline, left = sent_at, working_days
+def _deadline(sent_at: datetime, working_days: int, off: Collection[date] | None = None) -> datetime:
+    """The end of the wait: sent_at plus the working days, Saturday and Sunday skipped, and the days of `off` (dates; the days that do not
+    count, see aid/messaging/working_days.py), at the same time of day. `off` is the one the wait carries when it is not given: a
+    WaitDays (wait_days(settings)) holds the days of the setting non_working_days, and a plain number holds none. Sent on Friday 20 November at
+    16:00 with 3 working days, the deadline is Wednesday 25 November at 16:00; sent on Tuesday 22 December 2026 with 3 working days and
+    25 and 26 December off, it is Monday 28 December at the same time (23 and 24 December count, then Saturday and Sunday, then 28 December)."""
+    off = getattr(working_days, "off", frozenset()) if off is None else off
+    deadline, left = sent_at, int(working_days)
     while left > 0:
         deadline += timedelta(days=1)
-        if deadline.weekday() < 5:              # Monday to Friday
+        if deadline.weekday() < 5 and deadline.date() not in off:              # Monday to Friday, and no day of `off`
             left -= 1
     return deadline
 
@@ -1155,9 +1514,17 @@ def _append_line(path: Path, line: str) -> None:
     (a crash cut its last line off), the line starts a line of its own, as in the write log."""
     data = line.encode("utf-8") + b"\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "ab+") as f:
-        if f.seek(0, os.SEEK_END) > 0:
-            f.seek(-1, os.SEEK_END)
-            if f.read(1) != b"\n":
-                data = b"\n" + data
-        f.write(data)                            # the file is opened for appending, so this goes to its end
+    for wait in (*patient_replace.WAITS, None):  # another program (a virus scanner, a sync client) may hold the file for a moment
+        try:
+            with open(path, "ab+") as f:
+                if f.seek(0, os.SEEK_END) > 0:
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":
+                        data = b"\n" + data
+                f.write(data)                    # the file is opened for appending, so this goes to its end
+                sync(f)                          # on the disk before the call returns: a power cut loses no line that was said written
+            return
+        except PermissionError:
+            if wait is None:
+                raise
+            patient_replace.sleep(wait)

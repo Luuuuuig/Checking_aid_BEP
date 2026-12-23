@@ -74,6 +74,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from aid.case import sha256_file
+from aid.durable import write_bytes
 from aid.patient_replace import patient_replace
 from aid.readers.po_export import EXPORT_FIELDS, read_export  # noqa: F401 (EXPORT_FIELDS is importable from here too)
 from aid.readers.po_export import is_folder_name as _folder_name      # one rule for a PO number as a folder, for the store and the reader
@@ -373,7 +374,7 @@ class PoStore:
         may hold a file for a moment just after it was written) is tried again for about 2 seconds (aid/patient_replace.py)."""
         folder.mkdir(parents=True, exist_ok=True)
         tmp = folder / "po.json.tmp"
-        tmp.write_text(version.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        write_bytes(tmp, (version.model_dump_json(indent=1) + "\n").encode("utf-8"))       # on the disk before the rename (aid/durable.py)
         patient_replace(tmp, folder / "po.json")
 
     def _read(self, path: Path) -> PoVersion:

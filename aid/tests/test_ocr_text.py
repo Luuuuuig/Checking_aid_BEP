@@ -400,6 +400,20 @@ def test_a_page_with_a_big_picture_and_many_words_is_no_picture_page(tmp_path):
     assert picture_pages(path) == []
 
 
+@pytest.mark.parametrize("places, picture", [((830,), True), ((8,), True), ((830, 822, 8), True), ((700,), False), ((830, 700), False)],
+                         ids=["the top", "the foot", "both", "the middle", "the top and the middle"])
+def test_words_at_the_edge_of_a_scanned_page_do_not_make_it_a_page_of_text(tmp_path, places, picture):
+    """A scanner or a fax server adds a line at the top or the foot of the page; the words of a text stand in the middle."""
+    path = tmp_path / "stamped.pdf"
+    canvas = Canvas(str(path), pagesize=(595.28, 841.89), invariant=1)
+    canvas.drawImage(ImageReader(Image.new("RGB", (200, 280), "ivory")), 0, 0, width=595.28, height=841.89)
+    canvas.setFont("Helvetica", 7)
+    for place in places:
+        canvas.drawString(20, place, "Ontvangen 21-10-2026 om 09:14 uur, pagina 1")
+    canvas.save()
+    assert picture_pages(path) == ([1] if picture else [])
+
+
 def test_a_png_and_a_jpeg_are_one_picture_page(tmp_path):
     """A PNG file and a JPEG file are each one picture page, found without any reading; a file that is no picture and no PDF has none,
     and nor has a file that cannot be read."""

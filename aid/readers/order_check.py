@@ -63,6 +63,19 @@ each order line the order's own values, with the right printed texts, hid 32 rea
 A value that fails a check is uncertain: it is not compared and goes to the buyer. A printed text that the aid cannot read as a
 number or a date passes checks 2 to 4, so a way of printing that the aid does not know is no obstacle.
 
+The safe mode (the setting safety_mode, passed as `safe` from the runner through order_checker and check_confirmation to check_document; never a
+global). With it on, a value that the answer relies on counts only when the aid finds it printed on the line's own row of the confirmation: the
+row the answer quotes, the text lines of the same visual row, up to three lines under it that are no row of another entry, and, for a table
+whose columns run over two pages, the rows of other pages that carry the entry's item code. A text stands there when its words stand there, or
+when the number or the date the aid reads from it equals one on the row ("EUR 12.50" for "12,50", an ISO date for "16-11-2026"); a leading
+position number, a number that is the quantity (for a price), a percentage and a date are no candidates for what they are not. A delivery date
+may also stand on a line of the head that names a delivery, when the row prints no date. Beside it the checks 2 to 4 above hold, with two
+relaxations (a charge row that prints no quantity: the order's one; one printed quantity for several entries that share a row), a price whose
+row prints a discount or a price per 10, 100 or 1000 that the answer does not name is unproven, a currency that contradicts its own printed text
+is uncertain, the unit of a line is the one its row prints after the quantity (pc, m, kg, l), and a document without a text layer proves nothing.
+The mode only ever makes a value uncertain, never certain: every value it marks is listed (Unproven: the line, the field, the printed text and why),
+and a line of the answer whose item code and quote stand nowhere on the page is listed too, for the pipeline (aid/pipeline.py, rules S01 to S05).
+
 A request that fails, an answer of the form that does not follow the schema and one without lines raise ReaderError, with the
 response when one came. The pipeline (aid/pipeline.py) then reads the confirmation as before, so that no case stops on the check.
 """
@@ -73,15 +86,18 @@ from collections.abc import Callable
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from aid.matching import MatchResult, Pair
 from aid.readers.llm_client import LlmClient, LlmRequest, LlmResponse, ReaderError
-from aid.readers.pdf_text import TextLine, _squash, extract_lines, find_source, page_count
+from aid.readers.pdf_text import TextLine, TextWord, _squash, extract_rows, find_source, page_count
 from aid.schema import (_AFTER_PER, _CURRENCY_MARK, _SPACES, DocLine, DocValue, Document, SourceRef, make_strict,
                         normalize_currency, normalize_date, normalize_number)
+
+if TYPE_CHECKING:
+    from aid.readers.row_proof import Proof
 
 PROMPT = Path(__file__).resolve().parent / "prompts" / "check_order.md"          # the question: the model answers in its own words
 FORM_PROMPT = Path(__file__).resolve().parent / "prompts" / "check_form.md"     # the form: its own answer, as data
@@ -162,6 +178,19 @@ class Check(BaseModel):
     lines: list[CheckLine] = Field(description="One entry per order line (confirmed or missing), plus extra confirmation lines.")
 
 
+class Unproven(BaseModel):
+    """A value of the answer that the safe mode could not find on the confirmation: the document line (empty for a value of the head), the order
+    line, the item code, the field (quantity, price, delivery_date, currency or incoterm), the printed text the answer names and why."""
+    line_id: str
+    po_line: str | None = None
+    item_code: str | None = None
+    field: Literal["quantity", "price", "delivery_date", "currency", "incoterm"]
+    printed: str | None = None
+    why: Literal["no row", "not on the row", "disagrees with the print", "discount or per not named", "more than one value on the row", "no text layer",
+                 "cannot read", "another unit"]
+    read: str | None = Field(default=None, exclude_if=lambda value: value is None)   # with a disagreement: what the assistant took for `printed`
+
+
 def check_schema() -> dict:
     """The JSON schema of the model's answer: Check made strict (every object closed, every property required). A new dict at
     each call."""
@@ -207,7 +236,7 @@ def _shown(value: DocValue) -> str | None:
 
 # --- the check ---
 
-def check_confirmation(path: Path, po: Document, client: LlmClient) -> tuple[Document, MatchResult, list[LlmResponse], dict]:
+def check_confirmation(path: Path, po: Document, client: LlmClient, safe: bool = False) -> tuple[Document, MatchResult, list[LlmResponse], dict]:
     """Check the confirmation at `path` against the purchase order `po` with the model behind `client`: the question, then the
     form. Returns the Document, the pairs, the two responses, and a record of the check: {"question": the text that went out,
     "free_answer": the model's answer in its own words, "answer": that answer in the form}. Raises ReaderError when a request
@@ -224,9 +253,25 @@ def check_confirmation(path: Path, po: Document, client: LlmClient) -> tuple[Doc
         raise ReaderError(f"{path.name}: the answer of the check does not follow its form: {str(error)[:300]}", second) from error
     if not check.lines:
         raise ReaderError(f"{path.name}: {NO_LINES}", second)
-    document, match = check_document(check, po, extract_lines(path), source_file=path.name, pages=page_count(path),
+    unproven: list[Unproven] = []
+    not_printed: list[str] = []
+    unread: list[dict] = []
+    changed: list[dict] = []
+    faults: list[str] = []
+    rows = extract_rows(path)
+    text = [one.line for one in rows]
+    document, match = check_document(check, po, text, safe=safe, unproven=unproven, fabricated=not_printed, unread=unread, changed=changed, faults=faults, source_file=path.name,
+                                     words={(one.line.page, one.line.line): one.words for one in rows}, pages=page_count(path),
                                      reader=f"check:{client.name}:{VERSION}")
-    return document, match, [first, second], {"question": question.user_text, "free_answer": free, "answer": check.model_dump(mode="json")}
+    record = {"question": question.user_text, "free_answer": free, "answer": check.model_dump(mode="json")}
+    if safe:
+        record |= {"safety_mode": True, "unproven": [one.model_dump(mode="json") for one in unproven], "not_printed": not_printed, "unread_rows": unread,
+                   "changed_rows": changed}
+        if not text:
+            record["no_text"] = True                 # a document without a text layer: one point of its own (rule S05)
+        if faults:
+            record["faults"] = faults                # a fault of the mode: one point for the whole case (rule S05)
+    return document, match, [first, second], record
 
 
 def _own_words(text: str) -> str:
@@ -238,23 +283,34 @@ def _own_words(text: str) -> str:
     return answer if isinstance(answer, str) else text
 
 
-def order_checker(client: LlmClient) -> Callable[[Path, Document], tuple[Document, MatchResult, list[LlmResponse], dict]]:
-    """The checker of a run with a model, as Deps of aid/pipeline.py takes it: check_confirmation over the client."""
-    return lambda path, po: check_confirmation(path, po, client)
+def order_checker(client: LlmClient, safe: bool = False) -> Callable[[Path, Document], tuple[Document, MatchResult, list[LlmResponse], dict]]:
+    """The checker of a run with a model, as Deps of aid/pipeline.py takes it: check_confirmation over the client, in the safe mode when `safe`."""
+    return lambda path, po: check_confirmation(path, po, client, safe)
 
 
-def check_document(check: Check, po: Document, text: list[TextLine], **facts) -> tuple[Document, MatchResult]:
+def check_document(check: Check, po: Document, text: list[TextLine], *, safe: bool = False, unproven: list[Unproven] | None = None,
+                   fabricated: list[str] | None = None, words: dict[tuple[int, int], list[TextWord]] | None = None, unread: list[dict] | None = None,
+                   faults: list | None = None, changed: list[dict] | None = None, **facts) -> tuple[Document, MatchResult]:
     """The Document and the pairs of an answer (see the module docstring). `text` are the text lines of the confirmation, none for a
-    scan; `facts` are the source_file, pages and reader of the Document."""
+    scan; `facts` are the source_file, pages and reader of the Document. With `safe` the safe mode of the module docstring is on: the values
+    it marks uncertain are added to the list `unproven` when one is given, and the ids of the document lines whose item code and quote
+    stand nowhere on the page to the list `fabricated`, the rows that no entry read to the list `unread` (Proof.unread), and the lines that a sentence
+    changes to the list `changed` (Proof.changed).
+    `words` are the words of each text line with their places, by (page, line), which the proof
+    of the columns of a table needs (aid/readers/row_proof.py)."""
     on_page = _Pages(text)
+    comma = DECIMAL_COMMA.get(check.language)
+    proof = None
+    if safe:
+        from aid.readers.row_proof import guarded        # imported here: that module builds on this one
+        proof = guarded(faults if faults is not None else [], on_page, check, comma, words)
     document_date = _date(check.document_date, None, on_page, header=True)
     header = {"po_reference": DocValue(value=check.po_reference.strip(), text=check.po_reference) if check.po_reference else DocValue(),
               "supplier": DocValue(value=check.supplier.strip(), text=check.supplier) if check.supplier else DocValue(),
               "document_date": document_date,
-              "currency": _currency(check.currency, on_page),
-              "incoterm": _text_value(check.incoterm, on_page)}
+              "currency": _currency(check.currency, on_page, proof),
+              "incoterm": _text_value(check.incoterm, on_page, proof)}
     po_lines = {line.line_id: line for line in po.lines}
-    comma = DECIMAL_COMMA.get(check.language)
     together: dict[str, Decimal] = {}                # the quantities of the entries that quote one line of the confirmation, added up
     for entry in check.lines:
         if entry.status == "confirmed" and entry.confirmation_text:
@@ -266,6 +322,7 @@ def check_document(check: Check, po: Document, text: list[TextLine], **facts) ->
     answers: dict[str, list[str]] = {}
     unsure: set[str] = set()
     extra: list[str] = []
+    confirmed: list[tuple] = []                      # the safe mode: (document line, entry, order line, row), for the sentences of rule S08
     for entry in check.lines:
         ordered = _find_po_line(entry.po_line, po_lines)
         if entry.status == "missing" and ordered is not None:
@@ -273,20 +330,35 @@ def check_document(check: Check, po: Document, text: list[TextLine], **facts) ->
         if entry.status == "missing":
             continue                                 # a missing line of no order line: nothing to keep
         line_id = str(len(lines) + 1)
-        source = on_page.row(entry)
+        source = proof.source(entry) if proof is not None else on_page.row(entry)
         whole = together.get(_squash(entry.confirmation_text or "")) if entry.status == "confirmed" else None
-        lines.append(_line(line_id, entry, ordered, source, on_page, document_date.value, comma, whole))
+        lines.append(_line(line_id, entry, ordered, source, on_page, document_date.value, comma, whole, proof))
+        if proof is not None and text and ordered is None and not proof.quoted(entry) and not (entry.item_code and _stands_in(entry.item_code, on_page.words)):
+            proof.fabricated.append(line_id)
+        if proof is not None and ordered is not None and entry.status == "confirmed":
+            confirmed.append((line_id, entry, ordered, source))
         if ordered is None or entry.status == "extra":
             extra.append(line_id)
         else:
             answers.setdefault(ordered.line_id, []).append(line_id)
             if entry.unsure:
                 unsure.add(ordered.line_id)
+    if proof is not None and unread is not None:
+        from aid.readers.notes import _terms_pages
+        unread.extend(proof.unread(po.lines, _terms_pages(text, proof.keys), document_date.value))
+    if proof is not None and changed is not None:
+        from aid.readers.notes import _terms_pages
+        changed.extend(proof.changed(confirmed, _terms_pages(text, proof.keys), document_date.value))
     pairs = [Pair(po_line_ids=[po_id], doc_line_ids=doc_ids, basis="model", confidence=1.0, kind="split" if len(doc_ids) > 1 else "matched")
              for po_id, doc_ids in answers.items()]
     match = MatchResult(pairs=[pair for pair in pairs if pair.po_line_ids[0] not in unsure],
                         unmatched_po=[line.line_id for line in po.lines if line.line_id not in answers], extra_doc=extra,
                         uncertain=[pair.model_copy(update={"confidence": 0.5}) for pair in pairs if pair.po_line_ids[0] in unsure])
+    if proof is not None:
+        if unproven is not None:
+            unproven.extend(proof.unproven)
+        if fabricated is not None:
+            fabricated.extend(proof.fabricated)
     return Document(kind="confirmation", lines=lines, **header, **facts), match
 
 
@@ -322,10 +394,11 @@ def _entry_number(given: CheckValue, comma: bool | None) -> Decimal | None:
 
 
 def _line(line_id: str, entry: CheckLine, ordered: DocLine | None, source: SourceRef | None, on_page: "_Pages",
-          document_date: str | None, comma: bool | None, whole: Decimal | None) -> DocLine:
+          document_date: str | None, comma: bool | None, whole: Decimal | None, proof: "Proof | None" = None) -> DocLine:
     """The document line of an entry: its values in the terms of the order line `ordered` (None for an extra line), each with the
     line of the confirmation as its source, and uncertain by the checks of the module docstring. `comma` says how the confirmation
-    writes its decimals, and `whole` is the quantity of all the entries that quote this entry's line of the confirmation."""
+    writes its decimals, and `whole` is the quantity of all the entries that quote this entry's line of the confirmation. With `proof`
+    (the safe mode) a value is also uncertain unless it is found on its own row, and the unit is the one the row prints."""
     quantity = _number(entry.quantity, source, on_page, comma)
     price = _number(entry.unit_price, source, on_page, comma)
     basis = (ordered.price_basis.value if ordered is not None else None) or "1"
@@ -337,11 +410,17 @@ def _line(line_id: str, entry: CheckLine, ordered: DocLine | None, source: Sourc
         quantity = quantity.model_copy(update={"uncertain": True})
     if CHECKS and (not _price_agrees(entry, price, counted, basis, pieces, comma, total) or not _fits(counted, quantity, price, basis, total)):
         price = price.model_copy(update={"uncertain": True})
+    delivery = _date(entry.delivery_date, source, on_page, document_date, safe=proof is not None)
+    unit = DocValue(value=ordered.unit.value) if ordered is not None and ordered.unit.value else DocValue()
+    if proof is not None:
+        held = proof.held(entry, source)
+        quantity = proof.quantity(line_id, entry, ordered, quantity, source, held, counted, pieces, comma)
+        price = proof.price(line_id, entry, ordered, price, source, held, counted, basis, pieces, comma, total, quantity)
+        delivery = proof.delivery(line_id, entry, ordered, delivery, source, held, document_date)
+        unit = proof.unit(entry, ordered, unit, source, held, pieces)
     return DocLine(line_id=line_id, item_code=_plain(entry.item_code, source, on_page),
-                   description=_plain(entry.description, source, on_page), quantity=quantity,
-                   unit=DocValue(value=ordered.unit.value) if ordered is not None and ordered.unit.value else DocValue(),
-                   unit_price=price, price_basis=DocValue(value=basis) if price.value is not None else DocValue(),
-                   delivery_date=_date(entry.delivery_date, source, on_page, document_date))
+                   description=_plain(entry.description, source, on_page), quantity=quantity, unit=unit,
+                   unit_price=price, price_basis=DocValue(value=basis) if price.value is not None else DocValue(), delivery_date=delivery)
 
 
 def _format_price(amount: Decimal) -> str:
@@ -692,7 +771,8 @@ def _number(given: CheckValue, source: SourceRef | None, on_page: _Pages, comma:
     return DocValue(value=value, text=given.printed, source=source, uncertain=value is None or not on_page.stands(given.printed))
 
 
-def _date(given: CheckValue, source: SourceRef | None, on_page: _Pages, document_date: str | None = None, header: bool = False) -> DocValue:
+def _date(given: CheckValue, source: SourceRef | None, on_page: _Pages, document_date: str | None = None, header: bool = False,
+          safe: bool = False) -> DocValue:
     """A date, a week or a range in normal form; uncertain when it is none of them, and with the checks on also when its printed
     text does not stand on the confirmation or the aid reads the printed text itself as another date (check 4 of the module
     docstring). Restores a printed week or date range when the given value is a day inside it, even with CHECKS off, and falls
@@ -712,8 +792,8 @@ def _date(given: CheckValue, source: SourceRef | None, on_page: _Pages, document
     else:
         value = normalize_date(given.value.strip(), of_document)
     found = source if source is not None or not header else on_page.source(given.printed, None)
-    agrees = not CHECKS or shown is None or _same_days(value, shown)
-    if shown is not None and _same_days(value, shown) and (CHECKS or "-W" in shown or "/" in shown):
+    agrees = not (CHECKS or safe) or shown is None or _same_days(value, shown)
+    if shown is not None and _same_days(value, shown) and (CHECKS or safe or "-W" in shown or "/" in shown):
         value = shown                                # what the confirmation prints, as the aid reads it: a week or range stays one
     return DocValue(value=value, text=given.printed, source=found, uncertain=value is None or not agrees or not on_page.stands(given.printed))
 
@@ -738,17 +818,20 @@ def _same_days(value: str | None, shown: str) -> bool:
     return False
 
 
-def _currency(given: CheckValue, on_page: _Pages) -> DocValue:
+def _currency(given: CheckValue, on_page: _Pages, proof: "Proof | None" = None) -> DocValue:
+    """The currency of the answer; with the safe mode (`proof`) also uncertain when it contradicts its own printed text, and when the printed
+    text, or a currency the page prints, is nowhere on the page."""
     if given.value is None and given.printed is None:
         return DocValue()
     if (not given.printed or not given.printed.strip()) and (given.value or "").strip().casefold() in _PLACEHOLDERS:
         return DocValue()
     value = normalize_currency(given.value or given.printed or "")
-    return DocValue(value=value, text=given.printed, source=on_page.source(given.printed, None),
-                    uncertain=value is None or not on_page.stands(given.printed))
+    found = DocValue(value=value, text=given.printed, source=on_page.source(given.printed, None),
+                     uncertain=value is None or not on_page.stands(given.printed))
+    return proof.head("currency", found, given, value) if proof is not None else found
 
 
-def _text_value(given: CheckValue, on_page: _Pages) -> DocValue:
+def _text_value(given: CheckValue, on_page: _Pages, proof: "Proof | None" = None) -> DocValue:
     """The delivery terms: the value the answer gives, with its printed text as the text and the source ("CPT Breda" out of
     "Leveringsvoorwaarde: CPT Breda"). Ignores placeholder echoes like "not stated" when `printed` is None. With the checks on,
     a value that is no part of its own printed text gives way to that text. An answer with one of the two gives that one."""
@@ -760,7 +843,8 @@ def _text_value(given: CheckValue, on_page: _Pages) -> DocValue:
     value = given.value if given.value and given.value.strip() else text
     if CHECKS and given.printed and not _stands_in(value, given.printed):
         value = text
-    return DocValue(value=value.strip(), text=text, source=on_page.source(text, None), uncertain=not on_page.stands(text))
+    found = DocValue(value=value.strip(), text=text, source=on_page.source(text, None), uncertain=not on_page.stands(text))
+    return proof.head("incoterm", found, given, value) if proof is not None else found
 
 
 def _plain(text: str | None, source: SourceRef | None, on_page: _Pages) -> DocValue:

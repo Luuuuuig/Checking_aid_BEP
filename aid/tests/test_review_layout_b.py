@@ -142,7 +142,8 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
     """Review Focus 1: the case list and the hidden dropdown never disagree. case_list_followed gives the list the dropdown's choices and
     its value, on the change of "Zaak" and chained after every listener whose output is "Zaak": the page's load, "Lijst vernieuwen",
     the language switch, the timer (with the tab's select), "Oudste zaak openen" and "Volgende zaak openen", "Zaak afsluiten", "Als
-    afgehandeld noteren", "Als bevestiging bij deze inkooporder openen" (package P31, Task 7) and the reads after those presses. It takes the case as the browser sent it, as the timer does, so that a
+    afgehandeld noteren", "Als bevestiging bij deze inkooporder openen" (package P31, Task 7), "Openen op het tabblad Beoordelen" on
+    "Overzicht" and the reads after those presses. It takes the case as the browser sent it, as the timer does, so that a
     case a close has just taken out of the list is no refusal; and it skips the queue."""
     _, _, page, _ = sending_page(tmp_path, madeup_out)
     follow = handler_of(page, "case_list_followed")
@@ -152,7 +153,9 @@ def test_the_case_list_follows_refresh_timer_oldest_and_close(tmp_path, madeup_o
     feeding = {getattr(f.fn, "__name__", "") for f in page.fns.values() if dropdown in f.outputs} - {"case_list_picked", "all_cases_opened"}
     assert feeding == {"opened", "refreshed", "relabel", "queue_ticked", "close", "oldest_opened", "handled_marked", "queue_after_close",
                        "case_rechecked",
-                       "item_placed"}                     # the last: "Als bevestiging bij deze inkooporder openen" (package P31, Task 7)
+                       "auto_opened",               # the facts round: the next case opened by itself after a close (review_shortcuts)
+                       "item_placed",                     # "Als bevestiging bij deze inkooporder openen" (package P31, Task 7)
+                       "overview_find_open_review"}       # "Openen op het tabblad Beoordelen" of a case found again on "Overzicht"
     for name in feeding:
         for key, after in followers(page, name).items():
             if dropdown in page.fns[key].outputs:
@@ -295,7 +298,7 @@ def test_each_short_word_carries_its_full_sentence():
     from the full sentences of both languages, which i18n.py gives it, at the load, whenever the page renders anew and at the
     language switch. The stored values stay the keys."""
     block = look.PAGE_JS[look.PAGE_JS.index("// layout B of Beoordelen"):]
-    titles = {language: {decision: STRINGS[language][decision] for decision in DECISIONS} for language in ("nl", "en")}
+    titles = {language: {decision: STRINGS[language][decision] for decision in (*DECISIONS, "sent", "resend")} for language in ("nl", "en")}
     assert json.dumps(titles, ensure_ascii=False) in block
     assert "#review-panel .decision-row" in block and "setAttribute('title'" in block and "MutationObserver" in block
     assert STRINGS["nl"]["confirm"] == "Waarde van de leverancier overnemen" and STRINGS["en"]["unresolved"] == "Leave unresolved"

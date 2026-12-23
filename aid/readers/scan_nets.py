@@ -5,7 +5,7 @@ uncertain, and the comparison leaves it. That is not enough when the scan as a w
 compared on a picture the aid could not read, and the rules would ask the supplier about "lines missing" that are printed. Section 6.4 of the design
 names the cases in which the whole case goes to the buyer with the reason in words; the page cut off at its edge is judged by aid/readers/cut_off.py
 (rule C01), and these three by the judges below, which the pipeline calls once the document is read (aid/pipeline.py, "More nets of a scan"; rules
-C02, C03 and C04). Each judge reads the searchable copy of a scan and its record, and nothing else but what it is given: none reads a picture again,
+C02, C03 and C04; one_reading, rule C05, stands last). Each judge reads the searchable copy of a scan and its record, and nothing else but what it is given: none reads a picture again,
 none calls a service, and a PDF that is no copy has no record and is never judged.
 
 read_badly(copy, codes), rule C02: a page read badly. A page that holds item lines, a line of its record that holds an item code as a word of its own
@@ -27,6 +27,11 @@ and the whole case goes to the buyer. The reading holds no field for a total, so
   (a confirmation of Task 14's kind) has no price to work the amount out from, and the one amount on its row is its amount; two are none. A line whose
   quantity, price or price basis the reading marks unreadable, whose price basis is in doubt, or whose quantity is missing (a transport charge) leaves
   the document unjudged, as does any line whose amount is not so proven: both must be printed, and the lines found must be all of the amounts.
+  One line is counted without its proof, on a scan: a row that prints other amounts than the price of the line, and none that is the quantity times
+  the price. That is what a wrong price from the same row looks like (the old price beside the new one), so the amount worked out counts in the sum
+  and the total decides. When the row prints an amount that the rounding of the printed price can make of it (10.000 pieces at 0,02 for 177,00),
+  that printed amount counts (_line_amount). With such a line on the document the total need not stand beside a word of a total: when the words give
+  none, the amounts under the table decide (_without_words).
 - The total is an amount on a row of the copy, a row that is no row of a line, that holds a word of a total in Dutch, German or English (TOTAL_WORDS:
   totaal, eindtotaal, Gesamtbetrag, Summe, total, ...; a subtotal counts as one, since the lines may be all there is to a subtotal), and no word of
   a tax (TAX_WORDS) unless the row says that the total excludes it (EXCLUDING_WORDS: "Totaal excl. BTW", "Totaal ex BTW", "ohne MwSt"), no word of a total that
@@ -55,6 +60,12 @@ can be proven. The record of the copy says how each page was read (OcrPage), and
 - is, with every other page, a page from which text recognition read no box at all: a photo of nothing, or of a page too dark or too small to read. A
   blank page among pages that were read is no fault (the back of a sheet), so the judge does not name it.
 A record without pages (one an earlier version wrote) says nothing, and the judge cannot tell.
+
+one_reading(copy, doc, codes, seen), rule C05: a scan read once. The reader of an AI service proves each value of a scan by two readings, its own of the
+picture and that of the text recognition (aid/readers/supplier_llm.py). A layout template reads the text of the copy as the text of any PDF: one
+reading, whose sureness it does not know. A service whose route takes no pictures (Microsoft 365 Copilot) is sent the text of the text recognition, so
+its answer is that same reading. The case of such a reading goes to the buyer whole when a picture page holds an item line, or is the first page, which
+holds the numbers and the dates of the order. A picture page behind a table of text (terms, a folder) holds nothing back.
 """
 import re
 import unicodedata
@@ -64,7 +75,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from aid.proven_amounts import DocumentText, _amounts, _cents, _decimal, _money, _priced, _row_of, _stated, document_text
 from aid.readers.pdf_text import TextLine
@@ -115,6 +126,28 @@ def read_badly(copy: Path, codes: Iterable[str]) -> ReadBadly | None:
         if items and 2 * len(low) > len(lines):
             return ReadBadly(page=page, lines=len(lines), low=len(low), threshold=MIN_CONFIDENCE, lowest=min(line.confidence for line in lines), items=items)
     return None
+
+
+# --- C05: a scan read once ---
+
+class OneReading(BaseModel):
+    """Why the reading of a scan has no second one beside it: the first picture page that counts, who read it, and the item lines on the picture pages."""
+    page: int                # 1-based
+    reader: str              # the reader of the Document: "parser:<template>"
+    items: int               # the lines of the picture pages that hold an item code
+
+
+def one_reading(copy: Path, doc: Document, codes: Iterable[str], seen: bool = True) -> OneReading | None:
+    """The first page of the searchable copy whose lines stand on the text recognition alone, or None: a PDF that is no copy, a reading of an AI
+    service (its reader "llm:...") that was sent the pictures of the scan (`seen`), and a copy whose picture pages hold no item line and are not its
+    first page. A record that cannot be read is a ValueError, as ocr_record raises it."""
+    record = ocr_record(copy)
+    if record is None or not record.lines or doc.reader.startswith("llm:") and seen:
+        return None
+    holds_a_code = _holding(codes)
+    pages = [line.page for line in record.lines if holds_a_code(line.text)]
+    counted = pages + [line.page for line in record.lines if line.page == 1][:1]
+    return OneReading(page=min(counted), reader=doc.reader, items=len(pages)) if counted else None
 
 
 # --- C04: a photo that cannot be turned upright ---
@@ -173,7 +206,9 @@ class PrintedTotal(BaseModel):
 
 class TotalDisagrees(BaseModel):
     """Why the lines found disagree with the total the document states: the sum of the amounts of the lines, the tax the document prints on rows of
-    its own (0.00 when it prints none), the last total the document prints less the sum, the amount of each line and every total printed."""
+    its own (0.00 when it prints none), the last total the document prints less the sum, the amount of each line and every total printed. With
+    `text_layer` (the safe mode) the document is a PDF with a text layer and no scan; the field is left out of the record while it is false."""
+    text_layer: bool = Field(default=False, exclude_if=lambda value: not value)
     sum: str
     tax: str
     difference: str
@@ -181,23 +216,28 @@ class TotalDisagrees(BaseModel):
     lines: list[LineAmount]
 
 
-def total_disagrees(copy: Path, doc: Document) -> TotalDisagrees | None:
+def total_disagrees(copy: Path, doc: Document, text_layer: bool = False) -> TotalDisagrees | None:
     """The disagreement between the line amounts of the confirmation `doc`, the reading of the searchable copy `copy`, and the total that the copy
     prints (see the module docstring), or None: a PDF that is no copy, a document that is no confirmation or has no line, a document that prints no
     total, one with a line whose amount is not printed and proven, one whose total, or tax, was read below MIN_CONFIDENCE, and one whose total is the
-    sum of the lines, or the sum and the tax. A record that cannot be read is a ValueError, as ocr_record raises it."""
+    sum of the lines, or the sum and the tax. A record that cannot be read is a ValueError, as ocr_record raises it. With `text_layer` (the safe
+    mode, setting safety_mode) a PDF with a text layer and no record is judged as well, its rows read with a confidence of 1. There the
+    word of a total is only a first look: when the words give no total that the lines reach, the amounts under the table decide (_without_words)."""
     record = ocr_record(copy)
-    if record is None or not record.lines or doc.kind != "confirmation" or not doc.lines:
+    if (record is None and not text_layer) or (record is not None and not record.lines) or doc.kind != "confirmation" or not doc.lines:
         return None
     text = document_text(copy)
     if not text.lines:
         return None
     amounts: list[tuple[LineAmount, int]] = []
+    unproven = False                                 # a line of a scan that counts without its proof
     for line in doc.lines:
         try:
             found = _line_amount(line, text)
         except (ArithmeticError, TypeError, ValueError):
             return None
+        if found is None and record is not None:
+            found, unproven = _line_amount(line, text, unproven=True), True
         if found is None:
             return None
         cents, row = found
@@ -207,22 +247,74 @@ def total_disagrees(copy: Path, doc: Document) -> TotalDisagrees | None:
     if len(used) != len(amounts):
         return None                                  # two lines on one row: whose amount is it
     totals, taxes = _printed(text, used)
+    total_sum = sum(cents for _, cents in amounts)
+    if record is None and (totals is None or taxes is None or not any(cents in (total_sum, total_sum + sum(one for _, one, _ in taxes)) for _, cents, _ in totals)):
+        totals, taxes = _without_words(text, used, total_sum, totals, taxes or [])        # the safe mode: the amounts decide, not the word
+    elif totals == [] and unproven and not _weak_under(text, used):
+        totals, taxes = _without_words(text, used, total_sum, totals, taxes or [])        # "Totaal" above its amount, or "incl. BTW" beside it
     if totals is None or taxes is None or not totals:
         return None
-    total_sum, tax = sum(cents for _, cents in amounts), sum(cents for _, cents, _ in taxes)
+    tax = sum(cents for _, cents, _ in taxes)
     if any(cents in (total_sum, total_sum + tax) for _, cents, _ in totals):
         return None
     last = max(totals, key=lambda one: (one[0].page, one[0].line))
-    return TotalDisagrees(sum=_money(total_sum), tax=_money(tax), difference=_money(last[1] - total_sum),
+    return TotalDisagrees(text_layer=record is None, sum=_money(total_sum), tax=_money(tax), difference=_money(last[1] - total_sum),
                           totals=[PrintedTotal(amount=_money(cents), source=SourceRef(page=row.page, line=row.line, text=row.text))
                                   for row, cents, _ in sorted(totals, key=lambda one: (one[0].page, one[0].line))],
                           lines=[one for one, _ in amounts])
 
 
-def _line_amount(line: DocLine, text: DocumentText) -> tuple[int, TextLine] | None:
+# An amount under the table that is no total whatever it comes to: a minimum, a discount for paying early, a credit limit.
+_NO_TOTAL = re.compile(r"(?i)minim|mindest|skonto|korting\s+bij|bij\s+betaling|cash\s+discount|kredie?t|credit|%\s*korting")
+_UNDER_AMOUNT = re.compile(r"(?<![\w.,/-])(\d{1,3}(?:[.,' \u00a0]\d{3})+[.,]\d\d|\d+[.,]\d\d)(?![\d/-]|[.,]\d)(?!\s*%)")
+
+
+def _without_words(text: DocumentText, used: set, total_sum: int, totals, taxes):
+    """What the amounts under the table say about its total, whatever words stand by them: of those amounts one must be the sum of the lines, or that
+    sum with other amounts that stand there (freight, tax). Then nothing is wrong (totals and taxes None). Else, when one of them could be a total (at
+    least half of the sum), those are the totals that disagree; with none that could be, the totals as the words gave them."""
+    last = max(used)
+    found: list[tuple[TextLine, int]] = []
+    for row in text.lines:
+        if (row.page, row.line) <= last or _NO_TOTAL.search(row.text):
+            continue
+        for one in _UNDER_AMOUNT.finditer(row.text):
+            digits = re.sub(r"[^0-9]", "", one[1])
+            found.append((row, int(digits)))
+    values = [cents for _, cents in found]
+    for at, cents in enumerate(values):
+        if cents < total_sum:
+            continue
+        reach = {total_sum}
+        for number, other in enumerate(values):
+            if number != at and 0 < other < cents:
+                reach |= {one + other for one in reach if one + other <= cents} if len(reach) < 500 else set()
+        if cents in reach:
+            return None, None
+    could = [(row, cents, None) for row, cents in found if cents * 2 >= total_sum]
+    return (could, []) if could else (totals, taxes)
+
+
+def _weak_under(text: DocumentText, used: set) -> bool:
+    """Whether an amount under the table was read below MIN_CONFIDENCE: it may be the total."""
+    last = max(used)
+    return any((row.page, row.line) > last and _UNDER_AMOUNT.search(row.text) and text.confidence.get((row.page, row.line), 1.0) < MIN_CONFIDENCE for row in text.lines)
+
+
+def _rounding(line: DocLine) -> int:
+    """The cents by which the amount of a line can differ from its quantity times its printed price: half a unit of the last decimal of the price for
+    each piece, and the rounding of the amount itself. A price of no or one decimal is a price to the cent."""
+    price, per = _priced(line), _decimal(line.price_basis.value) or Decimal(1)
+    half = Fraction(1, 2 * 10 ** max(2, -price.as_tuple().exponent))
+    return int(Fraction(_decimal(line.quantity.value)) * half / Fraction(per) * 100) + 1
+
+
+def _line_amount(line: DocLine, text: DocumentText, unproven: bool = False) -> tuple[int, TextLine] | None:
     """The amount of a line in cents and the row of the text of the document that prints it, or None when it is not proven: the line's values are
     marked unreadable or its price basis is in doubt, its row cannot be found (_row_of), was read below MIN_CONFIDENCE, or prints no amount that is
-    the quantity times the price per the price basis to the cent (for a line that prints no price, one amount that is no quantity or discount)."""
+    the quantity times the price per the price basis to the cent (for a line that prints no price, one amount that is no quantity or discount).
+    With `unproven` a row that prints another amount besides the prices of the line counts as well: by the printed amount that the rounding of the
+    price can make of the one worked out (_rounding), else by the one worked out."""
     values = (line.quantity, line.unit_price, line.net_price, line.discount_pct, line.price_basis)
     if any(value.uncertain for value in values) or line.price_basis.doubt is not None:
         return None
@@ -242,7 +334,14 @@ def _line_amount(line: DocLine, text: DocumentText) -> tuple[int, TextLine] | No
     if per is None or per <= 0 or not price.is_finite():
         return None
     cents = _cents(Fraction(quantity) * Fraction(price) / Fraction(per))
-    return (cents, row) if any(value * 100 == cents for _, value in printed) else None
+    prices = {value for one in (line.unit_price, line.net_price) if (value := _decimal(one.value)) is not None}
+    if any(value * 100 == cents for _, value in printed):
+        return cents, row
+    others = [int(value * 100) for _, value in printed if value not in prices]
+    if not unproven or not others:
+        return None
+    near = min(others, key=lambda one: abs(one - cents))
+    return near if abs(near - cents) <= _rounding(line) else cents, row
 
 
 def _words(text: str) -> set[str]:

@@ -34,6 +34,7 @@ GRAPH is the address of Microsoft Graph that the trigger (aid/sources/microsoft_
 (aid/messaging/microsoft_mailer.py) call with the account's token, and owner_path the part of an address that names the mailbox.
 """
 import re
+import threading
 from collections.abc import Sequence
 from urllib.parse import quote
 
@@ -80,16 +81,18 @@ class MicrosoftAccount:
 
     def __init__(self, tenant_id: str, client_id: str, store: SecretStore | LazySecretStore, app=None):
         self.tenant_id, self.client_id, self.store, self._app = tenant_id, client_id, store, app
+        self._lock = threading.RLock()           # the runner may read several documents at once: the application is made once, a token asked for one at a time
 
     def application(self):
         """The msal application, made on first use."""
-        if self._app is None:
-            try:
-                self._app = msal.PublicClientApplication(self.client_id, authority=AUTHORITY + self.tenant_id,
-                                                         token_cache=self.store.token_cache(), timeout=GRAPH_TIMEOUT)
-            except requests.RequestException as error:
-                raise MicrosoftUnreachable(type(error).__name__) from None
-        return self._app
+        with self._lock:
+            if self._app is None:
+                try:
+                    self._app = msal.PublicClientApplication(self.client_id, authority=AUTHORITY + self.tenant_id,
+                                                             token_cache=self.store.token_cache(), timeout=GRAPH_TIMEOUT)
+                except requests.RequestException as error:
+                    raise MicrosoftUnreachable(type(error).__name__) from None
+            return self._app
 
     def sign_in_browser(self, scopes: Sequence[str]) -> str:
         """Sign in in this PC's browser and return the account."""
@@ -110,17 +113,18 @@ class MicrosoftAccount:
     def token(self, scopes: Sequence[str]) -> str:
         """An access token for the scopes, silently from the account in the cache; SignInNeeded when there is none to be had."""
         app = self.application()
-        accounts = app.get_accounts()
-        if not accounts:
-            raise SignInNeeded(f"no Microsoft account is signed in: {SIGN_IN_AGAIN}")
-        try:
-            result = app.acquire_token_silent_with_error(list(scopes), account=accounts[0])
-        except requests.RequestException as error:
-            raise MicrosoftUnreachable(type(error).__name__) from None
-        if not result or "access_token" not in result:
-            code = f" ({_code(result)})" if result else ""
-            raise SignInNeeded(f"the Microsoft sign-in has lapsed{code}: {SIGN_IN_AGAIN}")
-        return result["access_token"]
+        with self._lock:                         # one at a time: two readings that find the token old would both refresh it
+            accounts = app.get_accounts()
+            if not accounts:
+                raise SignInNeeded(f"no Microsoft account is signed in: {SIGN_IN_AGAIN}")
+            try:
+                result = app.acquire_token_silent_with_error(list(scopes), account=accounts[0])
+            except requests.RequestException as error:
+                raise MicrosoftUnreachable(type(error).__name__) from None
+            if not result or "access_token" not in result:
+                code = f" ({_code(result)})" if result else ""
+                raise SignInNeeded(f"the Microsoft sign-in has lapsed{code}: {SIGN_IN_AGAIN}")
+            return result["access_token"]
 
     def account(self) -> str | None:
         """The signed-in account's name, its e-mail address, or None, from the store's token cache, which the application keeps its

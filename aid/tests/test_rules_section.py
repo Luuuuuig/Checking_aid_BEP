@@ -356,7 +356,7 @@ def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
     assert undo == {"__type__": "update", "value": en["rules_undo"], "visible": True} and note == {"__type__": "update", "elem_classes": ["answer"]}
     relabel = handler(page, "buyer_relabel")("en", "daily", "nl", "(new supplier)")
     infos = [update.get("info") for update in relabel if isinstance(update, dict) and update.get("info")]
-    assert infos == [en[f"settings_short:{field}"] for field in BUYER_FIELDS]
+    assert infos == [*[en[f"settings_short:{field}"] for field in BUYER_FIELDS], en["settings_supplier_language_info"]]   # the supplier form's one help line
     assert all("value" not in update for update in relabel if isinstance(update, dict) and update.get("info") and update.get("label") != en["settings_field:digest"]
                and update.get("label") != en["settings_field:language"])
     css = look.RULES_CSS

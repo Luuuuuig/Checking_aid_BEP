@@ -145,6 +145,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import importlib.util
 import io
 import json
 import os
@@ -190,6 +191,7 @@ BOX_STEP = 0.05                                  # seconds between two tries to 
 # class of a dialog, which a message box is.
 MB_ICONWARNING, MB_ICONINFORMATION, MB_SETFOREGROUND, MB_TOPMOST = 0x30, 0x40, 0x10000, 0x40000
 WM_CLOSE = 0x0010
+MB_YESNO, IDYES = 0x4, 6                          # the question about the last working settings: MessageBoxW answers IDYES
 DIALOG_CLASS = "#32770"
 DOWNLOAD_TIMEOUT = 120.0
 # The last version of each minor version for which python.org gives Windows files (its downloads API, read on 10 November 2026):
@@ -200,6 +202,7 @@ START_CMD = "Inkoopassistent starten.cmd"
 STOP_CMD = "Inkoopassistent stoppen.cmd"
 NO_AUTOSTART_CMD = "Inkoopassistent niet meer vanzelf starten.cmd"
 README = "LEESMIJ.txt"
+SUPPORT_CMD = "Inkoopassistent hulpbestand maken.cmd"
 DEMO_START_CMD = "Demonstratie starten.cmd"
 DEMO_STOP_CMD = "Demonstratie stoppen.cmd"
 DEMO = "demo"                                    # the folder of the demonstration, beside data, made by the demonstration start
@@ -228,6 +231,9 @@ DATA_FOLDERS = ("inbox", "cases", "po_store", "logs")
 # The modules the self-check imports: the three parts and the launcher, the page library (gradio, through import_gradio of the
 # review page), and what the made-up set and the price-list import need.
 SELF_CHECK = ("aid.start", "aid.runner", "aid.capture_server", "aid.review.page", "gradio", "aid.madeup.generate", "aid.pricelist", "PIL")
+# The modules the start also looks for, which may be missing: text recognition, which only reading scans needs (scan_reading on the tab
+# "Extra functies" is then refused). A missing one is told in start.log and stops nothing.
+MAY_BE_MISSING = ("rapidocr", "onnxruntime")
 # The allow-list of the program, without git: besides the .py files, the files the code reads, by folder and by name.
 PROGRAM_FOLDERS = ("readers/templates/", "readers/prompts/", "messaging/templates/", "madeup/out/", "madeup/spec/", "madeup/tryout/",
                    "basis_practice/out/", "basis_practice/spec/", "extension/")
@@ -327,6 +333,7 @@ DEMO_STOPPED = "De demonstratie is gestopt. Dubbelklik op Demonstratie starten o
 # The demonstration is still stopping. Wait a minute before you start it again.
 DEMO_STILL_STOPPING = "De demonstratie stopt nog. Wacht een minuut voordat u haar opnieuw start."
 # The demonstration could not stop. The reason is in the folder demo, in logs, in the file start.log.
+SUPPORT_FAILED = "Het hulpbestand kon niet worden gemaakt. De reden staat in de map data, in logs, in het bestand start.log."
 DEMO_NOT_STOPPED = "De demonstratie kon niet stoppen. De reden staat in de map demo, in logs, in het bestand start.log."
 # LEESMIJ.txt, a paragraph each, in ASCII (the build writes it so): this folder is the purchasing assistant, and outside it the
 # assistant puts only a shortcut in the Startup folder and, when you sign in to Microsoft or save a key of Azure OpenAI or Foundry,
@@ -365,6 +372,11 @@ LEESMIJ = ("Deze map is de inkoopassistent. Buiten deze map zet de assistent all
            "voorbeelden in de map demo een verzonnen export van artikelen uit Exact en een verzonnen prijslijst van leverancier S04; "
            "het tabblad is al ingesteld: kies S04, geef de prijslijst en druk op Bekijken.",
            "In de map data staan de instellingen en alle documenten die de assistent verwerkt: kopieer of verstuur die map niet.",
+           "Hulp nodig: dubbelklik op Inkoopassistent hulpbestand maken. Dat maakt een tekstbestand in de map hulp, in de map data, dat u eerst "
+           "kunt lezen: er staan geen documenten in; adressen, bestandsnamen, de namen van leveranciers die de assistent kent, wachtwoorden "
+           "en sleutels zijn eruit gehaald. Stuur dat bestand aan uw beheerder, en niet de map data.",
+           "Komt het dagoverzicht niet binnen op de tijd die u bij Uw regels hebt ingesteld, dan staat de assistent stil: dubbelklik op "
+           "Inkoopassistent starten.",
            "Zet deze map op de eigen schijf van de pc, niet in een map die met OneDrive wordt gesynchroniseerd; verplaatst u de map, "
            "dubbelklik dan opnieuw op Inkoopassistent starten. "
            r"Kies een kort pad zoals C:\Inkoopassistent, want Windows kan paden van meer dan 260 tekens weigeren.",
@@ -432,6 +444,13 @@ class _MessageBoxes:
         user32 = self._windows()
         if user32 is not None:
             user32.MessageBoxW(None, text, TITLE, (MB_ICONWARNING | MB_TOPMOST if warning else MB_ICONINFORMATION) | MB_SETFOREGROUND)
+
+    def ask(self, text: str) -> bool:
+        """A question with Yes and No, above the other windows; waits for the answer. False off Windows, where no box is shown."""
+        user32 = self._windows()
+        if user32 is None:
+            return False
+        return user32.MessageBoxW(None, text, TITLE, MB_YESNO | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
 
     def close(self, thread: int) -> bool:
         """Post WM_CLOSE to the box that the thread with this native id shows: a dialog with the title TITLE that this thread made,
@@ -558,6 +577,7 @@ def start_files() -> dict[str, str]:
         return f'"%~dp0python\\{python}" -I -X utf8 -m aid.portable {option} "%~dp0{folder}"'
     return {START_CMD: f'@start "" {line("pythonw.exe", "--start")}\r\n', STOP_CMD: f'@{line("python.exe", "--stop")} & pause\r\n',
             NO_AUTOSTART_CMD: f'@{line("python.exe", "--no-autostart")} & pause\r\n',
+            SUPPORT_CMD: f'@{line("python.exe", "--support")} & pause\r\n',
             DEMO_START_CMD: f'@start "" {line("pythonw.exe", "--demo", DEMO)}\r\n',
             DEMO_STOP_CMD: f'@{line("python.exe", "--demo-stop", DEMO)} & pause\r\n', README: "\r\n\r\n".join(LEESMIJ) + "\r\n"}
 
@@ -844,6 +864,11 @@ def self_check() -> list[str]:
     return missing
 
 
+def optional_missing() -> list[str]:
+    """The modules of MAY_BE_MISSING that are not in this Python, looked for without importing them; [] when all are there."""
+    return [name for name in MAY_BE_MISSING if importlib.util.find_spec(name) is None]
+
+
 def _import_gradio() -> None:
     """The page library, through the review page's import_gradio(); on its own when the review page cannot be imported."""
     try:
@@ -1023,6 +1048,8 @@ def _started(data: Path, run, answers, open_page, wait_seconds: float, log: _Log
         _say(ALREADY_RUNNING)
         log("folder start: a launcher runs on these settings: only the page is opened")
         return _opened(log, answers, open_page, wait_seconds, told)
+    if status.code != 0 and _way_out(data, log, told) is False:
+        return 1
     told.starting()
     demo = data.parent / DEMO
     if status.code != 0 and _marked(demo) and _busy(demo, log, "folder start", "the demonstration of this folder", limit):
@@ -1059,6 +1086,19 @@ def _started(data: Path, run, answers, open_page, wait_seconds: float, log: _Log
     return _opened(log, answers, open_page, wait_seconds, told)
 
 
+def _way_out(data: Path, log: _Log, told: _Told) -> bool | None:
+    """A settings file with a slip: ask whether the last working copy may come back (aid.start.mend), before anything else is
+    started. False when the file still holds the slip, which told then says."""
+    try:
+        from aid.start import mend                # here: a folder whose packages cannot be imported is told by the self-check
+
+        ask = None if told.box is None else told.box.ask
+        return mend(data / SETTINGS_FILE, ask, told.failed, lambda line: log(f"folder start: {line}"))
+    except Exception as exc:
+        log(f"folder start: the settings file could not be looked at ({type(exc).__name__}: {exc})")
+        return None
+
+
 def _checked(log: _Log, who: str) -> bool:
     """The self-check: whether every module of SELF_CHECK can be imported; when one cannot, start.log names each with its reason."""
     missing = self_check()
@@ -1067,6 +1107,9 @@ def _checked(log: _Log, who: str) -> bool:
             if getattr(name, "reason", ""):
                 log(f"{who}: {name} cannot be imported ({name.reason})")
         log(f"{who}: these modules cannot be imported: {', '.join(missing)}; nothing started")
+    elif lost := optional_missing():
+        log(f"{who}: text recognition is missing ({', '.join(lost)}): scans cannot be read, and scan_reading is refused on the settings tab; "
+            "the start goes on")
     return not missing
 
 
@@ -1360,6 +1403,15 @@ def demo_stop(demo: Path, run=subprocess.run) -> int:
 
 # --- the command ---
 
+def support_file(data: Path) -> int:
+    """Make the help file of the data folder (aid/support.py) and say where it is, in the window of the .cmd file; the exit code."""
+    from aid.support import build_help_file
+    path = build_help_file(Path(data).resolve() / "settings.json")
+    _say(f"Het hulpbestand staat in {path.parent}. Er staan geen documenten in; adressen, bestandsnamen, de namen van leveranciers die de "
+         f"assistent kent, wachtwoorden en sleutels zijn eruit gehaald. Open het gerust en lees mee: {path.name}. Stuur het aan degene die u helpt.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m aid.portable", description="The aid from a folder: build it, start it, stop it.")
     action = parser.add_mutually_exclusive_group(required=True)
@@ -1368,6 +1420,7 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--start", type=Path, metavar="DATA", help="start the aid of the folder whose data folder is DATA")
     action.add_argument("--stop", type=Path, metavar="DATA", help="stop it; it stays off, also at the next logon, until --start")
     action.add_argument("--no-autostart", type=Path, metavar="DATA", help="no longer start it at logon")
+    action.add_argument("--support", type=Path, metavar="DATA", help="make the help file of the folder whose data folder is DATA")
     action.add_argument("--demo", type=Path, metavar="DEMO", help="start the demonstration afresh in the folder DEMO, beside data")
     action.add_argument("--demo-stop", type=Path, metavar="DEMO", help="stop the demonstration of the folder DEMO")
     parser.add_argument("--python-zip", type=Path, help="with --build: the embeddable package of python.org, instead of a download")
@@ -1378,6 +1431,7 @@ def main(argv: list[str] | None = None) -> int:
         return build(args.build, python_zip=args.python_zip)
     for chosen, function, failed, who in ((args.start, start, NOT_STARTED, "folder start"), (args.stop, stop, NOT_STOPPED, "folder stop"),
                                           (args.no_autostart, no_autostart, AUTOSTART_KEPT, "folder no-autostart"),
+                                          (args.support, support_file, SUPPORT_FAILED, "help file"),
                                           (args.demo, demo_start, DEMO_NOT_STARTED, "demonstration start"),
                                           (args.demo_stop, demo_stop, DEMO_NOT_STOPPED, "demonstration stop")):
         if chosen is not None:

@@ -478,6 +478,7 @@ def test_the_problems_come_in_their_order(tmp_path):
     folder(root, "250107", NOW - 3 * HOUR, "review")
     settings = SETTINGS.model_copy(update={"cases_root": root, "reader": "llm", "ms_tenant_id": TENANT_ID, "ms_client_id": CLIENT_ID,
                                            "mail_folder": "AAMkADOrders="})
+    settings_file.write_text(settings.model_dump_json(), encoding="utf-8")        # a file that reads: no slip among the problems
     aged(digest(root, mailbox_lapsed={"since": "2026-11-12T07:00:00", "logged": "2026-11-12T07:00:00"},
                 copilot={"since": "2026-11-12T06:00:00", "error": "Copilot refused: 400 BadRequest", "waiting": 1},
                 copilot_cases={waiting[0].name: {"refused": 0, "failed": 1, "read_after": False}}), NOW - timedelta(minutes=11))
@@ -495,7 +496,7 @@ def test_the_problems_come_in_their_order(tmp_path):
                           copilot=None)
     assert status.problems(calm, lines) == [] and status.problems(calm._replace(refused=3), lines) == [status.Problem("copilot_refused", None, 3)]
     assert set(status.PROBLEMS) == {"stopped", "given_up", "no_pass_ever", "no_pass", "store", "lapsed", "copilot_down", "copilot_refused",
-                                   "service_wait"}
+                                   "service_wait", "damaged", "disk_low", "mailbox_error", "orders_error", "settings_unreadable"}
 
 
 # --- the log, and what the module imports ---

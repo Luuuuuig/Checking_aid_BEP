@@ -10,25 +10,36 @@ guess (case.json's po_found_by); the runner still links a case without a number 
 the version it quotes is filed (checked_again, cases_checked_again)."""
 import csv
 import json
+import threading
+from decimal import Decimal
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
+from aid import linked
+from aid.durable import sync
 from aid.audit import AUDIT_FILE
 from aid.case import Case, load_case
 from aid.comparison import Flag, Uncompared
+from aid.charges import AT_CLOSE, CHECK, HELD, NOT_TAKEN, charge_checks, charge_flags, pairs_of, plan
 from aid.execution.by_hand import FOLDER, KINDS, link_put_back
 from aid.execution.ops import WriteOp
 from aid.execution.writer import LOG_FILE, WriteLog, WriteLogEntry, WriterError, undo_entry
-from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, SENT_FILE, TEST_MODE, HandOverUnconfirmed, NotOwnAddress, SentRecord, question_ends,
-                           record_sent, render, render_reapproval)
+from aid.messaging import (MESSAGES, POINT_OTHER, QUESTIONS, REAPPROVAL, SENT_FILE, TEST_MODE, Message, NotOwnAddress, SentRecord, ai_text,
+                           announcement, doubtful_sends, hand_over, left_as, may_have_sent, question_ends, record_as_sent, render_ask, render_reapproval,
+                           send_again, sentences, settle_unfinished, unfinished_sends)
 # BUYER_RULE: the rule id of the buyer's decisions, in the write log and the disposition log
-from aid.pipeline import (BUYER_RULE, DISPOSITION_COLUMNS, DISPOSITION_FILE, LOOKS, NOT_APPLIED_LOOK, NOT_SENT, RESULT_FILE, SENDER_ADDRESS, SENT,
+from aid.pipeline import (BUYER_RULE, DISPOSITION_COLUMNS, DISPOSITION_FILE, LOOKS, MAY_HAVE_LEFT, NOT_APPLIED_LOOK, NOT_SENT, RESULT_FILE, SENDER_ADDRESS, SENT,
                           UNADDRESSED, UNROUTED_WORDS, UNSENT, CaseResult, Deps, ReviewItem, Status, asked_by_the_run, record_dispositions,
                           supplier_address, waits_for_po)
-from aid.review.app import CAPTURE_FILE, DECISIONS_FILE, _context, _decision_log, _line, _saved_result, _selected_version, marked_replaced
-from aid.routing import CONFIRMED, ORDERED, MessageSpec, findings_by_id
-from aid.schema import DocLine
+from aid.review.effects import WRITES, confirm_kind
+from aid.review.facts_data import compared_lines
+from aid.review.size_facts import exact_price_text
+from aid.review.app import CAPTURE_FILE, DECISIONS_FILE, _context, _decision_log, _line, _reading, _saved_result, _selected_version, marked_replaced
+from aid.routing import CONFIRMED, ORDERED, findings_by_id
+from aid.safe_mode import invented_findings, names_another_order
+from aid.schema import DocLine, Document
 from aid.tryout_mark import TRYOUT_NOT_SENT, mark_for_sending, tryout_case, tryout_writer
 # Private helpers of other modules, so that the close writes what they write in the same form: the case folder's JSON, a value as a
 # question shows it, and the pipeline's names of a write, its waits, its re-approval items, its digest line and the source and note
@@ -36,15 +47,18 @@ from aid.tryout_mark import TRYOUT_NOT_SENT, mark_for_sending, tryout_case, tryo
 # read of it.
 from aid.case import _write_json
 from aid.messaging import _wait
+from aid.messaging.working_days import wait_days
 from aid.pipeline import _change, _digest_line, _note, _source, _waits_for_the_buyer, _write_name
 from aid.routing import _shown
 
 CLOSE_STEP, CLOSE_NAME = 9, "close"              # steps/09_close.json: the records of the closes, the undos and a replacement
 REPLACED = "replaced"                            # the action of the record of a case finished as replaced (finish_replaced)
-_WRITES = {"price": "po_line_price", "delivery_date": "po_line_date", "quantity": "po_line_quantity"}     # what "confirm" writes
+_WRITES = WRITES                                  # what "confirm" writes (aid/review/effects.py, which the page asks as well)
 _QUESTIONS = {"quantity": "quantity_unit", "unit": "quantity_unit", "line_presence": "line_missing_extra", "required_info": "missing_info"}
-_ASKED_OTHERWISE = "missing_info"               # the question about a price, a delivery date or an uncompared item
-_DISPOSITIONS = {"keep": "accept the PO value", "confirm": "accept the supplier's value", "ask": "ask the supplier", "unresolved": "unresolved"}
+ONE_MESSAGE = "*"                               # the key of the one group of questions of plain_messages, whatever the templates of its points
+_ASKED_OTHERWISE = POINT_OTHER                  # the question about a price, a delivery date or an uncompared item: one plain sentence a point
+_DISPOSITIONS = {"keep": "accept the PO value", "confirm": "accept the supplier's value", "ask": "ask the supplier", "unresolved": "unresolved",
+                 "sent": "message found in Sent items", "resend": "send the message again"}
 _ACKNOWLEDGED = "accept"                         # "confirm" or "keep" on an item without a finding
 # Why the close did not send a message, besides the kinds of a mailer's own error (MailerError.kind of aid/messaging: "sign_in", "store",
 # "unreachable", "refused", "no_password"), of a mailer without a route ("no_mailbox", "settings") and of the guard of the test mode
@@ -54,6 +68,17 @@ _ACKNOWLEDGED = "accept"                         # "confirm" or "keep" on an ite
 NO_DOCUMENT = "document"
 NO_ADDRESS = "no_address"                        # the cause of a question to a supplier without an address in the settings
 _NOT_SENT_WORDS = UNROUTED_WORDS | {NO_DOCUMENT: "document cannot be read"}
+MAYBE_SENT = f"not sent ({MAY_HAVE_LEFT})"        # the status of a message the close did not send for the same reason
+MAY_HAVE_LEFT_CAUSE = "may_have_left"            # the cause of a message the close did not send because an earlier one was announced and has no outcome
+_LOCKS: dict[str, threading.Lock] = {}           # one lock for each case folder: the review page works in threads of its own
+_LOCKS_LOCK = threading.Lock()
+
+
+def _lock_of(case: Case) -> threading.Lock:
+    """The lock of the case's folder, made at first use: two closes of one case (a double click, two tabs of the browser, a close
+    pressed while the first still runs) go one after the other, so that the second finds the question of the first out."""
+    with _LOCKS_LOCK:
+        return _LOCKS.setdefault(str(case.root.resolve()), threading.Lock())
 
 
 def close_case(case: Case, deps: Deps) -> CaseResult:
@@ -89,6 +114,8 @@ def close_case(case: Case, deps: Deps) -> CaseResult:
       what waited behind the change is not carried out: the items "not applied: an earlier change waits for a look in Exact"
       write nothing whatever their decision, and the close attaches nothing and sets no status. "ask" is refused on such an item
       by decide.
+    A case whose document names another order (rule S02 of aid/safe_mode.py) writes nothing: "confirm" writes nothing, and nothing is attached
+    and no status is set; its questions and its closing go on as for any case.
     Every write goes through deps.writer (for a case made from a try-out through its prepared writer only, aid/tryout_mark.py) with
     the rule B01, the evidence naming the item, the decision and the finding, and is logged in the write log at once. An operation
     that the write log shows made already (not failed, not prepared after the write route failed, not undone; a change made and
@@ -167,14 +194,15 @@ def close_case(case: Case, deps: Deps) -> CaseResult:
     rows carry the evaluation's case id of the first row of an existing disposition log (the batch writes the id of cases.csv
     there), else the folder id; their note names the folder. The close's record in step 09 says whether a question kept the case
     waiting ("question_open"), which the page names by a fixed label."""
-    if not (case.root / "steps" / RESULT_FILE).exists():
-        raise ValueError(f"case {case.case_id} has no result: it was not run")
-    result = _saved_result(case)
-    if result.status != "review":
-        raise ValueError(f"case {case.case_id} is not in review: its status is {result.status}")
-    if marked_replaced(case.root):
-        raise ValueError(f"case {case.case_id} is not in review: another case replaced it")
-    return _Close(case, deps, result).run()
+    with _lock_of(case):                         # a second close of the case waits here, and then finds the first one's result
+        if not (case.root / "steps" / RESULT_FILE).exists():
+            raise ValueError(f"case {case.case_id} has no result: it was not run")
+        result = _saved_result(case)
+        if result.status != "review":
+            raise ValueError(f"case {case.case_id} is not in review: its status is {result.status}")
+        if marked_replaced(case.root):
+            raise ValueError(f"case {case.case_id} is not in review: another case replaced it")
+        return _Close(case, deps, result).run()
 
 
 def undo(case: Case, entry_id: str, deps: Deps, again: bool = False) -> WriteLogEntry | None:
@@ -222,7 +250,7 @@ def untouched(case: Case) -> bool:
     confirmation with no line in its write log, no message sent (messages/sent.jsonl), no decision of the buyer (decisions.jsonl), no
     record in steps/09_close.json (a close, an undo, a replacement) and no case of the capture server (capture.json). A case whose
     records cannot be read counts as one that was touched."""
-    if case.kind != "confirmation" or (case.root / CAPTURE_FILE).exists() or (case.root / MESSAGES / SENT_FILE).exists():
+    if case.kind != "confirmation" or (case.root / CAPTURE_FILE).exists() or (case.root / MESSAGES / SENT_FILE).exists() or may_have_sent(case):
         return False
     try:
         return not (_written(case.root / LOG_FILE) or _written(case.root / DECISIONS_FILE) or _records(case))
@@ -286,8 +314,9 @@ class _Waiting(Exception):
 class _Close:
     """One close of a case (see close_case). It keeps what it did, so that a close that stops is saved with it."""
 
-    def __init__(self, case: Case, deps: Deps, result: CaseResult):
+    def __init__(self, case: Case, deps: Deps, result: CaseResult, rule: str = BUYER_RULE):
         self.case, self.deps, self.settings, self.result = case, deps, deps.settings, result
+        self.rule = rule                          # the rule of the writes: the buyer's, or R01 for a case answered by another document
         self.writer = tryout_writer(deps.writer, deps.settings) if tryout_case(case) else deps.writer      # a try-out writes prepared only
         self.ctx = _context(case, result)
         self.decisions, self.lines, self.read = _decision_log(case)      # the last decisions, their line numbers, the last line read
@@ -318,12 +347,21 @@ class _Close:
         self.flags = {flag.flag_id: flag for flag in result.findings.flags} if result.findings is not None else {}
         version = _selected_version(case, result)
         self.po_lines: dict[str, DocLine] = {line.line_id: line for line in version.document.lines} if version is not None else {}
+        self.causes: dict[str, str | None] = {}          # each extra line whose words say it is a charge -> why it is in doubt (None: it is not)
+        self.charges = self.standard_charges(version)    # the extra lines that are standard charges (aid/charges.py): flag id -> (description, amount)
+        self.verdicts = self.against_the_list()          # and what each is, given the changes of the list it meets: flag id -> charges.Met
+        self.reopened = False                            # an item settled for the close could not be taken and is the buyer's point again
+        self.po_currency = version.document.currency.value if version is not None else None
+        reading = _reading(case)
+        self.doc_lines: dict[str, DocLine] = {line.line_id: line for line in reading.lines} if reading is not None else {}
+        self.compared = compared_lines(case, self.doc_lines)      # the lines the comparison used, for the exact price
         self.entries: list[WriteLogEntry] = []
         self.messages: list[dict] = []            # as the result keeps them
         self.recorded: list[dict] = []            # as the records keep them, with the error of a message not sent
         self.carried: dict[str, dict] = {}        # item -> its decision, carried out by this close
         self.rows: dict[str, dict] = {}           # item -> its row in the disposition log
         self.asks: dict[str, list[tuple[ReviewItem, Flag | Uncompared]]] = {}
+        self.templates: dict[str, str] = {}       # the key of a group of questions -> the template of its message (the first asked)
         self.changes: list[tuple[WriteOp, dict]] = []     # the value writes made, with their evidence, for the re-approval
         self.error: str | None = None
         self.stop: dict | None = None
@@ -337,12 +375,77 @@ class _Close:
         self.out: set[str] = set()                # the message ids of those that are still out
         self.ends: dict[str, int] = {}            # question -> the last line of decisions.jsonl when it ended (question_ends)
         self.open_question: str | None = None     # the message id of the latest question still out that this close did not send
+        self.covered: list[tuple] = []            # the "ask" on points whose question another message asks already: (item, finding, decision)
+        self.already_asked: list[str] = []        # the items of those for which nothing new was sent
+        self.told: set[str] = set()               # the message ids this close learned to have left (settle_doubts)
         self.look()
         self.evaluation_id = _evaluation_id(case)    # the case id of the disposition log's first row, else None
+
+    def against_the_list(self) -> dict:
+        """plan of aid/charges.py for the standard charges of the case, those without a point of their own first, then those the buyer decided
+        already, so that a row the case wrote earlier is taken by the line it was written for."""
+        if not self.charges:
+            return {}
+        items = {item.finding_id: item for item in self.result.review_items if item.finding_id is not None}
+        rank = lambda flag_id: 0 if flag_id not in items else 1 if items[flag_id].item_id in self.done else 2      # noqa: E731
+        root = Path(self.settings.cases_root)
+        return plan({flag_id: self.charges[flag_id] for flag_id in sorted(self.charges, key=rank)}, root / FOLDER, self.ctx.po_number,
+                    self.case.case_id, pairs_of(root, self.case.case_id) or set(), self.settings.standard_charge_words, tryout_case(self.case),
+                    linked.superseded(root, self.case, self.settings, self.result.version.version if self.result.version else None))
+
+    def standard_charges(self, version) -> dict[str, tuple[str, str]]:
+        """The extra lines of the case that are standard charges whatever their amount (charge_flags), with the setting standard_charges on, for a
+        confirmation that is no try-out; none when the records cannot be read."""
+        if self.case.kind != "confirmation" or not self.settings.standard_charges or self.result.findings is None or version is None:
+            return {}
+        try:
+            document = Document.model_validate(self.case.read_step("read_document"))
+            lines = {line.line_id: line for line in document.lines}
+            self.causes = charge_checks(self.result.findings, lines, self.po_lines, self.settings, document.currency.value,
+                                        version.document.currency.value)
+            return charge_flags(self.result.findings, lines, self.po_lines, self.settings, document.currency.value, version.document.currency.value)
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}
+
+    def new_line(self, flag_id: str | None) -> tuple[str, str, str | None] | None:
+        """The new line that taking over a standard charge adds: (its description, its amount, the number of its row when it is no first of its
+        words on the order); None for a flag that is no standard charge, and for one with nothing to add: 0,00, held by the list already, or a
+        list that cannot be read."""
+        if flag_id not in self.charges:
+            return None
+        description, amount = self.charges[flag_id]
+        met = self.verdicts[flag_id]
+        return None if Decimal(amount) <= 0 or met.verdict in ("settled", "unknown") else (description, amount, met.line_id)
+
+    def takes(self, flag_id: str | None) -> bool:
+        """Whether the close takes a standard charge over without the buyer's decision on its item: the charge is new or held by the list already,
+        no doubt about it (charge_checks) and no second charge for him to tell from the first (plan of aid/charges.py)."""
+        return flag_id in self.charges and self.causes.get(flag_id) is None and self.verdicts[flag_id].verdict in ("new", "settled")
+
+    def reopen_charges(self) -> None:
+        """A charge that the run settled for the close and that cannot be taken now (another case added a line of its kind, the list cannot be
+        read, the setting was switched off) is a point for the buyer again, with its choices: it is no longer settled and says why."""
+        def reopened(item: ReviewItem) -> ReviewItem:
+            if (not item.settled or not item.reason.startswith(AT_CLOSE) or item.item_id in self.settled or item.item_id in self.decisions
+                    or self.takes(item.finding_id)):
+                return item
+            met, cause = self.verdicts.get(item.finding_id), self.causes.get(item.finding_id)
+            if cause is not None:
+                reason = f"{CHECK}: {cause}"
+            elif met is not None and met.verdict == "held":
+                reason = f"{HELD}: {met.change.new_value} | {met.change.description} | {met.other}"
+            else:
+                reason = f"{CHECK}: list" if met is not None else NOT_TAKEN
+            self.reopened = True
+            return item.model_copy(update={"settled": False, "reason": reason})
+        self.result = self.result.model_copy(update={"review_items": [reopened(item) for item in self.result.review_items]})
 
     def run(self) -> CaseResult:
         try:
             if not self.unread:
+                self.reopen_charges()
+                self.doubt()
+                self.settle_doubts()
                 self.guarded(self.carry_out)
                 self.reapproval()
                 if self.error is None:
@@ -365,7 +468,7 @@ class _Close:
         leaves that unknown: the close then does nothing (unread), since it can neither confirm the order nor say that a question
         is open. The question that is open is the latest one out that this close did not send itself."""
         try:
-            self.sent, self.out, self.ends = _questions(self.case, self.settings.ask_wait_working_days)
+            self.sent, self.out, self.ends = _questions(self.case, wait_days(self.settings))
         except OSError:
             self.out, self.unread, self.held = set(), True, True
         own = {message.get("message_id") for message in self.messages}
@@ -405,21 +508,16 @@ class _Close:
     def carry_out(self) -> None:
         """The decided items in their order: their writes, their rows, and their questions gathered by template."""
         for item in self.result.review_items:
+            if item.announced:                    # a message that may have left: settle_doubts carried the choice out
+                continue
             decision = self.decisions.get(item.item_id)
+            if decision is None and item.settled and self.takes(item.finding_id):     # no point of its own: taken over with the close
+                decision = {"decision": "confirm", "article_update": False}
             if decision is None:
                 continue
             finding = self.by_id.get(item.finding_id) if item.finding_id is not None else None
             if decision["decision"] == "ask":
-                if self.dealt_with(item.item_id):
-                    continue                      # an earlier close asked: the choice stands while its question is out, and is over after
-                asked = self.question_of(item, finding)
-                if asked is None or self.case.kind == "cart":
-                    self.held = True              # decide() refuses these; a hand-made line cannot be carried out either
-                elif self.own_question(item.item_id) in self.out:
-                    self.carried[item.item_id] = decision     # chosen once more while the question about the item is out: nothing new to ask
-                else:
-                    template, question_items, finding_ids = asked
-                    self.asks.setdefault(template, []).append((item, finding, question_items, finding_ids))
+                self.gather(item, finding, decision)
                 continue
             if _same(self.done.get(item.item_id), decision):
                 continue
@@ -438,14 +536,76 @@ class _Close:
                 self.rows[item.item_id] = self.row(item, finding, decision["decision"])
             self.carried[item.item_id] = decision
 
+    def gather(self, item: ReviewItem, finding: Flag | Uncompared | None, decision: dict) -> None:
+        """The "ask" decision on an item: its question joins the questions gathered by template, unless an earlier close asked
+        already (the choice stands while its question is out, and is over after), or the item cannot be asked."""
+        if self.dealt_with(item.item_id):
+            return
+        asked = self.question_of(item, finding)
+        if asked is None or self.case.kind == "cart":
+            self.held = True                  # decide() refuses these; a hand-made line cannot be carried out either
+        elif self.covered_only(item.item_id):
+            self.covered.append((item, finding, decision))          # in a message only when one goes anyway (include_covered)
+        elif self.own_question(item.item_id) in self.out:
+            self.carried[item.item_id] = decision     # chosen once more while the question about the item is out: nothing new to ask
+        else:
+            self.add_ask(item, finding)
+
+    def add_ask(self, item: ReviewItem, finding: Flag | Uncompared | None) -> None:
+        """Put the question about the item with those gathered for its message."""
+        template, question_items, finding_ids = self.question_of(item, finding)
+        key = ONE_MESSAGE if self.settings.plain_messages else template      # plain_messages: one message for every kind of point
+        self.templates.setdefault(key, template)
+        self.asks.setdefault(key, []).append((item, finding, question_items, finding_ids))
+
+    @staticmethod
+    def merged(asked: list) -> tuple[list[dict], list[str]]:
+        """The items of the questions gathered for one template, each once, and the finding ids they cover."""
+        items = list({json.dumps(item, sort_keys=True): item for _, _, question_items, _ in asked for item in question_items}.values())
+        return items, list(dict.fromkeys(finding_id for *_, ids in asked for finding_id in ids))
+
     def question_of(self, item: ReviewItem, finding: Flag | Uncompared | None) -> tuple[str, list[dict], list[str]] | None:
         """What "ask" on the item asks: the template, the items and the finding ids of its question. For an item with a finding, the
         question about that finding; for the item of a bounce or a silence of a question the run asked itself, that question again
-        (asked_by_the_run); None for any other item, about which nothing can be asked."""
+        (asked_by_the_run); None for any other item, about which nothing can be asked, a line that stands nowhere on the confirmation included."""
+        if item.finding_id in invented_findings(self.case.root):
+            return None
         if finding is not None:
-            return _QUESTIONS.get(finding.field, _ASKED_OTHERWISE), [_question_item(finding)], [item.finding_id]
+            template = _ASKED_OTHERWISE if isinstance(finding, Uncompared) else _QUESTIONS.get(finding.field, _ASKED_OTHERWISE)
+            return template, [self.question_item(finding, template)], [item.finding_id]
         record = asked_by_the_run(self.result, item)
         return (record["template"], list(record["items"]), list(record["finding_ids"])) if record is not None else None
+
+    def question_item(self, finding: Flag | Uncompared, template: str) -> dict:
+        """The item of the question about the finding: a question is made of every finding. For the fourth template, and with
+        plain_messages on, it holds the facts that the sentence of the point needs (sentences.facts); where they give no clearer
+        sentence (a reason no sentence says, a value that is not there), the item is of the kind "unclear", whose fixed sentence asks
+        the supplier to confirm it, so that no row of dashes is sent and "Vragen" never ends in nothing."""
+        item = _question_item(finding)
+        if template != POINT_OTHER and not self.settings.plain_messages:
+            return item
+        if sentences.askable(finding):
+            try:
+                document = self.reading()
+                item |= sentences.facts(finding, self.po_lines, self.compared, self.po_currency, document.currency.value)
+            except Exception:                      # facts are a help: the sentence is then made from the routing's strings
+                pass
+            if sentences.sentence(item, "nl") is not None:
+                return item
+        return item | {"kind": "unclear"}
+
+    def quoted_prices(self) -> dict[str, str]:
+        """For the request to the approver: by line id the price the confirmation prints where it is not the price written
+        (sentences.quoted_prices); nothing when it cannot be told."""
+        try:
+            return sentences.quoted_prices(self.by_id.values(), self.po_lines, self.compared, self.po_currency, self.reading().currency.value,
+                                           self.settings.language)
+        except Exception:                          # a help for the reader of the request only
+            return {}
+
+    def reading(self) -> Document:
+        """The supplier's document as step 02 holds it."""
+        return Document.model_validate(self.case.read_step("read_document"))
 
     def dealt_with(self, item_id: str) -> bool:
         """Whether the item's last decision is an "ask" that an earlier close dealt with, or that is over with the item's
@@ -457,14 +617,30 @@ class _Close:
     def own_question(self, item_id: str) -> str | None:
         """The message id of the latest question sent about the item, by sent.jsonl and by the message records of the result, of
         the closes and of this close (_own_question)."""
-        return _own_question(self.sent, [*self.result.messages, *self.added_messages, *self.messages], item_id)
+        messages = [*self.result.messages, *self.added_messages, *self.messages]
+        return _own_question(self.sent, messages, item_id, _covered(self.result, messages))
+
+    def covered_only(self, item_id: str) -> bool:
+        """Whether no question was sent about the item itself and one that is out asks the same thing about its line."""
+        messages = [*self.result.messages, *self.added_messages, *self.messages]
+        return _own_question(self.sent, messages, item_id) is None and _covered(self.result, messages).get(item_id) in self.out
 
     def ops(self, finding: Flag | Uncompared | None, decision: dict) -> list[WriteOp]:
         """What "confirm" writes (see close_case)."""
-        kind = _WRITES.get(finding.field) if isinstance(finding, Flag) else None
-        if kind is None or len(finding.po_line_ids) != 1 or finding.doc_value is None or finding.doc_value.value is None:
+        if names_another_order(self.result.actions):                             # the safe mode: nothing of another order's document
+            return []
+        if isinstance(finding, Flag) and finding.flag_id in self.charges:        # an extra line that is a standard charge: add the line
+            added = self.new_line(finding.flag_id)
+            if added is None:
+                return []
+            description, amount, row = added
+            return [self.op("po_line_add", new_value=amount, description=description, quantity="1", **({"line_id": row} if row else {}))]
+        kind = confirm_kind(finding)
+        if kind is None:
             return []
         [line_id], new = finding.po_line_ids, finding.doc_value.value
+        if kind == "po_line_price" and len(finding.doc_line_ids) == 1:           # the price the document states, when the comparison rounded it
+            new = exact_price_text(finding, self.po_lines.get(line_id), self.compared.get(finding.doc_line_ids[0])) or new
         ops = [self.op(kind, line_id=line_id, old_value=finding.po_value.value if finding.po_value else None, new_value=new)]
         if kind == "po_line_price" and decision["article_update"] and (code := self.ctx.po_item_code.get(line_id)):
             ops.append(self.op("article_price", article_code=code, new_value=new))
@@ -495,13 +671,13 @@ class _Close:
         if _target(op) in self.made:
             return False
         self.writing = op
-        entry = self.writer.apply(op, self.case.case_id, BUYER_RULE, evidence, self.deps.clock())
+        entry = self.writer.apply(op, self.case.case_id, self.rule, evidence, self.deps.clock())
         self.entries.append(entry)                # kept before the log is written, so that no change is without a record
         self.log.append(entry)
         if (reason := _waits_for_the_buyer(entry)) is not None:
             raise _Waiting(reason)
         self.made.add(_target(op))
-        if op.kind in _WRITES.values() or op.kind == "article_price":
+        if op.kind in _WRITES.values() or op.kind in ("article_price", "po_line_add"):
             self.changes.append((op, evidence))
         return True
 
@@ -518,13 +694,17 @@ class _Close:
         """The request to approve the PO again for the changes of this close, with those of a request an earlier close could not
         send (see close_case)."""
         earlier = self.pending
-        if not self.ctx.po_above_authorization or (earlier is None and not any(op.kind in _WRITES.values() for op, _ in self.changes)):
+        if not self.ctx.po_above_authorization or (earlier is None and not any(op.kind in (*_WRITES.values(), "po_line_add") for op, _ in self.changes)):
             return
         ops = [WriteOp.model_validate(op) for op in (earlier["ops"] if earlier else [])] + [op for op, _ in self.changes]
         finding_ids = list(dict.fromkeys([*(earlier["finding_ids"] if earlier else []),
                                           *(f for _, evidence in self.changes for f in evidence["finding_ids"])]))
         item_ids = list(dict.fromkeys([*(earlier["item_ids"] if earlier else []), *(evidence["item_id"] for _, evidence in self.changes)]))
         status = self.send(REAPPROVAL, [_change(op) for op in ops], finding_ids, item_ids, made=ops)
+        if status == MAYBE_SENT:                  # the request may have left: it is not sent again, and the buyer looks in Sent items
+            self.pending = None
+            self.doubt_item()
+            return
         if status in (SENT, NOT_SENT, TRYOUT_NOT_SENT):
             self.pending = None
             if earlier is not None:
@@ -533,10 +713,95 @@ class _Close:
         self.pending = {"ops": [op.model_dump(mode="json") for op in ops], "finding_ids": finding_ids, "item_ids": item_ids,
                         "review_item": earlier["review_item"] if earlier else self.add_item(UNSENT)}
 
-    def add_item(self, reason: str) -> str:
+    def doubt(self) -> None:
+        """A message of the case that was announced and has no outcome may have left: the buyer gets an item of its own for each,
+        linked to its announcement, the announcement gets the outcome "unknown", and this close keeps the case in review."""
+        if not unfinished_sends(self.case):
+            return
+        settle_unfinished(self.case, self.deps.clock())
+        known = {item.announced for item in self.items()}
+        for token in doubtful_sends(self.case):
+            if token not in known:
+                self.add_item(MAY_HAVE_LEFT, token)
+        self.held = True
+
+    def doubt_item(self) -> None:
+        """The item of a message not sent because an earlier one may have left, for one from before that keeps no message."""
+        if not any(item.announced for item in self.items() if item.item_id not in self.settled and not item.settled):
+            self.add_item(MAY_HAVE_LEFT)
+
+    def settle_doubts(self) -> None:
+        """Carry out the buyer's choice on each message that may have left: "sent", it is in Sent items, records it as sent; "resend",
+        it is not there, sends it once more. Neither confirms anything: a question so recorded or sent keeps the case open while it is
+        out. An item whose message was recorded or sent again already is settled."""
+        chosen = [(item, self.decisions[item.item_id]) for item in self.result.review_items
+                  if item.announced and not item.settled and self.decisions.get(item.item_id, {}).get("decision") in ("sent", "resend")]
+        for item, decision in chosen:
+            left, line = left_as(self.case, item.announced), announcement(self.case, item.announced)
+            if left is None and item.announced in doubtful_sends(self.case):
+                left = (record_as_sent(self.case, item.announced, self.deps.clock()) if decision["decision"] == "sent"
+                        else self.resend(item.announced, line))
+                if left is None:                  # it could not be sent: the point stays open for a next close
+                    continue
+            if left is not None and line is not None:
+                self.note_left(line, left)
+            self.settled.add(item.item_id)
+            self.carried[item.item_id] = decision
+            self.rows[item.item_id] = self.row(item, None, decision["decision"])
+        if chosen:
+            self.look()
+
+    def resend(self, token: str, line: dict) -> SentRecord | None:
+        """Send the doubtful message of this token once more, as send() sends; None, with the case held and the reason recorded, when
+        it cannot go."""
+        template, items, item_ids = line["template"], line["items"], line.get("extra", {}).get("item_ids", [])
+        finding_ids = self.findings_of(item_ids)
+        if not self.judged:
+            self.mark, self.judged = mark_for_sending(self.case), True
+        mailer = self.deps.mailer
+        route = mailer.current() if hasattr(mailer, "current") else mailer
+        if self.mark or route is None:            # about a try-out nothing is sent, and without a mailer nothing can be
+            self.held = True
+            self.record(template, items, finding_ids, item_ids, TRYOUT_NOT_SENT if self.mark else NOT_SENT)
+            return None
+        if (cause := NO_DOCUMENT if self.mark is None else getattr(route, "unrouted", None)) is not None:
+            self.unsent_for(template, items, finding_ids, item_ids, cause)
+            return None
+        try:
+            return send_again(self.case, route, token, self.deps.clock()).record
+        except NotOwnAddress:
+            self.unsent_for(template, items, finding_ids, item_ids, TEST_MODE)
+        except Exception as error:
+            self.held = True
+            self.record(template, items, finding_ids, item_ids, f"not sent ({type(error).__name__})",
+                        error=f"{type(error).__name__}: {error}", cause=getattr(error, "kind", "refused"))
+        return None
+
+    def findings_of(self, item_ids: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.finding_id for item in self.items() if item.item_id in item_ids and item.finding_id))
+
+    def note_left(self, line: dict, left: SentRecord) -> None:
+        """Keep a question or a request that is now known to have left in the message records of the result, and hold the case open
+        while the question is out."""
+        template, item_ids = line["template"], line.get("extra", {}).get("item_ids", [])
+        if template != REAPPROVAL and template not in QUESTIONS:
+            return
+        self.told.add(left.message_id)
+        if any(message.get("message_id") == left.message_id for message in [*self.result.messages, *self.added_messages]):
+            return
+        self.record(template, line["items"], self.findings_of(item_ids), item_ids, SENT, message_id=left.message_id, to=left.to,
+                    subject=left.subject, sent_at=left.sent_at, refused_cc=left.refused_cc,
+                    **({"unconfirmed": True} if left.unconfirmed else {}))
+
+    def waits_for_told(self) -> bool:
+        """Whether a question that this close recorded or sent again from a doubtful message is still out."""
+        return bool(self.told & self.out)
+
+    def add_item(self, reason: str, announced: str | None = None) -> str:
         """Add the review item of a message that was not sent, without a finding, and return its id."""
         item_id = f"RI{len(self.items()) + 1}"
-        self.new_items.append(ReviewItem(item_id=item_id, finding_id=None, reason=reason, field=None, po_value=None, doc_value=None))
+        self.new_items.append(ReviewItem(item_id=item_id, finding_id=None, reason=reason, field=None, po_value=None, doc_value=None,
+                                         announced=announced))
         return item_id
 
     def questions(self) -> None:
@@ -544,24 +809,41 @@ class _Close:
         a mailer, are carried out. A question that could not be sent leaves the review item of the run for it, once, with the
         reason of the latest failure ("message not sent", or "no address for the supplier"); when a later close sends a question of
         that template, or no item asks one any more (the buyer decided the item otherwise), the item is settled."""
+        self.include_covered()
         for template in [template for template in self.unsent if template not in self.asks]:
             self.settled.add(self.unsent.pop(template))
-        for template, asked in self.asks.items():
-            items = list({json.dumps(item, sort_keys=True): item for _, _, question_items, _ in asked for item in question_items}.values())
-            finding_ids = list(dict.fromkeys(finding_id for *_, ids in asked for finding_id in ids))
+        for key, asked in self.asks.items():
+            template = self.templates.get(key, key)
+            items, finding_ids = self.merged(asked)
             status = self.send(template, items, finding_ids, [item.item_id for item, *_ in asked])
             if status in (SENT, NOT_SENT):
                 for item, finding, *_ in asked:
                     self.carried[item.item_id] = self.decisions[item.item_id]
                     self.rows[item.item_id] = self.row(item, finding, "ask")
-                if template in self.unsent:
-                    self.settled.add(self.unsent.pop(template))
+                if key in self.unsent:
+                    self.settled.add(self.unsent.pop(key))
+            elif status == MAYBE_SENT:            # the question may have left: not asked again by itself, the buyer decides the items anew
+                for item, *_ in asked:
+                    self.carried[item.item_id] = self.decisions[item.item_id]
+                self.doubt_item()
             elif status != TRYOUT_NOT_SENT:
                 reason = UNADDRESSED if status == f"not sent ({UNADDRESSED})" else UNSENT
-                if template in self.unsent:
-                    self.relabel(self.unsent[template], reason)
+                if key in self.unsent:
+                    self.relabel(self.unsent[key], reason)
                 else:
-                    self.unsent[template] = self.add_item(reason)
+                    self.unsent[key] = self.add_item(reason)
+
+    def include_covered(self) -> None:
+        """The points whose question is out already in another message: when this close sends a message for another point anyway, their
+        question stands in it once more; else nothing is sent, the choice is kept and the case waits for the answer."""
+        covered, self.covered = self.covered, []
+        for item, finding, decision in covered:
+            if self.asks:
+                self.add_ask(item, finding)
+            else:
+                self.carried[item.item_id] = decision
+                self.rows[item.item_id] = self.row(item, finding, "ask")
+                self.already_asked.append(item.item_id)
 
     def relabel(self, item_id: str, reason: str) -> None:
         """Give the review item of a question not sent the reason of its latest failure."""
@@ -583,6 +865,12 @@ class _Close:
             if made is None:
                 self.held = True
             return self.record(template, items, finding_ids, item_ids, TRYOUT_NOT_SENT)
+        asked = set(item_ids)                     # an earlier message may have left: nothing is sent, and nothing twice about an item
+        if unfinished_sends(self.case) or (made is None and any(asked & set(line.get("extra", {}).get("item_ids", []))
+                                                               for line in doubtful_sends(self.case).values())):
+            self.doubt()
+            self.held = True
+            return self.record(template, items, finding_ids, item_ids, MAYBE_SENT, cause=MAY_HAVE_LEFT_CAUSE)
         if self.deps.mailer is None:
             return self.record(template, items, finding_ids, item_ids, NOT_SENT)
         mailer = self.deps.mailer
@@ -590,28 +878,31 @@ class _Close:
         if (cause := NO_DOCUMENT if self.mark is None else getattr(route, "unrouted", None)) is not None:
             return self.unsent_for(template, items, finding_ids, item_ids, cause)
         address, from_sender = supplier_address(self.settings, self.ctx.supplier, self.case) if made is None else (None, False)
+        ai = None                                 # ai_messages: which text goes and why (ai_text.for_close); None while the setting is off
         if made is not None:
-            message = render_reapproval(made, self.ctx, self.settings).model_copy(update={"case_id": self.case.case_id})
+            message = render_reapproval(made, self.ctx, self.settings, self.po_lines, self.po_currency,
+                                        self.quoted_prices()).model_copy(update={"case_id": self.case.case_id})
         elif address is not None:
-            spec = MessageSpec(template=template, items=[self.with_po_line(item) for item in items])
-            message = render(spec, self.case, self.ctx, self.settings, address)
+            lined = [self.with_po_line(item) for item in items]
+            message = render_ask(template, lined, self.case, self.ctx, self.settings, address)
+            message, ai = ai_text.for_close(self.case, message, lined, self.ctx.po_number, self.ctx.supplier,
+                                            self.settings)     # ai_messages: what was shown
         else:
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({UNADDRESSED})", cause=NO_ADDRESS)
-        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
-        try:
-            sent = route.send(message)            # through the route judged: a second look might give the file mailer of no route
+        whence = ({"address_from": SENDER_ADDRESS} if from_sender else {}) | ({"ai_text": ai} if ai is not None else {})   # the sender's address
+        try:       # (P26) and the text of the AI service, said so; through the route judged: a second look might give the file mailer of no route
+            sent = hand_over(self.case, route, message, items, self.deps.clock(), **({} if made is not None else {"item_ids": item_ids})).record
         except NotOwnAddress:                     # the test mode: an address of the message is none of the owner's own
             return self.unsent_for(template, items, finding_ids, item_ids, TEST_MODE, **whence)
-        except HandOverUnconfirmed as doubt:      # it may have left: recorded as sent, so that a reply finds its case, and not sent again
-            sent, unconfirmed = doubt.record, {"unconfirmed": True}
         except Exception as error:                # whatever stops the mailer: not sent, the case stays in review, the next close sends it
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({type(error).__name__})",
                                error=f"{type(error).__name__}: {error}", cause=getattr(error, "kind", "refused"), **whence)
         status = self.record(template, items, finding_ids, item_ids, SENT, message_id=sent.message_id, to=sent.to, subject=sent.subject,
-                             sent_at=sent.sent_at, refused_cc=sent.refused_cc, **unconfirmed, **whence)
-        record_sent(self.case, sent if made is not None else sent.model_copy(update={"item_ids": item_ids}))     # a question: its items
+                             sent_at=sent.sent_at, refused_cc=sent.refused_cc, **({"unconfirmed": True} if sent.unconfirmed else {}), **whence)
+        if ai is not None and ai["source"] == "ai":
+            ai_text.mark_sent(self.case, sent.message_id)
         return status
 
     def unsent_for(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], cause: str, **whence: str) -> str:
@@ -646,28 +937,35 @@ class _Close:
         acknowledged whatever was chosen on it, since the page no longer shows it."""
         if item.item_id in self.settled:
             return "confirm"
+        if item.announced and not item.settled:   # open until settle_doubts carried the choice out
+            return None
         decision = self.decisions.get(item.item_id, {}).get("decision")
+        if decision is None and item.settled and (self.takes(item.finding_id) or self.settings.linked_confirmations):
+            return "confirm"                      # a standard charge settled by the run, or a point another document settled: none of its own
         if decision == "ask" and item.item_id not in self.carried and self.dealt_with(item.item_id) and self.own_question(item.item_id) not in self.out:
             decision = None
         return decision
 
     def closes(self) -> bool:
-        return not self.held and self.open_question is None and all(self.latest(item) in ("confirm", "keep") for item in self.items())
+        return not self.held and self.open_question is None and not self.waits_for_told() and all(self.latest(item) in ("confirm", "keep") for item in self.items())
 
     def closing_operations(self) -> None:
         """On a confirmation with a PO number, the document attached and the status set, as R01 makes them; neither when the
         buyer keeps the old value of a change that asked for a look in Exact, since they waited behind that change."""
-        if self.case.kind != "confirmation" or not self.ctx.po_number or self.kept:
+        if self.case.kind != "confirmation" or not self.ctx.po_number or self.kept or names_another_order(self.result.actions):
             return
         evidence = {"decision": "close", "item_ids": [item.item_id for item in self.result.review_items], "finding_ids": []}
         self.write(self.op("attach_document", document=self.ctx.document_path), evidence)
+        if self.settings.linked_confirmations and linked.others_open(Path(self.settings.cases_root), self.case,
+                                                                     self.result.version.version if self.result.version else None):
+            return                                # the status is set by the last case of the order only
         self.write(self.op("set_status", old_value=ORDERED, new_value=CONFIRMED), evidence)
 
     def status(self) -> Status:
         decided = [self.latest(item) for item in self.items()]
         if self.error is not None or self.held or any(decision in (None, "unresolved") for decision in decided):
             return "review"
-        return "waiting" if "ask" in decided or self.open_question is not None else "closed"
+        return "waiting" if "ask" in decided or self.open_question is not None or self.waits_for_told() else "closed"
 
     def save(self) -> CaseResult:
         """Write the result back, record the close in step 09 and the audit record, and append its disposition rows. The saved
@@ -690,8 +988,10 @@ class _Close:
                                 "carried_out": self.carried, "write_entries": [entry.model_dump(mode="json") for entry in self.entries],
                                 "messages": self.recorded, "status": status, "error": self.error, "stop": self.stop,
                                 **({"put_back_by_hand": self.by_hand} if self.by_hand else {}),
+                                **({"charges_reopened": True} if self.reopened else {}),
+                                **({"already_asked": self.already_asked} if self.already_asked else {}),
                                 "reapproval_pending": self.pending, "settled": sorted(self.settled - self.settled_before),
-                                "question_open": status == "waiting" and self.open_question is not None,
+                                "question_open": status == "waiting" and (self.open_question is not None or self.waits_for_told()),
                                 "decisions_read": self.read, "unsent_questions": self.unsent, "unread_reply": self.unread})
         _append_rows(self.case, [self.rows[item.item_id] for item in self.result.review_items if item.item_id in self.rows])
         record_dispositions(self.case, self.result.model_copy(update={"write_entries": self.entries, "messages": []}),
@@ -710,13 +1010,14 @@ def standing_decisions(case: Case, working_days: int) -> dict[str, dict]:
     cannot be read raises ValueError (_decisions of aid/review/app.py)."""
     decisions, lines, _ = _decision_log(case)
     try:
-        asked, messages = _asked_before(_records(case)), _saved_result(case).messages
+        asked, result = _asked_before(_records(case)), _saved_result(case)
+        messages, covered = result.messages, _covered(result, result.messages)
         sent, out, ends = _questions(case, working_days)
     except (OSError, ValueError, KeyError, TypeError):
         return decisions
     standing = {}
     for item_id, decision in decisions.items():
-        own = _own_question(sent, messages, item_id)
+        own = _own_question(sent, messages, item_id, covered)
         ended = ends.get(own) if own is not None and own not in out else None
         if not (_dealt_with(decision, lines.get(item_id), asked.get(item_id), ended) and own not in out):
             standing[item_id] = decision
@@ -754,17 +1055,56 @@ def _dealt_with(decision: dict | None, line: int | None, asked: tuple[dict, int 
     return line is not None and line <= read if read is not None else decision == carried
 
 
-def _own_question(questions: list[SentRecord], messages: list[dict], item_id: str) -> str | None:
+def _topic(kind: str, field: str) -> str:
+    """What a question about a line asks: its unit, its quantity, whether it is there at all or the required information; "" for any
+    other point (a price or a date the run does not ask about)."""
+    if kind in ("unit_conversion", "unit_missing", "unit_different") or (not kind and field == "unit"):
+        return "unit"
+    if kind.startswith("quantity") or (not kind and field == "quantity"):
+        return "quantity"
+    return {"line_presence": "line", "required_info": "info"}.get(field, "")
+
+
+def _covered(result: CaseResult, messages: list[dict]) -> dict[str, str]:
+    """For each review item about a finding, the message id of the latest question sent that asks the same thing about the same line:
+    the unit, the quantity, the line's presence or the required information. So a question of the run covers the buyer's point, and
+    a price that cannot be converted asks what the unit question asked."""
+    asked: dict[tuple[str, str], str] = {}
+    for message in messages:
+        if message.get("status") != SENT or message.get("template") not in QUESTIONS or not message.get("message_id"):
+            continue
+        for item in message.get("items") or []:
+            line = str(item.get("po_line_ids") or item.get("doc_line_ids") or "")
+            if line and (topic := _topic(sentences.kind_of(item), str(item.get("field") or ""))):
+                asked[topic, line] = message["message_id"]
+    if not asked or result.findings is None:
+        return {}
+    findings, found = findings_by_id(result.findings), {}
+    for item in result.review_items:
+        finding = findings.get(item.finding_id) if item.finding_id is not None else None
+        if finding is None:
+            continue
+        kind = "unit_conversion" if getattr(finding, "reason", None) == "unknown unit conversion" else ""
+        if not kind and not isinstance(finding, Flag):
+            continue
+        line = ", ".join(finding.po_line_ids) or ", ".join(finding.doc_line_ids)
+        if (name := asked.get((_topic(kind, finding.field), line))) is not None:
+            found[item.item_id] = name
+    return found
+
+
+def _own_question(questions: list[SentRecord], messages: list[dict], item_id: str, covered: dict[str, str] | None = None) -> str | None:
     """The message id of the latest question sent about the item, in the order of sent.jsonl: by the lines of sent.jsonl, whose
     lines of a close's question name the items it is about, and by the message records of a result ("item_ids", which a close
     writes too; the questions of the run are about no review item), a record whose question sent.jsonl does not hold coming after
-    the others. None when none was sent."""
+    the others. When none was sent about the item itself, the question that asks the same thing about its line (`covered`, _covered);
+    else None."""
     named = [message.get("message_id") for message in messages
              if message.get("status") == SENT and message.get("template") in QUESTIONS and item_id in message.get("item_ids", [])]
     order = [question.message_id for question in questions]
     about = {question.message_id for question in questions if item_id in question.item_ids} | set(named)
     asked = [message_id for message_id in [*order, *(name for name in named if name not in set(order))] if message_id in about]
-    return asked[-1] if asked else None
+    return asked[-1] if asked else (covered or {}).get(item_id)
 
 
 def _same(earlier: dict | None, now: dict) -> bool:
@@ -776,7 +1116,7 @@ def _same(earlier: dict | None, now: dict) -> bool:
 
 def _target(op: WriteOp) -> tuple:
     """What an operation changes, and to what."""
-    return op.kind, op.po_number, op.version, op.line_id, op.article_code, op.new_value, op.document
+    return op.kind, op.po_number, op.version, op.line_id, op.article_code, op.new_value, op.document, op.description
 
 
 def _made(entries: list[WriteLogEntry]) -> set[tuple]:
@@ -812,6 +1152,93 @@ def _evaluation_id(case: Case) -> str | None:
     return (first or {}).get("case_id") or None
 
 
+class Outgoing(NamedTuple):
+    """A message that a close would send now (outgoing_messages): the message, the review items it is about, its supplier."""
+    message: Message
+    item_ids: list[str]
+    supplier: str
+    items: list[dict] = []                       # the items of the question as the sentences get them, for the facts of ai_messages
+    po_number: str = ""
+
+
+class ChargesNow(NamedTuple):
+    """What closing a case now does with its standard charges (aid/charges.py), for the page to say before the close."""
+    added: dict[str, tuple[str, str]]             # the flags on which "confirm" adds a new line: flag id -> (its description, its amount)
+    at_close: bool                                # one is taken over with the close without a point of its own (a case that came to the buyer whole)
+
+
+def charges_now(case: Case, deps: Deps) -> ChargesNow:
+    """What closing the case now does with its standard charges, by the code of the close itself (_Close.new_line, _Close.takes); none with
+    the setting standard_charges off, and none when the case's files cannot be read."""
+    if not deps.settings.standard_charges:
+        return ChargesNow({}, False)
+    try:
+        result = _saved_result(case)
+        close = _Close(case, deps, result)
+        added = {flag_id: line[:2] for flag_id in close.charges if (line := close.new_line(flag_id)) is not None}
+        return ChargesNow(added, any(item.settled and item.finding_id in added and close.takes(item.finding_id)
+                                     and close.decisions.get(item.item_id, {}).get("decision", "confirm") == "confirm" for item in result.review_items))
+    except Exception:                              # what the page says is only a help: a fault says nothing of a charge
+        return ChargesNow({}, False)
+
+
+class AskNow(NamedTuple):
+    """About which points a close now would make a question (ask_now), by the code that sends them."""
+    askable: frozenset[str] | None               # the review items on which "ask" makes a question; None when it cannot be told
+    out: dict[str, str]                          # item id -> the day (dd-mm-yyyy) its own question went, while it is out
+    covered: frozenset[str] = frozenset()        # of those, the items asked by another message about the same thing and line
+
+
+def ask_now(case: Case, deps: Deps) -> AskNow:
+    """What "Vragen" on each point of the case would come to at a close now: whether a question is made of it (_Close.question_of, the
+    one function the close and the page both use), and the points whose own question is out, about which no second message goes."""
+    try:
+        close = _Close(case, deps, _saved_result(case))
+        if close.unread:
+            return AskNow(None, {})
+        askable, out, covered = set(), {}, set()
+        sent_on = {question.message_id: question.sent_at for question in close.sent}
+        for item in close.result.review_items:
+            if close.question_of(item, close.by_id.get(item.finding_id) if item.finding_id is not None else None) is not None:
+                askable.add(item.item_id)
+            if (own := close.own_question(item.item_id)) in close.out:
+                out[item.item_id] = "-".join(reversed(sent_on.get(own, "")[:10].split("-")))
+                if close.covered_only(item.item_id):
+                    covered.add(item.item_id)
+        return AskNow(frozenset(askable), {item_id: day for item_id, day in out.items() if day}, frozenset(covered))
+    except Exception:                              # what the page offers then is judged by the finding's reason alone (can_ask)
+        return AskNow(None, {})
+
+
+def outgoing_messages(case: Case, deps: Deps) -> list[Outgoing]:
+    """The questions that closing the case would send now, made by the code that sends them (the same gathering of the buyer's "ask"
+    decisions, the same address and the same render), but sent and written nowhere: one message for each template, or the one
+    message for all points; a point whose question is out already has none. Empty when nothing is asked, when the case's files cannot
+    be read, and for a supplier without an address."""
+    try:
+        result = _saved_result(case)
+        close = _Close(case, deps, result)
+        if close.unread:
+            return []
+        for item in result.review_items:
+            decision = close.decisions.get(item.item_id)
+            if decision is not None and decision["decision"] == "ask":
+                close.gather(item, close.by_id.get(item.finding_id) if item.finding_id is not None else None, decision)
+        close.include_covered()
+        found = []
+        for key, asked in close.asks.items():
+            template = close.templates.get(key, key)
+            items, _ = close.merged(asked)
+            address, _ = supplier_address(close.settings, close.ctx.supplier, case)
+            if address is not None:
+                message = render_ask(template, [close.with_po_line(item) for item in items], case, close.ctx, close.settings, address)
+                found.append(Outgoing(message, [item.item_id for item, *_ in asked], close.ctx.supplier,
+                                       [close.with_po_line(item) for item in items], close.ctx.po_number))
+        return found
+    except Exception:                              # a preview is only a help: a fault shows nothing
+        return []
+
+
 def _question_item(finding: Flag | Uncompared) -> dict[str, str]:
     """The item of a question about a finding in plain strings, as the routing gives them; an uncompared item has no values."""
     flag = finding if isinstance(finding, Flag) else None
@@ -843,3 +1270,4 @@ def _append_rows(case: Case, rows: list[dict]) -> None:
         if f.tell() == 0:
             writer.writeheader()
         writer.writerows(rows)
+        sync(f)

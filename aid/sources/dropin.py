@@ -23,6 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from aid.durable import sync
 from aid.sources.mailbox import ORDER_SUFFIX, is_order_file, safe_name
 from aid.sources.mailbox import _free_name      # the rule of _2, _3 by which the scan names a file in processed/
 
@@ -48,6 +49,7 @@ def drop(source: Path, name: str, watched_folder: Path) -> Path:
     try:
         with os.fdopen(handle, "wb") as copy, open(source, "rb") as original:
             shutil.copyfileobj(original, copy)
+            sync(copy)                            # on the disk before the rename (aid/durable.py)
         while True:
             target = folder / _free_name(wanted, lambda candidate: (folder / candidate).exists())
             try:

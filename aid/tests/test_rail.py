@@ -2,7 +2,9 @@
 (aid/review/rail.py), the style element that the page fills with them (settings-rail-style), the chip of the test mode in the head
 of the page (test-mode-chip), the style rules of the bar and the rail (RAIL_CSS of aid/review/look.py) and the keyboard of the two
 tab lists (PAGE_JS)."""
+import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -19,7 +21,7 @@ from aid.tests.conftest import SETTINGS, deps
 from aid.tests.helpers import ANDERS_LAYOUT, EXPORT_COLUMNS
 from aid.tests.test_settings_tab import tab
 
-TABS = ("regels", "leveranciers", "koppelingen", "exact", "assistent")
+TABS = ("regels", "leveranciers", "koppelingen", "exact", "extras", "assistent")
 NOW = datetime(2026, 12, 3, 10, 0)
 
 
@@ -147,7 +149,8 @@ def test_rail_needs_no_page_library():
 def test_the_chip_says_the_test_mode_with_icon_and_word():
     for language in ("nl", "en"):
         chip = rail.chip_html(STRINGS[language])
-        assert chip.startswith('<span class="ia-chip tone-attention">') and STRINGS[language]["test_mode_chip"] in chip
+        words = STRINGS[language]["test_mode_chip"]               # also the name of the chip, for the width where only its icon shows
+        assert chip.startswith(f'<span class="ia-chip tone-attention" role="img" aria-label="{words}" title="{words}">') and f">{words}</span>" in chip
         assert '<svg class="ia-icon ia-icon-attention"' in chip and "http" not in chip
 
 
@@ -227,8 +230,10 @@ def test_the_rail_style_is_filled_on_load_select_language_and_timer(tmp_path, ma
     for f in filled:
         assert f.inputs == [language] and f.outputs == [style, chip] and f.queue is False and f.show_progress == "hidden"
     after = {getattr(page.fns[f.trigger_after].fn, "__name__", "") for f in filled if f.targets == [(None, "then")]}
+    after -= {"extra_number_saved", "extra_lines_saved", "extra_sub_saved"}        # rows of settings that the class gets at the merge
     assert after == {"save_settings", "sign_in_browser", "sign_in_code", "sign_out", "exact_saved", "exact_numbers_saved", "export_saved",
-                     "articles_saved", "test_mode_saved", "save_supplier", "remove_supplier"}
+                     "articles_saved", "test_mode_saved", "save_supplier", "remove_supplier", "extra_tick_saved", "extras_holidays_saved", "help_contact_saved",
+                     "advised_pressed", "advised_put_back"}
 
 
 def test_rail_filled_gives_the_style_and_the_chip(tmp_path, madeup_out):
@@ -256,7 +261,7 @@ def test_the_chip_shows_only_in_the_test_mode(tmp_path, madeup_out):
 
 
 def test_the_five_inner_tabs_stay_in_order_with_their_ids(tmp_path, madeup_out):
-    """The rail is the settings' own gr.Tabs, drawn as a column: the five sections keep their ids and order, the tab opens on
+    """The rail is the settings' own gr.Tabs, drawn as a column: the six sections keep their ids and order, the tab opens on
     "Uw regels", and the list wraps where it has no room rather than moving sections into the page library's menu."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out)
@@ -325,12 +330,13 @@ def test_the_page_tabs_take_their_own_row_below_the_page_librarys_1280_step():
 
 def test_the_bar_box_of_the_page_tabs_ends_with_its_tabs():
     """The list of the page tabs is drawn into the line of the head; its box is as wide as its tabs (at most the room between the
-    name and the chip and the switch), so that it never lies over the chip. The room kept on the right holds the chip and the switch
-    in the longer language, Dutch, with the gaps of the head (173 px, 12 px, 198 px and 12 px before the chip, measured at 1280 px)."""
+    name and the chips and the switch), so that it never lies over a chip. The room kept on the right holds the chips and the switch in
+    the longer language, Dutch, with the gaps of the head, as measured: below 1500 px the test mode's icon (32 px), 8 px, "Hulp"
+    (75 px), 12 px and the switch (198 px); from 1500 px the chip with its words (141 px); from 1600 px the whole contact (254 px)."""
     css = look.RAIL_CSS
     assert "width: max-content; max-width: calc(100% - var(--ia-bar-name) - var(--ia-bar-right));" in css
-    [right] = re.findall(r"--ia-bar-right: (\d+)px;", css)
-    assert int(right) >= 173 + 12 + 198 + 12
+    small, wide, widest = (int(found) for found in re.findall(r"--ia-bar-right: (\d+)px;", css))
+    assert small >= 32 + 8 + 75 + 12 + 198 + 12 and wide >= 141 + 8 + 75 + 12 + 198 + 12 and widest >= 141 + 8 + 254 + 12 + 198
 
 
 def test_page_js_gives_each_tab_list_one_tab_stop_and_arrow_keys():
@@ -377,3 +383,46 @@ def test_at_200_percent_the_page_tabs_and_the_rail_take_one_row_each():
     assert '.page-tabs > .tab-wrapper > .tab-container [role="tab"] { padding: 0 10px; }' in narrow
     assert ".page-tabs > .tabitem { padding-top: 12px; }" in narrow
     assert "flex-wrap: wrap" not in narrow
+
+
+# --- a section opens at its top ---
+
+def in_a_browser(tmp_path, content: str, script: str, steps: str):
+    """What `steps` (statements of a browser test that fill `seen`) give on a page of `content` on which `script` ran; skipped where
+    there is no browser tooling."""
+    if shutil.which("node") is None or not Path("/opt/node-tools/node_modules/playwright").is_dir():
+        pytest.skip("no browser tooling here")
+    file = tmp_path / "steps.js"
+    file.write_text("""const { chromium } = require('/opt/node-tools/node_modules/playwright');
+(async () => {
+  const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const seen = [];
+  await page.setContent(%s); await page.evaluate(%s);
+  %s
+  console.log(JSON.stringify(seen)); await browser.close();
+})();
+""" % (json.dumps(content), json.dumps(script), steps), encoding="utf-8")
+    done = subprocess.run(["node", str(file)], capture_output=True, text=True, timeout=90)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_another_section_of_the_settings_opens_at_its_top(tmp_path):
+    """Far down in a long section the rail stays in view; a press on another section brings the page back to the top of the settings, so
+    that the new section is read from its first line. A press on the section that is open, and a press while the top is in view, move
+    nothing."""
+    assert rail.SECTION_TOP_JS in look.PAGE_JS
+    content = ("<style>body { margin: 0 }</style><div style='height: 60px'></div><div id='settings-sections'><div class='tab-wrapper' style='position: sticky; top: 16px'><div role='tablist'>"
+               "<button role='tab' aria-selected='true' id='one'>Uw regels</button><button role='tab' aria-selected='false' id='two'>Extra functies</button>"
+               "</div></div><div style='height: 4000px'></div></div>")
+    steps = """const at = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(Math.round(scrollY))))));
+  await page.evaluate(() => scrollTo(0, 1500)); await page.click('#one'); seen.push(await at());
+  await page.click('#two'); seen.push(await at());
+  await page.evaluate(() => scrollTo(0, 20)); await page.click('#two'); seen.push(await at());"""
+    assert in_a_browser(tmp_path, content, rail.SECTION_TOP_JS, steps) == [1500, 60, 20]
+
+
+def test_the_two_buttons_of_the_state_section_stay_on_one_line():
+    """"Hulpbestand maken" and "Zelftest starten" are as wide as their words."""
+    [rule] = re.findall(r"#selftest-button, #support-button \{([^}]*)\}", look.PAGE_CSS)
+    assert "white-space: nowrap" in rule and "width: auto" in rule

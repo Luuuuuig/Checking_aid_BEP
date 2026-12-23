@@ -3002,7 +3002,7 @@ def test_a_press_of_the_close_button_that_closed_nothing_is_no_act(tmp_path, mad
             assert texts_of(guess)[0] == sentence.format(po="250960") and "1 re" in guess["message"]
             case = load_case(r.settings.cases_root, guess["case_id"])
             said, still_open = close_text(case, r.deps, language)                # the page's close button, nothing decided
-            assert still_open and said == STRINGS[language]["new_status"].format(status=STRINGS[language]["status:review"])
+            assert still_open and said == STRINGS[language]["case_left_one"]                    # and says what is left to decide
             [record] = close_records(r, guess["case_id"])
             assert (record["action"], record["status"], record["carried_out"], record["write_entries"], record["messages"]) == (
                 "close", "review", {}, [], [])
@@ -4614,7 +4614,8 @@ def test_a_cart_whose_look_the_buyer_confirmed_reads_as_settled(capture_server, 
     assert [(e.op.kind, e.status, e.previous, e.error) for e in WriteLog(case.root).entries()] == [("po_line_price", "done", "4.12", "verify: no answer")]
     for item in _saved_result(case).review_items:
         decide(case, item.item_id, decision)
-    assert close_text(case, page_deps, "nl") == ("De zaak is nu: afgesloten.", False)
+    left = " In Exact nog te doen voor deze order: 1 wijziging invoeren. [Naar In Exact invoeren](?tab=invoeren&order=250201)" if decision == "keep" else ""
+    assert close_text(case, page_deps, "nl") == (f"De zaak is nu: afgesloten.{left}", False)
     again = post(capture_server, html)[1]
     assert (again["case_id"], again["status"], again["verdict"]) == (first["case_id"], "closed", verdict)
     assert len([e for e in WriteLog(case.root).entries() if e.undo_of is None]) == 1          # the close wrote the change no second time

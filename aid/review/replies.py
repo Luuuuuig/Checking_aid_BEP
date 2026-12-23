@@ -41,7 +41,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from aid.case import Case
-from aid.messaging import MESSAGES, REPLIES, _filed, _filing_times
+from aid.messaging import MESSAGES, REPLIES, _filed, _filing_times, kept_text, named_ids, sent_questions
 
 REPLY_CHARS = 4000                               # the most characters of a reply's text that the page shows, the "…" of a cut text among them
 ELLIPSIS = "…"
@@ -66,6 +66,8 @@ class Reply(BaseModel):
     at: datetime | None = None                   # when it was sent, else when it was filed, in local time without a zone; None when unknown
     text: str = ""                               # its plain text, cut at REPLY_CHARS characters; "" when it holds none
     attachments: list[str] = []                  # the names of its attachments, in the order they stand in the e-mail
+    question: str = ""                           # the text of the question it answers, as it was sent (messages/text/), cut like a reply; "" when none
+    question_at: datetime | None = None          # when that question was sent, in local time without a zone
 
 
 def replies_of(case: Case) -> list[Reply]:
@@ -77,8 +79,24 @@ def replies_of(case: Case) -> list[Reply]:
     except OSError:
         return []
     filed = _filing_times(case.root / MESSAGES)
-    replies = [read_reply(path, filed.get((REPLIES, path.name))) for path in paths]
+    replies = [_with_question(case, path, read_reply(path, filed.get((REPLIES, path.name)))) for path in paths]
     return sorted(replies, key=lambda reply: (reply.at or datetime.min, reply.file), reverse=True)
+
+
+def _with_question(case: Case, path: Path, reply: Reply) -> Reply:
+    """The reply with the question it answers: the first message id it names that is a question of the case, and the text kept for
+    that question (aid/messaging, keep_text). Never raises: a case without a kept text (an older case) shows nothing of it."""
+    try:
+        asked = {question.message_id: question for question in sent_questions(case.root / MESSAGES)}
+        found = next((asked[name] for name in named_ids(path) if name in asked), None)
+        kept = kept_text(case, found.message_id) if found is not None else None
+        if found is None or kept is None:
+            return reply
+        text = _tidy(f"{kept[0]}\n\n{kept[1]}")
+        text = text if len(text) <= REPLY_CHARS else text[:REPLY_CHARS - len(ELLIPSIS)] + ELLIPSIS
+        return reply.model_copy(update={"question": text, "question_at": _local(datetime.fromisoformat(found.sent_at))})
+    except Exception:
+        return reply
 
 
 def read_reply(path: Path, noted: str | None = None) -> Reply:

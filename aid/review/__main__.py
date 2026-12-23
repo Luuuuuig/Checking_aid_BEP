@@ -69,6 +69,7 @@ from aid.messaging import FileMailer, own_only
 from aid.pipeline import Deps, read_with_parser
 from aid.po_store import PoStore
 from aid.review.app import build_app
+from aid.review.ai_message import PageWriter
 from aid.settings import Settings, WriteRouteSet, load_settings
 
 MADE_UP_DOMAINS = ("example.com", "example.org")   # the domains of the made-up addresses
@@ -135,7 +136,10 @@ def launch_options(page, share: bool) -> dict:
     holds the script that sets the look chosen in this browser before the page's components are drawn (LOOK_HEAD). The page
     library's run history is off (run_history False): with it on, the library keeps the inputs and outputs of up to 100 calls in
     the browser's storage, values of the open case among them, and reads and rewrites that history at every call, which slows
-    each click (docs/process/Aid_Unused_Code_and_Page_Speed_2026-12-07.md, section 3.5, option S1)."""
+    each click (docs/process/Aid_Unused_Code_and_Page_Speed_2026-12-07.md, section 3.5, option S1). The library's own look at the
+    page after the start is off (_frontend False, which does nothing else): it gives the first answer 3 seconds and then ends the
+    page with a message about a proxy, and a busy PC, as at log-in, can need more. The launcher looks at the page itself and waits
+    longer (aid/portable.py, aid/start.py)."""
     from starlette.middleware import Middleware             # with gradio, which the page was built with
 
     from aid.review.look import PAGE_CSS, PAGE_JS, page_theme
@@ -145,7 +149,7 @@ def launch_options(page, share: bool) -> dict:
     link = (lambda: urlsplit(getattr(page, "share_url", None) or "").hostname) if share else None
     return {"server_name": "127.0.0.1", "share": share, "ssr_mode": False, "app_kwargs": {"middleware": [Middleware(OwnHost, share_host=link)]},
             "theme": page_theme(import_gradio()), "css": PAGE_CSS + LOOK_CSS, "js": PAGE_JS, "head": LOOK_HEAD, "footer_links": [],
-            "run_history": False}
+            "run_history": False, "_frontend": False}
 
 
 def company_values(settings: Settings) -> list[str]:
@@ -280,7 +284,8 @@ def main(argv: list[str] | None = None) -> int:
     own_hosts_without_proxy()                                # and so is this: no proxy of the PC before the page's own address
     deps = Deps(settings=settings, store=PoStore(settings.po_store_root, settings.authorization_limit), reader=read_with_parser,
                 decider=NoDecider(), writer=PreparedWriter(cases / "prepared"),
-                mailer=FileMailer(cases / "outbox", sender=settings.aid_email, guard=own_only(settings)), clock=datetime.now)
+                mailer=FileMailer(cases / "outbox", sender=settings.aid_email, guard=own_only(settings)), clock=datetime.now,
+                message_writer=PageWriter(os.environ))
     route = route_for(settings)                              # the route into Exact of the plug point: none in this version
     given = {"route": route} if route is not None else {}    # without one, build_app is called as before (its route is None then)
     page = build_app(deps, settings_file=args.settings, share=args.share, environ=os.environ, **given)

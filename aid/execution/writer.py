@@ -6,7 +6,9 @@ these entries and the undo works from them. A writer that cannot make a change r
 
 - PreparedWriter changes nothing in any system. It appends the change to prepared_changes.csv, for the buyer to make by
   hand, and returns an entry with status "prepared". A row names the case, the PO, the line or article, the kind of change,
-  the old and the new value and, for an attached or detached file, the document.
+  the old and the new value and, for an attached or detached file, the document. A po_line_add (aid/charges.py)
+  has no line and no article: the description of the new line stands in the column of the document, the amount is its new value, and its line_id is
+  empty or the number of a further charge of that kind on the order; the columns of the file stay as they were.
 - RetryingWriter tries a primary writer a fixed number of times and, when every attempt raised WriterError, has a fallback
   writer take the change instead. The entry it returns is the fallback's, carrying the primary's last error message, so that
   the failure is in the write log and not only in the file of prepared changes. A change the system accepted whose check failed
@@ -39,6 +41,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
+from aid.durable import sync
 from aid.execution.ops import WriteOp
 
 LOG_FILE = "write_log.jsonl"
@@ -145,7 +148,7 @@ class PreparedWriter:
         _json_line(entry)                            # a bad entry fails here, before the folder or the CSV is touched
         row = {"entry_id": entry.entry_id, "case_id": case_id, "po_number": op.po_number, "version": op.version, "line_id": op.line_id,
                "article_code": op.article_code, "kind": op.kind, "old_value": op.old_value, "new_value": op.new_value,
-               "document": op.document, "rule_id": rule_id, "timestamp": entry.timestamp}
+               "document": op.document if op.document is not None else op.description, "rule_id": rule_id, "timestamp": entry.timestamp}
         try:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             with open(self.path, "a", encoding="utf-8", newline="") as f:
@@ -153,6 +156,7 @@ class PreparedWriter:
                 if f.tell() == 0:                # a file opened for appending starts at its end, so 0 means new or empty
                     rows.writeheader()
                 rows.writerow(row)
+                sync(f)
         except OSError as exc:
             raise WriterError(f"cannot write {self.path}: {exc}") from exc
         return entry
@@ -229,6 +233,7 @@ class WriteLog:
                 if f.read(1) != b"\n":
                     line = b"\n" + line
             f.write(line)                            # the file is opened for appending, so this goes to its end
+            sync(f)                                  # on the disk before the call returns (aid/durable.py)
 
     def entries(self) -> list[WriteLogEntry]:
         """Every entry of the log, in the order they were appended; [] when the log has no file yet. Blank lines are skipped. A

@@ -40,6 +40,8 @@ ROWS = ["Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70",
         "Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026",
         "artikel KM-0801: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging)"]
 
+NOT_FOUND = " Niet gevonden in de export: code van de leverancier, valuta, eenheid."      # the sentence of what the export gave
+
 
 def settings_file(tmp_path: Path, **values) -> Path:
     """A made-up settings file with relative folders, holding the tests' settings and the values given."""
@@ -69,7 +71,8 @@ def tab_page(tmp_path: Path, madeup_out: Path, cases=("MU08", "MU14"), share: bo
 
 
 def handler(page, name: str):
-    [found] = [f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == name]
+    """The function of that name behind the page's listeners: one function, which more than one listener may call."""
+    [found] = {f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == name}
     return found
 
 
@@ -113,9 +116,9 @@ def test_the_label_counts_the_open_changes(tmp_path, madeup_out):
         mark(prepared, change.ids, "entered", datetime(2026, 11, 12, 10, 0))
     listed = shown(page, "list_opened", "nl")
     assert listed["tab"]["label"] == "In Exact invoeren" and listed["rows"]["choices"] == [] and listed["block"]["choices"] == []
-    assert listed["intro"] == f"{NL['hand_intro']}\n\n{NL['hand_nothing']}"
+    assert listed["intro"] == f"{NL['hand_intro']}\n\n{NL['hand_nothing_attach_many'].format(n=2)}"    # the two confirmations still wait in Exact
     assert NL["hand_nothing"] == "Er is niets in te voeren. Nieuwe wijzigingen komen hier vanzelf na een controle of een besluit op Beoordelen."
-    assert shown(page, "list_opened", "en")["intro"].endswith(f"\n\n{EN['hand_nothing']}")
+    assert shown(page, "list_opened", "en")["intro"].endswith(f"\n\n{EN['hand_nothing_attach_many'].format(n=2)}")
 
 
 def test_an_article_price_from_a_case_does_not_take_its_old_value_from_the_export(tmp_path, madeup_out):
@@ -182,7 +185,9 @@ def test_a_whole_block_is_entered(tmp_path, madeup_out):
     assert [change.kind for change in open_changes(prepared)] == ["article_price", "po_line_date"]   # the article's price is a block of its own
     assert shown(page, "block_entered", "articles", done["seen"], "en")["note"] == "1 change processed in the worklist."
     gone = shown(page, "block_entered", "po:250108", listed["seen"], "nl")                          # pressed again in a tab not read again
-    assert gone["note"] == NL["hand_nothing_noted"] and gone["tab"]["label"] == "In Exact invoeren (1)"
+    assert gone["note"] == ("Order 250108, regel 1: niet afgevinkt. Deze regel was al in een ander venster afgehandeld.\n\n"
+                            "Order 250108, regel 2: niet afgevinkt. Deze regel was al in een ander venster afgehandeld.")
+    assert gone["tab"]["label"] == "In Exact invoeren (1)"
 
 
 def test_nothing_ticked_writes_nothing(tmp_path, madeup_out):
@@ -202,8 +207,8 @@ def test_the_query_selects_the_tab(tmp_path, madeup_out):
     page, prepared, d = tab_page(tmp_path, madeup_out)
     [tabs] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and "page-tabs" in (block.elem_classes or [])]
     assert [(tab.label, tab.id) for tab in tabs.children] == [(NL["review_tab"], "beoordelen"), (NL["hand_tab"], "invoeren"),
-                                                              (NL["pricelist_tab"], "prijslijst"), (NL["files_tab"], "bestanden"),
-                                                              (NL["settings_tab"], "instellingen")]
+                                                              (NL["overview_tab"], "overzicht"), (NL["pricelist_tab"], "prijslijst"),
+                                                              (NL["files_tab"], "bestanden"), (NL["settings_tab"], "instellingen")]
     [load] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "opened"]
     assert load.targets == [(page._id, "load")] and load.outputs[-1] is tabs
     link = list_link(d.settings)                              # the digest's link, read as the page reads the query of its address
@@ -358,12 +363,17 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     tick_all, tick_none = (f"button {NL[key]}" for key in ("hand_tick_all", "hand_tick_none"))    # every row ticked, or none
     assert order[:11] == ["hand-intro", refresh, "hand-new", tick_all, tick_none, entered, dropped, "hand-note", "hand-rows", chooser,
                           whole]                                              # the pair above with its answer, and none under the rows
-    assert order[11:13] == ["Prijslijst", f"button {NL['hand_pricelist_entered']}"]                  # the press for one price list (Task 42)
+    # the press for one price list (Task 42), the press that takes its prices off again, and where the sheet to type from stands (the
+    # download button itself is no gr.Button)
+    assert order[11:15] == ["Prijslijst", f"button {NL['hand_pricelist_entered']}", f"button {NL['pricelist_not_entered']}",
+                            "hand-pricelist-download-note"]
     # the tasks of the price lists (18 December 2026), above the two sections under the list: heading, buttons, a tick box per task
-    assert order[13:18] == ["price-todo-summary", "button Alle taken selecteren", "button Taakselectie wissen",
+    assert order[15:20] == ["price-todo-summary", "button Alle taken selecteren", "button Taakselectie wissen",
                             "button Geselecteerde taken afronden", "price-todo-items"]
-    assert order[18:] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", f"button {NL['hand_reopen']}",
-                          f"button {NL['hand_put_back']}", "hand-done-note"]  # the two sections of Task 35 under the list
+    assert order[20:] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", f"button {NL['hand_reopen']}",
+                          f"button {NL['hand_put_back']}", "hand-done-note",
+                          f"button {NL['blk_undo_last']}", f"button {NL['blk_open_folder']}"]  # the two sections of Task 35 under the list, then the
+    # two buttons of the blocks (switch hand_helpers), which the style shows only with them
     listed = ["tab", "hand-intro", "hand-rows", chooser, "hand-note", "seen"]
     assert bound("list_opened") == (sorted([("page", "load"), ("tab", "select"), (refresh, "click")]), ["language"], listed)
     assert bound("changes_entered") == ([(entered, "click")], ["hand-rows", "language"], listed)
@@ -460,9 +470,10 @@ def test_the_copy_buttons_are_read_again_with_the_list(tmp_path, madeup_out):
     assert triggered == sorted([*list_fill.targets, (language._id, "change")])
     # the read that shares the language switch skips the queue, so that the switch is no slower for it; a read after a press keeps it
     assert [f.queue for f in fills if f.targets != [(None, "then")]] == [False] and all(f.queue for f in fills if f.targets == [(None, "then")])
-    presses = {"changes_entered", "changes_dropped", "block_entered", "pricelist_entered", "change_reopened", "change_put_back"}
+    presses = {"changes_entered", "changes_dropped", "block_entered", "pricelist_entered", "pricelist_not_entered", "change_reopened",
+               "change_put_back", "last_undone"}
     after = sorted(f.trigger_after for f in fills if f.targets == [(None, "then")])
-    assert after == sorted(key for key, f in page.fns.items() if getattr(f.fn, "__name__", "") in presses) and len(after) == 6
+    assert after == sorted(key for key, f in page.fns.items() if getattr(f.fn, "__name__", "") in presses) and len(after) == 8
 
 
 def test_the_pages_script_draws_the_copy_buttons_and_the_style_gives_them_their_place():
@@ -615,10 +626,11 @@ def test_the_block_button_marks_only_the_rows_the_page_showed(tmp_path, madeup_o
     newer = PreparedWriter(other_prepared).apply(WriteOp(kind="po_line_price", po_number="250108", version=1, line_id="1", old_value="12.50",
                                                          new_value="12.90"), price.case_ids[0], "R04", {}, datetime(2026, 11, 12, 9, 30)).entry_id
     pressed = shown(other, "block_entered", "po:250108", seen, "nl")
-    assert pressed["note"] == NL["hand_nothing_noted"]                          # 12.70 was replaced: nothing is noted, and 12.90 is asked
+    assert pressed["note"] == ("Order 250108, regel 1: niet afgevinkt. De prijs is intussen 12,90 (u zag 12,70). "
+                               "Pas Exact aan en vink de regel dan af.")           # 12.70 was replaced: nothing is noted, and 12.90 is asked
     states = {change.ids[0]: change.state for change in changes(other_prepared)[0]}
     assert states[price.ids[0]] == "replaced" and states[newer] == "open" and not (other_prepared / MARKS_FILE).exists()
-    assert "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,90" in [text for text, _ in pressed["rows"]["choices"]]
+    assert "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,90 (was 12,70, vandaag gewijzigd)" in [text for text, _ in pressed["rows"]["choices"]]
 
 
 def test_an_undo_through_the_manuals_recipe_cancels_a_change_not_entered_and_asks_back_one_entered(tmp_path, madeup_out):
@@ -654,8 +666,10 @@ def test_a_press_that_notes_nothing_says_so(tmp_path, madeup_out):
     first, second = shown(page, "list_opened", "nl"), shown(page, "list_opened", "nl")
     assert shown(page, "changes_entered", [value_of(first, "prijs 12,50")], "nl")["note"] == "1 wijziging verwerkt in de werklijst."
     late = shown(page, "changes_dropped", [value_of(second, "prijs 12,50")], "nl")
-    assert late["note"] == NL["hand_nothing_noted"] and late["tab"]["label"] == "In Exact invoeren (2)"
-    assert shown(page, "changes_entered", [value_of(second, "prijs 12,50")], "en")["note"] == EN["hand_nothing_noted"]
+    assert late["note"] == "Order 250108, regel 1: niet van de lijst gehaald. Deze regel was al in een ander venster afgehandeld."
+    assert late["tab"]["label"] == "In Exact invoeren (2)"
+    assert shown(page, "changes_entered", [value_of(second, "prijs 12,50")], "en")["note"] == (
+        "Order 250108, line 1: not ticked off. This row was already handled in another window.")
     assert [json.loads(line)["mark"] for line in (prepared / MARKS_FILE).read_text(encoding="utf-8").splitlines()] == ["entered"]
 
 
@@ -781,7 +795,8 @@ def test_in_the_test_mode_the_tab_says_to_enter_the_changes_in_the_test_exact_on
     assert shown(page, "list_opened", "en")["intro"] == f"{EN['hand_intro']}\n\n{EN['hand_test_mode']}"
     for change in open_changes(prepared):
         mark(prepared, change.ids, "entered", datetime(2026, 11, 12, 10, 0))
-    assert shown(page, "list_opened", "nl")["intro"] == f"{NL['hand_intro']}\n\n{NL['hand_test_mode']}\n\n{NL['hand_nothing']}"
+    assert shown(page, "list_opened", "nl")["intro"] == (f"{NL['hand_intro']}\n\n{NL['hand_test_mode']}\n\n"
+                                                         f"{NL['hand_nothing_attach_many'].format(n=2)}")
     assert NL["hand_test_mode"] == "Proefstand: voer deze wijzigingen alleen in het test-Exact in."
     assert EN["hand_test_mode"] == "Test mode: enter these changes in the test Exact only."
 
@@ -839,8 +854,8 @@ def test_a_tick_and_a_drop_are_taken_back_and_a_seen_change_is_not(tmp_path, mad
     shown(page, "changes_entered", [price], "nl")
     shown(page, "changes_dropped", [date], "nl")
     sections = done_of(page, "done_opened", "nl", None)
-    assert sections["done"] == ("**Afgehandeld in de laatste 14 dagen**\n\n"
-                                "- Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 12-11-2026)\n"
+    assert sections["done"] == ("**Afgehandeld in de laatste 14 dagen**\n\n" + NL["hand_unchecked_one"] + "\n\n"
+                                "- Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 12-11-2026, nog niet gecontroleerd)\n"
                                 "- Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026 (niet ingevoerd, op 12-11-2026)")
     assert [value for _, value in sections["done_choice"]["choices"]] == [price, date] and sections["done_choice"]["label"] == "Afgehandelde wijziging"
     again = done_of(page, "change_reopened", chosen_of(sections, "prijs 12,50"), "nl")
@@ -905,15 +920,15 @@ def test_the_sections_under_the_list_are_wired(tmp_path, madeup_out):
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     order = [block for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.CheckboxGroup, gr.Dropdown))]
     names = [getattr(block, "elem_id", None) or getattr(block, "label", None) or block.value for block in order]
-    assert names[-6:] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", "Weer op de lijst zetten", "Oude waarde op de lijst zetten",
-                          "hand-done-note"]
-    confirmations_md, done_md, choice, reopen, put_back, note = order[-6:]
+    assert names[-8:-2] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", "Weer op de lijst zetten", "Oude waarde op de lijst zetten",
+                            "hand-done-note"] and names[-2:] == ["hand-undo-last", "hand-open-folder"]      # the two buttons of the blocks last
+    confirmations_md, done_md, choice, reopen, put_back, note = order[-8:-2]
     fills = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "done_opened"]
     outputs = [done_md, choice, reopen, put_back, note, confirmations_md]
     assert all(f.outputs == outputs and f.inputs == [language, choice] for f in fills)
     [list_fill] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "list_opened"]
     presses = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") in ("changes_entered", "changes_dropped", "block_entered",
-                                                                                   "pricelist_entered")]
+                                                                                   "pricelist_entered", "pricelist_not_entered", "last_undone")]
     triggered = sorted(target for f in fills for target in f.targets if target[0] is not None)
     assert triggered == sorted([*list_fill.targets, (language._id, "change")])
     after = sorted(f.trigger_after for f in fills if f.targets == [(None, "then")])
@@ -1245,8 +1260,8 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
         assert any(output is note for output in press.outputs), name
     # the confirmations before the handled changes, and the style block last
     assert [block.elem_id for block in inside(tab) if isinstance(block, gr.Markdown)] == [
-        "hand-intro", "hand-new", "hand-note", "price-todo-summary", "hand-confirmations", "hand-done", "hand-done-note"]
-    [*_, style] = [child for child in children if not isinstance(child, gr.State)]           # the two states of the tab show nothing
+        "hand-intro", "hand-new", "hand-note", "hand-pricelist-download-note", "price-todo-summary", "hand-confirmations", "hand-done", "hand-done-note"]
+    [*_, style] = [child for child in children if not isinstance(child, (gr.State, gr.Button))]    # the states and the two buttons of the blocks
     assert isinstance(style, gr.HTML) and ".hand-rows .wrap" in style.head
     # the section of the confirmations: its heading, the line that counts them, then a line each
     for language, strings in (("nl", NL), ("en", EN)):
@@ -1558,8 +1573,8 @@ def test_the_files_tab_stands_before_the_settings_and_is_wired(tmp_path, madeup_
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     tab = files_tab(page)
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
-    assert [child.label for child in tab.parent.children] == [NL["review_tab"], NL["hand_tab"], NL["pricelist_tab"], NL["files_tab"],
-                                                              NL["settings_tab"]]
+    assert [child.label for child in tab.parent.children] == [NL["review_tab"], NL["hand_tab"], NL["overview_tab"], NL["pricelist_tab"],
+                                                              NL["files_tab"], NL["settings_tab"]]
 
     [kept] = [block for block in inside(tab) if isinstance(block, gr.State)]          # what the tab keeps for the session, in the tab
 
@@ -1804,10 +1819,11 @@ def label_patterns() -> dict[str, re.Pattern]:
 # cart's walk of 3.17 step 2 names that tab (2.7) and step 3 the settings of the tab "Instellingen" (2.8).
 REFERENCES = {"1": {"2.7": 1}, "2.2": {"2.7": 2, "2.8": 1}, "2.3": {"2.8": 1}, "2.5": {"2.7": 1}, "3.1": {"2.7": 3}, "3.2": {"2.8": 2},
               "3.3": {"2.7": 1}, "3.6": {"2.7": 2}, "3.7": {"2.7": 1, "2.8": 2}, "3.12": {"2.7": 3}, "3.13": {"2.7": 3}, "3.16": {"2.8": 1},
-              "3.14": {"2.7": 1}, "3.17": {"2.7": 8, "2.8": 3}, "4.1": {"2.8": 1}, "4.2": {"2.8": 2}, "4.5": {"2.7": 1},
+              "3.14": {"2.7": 1}, "3.15": {"2.8": 1}, "3.17": {"2.7": 8, "2.8": 3}, "4.1": {"2.8": 1}, "4.2": {"2.8": 2}, "4.5": {"2.7": 1},
               "5": {"2.7": 3, "2.8": 1}}
 # 3.2, 3.7 and 3.17 each send the reader to "Uw eigen adressen in de proefstand" in 2.8, the own addresses of the test mode; 3.14 sends
-# the reader to 2.7 for a purchase order of the folder for purchase orders that stays unread and is set aside.
+# the reader to 2.7 for a purchase order of the folder for purchase orders that stays unread and is set aside, and 3.15 to 2.8 for the
+# setting that sends every case of the first weeks to the buyer.
 
 
 def test_the_documents_say_what_the_files_tab_does():
@@ -1867,7 +1883,7 @@ def test_the_documents_say_what_the_files_tab_does():
         assert f"\"{NL[key].format(name=name)}\"" in files, key
     assert "een export uit Exact (Excel of csv)" in files and "3.17" in files and "--share" in files
     assert "\"Inkooporder 250101 is binnen: de wachtende zaak is opnieuw gecontroleerd\"" in files
-    assert "The page has five tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Prijslijst\" (section 4.3), " \
+    assert "The page has six tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Overzicht\" (section 2.9), \"Prijslijst\" (section 4.3), " \
            "\"Bestanden\" (section 2.7) and \"Instellingen\" (section 2.8)." in manual["2.2"]         # the tab Prijslijst came with Task 42
     assert f"\"{NL['waiting_hint:po'].format(number='250101')}\"" in manual["2.2"]
     assert "geef dan de pdf of de e-mail van Exact op het tabblad Bestanden" in manual["7"]
@@ -1965,7 +1981,7 @@ SUPPLIER_CHOSEN = ("state", "list_part", *COLUMN_FIELDS, "table", "note", "carry
 PRICES_FILED = ("export_note", "export", "supplier", "state", "list_part", "given", "notice")
 PRICES_REMOVED = ("export_note", "supplier", "state", "list_part", "table", "note", "carry", "viewed", "notice")
 LIST_CHOSEN = (*COLUMN_FIELDS, "table", "note", "carry", "viewed")
-PRICELIST_SHOWN = ("table", "note", "carry", "viewed")
+PRICELIST_SHOWN = ("table", "note", "carry", "viewed", "began")
 CARRIED_OUT = ("table", "note", "carry", "viewed")
 PRICELIST_RELABEL = ("tab", "notice", "intro", "supplier", "remove", "state", "export", "file_button", "export_note", "list", *COLUMN_FIELDS, "hint",
                      "view", "table_empty", "table", "note", "carry", "viewed")
@@ -2042,7 +2058,7 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
                                "uit Exact.") and chosen["list_part"] == {"__type__": "update", "visible": False}
     export = articles_export(tmp_path, "artikelen S01.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "8,00"], ["KM-1003", "Ring", "op aanvraag"]])
     filed = called(page, "prices_filed", PRICES_FILED, export, " S01 ", "nl", None)
-    assert filed["export_note"] == "Inkoopprijzen van S01 opgenomen: 2 artikelen; 1 rij overgeslagen."
+    assert filed["export_note"] == "Inkoopprijzen van S01 opgenomen: 2 artikelen; 1 rij overgeslagen." + NOT_FOUND
     assert filed["export"] == {"__type__": "update", "value": None} and filed["given"] is not None
     assert (filed["supplier"]["choices"], filed["supplier"]["value"]) == (["S01"], "S01")
     assert filed["state"] == "Inkoopprijzen van S01 opgenomen op 20-11-2026 09:15 uit artikelen S01\\.csv: 2 artikelen."
@@ -2119,7 +2135,8 @@ def test_a_carry_out_gives_the_tab_in_exact_invoeren_its_count_at_once(tmp_path,
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [carry] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_carried_out"]
     chained = [f for f in page.fns.values() if f.trigger_after == carry._id]
-    assert sorted(getattr(f.fn, "__name__", "") for f in chained) == ["hand_label_read", "pricelist_record_shown", "pricelist_tier_shown"]
+    assert sorted(getattr(f.fn, "__name__", "") for f in chained) == ["hand_label_read", "pricelist_record_shown", "pricelist_tier_shown",
+                                                                    "pricelist_waiting_shown"]
     [after] = [f for f in chained if getattr(f.fn, "__name__", "") == "hand_label_read"]
     assert after.inputs == [language] and after.outputs == [tab]
     assert after.queue is False and after.show_progress == "hidden"
@@ -2199,7 +2216,7 @@ def test_without_article_prices_the_tab_says_how_to_give_them(tmp_path, madeup_o
         assert opened["state"] == STRINGS[language]["pricelist_state_none"].format(supplier="S01")
         assert opened["list_part"] == {"__type__": "update", "visible": False}
     again = called(page, "prices_filed", PRICES_FILED, articles_export(tmp_path, "artikelen.csv", [["KM-1001", "Slang", "12,50"]]), "S01", "nl", None)
-    assert again["export_note"] == "Inkoopprijzen van S01 opgenomen: 1 artikel; 0 rijen overgeslagen."
+    assert again["export_note"] == "Inkoopprijzen van S01 opgenomen: 1 artikel; 0 rijen overgeslagen." + NOT_FOUND
     assert again["notice"] == {"__type__": "update", "value": "", "visible": False}
 
 
@@ -2240,7 +2257,7 @@ def test_one_press_marks_the_article_prices_of_one_list(tmp_path, madeup_out):
     assert [(line["entry_id"], line["mark"], line["by"]) for line in marks] == [(entry.entry_id, "entered", "buyer") for entry in first.updated]
     assert sorted(change.article_code for change in open_changes(prepared) if change.kind == "article_price") == ["KM-0801", "KM-2001"]
     again = shown(page, "pricelist_entered", s01, offered["kept"], "nl")                    # the same press again: nothing more is noted
-    assert again["note"] == NL["hand_nothing_noted"] and len((prepared / MARKS_FILE).read_text(encoding="utf-8").splitlines()) == 2
+    assert again["note"].count("Deze regel was al in een ander venster afgehandeld.") == 2 and len((prepared / MARKS_FILE).read_text(encoding="utf-8").splitlines()) == 2
     after = dict(zip(lists, opened("nl", s01), strict=True))
     assert [value for _, value in after["choice"]["choices"]] == [s08, s02] and after["choice"]["value"] is None
     # the list of S08 holds the article price that the confirmation asked too: one change, entered with the list
@@ -2254,8 +2271,9 @@ def test_one_press_marks_the_article_prices_of_one_list(tmp_path, madeup_out):
     [row] = [block for block in inside(tab) if isinstance(block, gr.Row) and block.elem_id == "hand-pricelists"]
     assert button in inside(row) and choice in inside(row) and row.visible is False      # shown only while a price list has rows to enter
     order = [block for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.Dropdown))]
-    assert [getattr(block, "elem_id", None) or getattr(block, "label", None) or block.value for block in order][8:17] == [
-        "Inkooporder of artikelprijzen", NL["hand_block_entered"], "Prijslijst", NL["hand_pricelist_entered"],
+    assert [getattr(block, "elem_id", None) or getattr(block, "label", None) or block.value for block in order][8:19] == [
+        "Inkooporder of artikelprijzen", NL["hand_block_entered"], "Prijslijst", NL["hand_pricelist_entered"], "hand-pricelist-dropped",
+        "hand-pricelist-download-note",
         "price-todo-summary", "price-todo-all", "price-todo-none", "price-todo-done", "hand-confirmations"]     # the tasks of the price lists between
     [press] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_entered"]
     [fill] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "list_opened"]

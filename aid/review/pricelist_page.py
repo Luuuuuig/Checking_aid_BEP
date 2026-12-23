@@ -76,6 +76,8 @@ without_line, the suppliers with purchase prices that have no price list put on 
 comparisons saved last. tier_line is the line under the column fields that names the price column kept for the supplier, the
 choice of a list with several price columns (one per customer tier, for example).
 """
+import re
+from functools import lru_cache
 import uuid
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
@@ -87,7 +89,7 @@ from aid.execution.by_hand import ARTICLE_KIND, ASKED, FOLDER, ArticleLook, chan
 from aid.execution.ops import WriteOp
 from aid.execution.writer import UNDO_RULE_ID, PreparedWriter, WriteLogEntry
 from aid.pricelist import _log        # an import's entries appended to its write log, as the import's command appends them
-from aid.pricelist import _xlsx_table     # the rows of a workbook, each cell as the import reads it
+from aid.pricelist import _cell_text, _xlsx_table     # the rows of a workbook, each cell as the import reads it
 from aid.pricelist import (SURPLUS, Compared, ImportResult, NameRefused, NoArticle, OnlyHidden, SeveralSheets, StoredPrices, compared,
                            import_price_list, list_of, odd_row, same_supplier, stored_prices, without_list)
 from aid.readers.po_export import DELIMITERS, EXPORT_SUFFIXES, ExportRefused, csv_rows, csv_text
@@ -95,7 +97,9 @@ from aid.review.exact_settings import refusal_text as export_refusal_text
 from aid.review.exact_settings import sheets_text
 from aid.review import hand_list
 from aid.review.hand_list import PRICELISTS
+from aid.review import list_reading
 from aid.review.i18n import STRINGS
+from aid.schema import normalize_number
 
 TAB = "prijslijst"                               # the id of the tab on the page
 LIST_COLUMNS = ("item_code", "price", "basis", "valid_from", "valid_to")      # the columns of a price list that the tab has a field for
@@ -120,10 +124,37 @@ _DECIMAL = {"nl": ",", "en": "."}
 _HELD = ("entered", "seen")                      # the states of a change by which the list says that Exact holds its value
 _SEPARATORS = " \t\r\n;,\ufeff"                  # what a CSV file without a filled cell holds: its marks, spaces and line ends
 _COLUMNS_DIFFER = ("map", "no_column", "double_column")       # the export reader's reasons that mean: not the columns set in part 3
+LIST_SUFFIXES = (*EXPORT_SUFFIXES, ".xlsm")      # what a price list may be: a workbook with macros is read as one without (values only)
+OLD_EXCEL = (".xls", ".xlsb")                    # refused with the way out: save the sheet as .xlsx
+TITLE_SEARCH = 40                                # the filled rows of a list in which guess_header_row looks for the row of titles
+_ZEROS = re.compile(r"0{2,}")                    # a number format of zeros only: the zeros it shows are part of a code
+_GROUP_JOIN = " / "                              # between a group title and a title below it in the joined title ("Prijs 2027 / netto")
+
+
+class ListOptions(NamedTuple):
+    """What the buyer chose for a list besides the five columns, each empty by default (the fields of the tab): the row of the column
+    titles (counted as Excel counts, from 1), the sheet, the column with the quantity of a price break and the quantity to price at,
+    the column with a discount in per cent and a fixed discount in per cent, and the day to compare for (dd-mm-yyyy or yyyy-mm-dd;
+    empty is today), and whether a price per another quantity (the basis column, per 100) is converted
+    to a price per piece; list_from and list_to are the first and the last day of the list as a whole where the buyer gives them
+    (empty: what the list itself says, aid/review/list_reading.py)."""
+    header_row: int | None = None
+    sheet: str | None = None
+    quantity_column: str = ""
+    at_quantity: str = ""
+    discount_column: str = ""
+    fixed_discount: str = ""
+    compare_on: str = ""
+    per_piece: bool = False
+    list_from: str = ""
+    list_to: str = ""
+    discount_choice: str = ""            # "net" or "apply" for a list that names a discount nobody chose
 
 
 class ListRefused(ValueError):
-    """A file that the tab refuses before it is compared or stored. `reason` is "type" (no .xlsx or .csv file), "empty", "unreadable",
+    """A file that the tab refuses before it is compared or stored. `reason` is "type" (an export that is no .xlsx or .csv file), "list_type" (a price list of a type that is not read), "old_excel" (.xls or
+    .xlsb: save it as .xlsx), "title_row" (the column titles are not in the first row: `row` is the row they seem to be in),
+    "title_row_none" (the row the buyer named holds no titles), "empty", "unreadable",
     "sheets" (a workbook with more than one visible sheet with data: `names` their names), "hidden" (a workbook whose only data
     stands on a hidden sheet), "heading" (a price list with a heading above its column titles) or "double_column" (a chosen title
     stands twice in the row of titles: `column` the title and `row`
@@ -168,18 +199,19 @@ class _Recorder:
 # --- the view and the press ---
 
 def preview(list_file: Path, supplier: str, current: dict[str, str], column_map: dict[str, str], now: datetime,
-            shared: Collection[str] = frozenset(), after: Callable[[str, str], str] | None = None) -> ImportResult:
+            shared: Collection[str] = frozenset(), after: Callable[[str, str], str] | None = None,
+            options: ListOptions | None = None) -> ImportResult:
     """What carrying the price list out would do, with nothing written anywhere: the import's result with the entry of each price that
     changes, made by a writer that records only. The list is read as the tab reads one (list_table), and a price that would change
     passes the tab's own check (held_back, with `shared`, the articles that another supplier holds too, and `after`, the state a
     row would end with on the list). A list that cannot be read raises a ValueError: the import's, or the refusal of list_table."""
-    return import_price_list(Path(list_file), supplier, current, _Recorder(), now, column_map or None, table=list_table(Path(list_file)),
-                             check=held_back(shared, after))
+    return import_price_list(Path(list_file), supplier, current, _Recorder(), now, column_map or None,
+                             table=list_table(Path(list_file), options), check=held_back(shared, after))
 
 
 def carry_out(list_file: Path, supplier: str, current: dict[str, str], column_map: dict[str, str], cases_root: Path, now: datetime,
               shared: Collection[str] = frozenset(), stored_at: str | None = None,
-              after: Callable[[str, str], str] | None = None) -> ImportResult:
+              after: Callable[[str, str], str] | None = None, options: ListOptions | None = None) -> ImportResult:
     """Carry the price list out: each price that changes and that the tab's check lets through (held_back, with `shared` and `after`) prepared
     in <cases_root>/prepared, the write path of every change, and its entry appended to the price list's write log,
     <cases_root>/pricelists/<the day of now>/write_log.jsonl, as the import's command logs an import. With `stored_at`, when the
@@ -188,7 +220,7 @@ def carry_out(list_file: Path, supplier: str, current: dict[str, str], column_ma
     press: the changes were prepared and stand on the list, so the rest is done as well, and LogNotWritten is raised at the end
     with the result, for the page to say that the aid cannot put these changes back itself."""
     result = import_price_list(Path(list_file), supplier, current, PreparedWriter(Path(cases_root) / FOLDER), now, column_map or None,
-                               table=list_table(Path(list_file)), check=held_back(shared, after))
+                               table=list_table(Path(list_file), options), check=held_back(shared, after))
     try:
         _log(Path(cases_root) / PRICELISTS / f"{now:%Y-%m-%d}", result.updated)
         logged = True
@@ -497,20 +529,25 @@ def record_text(cases_root: Path, now: datetime, language: str, literal: Callabl
         any_supplier = bool(stored_prices(root))
     except (OSError, ValueError):
         any_supplier = False
-    lines = [to_enter_line(waiting, language, literal), without_line(without_list(root, now.year), now.year, any_supplier, language, literal),
+    try:                                         # the lists that wait for their start day come first; a fault leaves them out
+        from aid.review import list_files
+        waits = list_files.waiting_line(list_files.waiting(root, now.date()), language, literal)
+    except Exception:
+        waits = ""
+    lines = [waits, to_enter_line(waiting, language, literal), without_line(without_list(root, now.year), now.year, any_supplier, language, literal),
              saved_line(records, language, literal)]
     return "\n\n".join(line for line in lines if line)
 
 
 # --- the columns of a price list ---
 
-def list_titles(list_file: Path) -> list[str]:
-    """The column titles of a price list: the cells of its first row that is not blank, without the spaces around them, an empty cell
-    left out and a title that stands twice taken once (compared without regard to case, as the import compares titles). Refuses a
-    file that is no .xlsx or .csv file, an empty file and a file that cannot be read (ListRefused); a file that cannot be opened
-    raises its OSError."""
+def list_titles(list_file: Path, options: ListOptions | None = None) -> list[str]:
+    """The column titles of a price list: the cells of its first row that is not blank (or of the row the buyer named, `options`),
+    without the spaces around them, an empty cell left out and a title that stands twice taken once (compared without regard to
+    case, as the import compares titles). Refuses a file that is no .xlsx, .xlsm or .csv file, an empty file and a file that cannot be
+    read (ListRefused); a file that cannot be opened raises its OSError."""
     titles: dict[str, str] = {}
-    for cell in _title_row(Path(list_file))[1]:
+    for cell in _title_row(Path(list_file), options)[1]:
         if cell.strip():
             titles.setdefault(cell.strip().casefold(), cell.strip())
     return list(titles.values())
@@ -545,72 +582,480 @@ def column_map(form: dict, language: str, literal: Callable[[str], str] = str) -
     return (None, problems) if problems else (chosen, [])
 
 
-def checked_columns(list_file: Path, chosen: dict[str, str]) -> None:
+def checked_columns(list_file: Path, chosen: dict[str, str], options: ListOptions | None = None) -> None:
     """Refuse a list in whose row of titles a chosen title stands twice (ListRefused, with the title and the row): the import would
     not know which column is meant."""
-    number, cells = _title_row(Path(list_file))
+    number, cells = _title_row(Path(list_file), options)
     folded = [cell.strip().casefold() for cell in cells]
     for title in chosen.values():
         if folded.count(title.strip().casefold()) > 1:
             raise ListRefused("double_column", column=title.strip(), row=number)
 
 
-def list_table(list_file: Path) -> list[list[str]]:
+def list_table(list_file: Path, options: ListOptions | None = None) -> list[list[str]]:
     """Every row of a price list as the tab reads it, each a list of cell texts, blank rows included; the import is given these
-    rows (import_price_list's table). A workbook is read from the sheet the buyer sees: a hidden sheet is never read, the one
-    visible sheet that holds data is read whatever its place, each cell as the import reads a cell, and a workbook with more than
-    one such sheet is refused with their names (ListRefused, "sheets"), so that no sheet is compared or left out without a word. A
-    CSV file is read as the export of articles is (aid/readers/po_export.py): in UTF-8, UTF-16 with its byte order mark or
-    Windows-1252, cut at semicolons, commas or tabs. The export reader finds its mark by the titles of its map; a price list has
-    no map yet, and its titles stand in its first filled row, so the mark is the one that cuts that row into the most cells (the
-    first of the reader's marks on a tie), as the import's own reader chooses between its two. A mark inside a description
-    further down then never decides. A CSV file that cannot be read so raises the export reader's ExportRefused: an encoding the
-    reader does not read, a text with NUL characters (UTF-16 without its mark), a file that the csv module cannot cut, a file
-    whose first filled row no mark cuts into two cells, since a price list has at least an item code and a price, and a file with
-    a row that the aid does not read, with that row (odd_row of aid/pricelist.py: a filled cell beyond the last column title, or,
-    in a file cut at commas, another number of cells than the row of titles). A file of another type and a workbook that cannot
-    be read are refused (ListRefused), so is a workbook whose only data stands on a hidden sheet ("hidden"), and so is a list, CSV
-    or workbook, with a heading
-    above its column titles ("heading": its first filled row holds one filled cell and a later row more), which is told so and not
-    taken for a file with another separator or with one odd title; a file that holds nothing but its marks has no row with a
-    cell."""
+    rows (import_price_list's table). A workbook (.xlsx, or .xlsm whose macros never run) is read from the sheet the buyer sees: a
+    hidden sheet is never read, the one visible sheet that holds data is read whatever its place, each cell as the import reads a
+    cell (a number whose format is only zeros, 000123, with the zeros it shows), and a workbook with more than one such sheet is
+    refused with their names (ListRefused, "sheets") unless the buyer named one (`options.sheet`), so that no sheet is compared or
+    left out without a word. A .xls or .xlsb file is refused ("old_excel"). A CSV file is read as the export of articles is
+    (aid/readers/po_export.py): in UTF-8, UTF-16 with its byte order mark or Windows-1252, cut at semicolons, commas or tabs. The
+    export reader finds its mark by the titles of its map; a price list has no map yet, and its titles stand in its first filled
+    row, so the mark is the one that cuts that row into the most cells (the first of the reader's marks on a tie), as the import's
+    own reader chooses between its two. A mark inside a description further down then never decides. A CSV file that cannot be
+    read so raises the export reader's ExportRefused: an encoding the reader does not read, a text with NUL characters (UTF-16
+    without its mark), a file that the csv module cannot cut, a file whose first filled row no mark cuts into two cells, since a
+    price list has at least an item code and a price, and a file with a row that the aid does not read, with that row (odd_row of
+    aid/pricelist.py: a filled cell beyond the last column title, or, in a file cut at commas, another number of cells than the row
+    of titles). A file of another type and a workbook that cannot be read are refused (ListRefused), so is a workbook whose only
+    data stands on a hidden sheet ("hidden").
+
+    Where the titles stand. The import takes the first filled row for the titles. A list whose titles stand lower is refused,
+    never read by itself: "title_row" with the row they seem to be in (guess_header_row) when a later row holds a title that the aid
+    knows for the code and one for the price, else "heading" (its first filled row holds one filled cell and a later row more).
+    The buyer names the row (`options.header_row`, counted from 1 as Excel counts); every row above it is then an empty row, so
+    that the row numbers of the import stay those of Excel. When the row below it holds a second row of titles (more filled
+    cells than the row named, none a number) the two are joined cell by cell with a slash, a group title standing over the
+    cells to its right that have a title below ("Prijs 2027 / netto"). A title that stands more than once in the row named is joined with
+    the one above it in the same way ("Zilver / Prijs"). An item code that stands only on the first row of the quantities of an article is
+    given to the rows under it (_codes_down). A row of titles further down that says other titles holds for the rows under it (_sections), and a
+    price column without a title is named by its letter (_lettered)."""
+    options = options or ListOptions()
     path = Path(list_file)
     suffix = path.suffix.lower()
-    if suffix not in EXPORT_SUFFIXES:
-        raise ListRefused("type")
-    if suffix == ".xlsx":
+    if suffix in OLD_EXCEL:
+        raise ListRefused("old_excel")
+    if suffix not in LIST_SUFFIXES:
+        raise ListRefused("list_type")
+    return [list(cells) for cells in _read_list(path, options.sheet, options.header_row, list_reading.file_state(path))]
+
+
+@lru_cache(maxsize=4)
+def _read_list(path: Path, sheet: str | None, header_row: int | None, state: tuple) -> list[list[str]]:
+    """The rows of list_table, read once for one state of the file: the page asks for them some forty times in one press."""
+    options = ListOptions(header_row=header_row, sheet=sheet)
+    if path.suffix.lower() in (".xlsx", ".xlsm"):
+        with open(path, "rb") as source:
+            if source.read(4) == b"\xd0\xcf\x11\xe0":          # a workbook locked with a password is no zip file but this container
+                raise ListRefused("password")
         try:
-            table = _xlsx_table(path)
+            table = _book_table(path)
         except SeveralSheets as several:
-            raise ListRefused("sheets", names=several.names) from None
+            if options.sheet is None or options.sheet not in several.names:
+                raise ListRefused("sheets", names=several.names) from None
+            table = several.tables[several.names.index(options.sheet)]
         except OnlyHidden:                       # only a sheet the buyer does not see holds data
             raise ListRefused("hidden") from None
         except ValueError:                       # a workbook that cannot be read
             raise ListRefused("unreadable") from None
-        if _heading(table):
-            raise ListRefused("heading")
-        return table
-    text = csv_text(path)
-    if not text.strip(_SEPARATORS):
+        return _completed(list_reading.as_shown(_titles_placed(table, options), list_reading.sheet_marks(path, options.sheet)))
+    mark, table = _csv_table(path, options)
+    if not table:
         return []
-    not_cut = ExportRefused(f"{path.name} uses a delimiter or an encoding the aid does not read", "delimiter_or_encoding")
-    if "\x00" in text:
-        raise not_cut
-    cut = [(mark, table) for mark, table in ((mark, csv_rows(text, mark)) for mark in DELIMITERS) if table is not None]
-    if not cut:
-        raise ExportRefused(f"{path.name} cannot be read as CSV", "unreadable")
-    marks = [mark for mark, _ in cut]
-    tables = [[[cell.text for cell in row] for row in table] for _, table in cut]
-    widths = [len(next((row for row in table if any(cell.strip() for cell in row)), [])) for table in tables]
-    if max(widths) < 2:                          # no mark cuts the first filled row: a heading above the titles, or no table at all
-        raise ListRefused("heading") if any(_heading(table) for table in tables) else not_cut
-    mark, table = marks[widths.index(max(widths))], tables[widths.index(max(widths))]
-    if _heading(table):
-        raise ListRefused("heading")
+    table = _titles_placed(table, options)
     header = next(index for index, cells in enumerate(table) if any(cell.strip() for cell in cells))
     if (odd := odd_row(table, header, commas=mark == ",")) is not None:       # a row cut otherwise than the titles: no cell of it is read
         raise ExportRefused(f"{path.name}, row {odd[0]}: {odd[1]}", "surplus_cells" if odd[1] == SURPLUS else "cell_count", row=odd[0])
-    return table
+    return _completed(table)
+
+
+def _csv_table(path: Path, options: ListOptions) -> tuple[str, list[list[str]]]:
+    """(the mark, the rows) of a CSV file cut as list_table says, the lines above its titles too; no rows for a file without text. A mark that gives a row
+    with a title of the code and one of the price comes before one that only cuts the first line ("Prijslijst 2026, Lagerhuis")."""
+    text = csv_text(path)
+    if not text.strip(_SEPARATORS):
+        return "", []
+    not_cut = ExportRefused(f"{path.name} uses a delimiter or an encoding the aid does not read", "delimiter_or_encoding")
+    if "\x00" in text:
+        raise not_cut
+    cut = [(mark, [[cell.text for cell in row] for row in table]) for mark, table in ((mark, csv_rows(text, mark)) for mark in DELIMITERS) if table is not None]
+    if not cut:
+        raise ExportRefused(f"{path.name} cannot be read as CSV", "unreadable")
+    named = options.header_row - 1 if options.header_row is not None else None
+
+    def width(table: list[list[str]]) -> tuple[bool, int]:
+        if named is not None and 0 <= named < len(table):
+            return False, len(table[named])
+        if named is None and (titles := _titles_at(table)) is not None:
+            return True, len(table[titles])
+        return False, len(next((row for row in table if any(cell.strip() for cell in row)), []))
+    widths = [width(table) for _, table in cut]
+    if max(widths) < (False, 2):                 # no mark cuts the first filled row: a heading above the titles, or no table at all
+        for _, table in cut:
+            _titles_placed(table, options)       # raises "title_row" or "heading" for a list with a heading above its titles
+        raise not_cut
+    return cut[widths.index(max(widths))]
+
+
+def _completed(table: list[list[str]]) -> list[list[str]]:
+    """The table with what a buyer reads in it and its cells do not say each by itself: the titles that change further down, the item code of the
+    rows of an article, and a name for a price column without a title."""
+    return _lettered(_codes_down(_sections(table)))
+
+
+def _parts(title: str) -> set:
+    """A title and each of the titles it was joined from, to compare."""
+    return {title.strip().casefold(), *(part.strip().casefold() for part in title.split(_GROUP_JOIN))} - {""}
+
+
+def _titles_again(cells: list[str], head: list[str], codes: list[int]) -> list[str] | None:
+    """The titles that hold below a row further down the list, by the places of the row; None for a row that changes none. Such a row holds a title of
+    the item code and another title, or two or more different titles of prices or quantities and no item code; under its empty cells the titles above it
+    go on."""
+    from aid.review import price_review as review
+    from aid.review.price_tiers import says_price, says_quantity
+
+    filled = {place: cell.strip() for place, cell in enumerate(cells) if cell.strip()}
+    if len(filled) < 2 or not _title_cells(list(filled.values())):
+        return None
+    known = set().union(*map(_parts, head))
+    if any(normalize_number(cell) is not None and not (place < len(head) and says_quantity(head[place])) for place, cell in filled.items()) and not any(
+            review.key(cell) in review.CODE for cell in filled.values()):
+        return None                              # a quantity and a price of a row without an item code, and no titles
+    coded = any(review.key(cell) in review.CODE for cell in filled.values())
+    titles = {place: cell for place, cell in filled.items()
+              if says_quantity(cell) or says_price(cell) and review.bare(cell).strip() or cell.casefold() in known or coded}
+    if any(re.search(r"\d", filled.get(place, "")) for place in codes) or not coded and len({cell.casefold() for cell in titles.values()}) < 2:
+        return None
+    if all(place < len(head) and cell.casefold() in _parts(head[place]) for place, cell in titles.items()):
+        return None
+    said = {cell.casefold() for cell in titles.values()}
+    return [titles.get(place) or (head[place] if place < len(head) and head[place].casefold() not in said else "") for place in range(max(len(head), len(cells)))]
+
+
+def _sections(table: list[list[str]]) -> list[list[str]]:
+    """A list whose titles stand again further down in another order, or with other quantities: the rows under such a row of titles with each cell
+    under its own title, and a column at the end for a title that the list did not have before. A row keeps its number."""
+    from aid.review import price_review as review
+
+    at = next((place for place, cells in enumerate(table) if any(cell.strip() for cell in cells)), None)
+    if at is None:
+        return table
+    head = list(table[at])
+    codes = [place for place, title in enumerate(head) if review.key(title) in review.CODE]
+    if not codes:
+        return table
+    out, now, places = list(table), [title.strip() for title in head], None
+    for number in range(at + 1, len(table)):
+        cells = table[number]
+        found = _titles_again(cells, now, codes)
+        if found is not None:
+            now, places, taken = found, [], set()
+            for place, title in enumerate(now):      # the column of each title, and one more for a title that has none
+                own = next((one for one, other in enumerate(head) if title and one not in taken and other.strip().casefold() == title.casefold()), None)
+                if own is None and not title:
+                    own = place if place < len(head) and not head[place].strip() and place not in taken else None
+                if own is None and title:
+                    head.append(title)
+                    own = len(head) - 1
+                taken.add(own)
+                places.append(own)
+            codes = [place for place, title in enumerate(now) if review.key(title) in review.CODE]
+        elif places is not None:
+            row = [""] * len(head)
+            for place, cell in enumerate(cells):
+                if cell and place < len(places) and places[place] is not None:
+                    row[places[place]] = cell
+            out[number] = row
+    out[at] = head
+    return out
+
+
+def _lettered(table: list[list[str]]) -> list[list[str]]:
+    """The titles with a name for a column of prices that has none, by its letter in the sheet ("Kolom D"): its amounts keep one ratio to those of a
+    column whose title says a price. Else the buyer would not see that the list holds more prices than one."""
+    from openpyxl.utils import get_column_letter
+
+    from aid.review.price_review import amount
+    from aid.review.price_tiers import ROWS_JUDGED, one_ratio, says_price
+
+    at = next((place for place, cells in enumerate(table) if any(cell.strip() for cell in cells)), None)
+    if at is None:
+        return table
+    head, rows = table[at], table[at + 1: at + 1 + ROWS_JUDGED]
+    bare = [place for place in range(max(map(len, rows), default=0)) if place >= len(head) or not head[place].strip()]
+    bare = [place for place in bare if any(place < len(cells) and cells[place].strip() for cells in rows)]
+    if not bare:
+        return table
+
+    def amounts(place: int) -> tuple[dict, int]:
+        cells = {number: row[place] for number, row in enumerate(rows) if place < len(row) and row[place].strip()}
+        return {number: value for number, cell in cells.items() if (value := amount(cell)) is not None}, len(cells)
+
+    priced = [amounts(place)[0] for place, title in enumerate(head) if says_price(title)]
+    names = {}
+    for place in bare:
+        values, filled = amounts(place)
+        if len(values) * 2 >= filled and any(one_ratio(values, one) for one in priced):
+            names[place] = f"Kolom {get_column_letter(place + 1)}"
+    if not names:
+        return table
+    head = [names.get(place) or (head[place] if place < len(head) else "") for place in range(max(len(head), max(names) + 1))]
+    return [*table[:at], head, *table[at + 1:]]
+
+
+def _codes_down(table: list[list[str]]) -> list[list[str]]:
+    """The rows of a list with a row for each quantity in which only the first row of an article holds its item code, with that code in the rows
+    under it. A row belongs to the article above it when it stands right under a row of it, has a larger quantity and an amount, and says nothing
+    else than that row does; any other row without an item code stays without one."""
+    from aid.review import price_review as review
+    from aid.review.pdf_columns import numeric
+    from aid.review.price_tiers import comma_thousands, quantity_column, whole
+
+    at = next((place for place, cells in enumerate(table) if any(cell.strip() for cell in cells)), None)
+    if at is None:
+        return table
+    codes = [place for place, title in enumerate(table[at]) if review.key(title) in review.CODE]
+    amounts = [place for place, title in enumerate(table[at]) if quantity_column(title)]
+    if len(codes) != 1 or not amounts:
+        return table
+    (code,) = codes
+    held = lambda cells, place: cells[place].strip() if place < len(cells) else ""      # noqa: E731
+    loose = [cells for cells in table[at + 1:] if any(cell.strip() for cell in cells) and not held(cells, code)]
+    quantity = max(amounts, key=lambda place: sum(whole(held(cells, place)) is not None for cells in loose))      # not the "MOQ" of the first row
+    thousands = comma_thousands(held(cells, quantity) for cells in table[at + 1:])
+    out, above, last = list(table), None, None
+    for number in range(at + 1, len(table)):
+        cells = table[number]
+        holds = {place: cell.strip() for place, cell in enumerate(cells) if cell.strip()}
+        asked = whole(holds.get(quantity, ""), thousands)
+        if code in holds:                        # the first row of an article can leave out its quantity: from the first piece
+            above, last = holds if asked is not None or quantity not in holds else None, asked or 0
+        elif above is not None and asked is not None and asked > last and len(holds) > 1 and all(
+                place == quantity or numeric(cell) or cell == above.get(place) for place, cell in holds.items()):
+            out[number] = [above[code] if place == code else cell for place, cell in enumerate([*cells, *[""] * (code + 1 - len(cells))])]
+            last = asked
+        else:
+            above = None
+    return out
+
+
+def _book_table(path: Path) -> list[list[str]]:
+    """The rows of the workbook at `path` as _xlsx_table gives them with _shown_cell, read once for one state of the file: the page
+    asks for them several times in one press. A copy, so that no caller changes what is kept."""
+    found = _read_book(Path(path), list_reading.file_state(path))
+    if isinstance(found, SeveralSheets):
+        raise SeveralSheets(found.names, [[list(cells) for cells in table] for table in found.tables])
+    return [list(cells) for cells in found]
+
+
+@lru_cache(maxsize=1)
+def _read_book(path: Path, state: tuple) -> list[list[str]] | SeveralSheets:
+    """The refusal of a workbook with more than one sheet holds the rows of each, so it is kept as well."""
+    try:
+        return _xlsx_table(path, cell=_shown_cell, values_only=False)
+    except SeveralSheets as several:
+        return several.with_traceback(None)
+
+
+def _shown_cell(cell: object) -> str:
+    """The text of one cell of a price list's workbook (a read-only cell, or the empty cell of a row that holds nothing there): as
+    the import reads a cell, except that a whole number whose number format is zeros only (000000) is written with the zeros the
+    format shows, as Excel shows it: 123 in 000000 is 000123, a code that Exact holds with its zeros."""
+    value, form = getattr(cell, "value", None), getattr(cell, "number_format", "") or ""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and "%" in re.sub(r'"[^"]*"|\\.', "", form):
+        return _cell_text(float(value) * 100) + "%"             # 0,1 shown as 10% is ten per cent
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and float(value).is_integer() and _ZEROS.fullmatch(form):
+        return str(int(value)).zfill(len(form))
+    return _cell_text(value)
+
+
+def raw_table(list_file: Path, options: ListOptions | None = None) -> list[list[str]]:
+    """Every row of a price list as its file holds it, the headings above the titles too, without a refusal for their place: of the
+    sheet the buyer named for a workbook with several. A CSV file is cut as list_table cuts it, so that "12,5%" is one text and the rows have the same
+    numbers. [] for a file that cannot be read."""
+    path = Path(list_file)
+    try:
+        return _book_table(path) if path.suffix.lower() in (".xlsx", ".xlsm") else _csv_table(path, options or ListOptions())[1]
+    except SeveralSheets as several:
+        sheet = options.sheet if options else None
+        return several.tables[several.names.index(sheet)] if sheet in several.names else []
+    except (ValueError, OSError):
+        return []
+
+
+def other_sheets(list_file: Path, options: ListOptions | None) -> list[tuple[str, list[list[str]]]]:
+    """(the name, the rows) of each visible sheet beside the one the buyer named that holds no table: a cover sheet, or one with conditions."""
+    from aid.review import price_review as review
+
+    path = Path(list_file)
+    if options is None or options.sheet is None or path.suffix.lower() not in (".xlsx", ".xlsm"):
+        return []
+
+    def is_table(table: list[list[str]]) -> bool:
+        filled = [[cell for cell in cells if cell.strip()] for cells in table]
+        return any(len(cells) > 1 and any(review.key(cell) in review.CODE for cell in cells) for cells in filled) or sum(
+            len(cells) > 1 and any(normalize_number(cell) is not None for cell in cells) for cells in filled) > 2
+    try:
+        _book_table(path)
+    except SeveralSheets as several:
+        return [(name, table) for name, table in zip(several.names, several.tables) if name != options.sheet and not is_table(table)]
+    except (ValueError, OSError):
+        pass
+    return []
+
+
+def column_cells(list_file: Path, options: ListOptions | None, title: str) -> list[str]:
+    """The cells of a spreadsheet list under `title`, without its titles; empty for a title that is not there."""
+    head, place = title_place(list_file, options, title)
+    return [] if head is None else [cells[place] if place < len(cells) else "" for cells in list_table(list_file, options)[head + 1:]]
+
+
+def title_place(list_file: Path, options: ListOptions | None, title: str) -> tuple[int | None, int | None]:
+    """(the row, the column) of a title of a spreadsheet list, counted from 0 as its file holds them, also of one joined from two rows or named by its
+    letter; (None, None) for a title that is not there."""
+    if not title.strip():
+        return None, None
+    try:
+        table = list_table(list_file, options)
+    except (ValueError, OSError):
+        return None, None
+    at = next((place for place, cells in enumerate(table) if any(cell.strip() for cell in cells)), None)
+    titles = [cell.strip() for cell in table[at]] if at is not None else []
+    return (at, titles.index(title.strip())) if title.strip() in titles else (None, None)
+
+
+def guess_header_row(list_file: Path, options: ListOptions | None = None) -> int | None:
+    """The row, counted from 1 as Excel counts, where the column titles of the list seem to stand when that is not the first filled
+    row: the first of the first TITLE_SEARCH filled rows that holds a title the aid knows for the item code and one for the price
+    (price_review.CODE and PRICE), else one for the item code over rows with numbers (_titles_at). None when the first filled row is such a row, when no row is, and for a file that cannot be read."""
+    try:
+        path = Path(list_file)
+        suffix = path.suffix.lower()
+        if suffix in (".xlsx", ".xlsm"):
+            table = _book_table(path)
+        else:
+            table = _csv_table(path, ListOptions())[1]
+    except SeveralSheets as several:
+        sheet = (options or ListOptions()).sheet
+        table = several.tables[several.names.index(sheet)] if sheet in several.names else several.tables[0]
+    except (ValueError, OSError):
+        return None
+    return _guess(table)
+
+
+def _guess(table: list[list[str]]) -> int | None:
+    """See guess_header_row: the row of `table` that holds the titles when it is not its first filled row, else None."""
+    at = _titles_at(table)
+    return None if at is None or not any(cell.strip() for cells in table[:at] for cell in cells) else at + 1
+
+
+def _titles_at(table: list[list[str]]) -> int | None:
+    """The place of the first of the first TITLE_SEARCH filled rows that holds a title of the item code and one of the price; else of the first that has
+    one of the item code and none that the aid knows for a price ("Brons", "Zilver"), with a number under another title (_over_numbers); None when none does."""
+    from aid.review import price_review as review
+
+    filled = [index for index, cells in enumerate(table) if any(cell.strip() for cell in cells)][:TITLE_SEARCH]
+    keys = {index: {review.key(review.bare(cell)) for cell in table[index] if cell.strip()} for index in filled}
+    for index in filled:
+        if keys[index] & review.CODE and keys[index] & review.PRICE:
+            return index
+    return next((index for index in filled if keys[index] & review.CODE and _over_numbers(table, index)), None)
+
+
+def _over_numbers(table: list[list[str]], index: int) -> bool:
+    """Whether the row at `index` can be the titles of the rows under it by what those hold: titles only (_title_cells), and in one of the next rows
+    a code under the title of the item code and a number under another title, with no other title of an item code in between."""
+    from aid.review import price_review as review
+
+    of_code = lambda cells: [place for place, cell in enumerate(cells) if cell.strip() and review.key(review.bare(cell)) in review.CODE]      # noqa: E731
+    titles, code = table[index], of_code(table[index])[0]
+    if not _title_cells(titles):
+        return False
+    for row in table[index + 1: index + 7]:
+        if of_code(row):
+            return False
+        if code < len(row) and row[code].strip() and any(normalize_number(cell) is not None for place, (cell, title) in enumerate(zip(row, titles))
+                                                         if place != code and cell.strip() and title.strip()):
+            return True
+    return False
+
+
+def _titles_placed(table: list[list[str]], options: ListOptions) -> list[list[str]]:
+    """The rows of a list with the titles where the buyer says (see list_table): refuses a list whose titles stand lower than its
+    first filled row without the buyer's word for it."""
+    if options.header_row is None:
+        if (guess := _guess(table)) is not None:
+            raise ListRefused("title_row", row=guess)
+        if _heading(table):
+            raise ListRefused("heading")
+        return _joined_down(table)
+    at = options.header_row - 1
+    if not 0 <= at < len(table) or not any(cell.strip() for cell in table[at]):
+        raise ListRefused("title_row_none", row=options.header_row)
+    for start in (at, at - 1):                      # the row named, or the row above it, begins two rows of titles merged downwards
+        if start >= 0 and (two := _joined_down([*([] for _ in range(start)), *table[start:]])) != [*([] for _ in range(start)), *table[start:]]:
+            return two
+    titles, rest = list(table[at]), table[at + 1:]
+    below = rest[0] if rest else []
+    if (sum(1 for cell in below if cell.strip()) > sum(1 for cell in titles if cell.strip()) and all(
+            cell.strip() and normalize_number(cell) is None for cell in below if cell.strip())):
+        group, joined = "", []
+        for place in range(max(len(titles), len(below))):
+            top = titles[place].strip() if place < len(titles) else ""
+            sub = below[place].strip() if place < len(below) else ""
+            group = top or (group if sub else "")
+            joined.append(_GROUP_JOIN.join(part for part in (group, sub) if part))
+        titles, rest = joined, [[], *rest[1:]]
+    return [*([] for _ in range(at)), _named_above(titles, table[at - 1]) if at else titles, *rest]
+
+
+def _title_cells(cells: list[str]) -> bool:
+    """Whether the filled cells of a row can be titles: texts, days, and two quantities or more that go up from left to right."""
+    from aid.review.price_tiers import says_quantity, whole
+
+    numbers = [cell for cell in cells if list_reading.without_days(cell).strip() and (normalize_number(cell) is not None or says_quantity(cell))]
+    starts = [whole(cell) if says_quantity(cell) else None for cell in numbers]
+    return len(starts) != 1 and None not in starts and all(one < other for one, other in zip(starts, starts[1:]))
+
+
+def _named_above(titles: list[str], above: list[str]) -> list[str]:
+    """A row of titles in which one stands more than once ("Prijs" under each customer level), or over columns that have a title in the row above it
+    alone, each of those with the title above it ("Zilver / Prijs"), which stands over the empty cells to its right too; unchanged when that does not tell
+    them apart."""
+    cell = lambda cells, place: cells[place].strip() if place < len(cells) else ""      # noqa: E731
+    wide = range(max(len(titles), len(above) if sum(1 for one in above if one.strip()) > 1 else 0))
+    spread, last = [], ""
+    for place in wide:                           # a title that is merged over the columns to its right counts for each that is named above it
+        last = cell(titles, place) or (last if cell(above, place) else "")
+        spread.append(last)
+    seen = [title.casefold() for title in spread]
+    group, named = "", []
+    for place, title in enumerate(spread):
+        group = cell(above, place) or group
+        named.append(_GROUP_JOIN.join(part for part in (group, title) if part) if title and seen.count(seen[place]) > 1 else titles[place] if place < len(titles) else "")
+    filled = [title.casefold() for title in named if title.strip()]
+    return named if len(set(filled)) == len(filled) else titles
+
+
+def _joined_down(table: list[list[str]]) -> list[list[str]]:
+    """A list whose first filled row and the one or two rows under it are one row of titles, read as one: group titles ("Prijs 2027") over
+    titles of their own ("bruto", "netto"), with the other titles (the item code) merged downwards, so empty in the rows below. Those rows
+    hold texts only, or quantities from low to high (1-9, 10-99, 100+), the last of them one under an empty cell of those above it, and nothing under
+    the item code."""
+    from aid.review import price_review as review
+
+    at = next((place for place, cells in enumerate(table) if any(cell.strip() for cell in cells)), None)
+    if at is None or at + 1 >= len(table):
+        return table
+    cell = lambda cells, place: cells[place].strip() if place < len(cells) else ""      # noqa: E731
+    codes = [place for place in range(len(table[at])) if review.key(cell(table[at], place)) in review.CODE]
+    lines = [table[at]]
+    for row in table[at + 1: at + 3] if codes else ():
+        if not any(one.strip() for one in row) or any(cell(row, place) for place in codes) or not _title_cells(row):
+            break
+        lines.append(row)
+    wide = range(max(map(len, lines)))
+    while len(lines) > 1 and not any(cell(lines[-1], place) and not any(cell(row, place) for row in lines[:-1]) for place in wide):
+        lines.pop()
+    if len(lines) == 1:
+        return table
+    groups, joined = [""] * (len(lines) - 1), []
+    for place in wide:
+        sub = cell(lines[-1], place)
+        groups = [cell(row, place) or (group if sub else "") for row, group in zip(lines, groups)]
+        joined.append(_GROUP_JOIN.join(part for part in (*groups, sub) if part))
+    return [*table[:at], joined, *([] for _ in lines[1:]), *table[at + len(lines):]]
 
 
 def _heading(table: list[list[str]]) -> bool:
@@ -621,10 +1066,10 @@ def _heading(table: list[list[str]]) -> bool:
     return first is not None and filled[first] == 1 and any(count > 1 for count in filled[first + 1:])
 
 
-def _title_row(path: Path) -> tuple[int, list[str]]:
+def _title_row(path: Path, options: ListOptions | None = None) -> tuple[int, list[str]]:
     """The first row of a price list that is not blank, with its number counted from 1, as the import finds the list's titles."""
-    _checked(path)
-    for number, cells in enumerate(list_table(path), 1):
+    _checked(path, LIST_SUFFIXES)
+    for number, cells in enumerate(list_table(path, options), 1):
         if any(cell.strip() for cell in cells):
             return number, cells
     raise ListRefused("empty")
@@ -638,9 +1083,11 @@ def checked_export(export: Path) -> None:
     _checked(Path(export))
 
 
-def _checked(path: Path) -> None:
-    if path.suffix.lower() not in EXPORT_SUFFIXES:
-        raise ListRefused("type")
+def _checked(path: Path, suffixes: tuple[str, ...] = EXPORT_SUFFIXES) -> None:
+    if path.suffix.lower() in OLD_EXCEL and suffixes is LIST_SUFFIXES:
+        raise ListRefused("old_excel")
+    if path.suffix.lower() not in suffixes:
+        raise ListRefused("list_type" if suffixes is LIST_SUFFIXES else "type")
     if path.stat().st_size == 0:
         raise ListRefused("empty")
 
@@ -663,12 +1110,22 @@ def refusal_text(error: ValueError, name: str, language: str, literal: Callable[
     if isinstance(error, ListRefused):
         if error.reason == "type":
             return strings["pricelist_refused:type"].format(name=name)
+        if error.reason == "list_type":
+            return strings["pricelist_refused:list_type"].format(name=name)
         if error.reason == "empty":
             return strings["files_refused:empty"].format(name=name)
         if error.reason == "sheets":
-            return sheets_text(error, language, literal)
+            return strings["pricelist_refused:sheets"].format(names=", ".join(literal(one) for one in error.names))
         if error.reason == "heading":
-            return strings["pricelist_refused:heading"]
+            return strings["pricelist_refused:heading"] + strings["pricelist_title_row_hint"]
+        if error.reason == "password":
+            return strings["pricelist_refused:password"].format(name=name)
+        if error.reason == "old_excel":
+            return strings["pricelist_refused:old_excel"].format(name=name)
+        if error.reason == "title_row":
+            return strings["pricelist_refused:title_row"].format(row=error.row)
+        if error.reason == "title_row_none":
+            return strings["pricelist_refused:title_row_none"].format(row=error.row)
         if error.reason == "hidden":
             return strings["exact_export_refused:hidden_sheet"]
         if error.reason == "double_column":

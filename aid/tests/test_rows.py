@@ -108,7 +108,7 @@ def test_page_css_holds_the_lane_constants_in_order():
     lanes that work at the same time change different lines of look.py. The round 2 layers and the buyer workspace styles follow."""
     from aid.tests.test_round2_frame import LANES as ROUND2
     joined = look.IA_TOKENS_CSS + "".join(getattr(look, name) for name in LANES)
-    assert look.PAGE_CSS.endswith(joined + "".join(getattr(look, name) for name in ROUND2) + look.BUYER_WORKSPACE_CSS)
+    assert (joined + "".join(getattr(look, name) for name in ROUND2) + look.BUYER_WORKSPACE_CSS) in look.PAGE_CSS     # later blocks may follow
     assert all(isinstance(getattr(look, name), str) for name in LANES)
     source = (REVIEW / "look.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
@@ -124,8 +124,8 @@ def test_page_css_holds_the_lane_constants_in_order():
         assert above.startswith("#") and "lane" in above.lower(), (name, above)
     for before, after in zip(LANES, LANES[1:]):
         assert where[after][0] - 1 - where[before][1] >= 5, (before, after)
-    [join, _round2] = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
-                       and node.target.id == "PAGE_CSS"]
+    [join, _round2, *_later] = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
+                                and node.target.id == "PAGE_CSS"]
 
     def names(node) -> list[str]:
         if isinstance(node, ast.BinOp):

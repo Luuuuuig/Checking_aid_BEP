@@ -168,15 +168,16 @@ def replayed_client(fail_first: int = 0):
     return Replayed
 
 
-def prepared_folder(tmp_path):
+def prepared_folder(tmp_path, scan_reading: bool = False):
     """A folder of the made-up set with its purchase orders filed and an empty inbox (aid.demo --prepare-only), switched to reader
-    "llm" in the test mode, as the owner switches it on the settings tab while the stand-in is on."""
+    "llm" in the test mode, as the owner switches it on the settings tab while the stand-in is on. The recorded answers of a scan are those to a
+    request without the text of its searchable copy, so `scan_reading` is off but where a test says otherwise."""
     from aid.demo import main as demo
     from aid.settings import load_settings
     out = tmp_path / "live"
     assert demo(["--out", str(out), "--prepare-only"]) == 0
     path = out / "settings.json"
-    path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"reader": "llm", "test_mode": True}), encoding="utf-8")
+    path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"reader": "llm", "test_mode": True, "scan_reading": scan_reading}), encoding="utf-8")
     return out, load_settings(path)
 
 
@@ -208,6 +209,24 @@ def test_a_pass_of_the_runner_reads_a_made_up_confirmation_and_a_made_up_scan_th
     assert len(results(settings, "250101")) == 1 and len(results(settings, "250105")) == 1
     sent = {hashlib.sha256(req.pdf).hexdigest() for req in Replayed.requests}
     assert sent == {hashlib.sha256((stand_in.MADE_UP_FOLDERS[0] / name).read_bytes()).hexdigest() for name in ("MU01_conf.pdf", "MU05_conf.pdf")}
+
+
+def test_a_made_up_scan_goes_to_the_service_with_its_own_bytes_while_scans_are_read_with_text_recognition(tmp_path, monkeypatch):
+    """With "Gescande documenten lezen" on, as it is by default, the request holds the text of the searchable copy too; the guard knows the
+    made-up scan by its bytes, so what is sent is still the scan itself and not the copy."""
+    import shutil
+    from aid.readers import ocr_text
+    from aid.runner import run_loop
+    if not ocr_text.usable():
+        pytest.skip("no text recognition here")
+    Replayed = replayed_client()
+    monkeypatch.setattr(stand_in, "AnthropicClient", Replayed)
+    out, settings = prepared_folder(tmp_path, scan_reading=True)
+    assert settings.scan_reading
+    shutil.copy(stand_in.MADE_UP_FOLDERS[0] / "MU05_conf.pdf", out / "inbox" / "250105_conf.pdf")
+    run_loop(build_deps(settings, ON), out / "STOP", poll_seconds=0, max_passes=1)
+    assert {hashlib.sha256(req.pdf).hexdigest() for req in Replayed.requests} == {
+        hashlib.sha256((stand_in.MADE_UP_FOLDERS[0] / "MU05_conf.pdf").read_bytes()).hexdigest()}
 
 
 def test_a_failure_of_the_service_lets_the_case_wait_for_the_next_pass(tmp_path, monkeypatch):

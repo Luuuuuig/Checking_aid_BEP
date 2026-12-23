@@ -20,6 +20,8 @@ writes its output to the case folder as steps/<nn>_<name>.json and records it in
                       (see "More nets of a scan"): the sum, the tax, the difference, the amount of each line and each total
     02_not_upright    written only when the setting scan_reading is on and a photo cannot be turned upright (see "More nets of a scan"):
                       the page, how it was turned and how its rows slope
+    02_one_reading    written only when a scan was read without an AI service that saw its picture (see "More nets of a
+                      scan"): the page, the reader and the item lines on the picture pages
     02_read_document  the supplier's document, the first input file of the case, as deps.reader reads it, the price basis of each
                       line of a confirmation settled (see "The price basis" below) and, with the setting pack_size_conversion on, its
                       pack sizes (see "The pack size" below)
@@ -115,7 +117,9 @@ total_disagrees finds that the confirmation prints the amount of every line and 
 total it prints and not the sum and the tax it prints (step 02_total_disagrees.json: the sum, the tax, the difference from the last total, each line's
 amount and each total with its row); C04 with the reason SCAN_UPRIGHT when not_upright finds, in the record of the copy, a page that text recognition
 could not turn upright: no box read from any page, or boxes still on their side after the turns, or rows that slope by more than MAX_SLANT (step
-02_not_upright.json). Each is an action of its own, in the order C01, C02, C03, C04, as I01 and C01 are: the first of the rules that hold the whole case
+02_not_upright.json); C05 with the reason SCAN_ALONE when one_reading finds that no AI service saw the picture of the scan: a layout template read its copy, or a
+service whose route takes no pictures was sent the text (LlmResponse.saw_pictures), so that no second reading stands beside the text recognition (step
+02_one_reading.json). C05 holds with the setting scan_reading off as well, for a case whose searchable copy was made before. Each is an action of its own, in the order C01, C02, C03, C04, C05, as I01 and C01 are: the first of the rules that hold the whole case
 takes every finding and each other stands alone, so that every reason has its review item, and nothing is written or asked, nothing leaves the list "In
 Exact invoeren", and the buyer checks the confirmation himself. Each step file is written, and recorded in the audit, only when its judge finds
 something, and removed when a run writes none. They run only with the setting scan_reading on, for a confirmation whose first file is the searchable
@@ -188,6 +192,18 @@ the document the case fails with the reader's own error, as without the setting,
 left is removed when this run writes none. With the setting off nothing of this happens, and the records are those of a run without
 it.
 
+Several documents about one order (package P32; aid/linked.py; the settings linked_confirmations and several_orders_to_buyer, off by
+default; with both off none of this happens and every record is what it was). Three more rules of the pipeline's own take the whole case,
+as G01 does, each with a REVIEW action that takes every finding and nothing written or asked: D01 (linked_confirmations) when the
+confirmation prints a date before that of another confirmation of the order that was handled already and shares an order line with it
+(step 02_older.json, written after the lines are matched; the runner finishes such a case as replaced when it holds the same values as
+the newer one); M01 (several_orders_to_buyer) when the whole text layer names another order that the store holds with an item code of it
+on the document (step 02_several_orders.json). With linked_confirmations on, the ASK actions are also made new before they are carried
+out (thin of aid/linked.py, step 06_linked.json): an item that another open case of the order asked already is a REVIEW action of the
+same rule with the reason "already asked in case <id> on <day>" ("asked and answered in case <id>" when the supplier answered it there), a
+"missing line" that another case matched is dropped, and an action left without items is gone. The withdraw of the open changes of the
+list "In Exact invoeren" by a confirmation also takes the changes that no mark says Exact holds (unentered); the step file names them.
+
 Entered values. The aid changes nothing in Exact: the buyer enters each change from the list "In Exact invoeren" and ticks it off,
 or the aid sees it in a newer print of the order (aid/execution/by_hand.py). Which version is selected never rests on those marks:
 select_version gets what the store gives, as step 01 holds it. Once the version is selected, the values that the marks say Exact
@@ -238,6 +254,28 @@ keeps its other items, and is left out only when K01 took all of them (its item 
 No other action changes, so that R01 stays last. Where the whole case goes to the buyer (a rule above, or R11 of the routing), its
 one action keeps every finding and K01 makes none; the review page names the doubt by the line. The decision of K01 in the audit
 also holds the price basis of each line in doubt, as step 02 holds it.
+
+A standard charge (the setting standard_charges of aid/settings.py, off by default; the owner's rule of 9 December 2026, "the carriage and packing
+fee is standard so when it happens we just add it to exact (always) without asking"; aid/charges.py holds the rule itself and its words). A line of a
+confirmation that the order lacks, which the comparison reports as an extra line, and whose every word is a charge word, a cost word or a filler (a
+bare ambiguous word such as "Transport" counts when the line prints no item code), is a charge, and the aid itself never asks the supplier about it.
+When it prints no quantity or 1 and one amount read without doubt (a unit price or a net price on its row, else the one amount of its row), in the
+currency of the order, and its item code, when it prints one, is none of the order's, and the order holds no line of the same kind, the pipeline's
+own rule X01 takes it out of the ASK action of R07 (or out of its REVIEW action "messages off for this supplier"), which keeps its other items and is
+left out when none is left, as K01 does after the routing, and prepares it as an AUTO action of X01 with the operation po_line_add: the order, the
+description, the quantity 1 and the amount, a row "Regel toevoegen" of the list "In Exact invoeren" (aid/execution/by_hand.py, ADD_KIND). R01,
+which the routing makes last and which depends on the other actions, is made again: with nothing else open the case closes by itself, as with a
+price within the limits. A line of 0,00 needs nothing, and is only left out. On a PO above the authorization the action is R10 as that of a price
+change is, and with a limit set and the PO's total unknown a REVIEW action of R10; the request to the approver names the new line. A line above
+standard_charge_max is a REVIEW action of X01. When the words fit and something else does not, the line leaves the question all the same and is a
+REVIEW action of X01 for the buyer with the reason "standard charge to check: <cause>", the cause one of currency, quantity, amount, negative,
+order line and list (a list "In Exact invoeren" that cannot be read): nothing is prepared, except that "Overnemen" on the cause "order line" adds the
+line. A line whose words do not say it is a charge stays a question. A charge that the list holds a line of already, from another case, is settled
+(the same amount on a shared order line: an AUTO action without operation) or a REVIEW action of X01 for the buyer (HELD); see aid/charges.py.
+Before X01 the open rows "add this line" that this confirmation takes the place of, its own included, leave the list when its reading asks them no
+longer (outdated_charges; aid/charges.py says which). Nothing of this happens for a cart, for a case whose document is in doubt and so goes to the
+buyer as a whole (a rule above: its freight stays a point of its own) or with the setting off, whose records are what they were. A case of a new
+supplier (R11) takes a clean charge over when it closes. A case made from a try-out writes only what a try-out writes.
 
 Two order lines confirmed as one line (package P31, Task 13; the setting combined_lines of aid/settings.py, off by default). A supplier may
 confirm the order lines 1 and 2 of one article on one line, with the sum of their quantities ("verdicht"): the frozen matching reads such a
@@ -323,7 +361,8 @@ Execution carries out the actions in their order, so that R01, the routing's las
   a look in Exact (<the write>)",
   without an entry and without a line in the write log, so that a PO is never confirmed (R01's set_status) over a correction that
   was not made. An R10 action then sends its request to the approver to approve the PO again (template "reapproval",
-  render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none.
+  render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none. With
+  plain_messages on the case sends one request, after its last write, that names the changes of all its R10 actions.
 - An ASK action sends its question to the supplier (render of aid/messaging), to the address settings.supplier_emails gives the PO's
   supplier, or, with sender_as_supplier_address and none there, to the sender the case kept (supplier_address; its record then
   holds "address_from": "sender"), the buyer in copy; its table shows each item's PO lines as the routing joins them ("1, 2"), with the item code and the
@@ -444,7 +483,9 @@ import traceback
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
+from email import policy as email_policy
+from email.parser import BytesParser
 from email.utils import getaddresses, parseaddr
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -452,40 +493,48 @@ from typing import Literal, NamedTuple
 import pydantic
 from pydantic import BaseModel, SkipValidation
 
+from aid.durable import sync
+from aid import linked
 from aid.audit import AUDIT_FILE, Audit
+from aid.charges import (AT_CLOSE, RULE_ID as CHARGE_RULE, charge_checks, charge_flags, charge_key, classify, held_changes, kinds_of, norm_code,
+                         outdated, plan, standard_charges)
 from aid.case import Case, _write_json, load_case        # _write_json: the audit record is rewritten whole or not at all, as audit.py does
 from aid.combined_lines import Combined, match_parts, split_combined
 from aid.comparison import Field, Findings, Flag, Uncompared, compare
 from aid.decider import Decider, Decision, DecisionAnswer, LlmDecider, decision_request
 from aid.execution.by_hand import FIELDS as LIST_FIELDS
 from aid.execution.by_hand import FOLDER as LIST_FOLDER
-from aid.execution.by_hand import as_entered, filed_of, reconcile, withdraw
+from aid.execution.by_hand import WITHDRAWN, as_entered, filed_of, mark, reconcile, withdraw
 from aid.execution.ops import WriteOp
 from aid.execution.writer import LOG_FILE, WriteLog, WriteLogEntry, Writer, WriterError, outcome_not_known
 from aid.matching import MatchResult, match_lines
 from aid.own_words import pair_own_words
-from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, REPLIES, SENT_FILE, TEST_MODE, EndedWait, HandOverUnconfirmed, Mailer, Message,
-                           NotOwnAddress, SentRecord, decision_lines, due_reminders, ended_waits, escalation_line, file_reply, kind_of,
-                           named_ids, outstanding_questions, record_escalation, record_follow_up, record_sent, render, render_question,
-                           render_reapproval, render_reminder, sent_questions)
+from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, REPLIES, SENDING_FILE, SENT_FILE, TEST_MODE, EndedWait, Mailer, Message, NotOwnAddress,
+                           SentRecord, decision_lines, doubtful_sends, due_reminders, ended_waits, escalation_line, file_reply, hand_over, kind_of, may_have_sent,
+                           named_ids, note_outcome, outstanding_questions, record_escalation, record_follow_up, render_ask, render_question,
+                           render_reapproval, render_reminder, repair_unrecorded, sent_questions, sent_with_token, sentences,
+                           settle_unfinished, supplier_language, unfinished_sends, unrecorded_sends)
+from aid.messaging.working_days import wait_days      # the wait in working days, with the days the settings say do not count
 from aid.messaging import _past      # whether a moment is past another, a time without a zone being local time, as the waits compare them
 from aid.po_store import PoStore, PoVersion
 from aid.proven_amounts import prove_by_total, settle_transport, unproven_values
-from aid.readers import pack_size
+from aid.readers import pack_size, reading_proof
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.cut_off import CutOff, cut_off
 from aid.readers.llm_client import LlmResponse, ReaderError
 from aid.readers.ocr_text import ocr_record
 from aid.readers.order_check import VERSION as CHECK_VERSION
 from aid.readers.order_check import question_request
+from aid.readers.notes import NOTES_STEP, Note, apply_seen, digest_words, find_notes, program_sentence, read_seen, write_seen
 from aid.readers.pdf_text import extract_lines, extract_rows
 from aid.readers.price_basis import fill_po_basis, settle
-from aid.readers.scan_nets import NotUpright, ReadBadly, TotalDisagrees, not_upright, read_badly, total_disagrees
+from aid.readers.scan_nets import NotUpright, OneReading, ReadBadly, TotalDisagrees, not_upright, one_reading, read_badly, total_disagrees
 from aid.readers.supplier_llm import reading_request
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template
-from aid.routing import (NO_VERSION, RULE_SETTINGS, Action, CaseContext, MessageSpec, findings_by_id, route,
+from aid.routing import (NO_VERSION, RULE_SETTINGS, Action, CaseContext, findings_by_id, route,
                          _shown)                 # _shown: a value as the routing's questions show it
-from aid.routing import _id_order, _uncompared_ids    # the order of the finding ids in an action, as the routing gives it
+from aid.routing import _id_order, _Rules, _uncompared_ids    # the order of the finding ids in an action, as the routing gives it
+from aid.safe_mode import INVENTED_STEP, LINE_CHANGED, LINE_UNJUDGED, MODE_FAULT, S05, TEXT_TOTAL, UNPROVEN_STEP, asks_for_a_check, changed_actions, doubt_actions, named_order, other_order, unproven_actions, whole_rules
 from aid.schema import DocLine, DocValue, Document
 from aid.settings import Settings
 from aid.tryout_mark import NOTHING_SENT, TRYOUT_NOT_SENT, case_is_tryout, mark_for_sending, tryout_case, tryout_writer
@@ -512,6 +561,8 @@ LOOKS = (NOT_VERIFIED, NOT_SURE)                 # the reasons of an item that a
 NOT_APPLIED = "not applied: an earlier write failed"
 NOT_APPLIED_LOOK = "not applied: an earlier change waits for a look in Exact"      # the same behind an item of LOOKS: no write failed
 CUT_OFF = "run cut off after writes: check the write log"     # the review item of a case whose run was cut off after a write or a message
+MAY_HAVE_LEFT = "message may have left: look in Sent items"      # the review item of a message announced and never settled (a stop in its send)
+NOT_RECORDED = "message sent but not recorded: look in Sent items"      # the review item of a message that left and whose record cannot be written
 ANSWERED = "supplier answered: read the reply"   # the review item of a case whose supplier replied
 NO_QUESTION = "no question is open"              # the review item of a case that waited while no question of it was out (end_empty_waits)
 BUYER_RULE = "B01"                               # the rule id of the buyer's decisions on the review page (aid/review/close.py)
@@ -534,6 +585,7 @@ SCAN_CUT_STEP = "02_cut_off.json"                # the step file of a scan judge
 SCAN_DARK_RULE, SCAN_DARK, SCAN_DARK_STEP = "C02", "scan read badly: most lines of a page are below the confidence threshold", "02_read_badly.json"
 SCAN_TOTAL_RULE, SCAN_TOTAL, SCAN_TOTAL_STEP = "C03", "scan lines do not add up to the printed total", "02_total_disagrees.json"
 SCAN_UPRIGHT_RULE, SCAN_UPRIGHT, SCAN_UPRIGHT_STEP = "C04", "scan cannot be turned upright", "02_not_upright.json"
+SCAN_ALONE_RULE, SCAN_ALONE, SCAN_ALONE_STEP = "C05", "scan read once: no AI service saw the picture", "02_one_reading.json"
 BASIS_RULE = "K01"                               # the pipeline's own rule of a price basis in doubt: the price items R09 had for it
 BASIS_DOUBT = "price basis in doubt"             # the reason of that rule, which the review page and the digest label
 UNVERIFIED_SOURCE = "unreadable or unverified source"     # the comparison's reason of a value marked uncertain, as a basis in doubt is
@@ -614,6 +666,17 @@ class Deps(BaseModel, arbitrary_types_allowed=True):
     # reader (llm_lines_reader of aid/runner.py). None for a reader that asks no service (the parser, the cart reader, a recorded
     # reader): nothing is asked then, whatever the setting says.
     lines_reader: Callable[..., tuple[Document, LlmResponse]] | None = None
+    # True when the host runs the case again later when a file of it is held by another program longer than the aid waits (the runner
+    # counts the tries): a PermissionError of a run that wrote and sent nothing is then raised as HeldByAnother, and the case keeps no
+    # result. False for every other caller: such a run fails as before.
+    retry_held: bool = False
+    # Whether a case no longer counts as holding its document or the questions about it, since it cannot be read (aid/runner.py, _gone):
+    # set by the runner while it has noted such a case; None otherwise, and nothing more is read then.
+    unreadable: Callable[[Case], bool] | None = None
+    # Asks the AI service of `reader` for the text of a message to the supplier, with the setting ai_messages on (aid/messaging/ai_text.py):
+    # the request gives the response. Only the review page calls it, after the buyer's press; the runner never does. None for a reader that
+    # asks no service: the page then offers nothing.
+    message_writer: Callable[..., LlmResponse] | None = None
 
 
 class ReviewItem(BaseModel):
@@ -630,6 +693,9 @@ class ReviewItem(BaseModel):
     # The question whose bounce or silence the item reports (escalate_pending), by its message id: on the item of a question the
     # run asked itself the buyer can ask again (asked_by_the_run). None otherwise, and then left out of the JSON.
     question: str | None = pydantic.Field(default=None, exclude_if=lambda value: value is None)
+    # The announcement (sending.jsonl) of the message that may have left and that this item asks about, by its token: on such an
+    # item the buyer says it is in Sent items or has it sent (doubtful_sends of aid/messaging). None otherwise, and then left out.
+    announced: str | None = pydantic.Field(default=None, exclude_if=lambda value: value is None)
     # True once the message the item reports as not sent was sent after all, or no item asks it any more (aid/review/close.py,
     # ruling C7 of the clean-up of Task 44): the item is done, and the review page and the digest leave it out. Left out of the
     # JSON while false.
@@ -682,7 +748,12 @@ def run_case(case: Case, deps: Deps, rerun: bool = False) -> CaseResult:
 def _cut_off_after_writes(case: Case) -> bool:
     """Whether an earlier run of the case wrote or sent something: its write log holds a line, or messages/sent.jsonl exists."""
     log = case.root / LOG_FILE
-    return (case.root / MESSAGES / SENT_FILE).exists() or (log.is_file() and bool(log.read_bytes().strip()))
+    return (case.root / MESSAGES / SENT_FILE).exists() or may_have_sent(case) or (log.is_file() and bool(log.read_bytes().strip()))
+
+
+class HeldByAnother(Exception):
+    """A run that wrote and sent nothing stopped because another program holds a file of its case (a PermissionError, which
+    __cause__ is). The case keeps no result and no audit record of the attempt; the host runs it again later (Deps.retry_held)."""
 
 
 class _Run:
@@ -699,6 +770,7 @@ class _Run:
         self.by_id: dict[str, Flag | Uncompared] = {}
         self.supplier: str | None = None
         self.po_lines: dict[str, DocLine] = {}   # the lines of the selected version by line id, which a question's table shows
+        self.po_currency = self.doc_currency = None     # the currency of the order and of the document, for the sentences of plain_messages
         # the lines of the document by line id, the last of an id that repeats as the comparison takes them, whose price bases K01 reads
         self.doc_lines: dict[str, DocLine] = {}
         self.listed = False                          # the list "In Exact invoeren" was read for the selected version (entered)
@@ -708,10 +780,27 @@ class _Run:
         self.scan_dark: ReadBadly | None = None      # a page of a scan is read badly: the case goes to the buyer (SCAN_DARK_RULE)
         self.scan_total: TotalDisagrees | None = None    # the lines of a scan do not reach its printed total: the case goes to the buyer (SCAN_TOTAL_RULE)
         self.scan_turned: NotUpright | None = None   # a photo cannot be turned upright: the case goes to the buyer (SCAN_UPRIGHT_RULE)
+        self.scan_alone: OneReading | None = None    # a scan whose picture no AI service saw: one reading, not two (SCAN_ALONE_RULE)
+        self.saw_pictures: bool | None = None        # whether the AI service that read the document sees pictures (LlmResponse.saw_pictures)
+        self.other_orders: list[str] = []            # other orders the document names (several_orders_to_buyer): the case goes to the buyer (M01)
+        self.taken: list[dict] = []                  # the open changes of the list this case took off (linked_confirmations): step 06_linked.json
+        self.older: tuple | None = None              # a confirmation handled already that prints a later date (linked_confirmations): D01
+        self.at_close: dict[str, str] = {}           # the standard charges of a case that goes whole to the buyer, flag id -> amount (AT_CLOSE)
         self.combined: list[Combined] = []           # the lines of the confirmation that were split into one part for each order line
         # the values a review item of a line that kept "total only" shows, by the line's id and its order line's (proven_by_amounts)
         self.unproven: dict[tuple[str, str], tuple[DocValue, DocValue]] = {}
         self.order_match: MatchResult | None = None  # the pairs of the check with the order in hand, when it gave the document
+        self.not_found: list[dict] = []               # the safe mode: the values of the check that stand on no row (step 02_unproven), see aid/safe_mode.py
+        self.read_document_reference: str | None = None   # the order number the document prints, for the safe mode
+        self.notes: list[Note] = []                  # what the confirmation says outside its lines (step 02_notes), shown and never acted on
+        self.program: Note | None = None             # the safe mode: a sentence addressed to a program that reads the document (S04)
+        self.no_text = False                         # the safe mode: the document has no text layer (S05)
+        self.not_printed: list[str] = []             # the safe mode: the lines of the check that the page does not hold
+        self.answer_lines: list[dict] = []           # the safe mode: the lines of the answer of the check, for their notes (S07)
+        self.unread_rows: list[dict] = []            # the safe mode: the rows of the confirmation that no line of the check read (S06)
+        self.changed_rows: list[dict] = []           # the safe mode: the lines that a sentence of the confirmation changes (S08)
+        self.faults: list[str] = []                  # the safe mode: faults of the mode itself, which hold the whole case
+        self.held_safe: list[tuple[str, str]] = []   # the safe mode: its rules that hold back the whole case, as (rule, reason)
         self.ctx: CaseContext | None = None
         self.actions: list[Action] = []
         self.entries: list[WriteLogEntry] = []
@@ -731,6 +820,8 @@ class _Run:
             self.settle_unsent(failed=False)
             status, error = self.status(), None
         except Exception as exc:
+            if self.deps.retry_held and isinstance(exc, PermissionError) and not (self.entries or self.messages or _cut_off_after_writes(self.case)):
+                raise HeldByAnother(f"{type(exc).__name__}: {exc}") from exc
             self.settle_unsent(failed=True)
             status, error = "failed", f"{type(exc).__name__}: {exc}" + (f" (write: {self.writing})" if self.writing else "")
             traced = not isinstance(exc, (ReaderError, WriterError)) or exc.__cause__ is not None
@@ -739,7 +830,7 @@ class _Run:
         result = CaseResult(case_id=self.case.case_id, status=status, version=self.version, findings=self.findings, actions=self.actions,
                             write_entries=self.entries, messages=self.messages, review_items=self.review_items,
                             digest_line=_digest_line(self.case.po_number, self.supplier, status, self.entries, self.settings.language,
-                                                     self.case.kind),
+                                                     self.case.kind) + digest_words(self.notes, self.settings.language),
                             error=error, supplier=self.supplier, unsent=self.pending)
         try:
             self.end(8, result)
@@ -766,6 +857,11 @@ class _Run:
         except (OSError, ValueError, KeyError, TypeError):
             self.supplier = None
         self.review(CUT_OFF, None)
+        if unfinished_sends(self.case):          # a message was announced and has no outcome: it may have left
+            settle_unfinished(self.case, self.deps.clock())
+            for token in doubtful_sends(self.case) or [None]:       # an item for each, so that the buyer decides each message
+                self.review(MAY_HAVE_LEFT, None)
+                self.review_items[-1] = self.review_items[-1].model_copy(update={"announced": token})
         self.begin("result")
         result = CaseResult(case_id=self.case.case_id, status="review", version=None, findings=None, actions=[], write_entries=self.entries,
                             messages=[], review_items=self.review_items,
@@ -797,12 +893,21 @@ class _Run:
         else:
             doc = _settled(self.read(versions[-1:] if self.case.kind == "cart" else versions), self.case.input_files[0])
             doc = _packed(doc, self.case.input_files[0], self.settings)
+        if self.settings.safety_mode and self.order_match is not None:     # the safe mode: the net of an incomplete reading holds for the check too
+            self.incomplete = len(_left_out(doc, _po_codes(versions), _text_layer(self.case.input_files[0])))
         self.doc_lines = {line.line_id: line for line in doc.lines}
+        self.read_document_reference = doc.po_reference.value or doc.po_reference.text
+        self.doc_currency = doc.currency.value
+        self.notes = self.outside_lines(doc) if self.settings.confirmation_notes else []
+        self.program = self.guard("program", self.program_in_text) if self.settings.safety_mode else None
         self.end(2, doc)
         self.scan_cut = self.cut_scan(versions, doc)    # a scan whose item lines stop at the edge of its page is left to the buyer (SCAN_CUT_RULE)
         self.scan_dark = self.dark_scan(versions, doc)  # so is one whose page is read badly (SCAN_DARK_RULE),
-        self.scan_total = self.total_scan(doc)          # one whose lines do not reach its printed total (SCAN_TOTAL_RULE)
-        self.scan_turned = self.turned_scan()           # and a photo that cannot be turned upright (SCAN_UPRIGHT_RULE)
+        self.scan_total = self.guard("total", lambda: self.total_scan(doc)) if self.settings.safety_mode else self.total_scan(doc)          # one whose lines do not reach its printed total (SCAN_TOTAL_RULE)
+        self.scan_turned = self.turned_scan()           # a photo that cannot be turned upright (SCAN_UPRIGHT_RULE)
+        self.scan_alone = self.alone_scan(versions, doc)    # and a scan whose picture no AI service saw beside the text recognition (SCAN_ALONE_RULE)
+        if self.settings.several_orders_to_buyer:       # a document of more than one order (M01), see aid/linked.py
+            self.other_orders = linked.other_orders(self)
 
         self.begin("version")
         self.version = select_version(doc, versions[-1:] if self.case.kind == "cart" else versions, self.decider)
@@ -815,6 +920,7 @@ class _Run:
         self.begin("entered")
         po = self.entered(po)                        # from here on the version as Exact holds it by the marks of the list
         self.po_lines = {line.line_id: line for line in po.document.lines} if po is not None else {}
+        self.po_currency = po.document.currency.value if po is not None else None
 
         self.begin("match")
         doc, self.combined = self.combine(doc, po)   # a line that states the sum of several order lines is split (step 04_combined)
@@ -829,6 +935,8 @@ class _Run:
         if match is not None and self.case.kind == "confirmation" and self.order_match is None:   # a free-text PO line and its answer in the supplier's own words
             match = pair_own_words(match, doc, po.document, self.decider)
         self.end(4, match if match is not None else {"skipped": NO_VERSION})
+        if self.settings.safety_mode and self.order_match is None and match is not None and doc.reader.startswith("llm:"):
+            doc = self.guard("reading proof", lambda: self.prove_reading(doc, po, match), doc)   # the safe mode on the reading path
 
         self.begin("compare")
         compared = self.po_basis(po)                 # the version as the comparison reads it, `po` itself as it is for the rest
@@ -837,6 +945,9 @@ class _Run:
         if po is not None:
             self.findings = compare(match, read, compared, self.case.kind).model_copy(update={"version": self.version.version})
         self.end(5, self.findings if self.findings is not None else {"skipped": NO_VERSION})
+        if self.settings.linked_confirmations and self.case.kind == "confirmation":     # older than one handled already (D01), once matched
+            self.older = linked.older(self, doc)
+        self.held_safe = self.guard("whole rules", self.safe_whole, []) if self.settings.safety_mode else []                  # the safe mode: S02 to S06 (aid/safe_mode.py)
         self.withdrawn(po)
 
         self.begin("route")
@@ -845,13 +956,19 @@ class _Run:
         self.ctx = ctx = self.context(po)
         self.actions = route(findings, ctx, self.settings)
         guessed = GUESSED_CART if self.case.kind == "cart" else GUESSED_PO
-        whole = [(INCOMPLETE_RULE, incomplete_reason(self.incomplete))] if self.incomplete else []   # lines left out: the buyer reads it
+        whole = [(linked.OLDER_RULE, self.older[0])] if self.older else []                        # older than one handled: it takes nobody's place
+        whole += [(INCOMPLETE_RULE, incomplete_reason(self.incomplete))] if self.incomplete else []   # lines left out: the buyer reads it
         whole += [(SCAN_CUT_RULE, SCAN_CUT_OFF)] if self.scan_cut else []                        # a scan cut off: lines are not on it
         whole += [(SCAN_DARK_RULE, SCAN_DARK)] if self.scan_dark else []                         # a page read badly: it cannot be trusted
-        whole += [(SCAN_TOTAL_RULE, SCAN_TOTAL)] if self.scan_total else []                      # the lines found do not reach the printed total
+        if self.scan_total:                                                                      # the lines found do not reach the printed total
+            whole += [(SCAN_TOTAL_RULE, f"{TEXT_TOTAL}: {self.scan_total.difference}" if self.scan_total.text_layer else SCAN_TOTAL)]
         whole += [(SCAN_UPRIGHT_RULE, SCAN_UPRIGHT)] if self.scan_turned else []                 # a photo that cannot be turned upright
+        whole += [(SCAN_ALONE_RULE, SCAN_ALONE)] if self.scan_alone else []                      # a scan with one reading instead of two
+        whole += [(linked.SEVERAL_RULE, linked.SEVERAL + ", ".join(self.other_orders))] if self.other_orders else []   # more than one order
         whole += [(GUESSED_RULE, guessed)] if _guessed(self.case) else []                         # a guessed PO: the buyer checks it
         whole += [(UNREAD_RULE, UNREAD_LIST)] if self.unread else []                              # no list: the aid does not know what Exact holds
+        whole += self.held_safe
+        self.guard("invented", lambda: self.invented(findings)) if self.settings.safety_mode else self.invented(findings)   # the safe mode: nothing is asked about a line the page does not hold (S03)
         if whole:                                    # the whole case goes to the buyer (see the module docstring)
             finding_ids = [flag.flag_id for flag in sorted(findings.flags, key=_id_order)] + _uncompared_ids(findings)
             unversioned = [Action(route="REVIEW", rule_id="R09", finding_ids=[], reason=NO_VERSION)] if findings.version is None else []
@@ -860,6 +977,28 @@ class _Run:
                             *unversioned]
         else:                                        # a price basis in doubt goes to the buyer under K01 (see the module docstring)
             self.actions = _basis_in_doubt(self.actions, findings, self.doc_lines)
+            if self.settings.safety_mode:                                                    # the safe mode: S01 per value not found on its row
+                self.actions = self.guard("unproven", lambda: unproven_actions(self.actions, findings, self.not_found), self.actions)
+            kin, charges_taken = self.outdated_charges(findings, doc, po, match)             # the rows this reading no longer asks
+            self.actions = standard_charges(self.actions, findings, ctx, self.settings, self.doc_lines, self.po_lines,       # X01, with the setting on
+                                            doc.currency.value, po.document.currency.value if po is not None else None, self.case.case_id,
+                                            {line_id for pair in match.pairs for line_id in pair.po_line_ids} if match is not None else set(),
+                                            tryout_case(self.case), kin)
+            if any(action.rule_id == "R11" for action in self.actions):      # a new supplier: the routing sends the whole case to the buyer
+                self.at_close = self.charges_for_the_close(findings, doc, po, match, kin)
+            if charges_taken and not self.settings.linked_confirmations:
+                linked.record_taken(self)
+            if self.settings.linked_confirmations and self.case.kind == "confirmation":     # no question twice, no line another document confirms
+                self.actions = self.entered_charges_gone(findings, doc, po, match, kin, self.actions)
+                self.actions = linked.thin(self, findings, self.actions)
+                linked.record_taken(self)                # the rows this case took off the list stand in the same step file
+            if self.settings.safety_mode:                                                    # the safe mode: S07 and S08 for a line in doubt
+                self.actions = self.guard("doubted lines", lambda: self.doubted_lines(findings, match, self.actions), self.actions)
+        if self.faults:                              # the safe mode: a fault of the mode itself holds the whole case and nothing is asked or written
+            if not any(action.reason == MODE_FAULT for action in self.actions):
+                self.actions = [Action(route="REVIEW", rule_id=S05, reason=MODE_FAULT,
+                                       finding_ids=[flag.flag_id for flag in sorted(findings.flags, key=_id_order)] + _uncompared_ids(findings))]
+            self.audit.step("safe_mode_fault", {"faults": self.faults}, 0.0)
         self.by_id = findings_by_id(findings)
         for action in self.actions:
             self.audit.decision(action.rule_id, _thresholds(action, ctx, self.settings), self.inputs(action, ctx), action.route)
@@ -869,6 +1008,187 @@ class _Run:
         self.execute()
         self.end(7, {"write_entries": [entry.model_dump(mode="json") for entry in self.entries], "messages": self.messages,
                      "review_items": [item.model_dump(mode="json") for item in self.review_items]})
+
+    def prove_reading(self, doc: Document, po: PoVersion, match: MatchResult) -> Document:
+        """The safe mode on a confirmation that the LLM reader read: the values that are not found on their rows are marked uncertain, step 02 is
+        written again with them, and what rules S01, S03, S05, S06 and S08 need is kept, as the check with the order in hand keeps it."""
+        if self.case.kind != "confirmation" or not self.case.input_files:
+            return doc
+        proven, record = reading_proof.prove(doc, po.document, match, self.case.input_files[0], set(self.doc_lines))
+        self.not_found, self.not_printed, self.no_text = record["unproven"], record["not_printed"], record["no_text"]
+        self.unread_rows, self.changed_rows, self.answer_lines = record["unread_rows"], record["changed_rows"], record["answer_lines"]
+        if self.not_found:
+            self.doc_lines = {line.line_id: line for line in proven.lines}
+            self.case.write_step(2, "read_document", proven)
+            self.case.write_step(2, "unproven", self.not_found)
+            self.audit.step("unproven", {"unproven": self.not_found}, 0.0)
+        return proven
+
+    def doubted_lines(self, findings: Findings, match: MatchResult | None, actions: list[Action]) -> list[Action]:
+        """The actions with those of S08 and S07 (aid/safe_mode.py): S08 for each line that a sentence of the confirmation changes, S07 for each
+        other line of the answer of the check that is paired with an order line and whose note asks for a check. The lines of the answer are numbered
+        as check_document numbers them, a missing one left out. When either takes an
+        update away, the operations of the case (R01) are made again, as they depend on the other actions."""
+        if match is None or not self.answer_lines:
+            return actions
+        ordered = {doc_id: pair.po_line_ids for pair in [*match.pairs, *match.uncertain] for doc_id in pair.doc_line_ids}
+        doubts, held = [], {}
+        items = [*((flag.flag_id, flag) for flag in findings.flags), *zip(_uncompared_ids(findings), findings.uncompared)]
+        present = [entry for entry in self.answer_lines if entry.get("status") != "missing"]
+        changed = {one["line"]: one["sentence"] for one in self.changed_rows}
+        unjudged = {one["line"] for one in self.changed_rows if not one.get("sure", True)}
+        for number, entry in enumerate(present, 1):
+            doc_id = entry.get("doc_id") or str(number)
+            if doc_id not in ordered or not (doc_id in changed or asks_for_a_check(entry.get("note"))):
+                continue
+            held[doc_id] = [finding_id for finding_id, item in items
+                            if doc_id in item.doc_line_ids or set(ordered[doc_id]) & set(item.po_line_ids)]
+            if doc_id not in changed:
+                doubts += [(po_id, doc_id, entry["note"]) for po_id in ordered[doc_id]]
+        after = actions
+        for said, group in ((LINE_CHANGED, set(changed) - unjudged), (LINE_UNJUDGED, unjudged)):
+            after = changed_actions(after, [(po_id, doc_id, sentence) for doc_id, sentence in changed.items() if doc_id in group and doc_id in ordered
+                                            for po_id in ordered[doc_id]], held, said)
+        after = doubt_actions(after, doubts, held)
+        if after == actions:
+            return actions
+        rest = [action for action in after if not (action.route == "AUTO" and action.rule_id == "R01")]
+        return rest + _Rules(findings, self.ctx, self.settings).case_operations(rest)
+
+    def outdated_charges(self, findings: Findings, doc: Document, po: PoVersion | None, match: MatchResult | None) -> tuple[set[str], bool]:
+        """With the setting standard_charges on, the cases this confirmation takes the place of (linked.superseded) and, taken off the list and kept
+        in self.taken, the open rows "add this line" of theirs and its own that this reading no longer asks (outdated of aid/charges.py). The
+        second value says whether a row left. Nothing for a case that is not compared with the list read; a list that cannot be read or written
+        keeps its rows."""
+        if not self.settings.standard_charges or self.case.kind != "confirmation" or po is None or match is None or not self.listed:
+            return set(), False
+        root, prepared = Path(self.settings.cases_root), Path(self.settings.cases_root) / LIST_FOLDER
+        kin = linked.superseded(root, self.case, self.settings, self.version.version, {line for pair in match.pairs for line in pair.po_line_ids})
+        codes = [norm_code(line.item_code.value or line.item_code.text) for line in self.po_lines.values()]
+        found = [classify(flag, self.doc_lines, codes, self.po_lines, self.settings, doc.currency.value, po.document.currency.value)
+                 for flag in findings.flags]
+        left = False
+        try:
+            for change in outdated(prepared, self.case.po_number or "", self.case.case_id, kin, [one for one in found if one is not None],
+                                   self.settings.standard_charge_words, tryout_case(self.case)):
+                if mark(prepared, change.ids, WITHDRAWN, self.deps.clock(), by=f"case {self.case.case_id}") > 0:
+                    left = True
+                    self.taken.append({"kind": change.kind, "line_id": change.line_id, "article_code": change.article_code,
+                                       "old_value": change.old_value, "new_value": change.new_value, "cases": change.case_ids}
+                                      | ({"why": "charge"} if self.settings.linked_confirmations else {}))
+        except OSError:
+            pass
+        return kin, left
+
+    def entered_charges_gone(self, findings: Findings, doc: Document, po: PoVersion | None, match: MatchResult | None, kin: set[str],
+                             actions: list[Action]) -> list[Action]:
+        """The actions with a point for the buyer for each charge that a case this one takes the place of put on the list and that was
+        entered in Exact, when this reading has no charge of its words or kind (one of another amount has its own point, HELD of
+        aid/charges.py). R01 is made again, as it depends on the other actions."""
+        if not self.settings.standard_charges or po is None or match is None or not self.listed:
+            return actions
+        codes = [norm_code(line.item_code.value or line.item_code.text) for line in self.po_lines.values()]
+        found = [classify(flag, self.doc_lines, codes, self.po_lines, self.settings, doc.currency.value, po.document.currency.value)
+                 for flag in findings.flags]
+        words = self.settings.standard_charge_words
+        try:
+            held = held_changes(Path(self.settings.cases_root) / LIST_FOLDER, self.case.po_number or "", tryout_case(self.case))[0]
+        except OSError:
+            return actions
+        gone = [Action(route="REVIEW", rule_id=CHARGE_RULE, finding_ids=[], setting="standard_charges",
+                       reason=f"{linked.ENTERED_GONE}{change.new_value}|{change.description}|{change.case_ids[-1]}")
+                for change in held if change.state in ("entered", "seen") and set(change.case_ids) <= kin - {self.case.case_id}
+                and not any(one is not None and (charge_key(one.description) == charge_key(change.description)
+                                                 or kinds_of(one.description, words) & kinds_of(change.description, words)) for one in found)]
+        if not gone:
+            return actions
+        rest = [action for action in actions if not (action.route == "AUTO" and action.rule_id == "R01")] + gone
+        return rest + _Rules(findings, self.ctx, self.settings).case_operations(rest)
+
+    def charges_for_the_close(self, findings: Findings, doc: Document, po: PoVersion | None, match: MatchResult | None,
+                              kin: set[str] = frozenset()) -> dict[str, str]:
+        """The standard charges of a case that goes to the buyer as a whole (see "A standard charge" in the module docstring): flag id -> the amount,
+        for the extra lines that are charges, when another finding is left for the buyer to decide (else the buyer still has this one item to
+        close the case with). Their review items are settled, so that they are no point of their own, and the close takes the lines over."""
+        found = charge_flags(findings, self.doc_lines, self.po_lines, self.settings, doc.currency.value,
+                             po.document.currency.value if po is not None else None) if self.case.kind == "confirmation" and not tryout_case(self.case) else {}
+        if found:                                    # only a clean charge settles by itself: a line in doubt of any cause is the buyer's point
+            causes = charge_checks(findings, self.doc_lines, self.po_lines, self.settings, doc.currency.value,
+                                   po.document.currency.value if po is not None else None)
+            found = {flag_id: one for flag_id, one in found.items() if causes.get(flag_id) is None}
+        paired = {line_id for pair in match.pairs for line_id in pair.po_line_ids} if match is not None else set()
+        met = plan(found, Path(self.settings.cases_root) / LIST_FOLDER, self.case.po_number or "", self.case.case_id, paired,
+                   self.settings.standard_charge_words, kin=kin)          # a second charge of a kind the list holds is the buyer's to decide
+        found = {flag_id: one for flag_id, one in found.items() if met[flag_id].verdict in ("new", "settled")}
+        others = {flag.flag_id for flag in findings.flags} - found.keys() or findings.uncompared
+        return {flag_id: price for flag_id, (_, price) in found.items()} if others else {}
+
+    def outside_lines(self, doc: Document) -> list[Note]:
+        """The notes of a confirmation in a PDF (find_notes of aid/readers/notes.py), with the setting confirmation_notes on: what it says outside its
+        lines, only what is news for the supplier (apply_seen: a sentence an earlier confirmation of the supplier had is kept with "seen_in" and shown
+        nowhere). Step 02_notes is written, and recorded in the audit, only when there is a note; a step file that an earlier attempt left is removed
+        otherwise. A fault of the search means no note: it only shows something. The file of what was seen is never written for a try-out."""
+        path, found = self.case.input_files[0], []
+        try:
+            if self.case.kind == "confirmation" and path.suffix.lower() == ".pdf":
+                rows = {(value.source.page, value.source.line) for line in doc.lines for _, value in line
+                        if isinstance(value, DocValue) and value.source is not None}
+                text = extract_lines(path)
+                found = find_notes(text, rows)
+                cases_root = Path(self.settings.cases_root)
+                found, updated = apply_seen(found, text, rows, read_seen(cases_root), self.supplier, self.case.case_id)
+                if updated is not None and not tryout_case(self.case):
+                    write_seen(cases_root, updated)
+        except Exception:
+            found = []
+        if found:
+            payload = [note.model_dump(mode="json") for note in found]
+            self.case.write_step(2, "notes", payload)
+            self.audit.step("notes", {"notes": payload}, 0.0)
+        else:
+            (self.case.root / "steps" / NOTES_STEP).unlink(missing_ok=True)
+        return [note for note in found if note.seen_in is None]
+
+    def program_in_text(self) -> Note | None:
+        """The safe mode: the first sentence addressed to a program on any line of the document (program_sentence), rows included; None for a file that is
+        no PDF, a scan, and a fault of the search."""
+        path = self.case.input_files[0]
+        try:
+            return program_sentence(extract_lines(path)) if self.case.kind == "confirmation" and path.suffix.lower() == ".pdf" else None
+        except Exception:
+            return None
+
+    def invented(self, findings: Findings) -> None:
+        """Write which findings are of lines of the answer that stand nowhere on the page, for the close and the page (aid/safe_mode.py)."""
+        lines = set(self.not_printed) if self.settings.safety_mode else set()
+        items = [*((flag.flag_id, flag) for flag in findings.flags), *zip(_uncompared_ids(findings), findings.uncompared)]
+        found = [finding_id for finding_id, item in items if item.doc_line_ids and set(item.doc_line_ids) <= lines]
+        path = self.case.root / "steps" / INVENTED_STEP
+        if found:
+            path.write_text(json.dumps(found), encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+
+    def safe_whole(self) -> list[tuple[str, str]]:
+        """The whole-case rules of the safe mode that hold for this run (aid/safe_mode.py): another order's document, a line of the check that
+        the page does not hold, a sentence addressed to a program, and a row that no line of the check read (one the check calls missing is the
+        reason of I01 alone)."""
+        printed = self.read_document_reference
+        text = _text_layer(self.case.input_files[0]) if self.case.input_files else ""
+        found = other_order(printed, self.case.po_number, self.settings.po_number_pattern, text,
+                            known=lambda number: self.deps.store.as_it_stands(number) is not None)      # asked only, never written
+        unread = [one["text"] for one in self.unread_rows if not (one["missing"] and self.incomplete)]
+        if found is None and text:                   # the order number after its label on the page, whatever the answer says
+            found = named_order([line.text for line in extract_lines(self.case.input_files[0])], self.case.po_number)
+        return whole_rules(found, self.not_printed, self.program.text if self.program else None, self.no_text, unread, bool(self.faults))
+
+    def guard(self, name: str, step: Callable, otherwise=None):
+        """A step of the safe mode: a fault of it is noted and holds the whole case (rule S05); it never fails the case."""
+        try:
+            return step()
+        except Exception as error:
+            self.faults.append(f"{name}: {type(error).__name__}: {error}")
+            return otherwise
 
     def begin(self, step: str) -> None:
         self.step, self.started = step, time.monotonic()
@@ -1014,29 +1334,36 @@ class _Run:
         """Take off the list the open changes of the lines whose value this case's document names again as the marks say Exact holds
         it (withdraw of aid/execution/by_hand.py): a later document asked another value, and the supplier returns to the entered one.
         Only for a case that was compared with the list read, whose PO is no guess, whose reading left out no line and whose scan is not
-        cut off, read badly or turned too far, and whose lines reach the total it prints; a list that cannot be written just then keeps
-        its rows."""
-        if (po is None or self.findings is None or not self.listed or _guessed(self.case) or self.incomplete
-                or self.scan_cut or self.scan_dark or self.scan_total or self.scan_turned):
+        cut off, read badly or turned too far, whose lines reach the total it prints, and that the safe mode does not hold back whole; a
+        list that cannot be written just then keeps its rows."""
+        if (po is None or self.findings is None or not self.listed or _guessed(self.case) or self.incomplete or self.held_safe
+                or self.scan_cut or self.scan_dark or self.scan_total or self.scan_turned or self.older or self.other_orders):
             return
         confirmed = {(match.po_line_ids[0], match.field) for match in self.findings.matches
                      if match.field in LIST_FIELDS.values() and len(match.po_line_ids) == 1}
+        linking = self.settings.linked_confirmations and self.case.kind == "confirmation"
+        differing = {}                              # another value than the order's: it takes an earlier case's other value off the list
+        if linking:
+            split = linked.part_lines(self)          # the other part of a line is no correction of it
+            differing = {(flag.po_line_ids[0], flag.field): flag.doc_value.value for flag in self.findings.flags
+                         if flag.field in ("price", "delivery_date") and len(flag.po_line_ids) == 1 and flag.po_line_ids[0] not in split
+                         and flag.doc_value is not None and flag.doc_value.value is not None and not flag.doc_value.uncertain}
         try:
-            if confirmed:
+            if confirmed or differing:
                 withdraw(po, Path(self.settings.cases_root) / LIST_FOLDER, confirmed, self.deps.clock(), f"case {self.case.case_id}",
-                         tryout_case(self.case))
+                         tryout_case(self.case), unentered=linking, taken=self.taken, differing=differing, case_id=self.case.case_id)
         except OSError:
             pass
 
-    def net(self, name: str, step_file: str, judge: Callable[[], BaseModel | None]) -> BaseModel | None:
+    def net(self, name: str, step_file: str, judge: Callable[[], BaseModel | None], text_too: bool = False, always: bool = False) -> BaseModel | None:
         """The evidence of a judge of a scan (see "A scan cut off at its edge" and "More nets of a scan" in the module docstring), or None. Only
         with the setting scan_reading on and for a confirmation: `judge` is called, and judges the first file of the case, which is the
         searchable copy of a scan (a PDF that is no copy gives None at once). The step `name` (file `step_file`) is written, and recorded in
         the audit, only when the judge finds something; a step file that an earlier attempt of the case left is removed when this run writes
-        none."""
+        none. With `always` the judge is asked whatever the settings say."""
         written = False
         try:
-            if not self.settings.scan_reading or self.case.kind != "confirmation":
+            if not (always or self.settings.scan_reading or (text_too and self.settings.safety_mode)) or self.case.kind != "confirmation":
                 return None
             started = time.monotonic()
             found = judge()
@@ -1063,25 +1390,33 @@ class _Run:
     def total_scan(self, doc: Document) -> TotalDisagrees | None:
         """The evidence that the lines of a scan do not add up to the total it prints (total_disagrees of aid/readers/scan_nets.py, given the
         reading), or None. Step 02_total_disagrees is written as net says."""
-        return self.net("total_disagrees", SCAN_TOTAL_STEP, lambda: total_disagrees(self.case.input_files[0], doc))
+        return self.net("total_disagrees", SCAN_TOTAL_STEP, lambda: total_disagrees(self.case.input_files[0], doc, self.settings.safety_mode),
+                        text_too=True)             # the safe mode: a PDF with a text layer is judged as well (reason TEXT_TOTAL)
 
     def turned_scan(self) -> NotUpright | None:
         """The evidence that a photo cannot be turned upright (not_upright of aid/readers/scan_nets.py), or None. Step 02_not_upright is
         written as net says."""
         return self.net("not_upright", SCAN_UPRIGHT_STEP, lambda: not_upright(self.case.input_files[0]))
 
+    def alone_scan(self, versions: list[PoVersion], doc: Document) -> OneReading | None:
+        """The evidence that no AI service saw the picture of a scan (one_reading of aid/readers/scan_nets.py), or None. Step 02_one_reading is
+        written as net says, also with the setting scan_reading off: a case that waited when the buyer turned it off still holds a scan. A
+        record that cannot be read then means nothing beside a PDF that is no searchable copy by its name."""
+        path = self.case.input_files[0] if self.case.input_files else None
+
+        def judge() -> OneReading | None:
+            try:
+                return one_reading(path, doc, _item_codes(versions, doc), seen=self.saw_pictures is not False)
+            except ValueError:
+                from aid.sources.mailbox import COPY_SUFFIX
+                if self.settings.scan_reading or path.name.endswith(COPY_SUFFIX):
+                    raise
+                return None
+        return self.net("one_reading", SCAN_ALONE_STEP, judge, always=True)
+
     def is_copy_of_a_scan(self, path: Path) -> bool:
-        """Whether the PDF is the searchable copy of a scan, for the check with the order in hand, which does not apply to one: a file
-        with the record of the text recognition beside it (ocr_record of aid/readers/ocr_text.py). Only with the setting scan_reading on
-        (the caller asks only then): a record beside a PDF means nothing while it is off, and is never read, so that a file with a
-        `<name>.ocr.json` next to it is checked as any PDF was before package P31. A record that cannot be read (ocr_record raises
-        ValueError) makes the file a copy whose record is unreadable, and that counts as a copy: the check is not asked, since the
-        model's reading of such a file could not be proven against the record that it must be proven against, and the case does not
-        fail on it here: the reader, which reads the record again, says what to do with it."""
-        try:
-            return ocr_record(path) is not None
-        except ValueError:
-            return True
+        """Whether the PDF is the searchable copy of a scan, for the check with the order in hand (_copy_of_a_scan)."""
+        return _copy_of_a_scan(path)
 
     def checked(self, versions: list[PoVersion]) -> tuple[Document, MatchResult] | None:
         """Step 02 by the check with the order in hand (see that paragraph of the module docstring): the Document and the pairs of
@@ -1105,6 +1440,12 @@ class _Run:
                 return None                          # the searchable copy of a scan: the reader reads it, its values proven by the text recognition
             try:
                 doc, match, responses, check = checker(path, ordered)
+                self.not_found, self.not_printed = check.pop("unproven", []), check.pop("not_printed", [])      # the safe mode (aid/safe_mode.py)
+                self.no_text = check.pop("no_text", False)
+                self.unread_rows = check.pop("unread_rows", [])
+                self.changed_rows = check.pop("changed_rows", [])
+                self.faults += check.get("faults", [])
+                self.answer_lines = (check.get("answer") or {}).get("lines") or [] if self.settings.safety_mode else []
             except ReaderError as error:             # refused, or an answer that cannot be used: the confirmation is read as before
                 if error.response is not None:
                     self.audit.call("reader", error.response)
@@ -1112,6 +1453,8 @@ class _Run:
                 return None
             except Exception as error:               # whatever else stops the check, the confirmation is read as before
                 record = {"used": False, "reason": f"{type(error).__name__}: {error}"}
+                if self.settings.safety_mode:        # the mode cannot tell whose fault it is: the case is read as before and goes to the buyer
+                    self.faults.append(f"check: {type(error).__name__}: {error}")
                 return None
             for response in responses:               # the question and the form
                 self.audit.call("reader", response)
@@ -1119,6 +1462,11 @@ class _Run:
             record = {"used": True, "prompt_version": CHECK_VERSION, **check}
             return doc, match
         finally:
+            if record is None or not self.not_found:
+                (self.case.root / "steps" / UNPROVEN_STEP).unlink(missing_ok=True)
+            else:
+                self.case.write_step(2, "unproven", self.not_found)                  # only when the safe mode found a value that stands on no row
+                self.audit.step("unproven", {"unproven": self.not_found}, 0.0)
             if record is None:
                 (self.case.root / "steps" / ORDER_CHECK_STEP).unlink(missing_ok=True)
             else:
@@ -1272,6 +1620,7 @@ class _Run:
         if not isinstance(read, tuple):
             return read, None
         doc, response = read
+        self.saw_pictures = getattr(response, "saw_pictures", None)
         self.audit.call("reader", response)
         if (prompt_version := _llm_prompt_version(doc)) is not None:
             # the prompt the request carried, which the reader that built the request names on the response; for an answer that names none
@@ -1315,7 +1664,8 @@ class _Run:
         log = WriteLog(self.case.root)
         writer = tryout_writer(self.deps.writer, self.settings) if tryout_case(self.case) else self.deps.writer
         stopped = None                               # why no later operation goes to the writer, once a write waits for the buyer
-        for action in self.actions:
+        requests: list[tuple[Action, list[WriteOp]]] = []      # with plain_messages on, the changes above the authorization: one request, after the writes
+        for action in self.asked_once(self.actions) if self.settings.plain_messages else self.actions:
             if action.route == "AUTO":
                 evidence = {"finding_ids": action.finding_ids, "findings": self.covered(action)}
                 finding_id = action.finding_ids[0] if action.finding_ids else None
@@ -1336,11 +1686,39 @@ class _Run:
                     log.append(entry)
                     self.writing = None
                 if action.rule_id == "R10" and made:
-                    self.message(action, REAPPROVAL, [_change(op) for op in made], made)
+                    if self.settings.plain_messages:
+                        requests.append((action, made))
+                    else:
+                        self.message(action, REAPPROVAL, [_change(op) for op in made], made)
             elif action.route == "ASK":
                 self.message(action, action.message.template, action.message.items)
             else:
                 self.review_findings(action.reason, action.finding_ids)
+        if requests:
+            made = [op for _, ops in requests for op in ops]
+            finding_ids = [finding_id for action, _ in requests for finding_id in action.finding_ids]
+            self.message(requests[0][0].model_copy(update={"finding_ids": finding_ids}), REAPPROVAL, [_change(op) for op in made], made)
+
+    def asked_once(self, actions: list[Action]) -> list[Action]:
+        """With plain_messages on, the actions with the questions of the confirmation joined in one, at the place of the first (the
+        decisions of step 06 stay as they are): its items are those of every ASK action, each with the facts its sentence needs
+        (sentences.facts), its finding ids theirs, its template and rule the first's."""
+        asks = [action for action in actions if action.route == "ASK" and action.message is not None]
+        if not asks:
+            return actions
+        items, finding_ids = [], []
+        for action in asks:
+            same = len(action.finding_ids) == len(action.message.items)
+            for number, item in enumerate(action.message.items):
+                finding = self.by_id.get(action.finding_ids[number]) if same else None
+                try:
+                    item = item | sentences.facts(finding, self.po_lines, self.compared(), self.po_currency, self.doc_currency) if finding else item
+                except Exception:                    # the facts are a help: the sentence is then made from the routing's strings
+                    pass
+                items.append(item)
+            finding_ids += action.finding_ids
+        one = asks[0].model_copy(update={"finding_ids": finding_ids, "message": asks[0].message.model_copy(update={"items": items})})
+        return [one if action is asks[0] else action for action in actions if action is asks[0] or action not in asks]
 
     def review(self, reason: str, finding_id: str | None, entry_id: str | None = None) -> None:
         """Add a review item about the finding, with its field and, for a flag, its values (for a line that kept "total only", what
@@ -1348,9 +1726,11 @@ class _Run:
         finding = self.by_id.get(finding_id) if finding_id is not None else None
         flag = finding if isinstance(finding, Flag) else None
         po_value, doc_value = (flag.po_value, flag.doc_value) if flag else self.unproven_values(finding)
-        self.review_items.append(ReviewItem(item_id=f"RI{len(self.review_items) + 1}", finding_id=finding_id, reason=reason,
+        taken = self.at_close.get(finding_id) if finding_id is not None and entry_id is None else None
+        self.review_items.append(ReviewItem(item_id=f"RI{len(self.review_items) + 1}", finding_id=finding_id,
+                                            reason=reason if taken is None else f"{AT_CLOSE}: {taken}",
                                             field=finding.field if finding is not None else None, po_value=po_value, doc_value=doc_value,
-                                            entry_id=entry_id))
+                                            entry_id=entry_id, **({"settled": True} if taken is not None else {})))
 
     def unproven_values(self, finding: Flag | Uncompared | None) -> tuple[DocValue | None, DocValue | None]:
         """The values the review item of a line that kept "total only" shows, when the step of proven_by_amounts looked at the line: the
@@ -1386,33 +1766,44 @@ class _Run:
             self.record(action, template, items, f"not sent ({UNADDRESSED})")
             self.review_findings(UNADDRESSED, action.finding_ids)
             return
-        unconfirmed, whence = {}, ({"address_from": SENDER_ADDRESS} if from_sender else {})     # the sender's address: said so (P26)
+        whence = {"address_from": SENDER_ADDRESS} if from_sender else {}     # the sender's address: said so (P26)
         try:
-            sent = route.send(message)
+            sent = hand_over(self.case, route, message, items, self.deps.clock()).record      # a hand-over not confirmed is recorded as sent: not sent again
         except NotOwnAddress:                        # the test mode: an address of the message is none of the owner's own
             self.record(action, template, items, f"not sent ({UNROUTED_WORDS[TEST_MODE]})", cause=TEST_MODE, **whence)
             self.review_findings(UNSENT, action.finding_ids)
             return
-        except HandOverUnconfirmed as doubt:         # it may have left: recorded as sent, so that a reply finds its case, and not sent again
-            sent, unconfirmed = doubt.record, {"unconfirmed": True}
         except Exception as error:                   # whatever stops the mailer, the run goes on and the buyer sends the message
             self.record(action, template, items, f"not sent ({type(error).__name__})", error=f"{type(error).__name__}: {error}", **whence)
             self.unsent(action, template, items, made, message, whence)
             return
         self.record(action, template, items, SENT, message_id=sent.message_id, to=sent.to, subject=sent.subject, sent_at=sent.sent_at,
-                    refused_cc=sent.refused_cc, **unconfirmed, **whence)
-        record_sent(self.case, sent)                 # after the result and the audit, so that a message sent is never without a record
+                    refused_cc=sent.refused_cc, **({"unconfirmed": True} if sent.unconfirmed else {}), **whence)
+
+    def compared(self) -> dict[str, DocLine]:
+        """The document's lines by id as the comparison used them (split and in pieces), for the sentences of a message."""
+        from aid.review.facts_data import compared_lines       # imported here: the review modules import this module
+        return compared_lines(self.case, self.doc_lines)
+
+    def quoted_prices(self) -> dict[str, str]:
+        """For the request to the approver: by line id the price the confirmation prints where it is not the price written
+        (sentences.quoted_prices); nothing when it cannot be told."""
+        try:
+            return sentences.quoted_prices(self.by_id.values(), self.po_lines, self.compared(), self.po_currency, self.doc_currency,
+                                           self.settings.language)
+        except Exception:                          # a help for the reader of the request only
+            return {}
 
     def compose(self, template: str, items: list[dict], made: list[WriteOp] | None) -> tuple[Message | None, bool]:
         """The message of a question to the supplier, or, given the changes made, of the request to the approver; and whether its
         address is the sender the case kept (supplier_address). None for a question without an address."""
         if made is not None:
-            return render_reapproval(made, self.ctx, self.settings).model_copy(update={"case_id": self.case.case_id}), False
+            return render_reapproval(made, self.ctx, self.settings, self.po_lines, self.po_currency,
+                                     self.quoted_prices()).model_copy(update={"case_id": self.case.case_id}), False
         address, from_sender = supplier_address(self.settings, self.ctx.supplier, self.case)
         if address is None:
             return None, False
-        spec = MessageSpec(template=template, items=[self.with_po_line(item) for item in items])
-        return render(spec, self.case, self.ctx, self.settings, address), from_sender
+        return render_ask(template, [self.with_po_line(item) for item in items], self.case, self.ctx, self.settings, address), from_sender
 
     def unsent(self, action: Action, template: str, items: list[dict], made: list[WriteOp] | None, message: Message | None = None,
                whence: dict[str, str] | None = None) -> None:
@@ -1496,7 +1887,7 @@ def read_with_parser(path: Path, kind: str) -> Document:
     first layout template that detect_template finds reads the PDF. A cart page saved as HTML (is_cart_page: .html or .htm) is read by
     the cart reader (read_cart_html of aid/readers/cart.py), whose ReaderError "no cart table in <file name>" fails a page without a cart
     table. What else it cannot read raises ReaderError, whose text begins "no template for <file name>", so that the case fails as
-    unreadable: a cart screenshot (the LLM reader's) or any other file, a PDF no template fits (a scan has no text, so none does) and a
+    unreadable: a cart screenshot (the LLM reader's) or any other file, a PDF no template fits (as none fits a scan without a searchable copy) and a
     PDF its template does not fit after all (the ValueError of read_with_template, whose text follows and which stays the ReaderError's
     cause)."""
     path = Path(path)
@@ -1521,6 +1912,41 @@ def compared_po(po: Document, kind: str) -> tuple[Document, list[str]]:
     return fill_po_basis(po) if kind == "confirmation" else (po, [])
 
 
+def _copy_of_a_scan(path: Path) -> bool:
+    """Whether the PDF is the searchable copy of a scan, for the check with the order in hand, which does not apply to one: a file
+        with the record of the text recognition beside it (ocr_record of aid/readers/ocr_text.py). Only with the setting scan_reading on
+        (the caller asks only then): a record beside a PDF means nothing while it is off, and is never read, so that a file with a
+        `<name>.ocr.json` next to it is checked as any PDF was before package P31. A record that cannot be read (ocr_record raises
+        ValueError) makes the file a copy whose record is unreadable, and that counts as a copy: the check is not asked, since the
+        model's reading of such a file could not be proven against the record that it must be proven against, and the case does not
+        fail on it here: the reader, which reads the record again, says what to do with it."""
+    try:
+        return ocr_record(path) is not None
+    except ValueError:
+        return True
+
+
+def planned_reading(case: Case, deps: Deps) -> tuple[str, Path, object] | None:
+    """The first call of the reader or of the checker that the run of the case will make, so that the runner can make it ahead (aid/readings.py,
+    the setting parallel_readings): ("check", the path, the order) when the check with the order in hand applies (_Run.checked: a
+    checker, a confirmation in a PDF with exactly one stored version of its PO, and not the searchable copy of a scan while scan_reading
+    is on), else ("read", the path, the kind) unless a layout template may read the document in its place (the setting template_first,
+    which then decides); None for a case that is not run, that has no document, or whose PO store cannot be read now."""
+    if not case.input_files or (case.root / "steps" / RESULT_FILE).exists() or _cut_off_after_writes(case):
+        return None
+    path = case.input_files[0]
+    try:
+        versions = deps.store.candidates(case.po_number, case.kind) if case.po_number else []
+    except Exception:
+        return None
+    if deps.checker is not None and case.kind == "confirmation" and len(versions) == 1 and path.suffix.lower() == ".pdf":
+        if not (deps.settings.scan_reading and _copy_of_a_scan(path)):
+            return "check", path, versions[0].document
+    if _template_first(deps.settings, path, case.kind):
+        return None
+    return "read", path, case.kind
+
+
 def _settled(doc: Document, path: Path) -> Document:
     """A reading of a confirmation with the price basis of each line settled (settle of aid/readers/price_basis.py) with the text rows
     of its PDF, none for a scan or a picture; a reading by the LLM reader as it is, since that reader settles its own
@@ -1541,9 +1967,12 @@ def _packed(doc: Document, path: Path, settings: Settings) -> Document:
 
 def _template_first(settings: Settings, path: Path, kind: str) -> bool:
     """Whether the option template_first applies to the document (see "Known layouts first" in the module docstring): the option is
-    on, the settings name an AI reader, and the document is a confirmation PDF with a text layer. A PDF whose text cannot be read
-    goes as without the option."""
+    on, the settings name an AI reader, and the document is a confirmation PDF with a text layer that is not the searchable copy of a
+    scan, whose values the AI service and the text recognition prove together. A PDF whose text cannot be read goes as without the
+    option."""
     if not (settings.template_first and settings.reader in AI_READERS and kind == "confirmation"):
+        return False
+    if settings.scan_reading and Path(path).suffix.lower() == ".pdf" and _copy_of_a_scan(path):
         return False
     return _text_pdf(path, kind)
 
@@ -1789,9 +2218,9 @@ def _waits_for_the_buyer(entry: WriteLogEntry) -> str | None:
 
 
 def _change(op: WriteOp) -> dict[str, str]:
-    """A change an R10 action sends for re-approval, as its request lists it, in plain strings."""
+    """A change an R10 action sends for re-approval, as its request lists it, in plain strings; a new line also names its description."""
     return {"kind": op.kind, "line_id": op.line_id or "", "article_code": op.article_code or "", "old_value": op.old_value or "",
-            "new_value": op.new_value or ""}
+            "new_value": op.new_value or ""} | ({"description": op.description} if op.description else {})
 
 
 # --- the digest line ---
@@ -1834,9 +2263,10 @@ def escalate_pending(cases_root: Path, now: datetime, settings: Settings) -> lis
     messages/escalated.jsonl notes the same line, so that each question is escalated once while any other question waits on its
     own, and a later change of the wait changes no cover. A result that is closed, in
     review or failed is left alone, and a case whose run was cut off before its result is left until it has one. A waiting case
-    whose files cannot be read (its messages, a filed reply at that moment, its case.json, its result or its audit record) is
-    returned as (case id, "unreadable: <the class of the error>"), and the others go on."""
-    days, root = settings.ask_wait_working_days, Path(cases_root)
+    whose files cannot be read (its messages, a filed reply at that moment, its case.json or its result) is
+    returned as (case id, "unreadable: <the class of the error>"), and the others go on. A damaged audit record (audit.json) stops nothing: the
+    case comes back to the buyer all the same, its line is only in messages/escalated.jsonl, and the file is left as it is (_audit_record)."""
+    days, root = wait_days(settings), Path(cases_root)
     silent = f"no answer in {days} working {'day' if days == 1 else 'days'}"
     ended, unreadable = ended_waits(root, now, days, waiting=lambda case_id: _may_wait(root / case_id / "steps" / RESULT_FILE))
     outcome = [(case_id, f"{UNREADABLE}: {error}") for case_id, error in unreadable]
@@ -1852,9 +2282,7 @@ def escalate_pending(cases_root: Path, now: datetime, settings: Settings) -> lis
             result = CaseResult.model_validate_json(path.read_text(encoding="utf-8"))
             if result.status != "waiting":
                 continue
-            record = json.loads(audit_path.read_text(encoding="utf-8"))
-            if not isinstance(record, dict):
-                raise ValueError(f"{audit_path} holds no audit record")
+            record = _audit_record(audit_path)
         except (OSError, ValueError) as error:
             outcome.append((case_id, f"{UNREADABLE}: {type(error).__name__}"))
             continue
@@ -1865,11 +2293,22 @@ def escalate_pending(cases_root: Path, now: datetime, settings: Settings) -> lis
             outcome.append((case_id, f"{UNREADABLE}: {type(error).__name__}"))
             continue
         _back_to_the_buyer(case, result, reasons, settings.language, [wait.message_id for wait in waits])
-        _write_json(audit_path, record | {"escalations": [*record.get("escalations", []), *escalations]})
+        if record is not None:
+            _write_json(audit_path, record | {"escalations": [*record.get("escalations", []), *escalations]})
         for line in escalations:                         # last: a case whose result is in review is not escalated again anyway
             record_escalation(case, line["reason"], now, line=line)
         outcome += [(case_id, reason) for reason in reasons]
     return sorted(outcome, key=lambda pair: pair[0])
+
+
+def _audit_record(path: Path) -> dict | None:
+    """The audit record at the path; None when the file cannot be read as one (a power cut left it empty, say): the case is brought
+    back to the buyer all the same, and the damaged file is left as it is, for the runner's look through the case folders to name."""
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def end_empty_waits(cases_root: Path, now: datetime, settings: Settings) -> list[tuple[str, str]]:
@@ -1885,7 +2324,7 @@ def end_empty_waits(cases_root: Path, now: datetime, settings: Settings) -> list
     messages/escalated.jsonl is left as it is, since no question is concerned. A case whose question is out, and a result that is
     closed, in review or failed, is left alone. A case whose files cannot be read is passed over: escalate_pending names it. A case
     with a message that waits for the next pass (CaseResult.unsent, see "Follow-up") is left alone while follow_up_messages is on."""
-    days, outcome = settings.ask_wait_working_days, []
+    days, outcome = wait_days(settings), []
     for path in sorted(Path(cases_root).glob(f"*/steps/{RESULT_FILE}")):
         if not _may_wait(path):
             continue
@@ -1898,34 +2337,38 @@ def end_empty_waits(cases_root: Path, now: datetime, settings: Settings) -> list
             if result.status != "waiting" or (result.unsent and settings.follow_up_messages):     # a message waits for the next pass
                 continue
             audit_path = case.root / AUDIT_FILE
-            record = json.loads(audit_path.read_text(encoding="utf-8"))
-            if not isinstance(record, dict):
-                raise ValueError(f"{audit_path} holds no audit record")
+            record = _audit_record(audit_path)
             replies = sum(reply.is_file() for reply in (folder / REPLIES).iterdir()) if (folder / REPLIES).is_dir() else 0
         except (OSError, ValueError):
             continue
         reason = ANSWERED if replies > sum(item.reason == ANSWERED for item in result.review_items) else NO_QUESTION
         _back_to_the_buyer(case, result, [reason], settings.language)
         ended = {"case_id": case_id, "message_id": None, "reason": reason, "at": now.isoformat()}
-        _write_json(audit_path, record | {"escalations": [*record.get("escalations", []), ended]})
+        if record is not None:
+            _write_json(audit_path, record | {"escalations": [*record.get("escalations", []), ended]})
         outcome.append((case_id, reason))
     return outcome
 
 
-def _back_to_the_buyer(case: Case, result: CaseResult, reasons: list[str], language: str, questions: list[str] | None = None) -> None:
+def _back_to_the_buyer(case: Case, result: CaseResult, reasons: list[str], language: str, questions: list[str] | None = None,
+                       announced: list[str | None] | None = None) -> None:
     """Write the saved result of a waiting case back as one in review, with a review item without a finding for each reason, which
     names the question it reports when `questions` gives one for it. The messages of the case that waited for the next pass
     (CaseResult.unsent) come to the buyer with it, as the items "message not sent" of their findings (_unsent_items)."""
     named = questions or [None] * len(reasons)
+    tokens = announced or [None] * len(reasons)
     items = [ReviewItem(item_id=f"RI{len(result.review_items) + number}", finding_id=None, reason=reason, field=None, po_value=None,
-                        doc_value=None, question=question) for number, (reason, question) in enumerate(zip(reasons, named), 1)]
-    held = _unsent_items(result, len(result.review_items) + len(items))
+                        doc_value=None, question=question, announced=token)
+             for number, (reason, question, token) in enumerate(zip(reasons, named, tokens), 1)]
+    doubtful = {token for token in tokens if token is not None}      # a try that may have left is not also a message not sent
+    held = _unsent_items(result.model_copy(update={"unsent": [
+        entry for entry in result.unsent if f"retry-{entry.index}-{entry.attempts + 1}" not in doubtful]}), len(result.review_items) + len(items))
     case.write_step(8, "result", result.model_copy(update={
         "review_items": [*result.review_items, *items, *held], "status": "review", "unsent": [],
         "digest_line": _digest_line(case.po_number, result.supplier, "review", result.write_entries, language, case.kind)}))
 
 
-def _unsent_items(result: CaseResult, after: int) -> list[ReviewItem]:
+def _unsent_items(result: CaseResult, after: int, reason: str = UNSENT) -> list[ReviewItem]:
     """The review items of the messages that waited for the next pass (CaseResult.unsent) when their case comes to the buyer: the item
     "message not sent" on each finding of each message, as _Run.review makes it (one item without a finding for a message that has
     none), numbered after the `after` items the result holds."""
@@ -1935,10 +2378,47 @@ def _unsent_items(result: CaseResult, after: int) -> list[ReviewItem]:
         for finding_id in entry.finding_ids or [None]:
             finding = findings.get(finding_id) if finding_id is not None else None
             flag = finding if isinstance(finding, Flag) else None
-            items.append(ReviewItem(item_id=f"RI{after + len(items) + 1}", finding_id=finding_id, reason=UNSENT,
+            items.append(ReviewItem(item_id=f"RI{after + len(items) + 1}", finding_id=finding_id, reason=reason,
                                     field=finding.field if finding is not None else None, po_value=flag.po_value if flag else None,
                                     doc_value=flag.doc_value if flag else None))
     return items
+
+
+DOUBT_AGE = timedelta(minutes=10)                # an announced message without an outcome counts as stopped once this old (another process may be sending it)
+
+
+def report_doubtful_sends(cases_root: Path, now: datetime, language: str) -> list[str]:
+    """Bring each case under cases_root to the buyer that announced a message (messages/sending.jsonl) of which no outcome was ever
+    written and that was announced at least DOUBT_AGE before now: the process ended in its send, so the message may have left. The
+    saved result gets the review item MAY_HAVE_LEFT (the buyer looks in Sent items), the status review and the digest line to match, and
+    the announcement gets the outcome "unknown", so that it is reported once. Returns the case ids, in the order of the folders. A
+    case without a result is left to run_case (the run finishes it), and a case whose files cannot be read is passed over."""
+    reported = []
+    for path in sorted(Path(cases_root).glob(f"*/{MESSAGES}/{SENDING_FILE}")):
+        try:
+            case = load_case(cases_root, path.parents[1].name)
+            repair_unrecorded(case, now)         # a message that left and could not be recorded: its record is written when the file can be
+            reasons = [NOT_RECORDED] * any(line["outcome"] == "unrecorded" for line in unrecorded_sends(case))
+            reasons += [MAY_HAVE_LEFT] * any(_past(now - DOUBT_AGE, datetime.fromisoformat(line["at"])) for line in unfinished_sends(case))
+            result_path = case.root / "steps" / RESULT_FILE
+            if not reasons or not result_path.exists():
+                continue
+            result = CaseResult.model_validate_json(result_path.read_text(encoding="utf-8"))
+            tokens = [None] * len(reasons)
+            if MAY_HAVE_LEFT in reasons:         # an item for each message that may have left, linked to its announcement
+                settle_unfinished(case, now)
+                asked = {item.announced for item in result.review_items}
+                doubts = [token for token in doubtful_sends(case) if token not in asked]
+                if doubts:
+                    reasons = [reason for reason in reasons if reason != MAY_HAVE_LEFT] + [MAY_HAVE_LEFT] * len(doubts)
+                    tokens = [None] * (len(reasons) - len(doubts)) + doubts
+            _back_to_the_buyer(case, result, reasons, language, announced=tokens)
+            for line in [line for line in unrecorded_sends(case) if line["outcome"] == "unrecorded"]:  # told: not told again at the next pass
+                note_outcome(case, line["id"], "reported", now, line.get("message_id"), SentRecord.model_validate(line["record"]))
+        except (OSError, ValueError):
+            continue
+        reported.append(case.case_id)
+    return reported
 
 
 _STATUS = re.compile(rb'"status":\s*"(\w+)"')    # the status of a saved result, which is its second field
@@ -2014,14 +2494,16 @@ class _Delivery(NamedTuple):
     retry: bool                                  # another try may send it: the mailer raised, or nothing could send it just then
 
 
-def _deliver(deps: Deps, case: Case, message: Message, supplier: str | None) -> _Delivery:
+def _deliver(deps: Deps, case: Case, message: Message, supplier: str | None, items: list[dict] | None = None, token: str | None = None,
+             **extra) -> _Delivery:
     """Give a message of the follow-up to the mailer as the run gives its messages (_Run.message): through the route the mailer of
     deps judges, which is not sent through when it has no way to send (its `unrouted`), and through the guard of the test mode that the
     mailer carries, whose refusal (NotOwnAddress) is final. Nothing is given to the mailer about a document that bears the try-out
     mark, or whose mark cannot be judged at this moment (mark_for_sending of aid/tryout_mark.py: nothing is guessed), and nothing to
     a supplier on messages_off_suppliers, to whom the aid sends nothing by itself (`supplier` is the supplier the message is for, None
     for a message to the approver). A message whose hand-over was not confirmed counts as sent, as in the run. Only a failure of the
-    mailer itself and a missing way to send can be mended by another try (`retry`)."""
+    mailer itself and a missing way to send can be mended by another try (`retry`). The message goes by hand_over of aid/messaging, which
+    announces it first and writes its record to sent.jsonl, with the fields of `extra` (resends, reminds, item_ids) set on it."""
     if supplier is not None and supplier in deps.settings.messages_off_suppliers:
         return _Delivery(f"not sent ({MESSAGES_OFF})", None, None, "messages_off", {}, False)
     if (marked := mark_for_sending(case)) is not False:
@@ -2033,14 +2515,12 @@ def _deliver(deps: Deps, case: Case, message: Message, supplier: str | None) -> 
     if (cause := getattr(route, "unrouted", None)) is not None:
         return _Delivery(f"not sent ({UNROUTED_WORDS.get(cause, cause)})", None, None, cause, {}, True)
     try:
-        sent = route.send(message)
+        sent = hand_over(case, route, message, items or [], deps.clock(), token, **extra).record
     except NotOwnAddress:
         return _Delivery(f"not sent ({UNROUTED_WORDS[TEST_MODE]})", None, None, TEST_MODE, {}, False)
-    except HandOverUnconfirmed as doubt:
-        return _Delivery(SENT, doubt.record, None, None, {"unconfirmed": True}, False)
     except Exception as error:
         return _Delivery(f"not sent ({type(error).__name__})", None, f"{type(error).__name__}: {error}", getattr(error, "kind", None), {}, True)
-    return _Delivery(SENT, sent, None, None, {}, False)
+    return _Delivery(SENT, sent, None, None, {"unconfirmed": True} if sent.unconfirmed else {}, False)
 
 
 def _follow_up_line(kind: str, now: datetime, delivery: _Delivery, **fields) -> dict:
@@ -2109,14 +2589,19 @@ def _try_again(case: Case, result: CaseResult, deps: Deps, now: datetime) -> boo
     for entry in result.unsent:
         if not _past(now, datetime.fromisoformat(entry.at)):                  # tried at this pass or later: the next pass tries it
             continue
-        delivery = _deliver(deps, case, entry.message, result.supplier if entry.template in QUESTIONS else None)
+        if unfinished_sends(case):               # a message of this case may have left: nothing is sent until the buyer was told (report_doubtful_sends)
+            return False
         attempt = entry.attempts + 1
+        token = f"retry-{entry.index}-{attempt}"          # the same for this try after a stop: its record in sent.jsonl is found by it
+        if (left := sent_with_token(case, token)) is not None:      # the message left before the process stopped, ahead of the save of the result
+            delivery = _Delivery(SENT, left, None, None, {"unconfirmed": True} if left.unconfirmed else {}, False)
+        else:
+            delivery = _deliver(deps, case, entry.message, result.supplier if entry.template in QUESTIONS else None, entry.items, token)
         line = _follow_up_line("retry", now, delivery, attempt=attempt, rule_id=entry.rule_id, template=entry.template, finding_ids=entry.finding_ids)
         record = {"rule_id": entry.rule_id, "template": entry.template, "items": entry.items, "finding_ids": entry.finding_ids,
                   "status": delivery.status, "timestamp": now.isoformat()}
         if delivery.sent is not None:
             sent = delivery.sent
-            record_sent(case, sent)
             messages[entry.index] = record | {"message_id": sent.message_id, "to": sent.to, "subject": sent.subject, "sent_at": sent.sent_at,
                                               "refused_cc": sent.refused_cc, **delivery.unconfirmed, **entry.whence}
             waiting.remove(entry)
@@ -2143,7 +2628,10 @@ def _write_unsent(case: Case, result: CaseResult, deps: Deps, now: datetime, mes
     gone at once: waiting for the answer to a question, else closed."""
     items = _unsent_items(result.model_copy(update={"unsent": [*given_up, *waiting]}), len(result.review_items)) if given_up else []
     review_items = [*result.review_items, *items]
-    status = "review" if review_items else "waiting" if waiting or any(action.route == "ASK" for action in result.actions) else "closed"
+    moved = (linked.ASKED_BEFORE, linked.ANSWERED_BEFORE)        # a point whose question this case took over (aid/linked_follow.py) holds nothing
+    open_items = [item for item in review_items if not (item.settled and item.reason.startswith(moved))]
+    asked = waiting or any(action.route == "ASK" for action in result.actions) or len(open_items) < len(review_items)
+    status = "review" if open_items else "waiting" if asked else "closed"
     case.write_step(8, "result", result.model_copy(update={
         "messages": messages, "review_items": review_items, "status": status, "unsent": [] if given_up else waiting,
         "digest_line": _digest_line(case.po_number, result.supplier, status, result.write_entries, deps.settings.language, case.kind)}))
@@ -2153,7 +2641,7 @@ def _send_bounced_again(root: Path, deps: Deps, now: datetime) -> None:
     """Send each question that bounced once more to the sender its case kept, as "Follow-up" in the module docstring says (the
     questions that bounced are those of ended_waits, whose waiting cases are the waiting ones by _may_wait)."""
     waiting = lambda case_id: _may_wait(root / case_id / "steps" / RESULT_FILE)      # noqa: E731  (only a waiting case is asked about)
-    ended, _ = ended_waits(root, now, deps.settings.ask_wait_working_days, waiting=waiting)
+    ended, _ = ended_waits(root, now, wait_days(deps.settings), waiting=waiting)
     for wait in ended:
         if wait.bounced:
             try:
@@ -2184,13 +2672,15 @@ def _ask_the_sender(root: Path, deps: Deps, now: datetime, wait: EndedWait) -> N
                    if message.get("message_id") == wait.message_id and message.get("template") in QUESTIONS), None)
     if not sender or question is None or record is None or any(sender.lower() in _addresses(earlier.to) for earlier in asked):
         return                                   # no sender, or nothing to ask again, or the sender was asked already: no other address
+    if unfinished_sends(case):                   # a message of this case may have left: report_doubtful_sends tells the buyer
+        return
     items = [_with_po_line(item, _po_lines(deps, case, result)) for item in record["items"]]
-    message = render_question(record["template"], items, case.po_number or "", case, deps.settings, sender)
-    delivery = _deliver(deps, case, message, result.supplier)
+    message = render_question(record["template"], items, case.po_number or "", case, deps.settings, sender,
+                              supplier_language(deps.settings, result.supplier))
+    delivery = _deliver(deps, case, message, result.supplier, record["items"], resends=wait.message_id, item_ids=record.get("item_ids", []))
     line = _follow_up_line("bounce", now, delivery, question=wait.message_id)
     if delivery.sent is not None:
         sent = delivery.sent
-        record_sent(case, sent.model_copy(update={"resends": wait.message_id, "item_ids": record.get("item_ids", [])}))
         again = {"rule_id": record["rule_id"], "template": record["template"], "items": record["items"], "finding_ids": record["finding_ids"],
                  **({"item_ids": record["item_ids"]} if record.get("item_ids") else {}), "status": SENT, "timestamp": now.isoformat(),
                  "message_id": sent.message_id, "to": sent.to, "subject": sent.subject, "sent_at": sent.sent_at, "refused_cc": sent.refused_cc,
@@ -2221,16 +2711,16 @@ def _remind(root: Path, deps: Deps, now: datetime) -> None:
     questions of the case that wait, to the address of the latest. A reminder sent is a line of sent.jsonl that names the questions;
     sent or not it is a line of the follow-up record, by which it is not tried again."""
     waiting = lambda case_id: _may_wait(root / case_id / "steps" / RESULT_FILE)      # noqa: E731  (only a waiting case is reminded)
-    for due in due_reminders(root, now, deps.settings.ask_wait_working_days, waiting=waiting):
+    for due in due_reminders(root, now, wait_days(deps.settings), waiting=waiting):
         try:
             found = _waiting_result(root, due.case_id)
             if found is None:
                 continue
             case, result = found
             asked = [question.message_id for question in due.questions]
-            delivery = _deliver(deps, case, render_reminder(due.questions, case, deps.settings), result.supplier)
-            if delivery.sent is not None:
-                record_sent(case, delivery.sent.model_copy(update={"reminds": asked}))
+            if unfinished_sends(case):           # a message of this case may have left: no reminder until the buyer was told
+                continue
+            delivery = _deliver(deps, case, render_reminder(due.questions, case, deps.settings, result), result.supplier, reminds=asked)
             _note_follow_up(case, _follow_up_line("reminder", now, delivery, questions=asked))
         except (OSError, ValueError):
             continue
@@ -2238,7 +2728,8 @@ def _remind(root: Path, deps: Deps, now: datetime) -> None:
 
 # --- the answers of the suppliers ---
 
-def file_answer(cases_root: Path, eml: Path, now: datetime, language: str = "nl", own: Iterable[str | None] = ()) -> str | None:
+def file_answer(cases_root: Path, eml: Path, now: datetime, language: str = "nl", own: Iterable[str | None] = (),
+                follow_replaced: bool = False) -> str | None:
     """File the e-mail into the case whose sent question it answers (see the module docstring) and return the case id; None when it
     answers no question of the aid (a re-approval request is none), and then nothing is filed. A real reply puts the case's saved
     result in review with the item ANSWERED, one item per reply, and the digest line in `language` (the settings' language, which
@@ -2250,7 +2741,10 @@ def file_answer(cases_root: Path, eml: Path, now: datetime, language: str = "nl"
     by line. The case's audit.json, when it has one, gets {"file", "filed_under", "at", "message_id", "decisions"} in its list
     "answers", at now: the message id is the question that the e-mail names first, the one it belongs to, and "decisions" the
     number of the last line of the buyer's decisions file at that moment (decision_lines of aid/messaging; left out when that
-    file cannot be read), so that a choice recorded while the question was out is over with it (aid/review/close.py)."""
+    file cannot be read), so that a choice recorded while the question was out is over with it (aid/review/close.py). With
+    `follow_replaced` (the setting linked_confirmations) a real reply to a question of a case that was replaced is filed with the newest
+    case that was not replaced (linked.newest), which is the case returned; a bounce, an automatic message and one of the aid's own side
+    stay with the case that asked."""
     own = tuple(own)
     named = named_ids(eml)
     found = _case_of(Path(cases_root), named) if named else None
@@ -2258,6 +2752,12 @@ def file_answer(cases_root: Path, eml: Path, now: datetime, language: str = "nl"
         return None
     case_id, question = found
     case = load_case(cases_root, case_id)
+    if follow_replaced:                               # linked_confirmations: an answer to a replaced case goes to the case that counts
+        real, newer = is_real_reply(eml, own), linked.newest(Path(cases_root), case)
+        if real or (newer.case_id != case_id and _holds_question(newer, question)):      # a bounce follows the question that moved
+            case, case_id = newer, newer.case_id
+        if real and _filed_before(case, eml):         # a reply is filed once: the same e-mail again changes nothing
+            return case_id
     path = case.root / "steps" / RESULT_FILE
     answered = None                                  # the result with the reply's review item, when there is one to write
     if is_real_reply(eml, own) and path.exists():
@@ -2279,6 +2779,31 @@ def file_answer(cases_root: Path, eml: Path, now: datetime, language: str = "nl"
     return case_id
 
 
+def _holds_question(case: Case, question: str) -> bool:
+    """Whether messages/sent.jsonl of the case holds the message of this id (it was moved to it, aid/linked_follow.py)."""
+    try:
+        return question.encode() in (case.root / MESSAGES / SENT_FILE).read_bytes()
+    except OSError:
+        return False
+
+
+def _filed_before(case: Case, eml: Path) -> bool:
+    """Whether the e-mail stands in the case's messages already: a copy with the same Message-ID, else the same bytes."""
+    def identity(data: bytes) -> str:
+        return str(BytesParser(policy=email_policy.default).parsebytes(data, headersonly=True)["Message-ID"] or "").strip()
+    try:
+        data = Path(eml).read_bytes()
+        mine = identity(data)
+        folder = case.root / MESSAGES
+        for filed in (path for sub in (folder.iterdir() if folder.is_dir() else []) if sub.is_dir() for path in sub.iterdir() if path.is_file()):
+            held = filed.read_bytes()
+            if held == data or (mine and identity(held) == mine):
+                return True
+    except (OSError, ValueError):
+        return False
+    return False
+
+
 def is_real_reply(eml: Path, own: Iterable[str | None] = ()) -> bool:
     """Whether file_reply files the e-mail under replies/: no bounce, no automatic message and no message of the aid's own side."""
     return kind_of(eml, own) == "reply"
@@ -2297,6 +2822,19 @@ def _note_answer(case: Case, filed: Path, now: datetime, question: str) -> None:
         if (decisions := decision_lines(case.root)) is not None:     # how far the buyer's decisions went when it came (ruling C1)
             answer["decisions"] = decisions
         _write_json(path, record | {"answers": [*record.get("answers", []), answer]})
+
+
+def _announced_records(cases_root: Path) -> list[tuple[Path, dict]]:
+    """For each case with a message that may have left (doubtful_sends of aid/messaging, or one still without an outcome), what its
+    sent.jsonl would hold of it (template and message id), so that an answer is filed before the buyer has chosen."""
+    found = []
+    for path in sorted(cases_root.glob(f"*/{MESSAGES}/{SENDING_FILE}")):
+        try:
+            case = load_case(cases_root, path.parents[1].name)
+            found += [(path, line) for line in doubtful_sends(case).values() if line.get("message_id")]
+        except (OSError, ValueError, KeyError):
+            continue
+    return found
 
 
 def _case_of(cases_root: Path, message_ids: list[str]) -> tuple[str, str] | None:
@@ -2323,6 +2861,10 @@ def _case_of(cases_root: Path, message_ids: list[str]) -> tuple[str, str] | None
                 best = (place, path.parents[1].name, record["message_id"])
         if best is not None and best[0] == 0:        # the id that counts first: no other case can come before it
             break
+    for path, line in _announced_records(cases_root) if best is None or best[0] != 0 else []:
+        place = order.get(line["message_id"])
+        if line.get("template") != REAPPROVAL and place is not None and (best is None or place < best[0]):
+            best = (place, path.parents[1].name, line["message_id"])
     return best[1:] if best is not None else None
 
 
@@ -2368,6 +2910,7 @@ def record_dispositions(case: Case, result: CaseResult, case_id: str | None = No
         if f.tell() == 0:                        # a file opened for appending starts at its end, so 0 means new or empty
             writer.writeheader()
         writer.writerows(rows)
+        sync(f)
     return path
 
 

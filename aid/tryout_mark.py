@@ -57,7 +57,7 @@ from time import sleep
 from aid.case import Case, load_case, names_a_folder
 from aid.execution.writer import PreparedWriter, RetryingWriter, Writer
 from aid.readers.cart import first_heading
-from aid.readers.pdf_text import extract_lines
+from aid.readers.pdf_text import extract_lines, first_page_text
 from aid.settings import Settings
 
 READ_TRIES = 2                                  # how often one call tries to read a try-out's first page, or a case.json for it
@@ -192,9 +192,15 @@ def _cart_page_is_tryout(path: Path) -> bool:
 @lru_cache(maxsize=4096)
 def _first_row_is_tryout(path: str, size: int, modified: int) -> bool:
     """is_tryout for a file of this size and modification time: the size and the time are part of the key, so that a file written
-    again is read again. A read that fails raises, and lru_cache keeps no exception: the cache never holds a failure."""
+    again is read again. A read that fails raises, and lru_cache keeps no exception: the cache never holds a failure. The words of
+    FIRST_ROW are looked for first in the text PDFium gives of the first page, since the list "In Exact invoeren" asks this of every
+    case it names and the lines take ten times as long: a page without the words is no try-out's, and where they stand, or where
+    PDFium cannot read the file, the lines decide."""
     document = Path(path)
     if document.suffix.lower() in PAGES:
         return _cart_page_is_tryout(document)
+    text = first_page_text(document)
+    if text is not None and "".join(FIRST_ROW.split()) not in "".join(text.split()):
+        return False
     lines = extract_lines(document)
     return is_tryout_text("\n".join(line.text for line in lines if line.page == 1))

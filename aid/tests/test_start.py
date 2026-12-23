@@ -2962,3 +2962,28 @@ def test_the_launcher_asks_its_local_addresses_without_any_proxy(monkeypatch):
         assert start._answers(url) is True
     for check in (start.supervise, start.status, start.stop, start.background, start.install_autostart):
         assert inspect.signature(check).parameters["opener"].default is None, check     # None: _open_url, which asks without a proxy
+
+
+class Looks:
+    """The alerts of a launcher, counting its ticks."""
+
+    def __init__(self):
+        self.ticks = 0
+
+    def tick(self):
+        self.ticks += 1
+
+
+def test_the_launcher_gives_the_alerts_a_look_at_each_beat(folder):
+    """With the setting desktop_alerts the launcher shows a box when the aid stands still (aid/alerts.py): _supervise calls tick at each
+    look at its parts, until the STOP file appears."""
+    clock, looks = Clock(), Looks()
+    spawn = Spawn(clock)
+
+    def sleep(seconds):
+        clock.sleep(seconds)
+        if looks.ticks == 3:
+            (folder / "STOP").write_text("buyer", encoding="utf-8")
+    made = start._Supervisor((folder / "settings.json").resolve(), parts(folder, 20), spawn, clock, sleep, clock, 20, start._Log(folder, clock), no_tie,
+                             alerts=looks)
+    assert made._supervise() is True and looks.ticks == 3

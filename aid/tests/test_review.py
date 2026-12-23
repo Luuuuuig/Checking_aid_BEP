@@ -249,7 +249,7 @@ def test_keep_closes_the_case_without_a_change(tmp_path, madeup_out):
 
 
 def test_ask_sends_the_question_and_the_case_waits(tmp_path, madeup_out):
-    """MU07 asked: a price has no template of its own, so the question is missing_info, to S07's address with the buyer in copy, its
+    """MU07 asked: a price has no template of its own, so the question is point_other, a plain sentence, to S07's address with the buyer in copy, its
     table showing the PO line's item code and description. It is recorded as sent under the buyer's rule, and the case waits."""
     out = tmp_path / "outbox"
     d = mailing(deps(tmp_path, madeup_out), out); c, r = run(d, madeup_out, "MU07", "250107")
@@ -257,12 +257,14 @@ def test_ask_sends_the_question_and_the_case_waits(tmp_path, madeup_out):
     r2 = close_case(c, d)
     [eml] = out.glob("*.eml")
     mail = read_eml(eml)
-    assert (mail["To"], mail["Cc"], mail["X-Aid-Template"], mail["X-Aid-Case"]) == (SUPPLIER, SETTINGS.buyer_email, "missing_info", c.case_id)
-    assert all(text in mail.get_content() for text in ("KM-0701", "Klephuis DN25", "12.50", "14.00"))
+    assert (mail["To"], mail["Cc"], mail["X-Aid-Template"], mail["X-Aid-Case"]) == (SUPPLIER, SETTINGS.buyer_email, "point_other", c.case_id)
+    assert "KM-0701" in mail.get_content() and "Klephuis DN25" in mail.get_content() and "12,50" in mail.get_content() and "14,00" in mail.get_content()
     [message] = r2.messages
     assert (message["rule_id"], message["template"], message["status"], message["finding_ids"], message["message_id"]) == (
-        "B01", "missing_info", "sent", ["F1"], eml.stem)
-    assert message["items"] == [{"po_line_ids": "1", "doc_line_ids": "1", "field": "price", "po_value": "12.50", "doc_value": "14.00"}]
+        "B01", "point_other", "sent", ["F1"], eml.stem)
+    assert [{key: item[key] for key in ("po_line_ids", "doc_line_ids", "field", "po_value", "doc_value")} for item in message["items"]] == [
+        {"po_line_ids": "1", "doc_line_ids": "1", "field": "price", "po_value": "12.50", "doc_value": "14.00"}]
+    assert message["items"][0]["kind"] == "price" and message["items"][0]["per"] == "st"
     assert [json.loads(line)["message_id"] for line in (c.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()] == [eml.stem]
     assert r2.status == "waiting" and r2.write_entries == [] and list_open_cases(d.settings.cases_root) == []
     assert rows(c) == [("1", "price", "ask the supplier (B01)", "page 1, line 8")]
@@ -532,7 +534,7 @@ def test_a_question_the_mailer_cannot_send_keeps_the_case_in_review(tmp_path, ma
     d = mailing(deps(tmp_path, madeup_out), out); c, r = run(d, madeup_out, "MU07", "250107")
     decide(c, "RI1", "ask")
     r2 = close_case(c, d.model_copy(update={"mailer": Unreachable()}))
-    assert r2.status == "review" and [(m["template"], m["status"]) for m in r2.messages] == [("missing_info", "not sent (OSError)")]
+    assert r2.status == "review" and [(m["template"], m["status"]) for m in r2.messages] == [("point_other", "not sent (OSError)")]
     assert not (c.root / "messages" / "sent.jsonl").exists() and not (c.root / "dispositions.csv").read_text(encoding="utf-8").splitlines()[1:]
     assert c.read_step("close")["records"][0]["messages"][0]["error"] == "OSError: no route to the mailbox"
     assert close_case(c, d).status == "waiting" and len(list(out.glob("*.eml"))) == 1
@@ -1067,7 +1069,7 @@ def test_the_hint_follows_a_decision_and_the_refresh(tmp_path, madeup_out):
     shown = show.fn(waiting.case_id, "nl")
     state = shown[[type(block).__name__ for block in show.outputs].index("State")]
     # the line of what is left under "Zaak afsluiten" (layout B, round 2 of the redesign) follows the radio's save, chained after it
-    saves = [f for f in rendered_saves(app, state) if getattr(f.fn, "__name__", "") != "left_counted"]
+    saves = [f for f in rendered_saves(app, state) if getattr(f.fn, "__name__", "") not in ("left_counted", "banner_changed", "<lambda>")]
     assert len(saves) == 2 and {app.default_config.blocks[target[0]].__class__.__name__ for f in saves for target in f.targets} == {"Radio", "Checkbox"}
     for f in saves:                                                          # the radio updates note, hint and tick; the tick updates note and hint
         target = app.default_config.blocks[f.targets[0][0]].__class__.__name__
@@ -1612,7 +1614,7 @@ def sending_page(tmp_path, madeup_out, app: FakeApp | None = None, session: Fake
     by default), with a fake sign-in and a fake Graph. The mailer its Deps were given writes into tmp_path/given, which a page that
     builds its own never uses. Returns (the settings file, the Deps, the page, the account of the sign-in)."""
     data = json.loads(SETTINGS.model_dump_json()) | {"cases_root": "cases", "po_store_root": "po_store", "watched_folder": "inbox",
-                                                       "reader": "parser", "supplier_emails": {"S07": SUPPLIER}} | values
+                                                       "reader": "parser", "supplier_emails": {"S07": SUPPLIER}, "supplier_languages": {"S07": "nl"}} | values
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     d = deps(tmp_path, madeup_out).model_copy(update={"settings": load_settings(path),
@@ -1663,7 +1665,7 @@ def test_a_close_sends_its_question_through_the_mailer_of_the_settings(tmp_path,
     c = asked_on_the_page(d, madeup_out)
     assert pressed_close(page, c) == (WAITING["nl"], None)
     [mail] = smtp_server
-    assert (mail["To"], mail["Cc"], mail["X-Aid-Template"], mail["X-Aid-Case"]) == (SUPPLIER, SETTINGS.buyer_email, "missing_info", c.case_id)
+    assert (mail["To"], mail["Cc"], mail["X-Aid-Template"], mail["X-Aid-Case"]) == (SUPPLIER, SETTINGS.buyer_email, "point_other", c.case_id)
     [message] = c.read_step("result")["messages"]
     assert (message["rule_id"], message["status"], message["sent_at"]) == ("B01", "sent", "2026-11-12T09:00:00")      # the page's clock
     assert mail["Message-ID"] == f"<{message['message_id']}@example.com>" and [line["message_id"] for line in sent_lines(c)] == [message["message_id"]]
@@ -1707,7 +1709,7 @@ def test_a_question_that_could_not_be_sent_keeps_the_case_in_review(tmp_path, ma
     c = asked_on_the_page(d, madeup_out)
     assert pressed_close(page, c) == (LAPSED, c.case_id)
     result = c.read_step("result")
-    assert result["status"] == "review" and [(m["template"], m["status"]) for m in result["messages"]] == [("missing_info", "not sent (SignInLapsed)")]
+    assert result["status"] == "review" and [(m["template"], m["status"]) for m in result["messages"]] == [("point_other", "not sent (SignInLapsed)")]
     record = c.read_step("close")["records"][-1]
     assert record["carried_out"] == {} and record["messages"][0]["error"].startswith("SignInLapsed: SignInNeeded: ")
     assert sent_lines(c) == [] and rows(c) == [] and mailbox.calls == []
@@ -1893,7 +1895,10 @@ def waiting_for_the_supplier(tmp_path, madeup_out):
 
 
 def supplier_answers(d, c, message_id: str, tmp_path, name: str, at: datetime, **mail) -> None:
-    """A made-up reply of the supplier (supplier_mail) filed with the case as the scan of the watched folder files it, at `at`."""
+    """A made-up reply of the supplier (supplier_mail) filed with the case as the scan of the watched folder files it, at `at`. The text
+    kept of the question it answers is taken away: these tests look at the block of the reply alone (the question above it is that of
+    test_plain_messages.py)."""
+    shutil.rmtree(c.root / "messages" / "text", ignore_errors=True)
     assert file_answer(d.settings.cases_root, supplier_mail(tmp_path / name, message_id, **mail), at) == c.case_id
 
 
@@ -2218,7 +2223,7 @@ def test_an_item_left_on_ask_after_its_answer_keeps_the_case_in_review(tmp_path,
     assert answer(d, tmp_path, question["message_id"]) == c.case_id
     decide(c, "RI2", "keep")
     text, still_open = close_text(c, d, "nl")
-    assert (text, still_open) == (STRINGS["nl"]["new_status"].format(status=STRINGS["nl"]["status:review"]), True)
+    assert (text, still_open) == (STRINGS["nl"]["case_left_one"], True)
     record = c.read_step("close")["records"][-1]
     assert record["status"] == "review" and record["messages"] == [] and record["carried_out"].keys() == {"RI2"}
     assert len(sent_lines(c)) == 1 and len(list(out.glob("*.eml"))) == 1
@@ -2228,7 +2233,14 @@ def test_an_item_left_on_ask_after_its_answer_keeps_the_case_in_review(tmp_path,
     assert close_case(c, d).status == "closed"
 
 
-def test_an_item_left_on_ask_keeps_the_case_waiting_while_its_question_is_open(tmp_path, madeup_out):
+@pytest.fixture
+def two_questions_on_one_line(monkeypatch):
+    """The points of MU12 ask what its run asked already, so that no second question would go (test_asked_by_the_run.py). The tests
+    that use this are about two questions of a case that are out at once: the rule of one question for one thing is off in them."""
+    monkeypatch.setattr("aid.review.close._covered", lambda result, messages: {})
+
+
+def test_an_item_left_on_ask_keeps_the_case_waiting_while_its_question_is_open(tmp_path, madeup_out, two_questions_on_one_line):
     """MU12: the run's question and the buyer's own are both without a reply when the reply to the run's question is filed. The
     buyer reads it and closes: the price stays on "Leverancier vragen" and its question is still open, so the case waits, the page
     says that a question is open, and that question comes back when its own wait ends."""
@@ -2296,7 +2308,7 @@ def test_a_try_out_sends_nothing(tmp_path, madeup_out, smtp_server):
                                                            "at": "2026-11-12T09:30:00"}) + "\n", encoding="utf-8")
     assert pressed_close(page, case) == (STRINGS["nl"]["new_status"].format(status=STRINGS["nl"]["status:review"]), case.case_id)
     closed = case.read_step("result")
-    assert closed["status"] == "review" and [(m["template"], m["status"]) for m in closed["messages"]] == [("missing_info", TRYOUT_NOT_SENT)]
+    assert closed["status"] == "review" and [(m["template"], m["status"]) for m in closed["messages"]] == [("point_other", TRYOUT_NOT_SENT)]
     assert smtp_server == [] and outbox(settings) == [] and not (tmp_path / "given").exists()
     assert [found for found in (case.root / "messages").rglob("*")] == [] and case.read_step("close")["records"][-1]["carried_out"] == {}
     # the supplier's own confirmation of the same order, on the same page: its question is sent
@@ -2322,6 +2334,7 @@ from aid.messaging import HandOverUnconfirmed, MailerError, outstanding_question
 from aid.review.close import standing_decisions  # noqa: E402
 
 REVIEW = {"nl": "De zaak is nu: ter beoordeling.", "en": "The case is now: for review."}
+LEFT1 = {"nl": "De zaak blijft ter beoordeling: nog 1 punt te besluiten.", "en": "The case stays in review: 1 point still to decide."}
 CLOSED = {"nl": "De zaak is nu: afgesloten.", "en": "The case is now: closed."}
 UNSENT = {"nl": f"{REVIEW['nl']} Een bericht is niet verzonden; de zaak blijft ter beoordeling.",
           "en": f"{REVIEW['en']} A message was not sent; the case stays for review."}
@@ -2480,7 +2493,7 @@ def test_what_the_page_says_after_a_close_stays_on_the_screen(tmp_path, madeup_o
     decide(open_question, "RI1", "keep"); decide(open_question, "RI2", "keep")
     assert after_the_press(page, open_question, language) == (f"{WAITING[language]} {OPEN[language]}", None)
     undecided, _ = run(d, madeup_out, "MU07", "250107", now=LATER + timedelta(minutes=1))
-    assert after_the_press(page, undecided, language) == (REVIEW[language], undecided.case_id)
+    assert after_the_press(page, undecided, language) == (LEFT1[language], undecided.case_id)
 
 
 @pytest.mark.parametrize("language", ["nl", "en"])
@@ -2504,7 +2517,7 @@ def test_a_question_that_could_not_be_sent_leaves_an_item_and_the_page_says_why(
     assert not re.search(r"\d{3}|Error|example|graph", text) and items(c) == [("RI1", "price above threshold"), ("RI2", "message not sent")]
     assert c.read_step("result")["review_items"][1]["finding_id"] is None and sent_lines(c) == []
     record = c.read_step("close")["records"][-1]
-    assert record["carried_out"] == {} and record["unsent_questions"] == {"missing_info": "RI2"} and [m["cause"] for m in record["messages"]] == [cause]
+    assert record["carried_out"] == {} and record["unsent_questions"] == {"point_other": "RI2"} and [m["cause"] for m in record["messages"]] == [cause]
     assert page_rows(load_case_view(c).flags, language)[-1][5] == STRINGS[language]["reason:message not sent"]      # after a reload
     assert shown_choices(page, c) == {"RI1": "ask"}
     text, chosen = after_the_press(page, c, language)                           # pressed again while it still fails: the same item
@@ -2732,7 +2745,7 @@ def test_the_item_of_an_unsent_question_follows_its_question(tmp_path, madeup_ou
     digest = digest_of(c, d)
     assert not any("Bericht niet verzonden" in line or "Geen e-mailadres" in line for line in digest)
     c.write_step(8, "result", CaseResult.model_validate(c.read_step("result")).model_copy(update={"status": "waiting"}))
-    assert sum(line.count("ontbrekende gegevens") for line in digest_of(c, d)) == 1
+    assert sum(line.count("vraag over een afwijking") for line in digest_of(c, d)) == 1
 
 
 def test_an_unsent_question_is_settled_when_its_item_is_decided_otherwise(tmp_path, madeup_out):
@@ -2851,7 +2864,7 @@ def test_a_hand_over_that_was_not_confirmed_counts_as_asked_and_says_so(tmp_path
     assert answer(d, tmp_path, line["message_id"]) == c.case_id and out(c, d) == [] and items(c)[-1] == ("RI2", "supplier answered: read the reply")
 
 
-def test_a_reply_filed_while_the_close_is_sending_keeps_its_item(tmp_path, madeup_out):
+def test_a_reply_filed_while_the_close_is_sending_keeps_its_item(tmp_path, madeup_out, two_questions_on_one_line):
     """Ruling S6 (the review's test_x8_race.py). MU12 after its run: the run's question is out and two items wait for the buyer,
     who asks about the first and keeps the second. While the close is sending that question, the runner files the supplier's reply
     to the run's question and adds its item to the saved result, and a message record besides. The close keeps both: the case stays
@@ -2875,7 +2888,7 @@ def test_a_reply_filed_while_the_close_is_sending_keeps_its_item(tmp_path, madeu
     result = c.read_step("result")
     assert result["status"] == "review" and items(c) == [*((item.item_id, item.reason) for item in r.review_items),
                                                          ("RI3", "supplier answered: read the reply")]
-    assert [m["template"] for m in result["messages"]] == ["quantity_unit", "made_up", "missing_info"]
+    assert [m["template"] for m in result["messages"]] == ["quantity_unit", "made_up", "point_other"]
     assert [s.case_id for s in list_open_cases(d.settings.cases_root)] == [c.case_id] and len(questions(c)) == 2
     assert shown_choices(d, c) == {"RI1": "ask", "RI2": "keep"}                 # its question is out: the choice stands
     decide(c, "RI3", "keep")
@@ -2892,17 +2905,19 @@ def test_a_document_that_cannot_be_read_at_the_close_sends_nothing(tmp_path, mad
 
     path, d, page, _ = sending_page(tmp_path, madeup_out, environ=os.environ, send_via="smtp", smtp_host="smtp.example.com", smtp_user="aid@example.com")
     c = asked_on_the_page(d, madeup_out)
-    read = mark.extract_lines
+    read, first = mark.extract_lines, mark.first_page_text
 
     def held(document):
         raise PermissionError(13, "made-up: held by another program")
     monkeypatch.setattr(mark, "extract_lines", held)
+    monkeypatch.setattr(mark, "first_page_text", lambda document: None)         # the quick look at a file that cannot be opened
     monkeypatch.setattr(mark, "READ_PAUSE", 0)
     mark._first_row_is_tryout.cache_clear()
     assert after_the_press(page, c) == (not_sent("nl", "document"), c.case_id)
     assert smtp_server == [] and sent_lines(c) == [] and items(c)[-1] == ("RI2", "message not sent")
     assert c.read_step("close")["records"][-1]["messages"][0]["status"] == "not sent (document cannot be read)"
     monkeypatch.setattr(mark, "extract_lines", read)
+    monkeypatch.setattr(mark, "first_page_text", first)
     gone = c.input_files[0].with_name("elders.pdf")
     c.input_files[0].rename(gone)                                               # the file is gone: nothing to judge by
     assert after_the_press(page, c) == (not_sent("nl", "document"), c.case_id) and smtp_server == []
@@ -2936,6 +2951,7 @@ def test_a_try_out_whose_document_cannot_be_read_is_asked_about_nowhere(tmp_path
     def held(document):
         raise PermissionError(13, "made-up: held by another program")
     monkeypatch.setattr(mark, "extract_lines", held)
+    monkeypatch.setattr(mark, "first_page_text", lambda document: None)
     monkeypatch.setattr(mark, "READ_PAUSE", 0)
     mark._first_row_is_tryout.cache_clear()
     text, chosen = pressed_close(page, case)
@@ -3009,23 +3025,15 @@ def test_an_item_left_on_ask_is_judged_by_its_own_question(tmp_path, madeup_out,
     decide(c, "RI3", "keep"); decide(c, "RI1", "ask"); decide(c, "RI2", "ask")
     clock.now += timedelta(hours=1)
     assert close_text(c, d, "nl") == (f"{WAITING['nl']} {written('nl', 'outbox')}", False)
-    asked = {line["template"]: line["message_id"] for line in sent_lines(c)[1:]}
-    assert sorted(asked) == ["missing_info", "quantity_unit"] and out(c, d) == questions(c)[1:]
+    [own] = [line["message_id"] for line in sent_lines(c)[1:]]       # both points are about no field of a table: one plain question holds them
+    assert [line["template"] for line in sent_lines(c)[1:]] == ["point_other"] and out(c, d) == questions(c)[1:]
     clock.now += timedelta(hours=2)
-    assert answer(d, tmp_path, asked["missing_info"], name="r1.eml", at=clock.now) == c.case_id
-    on_price = next(item["item_id"] for item in c.read_step("result")["review_items"][:2] if item["field"] == "price")
-    on_unit = "RI2" if on_price == "RI1" else "RI1"
-    assert shown_choices(d, c).get(on_unit) == "ask" and on_price not in shown_choices(d, c)
+    assert answer(d, tmp_path, own, name="r1.eml", at=clock.now) == c.case_id
+    assert not {"RI1", "RI2"} & set(shown_choices(d, c))             # its own wait is over, and so are the choices on its points
     decide(c, "RI4", "keep")
-    assert close_text(c, d, "nl") == (REVIEW["nl"], True)      # the price's own question has ended and nothing is chosen on it: undecided,
-    decide(c, on_price, "keep")                                # whatever other question is still out
-    assert close_text(c, d, "nl") == (f"{WAITING['nl']} {OPEN['nl']}", False)
-    record = c.read_step("close")["records"][-1]
-    assert (record["status"], record["question_open"], record["messages"]) == ("waiting", True, []) and out(c, d) == [asked["quantity_unit"]]
-    clock.now = datetime(2026, 12, 14, 10, 0)
-    assert escalate_pending(d.settings.cases_root, clock.now, d.settings) == [(c.case_id, "no answer in 3 working days")]
-    assert json.loads((c.root / "messages" / "escalated.jsonl").read_text(encoding="utf-8").splitlines()[-1])["message_id"] == asked["quantity_unit"]
-    assert on_unit not in shown_choices(d, c)
+    assert close_text(c, d, "nl") == ("De zaak blijft ter beoordeling: nog 2 punten te besluiten.", True)      # nothing is chosen on the two now
+    decide(c, "RI1", "keep"); decide(c, "RI2", "keep")
+    assert close_text(c, d, "nl")[1] is False and c.read_step("result")["status"] == "closed"
 
 
 @pytest.mark.parametrize("ended", ["answered", "bounced", "no answer"])
@@ -3055,7 +3063,7 @@ def test_a_question_can_be_asked_again(tmp_path, madeup_out, ended):
     assert items(c)[-1] == ("RI2", back) and shown_choices(d, c) == {} and standing_decisions(c, 3) == {}
     decide(c, "RI2", "keep")
     friday = clock.now = datetime(2026, 11, 20, 10, 0)
-    assert close_text(c, d, "nl") == (REVIEW["nl"], True)                       # nothing chosen on the price: undecided
+    assert close_text(c, d, "nl") == (LEFT1["nl"], True)                       # nothing chosen on the price: undecided
     assert len(questions(c)) == 1 and c.read_step("close")["records"][-1]["carried_out"].keys() == {"RI2"}
     decide(c, "RI1", "ask")
     assert shown_choices(d, c) == {"RI1": "ask", "RI2": "keep"}
@@ -3079,7 +3087,7 @@ def test_a_question_can_be_asked_again(tmp_path, madeup_out, ended):
     assert close_text(c, d, "nl") == (CLOSED["nl"], False)
 
 
-def test_asking_again_while_the_question_is_out_sends_nothing_new(tmp_path, madeup_out):
+def test_asking_again_while_the_question_is_out_sends_nothing_new(tmp_path, madeup_out, two_questions_on_one_line):
     """Ruling S14: while the question about an item is out, "Leverancier vragen" chosen once more on it asks nothing new. MU12:
     the buyer asks about his first item; the reply to the run's question brings the case back while that question is out. He
     chooses "Leverancier vragen" on the item again and keeps the rest: nothing is sent, the case waits on the question that is
@@ -3123,7 +3131,7 @@ def test_a_choice_recorded_while_the_question_is_out_is_over_with_it(tmp_path, m
     for item_id in [*others, items(c)[-1][0]]:
         decide(c, item_id, "keep")
     clock.now = NOW + timedelta(hours=3)
-    assert close_text(c, d, "nl") == (REVIEW["nl"], True) and questions(c) == [first]
+    assert close_text(c, d, "nl") == (LEFT1["nl"], True) and questions(c) == [first]
     decide(c, "RI1", "ask")
     assert close_text(c, d, "nl") == (f"{WAITING['nl']} {written('nl', 'outbox')}", False) and len(questions(c)) == 2
 
@@ -3153,7 +3161,7 @@ def test_a_choice_recorded_while_the_close_sends_is_over_with_its_question(tmp_p
     assert shown_choices(d, c) == {} and standing_decisions(c, 3) == {}
     decide(c, "RI2", "keep")
     clock.now = datetime(2026, 11, 20, 10, 0)
-    assert close_text(c, d, "nl") == (REVIEW["nl"], True) and questions(c) == [first]
+    assert close_text(c, d, "nl") == (LEFT1["nl"], True) and questions(c) == [first]
 
 
 def cut_off_run(d, madeup_out, monkeypatch, case: str, po_number: str):
@@ -3334,7 +3342,7 @@ def test_a_reply_that_cannot_be_read_at_the_close_holds_the_case(tmp_path, madeu
     assert close_text(c, d, "nl") == (f"{WAITING['nl']} {OPEN['nl']}", False) and WriteLog(c.root).entries() == []
 
 
-def test_a_later_questions_bounce_ends_no_wait_that_still_runs(tmp_path, madeup_out):
+def test_a_later_questions_bounce_ends_no_wait_that_still_runs(tmp_path, madeup_out, two_questions_on_one_line):
     """Ruling S20 (the review's scen.py laterbounce). MU12: the run's question went out on Thursday at 9:00 and has no reply. At
     10:00 the buyer asks a second question, which bounces at 10:05 and comes back to him. He keeps everything and closes at
     10:35: the first question's own wait has not ended, so the order is not confirmed over it. The case waits, the page says that
@@ -3454,7 +3462,7 @@ def test_the_tab_the_digest_and_the_put_back_name_such_a_write_by_the_value_read
     assert f'<a href="{undo_link(d.settings, c.case_id, entry.entry_id)}">ongedaan maken</a>'.replace("&", "&amp;") in digest.html
     page = d.model_copy(update={"writer": PreparedWriter(d.settings.cases_root / "prepared")})
     assert "Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,60" in undo_text(c, entry.entry_id, page, "nl")
-    assert "12,50" not in digest.text
+    assert "(prijs, regel 1): 12,50 → 12,70" in digest.text      # a waiting point shows its values, the order's first
 
 
 def test_the_tab_and_the_digest_name_a_write_into_an_empty_field_leeg_and_one_without_a_read_onbekend(tmp_path):
@@ -3534,8 +3542,8 @@ def test_leverancier_vragen_is_not_offered_on_an_item_that_asks_for_a_look_in_ex
     from aid.notify import build_digest
 
     waiting = build_digest([r], [], d.settings, date(2026, 11, 12)).text.splitlines()       # the digest uses the page's labels
-    assert f"    - {NOT_VERIFIED_NL if answered else NOT_SURE_NL} (prijs, regel 1)" in waiting
-    assert "    - Niet uitgevoerd: kijk eerst in Exact naar de eerdere wijziging (prijs, regel 1)" in waiting
+    assert any(line.startswith(f"    - {NOT_VERIFIED_NL if answered else NOT_SURE_NL} (prijs, regel 1)") for line in waiting)
+    assert any(line.startswith("    - Niet uitgevoerd: kijk eerst in Exact naar de eerdere wijziging (prijs, regel 1)") for line in waiting)
     assert waiting.count("    - Niet uitgevoerd: kijk eerst in Exact naar de eerdere wijziging") == 2
 
 
@@ -3642,7 +3650,7 @@ class FilingThenFailing:
         raise MailerError("made-up: no connection", "unreachable")
 
 
-def test_a_reply_filed_while_a_send_fails_comes_before_the_closes_own_item(tmp_path, madeup_out):
+def test_a_reply_filed_while_a_send_fails_comes_before_the_closes_own_item(tmp_path, madeup_out, two_questions_on_one_line):
     """Mutants K04 and K06 (the check's test_d_race_fail.py). MU12: the buyer asks about his first item and keeps the second. While
     the close sends that question, the runner files the supplier's reply to the run's question, and the send then fails. The close
     numbers its own item, "Bericht niet verzonden", after the reply's item, and step 09 names that number as the item of the
@@ -3655,7 +3663,7 @@ def test_a_reply_filed_while_a_send_fails_comes_before_the_closes_own_item(tmp_p
     assert close_text(c, failing, "nl") == (not_sent("nl", "unreachable"), True)
     assert [item_id for item_id, _ in items(c)] == ["RI1", "RI2", "RI3", "RI4"]
     assert items(c)[2:] == [("RI3", "supplier answered: read the reply"), ("RI4", "message not sent")]
-    assert c.read_step("close")["records"][-1]["unsent_questions"] == {"missing_info": "RI4"}
+    assert c.read_step("close")["records"][-1]["unsent_questions"] == {"point_other": "RI4"}
     decide(c, "RI3", "keep")
     clock.now = NOW + timedelta(hours=4)
     assert close_text(c, d, "nl") == (f"{WAITING['nl']} {written('nl', 'outbox')}", False)
@@ -3739,14 +3747,14 @@ class FailingByTurn:
 
 
 @pytest.mark.parametrize("language", ["nl", "en"])
-def test_two_causes_in_one_close_each_get_their_sentence(tmp_path, madeup_out, language):
-    """Mutant K23. MU19: the buyer asks about the price and about the quantity, two kinds of question. The first is refused and
-    the second finds no connection: after the close the page names both causes, each with its sentence, in the order they arose."""
+def test_two_causes_in_one_close_each_get_their_sentence(tmp_path, madeup_out, language, two_questions_on_one_line):
+    """Mutant K23. MU12: the buyer asks about the price and about the quantity, two points that one plain question holds (the fourth
+    template): it is refused, and the page names that cause with its sentence. The second turn of the mailer is never used."""
     d, clock = world(tmp_path, madeup_out)
-    c, _ = run(d, madeup_out, "MU19", "250119")
+    c, _ = run(d, madeup_out, "MU12", "250112")
     decide(c, "RI1", "ask"); decide(c, "RI2", "ask")
     text, still = close_text(c, d.model_copy(update={"mailer": FailingByTurn("refused", "unreachable")}), language)
-    assert still and text == f"{UNSENT[language]} {CAUSES['refused'][language == 'en']} {CAUSES['unreachable'][language == 'en']}"
+    assert still and text == f"{UNSENT[language]} {CAUSES['refused'][language == 'en']}"
 
 
 def test_asking_again_on_a_close_recorded_before_the_line_numbers_were_kept(tmp_path, madeup_out):
@@ -4021,7 +4029,7 @@ def test_the_strip_counts_the_cases_by_state_and_names_the_problems(tmp_path, ma
         ["12-11-2026 09:00", "Inkooporder 250107 (S07)", nl["state:review"], nl["todo:review"]],
         ["12-11-2026 09:06", "Inkooporder 250103", nl["state:reading"], nl["todo:reading"]],
         ["12-11-2026 09:05", "Inkooporder 250101 (S01)", nl["state:waiting"], nl["todo:waiting"]],
-        ["12-11-2026 09:04", "Inkooporder 250107 (S07)", nl["state:closed_by_you"], nl["todo:closed_changes"]],
+        ["12-11-2026 09:04", "Inkooporder 250107 (S07)", nl["state:closed_by_you"], nl["todo:closed_changes_attach"]],
         ["12-11-2026 09:03", "Inkooporder 250102 (S02)", nl["state:closed_itself"], nl["todo:nothing"]]]
     for key in ("copilot_down", "copilot"):              # the runner writes the second only; the first is a key it never writes
         digest_state(d, 1, **{key: {"since": "2026-11-12T08:15:00", "error": "Copilot refused: 400 BadRequest", "waiting": 1}})
@@ -4233,7 +4241,8 @@ def test_the_clear_of_the_answer_of_a_close_is_the_first_request_of_a_language_s
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     language = handler_of(page, "review_texts").inputs[0]
     unqueued = [getattr(f.fn, "__name__", "") for f in page.fns.values() if (language._id, "change") in f.targets and not f.queue]
-    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 39          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, pricelist_record_shown and pricelist_tier_shown of package P27, placing_relabelled of package P31, and price_tasks_shown and pricelist_mode_relabelled of the price lists compared with an export (18 December 2026)
+    # and one of each other part of the tab Overzicht (22 December 2026)
+    assert unqueued[0] == "close_answer_cleared" and len(unqueued) == 44 + 9 + 4          # with looks_relabelled, rail_filled, rules_relabelled, suppliers_relabelled, mailbox_relabelled, exact_overview_relabelled and assistant_status_shown of the settings redesign, compact_relabelled, review_b_relabelled and files_words_styled of round 2, pricelist_record_shown and pricelist_tier_shown of package P27, placing_relabelled of package P31, and price_tasks_shown and pricelist_mode_relabelled of the price lists compared with an export (18 December 2026); and the five of package P32 (prices_downloadable, list_dropped_relabel, pricelist_more_relabelled, pricelist_waiting_shown, overview_relabel)
 
 
 def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, madeup_out):
@@ -4257,10 +4266,12 @@ def test_a_close_and_the_tab_beoordelen_read_the_counts_again_at_once(tmp_path, 
         chain = [f for f in page.fns.values() if f.trigger_after == pressed._id]
         names = [getattr(f.fn, "__name__", "") for f in chain]
         assert names == ["frame_after_close", "strip_after_close", "queue_after_close", "hand_label_read", "next_offered",
-                         *(["<lambda>"] if name == "close" else []), "case_list_followed"], name
+                         *(["shown_again"] if name == "close" else []), "case_list_followed",
+                         *(["left_after_close"] if name == "close" else [])], name
         # nothing waits for another, but the foot of the case list of layout B and its recheck choices after the strip, and its list after the case list
         assert [[getattr(f.fn, "__name__", "") for f in chain_after(page, f)] for f in chain] == [
-            [], ["cases_foot_shown", "recheck_choices_refreshed"], ["case_list_followed"], [], [], *([[]] if name == "close" else []), []], name
+            [], ["cases_foot_shown", "recheck_choices_refreshed"], ["case_list_followed"], [], [],
+            *([["auto_opened", "case_list_followed"]] if name == "close" else []), [], *([[]] if name == "close" else [])], name
         after_frame, after_strip, after_queue, label, offered = chain[:5]
         assert after_frame.inputs == handler_of(page, "case_framed").inputs, name
         assert after_strip.inputs == strip.inputs and after_strip.outputs == strip.outputs, name
@@ -5294,7 +5305,15 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     of the tab keep it. Package P31 (Task 7) adds one, placing_relabelled, which gives the field that places a document left to the
     buyer its words, its choices and its warning in the other language and skips the queue. The price lists compared with an export
     (18 December 2026) add two, each without the queue: the read of the tasks of the price lists on the tab "In Exact invoeren"
-    (price_tasks_shown) and the relabel of the tick box of the full comparison on the tab "Prijslijst" (pricelist_mode_relabelled)."""
+    (price_tasks_shown) and the relabel of the tick box of the full comparison on the tab "Prijslijst" (pricelist_mode_relabelled).
+    Package P32 adds five without the queue: the sheet of prices to type from (prices_downloadable) and the button that notes a price list as
+    not entered (list_dropped_relabel) on "In Exact invoeren", the fields under "Meer keuzes" (pricelist_more_relabelled) and the button of a
+    list that waits for its day (pricelist_waiting_shown) on "Prijslijst", and the tab "Overzicht" (overview_relabel), which reads nothing
+    before that tab was opened.
+    The other parts of that tab (22 December 2026) add one each, without the queue, which draws only what was shown: the finder of a
+    case (overview_find_relabel), the suggestions (overview_habits_relabel), the fold of what the assistant did
+    (overview_activity_relabel), the fold of the suppliers (overview_suppliers_relabel). The question which price column applies
+    (pricelist_tiers_shown, 22 December 2026) reads the price list itself, so it is on the queue."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)                  # the page of this PC, with its settings file: every tab
     language = handler_of(page, "review_texts").inputs[0]
     on_switch = [(getattr(f.fn, "__name__", ""), f) for f in page.fns.values() if (language._id, "change") in f.targets]
@@ -5310,12 +5329,18 @@ def test_the_handlers_the_redesign_added_to_the_language_switch_skip_the_queue(t
     p27 = ["pricelist_record_shown", "pricelist_tier_shown"]                # package P27: the record and the price column of the tab Prijslijst
     p31 = ["placing_relabelled"]                    # package P31, Task 7: the field that places a document left to the buyer
     lists = ["price_tasks_shown", "pricelist_mode_relabelled"]     # the price lists compared with an export (18 December 2026): the tasks, the tick box
+    p32 = ["list_dropped_relabel", "overview_relabel", "pricelist_more_relabelled", "pricelist_waiting_shown", "prices_downloadable"]
+    setup = ["extras_needs_shown", "extras_relabelled", "extras_tab_labelled", "ready_shown", "selftest_relabelled", "support_relabelled",
+             "help_filled", "restore_shown", "advised_shown"]               # the set-up work of 22 December 2026: each a relabel or a read of files, without the queue
+    overview = ["overview_activity_relabel", "overview_find_relabel",
+                "overview_habits_relabel", "overview_suppliers_relabel"]          # the parts of the tab Overzicht: each draws what it shows again
     assert sorted(name for name, f in on_switch if not f.queue) == sorted([*added, "copies_opened", "close_answer_cleared", *since, *redesign,
-                                                                           *round2, *p27, *p31, *lists])
+                                                                           *round2, *p27, *p31, *lists, *p32, *setup, *overview])
     queued = [(name, f) for name, f in on_switch if f.queue]
-    assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "reader_shown",
+    assert sorted(name for name, f in queued) == ["<lambda>", "ai_relabel", "apply", "extension_code_relabel", "pricelist_tiers_shown", "reader_shown",
                                                   "sections_relabelled", "settings_relabel"]
-    assert len(queued) == 7 and len(on_switch) == 31 + len(redesign) + len(round2) + len(p27) + len(p31) + len(lists)
+    assert len(queued) == 8
+    assert len(on_switch) == 32 + len(redesign) + len(round2) + len(p27) + len(p31) + len(lists) + len(p32) + len(setup) + len(overview)
     assert [name for name, f in queued if f.renderable is not None] == ["apply"]
     [review_tab] = [block for block in page.blocks.values() if isinstance(block, gradio.Tab) and block.label == STRINGS["nl"]["review_tab"]]
     assert [f.outputs[0] is review_tab for name, f in on_switch if name == "<lambda>"] == [False, True]      # the settings tab's own stays queued
@@ -5438,10 +5463,12 @@ def test_the_view_marks_the_lines_a_difference_was_read_from(tmp_path, madeup_ou
     mu13, _ = run(d, madeup_out, "MU13", "250113", now=LATER)                    # the document's unit has no source
     view = load_case_view(mu13)
     [row] = view.flags
-    assert row.doc_source == "" and row.po_source and view.doc_marks == [] and [mark.item_id for mark in view.po_marks] == [row.item_id]
+    assert row.doc_source == "" and row.po_source and [mark.item_id for mark in view.po_marks] == [row.item_id]
+    assert [mark.item_id for mark in view.doc_marks] == ["RI1"]                  # the supplier's line, which the uncompared items of the line show (facts round)
     mu06, _ = run(d, madeup_out, "MU06", "250106", now=LATER + timedelta(minutes=1))
     view = load_case_view(mu06)
-    assert view.flags == [] and view.uncompared and view.matches and view.doc_marks == view.po_marks == []
+    assert view.flags == [] and view.uncompared and view.matches
+    assert [mark.item_id for mark in view.doc_marks] == [mark.item_id for mark in view.po_marks] == ["RI1", "RI2", "RI3"]     # a total only: its lines
     new, _ = run(deps(tmp_path / "new", madeup_out, settings=NEW_SUPPLIER), madeup_out, "MU01", "250101")
     view = load_case_view(new)
     assert [(row.po_source, row.doc_source) for row in view.flags] == [("", "")] and view.doc_marks == view.po_marks == []
@@ -5538,7 +5565,7 @@ def test_the_page_marks_the_cited_lines_on_both_documents_and_changes_nothing_el
     block) added before its message, and a case without marks shows its pages as they are."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
-    plain, _ = run(d, madeup_out, "MU06", "250106", now=LATER)                  # no difference: no mark
+    plain, _ = run(d, madeup_out, "MU01", "250101", now=LATER)                  # no difference: no mark
     page = build_app(d)
     show = handler_of(page, "show")
     assert [type(block).__name__ for block in show.outputs] == ["Markdown", "Gallery", "Gallery", "Dataframe", "Dataframe", "Dataframe",
@@ -5652,10 +5679,10 @@ def test_a_decision_answers_in_its_own_row_with_what_is_left(tmp_path, madeup_ou
         assert row.radio_save.outputs == [row.note, hint, row.tick] and row.tick_save.outputs == [row.note, hint]
         for save in (row.radio_save, row.tick_save):
             assert status not in save.outputs and save.show_progress == "hidden"
-    assert rows["RI1"].radio_save.fn("keep", False, "nl", shown_state(page, two)) == (noted(nl["row_saved"], nl["row_left_one"]), {
+    assert rows["RI1"].radio_save.fn("keep", False, "nl", shown_state(page, two)) == (noted(nl["row_saved"], nl["effect_keep"], nl["row_left_one"]), {
         "__type__": "update", "value": "", "visible": False}, {"__type__": "update", "visible": False})
     state = shown_state(page, two)
-    assert rows["RI2"].radio_save.fn("confirm", False, "nl", state)[0] == noted(nl["row_saved"], nl["row_all_decided"])
+    assert rows["RI2"].radio_save.fn("confirm", False, "nl", state)[0] == noted(nl["row_saved"], nl["effect_confirm_nothing"], nl["row_all_decided"])
     assert rows["RI2"].radio_save.fn("unresolved", False, "en", state)[0] == noted(en["row_saved"], en["row_open"], en["row_all_decided"])
     assert [line["decision"] for line in map(json.loads, (two.root / "decisions.jsonl").read_text(encoding="utf-8").splitlines())] == [
         "keep", "confirm", "unresolved"]
@@ -5663,12 +5690,13 @@ def test_a_decision_answers_in_its_own_row_with_what_is_left(tmp_path, madeup_ou
     assert f".block.row-note.refused .prose, .block.row-note.refused .prose * {{ color: {problem}; }}" in look.PAGE_CSS
     assert rows["RI2"].tick_save.fn(None, True, "nl", state) == ({"__type__": "update"}, {"__type__": "update"})    # nothing chosen
     shown = {language: decision_rows(page, shown_state(page, two, language), language) for language in ("nl", "en")}
-    assert [row.note.value for row in shown["nl"].values()] == [nl["row_saved"]] * 2 == ["Opgeslagen."] * 2
-    assert [row.note.value for row in shown["en"].values()] == ["Saved."] * 2
+    assert [row.note.value for row in shown["nl"].values()] == [f"Opgeslagen. {nl['effect_keep']}", "Opgeslagen."]     # RI2 ended on "Onopgelost"
+    assert [row.note.value for row in shown["en"].values()] == [f"Saved. {en['effect_keep']}", "Saved."]
     rows = decision_rows(page, shown_state(page, three))
-    assert rows["RI2"].radio_save.fn("keep", False, "nl", shown_state(page, three))[0] == noted("Opgeslagen.", "Nog 2 punten te besluiten.")
-    assert rows["RI3"].radio_save.fn("keep", False, "en", shown_state(page, three))[0] == noted("Saved.", "1 item left to decide.")
-    assert [row.note.value for row in decision_rows(page, shown_state(page, three)).values()] == ["", "Opgeslagen.", "Opgeslagen."]
+    assert rows["RI2"].radio_save.fn("keep", False, "nl", shown_state(page, three))[0] == noted("Opgeslagen.", nl["effect_keep"], "Nog 2 punten te besluiten.")
+    assert rows["RI3"].radio_save.fn("keep", False, "en", shown_state(page, three))[0] == noted("Saved.", en["effect_keep"], "1 item left to decide.")
+    assert [row.note.value for row in decision_rows(page, shown_state(page, three)).values()] == [
+        "", f"Opgeslagen. {nl['effect_keep']}", f"Opgeslagen. {nl['effect_keep']}"]
     assert (nl["row_left_one"], nl["row_left_many"], nl["row_all_decided"], nl["row_open"]) == (
         "Nog 1 punt te besluiten.", "Nog {n} punten te besluiten.", "Alles is besloten: u kunt de zaak afsluiten.",
         "Dit punt blijft open: bij afsluiten blijft de zaak ter beoordeling.")
@@ -5680,8 +5708,12 @@ def test_a_decision_answers_in_its_own_row_with_what_is_left(tmp_path, madeup_ou
     [row] = decision_rows(page, shown_state(page, priced)).values()
     note_out, _, tick_out = row.radio_save.fn("confirm", False, "nl", shown_state(page, priced))
     assert row.tick.visible is False and tick_out == {"__type__": "update", "visible": True}
-    assert note_out == noted("Opgeslagen.", "Alles is besloten: u kunt de zaak afsluiten.")
-    assert row.tick_save.fn("confirm", True, "nl", shown_state(page, priced))[0] == noted("Opgeslagen.", "Alles is besloten: u kunt de zaak afsluiten.")
+    row_effect = ("Bij afsluiten komt op het tabblad In Exact invoeren te staan: prijs regel 1, van 12,50 naar 14,00. U voert dit zelf in Exact in. "
+                  "approver@example.com krijgt een verzoek om de inkooporder opnieuw te fiatteren.")
+    assert note_out == noted("Opgeslagen.", row_effect, "Alles is besloten: u kunt de zaak afsluiten.")
+    assert row.tick_save.fn("confirm", True, "nl", shown_state(page, priced))[0] == noted(
+        "Opgeslagen.", row_effect.replace("te staan: ", "te staan: ").replace("zelf in Exact in. ", "zelf in Exact in. Ook de artikelprijs komt daar te staan. "),
+        "Alles is besloten: u kunt de zaak afsluiten.")
     assert json.loads((priced.root / "decisions.jsonl").read_text(encoding="utf-8").splitlines()[-1])["article_update"] is True
     # a refusal: "Leverancier vragen" on a try-out writes nothing and says why, as a refusal
     store = deps(tmp_path / "tryout", madeup_out, settings=OPEN).store
@@ -5834,8 +5866,10 @@ def said(html: str) -> str:
     plain = lambda part: unescape(re.sub(r"<[^>]+>", "", part))
     told = " · ".join(plain(part) for part in re.findall(r'<p class="ia-point-(?:values|reason)">(.*?)</p>', html))
     bases = [plain(part) for part in re.findall(r'<p class="ia-point-basis">(.*?)</p>', html)]
-    sources = [plain(part) for fold in re.findall(r"</summary>(.*?)</details>", html) for part in re.findall(r"<p>(.*?)</p>", fold)]
-    return "\n\n".join(part for part in [f"**{plain(re.search(r'<strong>(.*?)</strong>', head).group(1))}**", told, *bases, *sources]
+    sources = [plain(part) for fold in re.findall(r'<details class="ia-point-source"><summary>.*?</summary>(.*?)</details>', html)
+               for part in re.findall(r"<p>(.*?)</p>", fold)]
+    facts = [plain(part) for part in re.findall(r'<p class="ia-point-facts">(.*?)</p>', html)]
+    return "\n\n".join(part for part in [f"**{plain(re.search(r'<strong>(.*?)</strong>', head).group(1))}**", told, *bases, *facts, *sources]
                        if part)
 
 
@@ -5858,9 +5892,11 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     po_text, doc_text = (source.split(": ", 1)[1] for source in (row.po_source, row.doc_source))
     shown = {language: decision_rows(page, state, language)["RI1"] for language in ("nl", "en")}
     assert said(shown["nl"].what.value) == ("**Prijs, regel 1**\n\nInkooporder 12,50 → Leverancier 14,00 · Prijsverschil boven de drempel\n\n"
+                                      "1,50 hoger per st (12,0 %), 4,50 op de regel; uw grens is 2 %.\n\n"
                                       f"Gelezen op de inkooporder (pagina 1, tekstregel 8): {po_text}\n\n"
                                       f"Gelezen bij de leverancier (pagina 1, tekstregel 8): {doc_text}")
     assert said(shown["en"].what.value) == ("**Price, line 1**\n\nPurchase order 12.50 → Supplier 14.00 · Price difference above the threshold\n\n"
+                                      "1.50 higher per pc (12.0 %), 4.50 on the line; your limit is 2 %.\n\n"
                                       f"Read on the purchase order (page 1, text line 8): {po_text}\n\n"
                                       f"Read in the supplier's document (page 1, text line 8): {doc_text}")
     assert "1 KM-0701 Klephuis DN25 3 st 12,50 1 16-11-2026" in shown["nl"].what.value
@@ -5882,13 +5918,14 @@ def test_a_row_says_its_difference_once(tmp_path, madeup_out):
     assert (nl["source_po"], nl["source_doc"], nl["source_place"]) == ("Gelezen op de inkooporder", "Gelezen bij de leverancier", "pagina {page}, tekstregel {line}")
     # a delivery date in the day form of both languages; a row without values; a row of an item about the whole case
     dated, _ = run(d, madeup_out, "MU15", "250115", now=LATER)
-    for language, words in (("nl", "Inkooporder 16-11-2026 → Leverancier 30-11-2026/04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
-                            ("en", "Purchase order 16-11-2026 → Supplier 30-11-2026/04-12-2026 · Delivery date later than the lead time plus the margin")):
+    for language, words in (("nl", "Inkooporder 16-11-2026 → Leverancier 30-11-2026 t/m 04-12-2026 · Leverdatum later dan de levertijd plus de marge"),
+                            ("en", "Purchase order 16-11-2026 → Supplier 30-11-2026 to 04-12-2026 · Delivery date later than the lead time plus the margin")):
         assert said(decision_rows(page, shown_state(page, dated), language)["RI1"].what.value).split("\n\n")[1] == words
     bare, _ = run(d, madeup_out, "MU12", "250112", now=LATER + timedelta(minutes=1))
     rows = decision_rows(page, shown_state(page, bare))
-    assert [said(row.what.value) for row in rows.values()] == ["**Prijs, regel 1**\n\nOmrekening van de eenheid onbekend",
-                                                         "**Aantal, regel 1**\n\nOmrekening van de eenheid onbekend"]
+    assert [said(row.what.value) for row in rows.values()] == [
+        "**Prijs, regel 1**\n\nOmrekening van de eenheid onbekend\n\nEenheid: inkooporder m, leverancier pcs.",
+        "**Aantal, regel 1**\n\nOmrekening van de eenheid onbekend\n\nEenheid: inkooporder m, leverancier pcs."]
     new_d = deps(tmp_path / "new", madeup_out, settings=NEW_SUPPLIER)
     new, _ = run(new_d, madeup_out, "MU01", "250101")
     new_page = build_app(new_d)
@@ -6180,14 +6217,15 @@ def test_a_request_that_still_carries_a_case_the_page_just_closed_is_answered(tm
     # all_case_rechecked and after "Als bevestiging bij deze inkooporder openen" of package P31), which answers as queue_ticked does,
     # and all_case_rechecked (the recheck dropdown under "Alle zaken van de laatste 7 dagen"), and those of layout B that take "Zaak"
     unchecked = sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if not f.preprocess)
-    layout_b = ("case_list_followed", "case_titled", "left_counted", "review_b_relabelled")
+    layout_b = ("case_list_followed", "case_titled", "left_counted", "review_b_relabelled", "left_after_close")
     placing = ("place_picked", "placing_relabelled", "placing_shown")     # package P31, Task 7: the field that places a document, each with as_sent
-    assert [name for name in unchecked if name not in layout_b + placing] == [
+    facts = ("after_shown", "auto_opened", "banner_changed")             # the facts round: the line after a close and the next case, which take the case as sent
+    assert [name for name in unchecked if name not in layout_b + placing + facts] == [
         "all_case_rechecked", "failed_relabel", "queue_after_close", "queue_after_close", "queue_after_close", "queue_after_close",
         "queue_after_close", "queue_ticked", "relabel"]
-    # the case list follows fifteen listeners: ten at first, three more for the repeat of a case, and two more after the placing
+    # the case list follows seventeen listeners (one for the case opened from the tab Overzicht): ten at first, three more for the repeat of a case, one for the case opened by itself after a close (the facts round), and two more after the placing
     # press (its own, and the one chained after queue_after_close)
-    assert [unchecked.count(name) for name in layout_b] == [15, 2, 1, 1] and [unchecked.count(name) for name in placing] == [1, 1, 1]
+    assert [unchecked.count(name) for name in layout_b] == [17, 2, 1, 1, 1] and [unchecked.count(name) for name in placing] == [1, 1, 1]
     for press, values in (("close", [case.case_id, "en"]), ("handled_marked", [case.case_id, "en"])):
         other = SessionState(page)                   # a session of its own, whose list is empty as well: the case is not offered
         with pytest.raises(gradio.Error, match="is not in the list of choices"):
@@ -6268,7 +6306,7 @@ def test_the_purchase_order_frame_shows_only_while_the_case_has_pages_of_a_purch
     (with_pages.root / DECISIONS_FILE).write_text("{", encoding="utf-8")         # decisions that cannot be read: an empty view
     damaged = show.fn(with_pages.case_id, "nl")
     assert damaged[frame] == NO_ORDER_PAGES and damaged[-1] == STRINGS["nl"]["decisions_damaged"].format(file=DECISIONS_FILE)
-    [after_close] = [f for f in page.fns.values() if f.trigger_after == handler_of(page, "close")._id and getattr(f.fn, "__name__", "") == "<lambda>"]
+    [after_close] = [f for f in page.fns.values() if f.trigger_after == handler_of(page, "close")._id and getattr(f.fn, "__name__", "") == "shown_again"]
     assert after_close.outputs == show.outputs[:-1] and after_close.fn(None, "nl")[frame] == NO_ORDER_PAGES
     assert called(page, "relabel", "en", failed.case_id, None)["Inkooporder"] == {"__type__": "update", "label": "Purchase order"}
 

@@ -32,6 +32,11 @@ intro, then the lines that apply, in the test mode (the setting test_mode) "Proe
 in.", the hint of each order above the authorization, "Er is niets in te voeren." when nothing is open, and how many lines of the list
 could not be read.
 
+A standard charge (aid/charges.py) is a row of its order's block after the changes of its lines: "Regel toevoegen: Transportkosten, 45,00 (artikel INK,
+aantal 1)", the buyer adding a line with the free-text article INK in Exact. copy_parts offers the order number, INK, the description and the amount to
+copy (COPY_PARTS holds "description" between the article and the value). Put back, it is "Regel verwijderen: ..." (the amount as the old value, none as
+the new): the buyer removes the line again. The button into Exact never sends it (exact_route.sendable refuses its kind).
+
 A row that puts a change back in Exact (linked by the mark puts_back, aid/execution/by_hand.py) shows "Terugzetten: " before its row,
 "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,50" among the tick boxes. An open row of a PO line whose
 line shows, in the print of its order that the aid was given last (the latest PDF version or the latest look from an export),
@@ -98,17 +103,25 @@ confirmations gives the section "Bevestigingen om bij te voegen", which the tab 
 rows that attach a confirmation, without a tick, while the newest row of their case that attaches it or sets the status is at most
 7 days old, each with the day of that row, the order, the file and whether the status is to be set to Bevestigd as well (the case's
 last row that sets the status sets Bevestigd); confirmation_lines and confirmations_text show them, under the section's heading and a
-line that counts them and says what to do.
+line that counts them and says what to do. The list is made in one pass (confirmation_rows, which gives the entry ids, the path and the
+sha256 as well, for the steps of aid/review/order_blocks.py), and rows of one order with the same file content, as the case's case.json
+holds its sha256, are one row, the newest, so that a case checked again counts its confirmation once.
+last_prices gives an article price whose old value the aid never read the price that the buyer entered last for that article, with its
+day ("artikel KM-0801: inkoopprijs 12,63 (door u ingevoerd op 20-12-2026) → 12,70"); a tick of the buyer's on a line of an order that no
+print has shown yet says "nog niet gecontroleerd" in the handled list (_unchecked), with a line above the list that counts them.
 """
+import json
 import re
 from html import escape
 from collections.abc import Mapping
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path, PureWindowsPath
 
 from aid.case import load_case, names_a_folder
 from aid.comparison import date_matches, date_span
-from aid.execution.by_hand import (ARTICLE_KIND, EXPORT, FOLDER, KINDS, LINE_KINDS, Change, changes, item_code, link_put_back,
+from aid.charges import ARTICLE as CHARGE_ARTICLE
+from aid.execution.by_hand import (ADD_KIND, ARTICLE_KIND, EXPORT, FOLDER, KINDS, LINE_KINDS, Change, changes, item_code, link_put_back,
                                    newest_version, note_given, note_value, place_of, prepared_rows, put_back_of, put_back_state, reopen,
                                    same_value, shown_now)
 from aid.execution import exact_route
@@ -124,24 +137,26 @@ from aid.routing import CONFIRMED
 TAB = "invoeren"                                 # the id of the tab on the page, and the value of tab= in an address that selects it
 ARTICLES = "articles"                            # the id of the block of the article prices
 PO_BLOCK = "po:"                                 # the start of the id of a PO's block
-COPY_PARTS = ("order", "article", "value")       # what a row gives the buyer to copy into Exact, in the order of the work there
+COPY_PARTS = ("order", "article", "description", "value")       # what a row gives the buyer to copy into Exact, in the order of the work there
 DONE_DAYS, CONFIRMATION_DAYS = 14, 7             # how far back the two sections under the list look
 PRICELISTS = "pricelists"                        # under cases_root: the write-log folders of the price-list import (aid/pricelist.py)
 _HELD = ("entered", "seen")                      # the states in which the marks say that Exact holds a change's value
 _ATTACH, _DETACH, _STATUS = "attach_document", "detach_document", "set_status"
 _DECIMAL = {"nl": ",", "en": "."}
-_NUMBERS = ("po_line_price", "po_line_quantity", "article_price")     # the kinds whose values are numbers
+_NUMBERS = ("po_line_price", "po_line_quantity", "article_price", ADD_KIND)     # the kinds whose values are numbers
 _DAY = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _WEEK = re.compile(r"(\d{4})-W(\d{2})")
 _MARKDOWN = re.compile(r"([\\`*_\[\]<>~])")      # the marks that change how Markdown shows a name in the middle of a line
 
 
-def blocks(open_: list[Change], store: PoStore, cases_root: Path, language: str,
-           doubted: Mapping[str, Held | str] | None = None) -> list[tuple[str, str, list[tuple[str, str]]]]:
+def blocks(open_: list[Change], store: PoStore, cases_root: Path, language: str, doubted: Mapping[str, Held | str] | None = None,
+           earlier: Mapping[str, tuple[str, str]] | None = None, was: Mapping[str, str] | None = None) -> list[tuple[str, str, list[tuple[str, str]]]]:
     """The open changes in blocks, as the tab shows them (see the module docstring): (block id, heading, [(row text, value)]). On a
     page with a route into Exact, doubted holds the changes that the button keeps off (exact_route.doubts: the first entry id of a
     change, and why, as an exact_route.Held or as the kind alone), whose rows carry a note of it: a write in doubt, a write in Exact
-    whose row was not ticked off, a put-back for the buyer to enter."""
+    whose row was not ticked off, a put-back for the buyer to enter. `earlier` (last_prices) gives an article price whose old value is
+    unknown the price the buyer entered last for that article. `was` (hand_missed.changed_today) names, after a row, the value it
+    replaced on the list today."""
     strings = STRINGS[language]
     orders: dict[str, list[Change]] = {}
     articles = []
@@ -152,20 +167,26 @@ def blocks(open_: list[Change], store: PoStore, cases_root: Path, language: str,
             orders.setdefault(change.po_number, []).append(change)
     shown = []
     for po_number in sorted(orders, key=_natural):
-        changes = sorted(orders[po_number], key=lambda change: (_natural(change.line_id or ""), LINE_KINDS.index(change.kind)))
+        changes = sorted(orders[po_number], key=lambda change: (_natural("" if change.kind == ADD_KIND else change.line_id or ""), _kind_order(change.kind)))
         shown.append((f"{PO_BLOCK}{po_number}", _heading(po_number, changes, store, cases_root, strings),
-                      _rows(changes, store, cases_root, language, doubted)))
+                      _rows(changes, store, cases_root, language, doubted, earlier, was)))
     if articles:
         articles.sort(key=lambda change: change.article_code or "")
-        shown.append((ARTICLES, strings["hand_block_articles"], _rows(articles, store, cases_root, language, doubted)))
+        shown.append((ARTICLES, strings["hand_block_articles"], _rows(articles, store, cases_root, language, doubted, earlier, was)))
     return shown
 
 
-def row_text(change: Change, cases_root: Path, language: str) -> str:
+def _kind_order(kind: str) -> int:
+    """The place of a kind among the changes of one line: price, date, quantity, and a new line (which has no line) after them."""
+    return LINE_KINDS.index(kind) if kind in LINE_KINDS else len(LINE_KINDS)
+
+
+def row_text(change: Change, cases_root: Path, language: str, earlier: Mapping[str, tuple[str, str]] | None = None) -> str:
     """One change as its row shows it (see the module docstring), with "Terugzetten: " before the row of a put-back and
     "(proefdocument)" behind the row of a change of try-out documents. A put-back without a value to put back shows "leeg" for it
     when the field was empty before the write it puts back (_emptied), and "onbekend" when the aid knows no old value. A new
-    article price without a recorded previous value uses its own label."""
+    article price without a recorded previous value uses its own label, or, when `earlier` (last_prices) holds a price that the buyer
+    entered for the article, shows that price with its day as the old value."""
     strings = STRINGS[language]
     old, new = (_value(value, change.kind, language) for value in (change.old_value, change.new_value))
     emptied = _emptied(change, cases_root)
@@ -178,11 +199,27 @@ def row_text(change: Change, cases_root: Path, language: str) -> str:
             key = "hand_row:article_price_back"
         elif change.old_value is None and change.new_value is not None:
             key = "hand_row:article_price_unrecorded"
+            entered = None if change.tryout else (earlier or {}).get(change.article_code or "")
+            if entered is not None:
+                key, old = "hand_row:article_price_entered", _value(entered[0], ARTICLE_KIND, language)
+                return strings[key].format(item=change.article_code, old=old, new=new, day=_day_or_week(entered[1], language)) + mark
         text = strings[key].format(item=change.article_code, old=old, new=new)
+        if (day := start_day(change, cases_root)) is not None and not back:
+            text += strings["hand_per"].format(day=day)
+        if not back and not emptied and _three_decimals(change.new_value):
+            text += strings["hand_rounds"]
+    elif change.kind == ADD_KIND:                # a new line: its description and amount, in the free-text article the buyer gives it in Exact
+        key = "hand_row:po_line_add_back" if change.new_value is None else "hand_row:po_line_add"
+        text = strings[key].format(description=change.description or strings["hand_unknown"], article=CHARGE_ARTICLE, old=old, new=new)
     else:
         item = item_code(change, cases_root) or strings["hand_unknown"]
         text = strings[f"hand_row:{change.kind}"].format(line=change.line_id, item=item, old=old, new=new)
     return (strings["hand_put_back_row"].format(row=text) if change.puts_back else text) + mark
+
+
+def _three_decimals(value: str | None) -> bool:
+    """Whether a price has three decimals or more that are not zero."""
+    return value is not None and re.fullmatch(r"-?[0-9]+\.[0-9]{2}[0-9]*[1-9]0*", value) is not None
 
 
 def _emptied(change: Change, cases_root: Path | None) -> bool:
@@ -217,7 +254,7 @@ def tick_rows(listed: list[tuple[str, str, list[tuple[str, str]]]]) -> list[tupl
 
 
 def table_rows(listed: list[tuple[str, str, list[tuple[str, str]]]], open_: list[Change], store: PoStore, cases_root: Path,
-               language: str) -> list[dict]:
+               language: str, earlier: Mapping[str, tuple[str, str]] | None = None) -> list[dict]:
     """The rows of the table of the list as round 2 of the page draws it (aid/review/page.py, hand_table_drawn), one per row of the
     blocks given (blocks, made of open_) in their order, each a dict: "value" (as tick_rows gives it), "label" (the tick box's label
     of tick_rows), "order" (the PO number; None for an article price), "supplier" (as the block's heading names it for a PO line, as
@@ -225,7 +262,8 @@ def table_rows(listed: list[tuple[str, str, list[tuple[str, str]]]], open_: list
     shows it, or the article code), "field" (the words of the kind of value), "old" and "new" (as row_text shows them; the new value
     of an article price put back to the price before it reads that), "back" (a put-back), "tryout" (a change of try-out documents),
     "note" (what the row's text says after the change itself: the note of a print or of the button, "" for none) and "copies" (the
-    copy parts of copy_parts, by part). A row whose change is not among open_ is left out."""
+    copy parts of copy_parts, by part). A row whose change is not among open_ is left out. With `earlier` (last_prices) the "old" of an
+    article price whose old value is unknown is the price entered last, with its day."""
     strings = STRINGS[language]
     by_value = {"+".join(change.ids): change for change in open_}
     labels = dict((value, label) for label, value in tick_rows(listed))
@@ -235,18 +273,26 @@ def table_rows(listed: list[tuple[str, str, list[tuple[str, str]]]], open_: list
             change = by_value.get(value)
             if change is None:
                 continue
-            base = row_text(change, cases_root, language)
+            base = row_text(change, cases_root, language, earlier)
             note = text[len(base):].lstrip(". ").strip() if text.startswith(base) else ""
             emptied = _emptied(change, cases_root)
             old, new = (_value(one, change.kind, language) for one in (change.old_value, change.new_value))
+            if change.kind == ARTICLE_KIND and change.old_value is None and not change.tryout and (earlier or {}).get(change.article_code or ""):
+                price, day = earlier[change.article_code]
+                old = f"{_value(price, ARTICLE_KIND, language)} ({_day_or_week(day, language)})"
             if emptied:
                 new = strings["hand_empty"]
+            if change.kind == ADD_KIND:              # a new line has no value before it; put back, its amount stands there and the line goes
+                old, new = ("", new) if change.new_value is not None else (old, strings["other_remove_line"])
             elif change.kind == ARTICLE_KIND and change.rule_id == UNDO_RULE_ID and change.new_value is None:
                 new = strings["other_back_before"]
             article = change.kind == ARTICLE_KIND
+            charge = change.kind == ADD_KIND
             found.append({"value": value, "label": labels.get(value, text), "order": None if article else change.po_number,
-                          "supplier": _row_supplier(change, block_id, heading, store, cases_root, strings), "line": change.line_id or "",
-                          "item": (change.article_code or "") if article else (item_code(change, cases_root) or strings["hand_unknown"]),
+                          "supplier": _row_supplier(change, block_id, heading, store, cases_root, strings),
+                          "line": "" if charge else change.line_id or "",
+                          "item": (change.article_code or "") if article else CHARGE_ARTICLE if charge else (
+                              item_code(change, cases_root) or strings["hand_unknown"]),
                           "field": strings[f"other_field:{change.kind}"], "old": old, "new": new, "back": bool(change.puts_back),
                           "tryout": change.tryout, "note": note, "copies": dict(copy_parts(change, cases_root, language))})
     return found
@@ -286,9 +332,11 @@ def copy_parts(change: Change, cases_root: Path, language: str) -> list[tuple[st
     else:
         if change.po_number:
             parts.append(("order", change.po_number))
-        code = item_code(change, cases_root)
+        code = CHARGE_ARTICLE if change.kind == ADD_KIND else item_code(change, cases_root)
     if code:
         parts.append(("article", code))
+    if change.kind == ADD_KIND and change.description:
+        parts.append(("description", change.description))
     if one_value(change):
         parts.append(("value", _value(change.new_value, change.kind, language)))
     return parts
@@ -349,19 +397,23 @@ def price_lists(open_: list[Change], cases_root: Path, language: str) -> list[tu
 
 
 def intro(listed: list[tuple[str, str, list[tuple[str, str]]]], passed: int, language: str, test_mode: bool = False,
-          routed: bool = False) -> str:
+          routed: bool = False, to_attach: int = 0, helpers: bool = False) -> str:
     """The text above the list, as Markdown: the intro, in the test mode the line that the changes go into the test Exact only, then a
     paragraph for each block with a hint (its first line in bold, then the hint), "Er is niets in te voeren." when no block is listed,
     and how many lines of the list could not be read. On a page with a route into Exact (routed) the intro says that the button
-    puts the ticked changes into Exact, or that the buyer enters them themselves (hand_intro_route)."""
+    puts the ticked changes into Exact, or that the buyer enters them themselves (hand_intro_route). With no change open and
+    `to_attach` confirmations waiting (confirmations without the try-outs) it says that they wait, in place of "Er is niets in te
+    voeren.", since the buyer still attaches them in Exact and sets the status."""
     strings = STRINGS[language]
-    lines = [strings["hand_intro_route" if routed else "hand_intro"], *([strings["hand_test_mode"]] if test_mode else [])]
+    lines = [strings["hand_intro_route" if routed else "hand_intro_helpers" if helpers else "hand_intro"],
+             *([strings["hand_test_mode"]] if test_mode else [])]
     for _, heading, _ in listed:
         title, _, hint = heading.partition("\n")
-        if hint:
+        if hint and not helpers:                 # with the blocks of the switch hand_helpers the hint stands in the block of its order
             lines.append(f"**{_markdown(title)}** {_markdown(hint)}")
-    if not listed and not passed:
-        lines.append(strings["hand_nothing"])
+    if not listed and not passed and not helpers:           # with the blocks of the switch hand_helpers the list itself says what waits
+        lines.append(strings["hand_nothing"] if not to_attach else strings["hand_nothing_attach_one" if to_attach == 1
+                                                                          else "hand_nothing_attach_many"].format(n=to_attach))
     if passed:
         lines.append(strings["hand_unreadable_one"] if passed == 1 else strings["hand_unreadable_many"].format(n=passed))
     return "\n\n".join(lines)
@@ -370,9 +422,21 @@ def intro(listed: list[tuple[str, str, list[tuple[str, str]]]], passed: int, lan
 # --- the parts of a block and of a row ---
 
 def _rows(changes: list[Change], store: PoStore, cases_root: Path, language: str,
-          doubted: Mapping[str, Held | str] | None = None) -> list[tuple[str, str]]:
-    """The rows of open changes: each row's text, with the note of what Exact shows now when there is one, and its value."""
-    return [(_noted(change, store, cases_root, language, doubted), "+".join(change.ids)) for change in changes]
+          doubted: Mapping[str, Held | str] | None = None, earlier: Mapping[str, tuple[str, str]] | None = None,
+          was: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
+    """The rows of open changes: each row's text, with the note of what Exact shows now when there is one, and its value. The row of
+    an article price with an unknown old value has the price entered last as its old value (row_text, `earlier`)."""
+    found = []
+    for change in changes:
+        text = _noted(change, store, cases_root, language, doubted)
+        if earlier and change.kind == ARTICLE_KIND and change.old_value is None:
+            plain, richer = row_text(change, cases_root, language), row_text(change, cases_root, language, earlier)
+            text = richer + text[len(plain):] if plain != richer and text.startswith(plain) else text
+        value = "+".join(change.ids)
+        if was and value in was:
+            text += " " + STRINGS[language]["hand_was"].format(value=_value(was[value] or None, change.kind, language))
+        found.append((text, value))
+    return found
 
 
 def _noted(change: Change, store: PoStore, cases_root: Path, language: str, doubted: Mapping[str, Held | str] | None = None) -> str:
@@ -485,10 +549,41 @@ def _supplier(changes: list[Change], cases_root: Path) -> str | None:
     return None
 
 
+_START_DAYS: dict = {}                           # (write log, its modified time, its size) -> entry id -> the start day of its price
+
+
+def start_day(change: Change, cases_root: Path | None) -> str | None:
+    """The day an article price starts to hold, as dd-mm-yyyy, when the price list that asked it gave one: the valid_from of the row in
+    the evidence of its entry in the price list's write log (<cases_root>/pricelists/<day>/write_log.jsonl). None for any other change,
+    for a list without such a day and for a write log that cannot be read; a fault here only leaves the day out."""
+    if cases_root is None or change.kind != ARTICLE_KIND:
+        return None
+    try:
+        for case_id in change.case_ids:
+            listed = list_of(case_id)
+            log = Path(cases_root) / PRICELISTS / f"{listed[1]:%Y-%m-%d}" / LOG_FILE if listed is not None else None
+            if log is None or not log.is_file():
+                continue
+            stat = log.stat()
+            found = _START_DAYS.get((log, stat.st_mtime_ns, stat.st_size))
+            if found is None:
+                found = {entry.entry_id: ((entry.evidence.get("row") or {}).get("valid_from") if isinstance(entry.evidence, dict) else None)
+                         for entry in WriteLog(log.parent).entries()}
+                _START_DAYS[(log, stat.st_mtime_ns, stat.st_size)] = found
+            for entry_id in change.ids:
+                if found.get(entry_id):
+                    return _day_or_week(found[entry_id], "nl")
+    except (OSError, ValueError, TypeError):
+        return None
+    return None
+
+
 def _value(value: str | None, kind: str, language: str) -> str:
-    """A value of a change in the language (see the module docstring)."""
+    """A value of a change in the language (see the module docstring); a price in two decimals at least."""
     if value is None:
         return STRINGS[language]["hand_unknown"]
+    if kind == ARTICLE_KIND and re.fullmatch(r"-?[0-9]+(?:\.[0-9]{0,1})?", value):
+        value = format(Decimal(value).quantize(Decimal("0.01")), "f")
     if kind in _NUMBERS:
         return value.replace(".", _DECIMAL[language])
     return "/".join(_day_or_week(part, language) for part in value.split("/")) if kind == "po_line_date" else value
@@ -573,12 +668,44 @@ def done_rows(all_: list[Change], now: datetime, language: str, days: int = DONE
     return [(f"{label_of(change, store, cases_root, language)} {_how(change, strings, language)}", "+".join(change.ids)) for change in done]
 
 
-def done_text(rows: list[tuple[str, str]], language: str) -> str:
-    """The section of the handled changes as Markdown: its heading in bold, then a line per change of done_rows, or an empty-state
-    sentence telling the buyer what appears here when none was handled in the last 14 days."""
-    heading = f"**{STRINGS[language]['hand_done']}**"
-    body = "\n".join(f"- {_markdown(text)}" for text, _ in rows) if rows else STRINGS[language]["hand_done_empty"]
-    return f"{heading}\n\n{body}"
+def done_text(rows: list[tuple[str, str]], language: str, unchecked: int = 0) -> str:
+    """The section of the handled changes as Markdown: its heading in bold, then, while `unchecked` (unchecked_count) is not 0, one line
+    that counts the line changes that the buyer ticked and no print has shown yet and says what checks them, then a line per change of
+    done_rows, or an empty-state sentence telling the buyer what appears here when none was handled in the last 14 days."""
+    strings = STRINGS[language]
+    heading = f"**{strings['hand_done']}**"
+    body = "\n".join(f"- {_markdown(text)}" for text, _ in rows) if rows else strings["hand_done_empty"]
+    line = [strings["hand_unchecked_one" if unchecked == 1 else "hand_unchecked_many"].format(n=unchecked)] if unchecked else []
+    return "\n\n".join([heading, *line, body])
+
+
+def _unchecked(change: Change) -> bool:
+    """Whether a handled change is a tick of the buyer's on a line of an order that no print has shown yet: the state entered, by the
+    buyer, on a price, a delivery date or a quantity. An article price is never seen from a print, and a tick the aid made through a
+    route says so itself."""
+    return change.state == "entered" and change.marked_by == "buyer" and change.kind in LINE_KINDS
+
+
+def unchecked_count(all_: list[Change], now: datetime, days: int = DONE_DAYS) -> int:
+    """How many of the changes of done_rows (entered, seen or dropped at most `days` before now) are ticks of the buyer's that no print
+    has shown yet (_unchecked), for the line above the handled list."""
+    return sum(1 for change in all_ if _unchecked(change) and change.marked_at is not None and _within(change.marked_at, now, days))
+
+
+def last_prices(all_: list[Change]) -> dict[str, tuple[str, str]]:
+    """The price that the buyer entered last for each article, from the changes of the list (all_, of by_hand.changes): article code ->
+    (the price in normal form, the day of the tick as yyyy-mm-dd), from the newest article price of real documents (never a try-out's)
+    whose state is entered and whose new value is a price. An article whose newest tick is a put-back (it has no new value) has none:
+    the price before it is not known. For the row of an article price whose old value the aid never read."""
+    newest: dict[str, Change] = {}
+    for change in all_:
+        if change.kind != ARTICLE_KIND or change.tryout or change.state != "entered" or change.marked_at is None or not change.article_code:
+            continue
+        held = newest.get(change.article_code)
+        if held is None or _aware(datetime.fromisoformat(change.marked_at)) >= _aware(datetime.fromisoformat(held.marked_at)):
+            newest[change.article_code] = change
+    return {code: (change.new_value, datetime.fromisoformat(change.marked_at).date().isoformat()) for code, change in newest.items()
+            if change.new_value is not None}
 
 
 def label_of(change: Change, store: PoStore | None, cases_root: Path | None, language: str) -> str:
@@ -674,7 +801,7 @@ def _never(change: Change, rows: dict, cases_root: Path) -> str | None:
 def _put_back_entry(change: Change, rows: dict) -> str | None:
     """The entry a put-back of the change puts back: the newest row of the change whose mark gives its state and whose old value the
     aid knows; None when there is none."""
-    known = [entry_id for entry_id in change.marked_ids if entry_id in rows and rows[entry_id].old_value is not None]
+    known = [entry_id for entry_id in change.marked_ids if entry_id in rows and (rows[entry_id].old_value is not None or rows[entry_id].kind == ADD_KIND)]
     return known[-1] if known else None
 
 
@@ -695,29 +822,81 @@ def confirmations(prepared: Path, now: datetime, days: int = CONFIRMATION_DAYS) 
     {"date": the day of that newest row, "po_number", "file": the name of the file, "set_status": whether the status is to be set to
     Bevestigd as well, "case_id"}, and "tryout": True for a row of a case made from a try-out, whose line confirmation_lines marks.
     The status is to be set when the last row of the case that sets the status sets Bevestigd (its undo sets Besteld again); a row
-    whose attachment a later row of its case detaches (an undo) is left out."""
+    whose attachment a later row of its case detaches (an undo) is left out. Rows of one order with the same file content (the
+    sha256 of the file as its case's case.json holds it) are one row, the newest, so that a case that was checked again counts its
+    confirmation once. The list is made in one pass over the rows (confirmation_rows), however long the history is."""
+    return [{key: item[key] for key in ("date", "po_number", "file", "set_status", "case_id", *(["tryout"] if item.get("tryout") else []))}
+            for item in confirmation_rows(prepared, now, days)]
+
+
+def confirmation_rows(prepared: Path, now: datetime, days: int = CONFIRMATION_DAYS) -> list[dict]:
+    """The rows of confirmations() with what the steps of the order blocks need as well: "entry_id" (the entry id of the row that
+    attaches the file, or of the newest of the merged rows), "entry_ids" (those of all the merged rows, the oldest first),
+    "status_entry_id" (the newest row of the case that sets the status to Bevestigd, None when there is none or the status is not to
+    be set), "path" (the document as the row holds it), "sha256" (of the file, None when it cannot be read) and "at" (the time of the
+    newest row, as the row holds it). One pass over the rows: a dict of the rows of each case, the last detach of each document, and
+    the time of each row read once."""
     rows = prepared_rows(prepared, (_ATTACH, _DETACH, _STATUS))
+    stamps = [_aware(datetime.fromisoformat(row.timestamp)) for row in rows]
+    detached: dict[tuple[str, str | None], int] = {}
+    of_case: dict[str, list[int]] = {}
+    for index, row in enumerate(rows):
+        if row.kind == _DETACH:
+            detached[(row.case_id, row.document)] = index
+        else:
+            of_case.setdefault(row.case_id, []).append(index)
     found = []
     for index, row in enumerate(rows):
-        if row.kind != _ATTACH or row.rule_id == UNDO_RULE_ID:
+        if row.kind != _ATTACH or row.rule_id == UNDO_RULE_ID or detached.get((row.case_id, row.document), -1) > index:
             continue
-        if any(other.kind == _DETACH and other.case_id == row.case_id and other.document == row.document for other in rows[index + 1:]):
+        own = of_case[row.case_id]
+        newest = max(own, key=stamps.__getitem__)
+        if not _within(rows[newest].timestamp, now, days):
             continue
-        own = [other for other in rows if other.case_id == row.case_id and other.kind in (_ATTACH, _STATUS)]
-        newest = max(own, key=lambda other: _aware(datetime.fromisoformat(other.timestamp)))
-        if not _within(newest.timestamp, now, days):
+        statuses = [rows[other] for other in own if rows[other].kind == _STATUS]
+        set_status = bool(statuses) and statuses[-1].new_value == CONFIRMED
+        found.append((stamps[newest], {"date": datetime.fromisoformat(rows[newest].timestamp).date().isoformat(), "po_number": row.po_number,
+                                       "file": PureWindowsPath(row.document or "").name, "set_status": set_status, "case_id": row.case_id,
+                                       "entry_id": row.entry_id, "entry_ids": [row.entry_id],
+                                       "status_entry_id": statuses[-1].entry_id if set_status else None,
+                                       "status_entry_ids": [statuses[-1].entry_id] if set_status else [], "path": row.document or "",
+                                       "sha256": None, "at": rows[newest].timestamp, **({"tryout": True} if row.tryout else {})}))
+    ordered = [item for _, item in sorted(found, key=lambda pair: pair[0], reverse=True)]       # stable: one time keeps the order
+    return _merged(ordered, Path(prepared).parent)
+
+
+def _merged(ordered: list[dict], cases_root: Path) -> list[dict]:
+    """The rows newest first, those of one order with the same file content merged into the newest (the first of them), which then
+    holds the entry ids of all of them; a row whose file content cannot be read (its case or file is gone) is never merged."""
+    kept: dict[tuple[str, str], dict] = {}
+    result = []
+    for item in ordered:
+        item["sha256"] = _sha_of(cases_root, item["case_id"], item["path"])
+        key = (item["po_number"], item["sha256"]) if item["sha256"] else None
+        if key is not None and key in kept:
+            kept[key]["entry_ids"] = [*item["entry_ids"], *kept[key]["entry_ids"]]
+            kept[key]["status_entry_ids"] = [*item["status_entry_ids"], *kept[key]["status_entry_ids"]]
             continue
-        statuses = [other.new_value for other in own if other.kind == _STATUS]
-        found.append((_aware(datetime.fromisoformat(newest.timestamp)),
-                      {"date": datetime.fromisoformat(newest.timestamp).date().isoformat(), "po_number": row.po_number,
-                       "file": PureWindowsPath(row.document or "").name, "set_status": bool(statuses) and statuses[-1] == CONFIRMED,
-                       "case_id": row.case_id, **({"tryout": True} if row.tryout else {})}))
-    return [item for _, item in sorted(found, key=lambda pair: pair[0], reverse=True)]       # stable: one time keeps the order
+        if key is not None:
+            kept[key] = item
+        result.append(item)
+    return result
+
+
+def _sha_of(cases_root: Path, case_id: str, document: str) -> str | None:
+    """The sha256 of the file a row attaches, as the case's case.json holds it for the file of that name; None when the case, its
+    case.json or the file cannot be found or read."""
+    name = PureWindowsPath(document or "").name
+    try:
+        meta = json.loads((Path(cases_root) / case_id / "case.json").read_text(encoding="utf-8"))
+        return next((str(entry["sha256"]) for entry in meta["files"] if entry["name"] == name), None)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def confirmation_lines(found: list[dict], cases_root: Path, language: str) -> list[str]:
     """The confirmations as the section shows them: the day, the order with its supplier as its case's result names it, and the file,
-    with "alleen bijvoegen: er staat nog iets open" after it when the status is not to be set yet, and "(proefdocument: niet
+    with "alleen bijvoegen: er staat nog iets open" after it when the status is not to be set yet (_attach_note), and "(proefdocument: niet
     bijvoegen)" behind the confirmation of a try-out instead, which is made up: nothing of it is to be done in the real Exact."""
     strings = STRINGS[language]
     lines = []
@@ -725,9 +904,22 @@ def confirmation_lines(found: list[dict], cases_root: Path, language: str) -> li
         day, supplier = _day_or_week(item["date"], language), _case_supplier(item["case_id"], cases_root)
         line = (strings["hand_confirmation"].format(date=day, number=item["po_number"], supplier=supplier, file=item["file"]) if supplier
                 else strings["hand_confirmation_alone"].format(date=day, number=item["po_number"], file=item["file"]))
-        line = line if item["set_status"] or item.get("tryout") else f"{line} ({strings['hand_attach_only']})"
+        line = line if item["set_status"] or item.get("tryout") else f"{line} ({_attach_note(item, found, cases_root, strings)})"
         lines.append(f"{line} {strings['hand_confirmation_tryout']}" if item.get("tryout") else line)
     return lines
+
+
+def _attach_note(item: dict, found: list[dict], cases_root: Path, strings: dict[str, str]) -> str:
+    """The note of a confirmation whose case does not set the status: that something is still open, or only "alleen bijvoegen" once its case
+    has closed and a newer confirmation of the order in the list, the parts of one delivery, asks for the status."""
+    newer = found[:next(index for index, one in enumerate(found) if one is item)]
+    if any(one["po_number"] == item["po_number"] and one["set_status"] and not one.get("tryout") for one in newer):
+        try:
+            if CaseResult.model_validate(load_case(cases_root, item["case_id"]).read_step("result")).status == "closed":
+                return strings["hand_attach_alone"]
+        except (OSError, ValueError):                    # a case that cannot be read may be open
+            pass
+    return strings["hand_attach_only"]
 
 
 def confirmations_text(found: list[dict], cases_root: Path, language: str) -> str:
@@ -759,7 +951,7 @@ def confirmations_table(found: list[dict], cases_root: Path, language: str) -> s
     rows = []
     for item in found:
         note = (escape(strings["hand_confirmation_tryout"]) if item.get("tryout") else "" if item["set_status"]
-                else f'{ICONS["attention"]}<span>{escape(strings["hand_attach_only"])}</span>')
+                else f'{ICONS["attention"]}<span>{escape(_attach_note(item, found, cases_root, strings))}</span>')
         cells = (_day_or_week(item["date"], language), item["po_number"] or "", _case_supplier(item["case_id"], cases_root) or "",
                  item["file"])
         rows.append('<tr class="ia-conf-row">' + "".join(f"<td>{escape(cell)}</td>" for cell in cells)
@@ -776,6 +968,8 @@ def _how(change: Change, strings: dict[str, str], language: str) -> str:
         return strings["hand_done_seen"].format(n=(change.marked_by or "").removeprefix("version "))
     if change.state == "entered" and change.marked_by == WRITTEN:
         return strings["hand_done_written"].format(date=day)                # the aid put it into Exact through a route
+    if _unchecked(change):
+        return strings["hand_done_ticked_unchecked"].format(date=day)
     return strings["hand_done_dropped" if change.state == "dropped" else "hand_done_ticked"].format(date=day)
 
 

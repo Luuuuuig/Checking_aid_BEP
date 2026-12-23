@@ -42,7 +42,7 @@ _ASSISTANT = {"running": RailMark("done", "rail_state:running"), "stopped": Rail
               "unknown": RailMark("info", "rail_state:unknown")}
 
 
-def rail_marks(*, mailbox: str, exact_set: int, exact_total: int, assistant: str) -> dict[str, RailMark]:
+def rail_marks(*, mailbox: str, exact_set: int, exact_total: int, assistant: str, extras_on: int | None = None) -> dict[str, RailMark]:
     """The marks of the three sections that carry a state: "Postvak en AI" (koppelingen) by the state of the work mailbox, one of
     MAILBOX_STATES ("no_mailbox": the assistant works from the watched folder); "Koppeling met Exact" (exact) by how many of its
     exact_total parts are set; and "Stand van de assistent" (assistent) by the state of the assistant, one of ASSISTANT_STATES. A
@@ -59,7 +59,10 @@ def rail_marks(*, mailbox: str, exact_set: int, exact_total: int, assistant: str
         exact = RailMark("attention", "rail_state:partly", (("set", exact_set), ("total", exact_total)))
     else:
         exact = RailMark("attention", "rail_state:not_set")
-    return {"koppelingen": _MAILBOX[mailbox], "exact": exact, "assistent": _ASSISTANT[assistant]}
+    marks = {"koppelingen": _MAILBOX[mailbox], "exact": exact, "assistent": _ASSISTANT[assistant]}
+    if extras_on is not None:
+        marks["extras"] = (RailMark("done", "rail_state:extras_on", (("n", extras_on),)) if extras_on else RailMark("info", "rail_state:extras_off"))
+    return marks
 
 
 def mark_word(mark: RailMark, strings: dict[str, str]) -> str:
@@ -97,7 +100,7 @@ def rail_css(marks: dict[str, RailMark], supplier_count: int, strings: dict[str,
     on the first section of each group, the count beside "Leveranciers", and for each marked section its word, its icon and its
     tone; every word a string of CSS (css_string), in the language of `strings`."""
     rules = [f'#settings-sections > .tab-wrapper > [role="tablist"] {{ --ia-rail-title: {css_string(strings["settings_tab"])}; }}']
-    for tab_id in ("regels", "leveranciers", "koppelingen", "exact", "assistent"):
+    for tab_id in ("regels", "leveranciers", "koppelingen", "exact", "extras", "assistent"):
         parts = []
         if tab_id in GROUPS:
             parts.append(f"--ia-rail-group: {css_string(strings[GROUPS[tab_id]])};")
@@ -118,5 +121,53 @@ def rail_style(marks: dict[str, RailMark], supplier_count: int, strings: dict[st
 
 def chip_html(strings: dict[str, str]) -> str:
     """The chip of the test mode in the head of the page: the icon of the tone attention and the words "Proefstand aan"."""
-    return (f'<span class="ia-chip tone-attention">{ICONS["attention"]}'
-            f'<span class="ia-chip-word">{html.escape(strings["test_mode_chip"])}</span></span>')
+    words = html.escape(strings["test_mode_chip"])          # also the name and the title, for the width where only the icon shows
+    return (f'<span class="ia-chip tone-attention" role="img" aria-label="{words}" title="{words}">{ICONS["attention"]}'
+            f'<span class="ia-chip-word">{words}</span></span>')
+
+
+# The longest contact that has room in the control itself on a wide window, beside the tabs and both chips (measured at 1600 px).
+CHIP_CONTACT = 28
+
+
+def help_chip_html(contact: str | None, strings: dict[str, str]) -> str:
+    """The control of the person who helps in the head of the page, or "" while there is none: the icon and "Hulp", which opens a box
+    with the whole contact and where the help file is made (a <details>, so a press or Enter opens and closes it). From 1600 px the
+    style rules show a contact of at most CHIP_CONTACT characters in the control itself."""
+    if not contact:
+        return ""
+    full = html.escape(strings["help_chip"].format(contact=contact))
+    fits = " ia-chip-fits" if len(contact) <= CHIP_CONTACT else ""
+    return (f'<details class="ia-chip-help{fits}"><summary class="ia-chip tone-info">{ICONS["info"]}'
+            f'<span class="ia-chip-word ia-chip-short">{html.escape(strings["help_chip_word"])}</span>'
+            f'<span class="ia-chip-word ia-chip-full">{full}</span></summary>'
+            f'<div class="ia-chip-box"><p>{full}</p><p class="ia-chip-where">{html.escape(strings["help_chip_where"])}</p></div></details>')
+
+
+# Escape and a press elsewhere close the box of the person who helps (js_on_load of the block help-chip; the listeners stand on the
+# document, as the page library draws the block's content anew).
+HELP_CHIP_JS = """
+document.addEventListener('click', (event) => {
+  const open = document.querySelector('#help-chip details[open]');
+  if (open && !open.contains(event.target)) open.open = false;
+}, true);
+document.addEventListener('keydown', (event) => {
+  const open = event.key === 'Escape' && document.querySelector('#help-chip details[open]');
+  if (!open) return;
+  open.open = false;
+  open.querySelector('summary').focus();
+});
+"""
+
+# A press on another section, far down in the one that is open: the page goes back to the top of the settings, so that the new section is
+# read from its first line. In the capture phase, so that the press still finds the section that was open (a block of PAGE_JS).
+SECTION_TOP_JS = """
+  document.addEventListener('click', (event) => {
+    const pressed = event.target.closest?.('#settings-sections > .tab-wrapper [role="tab"]');
+    if (!pressed || pressed.getAttribute('aria-selected') === 'true') return;
+    requestAnimationFrame(() => {
+      const sections = document.getElementById('settings-sections');
+      if (sections && sections.getBoundingClientRect().top < 0) sections.scrollIntoView({ block: 'start' });
+    });
+  }, true);
+"""

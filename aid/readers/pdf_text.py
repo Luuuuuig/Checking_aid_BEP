@@ -143,6 +143,17 @@ def page_count(pdf: Path) -> int:
         return len(document.pages)
 
 
+def first_page_text(pdf: Path) -> str | None:
+    """The text layer of the first page as PDFium gives it, "" for a page without one: about a tenth of the time of extract_lines, for
+    a caller that only wants to know whether a document may hold certain words. It has none of the lines that a source is counted by.
+    None for a file that PDFium cannot read, which says nothing about its text. PDFium is used under RENDER_LOCK."""
+    try:
+        with RENDER_LOCK, pdfium.PdfDocument(str(pdf)) as document:
+            return document[0].get_textpage().get_text_range()
+    except (pdfium.PdfiumError, OSError, IndexError, ValueError):
+        return None
+
+
 def render_page(pdf: Path, page: int, dpi: int = 150) -> bytes:
     """Page `page` (counted from 1) of the PDF as the bytes of a PNG image at `dpi` dots per inch. A scanned PDF renders like any other.
     Raises ValueError for a page the PDF does not have. PDFium is used under RENDER_LOCK."""

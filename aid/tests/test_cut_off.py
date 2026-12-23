@@ -264,7 +264,7 @@ def test_a_scan_cut_off_takes_nothing_off_the_list_of_changes_to_enter_in_exact(
     d = deps(tmp_path, madeup_out)
     case = open_upload_case(d.settings.cases_root, [madeup_out / "MU01_conf.pdf"], "250101", "confirmation", d.clock())
     asked = []
-    monkeypatch.setattr(pipeline, "withdraw", lambda *arguments: asked.append(arguments[2]))
+    monkeypatch.setattr(pipeline, "withdraw", lambda *arguments, **named: asked.append(arguments[2]))
     findings = Findings(version=1, flags=[], matches=[Match(field="price", po_line_ids=["1"], doc_line_ids=["1"], value="12.50")], uncompared=[])
     for evidence in (None, CutOff(page=1, line=9, text="2 KM-1002", bottom=205.9, height=208.08, gap=2.18, pitch=15.1, limit=18.88)):
         run_of_the_case = pipeline._Run(case, d)

@@ -408,7 +408,7 @@ def test_the_answer_of_the_switch_stands_under_it_in_the_overview(tmp_path, made
     assert answered.fn(note) == nl["tryout_switch_refilled"]
     path.write_text('{"language": "nl", ', encoding="utf-8")          # a settings file cut short
     note = saved.fn(True, False, "nl")[-1]
-    assert answered.fn(note) == note == unreadable("nl")
+    assert answered.fn(note) == note == f"{unreadable('nl')} {nl['settings_file_slip'].format(line=1, char=20)}"
     assert answered.fn(None) == ""
 
 

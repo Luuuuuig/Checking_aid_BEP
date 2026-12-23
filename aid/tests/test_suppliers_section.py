@@ -159,7 +159,8 @@ def test_the_dropdown_and_the_table_of_today_stay_and_are_hidden_by_a_class(tmp_
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     blocks = inside(section(page, "leveranciers"))
-    [dropdown] = [block for block in blocks if isinstance(block, gr.Dropdown)]
+    [dropdown, language] = [block for block in blocks if isinstance(block, gr.Dropdown)]     # the second is a field of the form
+    assert language.elem_id == "supplier-message-language"
     [carrier] = [block for block in blocks if isinstance(block, gr.Dataframe)]
     assert "ia-hidden-carrier" in dropdown.elem_classes and "ia-hidden-carrier" in carrier.elem_classes
     assert dropdown.elem_id is None and carrier.elem_id is None          # their names in the wiring stay as they were
@@ -178,11 +179,12 @@ def test_add_empties_the_form(tmp_path, madeup_out):
     assert added.outputs == [choice, *fn_of(page, "supplier_chosen").outputs, by_id(page, "settings-supplier-note"),
                              by_id(page, "supplier-remove-confirm"), by_id(page, "supplier-remove-ask")]
     before = held(path)
-    dropdown, name, email, lead_time, review, off, incoterm, price, filled, note, confirm, opener = added.fn("nl")
+    dropdown, name, email, lead_time, review, off, incoterm, price, message_language, filled, note, confirm, opener = added.fn("nl")
+    assert message_language["value"] == "" if isinstance(message_language, dict) else message_language == ""
     assert dropdown["value"] == NEW_SUPPLIER and dropdown["choices"][0] == (STRINGS["nl"]["settings_supplier_new"], NEW_SUPPLIER)
     assert (name["value"], name["interactive"], email, lead_time, review, off, incoterm, price) == ("", True, "", "", False, False, False, False)
     assert filled == {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False,
-                      "price": False} and note == ""
+                      "price": False, "language": ""} and note == ""
     assert confirm == {"__type__": "update", "visible": False} and opener == {"__type__": "update", "visible": False}   # a new one: nothing to remove
     assert held(path) == before
     focus = [f for f in page.fns.values() if f.targets == [(None, "then")] and f.fn is None and f.js and "supplier-form" in f.js]
@@ -377,7 +379,7 @@ def test_a_long_name_and_a_long_address_wrap_inside_the_table():
     assert "#supplier-remove-question { flex: 1 1 100%; overflow-wrap: break-word;" in css           # the question names it too
     table = suppliers_table_html([[LONG_NAME, "inkoop.afdeling@voorbeeldleverancier.example.org", 14, False, True]], None, "", STRINGS["nl"])
     heads = re.findall(r'<th scope="col" class="([^"]*)"', table)
-    assert heads == ["ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off"]
+    assert heads == ["ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off", "ia-col-language"]
     assert f">{LONG_NAME}</button>" in table                                  # the name itself is not cut
     assert "inkoop.<wbr>afdeling@<wbr>voorbeeldleverancier.<wbr>example.<wbr>org" in table
 
@@ -475,12 +477,13 @@ def test_the_question_and_the_count_are_told_to_a_screen_reader(tmp_path, madeup
 def test_the_table_names_the_rules_of_p26_under_the_suppliers_name():
     """A row of seven columns (supplier_rows since P26) shows the supplier's rules in a line under its name, "Niet naar u:" with
     "Incoterm" and "Prijs", each a word with a check icon; a row without them has no such line, and a row of five, as before, neither.
-    The table keeps its five columns, so that the address keeps its room at 1366 pixels."""
+    The rules get no column of their own, so that the address keeps its room at 1366 pixels (the sixth column is the
+    language of the messages)."""
     nl, en = STRINGS["nl"], STRINGS["en"]
     rows = [["S08", "", 3, False, False, True, False], ["S09", "", 3, False, False, True, True], ["S10", "", 3, False, False, False, False]]
     table = suppliers_table_html(rows, None, "", nl)
     s08, s09, s10 = body_rows(table)
-    assert table.count("<th ") == 5 and "ia-col-rules" not in table
+    assert table.count("<th ") == 6 and "ia-col-rules" not in table
     name_cell = re.search(r'<td class="ia-suppliers-name">.*?</td>', s09, re.S)[0]
     assert f'<span class="ia-suppliers-rules-head">{nl["settings_supplier_column:rules"]}:</span>' in name_cell
     assert nl["suppliers_rule:incoterm"] in name_cell and nl["suppliers_rule:price"] in name_cell and name_cell.count("ia-icon-check") == 2

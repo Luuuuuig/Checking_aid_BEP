@@ -72,7 +72,7 @@ The assistant. assistant gives what the review page says of the assistant (Assis
   still tries, counted as the runner's digest counts them;
 - whether the protected store of the sign-in lies inside a git work tree, which refuses every sign-in (work_tree_refusal of
   aid/connections/secrets.py, which makes nothing).
-problems gives what is wrong (Problem), the most urgent first: a STOP file, else a runner the launcher gave up, else no pass yet or
+problems gives what is wrong (Problem), the most urgent first (the last is "damaged": case folders whose case.json, result or audit record cannot be read, which the runner notes in the digest state under DAMAGED_CASES): a STOP file, else a runner the launcher gave up, else no pass yet or
 none for PASS_LATE; a refused store; a lapsed sign-in of the mailbox; Copilot failing as a whole, with the cases that wait for it now,
 or else refusing documents; or, while an exploration service reads (SERVICE_READERS: Azure OpenAI or Foundry, for the made-up
 documents), the cases that wait for it ("service_wait"). A failure of such a service is a CopilotError that is not of the chat, which
@@ -100,12 +100,13 @@ from aid.execution.writer import LOG_FILE as WRITE_LOG
 from aid.messaging import MESSAGES, SENT_FILE
 from aid.pipeline import RESULT_FILE, CaseResult
 from aid.readers.copilot_client import NO_TEXT_LAYER, NOT_ACCEPTED, UNREACHABLE
+from aid.review import attention
 from aid.review.app import CAPTURE_FILE, DECISIONS_FILE, marked_replaced
 from aid.review.close import CLOSE_NAME, CLOSE_STEP, REPLACED, waiting_for_po
 from aid.review.i18n import STRINGS
-from aid.settings import Settings
+from aid.settings import Settings, Slip, slip as settings_slip
 from aid.sources.mailbox import REVIEW_ITEMS_FILE
-from aid.sources.microsoft_mail import connection_of, trigger_on
+from aid.sources.microsoft_mail import connection_of, orders_on, trigger_on
 
 # The files and the keys of aid.runner, aid.start and aid.notify that are read here (see the module docstring); the tests hold them
 # equal to theirs.
@@ -144,7 +145,9 @@ LOOK_REASONS = {"no text layer; class unknown": "scan", "more than one PO number
                 "scan: PO number read without enough certainty": "unfirm", "scan: too many scanned pages to read": "pages", "file stays as an error for three passes": "stuck"}
 STUCK_KIND = "stuck"                             # the kind of a file that stays in the watched folder as an error: no document to place on an order
 CAUSES = ("sign_in", "unreachable", "code", "other")    # the causes of Copilot's failure as a whole
-PROBLEMS = ("stopped", "given_up", "no_pass_ever", "no_pass", "store", "lapsed", "copilot_down", "copilot_refused", "service_wait")
+PROBLEMS = ("stopped", "given_up", "no_pass_ever", "no_pass", "disk_low", "store", "lapsed", "mailbox_error", "orders_error", "settings_unreadable", "copilot_down",
+            "copilot_refused", "service_wait", "damaged")
+DAMAGED_CASES = "damaged_cases"                  # the key of the digest state that lists the case folders the runner could not read
 SERVICE_READERS = ("azure_openai", "foundry")   # the readers of the settings that are an exploration service (SERVICES of
                                                 # aid/readers/exploration.py)
 
@@ -192,6 +195,14 @@ class Launcher(NamedTuple):
     given_up: bool                               # it gave the runner up after repeated errors
 
 
+class MailboxError(NamedTuple):
+    """The work mailbox cannot be read for another reason than a lapsed sign-in, as the runner notes it (MAILBOX_ERROR of
+    aid/review/attention.py)."""
+    since: datetime                              # the first pass it failed in, until it reads again
+    cause: str                                   # one of attention.CAUSES
+    code: str | None                             # the status code, when the error held one
+
+
 class Mailbox(NamedTuple):
     """The work mailbox, as the settings tab tells it (see the module docstring)."""
     state: str                                   # "off", "pending", "unread" or "read"
@@ -199,6 +210,9 @@ class Mailbox(NamedTuple):
     last_sync: datetime | None                   # the last read that ended without an error
     saved: int                                   # the messages saved into the watched folder since it was connected
     lapsed: datetime | None                      # since when its sign-in has lapsed, while it has
+    error: MailboxError | None = None            # since when it cannot be read for another reason, while it cannot
+    orders: MailboxError | None = None           # the same for its folder for orders
+    folder: str = ""                             # the name of the folder for orders, while one is read
 
 
 class Copilot(NamedTuple):
@@ -220,6 +234,9 @@ class Assistant(NamedTuple):
     copilot: Copilot | None                      # Copilot failing as a whole, while the settings read with it
     refused: int                                 # the cases whose document Copilot refused and that the runner still tries
     store_refused: bool                          # the store of the sign-in lies inside a git work tree
+    damaged: tuple[tuple[str, str], ...] = ()    # the case folders the runner could not read, as (case id, file), in the order of the ids
+    disk: tuple[int, int] | None = None          # the free and the whole bytes of the disk of the cases, asked by the page itself; None: unknown
+    slip: Slip | None = None                     # what is wrong with the settings file now, from the file itself; None: it reads
 
 
 class Problem(NamedTuple):
@@ -227,7 +244,10 @@ class Problem(NamedTuple):
     kind: str                                    # one of PROBLEMS
     since: datetime | None = None                # the last pass (no_pass), the lapse (lapsed) or Copilot's first failure (copilot_down)
     n: int = 0                                   # the cases waiting for Copilot (copilot_down) or whose document it refused (copilot_refused),
-                                                 # or the documents waiting for the exploration service that reads (service_wait)
+                                                 # or the documents waiting for the exploration service that reads (service_wait), or the free
+                                                 # megabytes of the disk (disk_low)
+    ids: tuple[str, ...] = ()                    # the case ids of the problem "damaged"
+    detail: str = ""                             # the cause of a mailbox error ("missing"), or "line:char" of a slip in the settings file
 
 
 class _Read(NamedTuple):
@@ -507,12 +527,33 @@ def assistant(settings_file: Path | None, cases_root: Path, settings: Settings, 
     return Assistant(last_pass=last, late=last is None or now - last >= PASS_LATE, launcher=_launcher(folder, now),
                      stopped=folder is not None and (folder / STOP_FILE).exists(), mailbox=_mailbox(settings, digest), reader=settings.reader,
                      copilot=_copilot(digest) if llm else None, refused=_refused(digest) if llm else 0,
-                     store_refused=secrets.work_tree_refusal(store) is not None)
+                     store_refused=secrets.work_tree_refusal(store) is not None, damaged=_damaged(digest), disk=attention.disk_free(root),
+                     slip=settings_slip(settings_file) if settings_file is not None else None)
 
 
-def problems(assistant: Assistant, lines: Sequence[CaseLine]) -> list[Problem]:
+def _damaged(digest: dict) -> tuple[tuple[str, str], ...]:
+    """The case folders that the runner noted as unreadable (aid/runner.py, _look_through) as (case id, file); a note that is not in its
+    form shows nothing."""
+    noted = digest.get(DAMAGED_CASES)
+    if not isinstance(noted, dict):
+        return ()
+    return tuple(sorted((case_id, record["file"]) for case_id, record in noted.items()
+                        if isinstance(record, dict) and isinstance(record.get("file"), str)))
+
+
+def waiting_for_service(cases_root: Path) -> int:
+    """The cases that wait for the AI service as the runner's digest state counts them (the cases it failed, else the number it noted
+    while the service fails as a whole), without a look at any case folder: the launcher's alert uses this in place of the case list."""
+    digest = _object(Path(cases_root) / STATE_FILE)
+    cases = digest.get(COPILOT_CASES)
+    down = digest.get(COPILOT_DOWN)
+    waiting = down.get("waiting") if isinstance(down, dict) else None
+    return max(len(cases) if isinstance(cases, dict) else 0, waiting if type(waiting) is int else 0)
+
+
+def problems(assistant: Assistant, lines: Sequence[CaseLine], waiting: int | None = None) -> list[Problem]:
     """What is wrong, the most urgent first (see the module docstring); `lines` are the cases now (case_lines), whose cases that wait
-    for Copilot are counted."""
+    for Copilot are counted, unless `waiting` gives that number (waiting_for_service) and no case is read."""
     found = []
     if assistant.stopped:
         found.append(Problem("stopped"))
@@ -522,16 +563,27 @@ def problems(assistant: Assistant, lines: Sequence[CaseLine]) -> list[Problem]:
         found.append(Problem("no_pass_ever"))
     elif assistant.late:
         found.append(Problem("no_pass", assistant.last_pass))
+    if assistant.disk is not None and attention.disk_low(*assistant.disk):
+        found.append(Problem("disk_low", n=assistant.disk[0] // 10 ** 6))
     if assistant.store_refused:
         found.append(Problem("store"))
     if assistant.mailbox.lapsed is not None:
         found.append(Problem("lapsed", assistant.mailbox.lapsed))
+    if assistant.mailbox.error is not None:
+        found.append(Problem("mailbox_error", assistant.mailbox.error.since, detail=assistant.mailbox.error.cause))
+    if assistant.mailbox.orders is not None:
+        found.append(Problem("orders_error", assistant.mailbox.orders.since, detail=assistant.mailbox.folder))
+    if assistant.slip is not None:
+        place = f"{assistant.slip.line}:{assistant.slip.char}" if assistant.slip.kind == "json" else ""
+        found.append(Problem("settings_unreadable", detail=place))
     if assistant.copilot is not None:
-        found.append(Problem("copilot_down", assistant.copilot.since, sum(1 for line in lines if line.state == "copilot_wait")))
+        found.append(Problem("copilot_down", assistant.copilot.since, sum(1 for line in lines if line.state == "copilot_wait") if waiting is None else waiting))
     elif assistant.refused:
         found.append(Problem("copilot_refused", n=assistant.refused))
-    elif assistant.reader in SERVICE_READERS and (waiting := sum(1 for line in lines if line.state == "copilot_wait")):
-        found.append(Problem("service_wait", n=waiting))
+    elif assistant.reader in SERVICE_READERS and (count := sum(1 for line in lines if line.state == "copilot_wait") if waiting is None else waiting):
+        found.append(Problem("service_wait", n=count))
+    if assistant.damaged:
+        found.append(Problem("damaged", ids=tuple(case_id for case_id, _ in assistant.damaged), n=len(assistant.damaged)))
     return found
 
 
@@ -554,11 +606,24 @@ def _mailbox(settings: Settings, digest: dict) -> Mailbox:
         return Mailbox("off", None, None, 0, None)
     lapse = digest.get(MAILBOX_LAPSED)
     lapsed = _time(lapse.get("since")) if isinstance(lapse, dict) else None
+    error = _mailbox_error(digest)
+    orders = _mailbox_error(digest, attention.ORDERS_ERROR) if orders_on(settings) else None
+    folder = (settings.order_folder_name or settings.order_folder or "") if orders_on(settings) else ""
     state = connection_of(settings)
     if state is None:
-        return Mailbox("pending", None, None, 0, lapsed)
+        return Mailbox("pending", None, None, 0, lapsed, error, orders, folder)
     last = _utc(state["last_sync"]) if state["last_sync"] else None
-    return Mailbox("unread" if last is None else "read", _utc(state["connected_at"]), last, state["saved"], lapsed)
+    return Mailbox("unread" if last is None else "read", _utc(state["connected_at"]), last, state["saved"], lapsed, error, orders, folder)
+
+
+def _mailbox_error(digest: dict, key: str = attention.MAILBOX_ERROR) -> MailboxError | None:
+    """The note of a folder of the mailbox that cannot be read, as the digest state holds it under `key`; None for no note or one that is
+    none."""
+    note = digest.get(key)
+    if not isinstance(note, dict) or (since := _time(note.get("since"))) is None:
+        return None
+    cause, code = note.get("cause"), note.get("code")
+    return MailboxError(since, cause if cause in attention.CAUSES else "other", code if isinstance(code, str) else None)
 
 
 def _copilot(digest: dict) -> Copilot | None:

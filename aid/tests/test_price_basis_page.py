@@ -291,7 +291,7 @@ def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
     assert said(rows["RI1"].what.value) == (
         "**Prijs, regel 1**\n\nInkooporder 4,50 → Leverancier 4,80 · Prijsverschil boven de drempel\n\n"
         "Prijseenheid per 100, omgerekend naar per 1 zoals de inkooporder, gelezen in een kolomtitel of de tekst van het document"
-        f"{TITLE_PLACE['nl']}\n\nGelezen op de inkooporder (pagina 1, tekstregel 8): {PO_ROW.text}\n\n"
+        f"{TITLE_PLACE['nl']}\n\n0,30 hoger per st (6,7 %).\n\nGelezen op de inkooporder (pagina 1, tekstregel 8): {PO_ROW.text}\n\n"
         f"Gelezen bij de leverancier (pagina 1, tekstregel 10): {PRICE_ROW.text}")
     assert said(rows["RI2"].what.value) == f"**Prijs, regel 3**\n\nPrijseenheid in twijfel\n\n{SAID['nl']['doubt_amount']}{WORDS_PLACE['nl']}"
     block = rows["RI1"].what.value
@@ -459,7 +459,8 @@ def test_the_panel_counts_the_prices_compared_under_a_basis_from_elsewhere():
 
 
 def rendered(page, state: dict, language: str = "nl") -> list:
-    """The children that the decision panel's render (decision_rows) gives for the case of `state` in the language, in their order."""
+    """The children that the decision panel's render (decision_rows) gives for the case of `state` in the language, in their order, without the box
+    of the messages that closing the case would send (review-outgoing, test_plain_messages.py), which stands under the points of every case."""
     from gradio.context import LocalContext
     [renderable] = page.default_config.renderables
     token = LocalContext.blocks_config.set(page.default_config)
@@ -467,7 +468,12 @@ def rendered(page, state: dict, language: str = "nl") -> list:
         renderable.apply(state, language)
     finally:
         LocalContext.blocks_config.reset(token)
-    return list(page.default_config.blocks[renderable.container_id].children)
+    return [child for child in page.default_config.blocks[renderable.container_id].children if child.elem_id != "review-outgoing"]
+
+
+def drawn_points(children) -> list:
+    """The drawn blocks of the decision panel but the block of the messages that closing sends, which follows them on every case."""
+    return [child for child in children if getattr(child, "elem_id", None) != "review-outgoing"]
 
 
 def test_the_page_draws_the_count_of_the_prices_under_a_basis_from_elsewhere(tmp_path, madeup_out):
@@ -482,14 +488,14 @@ def test_the_page_draws_the_count_of_the_prices_under_a_basis_from_elsewhere(tmp
                      findings, items, {})
     page = build_app(d)
     for language in ("nl", "en"):
-        children = rendered(page, shown_state(page, case, language), language)
+        children = drawn_points(rendered(page, shown_state(page, case, language), language))
         assert [type(child).__name__ for child in children] == ["Row", "HTML"]
         assert "decision-row" in children[0].elem_classes and "ia-basis-note" in children[1].elem_classes
         assert unescape(re.sub(r"<[^>]+>", "", children[1].value)) == ELSEWHERE[language][0]
         assert list(decision_rows(page, shown_state(page, case, language), language)) == ["RI1"]
     case.write_step(2, "read_document", Document(kind="confirmation", lines=[DocLine(line_id="1", price_basis=TITLE),
                                                                             DocLine(line_id="2", price_basis=ON_LINE)], reader="parser:made-up"))
-    assert [type(child).__name__ for child in rendered(page, shown_state(page, case))] == ["Row"]
+    assert [type(child).__name__ for child in drawn_points(rendered(page, shown_state(page, case)))] == ["Row"]
 
 
 def test_a_price_whose_basis_is_in_doubt_marks_its_line_on_the_document(tmp_path, monkeypatch):

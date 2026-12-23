@@ -70,7 +70,6 @@ is sent a second time under another id. A 4xx answer to the send says that the d
 """
 import base64
 import re
-import uuid
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from urllib.parse import quote
@@ -80,7 +79,7 @@ import requests
 from aid.connections.microsoft import (GRAPH, GRAPH_TIMEOUT, SIGN_IN_AGAIN, MicrosoftAccount, MicrosoftUnreachable, SignInNeeded, mail_scopes,
                                        owner_path)
 from aid.connections.secrets import StoreRefused
-from aid.messaging import (FileMailer, HandOverUnconfirmed, Mailer, MailerError, Message, OwnOnly, SentRecord, SmtpMailer, _email, _sent,
+from aid.messaging import (FileMailer, HandOverUnconfirmed, Mailer, MailerError, Message, OwnOnly, SentRecord, SmtpMailer, _email, _sent, keep_message_id, new_message_id,
                            own_only)
 from aid.settings import Settings
 from aid.sources.microsoft_mail import trigger_on
@@ -121,7 +120,7 @@ class MicrosoftMailer:
             raise SignInLapsed(STORE_REFUSED, kind="store") from None
         except MicrosoftUnreachable as error:
             raise MailerError(f"{error}: could not get a token from Microsoft", "unreachable") from None
-        message_id, sent_at = uuid.uuid4().hex, self.clock()
+        message_id, sent_at = new_message_id(), self.clock()
         mail = _email(msg, self.sender or self.mailbox or self.account.account() or "", sent_at, message_id)
         mime = mail.as_bytes(policy=mail.policy.clone(linesep="\r\n"))
         base, authorization = f"{GRAPH}/{owner_path(self.mailbox)}", {"Authorization": f"Bearer {token}"}
@@ -136,6 +135,7 @@ class MicrosoftMailer:
         internet_id = created.get("internetMessageId") if isinstance(created.get("internetMessageId"), str) else None
         named = _INTERNET_ID.fullmatch(internet_id.strip()) if internet_id else None
         record = _sent(named.group(1) if named else message_id, msg, sent_at).model_copy(update={"internet_message_id": internet_id})
+        keep_message_id(record.message_id)        # the id an answer will name, kept before the draft leaves
         self._post(f"{base}/messages/{quote(created['id'], safe='')}/send", authorization, None, "send the draft", handing_over=record)
         return record
 

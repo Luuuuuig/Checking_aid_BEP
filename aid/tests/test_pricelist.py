@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from aid import patient_replace
 from aid.execution.ops import WriteOp
 from aid.execution.writer import PreparedWriter, WriteLog, WriterError, undo_case
 from aid.pricelist import ImportResult, import_price_list, main
@@ -994,6 +995,7 @@ def test_the_stored_prices_are_written_whole_or_not_at_all(tmp_path, monkeypatch
 
     with monkeypatch.context() as patched:
         patched.setattr(os, "replace", refuse)
+        patched.setattr(patient_replace, "sleep", lambda seconds: None)          # a held file is tried again: no wait here
         with pytest.raises(PermissionError):
             store_current(root, export, ARTICLE_COLUMNS, True, STORED + timedelta(days=1), "S02")
     assert file.read_bytes() == before and [path.name for path in file.parent.iterdir()] == [ARTICLES_FILE]
@@ -1379,12 +1381,14 @@ def test_a_suppliers_stored_prices_and_kept_columns_are_removed_whole_or_not_at_
         calls, replace = [], module.os.replace
 
         def held(source, target, failing=failing, calls=calls, replace=replace):
-            calls.append(Path(target).name)
-            if len(calls) == failing:
+            name = Path(target).name
+            calls += [name] if name not in calls else []
+            if calls.index(name) + 1 == failing:            # held at every try, not for a moment
                 raise PermissionError(13, "made-up: the file is held")
             return replace(source, target)
         with monkeypatch.context() as patched:
             patched.setattr(module.os, "replace", held)
+            patched.setattr(patient_replace, "sleep", lambda seconds: None)
             with pytest.raises(PermissionError):
                 remove_stored(root, "S01 B.V.")
         assert [file.read_bytes() for file in files] == before, failing

@@ -21,14 +21,14 @@ def whole(name: str = "MANUAL.md") -> str:
 
 
 def test_the_manual_and_the_readme_name_the_nine_settings_of_p31_and_hold_no_dash():
-    """Each of the nine settings has a row in the table of section 3.2 (default false, off in the example), is named among the settings the
+    """Each of the nine settings has a row in the table of section 3.2 (default false, and true for scan_reading), is named among the settings the
     settings tab neither writes nor shows, and is named in the README's part on P31; the three documents hold no em dash and no en dash."""
     manual, readme = whole(), whole("README.md")
     sections = manual_sections()
     rows = [line for line in sections["3.2"].splitlines() if line.startswith("| `")]
     for name in SETTINGS_OF_P31:
         [row] = [line for line in rows if line.startswith(f"| `{name}` |")]
-        assert row.split("|")[2].strip() == "`false`", name
+        assert row.split("|")[2].strip() == ("`true`" if name == "scan_reading" else "`false`"), name
         assert f"`{name}`" in readme.split("### Package P31")[1].split("## The AI service")[0], name
     assert "The nine settings of package P31" in sections["3.2"]
     for name in ("MANUAL.md", "README.md", "../docs/Thesis_Attention_Points.md"):

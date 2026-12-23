@@ -191,11 +191,16 @@ of any type, is handled as before: skipped as "no attachment", or by its attachm
 
 Scans (package P31). With the setting scan_reading on, a page that is a picture is read with text recognition on the PC (OCR;
 aid/readers/ocr_text.py), and the scan takes .jpg, .jpeg, .tif and .tiff files as documents as well, which a phone saves a photo as and
-a scanner a document of several pages (a TIFF file has a page for each frame). With it off, which
-is the default, nothing of what follows happens: no document is looked at for pictures, no page is read and a .jpg file is a file of a
+a scanner a document of several pages (a TIFF file has a page for each frame). A picture that is too small to be a page (SMALLEST_PAGE),
+such as a logo, is skipped (SMALL_PICTURE) when another attachment can be the document: a PDF, or a picture that is not too small.
+When there is none, a confirmation may stand on it, as a screenshot in the e-mail: it is read, but for a picture under SMALLEST_SHOT
+pixels beside a larger one, which is the logo of the signature. A picture of SMALLEST_SHOT pixels or more waits until the other attachments are
+classed: when none of them is a confirmation (terms, the wide banner of a signature) it is read after all, and skipped only when it is no
+confirmation and holds fewer than SHOT_WORDS words. The setting is on by default; with it off
+nothing of what follows happens: no document is looked at for pictures, no page is read and a .jpg file is a file of a
 type that is not read. A document has a picture page when picture_pages says so of one of its pages (a PNG, JPEG or TIFF file; a PDF page
 whose pictures cover at least half of it and that holds at most five visible words over them, so that a scanner's own invisible text
-counts for nothing), and it is a scan when its first page is one. A PDF with text on every page, with a small logo on it or not, is
+counts for nothing, and no more does a line that a scanner adds at the top or the foot of the page), and it is a scan when its first page is one. A PDF with text on every page, with a small logo on it or not, is
 never read with OCR, and neither is a PO PDF that is known by now: an order file, or a PDF that fits the PO layout of the settings.
 A document with a picture page is handled as its searchable copy. unpack has the copy made (searchable_copy), after the search for a
 duplicate and before the first page is read, in a folder of the scan's own under <cases_root>/tmp/work, aid_copies_<mark>/<the first 16
@@ -320,13 +325,14 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
-from aid.case import TEMPORARY, WORK, Case, find_case_by_hash, open_case, sha256_file, work_copy_folder
+from aid import linked
+from aid.case import TEMPORARY, WORK, Case, find_case_by_hash, find_cases_by_hash, open_case, sha256_file, work_copy_folder
 from aid.decider import MIN_CONFIDENCE, Decider, Decision
 from aid.messaging import kind_of
 from aid.pipeline import file_answer
 from aid.po_store import PoStore, VersionHeld
 from aid.po_store import _item_codes            # the item codes of a PO's Document, as find_by_lines takes them
-from aid.readers.ocr_text import MAX_PICTURE_PAGES, PICTURE_SUFFIXES, TooManyPicturePages, ocr_record, picture_pages, searchable_copy
+from aid.readers.ocr_text import MAX_PICTURE_PAGES, PICTURE_SUFFIXES, TooManyPicturePages, ocr_record, picture_pages, reads_scans, searchable_copy
 from aid.readers.ocr_text import MIN_CONFIDENCE as OCR_CONFIDENCE
 from aid.readers.ocr_text import _writable as _font_text      # the text a standard PDF font can write, which the PDF of a body is written in
 from aid.readers.pdf_text import extract_lines, extract_rows, render_page
@@ -346,6 +352,7 @@ EXPORT = "export"                                # the kind of an export of the 
 # Why a .csv or .xlsx file is skipped while export_columns is set: is_export does not take it, because no row of it holds every column
 # title of the map or it cannot be read as a table (see the module docstring).
 NOT_AN_EXPORT = "spreadsheet without the export's column titles"
+SMALL_PICTURE = "picture too small to be a page"
 # Why an export is skipped that holds the column titles of the map and no order line (an overview exported with a filter that matches
 # nothing): it files nothing.
 NO_ORDER_LINES = "export without order lines"
@@ -370,6 +377,9 @@ DOCUMENT_SUFFIXES = (".pdf", ".png")             # the types of file that are cl
 # The types of file that are classified while scan_reading is on: those above and the picture files that OCR reads (a phone saves a photo
 # as a JPEG).
 PICTURE_DOCUMENTS = (*DOCUMENT_SUFFIXES, *(suffix for suffix in PICTURE_SUFFIXES if suffix not in DOCUMENT_SUFFIXES))
+SMALLEST_PAGE = 800                              # the longer side, in pixels, of the smallest picture that may be a page: A4 at under 70 dpi
+SHOT_WORDS = 30                                  # a screenshot that is no confirmation and holds fewer words than this is a logo
+SMALLEST_SHOT = 400                              # and of the smallest picture on which a confirmation may stand as a screenshot, beside another picture
 COPY_SUFFIX = ".searchable.pdf"                  # the end of the name of a searchable copy: <the name without its extension>.searchable.pdf
 BODY_SUFFIX = ".body.pdf"                        # the end of the name of the PDF of the body of an e-mail: <the e-mail's name without .eml>.body.pdf
 BODY_FONT, BODY_SIZE, BODY_LEADING, BODY_MARGIN = "Helvetica", 10, 14, 40     # the PDF of a body: a standard font, in points; the page is A4
@@ -490,6 +500,30 @@ def _ask(decider: Decider, path: Path, text: str, email_text: str | None, pictur
         context["first_page"] = text[:CONTEXT_CHARS]
     answer = decider.decide(Decision(kind="document_type", options=options, context=context, images=[] if picture is None else [picture()]))
     return answer.choice if answer.choice in options and answer.confidence >= MIN_CONFIDENCE else None
+
+
+def _picture_side(path: Path) -> int:
+    """The longer side of a picture in pixels; SMALLEST_PAGE for a file that is no picture, or that no program can open: neither is too small."""
+    if path.suffix.lower() not in PICTURE_SUFFIXES:
+        return SMALLEST_PAGE
+    from PIL import Image
+    try:
+        with Image.open(path) as picture:
+            return max(picture.size)
+    except Exception:
+        return SMALLEST_PAGE
+
+
+def _small_picture(path: Path, others: Iterable[Path]) -> Literal["logo", "shot"] | None:
+    """What a picture too small to be a page is beside another document of the same e-mail (`others`, of the types that are read) that can be the one
+    the e-mail is about, a PDF or a larger picture: a "logo", or a "shot" when it is large enough for a screenshot (SMALLEST_SHOT) and that document
+    can be anything. None for any other file. See "Scans" in the module docstring."""
+    if (side := _picture_side(path)) >= SMALLEST_PAGE:
+        return None
+    best = max((_picture_side(other) for other in others), default=0)
+    if side < SMALLEST_SHOT <= best:
+        return "logo"
+    return "shot" if best >= SMALLEST_PAGE else None
 
 
 def _first_page_text(path: Path) -> str:
@@ -777,13 +811,14 @@ def _store_numbers(store: PoStore) -> list[str]:
 
 
 def open_free(cases_root: Path, kind: str, files: list[Path], po_number: str | None, now: datetime, found_by: str | None = None,
-              sender: str | None = None) -> Case:
+              sender: str | None = None, answers: str | None = None) -> Case:
     """open_case (aid/case.py) at `now`, or at the first second after it that gives the case an id no case has, trying CASE_ID_TRIES
     seconds; the last FileExistsError when none is free. Cases of one PO opened in the same second would get one case id. found_by is
     how the PO number was found when not as the pattern's one number (case.json's po_found_by)."""
     for seconds in range(CASE_ID_TRIES):
         try:
-            return open_case(cases_root, kind, files, po_number, now + timedelta(seconds=seconds), found_by, sender)
+            return open_case(cases_root, kind, files, po_number, now + timedelta(seconds=seconds), found_by, sender,
+                             **({} if answers is None else {"answers": answers}))
         except FileExistsError as error:
             taken = error
     raise taken
@@ -1071,21 +1106,22 @@ def _unpacking(cases_root: Path, files: list[Path]) -> Iterator[Path | None]:
 
 def scan_folder(folder: Path, store: PoStore, cases_root: Path, settings: Settings, now: datetime,
                 decider: Decider | None = None, own: Iterable[str | None] = (), *,
-                scan_text: Callable[[Path], str] | None = None) -> ScanResult:
+                scan_text: Callable[[Path], str] | None = None, gone: Callable[[Case], bool] | None = None) -> ScanResult:
     """Handle every file in the folder as the module docstring says, and return what came of it.
 
     Exports and PO PDFs go into `store`, cases are opened under `cases_root`, `settings` gives the PO number pattern and the export
     settings, and `now` is the time of the scan: the time in the id of each case and in each review item. `own` gives addresses of
     the aid's own side besides those of the settings (the signed-in account's, which the runner knows): an e-mail from one of them
     that names a question is the buyer's own message and no supplier's answer. A file whose name starts with a dot (".DS_Store")
-    is neither read, skipped nor moved, and so is a folder. Raises FileNotFoundError if the folder does not exist."""
+    is neither read, skipped nor moved, and so is a folder. A case that `gone` names does not count as holding its document, so that
+    the document of a case that cannot be read is taken again (aid/runner.py, _gone). Raises FileNotFoundError if the folder does not exist."""
     folder = Path(folder)
     files = sorted(
         (path for path in folder.iterdir() if path.is_file() and not path.name.startswith(".")),
         key=lambda path: path.name,
     )
     modified = {path: _modified(path) for path in files}
-    scan = _Scan(folder, store, Path(cases_root), settings, now, decider, own, scan_text)
+    scan = _Scan(folder, store, Path(cases_root), settings, now, decider, own, scan_text, gone)
     with _unpacking(Path(cases_root), files) as scratch, scan.closing:      # the attachments and the copies, until the scan is done
         documents = [document for number, path in enumerate(files) for document in scan.unpack(number, path, scratch)]
         # The exports first, by the time of their file (of its e-mail for an attachment), then the PO PDFs, then the rest; within
@@ -1142,20 +1178,24 @@ class _Document:
     scan: bool = False                           # its first page is a picture, so that its text, and its PO number, are what OCR read
     given: Given | None = None                   # who gave it its class; None when nobody did (kind None)
     from_scan: bool = False                      # its first page was transcribed from an image
+    answers: str | None = None                   # the case whose question the e-mail it came in answers (linked_confirmations), else None
 
 
 class _Scan:
     """One pass over the folder: the arguments of scan_folder, what has come of the files so far and which files must stay."""
 
     def __init__(self, folder: Path, store: PoStore, cases_root: Path, settings: Settings, now: datetime, decider: Decider | None,
-                 own: Iterable[str | None], scan_text: Callable[[Path], str] | None):
+                 own: Iterable[str | None], scan_text: Callable[[Path], str] | None, gone: Callable[[Case], bool] | None = None):
         self.folder, self.store, self.cases_root, self.settings, self.now, self.decider = folder, store, cases_root, settings, now, decider
-        self.scan_text = scan_text
+        self.scan_text, self.gone = scan_text, gone
+        if settings.scan_reading and not reads_scans(settings):      # no text recognition on this PC: a scan goes to the buyer, as with the setting off
+            self.settings = settings = settings.model_copy(update={"scan_reading": False})
         self.own = (settings.buyer_email, settings.aid_email, settings.mailbox, *own)    # the addresses of the aid's own side
         self.outcome = ScanResult()
         self.skips: list[tuple[Place, str, str]] = []    # (place, name, reason)
         self.events: list[tuple[Place, str, str, str]] = []   # (place, name, outcome, detail)
         self.kept: set[Path] = set()                     # the files that stay in the folder
+        self.replied: set[Place] = set()                 # the attachments of a reply that is read (linked_confirmations): left alone quietly
         self.opened: set[str] = set()                    # the sha256 of the confirmations that a case was opened for in this scan
         self.templates: list[LayoutTemplate] | None = None
         self.suffixes = PICTURE_DOCUMENTS if settings.scan_reading else DOCUMENT_SUFFIXES   # the types of file that are classified
@@ -1175,17 +1215,25 @@ class _Scan:
         whose body meets the rule of _body_pdf is its own document: the body written as a PDF in `scratch` (see "The body of an
         e-mail" in the module docstring)."""
         body: Path | None = None                                 # the PDF of the body of an e-mail without an attachment (_body_pdf)
+        answers: str | None = None                               # the case a real reply answers, whose attachments are read (linked_confirmations)
         try:
             if path.suffix.lower() == ".eml":
-                if (case_id := file_answer(self.cases_root, path, self.now, language=self.settings.language, own=self.own)) is not None:
+                if (case_id := file_answer(self.cases_root, path, self.now, language=self.settings.language, own=self.own,
+                                          follow_replaced=self.settings.linked_confirmations)) is not None:
                     self.outcome.replies.append((path.name, case_id))
                     outcome = answer_outcome(path, self.own)
                     if outcome == "answer":                      # a real reply: no bounce, no automatic or own message (is_real_reply)
                         self.outcome.answered.append(case_id)
                     self.events.append(((number, 0), path.name, outcome, case_id))
-                    return []
+                    if outcome != "answer" or not self.settings.linked_confirmations:
+                        return []
+                    answers = case_id
                 email_text, attachments = extract_eml(path, scratch)
                 parts = [((number, n), f"{path.name}/{attachment.name}", attachment) for n, attachment in enumerate(attachments, 1)]
+                if answers is not None:
+                    self.replied |= {place for place, _, _ in parts}
+                    if not parts:
+                        return []                                # a reply without an attachment is filed as before and says no more
                 if not parts:
                     body = self._body_pdf(path, scratch) if self.settings.body_as_confirmation else None
                     if body is None:
@@ -1198,10 +1246,22 @@ class _Scan:
             self.fail((number, 0), path, path.name, error)
             return []
         layout, columns = self.settings.po_layout, self.settings.export_columns
-        documents = []
-        for place, label, file in parts:
+        documents, waiting, shots = [], [], set()              # the small pictures that wait until the other parts are classed, and those read
+        known = False                                            # a part that a case holds already
+
+        def in_turn() -> Iterator[tuple[Place, str, Path]]:
+            yield from parts
+            if known or any(document.kind == "confirmation" for document in documents):
+                for place, label, _ in waiting:
+                    self.skip(place, label, SMALL_PICTURE)
+                return
+            for part in waiting:
+                shots.add(part[0])
+                yield part
+
+        for place, label, file in in_turn():
             try:
-                if file.suffix.lower() in EXPORT_SUFFIXES and columns:
+                if file.suffix.lower() in EXPORT_SUFFIXES and columns and answers is None:
                     if is_export(file, columns):
                         documents.append(_Document(place, path, label, file, sha256_file(file), email_text, "", EXPORT))
                     else:
@@ -1209,6 +1269,13 @@ class _Scan:
                     continue
                 if file.suffix.lower() not in self.suffixes:
                     self.skip(place, label, f"unsupported file type: {file.suffix.lower() or 'no extension'}")
+                    continue
+                small = _small_picture(file, [other for _, _, other in parts if other != file and other.suffix.lower() in self.suffixes]) if self.settings.scan_reading else None
+                if small == "shot" and place not in shots:
+                    waiting.append((place, label, file))
+                    continue
+                if small == "logo":
+                    self.skip(place, label, SMALL_PICTURE)
                     continue
                 digest = sha256_file(file)
                 kind, fitted = None, False
@@ -1227,7 +1294,8 @@ class _Scan:
                     if fits(page, layout) and not titled_confirmation(page, layout):
                         kind, fitted = "po_pdf" if self._po_sender(path) else "confirmation", True
                 # The one search of the cases for this file. It comes before the classing, which can cost a decision.
-                if kind != "po_pdf" and find_case_by_hash(self.cases_root, digest) is not None:
+                if kind != "po_pdf" and self._held(digest):
+                    known = True
                     self.skip(place, label, "duplicate")
                     continue
                 # With scan_reading on, a document with a page that is a picture is read as its searchable copy, and so is classed and
@@ -1247,10 +1315,24 @@ class _Scan:
                         transcribed = self.scan_text(file)
                         if _by_keywords(transcribed) == "confirmation":
                             kind, text, from_scan, given = "confirmation", transcribed, True, "text"
-                documents.append(_Document(place, path, label, file, digest, email_text, text, kind, copy, scanned, given, from_scan))
+                if place in shots and kind != "confirmation" and len(text.split()) < SHOT_WORDS:
+                    self.skip(place, label, SMALL_PICTURE)               # the logo it looked like
+                    continue
+                if answers is not None and kind == "po_pdf":
+                    kind = "other"                                       # a purchase order in a reply is never filed (linked.py)
+                documents.append(_Document(place, path, label, file, digest, email_text, text, kind, copy, scanned, given, from_scan, answers))
             except Exception as error:
-                self.fail(place, path, label, error)
+                if place in self.replied:                    # an attachment of a reply that cannot be read: the reply is filed all the same
+                    self.skip(place, label, "unsupported file type: unreadable")
+                else:
+                    self.fail(place, path, label, error)
         return documents
+
+    def _held(self, digest: str) -> bool:
+        """Whether a case holds the document with this sha256 (find_case_by_hash), but for a case that `gone` names."""
+        if self.gone is None:
+            return find_case_by_hash(self.cases_root, digest) is not None
+        return any(not self.gone(case) for case in find_cases_by_hash(self.cases_root, digest))
 
     def _po_sender(self, path: Path) -> bool:
         """Whether a PDF that fits the PO layout may be a PO by the sender of this file of the folder: always when the settings name
@@ -1288,7 +1370,12 @@ class _Scan:
         """File the export or the PO, open the case or skip the document, by its class; a try-out document while the settings take
         none is skipped whatever its class (see the module docstring)."""
         try:
-            if is_tryout_text(document.text) and not offers_tryouts(self.settings):
+            if document.answers is not None and document.kind != "confirmation":     # a reply opens a case for a confirmation only
+                self.skip(document.place, document.label, document.kind or "other")
+            elif document.answers is not None and not linked.names_the_order(
+                    self.store, linked.answered_order(self.cases_root, document.answers), document.text, self.settings.po_number_pattern):
+                self.skip(document.place, document.label, "other")      # a document of a reply that names neither the order nor an item code of it
+            elif is_tryout_text(document.text) and not offers_tryouts(self.settings):
                 self.skip(document.place, document.label, TRYOUT_OUTSIDE)
             elif document.kind == EXPORT:
                 settings, filed, taken = self.settings, [], []
@@ -1348,7 +1435,10 @@ class _Scan:
             po_number, found_by = po_without_number(document.copy or document.path,
                                                     "\n".join(part for part in (document.email_text, document.text) if part),
                                                     document.text, self.store, self._templates)
-        if document.scan and po_number is not None and found_by != FOUND_BY_LINES and not self._number_firm(po_number, document):
+        if po_number is None and document.answers is not None:      # a confirmation in a reply that names no order: the order it answers
+            po_number = linked.answered_order(self.cases_root, document.answers)
+            found_by = linked.FOUND_ANSWERED if po_number is not None else None
+        if document.scan and po_number is not None and found_by not in (FOUND_BY_LINES, linked.FOUND_ANSWERED) and not self._number_firm(po_number, document):
             self.skip(document.place, document.label, SCAN_NUMBER_UNFIRM, review=True, sha256=document.sha256)
             return
         if document.scan and po_number is not None and self._other_supplier(document.origin, po_number):
@@ -1357,10 +1447,10 @@ class _Scan:
         if document.from_scan and po_number is not None:
             found_by = FOUND_IN_SCAN             # the buyer verifies the PO read from the image before actions are applied
         files = [document.path] if document.copy is None else [document.copy, document.path]      # the copy first: every step reads it
-        case_id = self._open_case(files, po_number, found_by, self._sender(document.origin)).case_id
+        case_id = self._open_case(files, po_number, found_by, self._sender(document.origin), document.answers).case_id
         self.outcome.new_cases.append(case_id)
         self.opened.add(document.sha256)
-        self.event(document, "guess" if found_by is not None else "case", case_id)
+        self.event(document, linked.opened_outcome(document.answers, "guess" if found_by is not None else "case"), case_id)
 
     def _number_firm(self, number: str, document: _Document) -> bool:
         """Whether the PO `number` may place the scan `document` (see the module docstring, "A scan ... is held to five rules"): a number
@@ -1382,11 +1472,12 @@ class _Scan:
             self.templates = load_templates()
         return self.templates
 
-    def _open_case(self, files: list[Path], po_number: str | None, found_by: str | None, sender: str | None = None) -> Case:
+    def _open_case(self, files: list[Path], po_number: str | None, found_by: str | None, sender: str | None = None,
+                   answers: str | None = None) -> Case:
         """open_case at the time of the scan, or at the first second after it that gives the case an id no case has (open_free), with
         `files` as its input files (the document; the searchable copy of a scan and then the document), how its PO was found when not
         as the pattern's one number, and the sender the case keeps (_sender)."""
-        return open_free(self.cases_root, "confirmation", files, po_number, self.now, found_by, sender)
+        return open_free(self.cases_root, "confirmation", files, po_number, self.now, found_by, sender, answers)
 
     def _searchable(self, file: Path, digest: str) -> tuple[Path | None, bool]:
         """The searchable copy of the document `file` (aid/readers/ocr_text.py) and whether its first page is a picture; (None, False)
@@ -1470,9 +1561,11 @@ class _Scan:
         is the reason of a document skipped by its class: the event's detail then has ":ocr" or ":decider" behind the class (see "Events"
         in the module docstring), and ":decider" only with scan_reading on: with it off the detail is the class alone, exactly as before P31
         (a run's analysis may count these details); the list of skipped items holds the reason alone."""
-        if review:
+        quiet = place in self.replied and linked.quiet(reason)     # an attachment of a reply that is no confirmation: no line for the buyer
+        if review and not quiet:
             write_review_item(self.cases_root, self.now, label, reason, sha256)
-        self.skips.append((place, label, reason))
+        if not quiet:
+            self.skips.append((place, label, reason))
         self.events.append((place, label, "skipped", f"{reason}:{given}" if given == "ocr" or (given == "decider" and self.settings.scan_reading) else reason))
 
     def fail(self, place: Place, origin: Path, label: str, error: Exception, event: bool = True) -> None:

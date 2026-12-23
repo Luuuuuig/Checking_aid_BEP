@@ -99,6 +99,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from aid.case import Case
+from aid.charges import RULE_ID, TAKEN_OVER
 from aid.combined_lines import Combined
 from aid.comparison import Findings, Flag, Match, Uncompared
 from aid.messaging import _append_line           # the lines of a file of records, appended as the messaging module appends them
@@ -106,10 +107,13 @@ from aid.pipeline import BASIS_DOUBT, LOOKS, RESULT_FILE, UNADDRESSED, UNSENT, C
 from aid.po_store import PoStore, PoVersion
 from aid.readers.ocr_text import PICTURE_SUFFIXES, OcrLine, _load_picture, _picture_frames   # a JPEG or TIFF file drawn for the page (_pages)
 from aid.readers.pdf_text import line_boxes, page_count, render_page
+from aid.review import line_facts
+from aid.review.facts_data import load_data
 from aid.review.replies import Reply, replies_of
 from aid.review.row_notes import UNVERIFIED, PackNote, RowNotes, ScanNote, TotalNote
 from aid.routing import CaseContext, findings_by_id
 from aid.routing import _shown                   # a value as the routing's questions show it
+from aid.safe_mode import invented_findings
 from aid.schema import DocLine, DocValue, Document
 from aid.tryout_mark import case_is_tryout, tryout_case
 
@@ -118,7 +122,8 @@ CAPTURE_FILE = "capture.json"                    # what the capture server keeps
 DPI = 100
 PAGE_SIDE = 2400                                 # the longest side, in pixels, of the picture of a JPEG or TIFF file as the page shows it
 MARK_FIT = 2                                     # pixels: a page image farther than this from its page's size gets no marks
-Decision = Literal["confirm", "keep", "ask", "unresolved"]
+Decision = Literal["confirm", "keep", "ask", "unresolved", "sent", "resend"]
+DOUBT_CHOICES = ("sent", "resend")   # the only choices on an item that asks whether a message left (ReviewItem.announced)
 
 
 class CaseSummary(BaseModel):
@@ -263,15 +268,30 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
     summary = _summary(case.case_id, meta, result).model_copy(update={"tryout": tryout_case(case)})
     entered, unread = _entered(case)
     doc_pages, po_pages = _pages(document), _pages(pdf)
+    try:                                                      # the lines of the points without values (aid/review/line_facts.py)
+        shown_doc, shown_po = line_facts.marked_lines(load_data(case))
+    except Exception:
+        shown_doc, shown_po = [], []
+    shown_doc = [(i, l) for i, l in shown_doc if l not in dict(doc_lines).values()]
+    shown_po = [(i, l) for i, l in shown_po if l not in dict(po_lines).values()]
+    po_document = version.document if version is not None else None
+    doc_marks = _marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines, notes)
+                       + _doubted_lines(reading, uncompared, parents), notes.ocr)
+    po_marks = _marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read] + _cited_lines(po_document, po_lines))
+    doc_marks += _fresh(_marks(document, doc_pages, _cited_lines(reading, shown_doc, notes), notes.ocr), doc_marks)
+    po_marks += _fresh(_marks(pdf, po_pages, _cited_lines(po_document, shown_po)), po_marks)
     return CaseView(summary=summary, doc_pages=doc_pages, po_pages=po_pages, flags=flags, matches=matches, uncompared=uncompared,
                     decisions={item_id: record["decision"] for item_id, record in _decisions(case).items()},
                     reapproval_banner=bool(context.po_above_authorization), entered=entered, entered_unread=unread,
                     compared=result.findings is not None, replies=replies_of(case),
-                    doc_marks=_dashed(_marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines, notes)
-                                             + _doubted_lines(reading, uncompared, parents), notes.ocr), unpaired),
-                    po_marks=_dashed(_marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read]
-                                            + _cited_lines(version.document if version is not None else None, po_lines)), unpaired),
+                    doc_marks=_dashed(doc_marks, unpaired), po_marks=_dashed(po_marks, unpaired),
                     unpaired=unpaired, required_items=required_review_items(result))
+
+
+def unsent_points(result: CaseResult) -> set[str]:
+    """The points of a question that the run itself could not send (their items hold the finding; the item of a question of the review
+    page holds none). No close sends that question by itself: the buyer chooses, "Vragen" once the cause is put right."""
+    return {item.item_id for item in result.review_items if not item.settled and item.finding_id is not None and item.reason in (UNSENT, UNADDRESSED)}
 
 
 def required_review_items(result: CaseResult) -> set[str]:
@@ -368,6 +388,17 @@ def _doubted_lines(reading: Document | None, uncompared: list[FlagRow], parents:
     return doubted
 
 
+def _fresh(marks: list[LineMark], seen: list[LineMark]) -> list[LineMark]:
+    """The marks that stand on a place (page and box) that no mark of `seen` and no earlier of their own stands on, so that a line is marked once."""
+    places = {(mark.page, mark.box) for mark in seen}
+    fresh = []
+    for mark in marks:
+        if (mark.page, mark.box) not in places:
+            places.add((mark.page, mark.box))
+            fresh.append(mark)
+    return fresh
+
+
 def _dashed(marks: list[LineMark], unpaired: dict[str, Unpaired]) -> list[LineMark]:
     """The marks with a dashed edge for those of an unpaired line (their item is in `unpaired`)."""
     return [mark.model_copy(update={"dashed": True}) if mark.item_id in unpaired else mark for mark in marks]
@@ -440,9 +471,11 @@ def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, st
         if item.finding_id is not None:
             naming.setdefault(item.finding_id, item)
     flags, uncompared, read = [], [], []
+    taken = _charges_taken(result)
     for finding_id, finding in by_id.items():
         item = naming.get(finding_id)
-        row = _row(item.item_id if item else finding_id, finding, item, bases, po_basis, notes)
+        row = _row(item.item_id if item else finding_id, finding, item, bases, po_basis, notes,
+                   taken[finding_id] if item is None and finding_id in taken else None)
         if isinstance(finding, Flag):
             flags.append(row)
             read.append((row.item_id, *_values(finding, item)))
@@ -463,18 +496,31 @@ def _rows(result: CaseResult, bases: dict[str, DocValue], po_basis: dict[str, st
     return flags, matches, uncompared, read
 
 
+def _charges_taken(result: CaseResult) -> dict[str, str]:
+    """The extra lines that the pipeline's rule X01 took over as standard charges (aid/charges.py): the id of the flag -> the reason its row
+    shows, "standard charge taken over: <the amount it prepared>", or for a charge that another case's line settled (an action without an
+    operation) the reason of that action, for the actions that stand as AUTO (as X01 or, on a PO above the authorization, as R10 with X01
+    as its base). A charge that went to the buyer (above the highest amount, a total that is not known, a second charge of its kind) is an
+    item to decide, and is not among them."""
+    return {finding_id: f"{TAKEN_OVER}: {action.ops[0].new_value}" if action.ops else action.reason for action in result.actions
+            if action.route == "AUTO" and RULE_ID in (action.rule_id, action.base_rule_id) and (not action.ops or action.ops[0].new_value)
+            for finding_id in action.finding_ids}
+
+
 def _row(item_id: str, finding: Flag | Match | Uncompared | None, item: ReviewItem | None = None,
-         bases: dict[str, DocValue] | None = None, po_basis: dict[str, str] | None = None, notes: RowNotes | None = None) -> FlagRow:
+         bases: dict[str, DocValue] | None = None, po_basis: dict[str, str] | None = None, notes: RowNotes | None = None,
+         taken: str | None = None) -> FlagRow:
     """The row of a finding, or of a review item without one; item is the review item the row is decided by, if any. A price row
     holds the bases of its document lines (_line_bases), from the bases of step 02 and of the PO lines (_rows), and every row the notes of
-    its finding (RowNotes.of), from the case's records."""
+    its finding (RowNotes.of), from the case's records. `taken` is the reason of an extra line that was taken over as a standard charge, which
+    stands in place of the flag's detail."""
     line_bases = _line_bases(finding, bases or {}, po_basis or {})
     if isinstance(finding, Match):
         return FlagRow(item_id=item_id, field=finding.field, line=_line(finding), po_value=finding.value, doc_value=finding.value,
                        po_source="", doc_source="", thumbnail=None, bases=line_bases, **(notes.of(finding) if notes else {}))
     flag = finding if isinstance(finding, Flag) else None
     po_value, doc_value = _values(finding, item)
-    own = flag.detail if flag else (finding.reason if finding is not None else "")
+    own = taken or (flag.detail if flag else (finding.reason if finding is not None else ""))
     field = finding.field if finding is not None else (item.field or "" if item else "")
     return FlagRow(item_id=item_id, field=field, line=_line(finding) if finding is not None else "", po_value=_shown(po_value),
                    doc_value=_shown(doc_value), po_source=_cited(po_value), doc_source=_cited(doc_value), thumbnail=None,
@@ -678,6 +724,10 @@ class NothingAsked(ValueError):
     """"ask" on a case made from a try-out document (aid/tryout_mark.py): the aid sends nothing about it to a supplier."""
 
 
+class NotOnPage(ValueError):
+    """"ask" on a point of a line that the AI service read but that stands nowhere on the confirmation (rule S03 of aid/safe_mode.py)."""
+
+
 class CaseClosed(ValueError):
     """A decision on a case that is already closed: closed cases take no new decisions."""
 
@@ -709,10 +759,16 @@ def decide(case: Case, item_id: str, decision: Decision, article_update: bool = 
     item = next((item for item in result.review_items if item.item_id == item_id), None)
     if item is None:
         raise ValueError(f"case {case.case_id} has no review item {item_id!r}")
+    if item.announced and decision not in DOUBT_CHOICES:
+        raise ValueError(f"{item_id} asks whether a message left: it takes {' or '.join(DOUBT_CHOICES)}")
+    if not item.announced and decision in DOUBT_CHOICES:
+        raise ValueError(f"{item_id} is not about a message that may have left, so {decision!r} says nothing on it")
     if decision == "ask" and tryout_case(case):
         raise NothingAsked(f"case {case.case_id} is made from a try-out document, so nothing about it is sent to a supplier")
     if decision == "ask" and item.finding_id is None and asked_by_the_run(result, item) is None:
         raise ValueError(f"{item_id} is about the whole case and names no value, so there is no question to ask the supplier")
+    if decision == "ask" and item.finding_id in invented_findings(case.root):
+        raise NotOnPage(f"{item_id} is of a line that stands nowhere on the confirmation, so the supplier is not asked about it")
     if decision == "ask" and case.kind == "cart":
         raise ValueError("a cart is not asked about: the buyer corrects the cart or the PO before ordering")
     if decision == "ask" and item.reason in LOOKS:

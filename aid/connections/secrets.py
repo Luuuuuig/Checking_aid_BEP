@@ -36,6 +36,7 @@ default_secrets_dir() is the folder that the runner and the review page use: %LO
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import msal
@@ -90,6 +91,7 @@ class SecretStore:
                                f"has {kind!r}): start the review page and the runner as the same user, in the same kind of session",
                                directory=directory, recorded=recorded)
         self._cache: msal.TokenCache | None = None
+        self._cache_lock = threading.Lock()      # the token cache is made once, whichever thread asks first
         if kind == PLAIN and directory not in _NAMED:
             _NAMED.add(directory)
             print(f"aid: the secrets store in {directory} is not encrypted, as this system offers no encrypted store; its files can be "
@@ -100,9 +102,10 @@ class SecretStore:
 
     def token_cache(self) -> msal.TokenCache:
         """The sign-in's persisted token cache: one per store, read again from its file whenever another process changed it."""
-        if self._cache is None:
-            self._cache = msal_extensions.PersistedTokenCache(self._cached)
-        return self._cache
+        with self._cache_lock:
+            if self._cache is None:
+                self._cache = msal_extensions.PersistedTokenCache(self._cached)
+            return self._cache
 
     def get(self, name: str) -> str | None:
         """The secret of that name, or None."""
@@ -143,6 +146,7 @@ class LazySecretStore:
     def __init__(self, directory: Path):
         self.directory = Path(directory).expanduser().resolve()
         self._store: SecretStore | None = None
+        self._made_lock = threading.Lock()       # the store is made once, whichever thread asks first
 
     def __repr__(self) -> str:
         return f"LazySecretStore({str(self.directory)!r})"
@@ -160,9 +164,10 @@ class LazySecretStore:
         self._made().delete(name)
 
     def _made(self) -> SecretStore:
-        if self._store is None:
-            self._store = SecretStore(self.directory)
-        return self._store
+        with self._made_lock:
+            if self._store is None:
+                self._store = SecretStore(self.directory)
+            return self._store
 
 
 class _OwnerOnlyFile(msal_extensions.FilePersistence):

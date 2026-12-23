@@ -42,7 +42,7 @@ NOW = datetime(2026, 11, 10, 10, 0)
 HEADER = ["entry_id", "case_id", "po_number", "version", "line_id", "article_code", "kind", "old_value", "new_value", "document", "rule_id",
           "timestamp"]
 INVERSE_KINDS = {"po_line_price": "po_line_price", "po_line_date": "po_line_date", "po_line_quantity": "po_line_quantity", "article_price": "article_price",
-                 "attach_document": "detach_document", "detach_document": "attach_document", "set_status": "set_status"}
+                 "attach_document": "detach_document", "detach_document": "attach_document", "set_status": "set_status", "po_line_add": "po_line_add"}
 
 
 def make_op(kind="po_line_price", old="12.50", new="12.70", **more) -> WriteOp:
@@ -95,7 +95,7 @@ def csv_rows(folder) -> list[dict]:
 # --- the operation ---
 
 def test_write_op_kinds_and_required_fields():
-    assert get_args(OpKind) == ("po_line_price", "po_line_date", "po_line_quantity", "article_price", "attach_document", "detach_document", "set_status")
+    assert get_args(OpKind) == ("po_line_price", "po_line_date", "po_line_quantity", "article_price", "attach_document", "detach_document", "set_status", "po_line_add")
     assert set(INVERSE_KINDS) == set(get_args(OpKind))             # the test of inverse below covers every kind
     op = WriteOp(kind="attach_document", po_number="250101", version=None)
     assert (op.line_id, op.article_code, op.old_value, op.new_value, op.document) == (None, None, None, None, None)

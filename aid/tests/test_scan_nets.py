@@ -30,7 +30,7 @@ from aid import pipeline
 from aid.case import open_case
 from aid.comparison import Findings
 from aid.notify import build_digest
-from aid.pipeline import (SCAN_CUT_RULE, SCAN_DARK, SCAN_DARK_RULE, SCAN_DARK_STEP, SCAN_TOTAL, SCAN_TOTAL_RULE, SCAN_TOTAL_STEP, SCAN_UPRIGHT,
+from aid.pipeline import (SCAN_ALONE, SCAN_ALONE_RULE, SCAN_ALONE_STEP, SCAN_CUT_RULE, SCAN_DARK, SCAN_DARK_RULE, SCAN_DARK_STEP, SCAN_TOTAL, SCAN_TOTAL_RULE, SCAN_TOTAL_STEP, SCAN_UPRIGHT,
                           SCAN_UPRIGHT_RULE, SCAN_UPRIGHT_STEP, run_case)
 from aid.practice import make
 from aid.practice.make import NETS, NETS_CASES, SCANS, expected
@@ -67,6 +67,10 @@ LABELS = {
                           "leverancier niets en bereidde niets voor: controleer de orderbevestiging zelf, of vraag de leverancier om een rechte scan."),
                    "en": ("The photo could not be turned upright: text recognition could not read the rows of the page level. The assistant asked "
                           "the supplier nothing and prepared nothing: check the confirmation yourself, or ask the supplier for an upright scan.")},
+    SCAN_ALONE: {"nl": ("Deze scan is één keer gelezen in plaats van twee keer: geen AI-dienst zag de afbeelding. De assistent vroeg de leverancier "
+                        "niets en bereidde niets voor: vergelijk elke waarde met de scan."),
+                 "en": ("This scan was read once instead of twice: no AI service saw the picture. The assistant asked the supplier nothing and "
+                        "prepared nothing: compare each value with the scan.")},
 }
 RULES = {"C02": (SCAN_DARK_RULE, SCAN_DARK, SCAN_DARK_STEP), "C03": (SCAN_TOTAL_RULE, SCAN_TOTAL, SCAN_TOTAL_STEP),
          "C04": (SCAN_UPRIGHT_RULE, SCAN_UPRIGHT, SCAN_UPRIGHT_STEP)}
@@ -411,16 +415,85 @@ def test_a_document_that_prints_no_total_or_no_amount_for_a_line_is_not_judged(t
 def test_the_amount_of_a_line_is_proven_by_its_own_arithmetic(tmp_path, monkeypatch):
     """The amount of a line is its quantity times its price, per its price basis, to the cent, and it must be printed on the line's own row. A
     price per 100 is worked out per 100 (500 at 4,50 per 100 are 22,50, which the row prints, so the lines add up to 215,10 and a total of 315,10
-    is 100,00 more); read per one it would be 2.250,00, which the row does not print, so the document is left unjudged; and a row that prints
-    73,21 for 4 times 18,30 proves no amount: the supplier's own arithmetic is not what the sum is made of."""
+    is 100,00 more). Read per one it would be 2.250,00, which the row does not print: the calculated amount counts in the sum, and the lines miss
+    the total."""
     rows = [ROWS[0], ("2", "KM-3121", "Sluitring", "500", "st", "4,50", "100", "22,50"), ROWS[2]]
     copy = copy_of(tmp_path / "ok", monkeypatch, *rows, ("Totaal", "315,10"))
     lines = [printed(copy, "1", "KM-3120", "6", "27,90"), printed(copy, "2", "KM-3121", "500", "4,50", basis="100"), printed(copy, "3", "KM-3122", "8", "3,15")]
     found = total_disagrees(copy, reading(*lines))
     assert (found.sum, found.difference) == ("215.10", "100.00")
-    assert total_disagrees(copy, reading(lines[0], printed(copy, "2", "KM-3121", "500", "4,50", basis="1"), lines[2])) is None
-    off = copy_of(tmp_path / "off", monkeypatch, ROWS[0], ("2", "KM-3121", "Klep", "4", "st", "18,30", "73,21"), ROWS[2], ("Totaal", "999,00"))
-    assert total_disagrees(off, three_lines(off)) is None
+    wrong = total_disagrees(copy, reading(lines[0], printed(copy, "2", "KM-3121", "500", "4,50", basis="1"), lines[2]))
+    assert (wrong.sum, wrong.difference) == ("2442.60", "-2127.50")
+
+
+OLD = [("1", "KM-3120", "Kogelkraan", "6", "st", "27,00", "27,90", "167,40"), ("2", "KM-3121", "Klep", "4", "st", "18,30", "19,30", "77,20"),
+       ("3", "KM-3122", "Slangklem", "8", "st", "3,00", "3,15", "25,20")]           # the old price, the price and the amount: 269,80
+
+
+def test_a_wrong_price_taken_from_the_row_misses_the_amount_and_the_total(tmp_path, monkeypatch):
+    """The row of line 2 prints its old price, 18,30, beside its price, 19,30, and the amount of 77,20. A reading that takes the old price finds it on
+    the row, and the order may hold the same price, so nothing else tells. 4 times 18,30 stands nowhere on the row, and with it the lines add up
+    to 265,80 where 269,80 is printed: the document is held. With the right price it is not. Without a total, and on a row that prints no
+    other amount than its price, there is nothing to hold against the line."""
+    copy = copy_of(tmp_path / "a", monkeypatch, *OLD, ("Totaal", "269,80"))
+    right = [printed(copy, "1", "KM-3120", "6", "27,90"), printed(copy, "2", "KM-3121", "4", "19,30"), printed(copy, "3", "KM-3122", "8", "3,15")]
+    wrong = [right[0], printed(copy, "2", "KM-3121", "4", "18,30"), right[2]]
+    assert total_disagrees(copy, reading(*right)) is None
+    found = total_disagrees(copy, reading(*wrong))
+    assert (found.sum, found.difference) == ("265.80", "4.00") and [one.amount for one in found.lines] == ["167.40", "73.20", "25.20"]
+    no_total = copy_of(tmp_path / "b", monkeypatch, *OLD)
+    assert total_disagrees(no_total, reading(*[line.model_copy() for line in wrong])) is None
+
+
+def test_an_amount_worked_out_from_a_price_with_more_decimals_than_the_row_prints_holds_nothing_back(tmp_path, monkeypatch):
+    """The supplier works with 0,0833 a piece and prints 0,08: 600 pieces are 49,98 on the row and 48,00 by the printed price. The difference is no
+    more than the rounding of the price can make, so the document is not held against its total; a difference that is more is."""
+    rows = [ROWS[0], ("2", "KM-3121", "Ring", "600", "st", "0,08", "49,98"), ROWS[2]]
+    copy = copy_of(tmp_path / "a", monkeypatch, *rows, ("Totaal", "242,58"))
+    lines = [printed(copy, "1", "KM-3120", "6", "27,90"), printed(copy, "2", "KM-3121", "600", "0,08"), printed(copy, "3", "KM-3122", "8", "3,15")]
+    assert total_disagrees(copy, reading(*lines)) is None
+    more = copy_of(tmp_path / "b", monkeypatch, ROWS[0], ("2", "KM-3121", "Ring", "600", "st", "0,08", "59,98"), ROWS[2], ("Totaal", "252,58"))
+    lines = [printed(more, "1", "KM-3120", "6", "27,90"), printed(more, "2", "KM-3121", "600", "0,08"), printed(more, "3", "KM-3122", "8", "3,15")]
+    assert total_disagrees(more, reading(*lines)).sum == "240.60"
+
+
+@pytest.mark.parametrize("foot", [
+    [("Netto", "BTW 21%", "Totaal"), ("269,80", "56,66", "326,46")], [("Totaal EUR",), ("269,80",)],
+    [("BTW 21%", "56,66"), ("Totaal incl. BTW", "326,46")], [("Totaal excl. BTW 269,80", "BTW 56,66", "Totaal incl. BTW 326,46")]],
+    ids=["titles above the amounts", "the word above the amount", "with tax only", "on one row"])
+def test_a_wrong_price_misses_the_total_wherever_the_words_of_the_total_stand(tmp_path, monkeypatch, foot):
+    """The same wrong price, 18,30 for 19,30, on a page whose total is not an amount beside the word of a total: the amounts under the table decide.
+    Of the right price they say nothing. A page that prints a minimum order and no total is not judged."""
+    copy = copy_of(tmp_path / "a", monkeypatch, *OLD, *foot)
+    right = [printed(copy, "1", "KM-3120", "6", "27,90"), printed(copy, "2", "KM-3121", "4", "19,30"), printed(copy, "3", "KM-3122", "8", "3,15")]
+    assert total_disagrees(copy, reading(*right)) is None
+    assert total_disagrees(copy, reading(right[0], printed(copy, "2", "KM-3121", "4", "18,30"), right[2])).sum == "265.80"
+    none = copy_of(tmp_path / "b", monkeypatch, *OLD, ("Minimum orderbedrag", "250,00"))
+    assert total_disagrees(none, reading(right[0], printed(none, "2", "KM-3121", "4", "18,30"), right[2])) is None
+
+
+def test_a_total_under_its_title_that_was_read_badly_decides_nothing(tmp_path, monkeypatch):
+    copy = copy_of(tmp_path, monkeypatch, *OLD, ("Totaal EUR",), ("269,80",), weak={4: (0,)})
+    assert total_disagrees(copy, reading(printed(copy, "1", "KM-3120", "6", "27,90"), printed(copy, "2", "KM-3121", "4", "18,30"), printed(copy, "3", "KM-3122", "8", "3,15"))) is None
+
+
+def test_the_rounding_of_one_price_hides_no_wrong_price_on_another_line(tmp_path, monkeypatch):
+    """10.000 rings of 0,0177 are printed at 0,02 and 177,00: the row prints the amount, so that amount counts. The line under it has the old price,
+    18,30, where 10 pieces come to 208,00: 25,00 too little, which is less than the rounding of the rings can make."""
+    copy = copy_of(tmp_path, monkeypatch, ("1", "KM-3120", "Ring", "10000", "st", "0,02", "177,00"), ("2", "KM-3121", "Klep", "10", "st", "18,30", "20,80", "208,00"),
+                   ("Totaal", "385,00"))
+    ring = printed(copy, "1", "KM-3120", "10000", "0,02")
+    assert total_disagrees(copy, reading(ring, printed(copy, "2", "KM-3121", "10", "20,80"))) is None
+    found = total_disagrees(copy, reading(ring, printed(copy, "2", "KM-3121", "10", "18,30")))
+    assert (found.sum, found.difference) == ("360.00", "25.00") and [one.amount for one in found.lines] == ["177.00", "183.00"]
+
+
+def test_a_price_without_decimals_is_a_price_to_the_cent(tmp_path, monkeypatch):
+    """40 pieces at 18 are 720,00, and the row prints 740,00, of the price of 18,50: half a euro for each piece is no rounding."""
+    copy = copy_of(tmp_path, monkeypatch, ROWS[0], ("2", "KM-3121", "Klep", "40", "st", "18", "18,50", "740,00"), ("Totaal", "907,40"))
+    first = printed(copy, "1", "KM-3120", "6", "27,90")
+    assert total_disagrees(copy, reading(first, printed(copy, "2", "KM-3121", "40", "18,50"))) is None
+    assert total_disagrees(copy, reading(first, printed(copy, "2", "KM-3121", "40", "18"))).sum == "887.40"
 
 
 def test_the_lines_and_the_total_may_stand_on_different_pages(tmp_path, monkeypatch):
@@ -634,6 +707,57 @@ def test_a_dark_scan_goes_whole_to_the_buyer_under_its_rule(tmp_path, madeup_out
     assert [decision["rule_id"] for decision in audit_of(ran)["decisions"]] == ["C02", "G01"]
 
 
+def test_a_scan_read_without_an_ai_service_goes_whole_to_the_buyer_with_its_values_filled_in(tmp_path, madeup_out, ocr):
+    """A layout template reads the searchable copy of a scan as it reads any PDF, and asks nothing about how sure the text recognition was: no second
+    reading stands against it. So the whole case goes to the buyer by the pipeline's rule C05 with its own reason, the lines filled in and compared,
+    nothing asked and nothing prepared; the step 02_one_reading names the page and the reader."""
+    ran = run(tmp_path, madeup_out, SCANS / "s01_sharp_MU01.pdf", answer_from_spec("MU01"))
+    assert ran.result.status == "closed" and SCAN_ALONE_RULE not in {a.rule_id for a in ran.result.actions}      # an AI reader proves its values
+    d = ran.deps.model_copy(update={"reader": pipeline.read_with_parser})
+    r = run_case(ran.case, d, rerun=True)
+    assert r.error is None and r.status == "review" and (r.messages, r.write_entries) == ([], []) and r.findings is not None
+    assert SCAN_ALONE_RULE == "C05" and SCAN_ALONE == "scan read once: no AI service saw the picture" and SCAN_ALONE_STEP == "02_one_reading.json"
+    assert [(a.rule_id, a.route) for a in r.actions][:1] == [("C05", "REVIEW")]
+    evidence = ran.case.read_step("one_reading")
+    assert evidence["page"] == 1 and evidence["reader"].startswith("parser:") and evidence["items"] >= 1
+    again = run_case(ran.case, ran.deps, rerun=True)
+    assert again.status == "closed" and not (ran.case.root / "steps" / SCAN_ALONE_STEP).exists()
+
+
+def test_a_scan_read_by_a_service_that_was_sent_no_picture_goes_whole_to_the_buyer(tmp_path, madeup_out, ocr):
+    """The route of Microsoft 365 Copilot takes no pictures: it is sent the text that text recognition read, so its answer is no second reading of
+    the paper. A digit that text recognition misread stands in the answer and in the text the answer is proven on, and nothing disagrees. The case
+    goes to the buyer under C05, as after a layout template; a service that sees the picture closes the same case."""
+    ran = run(tmp_path / "text", madeup_out, SCANS / "s01_sharp_MU01.pdf", answer_from_spec("MU01"), takes_images=False)
+    r = ran.result
+    assert ran.client.requests[0].pdf == ran.case.input_files[0].read_bytes() and r.error is None and r.status == "review" and (r.messages, r.write_entries) == ([], [])
+    assert [(a.rule_id, a.route) for a in r.actions][:1] == [("C05", "REVIEW")]
+    assert ran.case.read_step("one_reading")["reader"].startswith("llm:")
+    seen = run(tmp_path / "seen", madeup_out, SCANS / "s01_sharp_MU01.pdf", answer_from_spec("MU01"))
+    assert seen.client.requests[0].pdf == (SCANS / "s01_sharp_MU01.pdf").read_bytes() and seen.result.status == "closed"
+
+
+def test_a_scan_that_waits_stays_under_the_rule_when_the_reading_of_scans_is_turned_off(tmp_path, madeup_out, ocr):
+    """A buyer who turns the reading of scans off expects a scan to come to him. A case opened before still holds its searchable copy, which the
+    layout templates read as any text: it stays under C05."""
+    ran = run(tmp_path, madeup_out, SCANS / "s01_sharp_MU01.pdf", None)
+    assert ran.result.status == "review" and SCAN_ALONE_RULE in {a.rule_id for a in ran.result.actions}
+    off = ran.deps.model_copy(update={"settings": ran.deps.settings.model_copy(update={"scan_reading": False})})
+    r = run_case(ran.case, off, rerun=True)
+    assert r.status == "review" and SCAN_ALONE_RULE in {a.rule_id for a in r.actions}
+    assert (ran.case.root / "steps" / SCAN_ALONE_STEP).is_file()
+
+
+def test_the_option_known_layouts_first_leaves_a_scan_to_the_ai_service(tmp_path, madeup_out, ocr):
+    """The searchable copy of a scan has a text layer, and still it is a scan: a template would read it with no second reading beside it."""
+    ran = run(tmp_path, madeup_out, SCANS / "s01_sharp_MU01.pdf", answer_from_spec("MU01"))
+    first = ran.deps.model_copy(update={"settings": ran.deps.settings.model_copy(update={"template_first": True, "reader": "llm"})})
+    r = run_case(ran.case, first, rerun=True)
+    assert r.status == "closed" and not (ran.case.root / "steps" / pipeline.TEMPLATE_FIRST_STEP).exists()
+    assert json.loads((ran.case.root / "steps" / "02_read_document.json").read_text(encoding="utf-8"))["reader"].startswith("llm:")
+    assert pipeline.planned_reading(ran.case, first) is None                        # the case has run
+
+
 def test_a_photo_that_cannot_be_turned_upright_goes_whole_to_the_buyer_under_its_rule(tmp_path, madeup_out):
     """The practice photo n04 lies upside down and slanted: the engine reads its words in every direction and the rows of its lines break up, so
     the scan is not placed by the intake (no number of an order stands in the lines of the copy), and a case opened by hand for it, with the
@@ -707,7 +831,7 @@ def test_a_case_held_whole_by_a_net_takes_nothing_off_the_list_of_changes_to_ent
     from aid.sources.upload import open_upload_case
     case = open_upload_case(d.settings.cases_root, [madeup_out / "MU01_conf.pdf"], "250101", "confirmation", d.clock())
     asked = []
-    monkeypatch.setattr(pipeline, "withdraw", lambda *arguments: asked.append(arguments[2]))
+    monkeypatch.setattr(pipeline, "withdraw", lambda *arguments, **named: asked.append(arguments[2]))
     findings = Findings(version=1, flags=[], matches=[Match(field="price", po_line_ids=["1"], doc_line_ids=["1"], value="12.50")], uncompared=[])
     evidence = {"scan_dark": ReadBadly(page=1, lines=4, low=3, threshold=0.9, lowest=0.4, items=1),
                 "scan_total": TotalDisagrees(sum="1.00", tax="0.00", difference="1.00", totals=[], lines=[]),
@@ -729,7 +853,8 @@ def test_the_nets_come_after_the_page_cut_off_and_before_a_guessed_order_in_the_
     monkeypatch.setattr(pipeline, "cut_off", lambda copy, codes: CutOff(page=1, line=9, text="2 KM-1002", bottom=205.9, height=208.08, gap=2.18,
                                                                          pitch=15.1, limit=18.88))
     monkeypatch.setattr(pipeline, "read_badly", lambda copy, codes: ReadBadly(page=1, lines=4, low=3, threshold=0.9, lowest=0.4, items=1))
-    monkeypatch.setattr(pipeline, "total_disagrees", lambda copy, doc: TotalDisagrees(sum="1.00", tax="0.00", difference="1.00", totals=[], lines=[]))
+    monkeypatch.setattr(pipeline, "total_disagrees",
+                        lambda copy, doc, *more: TotalDisagrees(sum="1.00", tax="0.00", difference="1.00", totals=[], lines=[]))
     monkeypatch.setattr(pipeline, "not_upright", lambda copy: NotUpright(page=1, why="slanted", turned=0, boxes=9, sideways=0, level=9, slant=20.0, limit=MAX_SLANT))
     ran = run(tmp_path, madeup_out, SCANS / "s01_sharp_MU01.pdf", answer_from_spec("MU01"))
     assert [(a.rule_id, a.route) for a in ran.result.actions] == [("C01", "REVIEW"), ("C02", "REVIEW"), ("C03", "REVIEW"), ("C04", "REVIEW")]
@@ -762,7 +887,7 @@ def test_the_three_reasons_are_in_the_manuals_tables_and_the_setting_names_them(
     manual = (REPO_ROOT / "aid" / "MANUAL.md").read_text(encoding="utf-8")
     for reason, labels in LABELS.items():
         assert f"| {reason} | {labels['nl']} | {labels['en']} |" in manual, reason
-    for step in (SCAN_DARK_STEP, SCAN_TOTAL_STEP, SCAN_UPRIGHT_STEP):
+    for step in (SCAN_DARK_STEP, SCAN_TOTAL_STEP, SCAN_UPRIGHT_STEP, SCAN_ALONE_STEP):
         assert step in manual, step
     [row] = [line for line in manual.split("\n") if line.startswith("| `scan_reading` |")]
     assert "**Three more cases of a whole scan.**" in manual and "section 3.15" in row

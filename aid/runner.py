@@ -178,7 +178,8 @@ at fault, if any, and never a value: for a reader of the settings tab that is re
 the refusal and the setting it names, for any other error its class. One refusal is taken instead: a file whose test mode was switched
 off by hand while Azure OpenAI or Foundry reads gives Deps with the parser as the reader, so that the service stops reading at that
 pass, as when the switch on the settings tab is used, and the log line says so. So a save on the settings tab of the review page is
-taken over at the next pass.
+taken over at the next pass. A file that cannot be opened (another program holds it) is read again at every pass until it opens,
+with one line in the log: its time is kept only of a file that was read, or refused for what it holds.
 
 What the next digest is to report is kept in <cases_root>/digest_state.json, so that it survives the end of a session: {"last_sent":
 the time of the last digest or null, "reported": the ids of the cases handled since then, "skipped": the [file, reason] pairs of the
@@ -243,6 +244,7 @@ decision.
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -250,19 +252,22 @@ from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from aid.case import TEMPORARY, WORK, Case, _write_json, load_case, sha256_file    # _write_json: the state is rewritten whole or not at all
+from aid import linked
+from aid.case import TEMPORARY, WORK, SIDECAR, Case, _read_meta, _write_json, load_case, sha256_file    # _write_json: the state is rewritten whole or not at all
 from aid.connections.microsoft import SIGN_IN_AGAIN, MicrosoftAccount, MicrosoftUnreachable, SignInNeeded
 from aid.connections.secrets import KeyLook, LazySecretStore, default_secrets_dir
 from aid.decider import LlmDecider, NoDecider
+from aid.execution import attach_folder
 from aid.execution.by_hand import FOLDER as PREPARED, open_changes, reconcile
 from aid.execution.writer import PreparedWriter
-from aid.messaging import FileMailer, NotOwnAddress
-from aid.messaging.microsoft_mailer import OUTBOX, SignInLapsed, mailer_of
+from aid.messaging import FileMailer, HandOverUnconfirmed, NotOwnAddress, SmtpMailer, own_only, sent_questions
+from aid.messaging.microsoft_mailer import OUTBOX, PASSWORD_ENV, SignInLapsed, mailer_of
 from aid.notify import build_digest, digest_due, send_digest, unread_scan
-from aid.pipeline import (DISPOSITION_FILE, RESULT_FILE, UNREADABLE, CaseResult, Deps, end_empty_waits, escalate_pending, follow_up,
-                          read_with_parser, record_dispositions, run_case)
+from aid.pipeline import (DISPOSITION_FILE, RESULT_FILE, UNREADABLE, CaseResult, Deps, HeldByAnother, end_empty_waits, escalate_pending, follow_up,
+                          planned_reading, read_with_parser, record_dispositions, report_doubtful_sends, run_case)
 from aid.pipeline import _cut_off_after_writes      # whether a run cut off wrote or sent something, which removing its case would lose
 from aid.po_store import PoStore
+from aid.readings import Readings
 from aid.readers.cart import is_cart_page, read_cart_html
 from aid.readers.copilot_client import CopilotClient, CopilotError
 from aid.readers import exploration, stand_in
@@ -270,11 +275,15 @@ from aid.readers.llm_client import LlmClient, LlmRequest, LlmResponse, ReaderErr
 from aid.readers.order_check import order_checker
 from aid.readers.supplier_llm import read_missing_lines, read_supplier_document
 from aid.readers.supplier_parser import load_templates
-from aid.review.close import cases_checked_again, checked_again, finish_replaced, replaced
+from aid.review.app import _decisions       # the buyer's decisions of a case, which raise ValueError for a damaged file
+from aid.review import attention
+from aid.review.close import REPLACED, _records, cases_checked_again, checked_again, finish_replaced, replaced
+from aid.review import order_blocks
+from aid.review.exact_work import confirmations_waiting
 from aid.review.intake import line_of
 from aid.review.intake import write as write_intake
 from aid.schema import Document
-from aid.settings import Settings, load_settings
+from aid.settings import Settings, keep_last_working, load_settings, slip as settings_slip
 from aid.sources.dropin import remove_leftovers
 from aid.sources.mailbox import (PROCESSED_FOLDER, REVIEW_ITEMS_FILE, STUCK, STUCK_PASSES, ScanResult, could_be_po, find_po_numbers, held_pos,
                                  open_free, po_without_number, quick_read, scan_folder, to_processed, write_review_item)
@@ -295,10 +304,14 @@ RECHECK = "recheck"                              # the stage of the check again 
 MAILBOX = "mailbox"                              # the stage of the work mailbox
 ORDERS = "order folder"                          # the stage of the folder for orders of the work mailbox
 SETTINGS = "settings"                            # the stage of a settings file that changed
+CHECK = "case folders"                           # the stage that looks through the case folders for files that cannot be read
 SEEN = "list of changes"                         # the stage that compares the open changes with their POs as they stand
 FOLLOW_UP = "follow-up"                          # the stage that follows the messages up, with follow_up_messages on (aid/pipeline.py)
 WORK_FOLDER = "work folder"                      # the stage of <cases_root>/tmp/work, emptied at the start of the runner
 DROPS = "watched folder"                         # the stage of the copies of drops cut off, removed from it at the start of the runner
+MAILBOX_ERROR = attention.MAILBOX_ERROR            # the key while the mailbox cannot be read for another reason than a lapsed sign-in
+ORDERS_ERROR = attention.ORDERS_ERROR              # the key while the folder for orders cannot be read
+SETTINGS_SLIP = attention.SETTINGS_SLIP            # the key while the settings file cannot be read: the page and the digest say so
 MAILBOX_LAPSED = "mailbox_lapsed"                # the key of the digest state while the sign-in of the mailbox has lapsed
 LAPSE_LOG = timedelta(hours=1)                   # a lapsed sign-in is logged at most once in this time
 STORE_DIGEST = "digest store"                    # among the loop's failed stages while a refused store sends its digests to the outbox
@@ -307,6 +320,14 @@ NO_LLM = "reader 'llm' needs the Copilot sign-in: fill the tenant and the client
 SERVICE_FAILURES = (CopilotError, SignInNeeded)  # a failure of the AI service while a case runs: the case runs again at a later pass
 COPILOT_DOWN = "copilot"                         # the key of the digest state while the AI service fails: {"since", "error", "waiting"}
 COPILOT_CASES = "copilot_cases"                  # the key of the cases the AI service failed, in the order they are tried last
+HELD = "held_cases"                              # the key of the digest state that counts, by case, the runs that a file held by another program stopped
+HELD_TRIES = 3                                   # the runs a case gets when a file is held by another program; the last fails it as it always did
+DAMAGED = "damaged_cases"                        # the key of the digest state that lists the case folders that cannot be read: {case id: {"file", "since"}}
+GIVEN = "damaged_given_again"                    # the key of the ids of damaged cases whose document a newer case holds: no longer named
+LOOK_DAYS = 90                                   # the look opens the case folders of the last 90 days only (a case changed in that time counts)
+_STATUS_WORD = re.compile(rb'"status":\s*"(\w+)"')       # the status of a saved result, which is its second field
+_OPENED = re.compile(r"_(\d{8}T\d{6})$")           # the time of opening at the end of a case id
+LOOK_EVERY = timedelta(days=1)                   # the case folders are looked through at the start of the runner and then this often
 COPILOT_CAP = 3                                  # the failures after which a case is finished as failed (_run_cases)
 COULD_NOT_READ = "Copilot could not read this document: {error}"
 INTAKE = "intake"                                # the key of the digest state that keeps the lines written of the files that stay
@@ -315,7 +336,8 @@ STAY_DAYS = 30                                   # the days after which a file t
 SET_ASIDE = "set aside"                          # the stage of a file set aside, with its name, as runner.log names it
 REVIEW_STAGE = "review item"                     # the stage of the review item of a file that stays as an error (_leave_stuck), as runner.log names it
 SET_ASIDE_REASON = "set aside after {n} days without being read"     # its reason in the state's skipped list, for the next digest
-FILINGS = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck")     # the outcomes that tell a filing (_intake)
+FILINGS = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", "recheck",
+            "reply_case", "reply_guess", "replaced", "older", "withdrawn")     # the outcomes that tell a filing (_intake)
 
 
 def run_loop(deps: Deps, stop_file: Path, poll_seconds: float = 60.0, max_passes: int | None = None, *, settings_file: Path | None = None,
@@ -327,6 +349,8 @@ def run_loop(deps: Deps, stop_file: Path, poll_seconds: float = 60.0, max_passes
     new settings (see the module docstring). account is the Microsoft account the work mailbox is read with, and session the
     requests session Graph is called through; without an account one is made of the settings (_microsoft_account)."""
     loop, passes = _Loop(deps, settings_file, rebuild, account, session), 0
+    loop.stop_file = Path(stop_file)
+    _look_through_at_start(loop)
     _empty_work(Path(deps.settings.cases_root), deps.clock())
     _empty_drops(Path(deps.settings.watched_folder), Path(deps.settings.cases_root), deps.clock())
     while (max_passes is None or passes < max_passes) and not Path(stop_file).exists():
@@ -336,6 +360,202 @@ def run_loop(deps: Deps, stop_file: Path, poll_seconds: float = 60.0, max_passes
         if max_passes is None or passes < max_passes:
             time.sleep(poll_seconds)
     return passes
+
+
+def _whole(path: Path) -> bytes | None:
+    """The first bytes of a JSON file of a case (up to 512) when the file looks whole: it begins with "{" and ends with "}", as every file the
+    aid writes does (a power cut leaves such a file empty, cut off or filled with zeros). None for a file that does not look so; OSError
+    for a file that cannot be read. The look costs two short reads, where parsing the file whole costs a read of all of it."""
+    with open(path, "rb") as f:
+        head = f.read(512)
+        size = f.seek(0, os.SEEK_END)
+        f.seek(max(size - 64, 0))
+        tail = f.read(64)
+    return head if head[:1] == b"{" and tail.rstrip().endswith(b"}") else None
+
+
+def _unreadable_file(folder: Path) -> str | None:
+    """The name of the first file of the case folder that cannot be read (case.json, steps/08_result.json, audit.json), else None. A
+    folder without a case.json and without a result is no case; one with a result and no case.json is a case that lost its case.json.
+    case.json is read whole (it is small); the result and the audit record are looked at by their first and last bytes (_whole), so that
+    the look through thousands of closed cases costs what it takes to open their files. Of a waiting case the file of its messages
+    (sent.jsonl) and of its decisions (decisions.jsonl) are read whole too, since each pass reads them."""
+    meta, result, audit = folder / "case.json", folder / "steps" / RESULT_FILE, folder / "audit.json"
+    try:
+        if meta.is_file():
+            _read_meta(folder)
+        elif not result.is_file():
+            return None
+        else:
+            return meta.name
+    except (OSError, ValueError):
+        return meta.name
+    head = None
+    try:
+        if result.is_file() and (head := _whole(result)) is None:
+            return result.name
+    except OSError:
+        return result.name
+    try:
+        if audit.is_file() and _whole(audit) is None:
+            return audit.name
+    except OSError:
+        return audit.name
+    if head is not None and (found := _STATUS_WORD.search(head)) is not None and found.group(1) == b"waiting":
+        try:
+            if (folder / "messages" / "sent.jsonl").is_file():
+                sent_questions(folder / "messages")
+        except (OSError, ValueError):
+            return "sent.jsonl"
+        try:
+            _decisions(load_case(folder.parent, folder.name))
+        except (OSError, ValueError):
+            return "decisions.jsonl"
+    return None
+
+
+def _recent(entry: os.DirEntry, now: datetime) -> bool:
+    """Whether the folder is one the look through opens: a case opened in the last LOOK_DAYS days by the time in its name
+    ("<PO number>_<time of opening>"), or a folder of any name changed in that time (one stat), or a folder whose name holds no time."""
+    found = _OPENED.search(entry.name)
+    try:
+        if found is None or now - datetime.strptime(found.group(1), "%Y%m%dT%H%M%S") <= timedelta(days=LOOK_DAYS):
+            return True
+        return now - datetime.fromtimestamp(entry.stat().st_mtime) <= timedelta(days=LOOK_DAYS)
+    except (OSError, ValueError):
+        return True
+
+
+def _look_through(root: Path, state: dict, now: datetime, failed: set[str]) -> None:
+    """Look through the case folders under root and keep in the state, under DAMAGED, those with a file that cannot be read
+    (_unreadable_file) by case id: {"file", "since"}, the time it was first seen kept while it stays so; a case that reads again is
+    taken out. The review page names the damaged cases and the digest has a line on them
+    (aid/review/status.py, aid/notify.py), so that such a case never just disappears; the buyer gives its document to the aid again,
+    which stands in inbox/processed. A damaged case whose document a newer case holds that can be read (_held_again) is kept apart,
+    under GIVEN, and named no more. A state file that cannot be written is logged once (_save_quietly)."""
+    noted = state.get(DAMAGED) if isinstance(state.get(DAMAGED), dict) else {}
+    given = _given(state)
+    found, local = {}, (now.astimezone().replace(tzinfo=None) if now.tzinfo is not None else now)
+    try:
+        entries = sorted(os.scandir(root), key=lambda entry: entry.name) if root.is_dir() else []
+    except OSError:
+        entries = []
+    for entry in entries:                        # a case folder is opened only when it is a case of the last LOOK_DAYS days, or was damaged
+        if _hidden(entry.name) or not entry.is_dir() or not (entry.name in noted or entry.name in given or _recent(entry, local)):
+            continue
+        if (name := _unreadable_file(Path(entry.path))) is not None:
+            before = noted.get(entry.name) if isinstance(noted.get(entry.name), dict) else {}
+            found[entry.name] = {"file": name, "since": before.get("since", now.isoformat())} | ({"told": True} if before.get("told") and before.get("file") == name else {})
+    again = _held_again(root, set(found), [entry.name for entry in entries if entry.name not in found]) if found else set()
+    for case_id in again:
+        del found[case_id]
+    for key, value in ((DAMAGED, found), (GIVEN, sorted(again))):
+        if value:
+            state[key] = value
+        else:
+            state.pop(key, None)
+    if state.get(DAMAGED) != (noted or None) or again != given:    # the state file changes only when the damaged cases do
+        _save_quietly(root, state, now, failed)
+
+
+def _given(state: dict) -> set[str]:
+    """The ids under GIVEN in the state."""
+    given = state.get(GIVEN)
+    return {case_id for case_id in given if isinstance(case_id, str)} if isinstance(given, list) else set()
+
+
+def _documents(folder: Path) -> set[str]:
+    """The sha256 of each input file of the case folder: as its case.json names them, and of the files in input/ themselves when that
+    file cannot be read (but the records of searchable copies, which are no input files)."""
+    try:
+        return {entry["sha256"] for entry in _read_meta(folder)["files"]}
+    except (OSError, ValueError):
+        pass
+    try:
+        return {sha256_file(path) for path in (folder / "input").iterdir() if path.is_file() and not path.name.endswith(SIDECAR)}
+    except OSError:
+        return set()
+
+
+def _held_again(root: Path, damaged: set[str], others: list[str]) -> set[str]:
+    """Of the damaged cases, those whose document stands in a case of `others` that was opened later (by the times in their ids) and
+    can be read: the document was given again. Each case.json of `others` is read once."""
+    documents = {case_id: _documents(root / case_id) for case_id in damaged}
+    again: set[str] = set()
+    for name in others:
+        try:
+            digests = {entry["sha256"] for entry in _read_meta(root / name)["files"]}
+        except (OSError, ValueError):
+            continue
+        later = {case_id for case_id in damaged - again if digests & documents[case_id] and _later(name, case_id)}
+        if later and _unreadable_file(root / name) is None:
+            again |= later
+    return again
+
+
+def _later(case_id: str, than: str) -> bool:
+    """Whether the case was opened after the other by the times in their ids; True when an id holds no time."""
+    mine, theirs = _OPENED.search(case_id), _OPENED.search(than)
+    return mine is None or theirs is None or mine.group(1) > theirs.group(1)
+
+
+def _note_given_again(root: Path, state: dict, opened: list[str], now: datetime, failed: set[str]) -> None:
+    """At the end of a pass that opened cases for documents: a damaged case whose document one of them holds is named no more, without
+    waiting for the next look through."""
+    damaged = state.get(DAMAGED) if isinstance(state.get(DAMAGED), dict) else {}
+    if not damaged or not opened or not (again := _held_again(root, set(damaged), opened)):
+        return
+    state[DAMAGED] = {case_id: record for case_id, record in damaged.items() if case_id not in again}
+    if not state[DAMAGED]:
+        del state[DAMAGED]
+    state[GIVEN] = sorted(_given(state) | again)
+    _save_quietly(root, state, now, failed)
+
+
+def _gone(root: Path, state: dict) -> Callable[[Case], bool] | None:
+    """Whether a case no longer counts as holding its document (Deps.unreadable); None when no case is damaged, so that nothing more
+    is read then. It does not count when it is noted as damaged (DAMAGED, or GIVEN) and cannot be read at this moment, or when it was
+    replaced by such a case. A case that is not noted counts, also while another program holds a file of it."""
+    damaged = state.get(DAMAGED) if isinstance(state.get(DAMAGED), dict) else {}
+    noted = set(damaged) | _given(state)
+    if not noted:
+        return None
+
+    def gone(case: Case) -> bool:
+        seen: set[str] = set()
+        current, folder = case.case_id, case.root
+        while current not in seen:
+            seen.add(current)
+            if current in noted and _unreadable_file(folder) is not None:
+                return True
+            try:
+                by = [record["by"] for record in _records(load_case(root, current)) if record.get("action") == REPLACED]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                return False
+            if not by or not isinstance(by[-1], str):
+                return False
+            current, folder = by[-1], root / by[-1]
+        return False
+    return gone
+
+
+def _look_through_daily(loop: "_Loop", root: Path, state: dict, now: datetime) -> None:
+    """The look through the case folders (_look_through) when the last one of this run of the loop is a day old or older, or was never
+    made: the loop keeps the time, so that the state file holds no more than the damaged cases."""
+    if loop.looked_at is None or now - loop.looked_at >= LOOK_EVERY:
+        loop.looked_at = now
+        _look_through(root, state, now, loop.failed)
+
+
+def _look_through_at_start(loop: "_Loop") -> None:
+    """The look through the case folders at the start of the runner's loop; it never stops the runner."""
+    root, now = Path(loop.deps.settings.cases_root), loop.deps.clock()
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        loop.looked_at = now
+        _look_through(root, _load_state(root, now, quiet=True), now, loop.failed)
+    except Exception as exc:
+        _log(root, now, CHECK, exc)
 
 
 def _empty_work(root: Path, now: datetime) -> None:
@@ -394,19 +614,33 @@ class _Loop:
         self.first = True                        # the next check of the waiting cases takes every PO of the store as filed
         self.seen: dict[str, tuple[str, Document | None]] = {}   # the first page and the quick read of each case without a number
         self.intake = _Intake()                  # the record of the files that stay and the lines that wait (_intake)
+        self.read_serially = False               # the last pass of parallel readings met a service that refused or failed: the next pass reads one by one
+        self.looked_at: datetime | None = None   # when the case folders were looked through last in this run (_look_through_daily)
+        self.stop_file: Path | None = None       # the STOP file of the run: _run_cases looks at it before each case
+        self.slip: dict | None = None            # the settings file cannot be read: {"since", "kind", "line", "char"}, until it reads (_note_slip)
+        if self.settings_file is not None:
+            keep_last_working(self.settings_file)    # the copy that the page puts back when a later edit has a slip
 
     def reload(self) -> None:
         """Read the settings file again when it has changed since the Deps were built of it (see the module docstring)."""
         if self.settings_file is None or (modified := _modified(self.settings_file)) == self.modified:
             return
-        self.modified = modified
         root, now = Path(self.deps.settings.cases_root), self.deps.clock()
         try:
             settings = load_settings(self.settings_file)
-        except (OSError, ValueError) as exc:     # load_settings names the fields at fault, never a value
-            problem = type(exc).__name__ if isinstance(exc, OSError) else " ".join(str(exc).split())
-            _log(root, now, SETTINGS, f"{problem}; the settings in use are kept")
+        except OSError as exc:                   # held by another program: its time is not kept, so the next pass reads it again
+            if SETTINGS not in self.failed:
+                _log(root, now, SETTINGS, f"{type(exc).__name__}; the settings in use are kept")
+                self.failed.add(SETTINGS)
+            self._slipped(now)
             return
+        except ValueError as exc:                # load_settings names the fields at fault, never a value
+            self.modified = modified
+            _log(root, now, SETTINGS, f"{' '.join(str(exc).split())}; the settings in use are kept")
+            self._slipped(now)
+            return
+        self.modified = modified
+        self.failed.discard(SETTINGS)
         try:
             deps = self.rebuild(settings) if self.rebuild is not None else self.deps.model_copy(update={"settings": settings})
         except exploration.SettingsRefused as exc:   # the reader of the settings tab: its kind and the setting it names, no value
@@ -433,6 +667,16 @@ class _Loop:
         if _orders_connection(settings) != _orders_connection(self.deps.settings):
             self.failed.discard(ORDERS)          # another folder for orders, or another mailbox: its errors are new
         self.deps = deps
+        self.slip = None                         # the file reads again
+        keep_last_working(self.settings_file)
+
+    def _slipped(self, now) -> None:
+        """Remember that the settings file cannot be read: where its wrong character stands, and since when (the first look that found it)."""
+        found = settings_slip(self.settings_file)
+        if found is None:
+            return
+        since = self.slip["since"] if self.slip else now.isoformat()
+        self.slip = {"since": since, "kind": found.kind, "line": found.line, "char": found.char}
 
     def account(self, settings: Settings) -> MicrosoftAccount:
         """The account the mailbox is read with: the one given, else the one made of the settings' tenant and client."""
@@ -466,9 +710,17 @@ def _pass(loop: _Loop) -> None:
         return
     state = _load_state(root, now)
     _closed_again(state, loop)
+    if _note_slip(loop, state):
+        _save_quietly(root, state, now, failed)
+    _guarded(root, now, failed, CHECK, lambda: _look_through_daily(loop, root, state, now))
+    if (gone := _gone(root, state)) is not None:       # a case that cannot be read no longer holds its document
+        deps = deps.model_copy(update={"unreadable": gone})
+    opened: list[str] = []                       # the cases the scan opened in this pass
     if not trigger_on(settings):                                          # no mailbox is read: no lapse to name, no connection
-        if MAILBOX_LAPSED in state:
-            del state[MAILBOX_LAPSED]
+        if MAILBOX_LAPSED in state or MAILBOX_ERROR in state or ORDERS_ERROR in state:
+            state.pop(MAILBOX_LAPSED, None)
+            state.pop(MAILBOX_ERROR, None)
+            state.pop(ORDERS_ERROR, None)
             _save_quietly(root, state, now, failed)
         try:
             forget_connection(root)
@@ -483,7 +735,7 @@ def _pass(loop: _Loop) -> None:
         except Exception as exc:                 # the digest state could not be saved: the pass goes on with the folder
             _log(root, now, MAILBOX, exc)
     filed: list[str] = []                        # the POs the scan filed in this pass
-    _guarded(root, now, failed, SCAN, lambda: filed.extend(_scan(deps, root, state, now, failed, loop.intake, loop.signed_in(settings))))
+    _guarded(root, now, failed, SCAN, lambda: filed.extend(_scan(deps, root, state, now, failed, loop.intake, loop.signed_in(settings), opened)))
 
     def recheck() -> bool:
         """The waiting cases checked again for the POs filed, and at the first pass of the run for every PO of the store; False when
@@ -493,11 +745,22 @@ def _pass(loop: _Loop) -> None:
         loop.first = False
         return bool(pos)
     _guarded(root, now, failed, RECHECK, recheck)
-    _run_cases(deps, root, state, now, failed, loop.intake)
+    if settings.linked_confirmations:            # what is left to follow is noted in each case before it runs (aid/linked.py)
+        _guarded(root, now, failed, "linked todo", lambda: [linked.mark_todo(root, case_id) for case_id in _without_result(root, deps.clock())])
+    _run_cases(deps, root, state, now, failed, loop.intake, loop.stop_file, loop)
+    if settings.linked_confirmations:            # the newest confirmation counts (aid/linked.py)
+        _guarded(root, now, failed, "linked", lambda: _follow_linked(deps, root, state, now, failed, loop.intake))
     _guarded(root, now, failed, SEEN, lambda: reconcile(root / PREPARED, deps.store, root, deps.clock()))      # marked when it is seen
+    if settings.hand_helpers:                    # the ready PDFs in one folder, brought in line (aid/execution/attach_folder.py)
+        _guarded(root, now, failed, "ready_pdfs", lambda: _ready_pdfs(root, deps.clock()))
     for case_id in _without_dispositions(root, deps.clock()):
         _guarded(root, now, failed, case_id, lambda: _recover(root, state, case_id))
     _guarded(root, now, failed, "captures", lambda: _report_captures(root, state, deps.clock()))
+    try:                                         # a message announced and never settled: the process stopped in its send (aid/messaging, hand_over)
+        for case_id in report_doubtful_sends(root, now, settings.language):
+            _report(root, state, case_id)
+    except Exception as exc:
+        _log(root, now, "doubtful sends", exc)
     if settings.follow_up_messages:              # before the escalation, so that a bounce that is sent once more is no case for the buyer
         _guarded(root, now, failed, FOLLOW_UP, lambda: _follow_up(deps, root, state, now))
     try:
@@ -510,10 +773,42 @@ def _pass(loop: _Loop) -> None:
             _report(root, state, case_id)
     except Exception as exc:
         _log(root, now, "escalation", exc)
+    _guarded(root, now, failed, CHECK, lambda: _note_given_again(root, state, opened, now, failed))
     try:
         _digest(loop, root, state, now)
     except Exception as exc:
         _log(root, now, "digest", exc)
+
+
+def _follow_linked(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], intake: "_Intake") -> None:
+    """The cases that ran replace the earlier cases of their order (follow of aid/linked.py, the setting linked_confirmations; a case is
+    followed once, at the pass after its run at the latest): a replaced case leaves the digest's list as in _recheck_waiting, and its
+    document gets the line "replaced" (or "older") of the intake file, with the id of the case that replaced it; the rows a case took off
+    the list get the line "withdrawn"."""
+    def unlist(case_id: str) -> None:
+        if case_id in state["reported"]:
+            state["reported"] = [one for one in state["reported"] if one != case_id]
+            _save_state(root, state)
+
+    def name(case: Case) -> str:
+        return case.input_files[0].name if case.input_files else case.case_id
+
+    def note(old: Case, by: str, outcome: str) -> None:
+        _write_intake(root, now, failed, intake, [(name(old), outcome, by)], state)
+
+    def taken(case: Case, count: int, why: str) -> None:
+        detail = f"{case.case_id} {count}" + (f" {why}" if why != "same" else "")
+        _write_intake(root, now, failed, intake, [(name(case), "withdrawn", detail)], state)
+    linked.follow(deps.settings, root, now, unlist, lambda case_id: _report(root, state, case_id), note, taken, deps.unreadable, deps)
+
+
+def _ready_pdfs(root: Path, now: datetime) -> bool:
+    """Bring the folder of the confirmations that wait to be attached in line with the open attach steps (order_blocks.wanted_copies,
+    attach_folder.sync): a copy for each, none for a step that is ticked. True when it was looked at; a copy that cannot be made is
+    counted by the sync and stops nothing."""
+    state = order_blocks.confirmation_state(root / PREPARED, now)
+    attach_folder.sync(root, order_blocks.wanted_copies(state, root))
+    return True
 
 
 def _guarded(root: Path, now: datetime, failed: set[str], case_id: str, work) -> Exception | None:
@@ -543,7 +838,8 @@ def _follow_up(deps: Deps, root: Path, state: dict, now: datetime) -> None:
         _report(root, state, case_id)
 
 
-def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], intake: "_Intake | None" = None) -> None:
+def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], intake: "_Intake | None" = None,
+               stop_file: Path | None = None, loop: "_Loop | None" = None) -> None:
     """Run every case without a result (_run), each guarded, and keep in the state what the AI service's failures call for. A case
     opened from a scan that failed at reading (unread_scan of aid/notify.py) gets a line of its own in the intake file, for the
     review page's tab "Bestanden": its document, named alone as a case checked again is, the outcome "unread" and the case's id,
@@ -570,45 +866,63 @@ def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[s
     The note on the service (COPILOT_DOWN, for the digest's line "Copilot werkt niet") is set by a failure of the service as a whole,
     with the number of cases it left waiting, and keeps the time of its first such pass; a pass that reads a case through Copilot
     removes it, unless the sign-in, the token or the conversation failed in it after that, and so do Deps without a model decider. A
-    state file that cannot be written is logged once in a run of the loop and the pass goes on (_save_quietly)."""
+    state file that cannot be written is logged once in a run of the loop and the pass goes on (_save_quietly). With `stop_file` given,
+    the file is looked at before each case, so that a stop during a batch ends it at the edge of a case; the cases that did not run
+    are run after the next start."""
     # The .running checks read the clock when they run: a capture that started during the scan is newer than the pass's start.
     pending = _without_result(root, deps.clock())
     records = {case_id: dict(record) for case_id, record in state.get(COPILOT_CASES, {}).items() if case_id in pending}
+    readings = None if loop is not None and loop.read_serially else _read_ahead(      # parallel_readings; one by one after a pass that a service tripped
+        deps, root, [case_id for case_id in pending if case_id not in records] + list(records))
+    running = deps if readings is None else readings.with_readings()       # the Deps whose reader and checker take what was read ahead
     before = (state.get(COPILOT_DOWN), state.get(COPILOT_CASES))
     down, read, outage, whole, waiting = False, False, None, False, 0
-    intake = intake if intake is not None else _Intake()
-    for case_id in [case_id for case_id in pending if case_id not in records] + list(records):
-        if down:
-            waiting += 1
-            continue
-        answered: list[bool] = []
-        unread: list[tuple[str, str, str]] = []
-        failure = _guarded(root, now, failed, case_id, lambda: _run(deps, root, state, case_id, answered, unread))
-        if unread:                                                       # a scan that failed at reading: its line on the tab
-            _write_intake(root, now, failed, intake, unread, state)
-        if not isinstance(failure, SERVICE_FAILURES):
-            if answered:
-                read = True
-                for other, record in records.items():
-                    if other != case_id:
-                        record["read_after"] = True
-            continue
-        of_the_chat = isinstance(failure, CopilotError) and failure.chat
-        refused = of_the_chat and failure.case_only
-        record = records.pop(case_id, {"refused": 0, "failed": 0, "read_after": False})
-        records[case_id] = record                                        # tried last from now on
-        if not of_the_chat:                                              # the sign-in, the token or the conversation: the service
-            down, outage, whole, waiting = True, failure, True, waiting + 1
-            continue
-        record["refused" if refused else "failed"] += 1
-        own = isinstance(failure, stand_in.ServiceFailed)               # a reading of Azure OpenAI, Foundry or the stand-in
-        if (own and failure.final) or record["refused"] >= COPILOT_CAP or (
-                record["refused"] + record["failed"] >= COPILOT_CAP and (record["read_after"] or own)):
-            _finish(deps, root, state, now, failed, case_id, failure, record["refused"] + record["failed"])
-            continue
-        if refused or record["read_after"]:                              # the document's own failure: the pass goes on
-            continue
-        down, outage, waiting = True, failure, waiting + 1
+    intake, stopped = intake if intake is not None else _Intake(), False
+    try:
+        for case_id in [case_id for case_id in pending if case_id not in records] + list(records):
+            if stop_file is not None and stop_file.exists():     # a stop ends the batch at the edge of a case: the rest runs after the next start
+                stopped = True
+                if readings is not None:
+                    readings.tripped.set()                       # the readings that have not started do not start
+                break
+            if down:
+                waiting += 1
+                continue
+            answered: list[bool] = []
+            unread: list[tuple[str, str, str]] = []
+            failure = _guarded(root, now, failed, case_id, lambda: _run(running, root, state, case_id, answered, unread))
+            if unread:                                                       # a scan that failed at reading: its line on the tab
+                _write_intake(root, now, failed, intake, unread, state)
+            if not isinstance(failure, SERVICE_FAILURES):
+                if answered:
+                    read = True
+                    for other, record in records.items():
+                        if other != case_id:
+                            record["read_after"] = True
+                continue
+            of_the_chat = isinstance(failure, CopilotError) and failure.chat
+            refused = of_the_chat and failure.case_only
+            record = records.pop(case_id, {"refused": 0, "failed": 0, "read_after": False})
+            records[case_id] = record                                        # tried last from now on
+            if not of_the_chat:                                              # the sign-in, the token or the conversation: the service
+                down, outage, whole, waiting = True, failure, True, waiting + 1
+                continue
+            record["refused" if refused else "failed"] += 1
+            own = isinstance(failure, stand_in.ServiceFailed)               # a reading of Azure OpenAI, Foundry or the stand-in
+            if (own and failure.final) or record["refused"] >= COPILOT_CAP or (
+                    record["refused"] + record["failed"] >= COPILOT_CAP and (record["read_after"] or own)):
+                _finish(deps, root, state, now, failed, case_id, failure, record["refused"] + record["failed"])
+                continue
+            if refused or record["read_after"]:                              # the document's own failure: the pass goes on
+                continue
+            down, outage, waiting = True, failure, waiting + 1
+    finally:
+        if readings is not None:
+            readings.close()
+            if loop is not None:          # a service that refused or failed in this pass: the next pass reads one by one
+                loop.read_serially = readings.tripped.is_set() and not stopped
+        elif loop is not None:
+            loop.read_serially = False    # a pass that read one by one: the next may read side by side again
     records = {case_id: record for case_id, record in records.items() if not (root / case_id / "steps" / RESULT_FILE).exists()}
     if not isinstance(deps.decider, LlmDecider) or (read and not whole):
         state.pop(COPILOT_DOWN, None)
@@ -621,6 +935,22 @@ def _run_cases(deps: Deps, root: Path, state: dict, now: datetime, failed: set[s
         state.pop(COPILOT_CASES, None)
     if (state.get(COPILOT_DOWN), state.get(COPILOT_CASES)) != before:
         _save_quietly(root, state, now, failed)
+
+
+def _read_ahead(deps: Deps, root: Path, order: list[str]) -> Readings | None:
+    """The readings of the cases to run, started side by side (aid/readings.py), when the setting parallel_readings is 2 or more and
+    there are two cases or more to read; else None, and the cases are read one by one as before. A case whose reading cannot be planned is
+    read when its turn comes."""
+    if deps.settings.parallel_readings < 2 or len(order) < 2:
+        return None
+    jobs = []
+    for case_id in order:
+        try:
+            if (planned := planned_reading(load_case(root, case_id), deps)) is not None:
+                jobs.append(planned)
+        except Exception:
+            continue
+    return Readings(deps, jobs, deps.settings.parallel_readings) if jobs else None
 
 
 def _finish(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], case_id: str, failure: Exception,
@@ -676,6 +1006,31 @@ def _save_quietly(root: Path, state: dict, now: datetime, failed: set[str]) -> b
     return True
 
 
+def _note_slip(loop: _Loop, state: dict) -> bool:
+    """Make the state hold what the loop knows of the settings file: the note SETTINGS_SLIP while it cannot be read, none once it reads;
+    whether the state changed, for the caller to save."""
+    if loop.slip == state.get(SETTINGS_SLIP):
+        return False
+    if loop.slip is None:
+        state.pop(SETTINGS_SLIP, None)
+    else:
+        state[SETTINGS_SLIP] = dict(loop.slip)
+    return True
+
+
+def _note_mailbox_error(loop: _Loop, root: Path, state: dict, now: datetime, error: str, key: str = MAILBOX_ERROR) -> None:
+    """Keep in the state that a folder of the mailbox cannot be read, since the first failure and by its cause (aid/review/attention.py),
+    never by the error's text, until it reads again: `key` says which folder (MAILBOX_ERROR, or ORDERS_ERROR of the folder for orders).
+    A state that cannot be saved is passed over, as everywhere here."""
+    cause, code = attention.mailbox_cause(error)
+    held = state.get(key)
+    since = held["since"] if isinstance(held, dict) and isinstance(held.get("since"), str) else now.isoformat()
+    note = {"since": since, "cause": cause, "code": code}
+    if held != note:
+        state[key] = note
+        _save_quietly(root, state, now, loop.failed)
+
+
 def _read_mailbox(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
     """Save what arrived in the folder of the work mailbox into the watched folder (sync_mailbox), then give it the purchase orders of
     the folder for orders (_read_orders), both before the scan. A lapsed sign-in, which either reading may find, is the mailbox's one
@@ -691,25 +1046,31 @@ def _read_mailbox(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
         lapsed, error = True, None
     except Exception as exc:                     # MicrosoftUnreachable, StoreRefused and the like: nothing learnt of the sign-in
         error = f"{type(exc).__name__}: {' '.join(str(exc).split())}"
-    if _read_orders(loop, root, now, lapsed) or lapsed:
+    if _read_orders(loop, root, state, now, lapsed) or lapsed:
+        state.pop(MAILBOX_ERROR, None)           # nothing is learnt of the folders while the sign-in has lapsed
+        state.pop(ORDERS_ERROR, None)
         _lapsed(root, state, now, f"not connected, the Microsoft sign-in has lapsed: {SIGN_IN_AGAIN}")
         return
     if error:
+        _note_mailbox_error(loop, root, state, now, error)
         if MAILBOX not in loop.failed:
             _log(root, now, MAILBOX, error)
             loop.failed.add(MAILBOX)
         return
+    cleared = state.pop(MAILBOX_ERROR, None) is not None
     if MAILBOX_LAPSED in state:
         del state[MAILBOX_LAPSED]
         _save_state(root, state)
         _log(root, now, MAILBOX, "signed in again: the mailbox is read")
         loop.failed.discard(MAILBOX)
-    elif MAILBOX in loop.failed:
+    elif cleared or MAILBOX in loop.failed:
+        if cleared:
+            _save_quietly(root, state, now, loop.failed)
         _log(root, now, MAILBOX, "read after an earlier failure")
         loop.failed.discard(MAILBOX)
 
 
-def _read_orders(loop: _Loop, root: Path, now: datetime, lapsed: bool) -> bool:
+def _read_orders(loop: _Loop, root: Path, state: dict, now: datetime, lapsed: bool) -> bool:
     """Give the watched folder the purchase orders of the folder for orders of the work mailbox (sync_orders), after its folder and
     before the scan, and return True when the sign-in has lapsed (SignInNeeded), which _read_mailbox notes as the mailbox's one lapse.
     Without a folder for orders (orders_on) its connection and the used marks are removed (forget_orders), an OSError of that logged
@@ -721,9 +1082,12 @@ def _read_orders(loop: _Loop, root: Path, now: datetime, lapsed: bool) -> bool:
     or the class of an OSError of the aid's own folders), a Microsoft that cannot be reached or a GraphError with its class and its
     text, which name no message, and any other exception by its class only, since its text may quote what it was reading. The e-mails
     that could not be read are one line each time there are any, with their number and the class of the first failure; each is known
-    after it, so its line comes once. Nothing raised here reaches the pass."""
+    after it, so its line comes once. While the folder cannot be read, the state holds the cause (ORDERS_ERROR), which the page, the
+    digest and the alert name; the first good read takes it out. Nothing raised here reaches the pass."""
     settings = loop.deps.settings
     if not orders_on(settings):
+        if state.pop(ORDERS_ERROR, None) is not None:
+            _save_quietly(root, state, now, loop.failed)
         try:
             forget_orders(root, used=True)
         except OSError as exc:
@@ -754,10 +1118,15 @@ def _read_orders(loop: _Loop, root: Path, now: datetime, lapsed: bool) -> bool:
         _log(root, now, ORDERS, f"{done.unread} new e-mail{'' if one else 's'} could not be read and {'was' if one else 'were'} passed "
                                 f"over ({done.unread_kind})")
     if error:
+        _note_mailbox_error(loop, root, state, now, error, ORDERS_ERROR)
         if ORDERS not in loop.failed:
             _log(root, now, ORDERS, error)
             loop.failed.add(ORDERS)
-    elif ORDERS in loop.failed:
+        return False
+    cleared = state.pop(ORDERS_ERROR, None) is not None
+    if cleared:
+        _save_quietly(root, state, now, loop.failed)
+    if cleared or ORDERS in loop.failed:
         _log(root, now, ORDERS, "read after an earlier failure")
         loop.failed.discard(ORDERS)
     return False
@@ -793,7 +1162,7 @@ def _elapsed(earlier: datetime, now: datetime) -> timedelta:
 
 
 def _scan(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], intake: "_Intake | None" = None,
-          signed_in: str | None = None) -> list[str]:
+          signed_in: str | None = None, opened: list[str] | None = None) -> list[str]:
     """Scan the watched folder (with the address of the signed-in account, when there is one, among those of the aid's own side),
     write what became of each document to the intake file first (_intake, with what the loop keeps of it,
     `intake`; a call without one keeps nothing beyond the call), then report each case that a supplier's reply put in review, and note
@@ -807,7 +1176,9 @@ def _scan(deps: Deps, root: Path, state: dict, now: datetime, failed: set[str], 
     intake = intake if intake is not None else _Intake()
     record = intake.record if intake.record is not None else state.get(INTAKE, {})
     stayed = _contents(inbox, record)            # the files that stayed after the last pass, as they are before this scan
-    scan = scan_folder(inbox, deps.store, root, settings, now, deps.decider, own=[signed_in], scan_text=deps.scan_text)
+    scan = scan_folder(inbox, deps.store, root, settings, now, deps.decider, own=[signed_in], scan_text=deps.scan_text, gone=deps.unreadable)
+    if opened is not None:
+        opened.extend(scan.new_cases)
     _intake(root, inbox, state, scan, stayed, now, failed, intake, stuck_to_review=settings.stuck_files_to_review)
     for case_id in scan.answered:                # a real reply put its case in review: the next digest reports it
         _report(root, state, case_id)
@@ -1074,6 +1445,8 @@ def _recheck_waiting(deps: Deps, root: Path, state: dict, now: datetime, filed: 
         _write_intake(root, now, failed, intake, [(name, "recheck", renewed.case_id)], state)
         return True
     for case, waits in cases_checked_again(root):
+        if case.case_id in _given(state):            # it cannot be read and its document has a newer case: nothing of it is changed
+            continue
         _guarded(root, now, failed, f"{RECHECK} {case.case_id}", lambda: check(case, waits))
     return new
 
@@ -1178,10 +1551,21 @@ def _run(deps: Deps, root: Path, state: dict, case_id: str, answered: list[bool]
     at reading a scan (unread_scan of aid/notify.py): (its document, "unread", the case id)."""
     case = load_case(root, case_id)
     carried = _carrying(deps, answered if answered is not None else [])
+    holds = state.get(HELD, {}).get(case_id, 0)
+    carried = carried.model_copy(update={"retry_held": holds < HELD_TRIES - 1})        # the last try fails the case as it always did
     try:
         result = run_case(case, carried.model_copy(update={"follows_up": True}) if deps.settings.follow_up_messages else carried)
     except _ServiceFailed as failed:
         raise failed.error from None
+    except HeldByAnother as held:                # another program holds a file of the case: no result, and the next pass tries again
+        state.setdefault(HELD, {})[case_id] = holds + 1
+        _save_state(root, state)
+        _log(root, deps.clock(), case_id, f"{held}; the case is tried again at the next pass (try {holds + 1} of {HELD_TRIES})")
+        return
+    if state.get(HELD, {}).pop(case_id, None) is not None:
+        if not state[HELD]:
+            del state[HELD]
+        _save_state(root, state)
     if unread is not None and unread_scan(result):
         unread.append((case.input_files[0].name if case.input_files else case_id, "unread", case_id))
     _report(root, state, case_id)
@@ -1284,8 +1668,10 @@ def _digest(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
     lapse = state.get(MAILBOX_LAPSED) if trigger_on(settings) else None
     copilot = state.get(COPILOT_DOWN)
     refused = sum(1 for record in state.get(COPILOT_CASES, {}).values() if record["refused"] or (record["read_after"] and record["failed"]))
+    damaged = state.get(DAMAGED) if isinstance(state.get(DAMAGED), dict) else {}
+    untold = {case_id: record for case_id, record in damaged.items() if isinstance(record, dict) and not record.get("told")}   # told once
     unnamed = any(note is not None and (last_sent is None or _elapsed(last_sent, datetime.fromisoformat(note["since"])) > timedelta(0))
-                  for note in (lapse, copilot))
+                  for note in (lapse, copilot, *untold.values(), state.get(MAILBOX_ERROR), state.get(ORDERS_ERROR), state.get(SETTINGS_SLIP)))
     results, replaced_meanwhile = [], []
     for case_id in state["reported"]:
         try:
@@ -1309,9 +1695,15 @@ def _digest(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
         _log(root, now, "digest", f"{type(exc).__name__}: the list of changes to enter cannot be read; the digest says so in the "
                                   f"line of the list")
         to_enter = None
+    try:                                         # the confirmations to attach in Exact: the line names them too (aid/review/exact_work.py)
+        waiting = confirmations_waiting(root / PREPARED, now, settings.hand_helpers) if to_enter is not None else []
+        to_attach = sum(1 for item in waiting if item["attach"])
+    except Exception:                            # never held back for it: the line then counts the changes alone, as it did
+        to_attach = 0
     digest = build_digest(results, [(name, reason) for name, reason in state["skipped"]], settings, now.date(),
                           mailbox_lapsed=lapse is not None, copilot_down=(copilot["error"], copilot["waiting"]) if copilot else None,
-                          copilot_refused=refused, to_enter=to_enter)
+                          copilot_refused=refused, to_enter=to_enter, damaged=sorted(untold), to_attach=to_attach,
+                          extra_notes=attention.digest_notes(state, settings, root))
     folder = root / DIGESTS_FOLDER
     folder.mkdir(exist_ok=True)
     (folder / f"{digest.period}.html").write_text(digest.html, encoding="utf-8")       # for a flow to pick up; the runner sends no HTML
@@ -1322,9 +1714,12 @@ def _digest(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
             (folder / f"{digest.period}.txt").write_text(digest.text, encoding="utf-8")
             _log(root, now, "digest", f"not sent: in the test mode the digest goes to the own addresses only, and buyer_email is not "
                                       f"one of them; its text is in {DIGESTS_FOLDER}/{digest.period}.txt")
-        except SignInLapsed as error:            # the work mailbox cannot send it: the digest is written as a file, as without SMTP
-            send_digest(digest, FileMailer(root / OUTBOX, sender=settings.aid_email), settings)
-            line = f"the digest is written to {OUTBOX}/, as the work mailbox cannot send it: {error}"
+        except SignInLapsed as error:            # the work mailbox cannot send it: by SMTP when the settings hold a host, else as a file
+            by_smtp = _by_smtp(deps, digest)
+            if not by_smtp:
+                send_digest(digest, FileMailer(root / OUTBOX, sender=settings.aid_email), settings)
+            line = (f"the digest is sent by SMTP, as the work mailbox cannot send it: {error}" if by_smtp is True else
+                    f"the digest is written to {OUTBOX}/, as the work mailbox cannot send it: {error}")
             if error.kind == "store":            # a store this process may not use: no lapse, which a sign-in would put right
                 if STORE_DIGEST not in loop.failed:
                     _log(root, now, MAILBOX, line)
@@ -1338,9 +1733,30 @@ def _digest(loop: _Loop, root: Path, state: dict, now: datetime) -> None:
             loop.failed.discard(STORE_DIGEST)
     else:
         (folder / f"{digest.period}.txt").write_text(digest.text, encoding="utf-8")
+    for record in untold.values():               # the digest named them: the next ones do not
+        record["told"] = True
     closed = {"last_sent": now.isoformat(), "reported": list(state["reported"]), "skipped": [list(pair) for pair in state["skipped"]]}
     state.update(last_sent=now.isoformat(), reported=[], skipped=[])
     loop.closed = None if _save_quietly(root, state, now, loop.failed) else closed
+
+
+def _by_smtp(deps: Deps, digest) -> bool | None:
+    """Send the digest through the aid's own mailbox by SMTP when the settings hold an SMTP host and a user and the password is in the
+    environment (a digest that the work mailbox cannot send because its sign-in has lapsed need not wait in a file then): True when it
+    was sent (a hand-over that was not confirmed counts as sent), None when there is no such way, False when the server failed, so that
+    the digest is written as a file all the same. The guard of the test mode holds as for any mailer."""
+    settings = deps.settings
+    if not (settings.smtp_host and settings.smtp_user and PASSWORD_ENV in os.environ):
+        return None
+    mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.smtp_user, password_env=PASSWORD_ENV, sender=settings.aid_email,
+                        clock=deps.clock, guard=own_only(settings))
+    try:
+        send_digest(digest, mailer, settings)
+    except HandOverUnconfirmed:
+        return True
+    except Exception:                            # the server refused or cannot be reached: the file below keeps the digest
+        return False
+    return True
 
 
 def _closed_again(state: dict, loop: _Loop) -> None:
@@ -1457,8 +1873,9 @@ def _report(root: Path, state: dict, case_id: str) -> None:
     _save_state(root, state)
 
 
-def _load_state(root: Path, now: datetime) -> dict:
-    """The digest state of root; a fresh one when there is none, and, with a line in the log, when it cannot be read or used."""
+def _load_state(root: Path, now: datetime, quiet: bool = False) -> dict:
+    """The digest state of root; a fresh one when there is none, and, with a line in the log (none when `quiet`: the look at the start of
+    the loop leaves that line to the first pass), when it cannot be read or used."""
     fresh = {"last_sent": None, "reported": [], "skipped": []}
     path = root / STATE_FILE
     if not path.exists():
@@ -1493,7 +1910,8 @@ def _load_state(root: Path, now: datetime) -> dict:
             if not (isinstance(intake, dict) and all(_staying(record) for record in intake.values())):
                 raise ValueError(f"its {INTAKE} is not the lines written of the files that stay in the watched folder")
     except (OSError, ValueError, TypeError) as exc:
-        _log(root, now, STATE_FILE, f"{type(exc).__name__}: {' '.join(str(exc).split())}; a fresh state is started")
+        if not quiet:
+            _log(root, now, STATE_FILE, f"{type(exc).__name__}: {' '.join(str(exc).split())}; a fresh state is started")
         return fresh
     return state
 
@@ -1557,25 +1975,31 @@ def build_deps(settings: Settings, environ: Mapping[str, str], account: Microsof
     at once, and a store of another kind than this process can use only once it holds a file of secrets, since before that the look
     finds no key and the key counts as missing (outside Windows, where a folder may be made with a keyring)."""
     reader, decider, lines, checker, scan_reader = read_with_parser, NoDecider(), None, None, None
+    writer = None                                # the client of the AI service, for the message of ai_messages (only the review page asks it)
     asked = {"pack_size": True} if settings.pack_size_conversion else {}   # P31: the model is asked for the pack size exactly when the setting is on
     if settings.reader in exploration.SERVICES:      # chosen on the settings tab; the key is read from the store of this PC now
         client = exploration.settings_client(settings.reader, settings, KeyLook(default_secrets_dir()), unseen_cases=True)
-        reader, decider, lines, checker = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client), order_checker(client)
+        reader, decider, lines = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client)
+        checker = order_checker(client, settings.safety_mode)       # the safe mode is an argument of the check, never a global
         scan_reader = scan_text_reader(client)
+        writer = client.complete
     elif settings.reader == "llm" and stand_in.active(environ):
         client = stand_in.stand_in_for(settings, environ)
         reader, decider, lines = llm_reader(client, **asked), stand_in.MadeUpDecider(), llm_lines_reader(client)
         scan_reader = scan_text_reader(client)
+        writer = client.complete
     elif settings.reader == "llm":
         if not (settings.ms_tenant_id and settings.ms_client_id):
             raise ValueError(NO_LLM)
         account = account or _microsoft_account(settings)
         client = CopilotClient(account, session=session, work=settings.cases_root / TEMPORARY / WORK)     # a PDF's copy: under the cases
         reader, decider, lines = llm_reader(client, **asked), LlmDecider(client), llm_lines_reader(client)
+        writer = client.complete
     return Deps(settings=settings, store=PoStore(settings.po_store_root, settings.authorization_limit), reader=reader, scan_text=scan_reader,
                 checker=checker,                     # the check with the order in hand: for Azure OpenAI and Foundry, with the reader's client
                 decider=decider, writer=PreparedWriter(settings.cases_root / "prepared"),
-                mailer=mailer_of(settings, environ, lambda: account or _microsoft_account(settings)), clock=datetime.now, lines_reader=lines)
+                mailer=mailer_of(settings, environ, lambda: account or _microsoft_account(settings)), clock=datetime.now, lines_reader=lines,
+                message_writer=writer)
 
 
 def llm_reader(client: LlmClient, pack_size: bool = False) -> Callable[[Path, str], Document | tuple[Document, LlmResponse]]:

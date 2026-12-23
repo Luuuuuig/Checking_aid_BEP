@@ -18,7 +18,7 @@ from pathlib import Path
 
 from aid.case import Case, _write_json, find_cases_by_hash, load_case, names_a_folder, sha256_file
 from aid.execution.writer import LOG_FILE as WRITE_LOG
-from aid.messaging import MESSAGES, SENT_FILE
+from aid.messaging import MESSAGES, SENT_FILE, may_have_sent
 from aid.pipeline import RESULT_FILE
 from aid.review import intake
 from aid.review import status as aid_status
@@ -114,7 +114,7 @@ def _is_untouched_open(case: Case) -> bool:
     """Whether `case` is an untouched open review or failed case that should be finished as replaced on recheck."""
     if not (case.root / "steps" / RESULT_FILE).is_file():
         return False
-    if (case.root / MESSAGES / SENT_FILE).exists() or (case.root / aid_status.HANDLED_FILE).exists():
+    if (case.root / MESSAGES / SENT_FILE).exists() or may_have_sent(case) or (case.root / aid_status.HANDLED_FILE).exists():
         return False
     if _written(case.root / DECISIONS_FILE) or _written(case.root / WRITE_LOG):
         return False

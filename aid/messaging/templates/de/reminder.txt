@@ -1,0 +1,17 @@
+Sehr geehrte Damen und Herren,
+
+vielen Dank für Ihre Auftragsbestätigung zu unserer Bestellung PO {{ po }}.
+Bei der Prüfung haben wir Ihnen {{ "eine Frage" if count == 1 else "Fragen" }} gestellt, auf die wir noch keine Antwort erhalten haben:
+
+{% for question in asked %}
+- {{ question.subject }}, gesendet am {{ question.sent_on }}
+{% endfor %}
+
+Bitte beantworten Sie {{ "diese Frage" if count == 1 else "diese Fragen" }} noch, indem Sie auf {{ "diese E-Mail" if count == 1 else "diese E-Mails" }} antworten. Falls Sie bereits geantwortet haben, können Sie diese Erinnerung ignorieren.
+
+Mit freundlichen Grüßen
+
+Einkauf
+{% if buyer_name %}
+{{ buyer_name }}
+{% endif %}

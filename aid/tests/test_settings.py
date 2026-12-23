@@ -393,13 +393,13 @@ def test_a_setting_of_p26_of_the_wrong_kind_is_refused_by_its_name(tmp_path, fie
 
 # --- P31: scan_reading and pack_size_conversion (design of 7 December 2026) ---
 
-P31 = {"scan_reading": False, "pack_size_conversion": False}
+P31 = {"scan_reading": True, "pack_size_conversion": False}
 
 
-def test_scan_reading_and_pack_size_conversion_are_off_by_default_and_left_out_while_off():
-    """Each of the two settings of P31 is off by default (today's behaviour), and the example shows it with that default. While one
-    is off it is left out of a dump of the settings, as the four settings of P26 are, so that the audit record and the freeze record
-    of a case stay as they were before the settings existed; the other one, switched on, is in the dump and the first stays out."""
+def test_scan_reading_is_on_by_default_and_always_written_and_pack_size_conversion_is_left_out_while_off():
+    """scan_reading is on by default (Yijie, 22 December 2026), and the example shows it with that default; a dump of the settings always
+    holds it, on or off, so that a record without it is one of an earlier version, which did not read scans unless it said so.
+    pack_size_conversion is off by default and left out of a dump while off, as the four settings of P26 are."""
     defaults = Settings(buyer_email="b@example.com", aid_email="a@example.com", approver_email="p@example.com",
                         cases_root=".", po_store_root=".", watched_folder=".")
     assert {name: getattr(defaults, name) for name in P31} == P31
@@ -407,15 +407,27 @@ def test_scan_reading_and_pack_size_conversion_are_off_by_default_and_left_out_w
     assert {name: example[name] for name in P31} == P31
     loaded = load_settings(Path("aid/settings.example.json"))
     assert {name: getattr(loaded, name) for name in P31} == P31
-    assert not P31.keys() & loaded.model_dump(mode="json").keys() and not P31.keys() & json.loads(loaded.model_dump_json()).keys()
-    one_on = loaded.model_copy(update={"pack_size_conversion": True}).model_dump(mode="json")
-    assert one_on["pack_size_conversion"] is True and "scan_reading" not in one_on
+    for dumped in (loaded.model_dump(mode="json"), json.loads(loaded.model_dump_json())):
+        assert dumped["scan_reading"] is True and "pack_size_conversion" not in dumped
+    other = loaded.model_copy(update={"pack_size_conversion": True, "scan_reading": False})
+    dumped = other.model_dump(mode="json")
+    assert dumped["pack_size_conversion"] is True and dumped["scan_reading"] is False
+    assert Settings.model_validate(dumped).scan_reading is False                         # off stays off when a dump is read again
+
+
+def test_a_settings_file_without_the_key_reads_scans_and_one_that_says_false_does_not(tmp_path):
+    example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({key: value for key, value in example.items() if key != "scan_reading"}, indent=2), encoding="utf-8")
+    assert load_settings(path).scan_reading is True
+    path.write_text(json.dumps(example | {"scan_reading": False}, indent=2), encoding="utf-8")
+    assert load_settings(path).scan_reading is False
 
 
 def test_the_two_settings_are_read_and_written_when_on(tmp_path):
-    """A settings file that holds a setting of P31 as true is read with it on, and a dump of the settings then holds it, with the
-    other one, still off, left out. update_settings_file writes the other one into the file as a JSON true where its key stands and
-    changes no other key, and writing false turns both off again: the keys stay in the file, and the dump leaves them out."""
+    """A settings file that holds a setting of P31 as true is read with it on, and a dump of the settings then holds it, with
+    pack_size_conversion, still off, left out. update_settings_file writes the other one into the file as a JSON true where its key stands
+    and changes no other key, and writing false turns both off again: the keys stay in the file."""
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(example | {"scan_reading": True}, indent=2), encoding="utf-8")
@@ -426,9 +438,10 @@ def test_the_two_settings_are_read_and_written_when_on(tmp_path):
     both = update_settings_file(path, {"pack_size_conversion": True})
     assert (both.scan_reading, both.pack_size_conversion) == (True, True)
     assert json.loads(path.read_text(encoding="utf-8")) == example | {"scan_reading": True, "pack_size_conversion": True}
-    off = update_settings_file(path, P31)
+    off = update_settings_file(path, dict.fromkeys(P31, False))
     assert (off.scan_reading, off.pack_size_conversion) == (False, False)
-    assert json.loads(path.read_text(encoding="utf-8")) == example and not P31.keys() & off.model_dump(mode="json").keys()
+    assert json.loads(path.read_text(encoding="utf-8")) == example | {"scan_reading": False}
+    assert off.model_dump(mode="json")["scan_reading"] is False and "pack_size_conversion" not in off.model_dump(mode="json")
 
 
 @pytest.mark.parametrize("field, value", [("scan_reading", "sometimes"), ("pack_size_conversion", [True])])
@@ -445,15 +458,15 @@ def test_a_setting_of_p31_of_the_wrong_kind_is_refused_by_its_name(tmp_path, fie
 
 
 def test_the_manual_names_the_two_settings_of_p31_in_the_table_of_section_3_2():
-    """Section 3.2 of the manual holds a row of the table for each setting of P31, with the default false and a meaning in words, and
+    """Section 3.2 of the manual holds a row of the table for each setting of P31, with its default and a meaning in words, and
     names both among the settings that only the file sets, since the settings tab does not show them."""
     manual = Path("aid/MANUAL.md").read_text(encoding="utf-8")
     section = manual.split("### 3.2 The settings file")[1].split("### 3.3")[0]
     rows = [line for line in section.splitlines() if line.startswith("| `")]
-    for name in P31:
+    for name, default in P31.items():
         [row] = [line for line in rows if line.startswith(f"| `{name}` |")]
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        assert cells[1] == "`false`" and len(cells[2]) > 100 and not {chr(8212), chr(8211)} & set(row), name
+        assert cells[1] == f"`{str(default).lower()}`" and len(cells[2]) > 100 and not {chr(8212), chr(8211)} & set(row), name
         assert f"`{name}`" in section.split("Only the installation sets the rest:")[1].split("Set these in the file")[0], name
 
 # --- P31, Task 12d: the messages that are followed up (design of 7 December 2026, rows 4.39 to 4.41 of its table) ---
@@ -477,7 +490,7 @@ def test_follow_up_messages_is_left_out_of_a_dump_while_off_and_in_it_when_on(tm
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "follow_up_messages" not in defaults.model_dump(mode="json") and "follow_up_messages" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"follow_up_messages": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["follow_up_messages"] is True and names[names.index("supplier_emails") + 1] == "follow_up_messages"
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8")) | {"follow_up_messages": True}),
@@ -524,7 +537,7 @@ def test_combined_lines_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp_pa
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "combined_lines" not in defaults.model_dump(mode="json") and "combined_lines" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"combined_lines": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["combined_lines"] is True and names[names.index("reader") + 1:names.index("reader") + 3] == ["combined_lines", "model"]
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     path = tmp_path / "settings.json"
@@ -587,7 +600,7 @@ def test_templates_after_service_failure_is_left_out_of_a_dump_while_off_and_in_
     assert "templates_after_service_failure" not in defaults.model_dump(mode="json")
     assert "templates_after_service_failure" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"templates_after_service_failure": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["templates_after_service_failure"] is True and names[names.index("reader") + 1] == "templates_after_service_failure"
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
@@ -650,7 +663,7 @@ def test_reread_missing_lines_is_left_out_of_a_dump_while_off_and_in_it_when_on(
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "reread_missing_lines" not in defaults.model_dump(mode="json") and "reread_missing_lines" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"reread_missing_lines": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["reread_missing_lines"] is True and names[names.index("reader") + 1] == "reread_missing_lines"
     path = tmp_path / "settings.json"
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
@@ -711,9 +724,9 @@ def test_body_as_confirmation_is_left_out_of_a_dump_while_off_and_in_it_when_on(
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "body_as_confirmation" not in defaults.model_dump(mode="json") and "body_as_confirmation" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"body_as_confirmation": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["body_as_confirmation"] is True and names[names.index("reader") + 1] == "body_as_confirmation"
-    assert not {"scan_reading", "pack_size_conversion"} & dumped.keys()
+    assert "pack_size_conversion" not in dumped
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8")) | {"body_as_confirmation": True}),
                     encoding="utf-8")
@@ -775,7 +788,7 @@ def test_proven_by_amounts_is_left_out_of_a_dump_while_off_and_in_it_when_on(tmp
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "proven_by_amounts" not in defaults.model_dump(mode="json") and "proven_by_amounts" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"proven_by_amounts": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["proven_by_amounts"] is True and names[names.index("reader") + 1:names.index("reader") + 3] == ["proven_by_amounts", "model"]
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     path = tmp_path / "settings.json"
@@ -834,7 +847,7 @@ def test_stuck_files_to_review_is_left_out_of_a_dump_while_off_and_in_it_when_on
     defaults = load_settings(Path("aid/settings.example.json"))
     assert "stuck_files_to_review" not in defaults.model_dump(mode="json") and "stuck_files_to_review" not in defaults.model_dump_json()
     dumped = defaults.model_copy(update={"stuck_files_to_review": True}).model_dump(mode="json")
-    names = list(dumped)
+    names = [name for name in dumped if name != "scan_reading"]                  # always in a dump
     assert dumped["stuck_files_to_review"] is True and names[names.index("reader") + 1:names.index("reader") + 3] == ["stuck_files_to_review", "model"]
     example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
     path = tmp_path / "settings.json"
@@ -870,3 +883,42 @@ def test_the_manual_names_stuck_files_to_review_in_the_table_of_section_3_2():
     assert cells[1] == "`false`" and len(cells[2]) > 200 and not {chr(8212), chr(8211)} & set(row)
     assert "three passes" in cells[2] and "review item" in cells[2] and "passes" in cells[2] and "as before" in cells[2]
     assert "`stuck_files_to_review`" in section.split("Only the installation sets the rest:")[1].split("Set these in the file")[0]
+
+
+# --- standard charges (aid/charges.py): a carriage or packing line the order lacks is taken over without a question ---
+
+def test_the_standard_charge_settings_are_off_by_default_with_a_word_list():
+    """standard_charges is off, standard_charge_words holds the default words of aid/charges.py (Dutch, English, German and French) and
+    standard_charge_max is none, which means always (the owner's word)."""
+    from aid.charges import DEFAULT_WORDS
+    defaults = load_settings(Path("aid/settings.example.json"))
+    assert defaults.standard_charges is False and defaults.standard_charge_max is None
+    assert tuple(defaults.standard_charge_words) == DEFAULT_WORDS and {"carriage", "vracht", "versand", "emballage"} <= set(defaults.standard_charge_words)
+
+
+def test_the_standard_charge_settings_leave_a_dump_and_a_file_as_they_were_while_untouched(tmp_path):
+    """Untouched, none of the three is in a dump, so that the audit record and the freeze record of a case are what they were; a changed
+    one is in it, and a file that sets one reads back, and is written back to what it was when it is put back."""
+    defaults = load_settings(Path("aid/settings.example.json"))
+    assert not {"standard_charges", "standard_charge_words", "standard_charge_max"} & set(defaults.model_dump(mode="json"))
+    assert "standard_charge" not in defaults.model_dump_json()
+    changed = defaults.model_copy(update={"standard_charges": True, "standard_charge_words": ["hafen"], "standard_charge_max": Decimal("50")})
+    dumped = changed.model_dump(mode="json")
+    assert dumped["standard_charges"] is True and dumped["standard_charge_words"] == ["hafen"] and dumped["standard_charge_max"] == "50"
+    example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps(example | {"standard_charges": True, "standard_charge_max": "50"}), encoding="utf-8")
+    assert load_settings(path).standard_charges is True and load_settings(path).standard_charge_max == Decimal("50")
+    assert update_settings_file(path, {"standard_charges": False, "standard_charge_max": None}).standard_charges is False
+    assert json.loads(path.read_text(encoding="utf-8")) == example | {"standard_charge_max": None}      # a key that was set stays
+
+
+@pytest.mark.parametrize("name,value", [("standard_charges", "sometimes"), ("standard_charge_words", "carriage"), ("standard_charge_max", "lots"),
+                                        ("standard_charge_max", "-5")])
+def test_the_standard_charge_settings_of_the_wrong_kind_are_refused_by_their_name(tmp_path, name, value):
+    example = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps(example | {name: value}), encoding="utf-8")
+    with pytest.raises(SettingsInvalid) as refused:
+        read_settings(path)
+    assert refused.value.fields == [name]

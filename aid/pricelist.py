@@ -179,6 +179,7 @@ from pydantic import BaseModel
 from aid.case import load_case, names_a_folder
 from aid.execution.ops import WriteOp
 from aid.execution.writer import PreparedWriter, WriteLog, WriteLogEntry, Writer, WriterError
+from aid.patient_replace import patient_replace
 from aid.schema import normalize_basis, normalize_date, normalize_number, normalize_unit
 from aid.settings import load_settings
 
@@ -895,10 +896,13 @@ class Compared(NamedTuple):
     outcomes: dict[str, int]                     # how many rows had each outcome: "changes", or the reason a row was passed over
     on_list: int                                 # how many price changes stood on the list "In Exact invoeren" after the press
     table: str                                   # the saved table, relative to the cases root: "pricelists/<day>/comparison_<...>.csv"
+    copy: str = ""                               # the copy of the list, relative to the cases root, with the setting keep_pricelist_copy; else ""
+    converted: dict | None = None                # when the buyer asked to convert prices per another quantity: article -> [printed price, basis]
 
 
 def note_compared(cases_root: Path, supplier: str, list_file: Path, columns: dict[str, str], result: ImportResult, on_list: int,
-                  headers: list[str], rows: list[list[str]], now: datetime) -> Compared:
+                  headers: list[str], rows: list[list[str]], now: datetime, copy: str = "",
+                  converted: dict | None = None) -> Compared:
     """Save and log one price list put on the list at `now`, also one that changes no price: the table the page showed (`headers`
     and `rows`) as <cases_root>/pricelists/<day>/comparison_<YYYYmmddTHHMMSS>_<8 hex>.csv, cut at semicolons, in UTF-8 with a byte
     order mark, so that Excel opens it as the page showed it, written whole or not at all; then one line in
@@ -916,10 +920,15 @@ def note_compared(cases_root: Path, supplier: str, list_file: Path, columns: dic
         outcomes[reason] = outcomes.get(reason, 0) + 1
     noted = Compared(now.isoformat(), supplier, Path(list_file).name, hashlib.sha256(Path(list_file).read_bytes()).hexdigest(),
                      f"{CASE_PREFIX}{supplier}_{now:%Y%m%dT%H%M%S}", columns.get("price", ""), dict(columns), outcomes, on_list,
-                     table.relative_to(Path(cases_root)).as_posix())
+                     table.relative_to(Path(cases_root)).as_posix(), copy, converted or None)
     from aid.messaging import _append_line           # imported here, as the list's module is: it loads much this module never needs
     with _STORING:
-        _append_line(Path(cases_root) / PRICELISTS_FOLDER / RECORD_FILE, json.dumps(noted._asdict(), ensure_ascii=False))
+        line = noted._asdict()
+        if not noted.copy:                           # a record line stays what it was while no copy is kept
+            del line["copy"]
+        if not noted.converted:                      # likewise while nothing was converted
+            del line["converted"]
+        _append_line(Path(cases_root) / PRICELISTS_FOLDER / RECORD_FILE, json.dumps(line, ensure_ascii=False))
     return noted
 
 
@@ -940,7 +949,8 @@ def compared(cases_root: Path) -> list[Compared]:
                 continue
             if not (all(isinstance(value, str) for value in (one.supplier, one.file, one.sha256, one.list_id, one.price_column, one.table))
                     and all(isinstance(value, str) for pair in one.columns.items() for value in pair)
-                    and all(isinstance(key, str) and type(count) is int for key, count in one.outcomes.items()) and type(one.on_list) is int):
+                    and all(isinstance(key, str) and type(count) is int for key, count in one.outcomes.items()) and type(one.on_list) is int
+                    and isinstance(one.copy, str)):
                 continue
             found.append(one)
         except (ValueError, TypeError, AttributeError):
@@ -1046,8 +1056,9 @@ def _articles_file(cases_root: Path) -> Path:
 
 def _write_whole(path: Path, data: dict | bytes) -> None:
     """Write data to `path`, as JSON or, for bytes, as they are (a file put back as it was), whole or not at all: to a temporary
-    file with a name of its own beside it, which then replaces the file. The folder is made when it is missing; a write that fails
-    removes the temporary file and leaves the file as it was."""
+    file with a name of its own beside it, which then replaces the file. A rename that the system refuses for a moment, as Windows does
+    when a virus scanner or the spreadsheet program holds the file, is tried again for about 2 seconds (aid/patient_replace.py). The
+    folder is made when it is missing; a write that fails removes the temporary file and leaves the file as it was."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
@@ -1057,7 +1068,7 @@ def _write_whole(path: Path, data: dict | bytes) -> None:
         else:
             with os.fdopen(handle, "w", encoding="utf-8") as f:
                 f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-        os.replace(temporary, path)
+        patient_replace(temporary, path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise

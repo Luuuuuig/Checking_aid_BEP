@@ -38,7 +38,9 @@ gelezen. Open het tabblad om te zien wat er nog in te voeren is: <link>" ("The l
 see what is still to enter: <link>"). While the runner cannot read the work mailbox because the Microsoft sign-in has
 lapsed (aid/runner.py), one line under the title, before the blocks, says so: "Postvak niet verbonden: meld u opnieuw aan op het
 tabblad Instellingen, onder Postvak en AI" ("Mailbox not connected: sign in again on the Settings tab, under Mailbox and AI").
-While Microsoft 365 Copilot, the AI service, fails (it refused, could not be reached, or its sign-in has lapsed), a line after it
+Case folders whose case.json, result or audit record cannot be read (aid/runner.py, _look_through) are one line of their own, with
+their case ids and what to do: "Onleesbaar en daarom niet in de lijst: <ids>. Geef het document nog eens aan de assistent: het staat
+in inbox/processed." While Microsoft 365 Copilot, the AI service, fails (it refused, could not be reached, or its sign-in has lapsed), a line after it
 names the error and the number of cases waiting for Copilot: "Copilot werkt niet (<error>): 2 zaken wachten erop; meld u aan voor
 Copilot of test Copilot op het tabblad Instellingen, onder Postvak en AI". Both lines name the place of the buttons, because the
 settings tab keeps them in its part "Postvak en AI" (aid/review/page.py). The documents that Copilot could not read while it read
@@ -77,11 +79,14 @@ from pydantic import BaseModel
 from aid.comparison import Flag, Uncompared
 from aid.execution.ops import WriteOp
 from aid.execution.writer import WriteLogEntry, read_before
+from aid.case import load_case
 from aid.messaging import QUESTIONS, Mailer, Message, SentRecord
+from aid.messaging.sentences import asked_templates, quoted_prices
 from aid.pipeline import SENT, CaseResult, ReviewItem
 from aid.pipeline import _WORDS as _CASE_WORDS, _digest_line
 from aid.readers.copilot_client import NO_TEXT_LAYER
 from aid.review.hand_list import TAB
+from aid.review import contact
 from aid.review.i18n import STRINGS, reason_label
 from aid.review.intake import SKIPPED
 from aid.routing import findings_by_id
@@ -90,7 +95,7 @@ from aid.tryout_mark import case_is_tryout
 
 SUBJECT_PREFIX = "[Inkoopassistent]"             # the same in both languages: the Power Automate flow matches it
 DIGEST = "digest"                                # the template of the digest's message, and the start of its case id
-_AMOUNTS = ("po_line_price", "article_price", "po_line_quantity")      # the kinds whose values take the decimal sign of the language
+_AMOUNTS = ("po_line_price", "article_price", "po_line_quantity", "po_line_add")      # the kinds whose values take the decimal sign of the language
 _YOURS = ("attach_document", "detach_document", "set_status")  # prepared, but on no list yet: the buyer does them in Exact himself
 _WRITE_NAME = re.compile(r" \((?:write: )?rule R\d+[^)]*\)")    # the pipeline's name of a write in a reason, " (rule R04, po_line_price,
                                                             # line 1)", and in the error of a case, " (write: rule R04, ...)"
@@ -103,9 +108,16 @@ _WORDS = {
            "failed": "Mislukt", "skipped": "Overgeslagen", "nothing": "Er zijn geen zaken behandeld en geen bestanden overgeslagen.",
            "to_enter_one": "In Exact in te voeren: 1 wijziging. Open het tabblad In Exact invoeren: {link}",
            "to_enter_many": "In Exact in te voeren: {n} wijzigingen. Open het tabblad In Exact invoeren: {link}",
+           "to_enter_with_attach": ("In Exact in te voeren: {changes} en {confirmations} om bij te voegen. Open het tabblad In Exact "
+                                    "invoeren: {link}"),
+           "to_attach_only": "In Exact bij te voegen: {confirmations}. Open het tabblad In Exact invoeren: {link}",
+           "changes_one": "1 wijziging", "changes_many": "{n} wijzigingen",
+           "confirmations_one": "1 bevestiging", "confirmations_many": "{n} bevestigingen",
            "to_enter_unread": ("De lijst In Exact invoeren kon niet worden gelezen. Open het tabblad om te zien wat er nog in te voeren is: "
                                "{link}"),
            "mailbox": "Postvak niet verbonden: meld u opnieuw aan op het tabblad Instellingen, onder Postvak en AI",
+           "damaged": ("Onleesbaar: {ids}. Geef het document nog eens aan de assistent: het staat in inbox/processed. De assistent "
+                       "controleert het dan vanaf het begin, ook als de zaak al was afgehandeld."),
            "copilot": ("Copilot werkt niet ({error}): {waiting}; meld u aan voor Copilot of test Copilot op het tabblad Instellingen, "
                        "onder Postvak en AI"),
            "copilot_one": "1 zaak wacht erop", "copilot_many": "{n} zaken wachten erop",
@@ -114,18 +126,25 @@ _WORDS = {
            "undo": "ongedaan maken", "open": "beoordelen", "status": {"prepared": "(voorbereid)", "failed": "(mislukt)"},
            "yours": "(zelf in Exact doen)", "yours_count": "{n} in Exact zelf te doen", "tryout": "(proefdocument)",
            "line": "regel", "lines": "regels", "of_document": "van het document", "unknown": "onbekend", "empty": "leeg", "decimal": ",",
-           "kinds": {"po_line_price": "prijs", "po_line_date": "levertijd", "po_line_quantity": "aantal", "article_price": "artikelprijs",
-                     "attach_document": "bijlage", "detach_document": "bijlage", "set_status": "status"},
-           "fields": {"price": "prijs", "quantity": "aantal", "unit": "eenheid", "delivery_date": "levertijd",
+           "missing_doc": "niet op het document", "language": "nl",
+           "kinds": {"po_line_price": "prijs", "po_line_date": "leverdatum", "po_line_quantity": "aantal", "article_price": "artikelprijs",
+                     "po_line_add": "regel toevoegen", "attach_document": "bijlage", "detach_document": "bijlage", "set_status": "status"},
+           "fields": {"price": "prijs", "quantity": "aantal", "unit": "eenheid", "delivery_date": "leverdatum",
                       "line_presence": "ontbrekende of extra regel", "required_info": "vereiste gegevens"},
            "questions": {"quantity_unit": "aantal of eenheid", "line_missing_extra": "ontbrekende of extra regel",
-                         "missing_info": "ontbrekende gegevens"}},
+                         "missing_info": "ontbrekende gegevens", "point_other": "vraag over een afwijking"}},
     "en": {"digest": "Daily digest", "handled": "Handled cases", "review": "Waiting for you", "waiting": "Question sent to the supplier",
            "failed": "Failed", "skipped": "Skipped", "nothing": "No cases were handled and no files were skipped.",
            "to_enter_one": "To enter in Exact: 1 change. Open the tab Enter in Exact: {link}",
            "to_enter_many": "To enter in Exact: {n} changes. Open the tab Enter in Exact: {link}",
+           "to_enter_with_attach": "To enter in Exact: {changes} and {confirmations} to attach. Open the tab Enter in Exact: {link}",
+           "to_attach_only": "To attach in Exact: {confirmations}. Open the tab Enter in Exact: {link}",
+           "changes_one": "1 change", "changes_many": "{n} changes",
+           "confirmations_one": "1 confirmation", "confirmations_many": "{n} confirmations",
            "to_enter_unread": "The list Enter in Exact could not be read. Open the tab to see what is still to enter: {link}",
            "mailbox": "Mailbox not connected: sign in again on the Settings tab, under Mailbox and AI",
+           "damaged": ("Unreadable: {ids}. Give the document to the assistant again: it is in inbox/processed. The assistant then "
+                       "checks it from the start, also when the case was already closed."),
            "copilot": ("Copilot is not working ({error}): {waiting}; sign in for Copilot or test Copilot on the Settings tab, under "
                        "Mailbox and AI"),
            "copilot_one": "1 case waits for it", "copilot_many": "{n} cases wait for it",
@@ -134,12 +153,13 @@ _WORDS = {
            "undo": "undo", "open": "review", "status": {"prepared": "(prepared)", "failed": "(failed)"},
            "yours": "(do it in Exact yourself)", "yours_count": "{n} to do in Exact yourself", "tryout": "(try-out document)",
            "line": "line", "lines": "lines", "of_document": "of the document", "unknown": "unknown", "empty": "empty", "decimal": ".",
+           "missing_doc": "not on the document", "language": "en",
            "kinds": {"po_line_price": "price", "po_line_date": "delivery date", "po_line_quantity": "quantity", "article_price": "article price",
-                     "attach_document": "attachment", "detach_document": "attachment", "set_status": "status"},
+                     "po_line_add": "add line", "attach_document": "attachment", "detach_document": "attachment", "set_status": "status"},
            "fields": {"price": "price", "quantity": "quantity", "unit": "unit", "delivery_date": "delivery date",
                       "line_presence": "missing or extra line", "required_info": "required information"},
            "questions": {"quantity_unit": "quantity or unit", "line_missing_extra": "missing or extra line",
-                         "missing_info": "missing information"}}}
+                         "missing_info": "missing information", "point_other": "question about a difference"}}}
 
 
 class Digest(BaseModel):
@@ -197,21 +217,38 @@ def digest_due(now: datetime, last_sent: datetime | None, settings: Settings) ->
 
 def build_digest(results: list[CaseResult], skipped: list[tuple[str, str]], settings: Settings, period: date,
                  mailbox_lapsed: bool = False, copilot_down: tuple[str, int] | None = None, copilot_refused: int = 0,
-                 to_enter: int | None = 0) -> Digest:
+                 to_enter: int | None = 0, damaged: list[str] | None = None, to_attach: int = 0, extra_notes: list[str] = ()) -> Digest:
     """The digest of the day `period` from the results of its cases and the skipped files, (name, reason) pairs, in the language of
     the settings (see the module docstring), with the line of the changes to enter in Exact while to_enter, their number, is not 0,
     or the line that the list could not be read when to_enter is None, the line on the work mailbox when its sign-in has lapsed, the
     line on Copilot, (its error, the number of cases waiting for it), when it fails, and the line on the documents Copilot could not
-    read while it read others, their number."""
+    read while it read others, their number, and the line of the case folders the runner could not read (`damaged`, their ids) with
+    what the buyer does: give the document to the aid again; and the sentences of extra_notes (aid/review/attention.py: a mailbox that
+    cannot be read, a settings file with a slip, a disk that is nearly full), each a line of its own after the others. With to_attach
+    confirmations waiting to be attached in Exact (the try-outs left out) the line of the changes names them too, "In Exact in te voeren:
+    2 wijzigingen en 3 bevestigingen om bij te voegen.", and it is there on a day without changes: "In Exact bij te voegen: 3
+    bevestigingen.". While help_contact is set, its sentences name that person in place of the researcher and a line "Hulp: ..." ends
+    the notes."""
+    contact.use(settings.help_contact)          # who helps, named in the sentences of this digest and in a line of its own
     words = _WORDS[settings.language]
     notes: list[_Line] = []
-    if to_enter is None or to_enter:
-        key = "to_enter_unread" if to_enter is None else "to_enter_one" if to_enter == 1 else "to_enter_many"
-        before, _, after = words[key].partition("{link}")
+    if to_enter is None or to_enter or to_attach:
+        if to_enter is None:
+            template = words["to_enter_unread"]
+        elif to_attach:
+            confirmations = words["confirmations_one" if to_attach == 1 else "confirmations_many"].format(n=to_attach)
+            changes = words["changes_one" if to_enter == 1 else "changes_many"].format(n=to_enter)
+            template = (words["to_enter_with_attach" if to_enter else "to_attach_only"].replace("{confirmations}", confirmations)
+                        .replace("{changes}", changes))
+        else:
+            template = words["to_enter_one" if to_enter == 1 else "to_enter_many"]
+        before, _, after = template.partition("{link}")
         link = list_link(settings)
         notes.append([before.format(n=to_enter), _Link(link, link), after])
     if mailbox_lapsed:
         notes.append([words["mailbox"]])
+    if damaged:
+        notes.append([words["damaged"].format(ids=", ".join(damaged))])
     if copilot_down is not None:
         error, waiting = copilot_down
         cases = words["copilot_one"] if waiting == 1 else words["copilot_many"].format(n=waiting)
@@ -220,6 +257,9 @@ def build_digest(results: list[CaseResult], skipped: list[tuple[str, str]], sett
         documents = words["document_one"] if copilot_refused == 1 else words["documents_many"].format(n=copilot_refused)
         again = "it is" if copilot_refused == 1 else "they are"
         notes.append([words["copilot_refused"].format(documents=documents, again=again)])
+    notes += [[text] for text in extra_notes]
+    if settings.help_contact:
+        notes.append([STRINGS[settings.language]["help_chip"].format(contact=settings.help_contact)])
     title = f"{words['digest']} {period:%d-%m-%Y}"
     made_up = {result.case_id for result in results if case_is_tryout(settings.cases_root, result.case_id)}      # the cases of try-outs
     blocks = [(words["handled"], [_handled(result, settings, words, result.case_id in made_up) for result in results]),
@@ -259,11 +299,16 @@ def _case_line(result: CaseResult, settings: Settings, words: dict) -> str:
     yours = sum(1 for entry in result.write_entries if _yours(entry))
     if not yours:
         return result.digest_line
+    said = ""                                     # linked_confirmations: the case file says that another line stands on another case
+    if settings.linked_confirmations:
+        full = _digest_line(None if result.case_id.startswith("unknown_") else result.case_id.partition("_")[0], result.supplier, result.status,
+                            result.write_entries, settings.language, "confirmation")
+        said = result.digest_line[len(full):] if result.digest_line.startswith(full) else ""
     po_number = result.case_id.partition("_")[0]
     cart = result.digest_line.startswith(tuple(f"{case_words['cart']} " for case_words in _CASE_WORDS.values()))
     line = _digest_line(None if po_number == "unknown" else po_number, result.supplier, result.status,
                         [entry for entry in result.write_entries if not _yours(entry)], settings.language, "cart" if cart else "confirmation")
-    return f"{line.removesuffix(', ' + _CASE_WORDS[settings.language]['none'])}, {words['yours_count'].format(n=yours)}"
+    return f"{line.removesuffix(', ' + _CASE_WORDS[settings.language]['none'])}, {words['yours_count'].format(n=yours)}{said}"
 
 
 def _yours(entry: WriteLogEntry) -> bool:
@@ -277,7 +322,9 @@ def _write(entry: WriteLogEntry, case_id: str, settings: Settings, words: dict, 
     was prepared says that the buyer does it in Exact himself, and any write a try-out's case prepared says "(proefdocument)"."""
     op = entry.op
     text = " ".join(part for part in (words["kinds"].get(op.kind, op.kind), _changed(op, words)) if part)
-    if entry.previous is not None or entry.new is not None:
+    if op.kind == "po_line_add":                 # a new line has no value before it: its description and its amount
+        text += f": {_value(entry.new, op.kind, words)}"
+    elif entry.previous is not None or entry.new is not None:
         # a write made in a system into a field that was empty then says so, as the tab and the put-back do
         before = words["empty"] if entry.status == "done" and read_before(entry) == "empty" else _value(entry.previous, op.kind, words)
         text += f": {before} → {_value(entry.new, op.kind, words)}"
@@ -292,6 +339,8 @@ def _write(entry: WriteLogEntry, case_id: str, settings: Settings, words: dict, 
 
 def _changed(op: WriteOp, words: dict) -> str:
     """What a write changed besides its field: the article, else the PO line ("regel 1"), else the file it attached or detached."""
+    if op.description:
+        return op.description
     if op.article_code:
         return op.article_code
     if op.line_id:
@@ -304,17 +353,34 @@ def _value(value: str | None, kind: str, words: dict) -> str:
     with the decimal sign of the language."""
     if value is None:
         return words["unknown"]
+    if kind == "po_line_date":
+        return _value_of(value, "delivery_date", words, words["language"])
     return value.replace(".", words["decimal"]) if kind in _AMOUNTS else value
 
 
 def _in_review(result: CaseResult, settings: Settings, words: dict, tryout: bool = False) -> _Item:
     """A case in review: the case and its review link, and a line per review item under it."""
     findings = findings_by_id(result.findings) if result.findings is not None else {}
+    quoted = _quoted(result, settings)
     return _Item([f"{_case(result, words, tryout)}: ", _Link(words["open"], review_link(settings, result.case_id))],
-                 [[_review_item(item, findings, words, settings.language)] for item in result.review_items if not item.settled])
+                 [[_review_item(item, findings, words, settings.language, quoted)] for item in result.review_items if not item.settled])
 
 
-def _review_item(item: ReviewItem, findings: dict[str, Flag | Uncompared], words: dict, language: str) -> str:
+def _quoted(result: CaseResult, settings: Settings) -> dict[str, str]:
+    """By finding id, the price the confirmation prints for each price difference of the case that is not simply the price per the
+    order's basis (sentences.quoted_prices), from the case's records; nothing for a price that cannot be told from them."""
+    if result.findings is None or not any(flag.field == "price" for flag in result.findings.flags):
+        return {}
+    try:
+        from aid.review.facts_data import load_data            # imported here: the review modules import the pipeline, which imports this one
+        data = load_data(load_case(settings.cases_root, result.case_id))
+        return {flag.flag_id: text for flag in result.findings.flags
+                for text in quoted_prices([flag], data.po_lines, data.compared, None, None, settings.language).values()}
+    except Exception:                                          # the digest then shows the values of the result
+        return {}
+
+
+def _review_item(item: ReviewItem, findings: dict[str, Flag | Uncompared], words: dict, language: str, quoted: dict[str, str]) -> str:
     """A review item: its reason by the review page's label in the language, else its first line, then its field and the lines of
     its finding when they are known: the PO's lines, or the document's when the PO has none (an extra line)."""
     known = [words["fields"].get(item.field, item.field)] if item.field is not None else []
@@ -324,13 +390,40 @@ def _review_item(item: ReviewItem, findings: dict[str, Flag | Uncompared], words
     elif finding is not None and finding.doc_line_ids:
         known.append(f"{_lines(finding.doc_line_ids, words)} {words['of_document']}")
     label = reason_label(next(iter((item.reason or "").splitlines()), ""), STRINGS[language])    # as the page labels the reason
-    return (label or _shown(item.reason)) + (f" ({', '.join(known)})" if known else "")
+    return (label or _shown(item.reason)) + (f" ({', '.join(known)})" if known else "") + _values(item, words, language, quoted.get(item.finding_id))
+
+
+def _values(item: ReviewItem, words: dict, language: str, quoted: str | None = None) -> str:
+    """The values of a review item behind its reason: ": 12,50 → 14,00", the purchase order's first. A price and a quantity have the
+    decimal sign of the language, a delivery date is written as the page writes it (a day, a week with its days, a range of days);
+    with the order's value only, ": 12,50 → niet op het document"; with the document's only, its value; none, nothing. Only what the
+    item holds: never a threshold or the limit. `quoted`, the price the confirmation prints (_quoted), stands for the value of the
+    document: "12,50 → 12,50 per 100 st (0,125 per st)"."""
+    shown = [_value_of(value.value if value is not None and value.value is not None else (value.text if value is not None else None),
+                       item.field, words, language) for value in (item.po_value, item.doc_value)]
+    po, doc = shown
+    doc = quoted or doc
+    if po and doc:
+        return f": {po} → {doc}"
+    return f": {po} → {words['missing_doc']}" if po else f": {doc}" if doc else ""
+
+
+def _value_of(text: str | None, field: str | None, words: dict, language: str) -> str:
+    """One value of a review item as the digest shows it ("" for none); see _values."""
+    if not text:
+        return ""
+    if field in ("price", "quantity"):
+        return text.replace(".", words["decimal"])
+    if field == "delivery_date":
+        from aid.review.hand_list import _day_or_week
+        return (" t/m " if language == "nl" else " to ").join(_day_or_week(part, language) for part in text.split("/"))
+    return text
 
 
 def _waiting(result: CaseResult, words: dict, tryout: bool = False) -> _Item:
     """A case that waits for the supplier: the case, with the template of each of its questions that was sent, in words, each
     template once whatever the number of attempts (a close that could not send records a message not sent)."""
-    templates = dict.fromkeys(message.get("template") for message in result.messages if message.get("status") == SENT)
+    templates = dict.fromkeys(template for message in result.messages if message.get("status") == SENT for template in asked_templates(message))
     asked = [words["questions"].get(template, template) for template in templates if template in QUESTIONS]
     return _Item([_case(result, words, tryout) + (f": {', '.join(asked)}" if asked else "")], [])
 

@@ -288,10 +288,10 @@ the redesign (plan of 4 December 2026, Task 5) adds a third, the hidden style el
 filled by files_words_styled of _files_tab; it stands in the head, since the page library builds a tab's content only once the
 tab is opened, and it is not made on a public share link nor without a settings file, where no tab offers a drop zone.
 
-The page has five tabs in one gr.Tabs (its class page-tabs), each with an id: "Beoordelen" (REVIEW_TAB, "beoordelen"), "In Exact
-invoeren" (hand_list.TAB, "invoeren"), "Prijslijst" (pricelist_page.TAB, "prijslijst"), "Bestanden" (FILES_TAB, "bestanden") and
-"Instellingen" (SETTINGS_TAB, "instellingen"). The query tab=invoeren, the link of the digest's line of the changes to enter
-(aid/notify.py, list_link), selects the second tab when the page opens; any other value of tab selects nothing.
+The page has six tabs in one gr.Tabs (its class page-tabs), each with an id: "Beoordelen" (REVIEW_TAB, "beoordelen"), "In Exact
+invoeren" (hand_list.TAB, "invoeren"), "Overzicht" (overview_tab.TAB, "overzicht"), "Prijslijst" (pricelist_page.TAB, "prijslijst"),
+"Bestanden" (FILES_TAB, "bestanden") and "Instellingen" (SETTINGS_TAB, "instellingen"). The query tab=invoeren, the link of the digest's
+line of the changes to enter (aid/notify.py, list_link), selects the second tab when the page opens; any other value of tab selects nothing.
 
 The tab "In Exact invoeren" lists what the buyer enters in Exact by hand: the open changes of <cases_root>/prepared
 (aid/execution/by_hand.py), as aid/review/hand_list.py shows them: the rows of the purchase orders, by order, each named
@@ -329,6 +329,18 @@ nothing and gives neither the rows, the note nor the blocks, so that what the bu
 the list on screen does not hold (none of their entry ids stands in a row the last read showed), a line under the intro says how
 many ("Er zijn 2 nieuwe wijzigingen bijgekomen: druk op Lijst vernieuwen."), which goes when the list on screen is read again: the
 tab selected, "Lijst vernieuwen", the language switch and each press of the tab (hand_new_cleared).
+With the switch hand_helpers on (aid/settings.py, the settings tab "Extra functies") the table of the open changes, the choice of a group
+and the table of the confirmations give way to one list of blocks, one per order (aid/review/order_blocks.py draws it in the table's
+place, hand_table_drawn gives it; its style and script are in aid/review/order_blocks_look.py): the steps of a block are ticked
+through the same hidden group, the two steps of a confirmation (attaching it, setting the status) with the values "attach:<entry id>"
+and "status:<entry id>", marked in <cases_root>/prepared/attach_marks.jsonl (aid/execution/attach_marks.py), never in marks.jsonl. The
+tab's label counts the open changes and the open steps; the handled rows hold the ticked steps; the ready PDFs are kept in
+<cases_root>/prepared/bijvoegen (aid/execution/attach_folder.py, brought in line whenever the blocks are drawn and by the runner),
+"Map openen" opens it on Windows (folder_opened); "Laatste keer terugnemen" (last_undone) takes back what the last press of
+this browser session wrote (marked keeps it in last_pressed), by reopen for a change and attach_marks.reopen for a step.
+A press marks all its rows with one read and one write (by_hand.mark_many, attach_marks.tick) and names every ticked row it did not
+note, with what stands now (aid/review/hand_missed.py). The page's script sets the hidden group to the whole list of ticked values in
+one event, through the hidden text box hand-rows-set.
 A mark is a line of <cases_root>/prepared/marks.jsonl, at the time of the clock of the page's Deps; nothing else is written, so a
 case's result, its write log, its dispositions and prepared_changes.csv stay as they are. A list that cannot be read (another program
 holds a file of it, or any other error) leaves the rows as they were, with the label "In Exact invoeren (?)" and the note "Dit is niet
@@ -399,6 +411,17 @@ wijziging bij Afgehandelde wijziging." and writes nothing. Both sections are rea
 tab is selected, with "Lijst vernieuwen", when the language switches and after each press of the list's buttons; the two buttons
 show the list and the sections again.
 
+The tab "Overzicht" (aid/review/overview_tab.py builds it, aid/review/overview.py draws it, aid/unconfirmed.py and aid/changed_orders.py
+give its lists) shows what still waits for the buyer: the orders without a confirmation and the orders that changed after it, each line
+opening on a press into the e-mail to the supplier, to copy or to open in the buyer's own mail program (the assistant sends none of these
+messages), with the buyer's notes on it ("Ik heb deze verstuurd", "Geen bevestiging nodig", "Gezien", "Weer tonen") and a fold that leaves
+out the orders sent before a day. It is read when the tab is opened and never at the start of the page, a part that fails shows one line, and
+its label counts the orders that wait ("Overzicht (4)"). Above the two lists it finds a case of any age again (aid/review/overview_find.py:
+the case file of a pressed result, and for a case that "Beoordelen" has open the way to it there), and under them it suggests a fixed rule
+for what the buyer keeps deciding the same way (aid/review/overview_habits.py) and has two closed folds that count what the assistant did
+and the figures per supplier (aid/review/overview_figures.py). The module docstring of
+aid/review/overview_tab.py has the rest.
+
 The tab "Prijslijst" (_pricelist_tab; aid/review/pricelist_page.py has what it shows and writes, aid/pricelist.py the article prices)
 compares a supplier's price list with the purchase prices that Exact holds, and puts what changes on the list "In Exact invoeren"; the
 aid changes nothing in Exact. Its controls are fixed. While the columns of the export of articles are not set (the setting
@@ -416,7 +439,7 @@ stands under that row (removal_shown), never with the note of the export far low
 of csv)" with "Inkoopprijzen opnemen" (prices_filed), active only while a file is chosen, which stores the export's prices for its
 supplier (store_current: the supplier the export's supplier column names, else the supplier chosen, without whom nothing is stored)
 and leaves every other supplier's prices as they are, and a note of what was stored or why not; and, shown only for a supplier
-with stored prices, the price list: the field "Prijslijst (Excel, csv of pdf)", five column fields that offer the titles of the list's
+with stored prices, the price list: the field "Prijslijst (Excel, csv, pdf of scan)", five column fields that offer the titles of the list's
 first row and are filled from the columns kept for the supplier, else from the titles that equal the aid's own (pricelist_file_chosen),
 under them one line that says to point out the column for what a price is per when the list has one, "Bekijken"
 (pricelist_shown), the table of the list's rows with their outcomes, at most 320 px high, the count line, and "Op de lijst In
@@ -510,7 +533,7 @@ visibility (buyer_opened), and so does choosing the section "Uw regels" (own_par
 in the section "Koppeling met Exact"; a hidden field keeps what was typed into it, and a save while the file's test mode is off
 neither reads nor writes it (save_buyer). Above the four groups stands the control "Uiterlijk", which chooses the look of the page in
 this browser (aid/review/looks.py) and writes nothing into the settings file.
-"Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the six supplier
+"Leveranciers", whose label names it in place of its heading, which stays hidden: a table of every supplier the seven supplier
 settings name, and a form for one supplier, chosen from a dropdown, which fills the form, or added with its choice "Leverancier
 toevoegen", with "Leverancier opslaan" and "Leverancier verwijderen". Since the settings redesign of 3 December 2026 (Task 4) the
 buyer sees the table as a small piece of HTML (suppliers-table, suppliers_table_html), with a search on name and address above it
@@ -528,7 +551,7 @@ was filled with, and no other: a field the buyer changed wins over a change made
 is never written and not checked, and with no field changed nothing is written and the file keeps its modification time. A
 refused field writes nothing and is named by its label with its problem ("1.000" for a thousand is refused: a percentage and an
 amount take two decimals at most). After a save the fields show the values as the file now holds them. A supplier save builds
-the six supplier settings from the file as update_settings_file reads it inside its lock (aid/settings.py), so that two saves
+the seven supplier settings from the file as update_settings_file reads it inside its lock (aid/settings.py), so that two saves
 pressed at the same moment both land, and changes of a listed supplier only the values the buyer changed; a listed supplier's name
 is used as the file has it (also when another browser tab took the supplier out of the file meanwhile, so that the save adds it
 again under that name), a typed name trimmed. Three saves of a supplier write nothing and say why: a typed name that is
@@ -809,6 +832,7 @@ rail is, by assistant_status_followed); the lines stay in the page, hidden, as w
 has its answer beside it, and the log stands in a quiet box with its note under it.
 """
 import asyncio
+import functools
 import hashlib
 import io
 import itertools
@@ -822,47 +846,57 @@ import threading
 import time
 import warnings
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable, Collection, Mapping, Sequence
+from datetime import date, datetime, timedelta, timezone
 from html import escape, unescape
 from pathlib import Path
 from typing import NamedTuple, get_args
 
 from msal.oauth2cli.oauth2 import BrowserInteractionTimeoutError
 
+from aid import linked
+from aid.safe_mode import LINE_CHANGED, LINE_UNJUDGED, ROW_NOT_READ
 from aid.case import TEMPORARY, WORK, Case, load_case, names_a_folder, sha256_file, work_copy_folder
 from aid.connections.microsoft import COPILOT_SCOPES, MicrosoftAccount, SignInFailed, SignInNeeded, mail_scopes
 from aid.connections.secrets import KeyLook, LazySecretStore, SecretStore, StoreRefused, default_secrets_dir, work_tree_refusal
-from aid.execution import exact_route
-from aid.execution.by_hand import (ARTICLE_KIND, FIELDS, FOLDER, KINDS, Change, ListUnread, changes, mark, open_changes, place_of,
-                                   reopen)
+from aid.charges import TAKEN_OVER
+from aid.execution import attach_folder, attach_marks, exact_route
+from aid.execution.by_hand import (ARTICLE_KIND, FIELDS, FOLDER, KINDS, Change, ListUnread, changes, mark, mark_many, open_changes, place_of,
+                                   prepared_rows, reopen)
 from aid.execution.exact_route import WRITTEN, Outcome, Route
 from aid.execution.ops import WriteOp
 from aid.execution.writer import LOG_FILE as WRITE_LOG
 from aid.execution.writer import WriteLog, WriteLogEntry, WriterError, read_before
-from aid.messaging import TEST_MODE, FileMailer, Mailer, NoRoute
+from aid.messaging import REAPPROVAL, TEST_MODE, FileMailer, Mailer, NoRoute, ai_text, announcement
+from aid.comparison import Reason
+from aid.messaging.sentences import askable_reason, guess_language
 from aid.messaging import _append_line           # a line appended in one write, a line a crash cut off ended first
 from aid.messaging.microsoft_mailer import MicrosoftMailer, mailer_of
-from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, CaseResult, Deps, asked_by_the_run, supplier_address
+from aid.pipeline import LOOKS, NOT_SENT, RESULT_FILE, SENT, UNADDRESSED, CaseResult, Deps, asked_by_the_run, supplier_address
 from aid.po_store import PoStore
 from aid.pricelist import (NameRefused, NoArticle, also_held, current_prices, is_supplier_name, keep_columns, kept_columns, list_of,
                            note_compared, others_asking, remove_stored, store_current, stored_prices, supplier_named, with_others)
 from aid.readers.copilot_client import UNREACHABLE, CopilotClient, CopilotError
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import ReaderError
-from aid.readers.ocr_text import MIN_CONFIDENCE
+from aid.readers.ocr_text import MIN_CONFIDENCE, reads_scans
 from aid.readers.po_export import ExportRefused
-from aid.review import hand_list, intake, point_help, price_review, pricelist_page
+from aid.review import (done_notes, effects, exact_work, hand_list, hand_missed, intake, list_files, list_reading, list_scan, notes_view, order_blocks, order_blocks_look,
+                        point_facts, point_help, price_review, price_tiers, pricelist_page, size_facts)
 from aid.review import status as aid_status      # the module: the page has a status line of its own
-from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, _context,
-                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items)
-from aid.review.app import _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
+from aid.review.app import (CAPTURE_FILE, DECISIONS_FILE, DOUBT_CHOICES, CaseClosed, CaseSummary, Decision, EnteredValue, FlagRow, LineMark, NothingAsked, NotOnPage,
+                            _context,
+                            _pages, _saved_result, _summary, decide, load_case_view, marked_replaced, required_review_items, unsent_points)
+from aid.review.app import _decisions, _reading, _selected_version, _unpaired      # P25: the lines of a point of a line that could not be paired
 from aid.review.app import _cited                # where a value was read, as the view cites it
 from aid.routing import findings_by_id
 from aid.schema import DocLine, DocValue
 from aid.review.buyer_settings import (BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_FIELDS, changed_fields, parse, shown, supplier_changes, supplier_names,
                                        supplier_rows, supplier_shown, supplier_update, without_supplier)
-from aid.review.close import _records, checked_again, close_case, replaced, standing_decisions, undo, waiting_for_po
+from aid.messaging.working_days import wait_days
+from aid.review import ai_message, seen
+from aid.review.close import (_records, ask_now, charges_now, checked_again, close_case, outgoing_messages, replaced, standing_decisions, undo,
+                              waiting_for_po)
 from aid.review.exact_settings import FORM as EXACT_FORM
 from aid.review.exact_settings import (ARTICLE_FORM, EXPORT_FORM, MEANINGS, NO_COLUMN, PAGE_LINES, SLOTS, ArticlesTrial, ExportTrial, NotPdf,
                                        SampleUnreadable, Trial, article_label, articles_from_form, articles_headers, articles_rows,
@@ -871,21 +905,26 @@ from aid.review.exact_settings import (ARTICLE_FORM, EXPORT_FORM, MEANINGS, NO_C
                                        layout_from_form, line_headers, line_widths, page_lines, pattern_from, pattern_parts, reading_shown,
                                        refusal_text, sample_head, saved_articles, saved_export, saved_values, senders_from, state_lines,
                                        title_words, trial, typed_words)
+from aid.review.facts_data import load_data
 from aid.review.i18n import STRINGS, reason_label
 from aid.review.look import TONES
 from aid.review.placing import (Doubt, ItemCopies, ItemCopy, Likely, doubts, email_text, failed_unplaced, held, item_sender, likely_orders,
                                 option_label, option_reason, place_case, place_item)
-from aid.review.rail import chip_html, rail_marks, rail_style
+from aid.review import attention, contact, extras, extras_section, ready, setup_pages
+from aid.review.progress import quiet, where_waited
+from aid.review.rail import HELP_CHIP_JS, chip_html, help_chip_html, rail_marks, rail_style
 from aid.review.replies import Reply
 from aid.review.row_notes import PackNote, ScanNote, TotalNote
-from aid.settings import Settings, SettingsInvalid, WriteRouteSet, is_client_id, is_tenant_id, load_settings, read_settings, update_settings_file
+from aid.settings import (Settings, SettingsInvalid, WriteRouteSet, is_client_id, is_tenant_id, keep_last_working, load_settings, read_settings,
+                          update_settings_file)
+from aid.settings import slip as settings_slip
 from aid.sources.dropin import drop
 from aid.sources.mailbox import DOCUMENT_SUFFIXES, PROCESSED_FOLDER, _first_page_text, attachment_of
 from aid.sources.microsoft_mail import (GraphError, connection_of, folder_summary, forget_connection, forget_orders, list_folders, orders_connection_of,
                                         orders_on, trigger_on)
 from aid.tryout import (CART_CHANGES, CHANGES, TryoutRefused, as_compared, cart_link, checked_cart, checked_confirmation, file_name,
                         known_pos, made_from, write_cart)
-from aid.tryout_mark import TRYOUT_NOT_SENT, case_is_tryout, mark_for_writing, offers_tryouts
+from aid.tryout_mark import TRYOUT_NOT_SENT, case_is_tryout, mark_for_writing, offers_tryouts, tryout_case
 
 ANY_DOCUMENT = object()                          # item_placed's `filled_for` for a caller that names none (the browser always names one): not checked
 _REVIEW_ITEM = re.compile(r"RI\d+")              # the ids of the review items (aid/pipeline.py)
@@ -916,7 +955,7 @@ MAIL_STEPS = ("ids", "sign_in", "mailbox", "send", "read")             # the fiv
 _STATUS_CODE = re.compile(r"^[A-Za-z]+ refused: ([1-5][0-9]{2})\b")
 _LOG = logging.getLogger(__name__)
 # The label on the tab of each setting the tab writes, by which a refused field is named, never by its value: the eight of the mailbox,
-# the reader and the five of its two exploration services, the fourteen of the buyer's form, the six supplier settings by the heading of the suppliers, the three fields of the
+# the reader and the five of its two exploration services, the fourteen of the buyer's form, the seven supplier settings by the heading of the suppliers, the three fields of the
 # supplier form (the keys of with_supplier's problems), the layout of the purchase order and its senders of the block "Koppeling met
 # Exact", the three settings of the export of its part 2, the two of the export of articles of its part 3, and the test mode by its
 # switch at the end of that block.
@@ -926,15 +965,17 @@ FIELD_LABELS = {"ms_tenant_id": "settings_tenant", "ms_client_id": "settings_cli
                 "reader": "settings_ai_reader"} | {field: f"settings_field:{field}" for field in BUYER_FIELDS} | {
                 field: "settings_suppliers" for field in SUPPLIER_FIELDS} | {
                 "supplier_name": "settings_supplier_name", "supplier_email": "settings_supplier_email",
-                "supplier_lead_time": "settings_supplier_lead_time"} | {"po_layout": "exact_layout", "po_senders": "exact_field:senders"} | {
+                "supplier_lead_time": "settings_supplier_lead_time", "supplier_language": "settings_supplier_language"} | {"po_layout": "exact_layout", "po_senders": "exact_field:senders"} | {
                 "export_columns": "exact_export_columns", "export_decimal_comma": "exact_export_field:numbers",
                 "export_fill_down": "exact_export_field:fill_down", "test_mode": "tryout_switch"} | {
                 "article_columns": "exact_articles_columns", "article_decimal_comma": "exact_export_field:numbers"} | {
                 field: f"settings_ai_field:{field}" for field in ("azure_openai_endpoint", "azure_openai_deployment", "foundry_resource",
-                                                               "foundry_base_url", "foundry_deployment")}
+                                                               "foundry_base_url", "foundry_deployment")} | {
+                extra.setting: f"extra:{extra.setting}:label" for extra in extras.EXTRAS} | {
+                "standard_charge_words": "extra_words_label", "standard_charge_max": "extra_max_label", "help_contact": "help_contact_label"}
 NEW_SUPPLIER = "(new supplier)"                  # the value of "Leverancier toevoegen" in the dropdown of suppliers
 # The supplier form as "Leverancier toevoegen" fills it: what a new supplier's values are compared with.
-NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False, "price": False}
+NEW_FORM = {"name": NEW_SUPPLIER, "email": "", "lead_time": "", "review": False, "off": False, "incoterm": False, "price": False, "language": ""}
 # The groups of the buyer's form, top to bottom, each with its fields in the order of the page.
 BUYER_GROUPS = (("handled", ("price_pct", "price_abs", "lead_time_tolerance_days", "always_take_delivery_date", "first_cases_review")),
                 ("questions", ("ask_wait_working_days", "sender_as_supplier_address", "buyer_name")),
@@ -968,7 +1009,9 @@ _CHIPS = (("review", "attention"), ("failed", "problem"), ("look", "attention"),
 _TONE = {"review": "attention", "waiting_po": "waiting", "failed": "problem", "handled": "done", "copilot_wait": "waiting",
          "reading": "waiting", "waiting": "waiting", "closed_itself": "done", "closed_by_you": "done", "look": "attention", "looked": "done"}
 _PLACES = {"stopped": "assistant", "given_up": "assistant", "no_pass_ever": "assistant", "no_pass": "assistant", "store": "connections",
-           "lapsed": "connections", "copilot_down": "connections", "copilot_refused": "connections", "service_wait": "connections"}
+           "lapsed": "connections", "copilot_down": "connections", "copilot_refused": "connections", "service_wait": "connections",
+           "damaged": "assistant", "disk_low": "assistant", "mailbox_error": "connections", "orders_error": "connections",
+           "settings_unreadable": "assistant"}
 _SECTIONS = {"assistant": "assistent", "connections": "koppelingen"}
 _CLOSED = ("closed_itself", "closed_by_you")
 TICK_SECONDS = 30                                # how often the page reads the strip, the count and the case list again
@@ -1043,8 +1086,22 @@ def replies_html(replies: list[Reply], language: str) -> str:
                 else f'<p class="ia-reply-none">{escape(strings["replies_no_text"])}</p>')
         files = (f'<p class="ia-reply-files-head">{escape(strings["replies_attachments"])}</p><ul class="ia-reply-files">'
                  + "".join(f"<li>{escape(name)}</li>" for name in reply.attachments) + "</ul>") if reply.attachments else ""
-        parts.append(f'<div class="ia-reply"><p class="ia-reply-head">{who}{when}</p>{body}{files}</div>')
+        asked = (f'<div class="ia-reply-question"><p class="ia-reply-question-head">'
+                 f'{escape(strings["reply_question"].format(date=_moment(reply.question_at) if reply.question_at else ""))}</p>'
+                 f'<div class="ia-reply-text">{escape(reply.question)}</div></div>') if reply.question else ""
+        parts.append(f'{asked}<div class="ia-reply"><p class="ia-reply-head">{who}{when}</p>{body}{files}</div>')
     return f'<div class="ia-replies">{"".join(parts)}</div>'
+
+
+def outgoing_html(outgoing: list, language: str, opened: bool = False) -> str:
+    """The messages that closing the case would send (outgoing_messages of aid/review/close.py), each in a closed fold under the
+    summary "Bericht dat bij afsluiten naar <supplier> gaat": its subject and its text as the supplier gets them, as text in a block
+    that keeps its line breaks. Several points that go in one message give one fold. Every text is escaped; "" for no message."""
+    strings = STRINGS[language]
+    return "".join(
+        f'<details class="ia-outgoing"{" open" if opened else ""}><summary>{escape(strings["outgoing_summary"].format(supplier=one.supplier))}</summary>'
+        f'<p class="ia-outgoing-subject"><strong>{escape(strings["outgoing_subject"])}:</strong> {escape(one.message.subject)}</p>'
+        f'<div class="ia-reply-text">{escape(one.message.body)}</div></details>' for one in outgoing)
 
 
 def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) -> list[str]:
@@ -1281,6 +1338,8 @@ def _reason(strings: dict[str, str], reason: str) -> str:
 def _write_words(op: WriteOp, strings: dict[str, str]) -> str:
     """A write in words: its kind and its line or article."""
     words = strings[f"kind:{op.kind}"]
+    if op.description:                           # a new line: its description
+        return f"{words}, {op.description}"
     if op.line_id:
         return f"{words}, {strings['line_word']} {op.line_id}"
     return f"{words}, {strings['article_word']} {op.article_code}" if op.article_code else words
@@ -1423,7 +1482,7 @@ def _item_copy(item: aid_status.LookItem, found: _Found, settings: Settings, cas
     """The searchable copy of the document of an item (aid/review/placing.py, ItemCopies) when the setting scan_reading is on and the document has
     a page that is a picture, made once for the document and kept; None with the setting off, for a document with no picture page, and where the page
     keeps no copies (`copies` is None). Raises what the OCR raises, and OSError for a file that cannot be read."""
-    if copies is None or not settings.scan_reading:
+    if copies is None or not reads_scans(settings):
         return None
     data = found.data if found.data is not None else found.path.read_bytes()
     return copies.of(cases_root, Path(found.attachment or item.file).name, data)
@@ -1591,6 +1650,15 @@ def _problem_text(problem: aid_status.Problem, strings: dict[str, str], service:
                      if strings[f"settings_reader:{value}"] == service), "")
         return strings[f"problem:{problem.kind}_{'one' if problem.n == 1 else 'many'}"].format(since=since, n=problem.n, service=service,
                                                                                             save=save)
+    if problem.kind == "damaged":
+        shown = ", ".join(problem.ids[:5]) + (" ..." if len(problem.ids) > 5 else "")
+        return strings[f"problem:damaged_{'one' if problem.n == 1 else 'many'}"].format(n=problem.n, ids=shown)
+    if problem.kind == "mailbox_error":
+        return strings["problem:mailbox_error"].format(since=_moment(problem.since))
+    if problem.kind == "orders_error":
+        return strings["problem:orders_error"].format(folder=problem.detail, since=_moment(problem.since))
+    if problem.kind == "disk_low":
+        return strings["problem:disk_low"].format(gb=attention.gigabytes(problem.n, "nl" if strings is STRINGS["nl"] else "en"))
     return strings[f"problem:{problem.kind}"]
 
 
@@ -1619,19 +1687,23 @@ def _strip_meta(aid: aid_status.Assistant, now: datetime, strings: dict[str, str
 
 
 def _all_html(lines: list[aid_status.CaseLine], asking: set[str], language: str, items: Sequence[aid_status.LookItem] = (),
-              service: str | None = None) -> str:
+              service: str | None = None, noted: Mapping[str, str] | None = None, attaching: Collection[str] = (),
+              statusing: Collection[str] = ()) -> str:
     """The table of the fold under the strip (see the module docstring): for each case of `lines` and each document the intake left to
     the buyer (`items`), the time it came in, its order or "Document <its file>", its state as a chip and what the buyer does, which
-    for a closed case is to enter its changes while they stand on the list In Exact invoeren (`asking` holds those cases); a case that
+    for a closed case is to enter its changes while they stand on the list In Exact invoeren (`asking` holds those cases) and to attach
+    its confirmation (`attaching` holds those cases); a case that
     waits for the AI service while an exploration service reads names the service, `service` (_waits_text). Those that wait for the
     buyer come first, then the others, each newest first, the cases in the order of `lines` where two times are the same; one sentence
-    when there is none. Every name goes through html.escape."""
+    when there is none. A closed case with nothing to do whose notes say something (`noted`, notes_view.row_texts) shows that in place of "Niets te
+    doen". Every name goes through html.escape."""
     strings = STRINGS[language]
     if not lines and not items:
         return f'<p class="empty">{escape(strings["review_all_none"])}</p>'
     head = "".join(f"<th>{escape(strings[f'all_column:{column}'])}</th>" for column in ("time", "case", "state", "todo"))
     rows = [(line.state in aid_status.NEEDS, line.opened_at,
-             _all_row(line.opened_at, _order(line, strings), line.state, _todo(line, asking), language, service)) for line in lines]
+             _all_row(line.opened_at, _order(line, strings), line.state, _todo(line, asking, attaching, statusing), language, service,
+                      (noted or {}).get(line.case_id))) for line in lines]
     rows += [(item.state == "look", item.time, _all_row(item.time, strings["item_name"].format(file=item.file), item.state,
                                                         "look" if item.state == "look" else "nothing", language)) for item in items]
     rows.sort(key=lambda row: row[1], reverse=True)          # stable: the order of `lines` stays where two times are the same
@@ -1639,14 +1711,16 @@ def _all_html(lines: list[aid_status.CaseLine], asking: set[str], language: str,
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(row for _, _, row in rows)}</tbody></table>"
 
 
-def _all_row(moment: datetime, name: str, state: str, todo: str, language: str, service: str | None = None) -> str:
+def _all_row(moment: datetime, name: str, state: str, todo: str, language: str, service: str | None = None, note: str | None = None) -> str:
     """A row of the fold's table: the time, the name of the case or document, its state as a chip and what the buyer does ("todo:"),
-    both naming the exploration service that reads, `service`, for a case that waits for it (_waits_text)."""
+    both naming the exploration service that reads, `service`, for a case that waits for it (_waits_text). What the notes of the case say
+    (`note`) stands in place of "Niets te doen", and behind anything else the buyer does."""
     strings = STRINGS[language]
     shown = _waits_text("state", state, service, strings) if state == "copilot_wait" else aid_status.state_text(state, language)
     return (f"<tr><td>{_moment(moment)}</td><td>{escape(name)}</td>"
             f'<td><span class="chip {_TONE[state]}">{escape(shown)}</span></td>'
-            f"<td>{escape(_waits_text('todo', todo, service, strings))}</td></tr>")
+            f"<td>{escape(' '.join(part for part in ('' if note and todo == 'nothing' else _waits_text('todo', todo, service, strings), note) if part))}"
+            f"</td></tr>")
 
 
 def _order(line: aid_status.CaseLine, strings: dict[str, str]) -> str:
@@ -1655,10 +1729,17 @@ def _order(line: aid_status.CaseLine, strings: dict[str, str]) -> str:
     return f"{strings['po_document']} {line.po_number or strings['unknown_po']}{supplier}"
 
 
-def _todo(line: aid_status.CaseLine, asking: set[str]) -> str:
-    """What the buyer does for a case, by its state: the key after "todo:"."""
+def _todo(line: aid_status.CaseLine, asking: set[str], attaching: Collection[str] = (), statusing: Collection[str] = ()) -> str:
+    """What the buyer does for a case, by its state: the key after "todo:". A closed case whose changes stand on the list In Exact
+    invoeren (`asking`), whose confirmation waits to be attached (`attaching`) or of which only the status waits to be set
+    (`statusing`, the switch hand_helpers) says what is left there."""
     if line.state in _CLOSED:
-        return "closed_changes" if line.case_id in asking else "nothing"
+        changed = line.case_id in asking
+        if line.case_id in attaching:
+            return "closed_changes_attach" if changed else "closed_attach"
+        if line.case_id in statusing:
+            return "closed_changes_status" if changed else "closed_status"
+        return "closed_changes" if changed else "nothing"
     return "nothing" if line.state == "handled" else line.state
 
 
@@ -1726,13 +1807,51 @@ def _describe(row: FlagRow, language: str) -> str:
     return "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
 
 
-def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: bool = False) -> list[tuple[str, str]]:
+def can_ask(row: FlagRow) -> bool:
+    """Whether a question to the supplier can be made about the row: not for a point that could not be compared for a reason no sentence
+    says (no price on the order, an unreadable source and the like), since nothing can be said about it; the buyer writes to the
+    supplier himself (messaging.sentences, SAYABLE)."""
+    return row.reason not in get_args(Reason) or askable_reason(row.reason)
+
+
+def overtaken_points(case: Case, settings) -> dict[str, dict[str, str]]:
+    """The points of a case whose value a newer confirmation has overtaken (linked.overtaken), by language and item id, the sentence that
+    the point shows and that holds the close once; empty without the setting linked_confirmations and when there is none."""
+    if not settings.linked_confirmations:
+        return {}
+    found = linked.overtaken(case.root.parent, case)
+    return {language: {item_id: STRINGS[language]["overtaken"].format(case=other, value=_formed(value, field, language))
+                       for item_id, (other, field, value) in found.items()} for language in ("nl", "en")} if found else {}
+
+
+def doubtful_points(case: Case) -> dict[str, dict[str, dict[str, str]]]:
+    """The points that ask whether a message left (ReviewItem.announced), by item id: per language what closing does with each of their
+    two choices, naming the address and the subject of the message. A point whose message cannot be read any more is left out."""
+    found = {}
+    for item in _saved_result(case).review_items:
+        line = announcement(case, item.announced) if item.announced and not item.settled else None
+        if line is not None:
+            message = line["message"]
+            keys = {choice: f"effect_doubt_{choice}" for choice in DOUBT_CHOICES}
+            if line["template"] == REAPPROVAL:                    # the approver sends no answer that the case would wait for
+                keys["sent"] += "_approval"
+            found[item.item_id] = {language: {choice: STRINGS[language][key].format(to=", ".join(message["to"]), subject=message["subject"])
+                                              for choice, key in keys.items()} for language in ("nl", "en")}
+    return found
+
+
+def _decision_choices(row: FlagRow, kind: str, strings: dict[str, str], again: bool = False, askable: frozenset[str] | None = None,
+                      doubtful: bool = False) -> list[tuple[str, str]]:
     """The decisions offered on a row: "ask" only on an item with a finding, or on the item of a bounce or a silence of a question
-    the run asked itself (`again`: asked_by_the_run of aid/pipeline.py, the question is asked again), not on a cart, and not on an
-    item that asks for a look in Exact after a write of the aid (see decide)."""
-    asked = (bool(row.field) or again) and kind != "cart" and row.reason not in LOOKS
+    the run asked itself (`again`: asked_by_the_run of aid/pipeline.py, the question is asked again), not on a cart, not on an
+    item that asks for a look in Exact after a write of the aid (see decide), and only where the close makes a question of it
+    (`askable`: ask_now of aid/review/close.py; can_ask when the close could not say)."""
+    if doubtful:                                  # did the message leave? two choices of its own and no other
+        return [(strings[f"short:{choice}"], choice) for choice in DOUBT_CHOICES]
+    asked = (bool(row.field) or again) and kind != "cart" and row.reason not in LOOKS and (
+        row.item_id in askable if askable is not None else can_ask(row))
     # the short words of layout B (round 2 of the redesign, Task 2), each with today's full sentence as its title (PAGE_JS)
-    return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision != "ask" or asked]
+    return [(strings[f"short:{decision}"], decision) for decision in get_args(Decision) if decision not in DOUBT_CHOICES and (decision != "ask" or asked)]
 
 
 EvidenceTarget = tuple[str, int, tuple[float, float, float, float]]
@@ -1748,7 +1867,7 @@ def _point_evidence(number: int, targets: Sequence[EvidenceTarget], strings: dic
 
 
 def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[EvidenceTarget] = (),
-                earlier: point_help.History | None = None) -> str:
+                earlier: point_help.History | None = None, facts: point_facts.Rendered | None = None, newer: str = "") -> str:
     """A point's block in the decision panel of layout B (round 2 of the redesign, Task 2; the picture beoordelen-b), as HTML in the
     language, each fact once, as _describe says it: a head with the point's number, the field and the line ("Prijs, regel 1"), or
     the reason of an item about the whole case, and its state word ("Te besluiten", and "Besloten", of which the style rules show
@@ -1764,6 +1883,9 @@ def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[Evi
     line = f"{strings['line_word']} {row.line}" if row.line else ""
     head, reason = ", ".join(part for part in (_field(strings, row.field), line) if part), _reason(strings, row.reason)
     po, doc = (_value(row, value, language) for value in (row.po_value, row.doc_value))
+    if row.field == "delivery_date":                        # a range of days with t/m on the point, never with a slash
+        po, doc = (size_facts.day_words(raw, language) if "/" in raw else shown_text for raw, shown_text in ((row.po_value, po), (row.doc_value, doc)))
+    doc = facts.doc_value if facts is not None and facts.doc_value and doc else doc       # the price the supplier states, not the rounded one
     values = [
         f'<span class="ia-point-value"><span>{escape(strings[key])}</span> <strong>{escape(value)}</strong></span>'
         for key, value in (("po_value", po), ("doc_value", doc)) if value
@@ -1777,14 +1899,19 @@ def _point_html(row: FlagRow, language: str, number: int, evidence: Sequence[Evi
     arrow = ' <span class="ia-point-arrow" aria-hidden="true">→</span> '
     parts += [f'<p class="ia-point-values">{arrow.join(values)}</p>'] if values else []
     parts += [f'<p class="ia-point-reason">{escape(reason)}</p>'] if head and reason else []
+    parts += [f'<p class="ia-point-verdict">{escape(newer)}</p>'] if newer else []      # a newer confirmation names another value
     parts += [f'<p class="ia-point-basis">{escape(sentence)}</p>' for sentence in basis_text(row, language, place=True, markdown=False)]
     parts += [f'<p class="ia-point-pack">{escape(sentence)}</p>' for sentence in pack_text(row, language)]
     parts += [f'<p class="ia-point-scan">{escape(sentence)}</p>' for sentence in scan_text(row, language)]
     parts += [f'<p class="ia-point-check">{escape(sentence)}</p>' for sentence in check_text(row, language)]
     parts += [point_help.earlier_html(earlier, language)] if earlier is not None and earlier.entries else []
+    if facts is not None:
+        parts += [f'<p class="ia-point-verdict">{escape(facts.verdict)}</p>'] if facts.verdict else []
+        parts += [f'<p class="ia-point-facts">{escape(facts.facts)}</p>'] if facts.facts else []
+        parts += [facts.note] if facts.note else []
     sources = [f"<p>{escape(strings[key])}{escape(_place_plain(source, strings))}</p>"
                for key, source in (("source_po", row.po_source), ("source_doc", row.doc_source)) if source]
-    links = _point_evidence(number, evidence, strings)
+    links = _point_evidence(number, evidence, strings) + (point_facts.fold_html(facts.fold, strings) if facts is not None else "")
     if sources:
         links += f'<details class="ia-point-source"><summary>{escape(strings["review_source"])}</summary>{"".join(sources)}</details>'
     if links:
@@ -1932,13 +2059,29 @@ def _points_summary(case_id: str, meta: dict, result: CaseResult) -> CaseSummary
 
 
 def _points_left(result: CaseResult, standing: dict) -> int:
-    """The points of a case left to decide (P25): those with an item that is not settled, is no message not sent, and has no decision
-    that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired is left while one
-    of its items is."""
-    left = required_review_items(result) - standing.keys()
+    """The points of a case left to decide (P25): those with an item that is not settled, is no message of a close that was not sent,
+    and has no decision that stands, as row_note and left_counted counted the items before; a point of a line that could not be paired
+    is left while one of its items is."""
+    left = (required_review_items(result) | unsent_points(result)) - standing.keys()
     groups = _points_of(result)
     grouped = {item_id for group in groups for item_id in group.item_ids}
     return sum(1 for group in groups if left.intersection(group.item_ids)) + len(left - grouped)
+
+
+def _left_text(case: Case, result: CaseResult, standing: dict, settings: Settings, strings: dict[str, str]) -> str:
+    """What is left to decide on the case (_points_left), as the note of a decision row and the line under "Zaak afsluiten" say it. With
+    nothing left to decide, a question of an earlier close can still wait for an address: while the supplier has none, the next close
+    keeps the case open, so the line says to save the address or to choose otherwise."""
+    left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
+    if left:
+        return strings["row_left_one"] if left == 1 else strings["row_left_many"].format(n=left)
+    if any(item.reason == UNADDRESSED and not item.settled and item.item_id not in standing for item in result.review_items):
+        try:
+            if supplier_address(settings, _context(case, result).supplier, case)[0] is None:
+                return strings["row_address_left"]
+        except (OSError, ValueError, KeyError):
+            pass
+    return strings["row_all_decided"]
 
 
 def _candidates(case: Case) -> dict[str, tuple[list[DocLine], list[DocLine]]]:
@@ -1980,7 +2123,7 @@ def _candidate_html(line: DocLine, strings: dict[str, str]) -> str:
 
 
 def _group_html(group: PointGroup, candidates: dict, language: str, rows: list | tuple = (),
-                evidence: Sequence[EvidenceTarget] = ()) -> str:
+                evidence: Sequence[EvidenceTarget] = (), facts: point_facts.Rendered | None = None) -> str:
     """The block of the point of a line that could not be paired in the decision panel of layout B (P25 points 2 and 3, design of
     round 2, section 6), as HTML in the language, as _point_html draws a point: a head with the point's number, its heading "Regel 1:
     niet gekoppeld" (group_words) and its state word; the one sentence of its cause, in the ink of a point's values; and the two
@@ -2009,7 +2152,9 @@ def _group_html(group: PointGroup, candidates: dict, language: str, rows: list |
                     for side, found in (("po_value", po), ("doc_value", doc)) for line in found)
     if lines:
         parts.append(f'<dl class="ia-p25-lines">{lines}</dl>')
-    link = _point_evidence(group.number, evidence, strings)
+    if facts is not None:
+        parts += [facts.note] if facts.note else []
+    link = _point_evidence(group.number, evidence, strings) + (point_facts.fold_html(facts.fold, strings) if facts is not None else "")
     if link:
         parts.append(f'<div class="ia-point-links">{link}</div>')
     return "".join(parts)
@@ -2279,6 +2424,8 @@ def close_text(case: Case, deps: Deps, language: str) -> tuple[str, bool]:
         text += " " + strings["write_stopped"].format(write=_write_words(WriteOp.model_validate(stop["write"]), strings), error=error)
     if record.get("put_back_by_hand"):               # "keep" on a look of a status or a file: no list holds its put-back
         text += " " + strings["hand_put_back_cannot"]
+    if record.get("charges_reopened"):               # a freight line that the close could not take over is a point again
+        text += " " + strings["charges_reopened"]
     if record.get("unread_reply"):
         text += " " + strings["reply_unread"]
     unsent = [message for message in record["messages"]
@@ -2290,9 +2437,34 @@ def close_text(case: Case, deps: Deps, language: str) -> tuple[str, bool]:
         text += " " + strings["message_filed"].format(folder=hand_list._markdown(folder))
     if any(message.get("unconfirmed") for message in record["messages"]):
         text += " " + strings["message_unconfirmed"]
+    if record.get("already_asked") and not any(message["status"] == SENT for message in record["messages"]):
+        text += " " + strings["close_already_asked"]
     if record.get("question_open"):
         text += f" {strings['question_open']}."
+    if result.status == "closed":                    # the safe mode: the lines and rows that a point named and for which nothing is written
+        text += "".join(" " + said for said in _left_by_hand(result, strings))
+    if result.status == "closed":                    # what is left in Exact for this order (exact_work), after everything else
+        left = exact_work.left_text(exact_work.work_of_case(Path(deps.settings.cases_root) / FOLDER, deps.clock(), case.case_id,
+                                                           bool(deps.settings.hand_helpers)), language)
+        text += f" {left} {exact_work.go_link(case.po_number, language)}" if left else ""
+    if result.status == "review" and text == strings["new_status"].format(status=strings["status:review"]):
+        try:                                         # points still to decide and nothing else to say: how many are left, not only the status word
+            left = _points_left(result, standing_decisions(case, wait_days(deps.settings)))
+        except (OSError, ValueError, KeyError):
+            left = 0
+        if left:
+            text = strings["case_left_one" if left == 1 else "case_left_many"].format(n=left)
     return text, result.status == "review"
+
+
+def _left_by_hand(result: CaseResult, strings: dict[str, str]) -> list[str]:
+    """One sentence for the lines that a sentence of the confirmation was about (rule S08 of aid/safe_mode.py) and one for the rows that no line
+    read (S06): nothing was written for them, so the buyer changes them in Exact when they must change."""
+    reasons = [action.reason for action in result.actions]
+    lines = [reason.partition(": ")[2].split("|")[0] for reason in reasons if reason.startswith((LINE_CHANGED, LINE_UNJUDGED))]
+    said = [strings["closed_line_left"].format(lines=", ".join(dict.fromkeys(lines)))] if lines else []
+    said += [strings["closed_row_left"].format(row=hand_list._markdown(reason.partition(": ")[2])) for reason in reasons if reason.startswith(ROW_NOT_READ)]
+    return said
 
 
 def _files_folder(deps: Deps) -> str | None:
@@ -2379,6 +2551,31 @@ def _asked_text(case: Case, result: CaseResult, deps: Deps, strings: dict[str, s
     return strings["row_asks_sender" if from_sender else "row_asks"].format(supplier=named)
 
 
+def language_hint(case: Case, result: CaseResult, settings: Settings, strings: dict[str, str]) -> str:
+    """One line under a chosen "Vragen" when the supplier's confirmation is plainly in German or English (guess_language of the text
+    layer of its PDF) and the settings give the supplier no language of its own for its messages: that this supplier writes that
+    language, and where to choose it (Instellingen, Leveranciers). "" when the supplier has a language, when the document is in the
+    language of the settings, when it is neither plainly German nor English, and when its text cannot be read: a hint is only a help."""
+    try:
+        supplier = _context(case, result).supplier
+        if not supplier or supplier in settings.supplier_languages or not case.input_files:
+            return ""
+        from aid.readers.pdf_text import extract_lines
+        found = guess_language("\n".join(line.text for line in extract_lines(case.input_files[0])))
+        return strings[f"row_asks_writes:{found}"] if found in ("de", "en") and found != settings.language else ""
+    except Exception:
+        return ""
+
+
+def left_alone_note(why: str, numbers: list, language: str) -> str:
+    """The line under the row above the points after "Vragen": the points it did not ask about, by their numbers, and why ("not_asked"
+    or "tryout")."""
+    strings = STRINGS[language]
+    named = [str(number) for number in numbers]
+    said = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} {strings['bulk_and']} {named[-1]}"
+    return strings[f"bulk_{why}_{'one' if len(named) == 1 else 'many'}"].format(points=said)
+
+
 def decision_text(case: Case, item_id: str, decision: str, article_update: bool, language: str) -> tuple[str, bool]:
     """Record the buyer's decision on a review item (decide) and say how it went, in the language, and whether it was saved: saved,
     or refused; "ask" on a case made from a try-out document is refused with the sentence that the assistant sends nothing about it
@@ -2388,6 +2585,8 @@ def decision_text(case: Case, item_id: str, decision: str, article_update: bool,
         decide(case, item_id, decision, article_update)
     except NothingAsked:
         return strings["tryout_nothing_sent"], False
+    except NotOnPage:
+        return strings["s03_nothing_asked"], False
     except CaseClosed:
         return strings["case_closed"], False
     except ValueError:
@@ -2469,6 +2668,7 @@ class _Live:
 
     def __init__(self, deps: Deps, file: Path | None, mailer: Callable[[Deps], Mailer] | None = None):
         self.deps, self.file, self.modified, self.mailer = deps, file, _modified(file), mailer
+        contact.use(deps.settings.help_contact)
         self.unread = False                      # the settings file could not be read, or did not validate, at the last look
         self.lock = threading.Lock()
 
@@ -2496,6 +2696,7 @@ class _Live:
                 self.unread = True
             else:
                 self.unread = False
+                contact.use(self.deps.settings.help_contact)
             self.modified = modified
         return self.deps
 
@@ -2508,6 +2709,7 @@ class _Live:
     def take(self, settings: Settings) -> None:
         with self.lock:
             self.deps, self.modified, self.unread = self.deps.model_copy(update={"settings": settings}), _modified(self.file), False
+            contact.use(settings.help_contact)
 
     def settings(self) -> Settings:
         """The settings in use: those the page's own actions run with now."""
@@ -2557,6 +2759,7 @@ class _Sections(NamedTuple):
     read_after: Callable                         # reads "Stand van de assistent" again once a given event has run (_assistant_section)
     rail_filled: Callable | None = None          # the words of the rail and the chip of the test mode, in a language (_settings_tab)
     saves: tuple = ()                            # the events of the saves that change a state of the rail or the test mode
+    help_filled: Callable | None = None          # the chip of the person who helps, in a language (_settings_tab)
 
 
 class _Tab(NamedTuple):
@@ -2572,7 +2775,7 @@ class _Tab(NamedTuple):
 def build_app(deps: Deps, settings_file: Path | None = None, share: bool = False,
               account_factory: Callable[[str, str], MicrosoftAccount] | None = None, session=None,
               environ: Mapping[str, str] | None = None, route: Route | None = None) -> "gr.Blocks":  # noqa: F821
-    """The review page, Dutch by default with a switch to English, in five tabs. On "Beoordelen": the strip of the aid's state and
+    """The review page, Dutch by default with a switch to English, in six tabs. On "Beoordelen": the strip of the aid's state and
     the fold of every case of the last 7 days, read again every TICK_SECONDS seconds (see the module docstring); a dropdown of the
     cases offered (offered_cases), of the failed cases not noted as handled and of the documents the intake left to the buyer that
     wait for him, with the case and the write of the address's query selected when the page opens (selection_from_query), and under
@@ -2584,11 +2787,12 @@ def build_app(deps: Deps, settings_file: Path | None = None, share: bool = False
     image galleries, with the three lists as tables. On "In Exact invoeren", selected when the query holds tab=invoeren: the
     list of the changes to enter in Exact, to tick as entered or as not to enter, and under it the changes handled in the last 14 days,
     to put on the list again or to put back in Exact, and the confirmations to attach in Exact (see the module docstring). On
-    "Prijslijst": a supplier's price list compared with the article prices of an export from Exact, and its changes put on that list
-    (see the module docstring). On "Bestanden": a file given to the assistant, put into the watched folder, and what the runner did
-    with the last files (see the module docstring). On "Instellingen", in five sections: the buyer's settings, the suppliers, the
-    settings of the work mailbox, the connection to Exact (see the module docstring), written into settings_file, and the state of the
-    assistant, read from the files of this PC. The last four
+    "Overzicht": the orders without a confirmation and the orders that changed after it, read when the tab is opened (see the module
+    docstring and aid/review/overview_tab.py). On "Prijslijst": a supplier's price list compared with the article prices of an export
+    from Exact, and its changes put on that list (see the module docstring). On "Bestanden": a file given to the assistant, put into
+    the watched folder, and what the runner did with the last files (see the module docstring). On "Instellingen", in five sections:
+    the buyer's settings, the suppliers, the settings of the work mailbox, the connection to Exact (see the module docstring), written
+    into settings_file, and the state of the assistant, read from the files of this PC. The last five
     tabs show nothing but a line when the page is opened on a public link (share) or without a settings file. account_factory gives
     the Microsoft account of a tenant and a client (by default with the token cache of the store in default_secrets_dir(); the tests
     give a fake one), and session is the requests session Graph is called through. No rule code is shown, and no setting value
@@ -2620,7 +2824,7 @@ async def _built(gr, deps: Deps, tab: _Tab):
 
 def _page(gr, deps: Deps, tab: _Tab):
     from PIL import Image
-    from aid.review import recheck
+    from aid.review import overview_find, overview_tab, recheck   # here and not above: aid/unconfirmed.py and aid/changed_orders.py import app.py
 
     cases_root, first = deps.settings.cases_root, STRINGS["nl"]
     empty = {"flags": [], "matches": [], "uncompared": []}
@@ -2707,6 +2911,21 @@ def _page(gr, deps: Deps, tab: _Tab):
         except (OSError, ValueError):
             return set()
 
+    def noted_of(lines: list[aid_status.CaseLine], language: str) -> dict[str, str]:
+        """What the notes of the closed cases among the lines say, for the table of all cases (notes_view.row_texts); none on a fault."""
+        try:
+            return notes_view.row_texts(cases_root, [line.case_id for line in lines if line.state in _CLOSED], language)
+        except Exception:
+            return {}
+
+    def attaching(lines: list[aid_status.CaseLine], now: datetime) -> tuple[set[str], set[str]]:
+        """The closed cases among the lines whose confirmation waits to be attached in Exact, and those of which only the status waits
+        (exact_work); none when no case is closed or the list cannot be read."""
+        if not any(line.state in _CLOSED for line in lines):
+            return set(), set()
+        prepared, helpers = Path(cases_root) / FOLDER, _helping_now(live)
+        return exact_work.cases_attaching(prepared, now, helpers), exact_work.cases_status_only(prepared, now, helpers)
+
     def strip_read(language: str) -> _Strip:
         """The strip, the label of its button, the fold's label and its table, as the aid's files are now (see the module docstring):
         the problems and the last line only on the page of this PC with its settings file (acting), from files only, at the time of
@@ -2719,7 +2938,8 @@ def _page(gr, deps: Deps, tab: _Tab):
         service = aid_status.waits_for(now_deps.settings.reader, strings)          # the exploration service that reads, or None
         return _Strip(_strip_html(lines, aid, problems, now, language, items, service),
                       strings[f"act:{_PLACES[problems[0].kind]}"] if problems else None,
-                      strings["review_all"].format(n=len(lines) + len(items)), _all_html(lines, asking(lines), language, items, service))
+                      strings["review_all"].format(n=len(lines) + len(items)),
+                      _all_html(lines, asking(lines), language, items, service, noted_of(lines, language), *attaching(lines, now)))
 
     def tables(lists: dict, language: str) -> list[dict]:
         headers = [STRINGS[language][column] for column in _COLUMNS]
@@ -2751,10 +2971,11 @@ def _page(gr, deps: Deps, tab: _Tab):
         return gr.update(value=strings["waiting_hint:version"].format(number=case.po_number, version=waits.removeprefix("version ")),
                          visible=True)
 
-    def entered_of(entered: list[EnteredValue], unread: bool, language: str) -> dict:
+    def entered_of(entered: list[EnteredValue], unread: bool, language: str, notes: Sequence = ()) -> dict:
         """The line above the lists (entered_text): shown on a case that was compared with values entered in Exact, or that ran while
-        the list of them could not be read; hidden otherwise."""
-        text = entered_text(entered, unread, language)
+        the list of them could not be read, under the block of what the confirmation says outside its lines (notes_view.notes_markdown); hidden
+        otherwise."""
+        text = "\n\n".join(part for part in (notes_view.notes_markdown(list(notes), language), entered_text(entered, unread, language)) if part)
         return gr.update(value=text, visible=bool(text))
 
     def replied_of(replies: list[Reply], language: str) -> dict:
@@ -2793,7 +3014,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             return (*nothing, STRINGS[language]["case_unreadable"])
         try:
             view = load_case_view(case, now.store)              # the store as it is now: a moved folder keeps its PO pages
-            standing = standing_decisions(case, now.settings.ask_wait_working_days)
+            standing = standing_decisions(case, wait_days(now.settings))
         except OSError:
             return (*nothing, STRINGS[language]["case_unreadable"])
         except ValueError:                          # a damaged decisions.jsonl (_decisions)
@@ -2804,10 +3025,45 @@ def _page(gr, deps: Deps, tab: _Tab):
         state["unpaired"] = view.unpaired             # P25: the items of the lines that could not be paired, for point_groups
         state["candidates"] = _candidates(case) if view.unpaired else {}     # and their two lines, for the block of each (_group_html)
         state["replies"] = view.replies               # the replies of the suppliers, for the block above the decisions (replies_html)
+        state["notes"] = notes_view.case_notes(case.root, language)     # what the confirmation says outside its lines, above the decisions
         try:                                          # package P31, part 12c: the help beside the points (aid/review/point_help.py) only adds
             state["help"] = point_help.help_of(case, view.flags + view.uncompared, view.summary.supplier, now.store, cases_root)
         except Exception:                             # to the page: a fault of its reading means no help, never a fault of the page
             state["help"] = point_help.PointHelp(None, None, {})
+        try:                                          # the facts of the points (aid/review/point_facts.py): a fault means none
+            built = point_facts.build(case, now.settings)
+            state["facts"], state["above"] = built.points, built.above
+        except Exception:
+            state["facts"], state["above"] = {}, {}
+        banner_on = view.reapproval_banner
+        asking = ask_now(case, now)                   # where "Vragen" makes a question, and which questions of its points are out
+        state["askable"], state["asked_out"] = asking.askable, asking.out
+        try:                                          # what each choice will do (aid/review/effects.py) and the banner only when it is needed
+            data = load_data(case)
+            charges = charges_now(case, now)          # a freight or packing line that Overnemen adds to the order (the setting standard_charges)
+            state["effects"] = {language_name: {item_id: effects.sentences(data, item_id, STRINGS[language_name], language_name,
+                                                                           now.settings.approver_email, view.reapproval_banner, charges.added,
+                                                                           done_notes.situation_of(data, item_id, asking.out.get(item_id))._replace(
+                                                                               covered=item_id in asking.covered))
+                                                for item_id in data.items} for language_name in ("nl", "en")}
+            state["shortcuts"] = bool(now.settings.review_shortcuts)
+            state["writes"] = [item_id for item_id, (_, finding) in data.items.items() if effects.confirm_writes(finding, charges.added)]
+            banner_on = effects.approval_needed(data, standing, view.reapproval_banner, charges.added, charges.at_close)
+        except Exception:
+            state["effects"] = {}
+        try:                                          # the points that ask whether a message left: two choices and their effects
+            doubts = doubtful_points(case)
+        except Exception:
+            doubts = {}
+        state["doubtful"] = set(doubts)
+        try:                                          # a newer confirmation names another value for a point (overtaken_points)
+            if said := overtaken_points(case, now.settings):
+                state["overtaken"] = said
+        except Exception:
+            pass
+        for item_id, said in doubts.items():
+            for language_name, lines in said.items():
+                state["effects"].setdefault(language_name, {})[item_id] = lines
         points = point_groups(view.flags + view.uncompared, state)
         evidence = {}
         galleries = []
@@ -2822,9 +3078,9 @@ def _page(gr, deps: Deps, tab: _Tab):
         state["required_items"] = view.required_items
         undo_choices = _undo_choices(case, STRINGS[language])
         selected = wanted if wanted in [entry_id for _, entry_id in undo_choices] else None
-        return (gr.update(visible=view.reapproval_banner), document, order_pages(order), *tables(lists, language),
+        return (gr.update(visible=banner_on), document, order_pages(order), *tables(lists, language),
                 gr.update(choices=undo_choices, value=selected), state, hint_of(case, language),
-                entered_of(view.entered, view.entered_unread, language), replied_of(view.replies, language), "")
+                entered_of(view.entered, view.entered_unread, language, state["notes"]), replied_of(view.replies, language), "")
 
     def as_sent(case_id) -> str | None:
         """The value of "Zaak" for a handler that takes it as the browser sent it, without the page library's check against the
@@ -2853,8 +3109,71 @@ def _page(gr, deps: Deps, tab: _Tab):
                 gr.update(label=strings["po_document"]), f"### {strings['flags']}", flags, f"## {strings['decisions']}",
                 f"### {strings['matches']}", matches, f"### {strings['uncompared']}", uncompared, gr.update(value=strings["close"]),
                 gr.update(label=strings["undo_choice"], choices=undo_choices, value=None), gr.update(value=strings["undo"]),
-                hint_of(case, language), entered_of(*(state or {}).get("entered", ([], False)), language),
+                hint_of(case, language), entered_of(*(state or {}).get("entered", ([], False)), language,
+                (notes_view.case_notes(case.root, language) if case is not None else [])),
                 replied_of((state or {}).get("replies", []), language))
+
+    def banner_changed(case_id) -> dict:
+        """The banner about the approval as the decisions that stand now call for it (effects.approval_needed), after each choice; left
+        as it is when the case cannot be read. The case comes as the browser sent it (as_sent)."""
+        try:
+            case = load_case(cases_root, as_sent(case_id))
+            data = load_data(case)
+            above = _context(case, data.result).po_above_authorization
+            charges = charges_now(case, live.now())
+            return gr.update(visible=effects.approval_needed(data, _decisions(case), bool(above), charges.added, charges.at_close))
+        except Exception:
+            return gr.update()
+
+    def bulk_offers(current: dict, group, rows: dict) -> bool:
+        """Whether the point offers "Vragen" on the page, as its own radio does: a point of a line that could not be paired when the close
+        asks about one of its items (or that cannot be told), every other point as its choices say (_decision_choices)."""
+        askable = current.get("askable")
+        if group.cause is not None:
+            return askable is None or any(item_id in askable for item_id in group.item_ids)
+        row = rows[group.item_ids[0]]
+        offered = _decision_choices(row, current["kind"], STRINGS["nl"], row.item_id in current.get("again", ()), askable)
+        return "ask" in (value for _, value in offered)
+
+    def bulk_saver(case_id: str, decision: str) -> Callable:
+        """The saver of the row above two or more open points (the setting review_shortcuts): the choice saved on every open point, as
+        saver and group_saver save one (decision_text), a point that refuses it left as it is. A point of a line that could not be paired
+        takes only the choices of GROUP_DECISIONS. "Vragen" leaves a point alone that does not offer it, and every point of a try-out,
+        and the state says which (bulk_note). Its answer is the state of the page with the choices that stand now, which draws the points
+        again, with the line of what is left and the banner about the approval: the press is drawn anew by its own answer, so nothing can
+        be chained after it."""
+        def bulk_saved(language: str, current: dict | None) -> tuple:
+            unchanged = gr.update(), gr.update(), gr.update()
+            if not current or current.get("case_id") != case_id or aid_status.is_item(case_id):
+                return unchanged
+            try:
+                case = load_case(cases_root, case_id)
+                standing = standing_decisions(case, wait_days(live.now().settings))
+                tried_out = decision == "ask" and tryout_case(case)
+            except (OSError, ValueError):
+                return unchanged
+            rows = [row for name in ("flags", "uncompared") for row in current["lists"][name] if _REVIEW_ITEM.fullmatch(row.item_id)]
+            decisions = dict(current["decisions"])
+            by_item, left_alone = {row.item_id: row for row in rows}, []
+            for group in point_groups(rows, current):
+                if any(item_id in standing or item_id in current.get("doubtful", ()) for item_id in group.item_ids) or (group.cause is not None and decision not in GROUP_DECISIONS):
+                    continue
+                if decision == "ask" and (tried_out or not bulk_offers(current, group, by_item)):
+                    left_alone.append(group.number)
+                    continue
+                for item_id in group.item_ids:
+                    _, saved = decision_text(case, item_id, decision, False, language)
+                    if not saved:
+                        break
+                    decisions[item_id] = {"item_id": item_id, "decision": decision, "article_update": False}
+            drawn = current | {"decisions": decisions, "bulk_note": ("tryout" if tried_out else "not_asked", left_alone) if left_alone else None}
+            return drawn, left_counted(case_id, drawn, language), banner_changed(case_id)
+        return bulk_saved
+
+    def effect_line(current: dict | None, item_id: str, decision: str | None, article: bool, language: str) -> str:
+        """The line of what closing will do after this choice (effects.sentences, made when the case was shown); "" for none."""
+        key = "confirm+article" if decision == "confirm" and article else decision
+        return ((current or {}).get("effects") or {}).get(language, {}).get(item_id, {}).get(key or "", "")
 
     def saver(case_id: str, item_id: str, is_price: bool = False, with_tick: bool = False) -> Callable:
         def save(decision: str | None, article: bool, language: str, current: dict | None) -> tuple:
@@ -2877,7 +3196,8 @@ def _page(gr, deps: Deps, tab: _Tab):
             if current and current["case_id"] == case_id:      # the state the radios are shown from follows the decision
                 current["decisions"][item_id] = {"item_id": item_id, "decision": decision, "article_update": bool(article)}
             tick_update = (gr.update(visible=is_price and decision == "confirm"),) if with_tick else ()
-            return noted(row_note(case, decision, language)), hint_of(case, language), *tick_update
+            return noted(row_note(case, decision, language, effect_line(current, item_id, decision, article, language),
+                                  item_id in ((current or {}).get("asked_out") or {}))), hint_of(case, language), *tick_update
         return save
 
     def group_saver(case_id: str, item_ids: tuple[str, ...]) -> Callable:
@@ -2902,8 +3222,17 @@ def _page(gr, deps: Deps, tab: _Tab):
                     return noted(text, refused=True), gr.update()
                 if current and current["case_id"] == case_id:      # the state the rows are shown from follows the decision
                     current["decisions"][item_id] = {"item_id": item_id, "decision": decision, "article_update": False}
-            return noted(row_note(case, decision, language)), hint_of(case, language)
+            out = any(item_id in ((current or {}).get("asked_out") or {}) for item_id in item_ids)
+            return noted(row_note(case, decision, language, effect_line(current, item_ids[0], decision, False, language), out)), hint_of(case, language)
         return group_saved
+
+    def waits_for_a_choice(case_id: str) -> bool:
+        """Whether a question that the run could not send still has no decision: no close sends that one by itself (unsent_points)."""
+        try:
+            case = load_case(cases_root, case_id)
+            return bool(unsent_points(_saved_result(case)) - standing_decisions(case, wait_days(live.now().settings)).keys())
+        except (OSError, ValueError, KeyError):
+            return False
 
     def help_saver(case_id: str, kind: str, expected: str = "") -> Callable:
         """The press under a point "no lead time known for the supplier" (`kind` "lead_time") or "no address for the supplier"
@@ -2937,8 +3266,9 @@ def _page(gr, deps: Deps, tab: _Tab):
             if saved.status == "saved":
                 live.take(saved.settings)                  # the page's own actions (a close) use the new value at once
                 value = saved.settings.supplier_lead_times[supplier] if lead_time else _literal(saved.settings.supplier_emails[supplier])
-                return noted(strings["help_lead_saved" if lead_time else "help_address_saved"].format(
-                    supplier=_literal(supplier), **({"days": value} if lead_time else {"address": value})))
+                text = strings["help_lead_saved" if lead_time else "help_address_saved"].format(
+                    supplier=_literal(supplier), **({"days": value} if lead_time else {"address": value}))
+                return noted(text if lead_time or not waits_for_a_choice(case_id) else f"{text} {strings['help_address_then_ask']}")
             if saved.status == "unchanged":
                 return noted(strings["settings_buyer_unchanged"])
             if saved.status == "empty":
@@ -2949,11 +3279,96 @@ def _page(gr, deps: Deps, tab: _Tab):
             return noted(strings["settings_failed"].format(code=saved.error), refused=True)
         return help_saved
 
+    windows = seen.Windows()     # what the previews of each browser window show
+
+    def outgoing_for(case_id: str, language_now: str, opened: bool = False) -> str:
+        """The folds of the messages that closing the case would send now (outgoing_html), as the close would make them with the
+        mailer and the settings a close has now (live.sending); "" when there is none, and when anything fails: it only shows.
+        What is shown is kept for the window (aid/review/seen.py); `opened` draws the folds open."""
+        held = windows.here()
+        try:
+            if aid_status.is_item(case_id):
+                return ""
+            case, now = load_case(cases_root, case_id), live.sending()
+            outgoing = outgoing_messages(case, now)
+            if ai_message.on(now.settings):            # ai_messages: the preview shows the text that the close will send
+                picked = ai_message.chosen(case, now, outgoing)
+                html, sent = ai_message.preview(case, now, language_now, opened=opened, picked=picked), [one.message for _, one in picked]
+            else:
+                html, sent = outgoing_html(outgoing, language_now, opened), [one.message for one in outgoing]
+            if held is not None:
+                seen.drawn(held, case_id, sent)
+            return html
+        except Exception:
+            if held is not None:                       # nothing is shown, so nothing was seen: the close is not held up
+                held.pop(case_id, None)
+            return ""
+
+    def preview_changed(case_id: str) -> bool:
+        """Whether the close would now send another text than the preview of this window shows; False on any fault."""
+        held = windows.here()
+        if held is None:
+            return False
+        try:
+            now = live.sending()
+            return seen.differs(held, case_id, seen.messages(load_case(cases_root, case_id), now))
+        except Exception:
+            return False
+
+    def ai_parts(case_id: str, language_now: str, opened: bool = False) -> tuple:
+        """The preview, and whether the button that asks the AI service for the text and the one for the standard text show, as one
+        update each (ai_message.buttons); only while the page offers the text."""
+        try:
+            case, now = load_case(cases_root, case_id), live.sending()
+            outgoing = outgoing_messages(case, now)
+            write_shown, standard_shown = ai_message.buttons(case, now, outgoing)
+            picked = ai_message.chosen(case, now, outgoing)
+            if (held := windows.here()) is not None:
+                seen.drawn(held, case_id, [one.message for _, one in picked])
+            return (ai_message.preview(case, now, language_now, opened=opened, picked=picked), gr.update(visible=write_shown, value=STRINGS[language_now]["ai_write"],
+                                                                                    interactive=True),
+                    gr.update(visible=standard_shown, value=STRINGS[language_now]["ai_standard"]))
+        except Exception:
+            return "", gr.update(visible=False), gr.update(visible=False)
+
+    def ai_visible(case_id: str) -> tuple[bool, bool]:
+        """Whether the two buttons of the AI text show now (ai_message.buttons); neither on any fault."""
+        try:
+            case, now = load_case(cases_root, case_id), live.sending()
+            return ai_message.buttons(case, now, outgoing_messages(case, now))
+        except Exception:
+            return False, False
+
+    def ai_written(case_id: str, language_now: str):
+        """The press that asks the AI service for the text: the button says it works, the page stays usable, and then the preview shows the
+        text, or the standard text with the line that says so (ai_message.write)."""
+        yield gr.update(), gr.update(value=STRINGS[language_now]["ai_writing"], interactive=False), gr.update()
+        try:
+            ai_message.write(load_case(cases_root, case_id), live.sending(), datetime.now())
+        except Exception:
+            pass
+        yield ai_parts(case_id, language_now)
+
+    def ai_standard(case_id: str, language_now: str) -> tuple:
+        """The press on "Toch de standaardtekst"."""
+        try:
+            ai_message.standard(load_case(cases_root, case_id))
+        except Exception:
+            pass
+        return ai_parts(case_id, language_now)
+
+    def ai_offered(case_id: str) -> bool:
+        """Whether the page offers to have the AI service write the message of the case (ai_message.offered); False on any fault."""
+        try:
+            return ai_message.offered(live.sending(), load_case(cases_root, case_id))
+        except Exception:
+            return False
+
     def noted(text: str, refused: bool = False) -> dict:
         """The note of a decision row with the text, in the colour of done, or of a problem for a refusal (the class refused)."""
         return gr.update(value=text, elem_classes=["row-note", "refused"] if refused else ["row-note"])
 
-    def row_note(case: Case, decision: str, language: str) -> str:
+    def row_note(case: Case, decision: str, language: str, effect: str = "", out: bool = False) -> str:
         """The note of a decision row once decision_text saved its decision (spec 2.1.1): "Opgeslagen."; for "Leverancier vragen"
         where the question goes when the case is closed, or why it would not go, judged with the Deps of a close as they would be
         now (_asked_text); for "Onopgelost laten" that the item stays open; and last what is left to decide on the case: its points
@@ -2962,17 +3377,16 @@ def _page(gr, deps: Deps, tab: _Tab):
         that message again. A case whose files cannot be read at that moment leaves out what is left."""
         strings = STRINGS[language]
         now = live.sending() if decision == "ask" else live.now()     # for a question, the mailer a close would have now
-        parts = [strings["row_saved"], *([strings["row_open"]] if decision == "unresolved" else [])]
+        parts = [strings["row_saved"], *([effect] if effect else []), *([strings["row_open"]] if decision == "unresolved" else [])]
         try:
             result = _saved_result(case)
-            if decision == "ask":
+            if decision == "ask" and not out:       # its own question out: no second message, so nothing on where one would go
                 parts.append(_asked_text(case, result, now, strings))
-            standing = standing_decisions(case, now.settings.ask_wait_working_days)
+                parts += [hint] if (hint := language_hint(case, result, now.settings, strings)) else []
+            standing = standing_decisions(case, wait_days(now.settings))
         except (OSError, ValueError, KeyError):  # files that cannot be read at this moment: the note leaves out what it cannot tell
             return " ".join(parts)
-        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
-        return " ".join([*parts, strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1
-                         else strings["row_left_many"].format(n=left)])
+        return " ".join([*parts, _left_text(case, result, standing, now.settings, strings)])
 
     def refreshed(language: str, case_id: str | None) -> tuple:
         """"Lijst vernieuwen": the case list as it is now, the case chosen kept in it when it left the list, and the hint of the case
@@ -2984,15 +3398,65 @@ def _page(gr, deps: Deps, tab: _Tab):
             case = None
         return gr.update(choices=choices(language, keep=case_id)), hint_of(case, language)
 
+    # the line over the case that opened by itself after a close (the setting review_shortcuts), said once; "item" when what opens is a
+    # document to look at yourself, and "on" the choice the line is said over
+    after = {"line": "", "item": "", "on": ""}
+
     def close(case_id: str | None, language: str) -> tuple:
+        after["line"] = after["on"] = ""
         if not case_id or aid_status.is_item(case_id):           # a document left to the buyer: as no case
             return STRINGS[language]["no_case"], gr.update()
         try:
             case = load_case(cases_root, case_id)
         except (OSError, ValueError):
             return STRINGS[language]["case_unreadable"], gr.update(choices=choices(language), value=None)
+        with ai_text.as_it_is(case):               # a text of the AI service that arrives from here on was not shown, so it does not go
+            return carried_out(case, case_id, language)
+
+    def carried_out(case: Case, case_id: str, language: str) -> tuple:
+        """The close of the case that the buyer pressed for: held once when a newer confirmation names another value, or when the messages
+        are no longer those the page shows; else carried out, with what the page says of it."""
+        if (held := windows.here()) is not None:   # what is shown is what is sent (aid/review/seen.py)
+            said = overtaken_points(case, live.now().settings)      # a newer confirmation names another value: held once per window
+            if said and held.get(f"overtaken:{case_id}") != said["nl"]:
+                held[f"overtaken:{case_id}"], held["open"] = said["nl"], case_id
+                return " ".join(dict.fromkeys(said[language].values())), gr.update()
+            now = live.sending()
+            sent = seen.messages(case, now)
+            if sent and seen.differs(held, case_id, sent):
+                held["open"] = case_id             # the view is shown again after a close: the preview then stands open
+                return STRINGS[language]["message_changed"], gr.update()
         text, still_open = close_text(case, live.sending(), language)
+        if not still_open and live.now().settings.review_shortcuts:
+            po = po_of(case_id, STRINGS[language])
+            after["line"] = STRINGS[language]["after_closed"].format(po=po)
+            after["item"] = STRINGS[language]["after_closed_item"].format(po=po)
         return text, gr.update(choices=choices(language), value=case_id if still_open else None)
+
+    def auto_opened(language_now: str) -> dict:
+        """After a close that went well, with the setting review_shortcuts on: the next case of the queue opened by itself (oldest_opened),
+        but no case the buyer looked at and left open (left_open); nothing, and no line, when no other waits."""
+        if not after["line"]:
+            return gr.update()
+        opened = oldest_opened(language_now, new_only=True)
+        if "value" not in opened:
+            after["line"] = ""
+        return opened
+
+    def after_shown(case_id: str | None) -> dict:
+        """The line over the case that was opened by itself: said once, with the case that follows the close, and gone with the next. A
+        close first empties "Zaak" (the closed case has left the list), which the browser reports before the next case is chosen: nothing
+        is said then, and the line is kept. The browser may report the same choice twice (a document to look at yourself), which leaves
+        the line as it is."""
+        case_id = as_sent(case_id)
+        if not case_id:
+            return gr.update(value="", visible=False)
+        if not after["line"] and case_id == after["on"]:
+            return gr.update()
+        line, after["line"] = after["line"], ""
+        line = after["item"] if line and aid_status.is_item(case_id) else line
+        after["on"] = case_id if line else ""
+        return gr.update(value=line, visible=bool(line))
 
     def do_undo(case_id: str | None, entry_id: str | None, language: str) -> tuple:
         if not case_id or not entry_id or aid_status.is_item(case_id):     # a document left to the buyer: as no case
@@ -3056,15 +3520,28 @@ def _page(gr, deps: Deps, tab: _Tab):
         once, as queue_ticked reads them, which never sets the case chosen. A handler of its own, as strip_after_close."""
         return queue_ticked(language_now, case_id, listed)
 
+    def left_open(case_id: str) -> bool:
+        """Whether the buyer decided every point of the case and left one unresolved: it was looked at and left. False for a
+        case that cannot be read."""
+        try:
+            case = load_case(cases_root, case_id)
+            points, chosen = _saved_result(case).review_items, _decisions(case)
+        except (OSError, ValueError):
+            return False
+        return bool(points) and all(item.item_id in chosen for item in points) and any(
+            chosen[item.item_id].get("decision") == "unresolved" for item in points)
+
     def oldest_waiting(lines: list[aid_status.CaseLine], items: Sequence[aid_status.LookItem],
-                       offered: list[tuple[str, str]]) -> tuple[str, str] | None:
+                       offered: list[tuple[str, str]], new_only: bool = False) -> tuple[str, str] | None:
         """The (label, case_id) of the oldest waiting case in review, else the oldest failed one, else the oldest waiting document
-        among those in `offered`; None when none waits."""
+        among those in `offered`; None when none waits. With `new_only` a case in review that the buyer left open is passed over."""
         labels = {case_id: label for label, case_id in offered}
+        reviewed = {line.case_id for line in lines if line.state == "review"}
         waiting = [line.case_id for line in sorted((line for line in lines if line.state in aid_status.NEEDS and line.case_id in labels),
                                                    key=lambda line: (line.state != "review", line.opened_at, line.case_id))]
         waiting += [item.item_id for item in items if item.state == "look" and item.item_id in labels]     # oldest first already
-        return (labels[waiting[0]], waiting[0]) if waiting else None
+        found = next((one for one in waiting if not (new_only and one in reviewed and left_open(one))), None)
+        return (labels[found], found) if found is not None else None
 
     def next_offered(case_id: str | None, language_now: str) -> tuple:
         """A close, or a failed case or document noted as handled, ended: the completion card beside the answer previews the oldest
@@ -3188,7 +3665,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             return gr.update(), go
         return (gr.update(value=failed_text(line, language_now)), go) if line is not None and line.state == "failed" else gone
 
-    def oldest_opened(language_now: str) -> dict:
+    def oldest_opened(language_now: str, new_only: bool = False) -> dict:
         """"Oudste zaak openen" and "Volgende zaak openen": the oldest case in review, else the oldest failed one, else the oldest
         document the intake left to the buyer that waits for him, chosen, with the case list as it is now, so that it is among its
         choices; nothing when none waits."""
@@ -3197,7 +3674,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             offered = choices(language_now, lines, items)
         except (OSError, ValueError):
             return gr.update()
-        found = oldest_waiting(lines, items, offered)
+        found = oldest_waiting(lines, items, offered, new_only)
         return gr.update(choices=offered, value=found[1]) if found is not None else gr.update()
 
     def handled_marked(case_id: str | None, language_now: str) -> tuple:
@@ -3551,14 +4028,17 @@ def _page(gr, deps: Deps, tab: _Tab):
         strings = STRINGS[language_now]
         compared = bool(current) and current.get("compared", True)
         lists = current["lists"] if compared else empty
-        label = " · ".join([strings["record"], *(f"{strings[name]} {len(lists[name])}" for name in ("flags", "uncompared", "matches"))])
+        counts = {name: len(lists[name]) for name in ("flags", "uncompared", "matches")}
+        # the item of the whole case is no difference, and neither is a standard charge that was taken over
+        counts["flags"] -= sum(1 for row in lists["flags"] if not row.field or row.reason.startswith(TAKEN_OVER))
+        label = " · ".join([strings["record"], *(f"{strings[name]} {counts[name]}" for name in ("flags", "uncompared", "matches"))])
         return gr.update(label=label, visible=compared)
 
     def left_counted(case_id: str | None, current: dict | None, language_now: str) -> str:
         """The line under "Zaak afsluiten": what is left to decide on the case chosen, as the note of a decision row says it (row_note):
         its points with a review item without a decision that stands, but the item of a message not sent (_points_left: the items of
-        a line that could not be paired are one point, P25); "Alles is besloten: u kunt de zaak
-        afsluiten." once none is left; nothing without a case, on a document left to the buyer, on a case that is not in review or
+        a line that could not be paired are one point, P25); "Alles is besloten: u kunt de zaak afsluiten." once none is left, or what a
+        question that waits for an address needs (_left_text); nothing without a case, on a document left to the buyer, on a case that is not in review or
         waiting for its PO (the cases "Zaak afsluiten" shows on, case_framed), or when its files cannot be read. The case comes as the
         browser sent it (as_sent)."""
         strings, case_id = STRINGS[language_now], as_sent(case_id)
@@ -3569,11 +4049,14 @@ def _page(gr, deps: Deps, tab: _Tab):
                 return ""
             case = load_case(cases_root, case_id)
             result = _saved_result(case)
-            standing = standing_decisions(case, live.now().settings.ask_wait_working_days)
+            now = live.now().settings
+            return _left_text(case, result, standing_decisions(case, wait_days(now)), now, strings)
         except (OSError, ValueError, KeyError):
             return ""
-        left = _points_left(result, standing)          # a point of a line that could not be paired counts once (P25)
-        return strings["row_all_decided"] if not left else strings["row_left_one"] if left == 1 else strings["row_left_many"].format(n=left)
+
+    def left_after_close(case_id: str | None, current: dict | None, language_now: str) -> str | dict:
+        """The line of what is left (left_counted) after a close that leaves the case on the screen; without a case, what stands."""
+        return left_counted(case_id, current, language_now) if as_sent(case_id) else gr.skip()
 
     def can_recheck_case(case_id: str | None) -> bool:
         """Whether `case_id` is an open review or failed confirmation case on this PC that can be checked again."""
@@ -3675,6 +4158,8 @@ def _page(gr, deps: Deps, tab: _Tab):
             # words, filled by rail_filled of _settings_tab and bound below), which stays in the page whichever tab is open
             test_chip = gr.HTML("", visible=False, apply_default_css=False, container=False, padding=False, js_on_load=None,
                                 elem_id="test-mode-chip")
+            help_chip = gr.HTML("", visible=False, apply_default_css=False, container=False, padding=False, js_on_load=HELP_CHIP_JS,
+                                elem_id="help-chip")           # who helps, while help_contact is set (help_filled of _settings_tab)
             rail_style_element = gr.HTML("", visible="hidden", apply_default_css=False, container=False, padding=False, js_on_load=None,
                                          elem_id="settings-rail-style")
             # round 2: the style element of the drop zones' words, here as the rail's is, since the page library builds a tab's
@@ -3684,7 +4169,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                    elem_id="files-words"))
             language = gr.Radio(choices=[("Nederlands", "nl"), ("English", "en")], value="nl", label=first["language"], show_label=False,
                                 scale=0, elem_classes=["language-switch"])
-        # the page's five tabs, in the bar (RAIL_CSS of aid/review/look.py); the settings tab has a gr.Tabs of its own
+        # the page's six tabs, in the bar (RAIL_CSS of aid/review/look.py); the settings tab has a gr.Tabs of its own
         with gr.Tabs(elem_classes=["page-tabs"], overflow_behavior="wrap") as tabs:
             with gr.Tab(first["review_tab"], id=REVIEW_TAB) as review_tab:
                 with gr.Row(elem_id="review-strip-row"):
@@ -3761,6 +4246,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                         gone = gr.Markdown("", visible=False, elem_id="review-gone")
                         case_title = gr.Markdown("", elem_id="review-case-title")
                         with gr.Column(visible=False, scale=1, min_width=0, elem_id="review-case") as case_part:
+                            after_line = gr.Markdown("", visible=False, elem_id="review-after", elem_classes=["notice"])
                             banner = gr.Markdown(f"**{first['banner']}**", visible=False, elem_classes=["notice", "attention"])
                             hint = gr.Markdown("", visible=False, elem_id="review-hint", elem_classes=["notice"])
                             entered_line = gr.Markdown("", visible=False, elem_id="review-entered", elem_classes=["notice"])
@@ -3781,12 +4267,29 @@ def _page(gr, deps: Deps, tab: _Tab):
                             decisions_title = gr.Markdown(f"## {first['decisions']}")
 
                             @gr.render(inputs=[state, language])
+                            @quiet
                             def decision_rows(current: dict | None, language_now: str):
                                 if not current:
                                     return
                                 strings = STRINGS[language_now]
                                 rows = [row for name in ("flags", "uncompared") for row in current["lists"][name] if _REVIEW_ITEM.fullmatch(row.item_id)]
                                 by_item = {row.item_id: row for row in rows}
+                                if (held := windows.here()) is not None:   # what the points say of a newer confirmation was read (close)
+                                    key = f"overtaken:{current['case_id']}"
+                                    held.pop(key, None)
+                                    if said := current.get("overtaken", {}).get("nl"):
+                                        held[key] = said
+                                chains = []
+                                if (current.get("above") or {}).get(language_now):
+                                    gr.HTML(current["above"][language_now], apply_default_css=False, container=False, padding=False,
+                                            js_on_load=None, elem_classes=["decision-above"])
+                                if current.get("shortcuts"):
+                                    gr.HTML('<span id="ia-shortcuts-on" hidden></span>', apply_default_css=False, container=False, padding=False,
+                                            js_on_load=None, elem_classes=["ia-shortcuts-mark"])
+                                    bulk_row(current, language_now, rows)
+                                if current.get("bulk_note"):
+                                    why, numbers = current["bulk_note"]
+                                    gr.Markdown(left_alone_note(why, numbers, language_now), elem_classes=["row-note", "decision-bulk-note"])
                                 # one block per point (P25, point_groups), numbered as the marks on the documents are: the items of
                                 # a line that could not be paired as one block (group_rows), every other item as its own row
                                 for group in point_groups(rows, current):
@@ -3794,7 +4297,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     required = current.get("required_items", set()).intersection(group.item_ids)
                                     classes = ["decision-row", *(["ia-decision-required"] if required else [])]
                                     if group.cause is not None:
-                                        group_rows(current, language_now, group, classes, evidence)
+                                        chains.append(group_rows(current, language_now, group, classes, evidence))
                                         continue
                                     number, row = group.number, by_item[group.item_ids[0]]
                                     chosen = current["decisions"].get(row.item_id, {})
@@ -3806,7 +4309,9 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     with gr.Row(elem_classes=classes):
                                         with gr.Column(scale=2, min_width=0):
                                             gr.HTML(_point_html(row, language_now, number, evidence,
-                                                                found.earlier.get(row.item_id) if found else None),
+                                                                found.earlier.get(row.item_id) if found else None,
+                                                                (current.get("facts") or {}).get(language_now, {}).get(row.item_id),
+                                                                current.get("overtaken", {}).get(language_now, {}).get(row.item_id, "")),
                                                     apply_default_css=False, container=False, padding=False, js_on_load=None,
                                                     elem_classes=["decision-what"])
                                         again = row.item_id in current.get("again", ())
@@ -3814,7 +4319,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                                             # interactive given: the browser takes a rendered component that holds a value, and whose
                                             # listener it does not know yet, for a display only, and greys out a row on which a choice
                                             # stands
-                                            radio = gr.Radio(choices=_decision_choices(row, current["kind"], strings, again),
+                                            radio = gr.Radio(choices=_decision_choices(row, current["kind"], strings, again, current.get("askable"),
+                                                                                       row.item_id in current.get("doubtful", ())),
                                                              value=chosen.get("decision"), label=strings["decision"], show_label=False,
                                                              key=f"decision-{current['case_id']}-{row.item_id}", interactive=True)
                                             is_price = row.field == "price"
@@ -3826,22 +4332,80 @@ def _page(gr, deps: Deps, tab: _Tab):
                                                 # its key begins with "note-", and it keeps none of its last answer when the rows are
                                                 # rendered again (the language switch, the case shown again): a decision that stands
                                                 # says "Opgeslagen." in the language of the page
-                                                note = gr.Markdown(strings["row_saved"] if chosen.get("decision") else "", elem_classes=["row-note"],
+                                                note = gr.Markdown(" ".join(part for part in (strings["row_saved"], effect_line(
+                                                    current, row.item_id, chosen.get("decision"), chosen.get("article_update", False),
+                                                    language_now)) if part)
+                                                    if chosen.get("decision") else "", elem_classes=["row-note"],
                                                                    key=f"note-{current['case_id']}-{row.item_id}", preserved_by_key=None)
                                     # the line of what is left under "Zaak afsluiten" follows each saved choice (left_counted)
-                                    radio.input(saver(current["case_id"], row.item_id, is_price=is_price, with_tick=True),
-                                                inputs=[radio, tick, language, state], outputs=[note, hint, tick], show_progress="hidden").then(
+                                    if row.reason not in LOOKS and row.field and not (row.item_id in current["askable"]
+                                                                                     if current.get("askable") is not None else can_ask(row)):
+                                        gr.Markdown(strings["row_write_yourself"], elem_classes=["row-note"])
+                                    chains.append(radio.input(saver(current["case_id"], row.item_id, is_price=is_price, with_tick=True),
+                                                              inputs=[radio, tick, language, state], outputs=[note, hint, tick],
+                                                              show_progress="hidden").then(
                                         left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden",
-                                        preprocess=False, queue=False)
+                                        preprocess=False, queue=False).then(
+                                        banner_changed, inputs=case_choice, outputs=banner, show_progress="hidden", preprocess=False, queue=False))
                                     tick.input(saver(current["case_id"], row.item_id),
                                                inputs=[radio, tick, language, state], outputs=[note, hint], show_progress="hidden")
                                     help_row(current, language_now, row)
+                                # under the points, the messages that closing the case would send: one closed fold for each message, made by
+                                # the code that sends it, and drawn again after each saved choice
+                                if chains:
+                                    held = windows.here()
+                                    outgoing_box = gr.HTML(outgoing_for(current["case_id"], language_now,
+                                                                        held is not None and held.pop("open", None) == current["case_id"]),
+                                                           apply_default_css=False, container=False,
+                                                           padding=False, js_on_load=None, elem_id="review-outgoing")
+                                    asking = ai_offered(current["case_id"])
+                                    if asking:           # ai_messages: the two buttons under the preview, shown only while they apply
+                                        write_now, standard_now = ai_visible(current["case_id"])
+                                        write_btn = gr.Button(strings["ai_write"], size="sm", variant="secondary", visible=write_now,
+                                                              elem_id="review-ai-write")
+                                        standard_btn = gr.Button(strings["ai_standard"], size="sm", variant="secondary", visible=standard_now,
+                                                                 elem_id="review-ai-standard")
+                                        shown_at = [outgoing_box, write_btn, standard_btn]
+                                        write_btn.click(functools.partial(ai_written, current["case_id"]),     # a partial: the press is a generator
+                                                        inputs=[language], outputs=shown_at, show_progress="hidden")
+                                        standard_btn.click(lambda language_then, case_id=current["case_id"]: ai_standard(case_id, language_then),
+                                                           inputs=[language], outputs=shown_at, show_progress="hidden")
+                                    for chain in chains:
+                                        if asking:
+                                            chain.then(lambda language_then, case_id=current["case_id"]: ai_parts(case_id, language_then),
+                                                       inputs=[language], outputs=shown_at, show_progress="hidden", queue=False)
+                                        else:
+                                            chain.then(lambda language_then, case_id=current["case_id"]: outgoing_for(case_id, language_then),
+                                                       inputs=[language], outputs=outgoing_box, show_progress="hidden", queue=False)
                                 # under the points, the prices compared under a basis their line did not state that have no point
                                 # here (P29), which only the column Reden in the closed fold "Vergelijking" names (basis_note)
                                 noted = basis_note(current["lists"], set(by_item), language_now)
                                 if noted:
                                     gr.HTML(noted, apply_default_css=False, container=False, padding=False, js_on_load=None,
                                             elem_classes=["ia-basis-note"])
+
+                            def bulk_row(current: dict, language_now: str, rows: list) -> None:
+                                """The row above two or more open points (the setting review_shortcuts): "Alle 3 open punten:" with
+                                Houden, Vragen and Onopgelost, and Overnemen only when each open point would write a change. A press saves
+                                the choice on every open point (bulk_saver) and draws the points again."""
+                                strings = STRINGS[language_now]
+                                groups = [group for group in point_groups(rows, current)
+                                          if not any(item_id in current["decisions"] or item_id in current.get("doubtful", ())
+                                                     for item_id in group.item_ids)]
+                                if len(groups) < 2:
+                                    return
+                                every = all(group.cause is None and group.item_ids[0] in current.get("writes", ()) for group in groups)
+                                by_item = {row.item_id: row for row in rows}
+                                asks = any(bulk_offers(current, group, by_item) for group in groups)      # no "Vragen" that asks nothing
+                                with gr.Row(elem_classes=["decision-bulk"]):
+                                    gr.Markdown(strings["bulk_title"].format(n=len(groups)), elem_classes=["decision-bulk-title"])
+                                    for decision in ("confirm", "keep", "ask", "unresolved"):
+                                        if (decision == "confirm" and not every) or (decision == "ask" and not asks):
+                                            continue
+                                        press = gr.Button(strings[f"short:{decision}"], size="sm", scale=0, min_width=0,
+                                                          key=f"bulk-{current['case_id']}-{decision}")
+                                        press.click(bulk_saver(current["case_id"], decision), inputs=[language, state],
+                                                    outputs=[state, left_line, banner], show_progress="hidden")
 
                             def help_row(current: dict, language_now: str, row: FlagRow) -> None:
                                 """The field and the press under a point "no lead time known for the supplier" or "no address for the
@@ -3866,11 +4430,14 @@ def _page(gr, deps: Deps, tab: _Tab):
                                         button = gr.Button(strings["help_lead_save" if kind == "lead_time" else "help_address_save"], size="sm",
                                                            scale=0, min_width=120)
                                     note = gr.Markdown("", elem_classes=["row-note"], key=f"note-help-{key}", preserved_by_key=None)
-                                gr.on(triggers=[button.click, field.submit], fn=help_saver(current["case_id"], kind, ""), inputs=[field, language],
-                                      outputs=note, show_progress="hidden")
+                                saved = gr.on(triggers=[button.click, field.submit], fn=help_saver(current["case_id"], kind, ""),
+                                              inputs=[field, language], outputs=note, show_progress="hidden")
+                                if kind == "address":            # the line under "Zaak afsluiten" asked for it
+                                    saved.then(left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden",
+                                               preprocess=False, queue=False)
 
                             def group_rows(current: dict, language_now: str, group: PointGroup, classes: list[str],
-                                           evidence: Sequence[EvidenceTarget]) -> None:
+                                           evidence: Sequence[EvidenceTarget]):
                                 """The block of the point of a line that could not be paired (P25 points 2 and 3, design of round 2,
                                 section 6), inside decision_rows: what is decided on top (_group_html: its number, its heading, its
                                 state word, the sentence of its cause and the two candidate lines), under it the choice in the short
@@ -3880,7 +4447,8 @@ def _page(gr, deps: Deps, tab: _Tab):
                                 each have a decision that stands but not one choice of the block for all (decided one by one by an
                                 older page, "Overnemen" too) leave the point decided, as the line of what is left and the close see
                                 it: the block then shows no choice, its state word "Besloten" (the class decision-settled) and the
-                                note "Opgeslagen." with the sentence that its items were decided one by one."""
+                                note "Opgeslagen." with the sentence that its items were decided one by one. Returns the last listener of the choice, to which
+                                decision_rows binds the fold of the message that closing sends."""
                                 strings, first = STRINGS[language_now], group.item_ids[0]
                                 standing = {current["decisions"].get(item_id, {}).get("decision") for item_id in group.item_ids}
                                 chosen = next(iter(standing)) if len(standing) == 1 else None
@@ -3890,20 +4458,25 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     with gr.Column(scale=2, min_width=0):
                                         rows = [row for name in ("flags", "uncompared") for row in current["lists"][name]
                                                 if row.item_id in group.item_ids]
-                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows, evidence),
+                                        gr.HTML(_group_html(group, current.get("candidates") or {}, language_now, rows, evidence,
+                                                            (current.get("facts") or {}).get(language_now, {}).get(group.item_ids[0])),
                                                 apply_default_css=False,
                                                 container=False, padding=False, js_on_load=None, elem_classes=["decision-what"])
                                     with gr.Column(scale=3, min_width=0):
-                                        radio = gr.Radio(choices=[(strings[f"short:{decision}"], decision) for decision in GROUP_DECISIONS],
+                                        askable = current.get("askable")        # "Vragen" only where the close makes a question of an item
+                                        offered = [decision for decision in GROUP_DECISIONS
+                                                   if decision != "ask" or askable is None or any(item_id in askable for item_id in group.item_ids)]
+                                        radio = gr.Radio(choices=[(strings[f"short:{decision}"], decision) for decision in offered],
                                                          value=chosen, label=strings["decision"], show_label=False,
                                                          key=f"decision-{current['case_id']}-{first}", interactive=True)
                                         with gr.Row(elem_classes=["decision-foot"]):
-                                            said = (strings["row_saved"] if chosen else f"{strings['row_saved']} {strings['p25_unpaired:apart']}"
-                                                    if settled else "")
+                                            said = (" ".join(part for part in (strings["row_saved"], effect_line(current, first, chosen, False, language_now)
+                                                                              ) if part) if chosen
+                                                    else f"{strings['row_saved']} {strings['p25_unpaired:apart']}" if settled else "")
                                             note = gr.Markdown(said, elem_classes=["row-note"],
                                                                key=f"note-{current['case_id']}-{first}", preserved_by_key=None)
-                                radio.input(group_saver(current["case_id"], group.item_ids), inputs=[radio, language, state],
-                                            outputs=[note, hint], show_progress="hidden").then(
+                                return radio.input(group_saver(current["case_id"], group.item_ids), inputs=[radio, language, state],
+                                                   outputs=[note, hint], show_progress="hidden").then(
                                     left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden",
                                     preprocess=False, queue=False)
                         with gr.Column(scale=0, min_width=0, elem_id="review-close"):
@@ -3931,6 +4504,12 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     undo_button = gr.Button(first["undo"], scale=1)
             with gr.Tab(first["hand_tab"], id=hand_list.TAB) as hand_tab:
                 hand_label_read = _hand_tab(gr, app, language, hand_tab, live, tab, cases_root, ticker)
+            # what follows every listener that sets "Zaak": the case list of "Beoordelen" takes the dropdown's choices and its value
+            follow = dict(fn=case_list_followed, inputs=[case_choice, language], outputs=case_list, show_progress="hidden", preprocess=False,
+                          queue=False)
+            with gr.Tab(first["overview_tab"], id=overview_tab.TAB) as overview_block:
+                review = overview_find.Review(tabs, REVIEW_TAB, case_choice, choices, follow)    # a case found again opens on "Beoordelen"
+                overview_tab.build(gr, app, language, overview_block, live, tab, cases_root, ticker, review, _served)
             with gr.Tab(first["pricelist_tab"], id=pricelist_page.TAB) as pricelist_tab:
                 pricelist_setup = _pricelist_tab(gr, app, language, pricelist_tab, live, tab, cases_root, hand_tab, hand_label_read)
             with gr.Tab(first["files_tab"], id=FILES_TAB) as files_tab:
@@ -3941,11 +4520,10 @@ def _page(gr, deps: Deps, tab: _Tab):
 
         view = [banner, doc_gallery, po_gallery, flags_table, matches_table, uncompared_table, undo_choice, state, hint, entered_line,
                 replies_block]
-        follow = dict(fn=case_list_followed, inputs=[case_choice, language], outputs=case_list, show_progress="hidden", preprocess=False,
-                      queue=False)
         loaded = app.load(opened, inputs=language, outputs=[case_choice, wanted, tabs])
         refreshed_list = refresh.click(refreshed, inputs=[language, case_choice], outputs=[case_choice, hint])
-        shown = case_choice.change(show, inputs=[case_choice, language, wanted], outputs=[*view, status])
+        shown = case_choice.change(show, inputs=[case_choice, language, wanted], outputs=[*view, status],
+                                   show_progress_on=[doc_gallery, po_gallery])
         # relabel, queue_ticked and failed_relabel take the case as the browser sent it (preprocess=False): the page library would
         # refuse, in a red box, a request that still carries a case a close has just taken out of the list (see the module docstring)
         relabelled = language.change(relabel, inputs=[language, case_choice, state],
@@ -3953,6 +4531,9 @@ def _page(gr, deps: Deps, tab: _Tab):
                                  matches_title, matches_table, uncompared_title, uncompared_table, close_button, undo_choice, undo_button,
                                  hint, entered_line, replies_block], preprocess=False, queue=False)
         closed = close_button.click(close, inputs=[case_choice, language], outputs=[status, case_choice])
+        case_choice.change(after_shown, inputs=case_choice, outputs=after_line, show_progress="hidden", preprocess=False, queue=False)
+        # a close that leaves the case on the screen changes no choice, so the line of an earlier close goes at the press
+        close_button.click(lambda: gr.update(value="", visible=False), inputs=None, outputs=after_line, show_progress="hidden", queue=False)
         undo_button.click(do_undo, inputs=[case_choice, undo_choice, language], outputs=[status, undo_choice]).then(
             undo_shown, inputs=case_choice, outputs=undo_part, show_progress="hidden")       # the part closes with the last write
         language.change(lambda language_now: (gr.update(label=review_label(lines_now(), language_now, items_now())),
@@ -4008,7 +4589,29 @@ def _page(gr, deps: Deps, tab: _Tab):
             pressed.then(next_offered, inputs=[case_choice, language], outputs=[next_preview, next_case], show_progress="hidden", queue=False)
         # the view of the case after a close, bound after the counts: the counts take a few hundredths of a second, the view may
         # render the documents again
-        closed.then(lambda case_id, language_now: show(case_id, language_now)[:-1], inputs=[case_choice, language], outputs=view)
+        def shown_again(case_id: str | None, language_now: str) -> tuple:
+            """The case shown again. After a close that was held (aid/review/seen.py) the state of the view gets a number of its own, so
+            that the points and the preview are drawn again also when nothing of the view differs: the preview then shows what the close
+            would send, and the next press sends."""
+            values = list(show(case_id, language_now)[:-1])
+            held, at = windows.here(), view.index(state)
+            if held is not None and held.get("open") == case_id and isinstance(values[at], dict):
+                held["held"] = held.get("held", 0) + 1
+                values[at] = values[at] | {"held": held["held"]}
+            return tuple(values)
+
+        closed.then(shown_again, inputs=[case_choice, language], outputs=view).then(
+            auto_opened, inputs=language, outputs=case_choice, show_progress="hidden", preprocess=False, queue=False).then(**follow)
+
+        def looked_again(current: dict | None, language_now: str):
+            """Back on this tab: the case shown again, with its preview open, only when the close would now send another text than the
+            preview shows (aid/review/seen.py); else nothing is drawn."""
+            if not current or (held := windows.here()) is None or not preview_changed(current["case_id"]):
+                return tuple(gr.skip() for _ in view)
+            held["open"] = current["case_id"]
+            return shown_again(current["case_id"], language_now)
+
+        review_tab.select(looked_again, inputs=[state, language], outputs=view, show_progress="hidden")     # queued, so that the rows follow
         # the lists of the case, each its table or its sentence, and the part to undo a write; the headings of the new parts
         gr.on(triggers=[state.change, language.change], fn=record_shown, inputs=[state, language],
               outputs=[record_part, flags_table, flags_empty, uncompared_table, uncompared_empty, matches_table, matches_empty, undo_part],
@@ -4029,8 +4632,11 @@ def _page(gr, deps: Deps, tab: _Tab):
                        queue=False)
         left = dict(fn=left_counted, inputs=[case_choice, state, language], outputs=left_line, show_progress="hidden", preprocess=False,
                     queue=False)
-        for after in (titled, counted, left):
-            shown.then(**after)
+        for chained in (titled, counted, left):          # not "after": that name keeps the line over a case opened by itself
+            shown.then(**chained)
+        # a close that leaves the case on the screen (a question that could not be sent) changes no choice, so the line of what is left is
+        # read again by the close itself; after any other close the case that opens writes its own
+        closed.then(**(left | {"fn": left_after_close}))
         # the title of a case on screen that left the list (a failed case noted as handled in another browser tab) says so after the
         # timer and "Lijst vernieuwen", as the case list does
         ticked.then(**titled)
@@ -4048,6 +4654,10 @@ def _page(gr, deps: Deps, tab: _Tab):
                   outputs=framed, show_progress="hidden", queue=False)
             for saved in sections.saves:
                 saved.then(sections.rail_filled, inputs=language, outputs=framed, show_progress="hidden", queue=False)
+            gr.on(triggers=[app.load, settings_tab.select, language.change, ticker.tick], fn=sections.help_filled, inputs=language,
+                  outputs=help_chip, show_progress="hidden", queue=False)
+            for saved in sections.saves:
+                saved.then(sections.help_filled, inputs=language, outputs=help_chip, show_progress="hidden", queue=False)
         if pricelist_setup is not None and sections is not None:     # round 2: "Instellen" of Prijslijst opens part 3 of Exact
             pricelist_setup.click(pricelist_setup_opened, outputs=[tabs, sections.tabs], show_progress="hidden", queue=False).then(
                 None, js=_PRICELIST_PART3_JS, show_progress="hidden")
@@ -4084,6 +4694,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             rechecked_all.then(queue_after_close, inputs=[language, case_choice, listed],
                                outputs=[review_tab, case_choice, pick_row, pick, oldest, gone, listed], show_progress="hidden",
                                preprocess=False, queue=False).then(**follow)
+        where_waited(app)                    # each listener names the parts that show a press at work (aid/review/progress.py)
     return app
 
 
@@ -4112,6 +4723,8 @@ _HAND_READS = itertools.count(1)
 # there is no box, and the press does nothing.
 _TICK_EVERY_ROW = ("() => { const box = document.getElementById('hand-tick-all-box'); if (box) { box.indeterminate = false; "
                    "box.checked = __TICKED__; box.dispatchEvent(new Event('change', {bubbles: true})); } return []; }")
+_CLEAR_EVERY_ROW = "() => { window.iaHandClear?.(); return []; }"   # "Selectie wissen": hidden rows and blocks too
+_SET_THE_TICKS = "(turn) => [window.iaHandTicked || []]"            # the hidden group gets the whole list of ticked values at once
 _HAND_TICK_ALL = ('<div class="ia-hand-tools"><label class="ia-tick-all"><input type="checkbox" id="hand-tick-all-box">'
                   '<span id="hand-ticked-count" aria-hidden="true"></span></label></div>')
 
@@ -4147,6 +4760,8 @@ def _hand_table(rows: list[dict], ticked: list[str], strings: dict[str, str]) ->
         order = (copy("order", row["order"], row["copies"]) if row["order"] is not None
                  else f'<span class="ia-muted">{escape(strings["other_article"])}</span>')
         field = (f'<span class="ia-hand-back">{escape(strings["other_back"])}</span> ' if row["back"] else "") + escape(row["field"])
+        if "description" in row["copies"]:       # a new line: its description, to copy, after the name of the field
+            field += ": " + copy("description", row["copies"]["description"], row["copies"])
         new = copy("value", row["new"], row["copies"]) + (f' <span class="ia-muted">{escape(strings["hand_tryout"])}</span>' if row["tryout"] else "")
         cells = [f'<td class="ia-hand-tick"><input type="checkbox" class="ia-hand-tick" data-value="{value}" '
                  f'aria-label="{escape(row["label"], quote=True)}"{" checked" if on else ""}></td>',
@@ -4195,6 +4810,20 @@ _PRICELIST_PART3_JS = """() => { let tries = 0; let backed = false; const go = (
 }; setTimeout(go, 50); }"""
 
 
+def _helping_now(live) -> bool:
+    """Whether the switch hand_helpers is on as the settings are now, for the words the tab is built with; off when they cannot be read."""
+    try:
+        return bool(live.now().settings.hand_helpers)
+    except Exception:
+        return False
+
+
+def _session(request) -> str:
+    """The key of a browser session for what the tab "In Exact invoeren" keeps of its last press: the page library's session hash, "" for a
+    call without a request (a test's)."""
+    return getattr(request, "session_hash", "") or ""
+
+
 def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: Path, ticker) -> Callable[[str], dict] | None:
     """The content of the tab "In Exact invoeren" and its events, inside the tab (see the module docstring): the intro with the lines
     under it and "Lijst vernieuwen", the line of the changes that came in since the list was read (hand-new, hidden until the timer
@@ -4229,8 +4858,13 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                         inputs=language, outputs=[notice, hand_tab])
         return None
     prepared = Path(cases_root) / FOLDER
+    last_pressed: dict[str, tuple] = {}              # by browser session: (time, change entry ids, step entry ids) its last press wrote
     route = tab.route                                # the route into Exact of the button; None: no button, the tab as it was
     writing = threading.Lock()                       # one row of the button at a time, from its check to its mark
+
+    def helping(deps_now: Deps | None = None) -> bool:
+        """Whether the switch hand_helpers is on, as the settings are now (one block per order, see aid/review/order_blocks.py)."""
+        return bool((deps_now or live.now()).settings.hand_helpers)
 
     def shown(language_now: str, note: str = "", ticked: list[str] | None = None, chosen: str | None = None) -> tuple:
         """The tab as the list is now: its label with the number of open changes, the intro with the lines under it, the tick boxes
@@ -4241,26 +4875,62 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         open_ = [change for change in found if change.state == "open"]
         deps_now = live.now()
         doubted = exact_route.doubts(prepared, found) if route is not None else None      # the rows the button keeps off
-        listed = hand_list.blocks(open_, deps_now.store, cases_root, language_now, doubted)
+        listed = hand_list.blocks(open_, deps_now.store, cases_root, language_now, doubted, hand_list.last_prices(found),
+                                  hand_missed.changed_today(found, deps_now.clock()))
         rows, offered = hand_list.tick_rows(listed), hand_list.block_choices(listed)
-        label = strings["hand_tab_count"].format(n=len(open_)) if open_ else strings["hand_tab"]
+        steps = order_blocks.confirmation_state(prepared, deps_now.clock()) if helping(deps_now) else None
+        if steps is not None:                    # the switch hand_helpers: the open steps are rows of the group and count in the label
+            rows = [*rows, *order_blocks.step_choices(steps, cases_root, language_now)]
+        count = len(open_) + (order_blocks.steps_in(steps) if steps is not None else 0)          # as the timer's read counts (counted)
+        label = strings["hand_tab_count"].format(n=count) if count else strings["hand_tab"]
         kept = [value for value in ticked or [] if value in {value for _, value in rows}]
         chosen = chosen if chosen in {block_id for _, block_id in offered} else None
-        above = hand_list.intro(listed, passed, language_now, deps_now.settings.test_mode, routed=route is not None)  # with the test mode's line
+        waiting = 0 if listed else len(exact_work.confirmations_waiting(prepared, deps_now.clock()))     # with no change open: the confirmations
+        above = hand_list.intro(listed, passed, language_now, deps_now.settings.test_mode, routed=route is not None,
+                                to_attach=waiting, helpers=helping(deps_now))  # with the test mode's line
         return (gr.update(label=label), above, gr.update(choices=rows, value=kept),
                 gr.update(choices=offered, value=chosen, label=strings["hand_block"]), note,
                 {block_id: [value for _, value in block_rows] for block_id, _, block_rows in listed})
 
-    def marked(values: list[str], what: str, language_now: str) -> tuple:
-        """Mark the change of each row's value, by its entry ids, and show the list again with the note of how many changes were
-        marked. A change that is no longer open (another browser tab marked it, or a newer document replaced it) is not marked and not
-        counted; when none was, the note says that nothing was noted and why."""
+    def marked(values: list[str], what: str, language_now: str, request: gr.Request = None) -> tuple:
+        """Mark the change of each row's value, by its entry ids, and tick each step, all with one read and one write of each file of
+        marks, and show the list again with the note: how many changes were marked and steps ticked, then a sentence for each row that
+        was not noted and why (hand_missed): the value was replaced meanwhile, another window or a print handled it, or nothing asks it
+        any more."""
         now = live.now().clock()
-        done = sum(1 for value in values if mark(prepared, hand_list.ids_of(value), what, now) > 0)
         strings = STRINGS[language_now]
-        if not done:
-            return shown(language_now, strings["hand_nothing_noted"])
-        return shown(language_now, strings[f"hand_{what}_one" if done == 1 else f"hand_{what}_many"].format(n=done))
+        of_changes = [value for value in values if not attach_marks.parse(value.partition("+")[0])]
+        written, before = mark_many(prepared, [hand_list.ids_of(value) for value in of_changes], what, now)
+        done = sum(1 for ids in written if ids)
+        missed = hand_missed.missed_changes([value for value, ids in zip(of_changes, written) if not ids], before, what, language_now)
+        ticked_steps, step_missed, step_ids = tick_steps([value for value in values if value not in of_changes], what, language_now, now)
+        remember(request, now, [entry_id for ids in written for entry_id in ids], step_ids)
+        notes = ([strings[f"hand_{what}_one" if done == 1 else f"hand_{what}_many"].format(n=done)] if done else [])
+        notes += [strings["blk_steps_done_one" if ticked_steps == 1 else "blk_steps_done_many"].format(n=ticked_steps)] if ticked_steps else []
+        notes += [strings["blk_steps_not_dropped"]] if what == "dropped" and len(of_changes) < len(values) else []
+        said = [" ".join(notes)] if notes else []
+        said += missed + step_missed
+        return shown(language_now, "\n\n".join(said) if said else strings["hand_nothing_noted"])
+
+    def tick_steps(values: list[str], what: str, language_now: str, now: datetime) -> tuple[int, list[str], list[str]]:
+        """Tick the steps of these row values that are open now: (how many of the rows got a tick, a sentence for each row that did
+        not, the entry ids ticked). "Niet invoeren" ticks no step."""
+        if not values or what != "entered":
+            return 0, [], []
+        parsed = [[step for part in hand_list.ids_of(value) if (step := attach_marks.parse(part)) is not None] for value in values]
+        state = order_blocks.confirmation_state(prepared, now)
+        ticked, open_now = attach_marks.done(prepared), hand_missed.open_steps(state)
+        wanted = [entry_id for steps in parsed for kind, entry_id in steps if attach_marks.value(kind, entry_id) in open_now]
+        wrote = set(attach_marks.tick(prepared, wanted, now)) if wanted else set()
+        missed = [(steps[0][0], [entry_id for _, entry_id in steps]) for steps in parsed if not any(entry_id in wrote for _, entry_id in steps)]
+        sentences = hand_missed.missed_steps(missed, state, ticked, prepared_rows(prepared, ("attach_document", "set_status")),
+                                             language_now) if missed else []
+        return len(values) - len(missed), sentences, sorted(wrote)
+
+    def remember(request: gr.Request, now: datetime, change_ids: list[str], step_ids: list[str]) -> None:
+        """Keep what this press wrote, for "Laatste keer terugnemen"; a press that wrote nothing leaves the memory as it is."""
+        if change_ids or step_ids:
+            last_pressed[_session(request)] = (now.isoformat(), change_ids, step_ids)
 
     def failed(error: Exception, language_now: str) -> str:
         """The note of an error on this tab: for a list that cannot be understood (its first line lost the writer's columns:
@@ -4282,30 +4952,30 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         except Exception as error:
             return unread(error, language_now)
 
-    def changes_entered(ticked: list[str] | None, language_now: str) -> tuple:
+    def changes_entered(ticked: list[str] | None, language_now: str, request: gr.Request = None) -> tuple:
         """"In Exact invoeren", above the rows: the ticked changes marked as entered in Exact; with nothing
         ticked nothing is written."""
         try:
-            return marked(ticked, "entered", language_now) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
+            return marked(ticked, "entered", language_now, request) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
         except Exception as error:
             return unread(error, language_now)
 
-    def changes_dropped(ticked: list[str] | None, language_now: str) -> tuple:
+    def changes_dropped(ticked: list[str] | None, language_now: str, request: gr.Request = None) -> tuple:
         """"Niet invoeren", above the rows: the ticked changes marked as dropped, so that the aid no longer
         asks for them; with nothing ticked nothing is written."""
         try:
-            return marked(ticked, "dropped", language_now) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
+            return marked(ticked, "dropped", language_now, request) if ticked else shown(language_now, STRINGS[language_now]["hand_tick_first"])
         except Exception as error:
             return unread(error, language_now)
 
-    def block_entered(chosen: str | None, seen: dict[str, list[str]] | None, language_now: str) -> tuple:
+    def block_entered(chosen: str | None, seen: dict[str, list[str]] | None, language_now: str, request: gr.Request = None) -> tuple:
         """"Groep invoeren": the changes of the chosen block as the page showed them when the list was last read
         (seen) marked as entered, each only while it is open, so that a change prepared after that read stays on the list; with no
         block chosen nothing is written."""
         try:
             if not chosen:
                 return shown(language_now, STRINGS[language_now]["hand_choose_first"])
-            return marked((seen or {}).get(chosen, []), "entered", language_now)
+            return marked((seen or {}).get(chosen, []), "entered", language_now, request)
         except Exception as error:
             return unread(error, language_now)
 
@@ -4324,22 +4994,58 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                 gr.update(choices=[(label, case_id) for label, case_id, _ in lists], value=chosen, label=strings["hand_pricelist"]),
                 gr.update(value=strings["hand_pricelist_entered"]), {case_id: values for _, case_id, values in lists})
 
-    def pricelist_entered(chosen: str | None, lists: dict[str, list[str]] | None, language_now: str) -> tuple:
+    def pricelist_entered(chosen: str | None, lists: dict[str, list[str]] | None, language_now: str, request: gr.Request = None) -> tuple:
         """"Prijslijst invoeren": the article prices of the price list chosen, as the page showed
         them when its price lists were last read (lists), marked as entered, each only while it is open; with no list chosen nothing
         is written."""
         try:
             if not chosen:
                 return shown(language_now, STRINGS[language_now]["hand_choose_first"])
-            return marked((lists or {}).get(chosen, []), "entered", language_now)
+            return marked((lists or {}).get(chosen, []), "entered", language_now, request)
         except Exception as error:
             return unread(error, language_now)
+
+    def pricelist_not_entered(chosen: str | None, lists: dict[str, list[str]] | None, language_now: str, request: gr.Request = None) -> tuple:
+        """"Prijslijst niet invoeren": the open article prices of the price list chosen, as the page showed them when its price lists
+        were last read, taken off the list (marked as dropped, as "Niet invoeren" does for ticked rows), each only while it is open;
+        with no list chosen nothing is written. A dropped row is never asked again for the same value."""
+        try:
+            if not chosen:
+                return shown(language_now, STRINGS[language_now]["hand_choose_first"])
+            now = live.now().clock()
+            values = (lists or {}).get(chosen, [])
+            written, before = mark_many(prepared, [hand_list.ids_of(value) for value in values], "dropped", now)
+            remember(request, now, [entry_id for ids in written for entry_id in ids], [])
+            done = sum(1 for ids in written if ids)
+            strings = STRINGS[language_now]
+            said = [strings["pricelist_dropped_note"].format(n=done)] if done else []
+            said += hand_missed.missed_changes([value for value, ids in zip(values, written) if not ids], before, "dropped", language_now)
+            return shown(language_now, "\n\n".join(said) if said else strings["hand_nothing_noted"])
+        except Exception as error:
+            return unread(error, language_now)
+
+    def prices_downloadable(chosen: str | None, lists: dict[str, list[str]] | None, language_now: str) -> tuple:
+        """The price list chosen written as the sheet to type from (list_files.prices_file) and offered by "Prijzen downloaden (csv
+        voor Excel)", with the folder it stands in; nothing is shown for no list or when it cannot be written. Nothing goes to Exact."""
+        strings = STRINGS[language_now]
+        try:
+            if not chosen and len(lists or {}) == 1:             # one list only: the sheet is of that list
+                chosen = next(iter(lists))
+            if not chosen or not (lists or {}).get(chosen):
+                return gr.update(value=None, visible=False), gr.update(value="", visible=False)
+            path, _ = list_files.prices_file(cases_root, chosen, lists[chosen], live.now().clock(), language_now)
+            return (gr.update(value=_served(path), label=strings["pricelist_download"], visible=True),
+                    gr.update(value=strings["pricelist_download_note"].format(folder=_literal(str(path.parent))), visible=True))
+        except Exception:                            # a help only: no button then
+            return gr.update(value=None, visible=False), gr.update(value="", visible=False)
 
     def copies_opened(language_now: str):
         """The page loaded, the tab selected, "Lijst vernieuwen" pressed, the language switched, or a button of the tab pressed: what
         each open row offers the buyer to copy into Exact (hand_list.copy_buttons), as the element the page's script reads
         (_copy_data). A list that cannot be read leaves the buttons as they were, as it leaves the rows."""
         try:
+            if helping():                        # the blocks carry their own copy buttons: only the words of a press are given
+                return _copy_data({}, STRINGS[language_now])
             open_ = [change for change in changes(prepared)[0] if change.state == "open"]
             return _copy_data(hand_list.copy_buttons(open_, cases_root, language_now), STRINGS[language_now])
         except Exception:
@@ -4349,11 +5055,17 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         """The two buttons that act on ticked rows: inactive until at least one row is ticked, with the ticked count once one is."""
         strings = STRINGS[language_now]
         count = len(ticked or [])
+        words = "hand_entered_helpers" if helping() else "hand_entered"          # the switch hand_helpers: "Klaar in Exact"
         if not count:
-            return (gr.update(value=strings["hand_entered"], interactive=False),
+            return (gr.update(value=strings[words], interactive=False),
                     gr.update(value=strings["hand_dropped"], interactive=False))
-        return (gr.update(value=strings["hand_entered_count"].format(n=count), interactive=True),
+        return (gr.update(value=strings[f"{words}_count"].format(n=count), interactive=True),
                 gr.update(value=strings["hand_dropped_count"].format(n=count), interactive=True))
+
+    def words_opened(ticked: list[str] | None, language_now: str) -> dict:
+        """The list read again: the button of the ticked rows in the words of the switch hand_helpers, which the settings tab may have
+        turned since the page was built."""
+        return tick_buttons(ticked, language_now)[0]
 
     def hand_relabel(language_now: str, ticked: list[str] | None, chosen: str | None) -> tuple:
         """The page's language switched: the tab in that language, with the rows ticked and the block chosen kept while they are
@@ -4371,15 +5083,22 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                 gr.update(value=strings["hand_tick_all"]), gr.update(value=strings["hand_tick_none"]),
                 *((gr.update(value=strings["hand_exact"]),) if route is not None else ()))
 
+    def done_all(found: list[Change], deps: Deps, now: datetime, language_now: str) -> list[tuple[str, str]]:
+        """The handled rows (hand_list.done_rows); with the switch hand_helpers the steps that were ticked among them, the newest first."""
+        if not helping(deps):
+            return hand_list.done_rows(found, now, language_now, store=deps.store, cases_root=cases_root)
+        return order_blocks.done_rows(found, order_blocks.confirmation_state(prepared, now), now, language_now, deps.store, cases_root)
+
     def sections(language_now: str, note: str = "", chosen: str | None = None) -> tuple:
         """The two sections under the list as the files are now: the handled changes (their text, the dropdown with the change chosen
         while it is listed, the two buttons in the language, the note) and the confirmations to attach in Exact."""
         strings = STRINGS[language_now]
         deps = live.now()
         now = deps.clock()
-        rows = hand_list.done_rows(changes(prepared)[0], now, language_now, store=deps.store, cases_root=cases_root)
+        found = changes(prepared)[0]
+        rows = done_all(found, deps, now, language_now)
         chosen = chosen if chosen in {value for _, value in rows} else None
-        return (hand_list.done_text(rows, language_now), gr.update(choices=rows, value=chosen, label=strings["hand_done_choice"]),
+        return (hand_list.done_text(rows, language_now, hand_list.unchecked_count(found, now)), gr.update(choices=rows, value=chosen, label=strings["hand_done_choice"]),
                 gr.update(value=strings["hand_reopen"]), gr.update(value=strings["hand_put_back"]), note,
                 hand_list.confirmations_text(hand_list.confirmations(prepared, now), cases_root, language_now))
 
@@ -4395,19 +5114,24 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         except Exception as error:
             return sections_unread(error, language_now)
 
-    def pressed(chosen: str | None, language_now: str, act: Callable[[Change, str], str]) -> tuple:
+    def pressed(chosen: str | None, language_now: str, act: Callable[[Change, str], str],
+                act_steps: Callable[[list[str], str], str] | None = None) -> tuple:
         """A button of the handled changes: act on the change of the value chosen (the change that holds its first entry id now) and
         show the list and the sections again with its note; with nothing chosen nothing is written. A list that cannot be read is
         shown as list_opened shows it; an error of the press itself (a writer that cannot prepare the put-back) is named in the note
         by its class, as the settings tab names one."""
         strings = STRINGS[language_now]
         ids = hand_list.ids_of(chosen or "")
+        stepped = [step[1] for part in ids if (step := attach_marks.parse(part)) is not None]
         try:
-            change = next((change for change in changes(prepared)[0] if ids[0] in change.ids), None) if ids else None
+            change = next((change for change in changes(prepared)[0] if ids[0] in change.ids), None) if ids and not stepped else None
         except Exception as error:
             return (*unread(error, language_now), *sections_unread(error, language_now))
         try:
-            note = act(change, language_now) if change is not None else strings["hand_done_choose_first"]   # nothing chosen, or gone
+            if stepped and act_steps is not None:                    # a handled confirmation: its steps, not a change
+                note = act_steps(stepped, language_now)
+            else:
+                note = act(change, language_now) if change is not None else strings["hand_done_choose_first"]   # nothing chosen, or gone
         except Exception as error:
             note = failed(error, language_now)
         try:
@@ -4437,12 +5161,18 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
 
     def change_reopened(chosen: str | None, language_now: str) -> tuple:
         """"Weer op de lijst zetten" on the handled change chosen (see taken_back)."""
-        return pressed(chosen, language_now, taken_back)
+        return pressed(chosen, language_now, taken_back, steps_taken_back)
+
+    def steps_taken_back(entry_ids: list[str], language_now: str) -> str:
+        """"Weer op de lijst zetten" on a handled confirmation: the ticks of its steps taken back (attach_marks.reopen)."""
+        attach_marks.reopen(prepared, entry_ids, live.now().clock())
+        return STRINGS[language_now]["hand_reopened"]
 
     def change_put_back(chosen: str | None, language_now: str) -> tuple:
         """"Oude waarde op de lijst zetten" on the handled change chosen: the old value prepared as a change to enter (hand_list.take_back)."""
         deps = live.now()
-        return pressed(chosen, language_now, lambda change, language_then: hand_list.take_back(deps, change, deps.clock(), language_then))
+        return pressed(chosen, language_now, lambda change, language_then: hand_list.take_back(deps, change, deps.clock(), language_then),
+                       lambda entry_ids, language_then: STRINGS[language_then]["blk_step_not_put_back"])
 
     def changes_written(ticked: list[str] | None, language_now: str) -> tuple:
         """"Aangevinkte regels in Exact zetten", on a page with a route into Exact (see "The button into Exact" in the module
@@ -4634,6 +5364,57 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         except Exception:
             return _NO_OUTCOME
 
+    def last_undone(language_now: str, request: gr.Request = None) -> tuple:
+        """"Laatste keer terugnemen": what the last press of this window wrote is taken back, the changes by reopen as "Weer op de lijst
+        zetten" does and the steps by attach_marks.reopen; a row that was handled again since (its mark is no longer the press's) is left
+        as it is. The answer counts what is back on the list and says, as that button does, for any change that cannot return
+        (hand_reopen_not)."""
+        strings = STRINGS[language_now]
+        at, change_ids, step_ids = last_pressed.pop(_session(request), ("", [], []))
+        try:
+            now = live.now().clock()
+            found = {entry_id: change for change in changes(prepared)[0] for entry_id in change.ids}
+            back = failed_back = 0
+            seen: set[str] = set()
+            for entry_id in change_ids:
+                change = found.get(entry_id)
+                if entry_id in seen or change is None or change.state not in ("entered", "dropped") or change.marked_at != at:
+                    continue
+                seen.update(change.ids)
+                if reopen(prepared, change.ids, now) == "open":
+                    back += 1
+                else:
+                    failed_back += 1
+            ticked = attach_marks.done(prepared)
+            back += attach_marks.reopen(prepared, [entry_id for entry_id in step_ids if ticked.get(entry_id) == at], now)
+            notes = [strings["blk_undone_one" if back == 1 else "blk_undone_many"].format(n=back)] if back else []
+            notes += [strings["hand_reopen_not"]] if failed_back else []
+            return shown(language_now, " ".join(notes) or strings["blk_undo_none"])
+        except Exception as error:
+            return unread(error, language_now)
+
+    def folder_opened(language_now: str) -> str:
+        """"Map openen": the folder of the ready PDFs opened in the file explorer, on Windows (os.startfile, no shell, the path from the
+        settings and never from the browser); elsewhere the answer says the path."""
+        strings = STRINGS[language_now]
+        path = attach_folder.folder_of(cases_root)
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            if hasattr(os, "startfile"):
+                os.startfile(str(path))                   # Windows only
+                return strings["blk_folder_opened"]
+        except OSError:
+            pass
+        return strings["blk_folder_not_opened"].format(path=hand_list._markdown(str(path)))
+
+    def counted(open_: list[Change]) -> int:
+        """The number in the tab's label: the open changes, and with the switch hand_helpers the open steps as well; a list of steps
+        that cannot be read counts the changes alone."""
+        try:
+            return len(open_) + (order_blocks.open_step_count(prepared, live.now().clock()) if helping() else 0)
+        except (OSError, ValueError):
+            return len(open_)
+
     def hand_label_ticked(language_now: str, seen: dict[str, list[str]] | None) -> tuple:
         """The page's timer ticked: (the tab's label with the number of open changes, as a read of the list gives it; the line under
         the intro that says how many open changes came in that the list on screen does not hold, hidden while none did). A change is
@@ -4648,7 +5429,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             return gr.update(), gr.update()
         held = {entry_id for values in (seen or {}).values() for value in values for entry_id in hand_list.ids_of(value)}
         new = sum(1 for change in open_ if not held & set(change.ids))
-        label = strings["hand_tab_count"].format(n=len(open_)) if open_ else strings["hand_tab"]
+        label = strings["hand_tab_count"].format(n=counted(open_)) if counted(open_) else strings["hand_tab"]
         if not new:
             return gr.update(label=label), gr.update(value="", visible=False)
         line = strings["hand_new_rows_one"] if new == 1 else strings["hand_new_rows_many"].format(n=new)
@@ -4663,7 +5444,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             open_ = [change for change in changes(prepared)[0] if change.state == "open"]
         except Exception:
             return gr.update()
-        return gr.update(label=strings["hand_tab_count"].format(n=len(open_)) if open_ else strings["hand_tab"])
+        return gr.update(label=strings["hand_tab_count"].format(n=counted(open_)) if counted(open_) else strings["hand_tab"])
 
     def hand_new_cleared() -> dict:
         """The list on screen read again (the tab selected, "Lijst vernieuwen", the language switch, a press of the tab): the line of
@@ -4675,6 +5456,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         of tick boxes as the last read of the list showed them (seen_now, the rows of each block, in their order), each ticked while
         it is among `ticked`; the list read now gives each row's cells, and a value no longer open is left out. Drawn after every
         listener whose output is the group, never on the timer; it writes nothing. A list that cannot be read leaves the table."""
+        if helping():
+            return blocks_drawn(ticked, language_now)
         values = [value for block_values in (seen_now or {}).values() for value in block_values]
         if not values:
             return ""
@@ -4683,11 +5466,32 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             open_ = [change for change in found if change.state == "open"]
             store = live.now().store
             doubted = exact_route.doubts(prepared, found) if route is not None else None
-            listed_now = hand_list.blocks(open_, store, cases_root, language_now, doubted)
-            drawn = {row["value"]: row for row in hand_list.table_rows(listed_now, open_, store, cases_root, language_now)}
+            earlier = hand_list.last_prices(found)
+            listed_now = hand_list.blocks(open_, store, cases_root, language_now, doubted, earlier,
+                                          hand_missed.changed_today(found, live.now().clock()))
+            drawn = {row["value"]: row for row in hand_list.table_rows(listed_now, open_, store, cases_root, language_now, earlier)}
         except Exception:
             return gr.update()
         return _hand_table([drawn[value] for value in values if value in drawn], list(ticked or []), STRINGS[language_now])
+
+    def blocks_drawn(ticked: list[str] | None, language_now: str) -> str:
+        """The switch hand_helpers: the table's place holds the blocks of the orders (order_blocks.blocks_html), the ready PDFs brought in
+        line first (attach_folder.sync); a failure to copy is said in one line of the folder's part and stops nothing. A list that cannot
+        be read leaves what is there."""
+        try:
+            found = changes(prepared)[0]
+            open_ = [change for change in found if change.state == "open"]
+            deps_now = live.now()
+            now = deps_now.clock()
+            state = order_blocks.confirmation_state(prepared, now)
+            synced = attach_folder.sync(cases_root, order_blocks.wanted_copies(state, cases_root))
+            doubted = exact_route.doubts(prepared, found) if route is not None else None
+            listed_now = order_blocks.build(open_, found, deps_now.store, cases_root, prepared, language_now, now, doubted, state)
+            folder = {"path": str(attach_folder.folder_of(cases_root).resolve()), "failed": synced.failed, "held": synced.held,
+                      "faded": state.faded}
+            return order_blocks.blocks_html(listed_now, list(ticked or []), language_now, folder)
+        except Exception:
+            return gr.update()
 
     def hand_done_picked(choice: str | None) -> str | None:
         """Round 2: a handled change picked in the list: the same change chosen in the dropdown of today, the carrier of its buttons."""
@@ -4699,7 +5503,7 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         list that cannot be read leaves it as it is."""
         try:
             deps = live.now()
-            found = hand_list.done_rows(changes(prepared)[0], deps.clock(), language_now, store=deps.store, cases_root=cases_root)
+            found = done_all(changes(prepared)[0], deps, deps.clock(), language_now)
         except Exception:
             return gr.update()
         return gr.update(choices=found, value=chosen if chosen in {value for _, value in found} else None, visible=bool(found))
@@ -4719,7 +5523,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
             tick_none = gr.Button(first["hand_tick_none"], elem_id="hand-tick-none", min_width=120)
             # with a route into Exact its button comes first and is the one filled button of the tab; without one there is none
             written_above = gr.Button(first["hand_exact"], variant="primary") if route is not None else None
-            entered_above = gr.Button(first["hand_entered"], variant="primary" if route is None else "secondary", interactive=False)
+            entered_above = gr.Button(first["hand_entered_helpers" if _helping_now(live) else "hand_entered"],
+                                      variant="primary" if route is None else "secondary", interactive=False)
             dropped_above = gr.Button(first["hand_dropped"], interactive=False)
         note = gr.Markdown("", elem_id="hand-note", elem_classes=["answer"])           # the answer of every press of the list
         # what the page's script needs to draw the copy buttons behind the rows, and the line of what a press copied: in this
@@ -4728,6 +5533,8 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                          js_on_load=None)
     # the group of today, kept as the hidden carrier of every handler of today (round 2): the table under it shows the rows
     rows = gr.CheckboxGroup(choices=[], value=[], show_label=False, elem_id="hand-rows", elem_classes=["hand-rows"])
+    # written by the page's script: its change sets the group's value in one go (look.py, handPush)
+    ticks_set = gr.Textbox("", show_label=False, container=False, elem_id="hand-rows-set")
     hand_table = gr.HTML("", elem_id="hand-table", elem_classes=["ia-scroll"], container=False, padding=False, apply_default_css=False,
                          js_on_load=None)
     with gr.Row(elem_id="hand-pairs"):               # the two choose-and-confirm pairs of today on one line
@@ -4737,6 +5544,11 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
         with gr.Row(visible=False, elem_id="hand-pricelists") as pricelist_row:       # shown while a price list has article prices to enter
             pricelist = gr.Dropdown(choices=[], value=None, label=first["hand_pricelist"], scale=4)
             pricelist_button = gr.Button(first["hand_pricelist_entered"], scale=1)
+            files_here = not tab.share and tab.file is not None      # the file to type from and the whole-list button: not on a share link
+            if files_here:
+                list_dropped = gr.Button(first["pricelist_not_entered"], scale=1, elem_id="hand-pricelist-dropped")
+                download = gr.DownloadButton(first["pricelist_download"], scale=1, visible=False, elem_id="hand-pricelist-download")
+        download_note = gr.Markdown("", elem_id="hand-pricelist-download-note", latex_delimiters=[], visible=False)
     # the tasks of the price lists, shown while one is open: the articles that an Exact export does not hold and the prices that a
     # list does not give (price_review.panel, whose listeners are bound after the tab's own, below)
     bind_price_tasks = price_review.panel(gr, app, hand_tab, refresh, language, cases_root)
@@ -4756,7 +5568,12 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
                 reopen_button = gr.Button(first["hand_reopen"], scale=1)
                 put_back_button = gr.Button(first["hand_put_back"], scale=1)
             done_note = gr.Markdown("", elem_id="hand-done-note", elem_classes=["answer"])
-    gr.HTML("", head=f"<style>{_ONE_PER_LINE}</style>", container=False, padding=False, js_on_load=None)   # last, so its space shows nowhere
+    gr.HTML("", head=f"<style>{_ONE_PER_LINE}</style><style>{order_blocks_look.CSS}</style>", container=False, padding=False,
+            js_on_load=None)                         # last, so its space shows nowhere
+    # the switch hand_helpers (order_blocks.py): the style puts the first of these two into the row of the buttons and shows it only with
+    # the blocks, and the proxy of "Map openen" is pressed by the button of the folder's line
+    undo_last = gr.Button(first["blk_undo_last"], elem_id="hand-undo-last")
+    open_folder = gr.Button(first["blk_open_folder"], elem_id="hand-open-folder")
     seen = gr.State({})                              # {block id: [the values of its rows]} as the last read of the list showed them
     listed_prices = gr.State({})                     # {the case id of a price list: [the values of its rows]} as last read
 
@@ -4778,15 +5595,28 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=copies_opened, inputs=language, outputs=copies,
           show_progress="hidden", queue=False)
     read_list = gr.on(triggers=[app.load, hand_tab.select, refresh.click], fn=list_opened, inputs=language, outputs=listed)
+    read_list.then(words_opened, inputs=[rows, language], outputs=entered_above, show_progress="hidden", queue=False)
     rows.change(tick_buttons, inputs=[rows, language], outputs=[entered_above, dropped_above], show_progress="hidden", queue=False)
-    for button, ticked in ((tick_all, "true"), (tick_none, "false")):
-        button.click(None, js=_TICK_EVERY_ROW.replace("__TICKED__", ticked), show_progress="hidden", queue=False)
+    tick_all.click(None, js=_TICK_EVERY_ROW.replace("__TICKED__", "true"), show_progress="hidden", queue=False)
+    tick_none.click(None, js=_CLEAR_EVERY_ROW, show_progress="hidden", queue=False)
+    ticks_set.change(None, js=_SET_THE_TICKS, inputs=ticks_set, outputs=rows, show_progress="hidden", queue=False)
     presses = [entered_above.click(changes_entered, inputs=[rows, language], outputs=listed),
                dropped_above.click(changes_dropped, inputs=[rows, language], outputs=listed),
                block_button.click(block_entered, inputs=[block, seen, language], outputs=listed),
                pricelist_button.click(pricelist_entered, inputs=[pricelist, listed_prices, language], outputs=listed)]
+    if files_here:
+        def list_dropped_relabel(language_now: str) -> dict:
+            """The page's language switched: the words of the button that notes a price list as not entered."""
+            return gr.update(value=STRINGS[language_now]["pricelist_not_entered"])
+
+        language.change(list_dropped_relabel, inputs=language, outputs=list_dropped, show_progress="hidden", queue=False)
+        presses.append(list_dropped.click(pricelist_not_entered, inputs=[pricelist, listed_prices, language], outputs=listed))
+        gr.on(triggers=[pricelist.change, listed_prices.change, language.change], fn=prices_downloadable,
+              inputs=[pricelist, listed_prices, language], outputs=[download, download_note], show_progress="hidden", queue=False)
     if route is not None:                            # a press of the list as the others, read after it as they are
         presses.append(written_above.click(changes_written, inputs=[rows, language], outputs=listed))
+    presses.append(undo_last.click(last_undone, inputs=[language], outputs=listed))
+    open_folder.click(folder_opened, inputs=language, outputs=note, show_progress="hidden", queue=False)
     # the reads and the relabel that the language switch shares skip the queue (see the module docstring); a read after a press keeps it;
     # the button into Exact is relabelled last, so that the outputs before it keep their places and the switch has no listener more
     relabelled = language.change(hand_relabel, inputs=[language, rows, block],
@@ -4798,8 +5628,11 @@ def _hand_tab(gr, app, language, hand_tab, live: _Live, tab: _Tab, cases_root: P
     for press in presses:                            # a tick or a drop moves a change into the handled ones: read them after it
         read_done.append(press.then(done_opened, inputs=[language, done_choice], outputs=under))
     lists = [pricelist_row, pricelist, pricelist_button, listed_prices]
-    gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=pricelists_opened, inputs=[language, pricelist], outputs=lists,
-          queue=False)
+    read_lists = gr.on(triggers=[app.load, hand_tab.select, refresh.click, language.change], fn=pricelists_opened, inputs=[language, pricelist],
+                       outputs=lists, queue=False)
+    if files_here:                                   # once the row of the price lists stands there: before that the button is drawn nowhere
+        read_lists.then(prices_downloadable, inputs=[pricelist, listed_prices, language], outputs=[download, download_note], show_progress="hidden",
+                        queue=False)
     presses += [reopen_button.click(change_reopened, inputs=[done_choice, language], outputs=[*listed, *under]),
                 put_back_button.click(change_put_back, inputs=[done_choice, language], outputs=[*listed, *under])]
     read_done += presses[-2:]
@@ -4898,11 +5731,209 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         """The notice above the tab while the columns are set: nothing, or that the stored prices cannot be read."""
         return gr.update(value="" if readable else strings["pricelist_stored_unreadable"], visible=not readable)
 
-    def offered(titles: list[str], strings: dict[str, str]) -> list[tuple[str, str]]:
-        """The choices of a column field: the choice for no column, then the titles of the list."""
-        return [(strings["exact_export_no_column"], ""), *[(title, title) for title in titles]]
+    def offered(titles: list[str], strings: dict[str, str], unseen=frozenset(), none: str = "exact_export_no_column") -> list[tuple[str, str]]:
+        """The choices of a column field: the choice for no column (`none`, the key of its text), then the titles of the list."""
+        return [(strings[none], ""),
+                *[(f"{title} {strings['pricelist_hidden_title']}" if title in unseen else title, title) for title in titles]]
 
-    def fields(list_now: str | None, name: str, language_now: str, detailed=False) -> tuple[list, str]:
+    def discount_choices(strings: dict) -> list:
+        """The two answers about a discount that a list names."""
+        return [(strings["pricelist_o:discount_net"], "net"), (strings["pricelist_o:discount_apply"], "apply")]
+
+    def tiers_asked(list_now, supplier_now, columns: tuple, options) -> price_tiers.Asked:
+        """What a list leaves to the buyer (price_tiers.asked): its price columns when it has more than one, and the quantities when an
+        article has a row for each. `columns` are the values of the five column fields. Nothing for a list that cannot be read: the
+        comparison itself says what is wrong with it."""
+        if not list_now:
+            return price_tiers.Asked()
+        stored = stored_now()[0]
+        pointed = {column: title or "" for column, title in zip(columns_of, columns)}
+        if pr.pdf(list_now):
+            pointed = {"price": pointed.get("price", "")}
+        try:
+            return price_tiers.asked(Path(list_now), options, pointed, stored.get(supplier_named(supplier_now, stored)))
+        except Exception:
+            return price_tiers.Asked()
+
+    def tiers_first(list_now, supplier_now, columns: tuple, options, strings: dict) -> str:
+        """Why there is nothing to compare yet: the sentence that the buyer must first choose the price column or the quantity that
+        applies, "" when there is nothing to choose or it was chosen."""
+        found = tiers_asked(list_now, supplier_now, columns, options)
+        if found.columns and not columns[1]:
+            return strings["pricelist_tier:first"]
+        return strings["pricelist_tier:first_quantity"] if found.quantities and not (options.quantity_column and options.at_quantity) else ""
+
+    def tiers_shown(list_now, supplier_now, language_now: str, columns: tuple, extras: tuple) -> tuple:
+        """The two questions above the table, each as the list and the buyer's choices so far leave it: hidden when there is nothing to
+        choose, else its choices with the difference from Exact and the one chosen."""
+        strings = STRINGS[language_now]
+        hidden = gr.update(choices=[], value=None, visible=False)
+        try:
+            options = options_known(extras, language_now)
+        except LookupError:                              # a row of the titles that is no number: which columns there are is not known
+            return hidden, hidden
+        found = tiers_asked(list_now, supplier_now, columns, options)
+        if not found.columns and not found.quantities:
+            return hidden, hidden
+        try:
+            kept = kept_columns(cases_root)
+        except OSError:                                  # the kept columns are a help: without them no answer is known from last time
+            kept = {}
+        last = kept.get(supplier_named(supplier_now, kept)) or {}
+
+        def question(label: str, offers: tuple, value: str, before: str, quantity: bool) -> dict:
+            choices = price_tiers.labels(offers, strings, language_now, before, quantity)
+            held = next((name for _, name in choices if name.casefold() == str(value or "").strip().casefold()), None)
+            info = strings["pricelist_tier:help_quantity" if quantity else "pricelist_tier:help"]
+            if found.untitled and not quantity:          # a column that the buyer can see on the page of the list and not among the choices
+                info += " " + strings["pricelist_tier:untitled_one" if found.untitled == 1 else "pricelist_tier:untitled_many"].format(n=found.untitled)
+            return gr.update(label=label, info=info, choices=choices, value=held, visible=True)
+
+        ask = strings["pricelist_tier:ask_alone" if len(found.columns) == 1 else "pricelist_tier:ask"].format(n=len(found.columns))
+        return (question(ask, found.columns, columns[1], last.get("price", ""), False)
+                if found.columns else hidden,
+                question(strings["pricelist_tier:ask_quantity"], found.quantities, options.at_quantity if options.quantity_column else "",
+                         last.get("at_quantity", ""), True) if found.quantities else hidden)
+
+    def pricelist_tiers_shown(list_now, supplier_now, language_now, code, price, basis, start, end, *extras) -> tuple:
+        """A list, a supplier, a column or the language was chosen: the questions of a list with more than one price (tiers_shown). A PDF
+        is read at "Bekijken", so before that its questions show only once one was answered."""
+        if pr.pdf(list_now) and not price:
+            hidden = gr.update(choices=[], value=None, visible=False)
+            return hidden, hidden
+        return tiers_shown(list_now, supplier_now, language_now, (code, price, basis, start, end), extras)
+
+    def pricelist_code_pointed(list_now, supplier_now, language_now, code, price, basis, start, end, *extras) -> dict:
+        """The buyer pointed out the column of the item code, by which the price columns can be found: a list that turns out to have more than one
+        empties the field of the price, so that a title filled in before is no answer."""
+        if pr.pdf(list_now):
+            return gr.update()
+        try:
+            several = tiers_asked(list_now, supplier_now, (code, "", basis, start, end), options_known(extras, language_now)).columns
+        except LookupError:
+            return gr.update()
+        return gr.update(value="") if several else gr.update()
+
+    def pricelist_tiers_viewed(list_now, supplier_now, language_now, code, price, basis, start, end, *extras) -> tuple:
+        """After "Bekijken": the questions of a list with more than one price (tiers_shown), those of a PDF included."""
+        return tiers_shown(list_now, supplier_now, language_now, (code, price, basis, start, end), extras)
+
+    def pricelist_tier_chosen(title, list_now, language_now) -> tuple:
+        """The buyer answered which price column applies: (the field "Kolom met de prijs", also the hidden one of a PDF, whose choices are that column
+        alone; the answer about a discount, which was given for the column before; no kept list that is being opened: pricelist_restored)."""
+        only = {"choices": offered([title] if title else [], STRINGS[language_now])} if pr.pdf(list_now) else {}
+        return gr.update(value=title or "", **only), pricelist_choice_reset(), None
+
+    def pricelist_quantity_chosen(asked_for, list_now, supplier_now, code, price, basis, start, end, *extras) -> tuple:
+        """The buyer answered which quantity applies: (the field of the column with the quantity, the field of the quantity, no kept list that is being
+        opened). What stood in the field of the quantity, a number or not, gives way to the answer."""
+        try:
+            found = tiers_asked(list_now, supplier_now, (code, price, basis, start, end), options_known(extras, "nl"))
+        except LookupError:
+            return gr.update(), gr.update(), None
+        if not found.quantity_title or not asked_for:
+            return gr.update(), gr.update(), None
+        only = {"choices": [(found.quantity_title, found.quantity_title)]} if pr.pdf(list_now) else {}
+        return gr.update(value=found.quantity_title, **only), gr.update(value=asked_for), None
+
+    def pricelist_choice_reset() -> dict:
+        """Another list, supplier, sheet, row of titles or price column was chosen: what was said about the discount of the last one is forgotten."""
+        return gr.update(value=None, visible=False)
+
+    def pricelist_kept_dropped() -> None:
+        """The buyer answered the question of the discount: a kept list that was opened is no longer put back (pricelist_restored)."""
+
+    def pricelist_choice_shown(viewed, value) -> dict:
+        """After a view: the two answers, while the list names a discount or one was chosen."""
+        asked = isinstance(viewed, dict) and viewed.get("discount_ask")
+        return gr.update(visible=bool(asked or value))
+
+    def options_of(extras: tuple, language_now: str) -> pricelist_page.ListOptions:
+        """What the buyer chose besides the five columns (the fields under "Meer keuzes"), as pricelist_page.ListOptions; a row number
+        that is no whole number from 1, or a quantity that is no number, is a LookupError with the sentence for the buyer. Fewer values than fields (a caller without
+        them) are fields left empty."""
+        header, sheet_name, qty_title, at_qty, disc_title, fixed, day, per_piece, list_from, list_to, choice = [*extras, *([None] * 11)][:11]
+        text = str(header or "").strip()
+        if text and not (text.isdigit() and int(text) >= 1):
+            raise LookupError(STRINGS[language_now]["pricelist_header_wrong"])
+        if qty_title and str(at_qty or "").strip() and price_tiers.wanted_quantity(str(at_qty)) is None:
+            raise LookupError(STRINGS[language_now]["pricelist_quantity_wrong"])
+        return pricelist_page.ListOptions(header_row=int(text) if text else None, sheet=sheet_name or None, quantity_column=qty_title or "",
+                                          at_quantity=str(at_qty or "").strip(), discount_column=disc_title or "",
+                                          fixed_discount=str(fixed or "").strip(), compare_on=str(day or "").strip(), per_piece=bool(per_piece),
+                                          list_from=str(list_from or "").strip(), list_to=str(list_to or "").strip(),
+                                          discount_choice=choice or "")
+
+    def options_known(extras: tuple, language_now: str) -> pricelist_page.ListOptions:
+        """options_of for a step that needs no quantity: a quantity that is no number counts as none, so that the questions, their answers and the days of
+        the list go on. "Bekijken" refuses it with its sentence."""
+        try:
+            return options_of(extras, language_now)
+        except LookupError:
+            return options_of((*extras[:3], "", *extras[4:]), language_now)
+
+    def full_only(options: pricelist_page.ListOptions) -> bool:
+        """Whether a choice of the buyer is one that only the full comparison carries out, so that it is taken for it whatever the tick
+        "Valuta en ontbrekende artikelen controleren" says: a price break, a discount, a day to compare for, prices per another number."""
+        return bool(options.quantity_column or options.discount_column or options.fixed_discount or options.compare_on or options.per_piece
+                    or options.list_from or options.list_to or options.discount_choice)
+
+    def says_more(list_now, price_title, options: pricelist_page.ListOptions) -> bool:
+        """Whether the list says something outside its five columns that only the full comparison heeds: a day of the whole list, a
+        discount, a currency of all its prices, a tax, hidden rows."""
+        if not list_now:
+            return False
+        path = Path(list_now)
+        try:
+            return bool(any(list_reading.list_days(path, options, price_title or "", live.now().clock().date()))
+                        or pr.unapplied_discount(path, {"price": price_title or ""}, options)
+                        or list_reading.list_currency(path, options, price_title or "")[0] not in ("", "EUR")
+                        or price_tiers.taxed(price_title or "") or list_reading.taxed_line(path, options)
+                        or list_reading.hidden(path, options)[1] or list_reading.formula_places(path, options, price_title or ""))
+        except Exception:                                # the comparison itself says what is wrong with the file
+            return False
+
+    def days_filled(list_now, price_title, options: pricelist_page.ListOptions | None) -> tuple:
+        """The fields "Eerste dag van de lijst" and "Laatste dag van de lijst" as the list itself gives them, empty when it gives none."""
+        found = (None, None)
+        if list_now:
+            found = list_reading.list_days(Path(list_now), options, "" if pr.pdf(list_now) else price_title or "", live.now().clock().date())
+        return tuple(gr.update(value=pr.day_text(one[0]) if one else "") for one in found)
+
+    def days_kept(list_now, price_title, options, extras: tuple, elsewhere: bool = True) -> tuple:
+        """The two fields of the days of the list after another price column, another supplier or another table, and the days that the page itself put in
+        them (extras[11], the State days_put): as the list gives them (days_filled), but a day that the buyer typed stays, which is one that the page
+        did not put there. Wiped, prices of next year would count as prices of today without a word. With the same table (not `elsewhere`) a field
+        that the buyer emptied of a day stays empty while the list gives that same day."""
+        out, put = [], []
+        for one, now, before in zip(days_filled(list_now, price_title, options), extras[8:10], (extras[11] if len(extras) > 11 else None) or ("", ""), strict=True):
+            now = str(now or "").strip()
+            typed = now != before if now else bool(before) and one["value"] == before and not elsewhere
+            out.append(gr.update() if typed else one)
+            put.append(before if typed else one["value"])
+        return (*out, tuple(put))
+
+    def pricelist_days_offered(list_now, price_title, *extras) -> tuple:
+        """The buyer chose another price column: the days of the list as that title and the headings give them, beside what the buyer typed."""
+        try:
+            options = options_known(extras, "nl")
+        except LookupError:
+            return (gr.update(),) * 3
+        return days_kept(list_now, price_title, options, extras, elsewhere=False)
+
+    def titles_found(path: Path, options) -> tuple:
+        """The column titles of the list, and the row the page took them from when the buyer named none: a list refused because its
+        titles stand in a later row is read from the row found, which the field "Kolomtitels staan in rij" then shows. (the titles,
+        the options they were read with, the refusal that names the row, or None). Any other refusal is raised."""
+        try:
+            return pricelist_page.list_titles(path, options), options, None
+        except pricelist_page.ListRefused as refused:
+            if refused.reason != "title_row" or (options is not None and options.header_row is not None):
+                raise
+            taken = (options or pricelist_page.ListOptions())._replace(header_row=refused.row)
+            return pricelist_page.list_titles(path, taken), taken, refused
+
+    def fields(list_now: str | None, name: str, language_now: str, detailed=False, options=None) -> tuple[list, str]:
         """The five column fields for the list chosen and the supplier (pricelist_page.columns_for, with the map kept for the supplier
         beside the stored article prices: kept_columns of aid/pricelist.py, never the settings file), and the note of a list that
         the tab refuses ("" for none). Without a list, and for a list refused, the fields are emptied. Kept columns that cannot
@@ -4910,13 +5941,21 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         strings = STRINGS[language_now]
         emptied = [gr.update(choices=offered([], strings), value="") for _ in columns_of]
         if pr.pdf(list_now):
+            if scanned := list_scan.picture_pages(Path(list_now)):
+                try:                                     # a scan that is not going to be read: the reason at once, and not after the press
+                    list_scan.wanted(Path(list_now), pr.read_setting(live, language_now))
+                except list_scan.Refused as refused:
+                    return emptied, pr.scan_refused(refused, language_now)
+                pages = list_scan.pages(Path(list_now))
+                kind = ("ahead" if len(scanned) == pages else "ahead_part") + ("_one" if len(scanned) == 1 else "_many")
+                return emptied, strings[f"pricelist_scan:{kind}"].format(n=len(scanned), all=pages)
             return emptied, ("Klik op Bekijken om de pdf te vergelijken." if language_now == "nl"
                              else "Click View to compare the PDF.")
         if not list_now:
             return emptied, ""
         path = Path(list_now)
         try:
-            titles = pricelist_page.list_titles(path)
+            titles = pricelist_page.list_titles(path, options)
         except (pricelist_page.ListRefused, ExportRefused) as refused:
             return emptied, pricelist_page.refusal_text(refused, _literal(path.name), language_now, _literal)
         except Exception as error:
@@ -4925,10 +5964,25 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             kept = kept_columns(cases_root)
         except OSError:                                  # the kept columns are a help: without them the fields come as for a first list
             kept = {}
-        filled = pricelist_page.columns_for(titles, kept.get(supplier_named(name, kept)))
+        unseen = list_reading.hidden(path, options)[0]
+        seen = [title for title in titles if title not in unseen]
+        mine = kept.get(supplier_named(name, kept))
+        filled = pricelist_page.columns_for(seen, mine)
+        if left := not mine and list_reading.net_left(seen, filled["price"]):
+            filled["price"] = ""
         if detailed:
-            filled = pr.auto(titles, filled)
-        return [gr.update(choices=offered(titles, strings), value=filled[column]) for column in columns_of], ""
+            filled = pr.auto(seen, filled, lambda title: pricelist_page.column_cells(path, options, title))
+        else:                                            # a column with a day is heeded whatever the tick says
+            filled.update({k: v for k, v in pr.auto(seen, dict(filled)).items() if k in ("valid_from", "valid_to")})
+        others = tuple("" if column == "price" else filled[column] for column in columns_of)
+        found = tiers_asked(list_now, name, others, options)
+        several = bool(found.columns)
+        if several:                                      # more than one price: the buyer says which one applies
+            filled["price"] = ""
+        elif detailed and not left and not filled["price"] and found.only in titles:
+            filled["price"] = found.only                 # one column holds prices, under a title that the tab does not know by itself
+        return [gr.update(choices=offered(titles, strings, unseen, *(["pricelist_tier:open"] if several and column == "price" else [])),
+                          value=filled[column]) for column in columns_of], ""
 
     def unviewed(language_now: str, note: str = "") -> tuple:
         """No view to carry out: (the table emptied, the note, the press inactive, no view kept)."""
@@ -5005,6 +6059,10 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                         pr.keep_export_codes(cases_root, path, columns, settings.article_decimal_comma, vendor)
                     except Exception:                    # the prices are stored; only the full comparison lacks the export's codes
                         note += " Controleer de kolommen van de export." if language_now == "nl" else " Check the export columns."
+                try:                                     # what was found in the export and what was not (price_review.export_columns_line)
+                    note += " ".join(["", pr.export_columns_line(path, columns, settings.article_decimal_comma, filed[0], language_now)]).rstrip()
+                except Exception:                        # a sentence that only shows: nothing extra when it cannot be made
+                    pass
         name = filed[0] if filed is not None and len(filed) == 1 else supplier_named(typed, stored)
         return (note, gr.update(value=None), gr.update(choices=list(stored), value=name or None), state_of(name, stored, language_now),
                 gr.update(visible=name in stored), key, notice_of(readable, strings) if columns else gr.update())
@@ -5080,10 +6138,18 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         return (*filled, *unviewed(language_now, refusal))
 
     def pricelist_column_chosen() -> tuple:
-        """A column field changed by the buyer: the press is inactive and no view is kept, until the list is viewed again."""
-        return gr.update(interactive=False), None
+        """A column field changed by the buyer: the press is inactive and no view is kept, until the list is viewed again, and a kept list that was
+        opened is no longer put back (pricelist_restored)."""
+        return gr.update(interactive=False), None, None
 
-    def judged(list_now: str | None, supplier_now: str | None, chosen: tuple, language_now: str) -> tuple:
+    def pricelist_buttons_gone(viewed) -> tuple:
+        """The view kept is dropped, by a field, the list, the supplier or the language: "Vergelijk per ..." and "Onthoud deze lijst", which work from it,
+        go with it. A view shows them (pricelist_after_view)."""
+        if isinstance(viewed, dict) and viewed.get("start"):
+            return gr.update(), gr.update()
+        return gr.update(visible=False), gr.update(visible=False)
+
+    def judged(list_now: str | None, supplier_now: str | None, chosen: tuple, language_now: str, options=None) -> tuple:
         """What a view and a press work from, or the note that says why there is nothing to view: (a _Judged: the supplier by its
         stored name, the column map of the form, the supplier's current prices, when its export was stored, the articles that
         another supplier holds too, by its stored prices or by an open change on the list "In Exact invoeren", with those
@@ -5103,14 +6169,14 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             if not list_now:
                 return None, strings["files_choose_first"]
             path = Path(list_now)
-            pricelist_page.list_titles(path)
+            pricelist_page.list_titles(path, options)
             columns, problems = pricelist_page.column_map(dict(zip(columns_of, chosen)), language_now, _literal)
             if columns is None:
                 return None, " ".join(problems)
-            pricelist_page.checked_columns(path, columns)
+            pricelist_page.checked_columns(path, columns, options)
             on_the_list = pricelist_page.listed(cases_root, stored_at)
             shared = with_others(also_held(stored, name), others_asking(on_the_list.asked, name, cases_root))
-            result = pricelist_page.preview(path, name, current, columns, live.now().clock(), shared, on_the_list.after)
+            result = pricelist_page.preview(path, name, current, columns, live.now().clock(), shared, on_the_list.after, options)
             older = pricelist_page.older_asked(result, name, on_the_list.asked)
             return _Judged(name, columns, current, stored_at, shared, result, on_the_list.after, older), None
         except (pricelist_page.ListRefused, ExportRefused) as refused:
@@ -5118,28 +6184,36 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         except Exception as error:
             return None, strings["settings_failed"].format(code=type(error).__name__)
 
-    def view_of(list_now: str, found: _Judged) -> dict:
+    def view_of(list_now: str, found: _Judged, options=None) -> dict:
         """What a view showed, as the page keeps it: the upload, the supplier, the columns, the supplier's current prices, what the
         list would change (pricelist_page.plan), which holds the rows that the tab's own check keeps off the list by their reason,
         and the other suppliers that the table named for the rows kept off as shared."""
         plan = pricelist_page.plan(found.result)
-        return {"upload": _upload_key(list_now), "supplier": found.name, "columns": found.columns, "current": found.current, "plan": plan,
+        seen = {"upload": _upload_key(list_now), "supplier": found.name, "columns": found.columns, "current": found.current, "plan": plan,
                 "shared": {row[0]: found.shared.get(row[0], []) for row in plan if row[1:] == [pricelist_page.SHARED]}}
+        if options is not None and options != pricelist_page.ListOptions():      # a view made with the buyer's other choices belongs to them
+            seen["options"] = list(options)
+        return seen
 
-    def simple_shown(list_now: str | None, supplier_now: str | None, *values) -> tuple:
+    def simple_shown(list_now: str | None, supplier_now: str | None, *values, options=None) -> tuple:
         """"Bekijken": the price list compared with the supplier's current prices, with nothing written anywhere: (the table, the count
         line, the press active, the view kept), or the table emptied and the note of why there is nothing to view. The count line is
         followed by the line of the articles that Exact does not know and the warning of an older price, when there are such."""
         *chosen, language_now = values
-        found, note = judged(list_now, supplier_now, tuple(chosen), language_now)
+        found, note = judged(list_now, supplier_now, tuple(chosen), language_now, options)
         if found is None:
             return unviewed(language_now, note)
-        lines = [pricelist_page.count_line(found.result, language_now), pricelist_page.unknown_line(found.result, language_now, _literal),
+        left = [code for code, reason in found.result.skipped if reason == "unknown price basis"]
+        try:
+            per = pr.per_other_line(pr.per_other_rows(Path(list_now), found.columns, options, left), language_now) if left else ""
+        except Exception:                                # a sentence that only shows: nothing extra when it cannot be made
+            per = ""
+        lines = [pricelist_page.count_line(found.result, language_now), per, pricelist_page.unknown_line(found.result, language_now, _literal),
                  pricelist_page.older_line(found.older, language_now, _literal)]
         return (table_of(pricelist_page.shown(found.result, found.current, language_now, found.shared), language_now),
-                " ".join(line for line in lines if line), gr.update(interactive=True), view_of(list_now, found))
+                " ".join(line for line in lines if line), gr.update(interactive=True), view_of(list_now, found, options))
 
-    def simple_carried_out(list_now: str | None, supplier_now: str | None, *values) -> tuple:
+    def simple_carried_out(list_now: str | None, supplier_now: str | None, *values, options=None) -> tuple:
         """"Op de lijst In Exact invoeren zetten": the view that the page showed carried out (pricelist_page.carry_out), and the
         list's columns kept for the supplier beside the stored article prices (keep_columns): (the table, the note, the press
         inactive, no view kept). Without a view nothing happens, the note and the table included: one view is carried out once.
@@ -5154,14 +6228,14 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         strings = STRINGS[language_now]
         if not isinstance(viewed, dict):
             return gr.update(), gr.update(), gr.update(interactive=False), None
-        found, _ = judged(list_now, supplier_now, tuple(chosen), language_now)
-        if found is None or view_of(list_now, found) != viewed:
+        found, _ = judged(list_now, supplier_now, tuple(chosen), language_now, options)
+        if found is None or view_of(list_now, found, options) != viewed:
             return gr.update(), strings["pricelist_changed"], gr.update(interactive=False), None
         now = live.now().clock()                         # the moment of the press: the case id of its changes and its record
         try:
             try:
                 done, logged = pricelist_page.carry_out(Path(list_now), found.name, found.current, found.columns, cases_root,
-                                                        now, found.shared, found.stored_at, found.after), True
+                                                        now, found.shared, found.stored_at, found.after, options), True
             except pricelist_page.LogNotWritten as lost:     # the changes are on the list; only the list's own log is not written
                 done, logged = lost.result, False
             on_the_list = pricelist_page.on_list(done, cases_root)
@@ -5183,7 +6257,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                                     pricelist_page.older_line(found.older, language_now, _literal)] if line]
         return table, " ".join(notes), gr.update(interactive=False), None
 
-    def review_prices(list_now, supplier_now, chosen, lang, prior=None):
+    def review_prices(list_now, supplier_now, chosen, lang, prior=None, options=None):
         """The price list compared with the supplier's export in full (price_review.inspect_list): (the table, the note, the view).
         The codes of the export are read from the supplier's stored prices on disk, so this works right after a start of the page.
         A spreadsheet needs its columns pointed out, as the plain comparison does; a PDF has none to point out. `prior` is the view
@@ -5193,54 +6267,95 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             raise LookupError(STRINGS[lang]["files_choose_first"])
         held, _ = stored_now()
         vendor = supplier_named(supplier_now, held)
-        columns = {}
+        columns = {"price": chosen[1]} if chosen[1] else {}      # of a PDF only the price column, when it has more than one
         if not pr.pdf(list_now):
-            pricelist_page.list_titles(Path(list_now))
+            pricelist_page.list_titles(Path(list_now), options)
             columns, problems = pricelist_page.column_map(dict(zip(columns_of, chosen)), lang, _literal)
             if columns is None:
                 raise LookupError(" ".join(problems))
-            pricelist_page.checked_columns(Path(list_now), columns)
+            pricelist_page.checked_columns(Path(list_now), columns, options)
         return pr.inspect_list(Path(list_now), vendor, held, columns, cases_root, live.now().clock(), lang,
-                               settings=pr.read_setting(live, lang), keys=_keys, preview_state=prior)
+                               settings=pr.read_setting(live, lang), keys=_keys, preview_state=prior, options=options)
 
-    def pricelist_shown(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False):
-        """"Bekijken": the plain comparison of a spreadsheet (simple_shown) while "Valuta en ontbrekende artikelen controleren" is
+    def pricelist_shown(*now) -> tuple:
+        """"Bekijken", or an answer to a question above the table: the comparison (list_viewed), and what stood in the fields when it began with the
+        comparison itself (pricelist_still)."""
+        made = list_viewed(*now)
+        return (*made, (in_fields(now), copied(made)))
+
+    def copied(made: tuple) -> tuple:
+        """A comparison to keep or to show again: showing one takes its dicts apart."""
+        return tuple(dict(one) if isinstance(one, dict) else one for one in made)
+
+    def in_fields(now: tuple) -> tuple:
+        """The list, the supplier, the columns, the language and every choice, as two moments are compared (pricelist_still)."""
+        return tuple(str(one or "").strip() for one in now)
+
+    def list_viewed(list_now, supplier_now, code, price, basis, start, end, lang, detailed=False, *extras):
+        """The plain comparison of a spreadsheet (simple_shown) while "Valuta en ontbrekende artikelen controleren" is
         off, else the full comparison (review_prices), which a PDF always gets: (the table, the note, the press inactive until
         something is chosen, the view kept), or the table emptied and the sentence of why there is nothing to view."""
         chosen = (code, price, basis, start, end)
-        if not detailed and not pr.pdf(list_now):
-            return simple_shown(list_now, supplier_now, *chosen, lang)
+        try:
+            options = options_of(extras, lang)
+        except LookupError as error:
+            return unviewed(lang, str(error))
+        if list_now and pr.pdf(list_now):                # a list on paper is read here, before its price columns are looked for
+            try:                                         # without pr.LOCK: the tab "In Exact invoeren" does not wait for a scan of twenty pages
+                pr.scan_made(Path(list_now), pr.read_setting(live, lang), cases_root, lang)
+            except LookupError as error:
+                return unviewed(lang, str(error))
+        if first_ask := tiers_first(list_now, supplier_now, chosen, options, STRINGS[lang]):
+            return unviewed(lang, first_ask)
+        if not detailed and not pr.pdf(list_now) and not full_only(options) and not says_more(list_now, price, options):
+            return simple_shown(list_now, supplier_now, *chosen, lang, options=options)
         try:
             with pr.LOCK:
-                result, message, state = review_prices(list_now, supplier_now, chosen, lang)
+                result, message, state = review_prices(list_now, supplier_now, chosen, lang, None, options)
             return result, message, gr.update(interactive=False), state
         except (pricelist_page.ListRefused, ExportRefused) as refused:
             reason = pricelist_page.refusal_text(refused, _literal(Path(list_now).name), lang, _literal)
         except LookupError as error:
-            reason = str(error) if type(error) is LookupError else pr.BAD[lang]
+            reason = str(error) if type(error) is LookupError else pr.bad(list_now, lang)
         except Exception as error:
-            reason = pr.BAD[lang] if pr.pdf(list_now) else STRINGS[lang]["settings_failed"].format(code=type(error).__name__)
+            reason = pr.bad(list_now, lang) if pr.pdf(list_now) else STRINGS[lang]["settings_failed"].format(code=type(error).__name__)
         return unviewed(lang, reason)
 
+    def pricelist_still(began, emptied, *now) -> tuple:
+        """After a comparison: whether what stood in the fields when it began (in_fields) still stands there. One that ended after a field changed is not
+        shown: its prices would stand under another choice. (the table, the note, the press, the view kept, whether this check emptied the table).
+        When the check before this one did (`emptied`), the comparison is shown again: the page can show the answers of two steps in another order
+        than they were given, so that the late one empties the table under a comparison that came after it."""
+        if began is None:
+            return (gr.update(),) * 5
+        fields_then, made = began
+        if fields_then == in_fields(now):
+            return (*(copied(made) if emptied else (gr.update(),) * 4), False)
+        return (*unviewed(now[7], STRINGS[now[7]]["pricelist_view_late"]), True)
+
     def pricelist_carried_out(list_now, supplier_now, code, price, basis, start, end, prior, lang,
-                              picks=None, checks=None, approved=False):
+                              picks=None, checks=None, approved=False, *extras):
         """"Op de lijst In Exact invoeren zetten": the view of the plain comparison carried out as before (simple_carried_out), or of
         the full comparison the price changes that the buyer ticked and approved and the tasks that the buyer ticked
         (price_review.prepare): (the table, the note, the press inactive, no view kept). Without a view nothing happens. The list
         is compared again first, and when that no longer gives the view, nothing is carried out and the note says to view the
         list again."""
         chosen = (code, price, basis, start, end)
+        try:
+            options = options_of(extras, lang)
+        except LookupError as error:
+            return unviewed(lang, str(error))
         if isinstance(prior, dict) and "plan" in prior and not pr.pdf(list_now):
-            return simple_carried_out(list_now, supplier_now, *chosen, prior, lang)
+            return simple_carried_out(list_now, supplier_now, *chosen, prior, lang, options=options)
         if not isinstance(prior, dict):
             return gr.update(), gr.update(), gr.update(interactive=False), None
         try:
             with pr.LOCK:
-                _, _, state = review_prices(list_now, supplier_now, chosen, lang, prior)
+                _, _, state = review_prices(list_now, supplier_now, chosen, lang, prior, options)
                 if state != prior:
                     return unviewed(lang, STRINGS[lang]["pricelist_changed"])
                 result, message = pr.prepare(Path(list_now), cases_root, state, picks or [], checks or [], approved,
-                                             live.now().clock(), lang)
+                                             live.now().clock(), lang, keep_copy=bool(live.settings().keep_pricelist_copy))
             return result, message, gr.update(interactive=False), None
         except LookupError as error:                     # a sentence for the buyer, such as settings that changed since the view
             return unviewed(lang, str(error) if type(error) is LookupError else STRINGS[lang]["pricelist_changed"])
@@ -5266,27 +6381,44 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         """The page's language switched: the tick box of the full comparison in that language."""
         return gr.update(label=modes[lang])
 
-    def pricelist_choices_shown(state, lang):
+    def pricelist_choices_shown(state, lang, show_all=False):
         """A view arrived or went: what it offers to choose (price_review.choices), the tasks' tick boxes with their count, and
         the row of "Alles selecteren" and "Selectie wissen" above them, shown while the view has a task."""
-        updates = list(pr.choices(gr, state, lang))
+        updates = list(pr.choices(gr, state, lang, show_all))
         total = len((state or {}).get("checks", {}))
         dutch = lang == "nl"
-        updates[2]["label"] = ("Ontbrekende artikelen en prijzen" if dutch else "Missing items and prices") + f" ({total})"
+        drawn = len(updates[2]["choices"])                    # what is drawn is what "Alles selecteren" ticks
+        updates[2]["label"] = ("Ontbrekende artikelen en prijzen" if dutch else "Missing items and prices") + (
+            f" ({drawn} van {total})" if dutch else f" ({drawn} of {total})") if drawn < total else (
+            ("Ontbrekende artikelen en prijzen" if dutch else "Missing items and prices") + f" ({total})")
         return (*updates, gr.update(visible=bool(total)),
-                gr.update(value=f"Alles selecteren ({total})" if dutch else f"Select all ({total})"),
+                gr.update(value=f"Alles selecteren ({drawn})" if dutch else f"Select all ({drawn})"),
                 gr.update(value="Selectie wissen" if dutch else "Clear selection"))
 
-    def pricelist_tasks_ticked(state, picks, approved, every):
+    def pricelist_tasks_ticked(state, picks, approved, every, show_all=False):
         """"Alles selecteren" or "Selectie wissen" above the tasks: every task of the view ticked, or none, and the press active
         as options_enabled says."""
         if not state or "checks" not in state:
             return [], gr.update(interactive=False)
-        ticked = list(state["checks"]) if every else []
+        ticked = (pr.ordered_checks(state) if show_all else pr.ordered_checks(state)[:pr.TASKS_DRAWN]) if every else []
         return ticked, options_enabled(state, picks, ticked, approved)
 
-    def pricelist_tasks_all(state, picks, approved):
-        return pricelist_tasks_ticked(state, picks, approved, True)
+    def pricelist_tasks_all(state, picks, approved, show_all=False):
+        return pricelist_tasks_ticked(state, picks, approved, True, show_all)
+
+    def pricelist_more_tasks(state, lang) -> tuple:
+        """A new view: the button that shows the tasks beyond the first hundred, with their number, shown only while there are some,
+        and the flag that all are drawn reset."""
+        rest = max(0, len((state or {}).get("checks", {})) - pr.TASKS_DRAWN)
+        return gr.update(visible=bool(rest), value=STRINGS[lang]["pricelist_tasks_more"].format(n=rest)), False
+
+    def pricelist_tasks_expanded(state, lang) -> tuple:
+        """"Toon nog n taken": every task of the view drawn (the tick boxes with all choices), the button gone, the flag set."""
+        updates = list(pr.choices(gr, state, lang, True))
+        total = len((state or {}).get("checks", {}))
+        updates[2]["label"] = ("Ontbrekende artikelen en prijzen" if lang == "nl" else "Missing items and prices") + f" ({total})"
+        return (updates[2], gr.update(visible=False), True,
+                gr.update(value=f"Alles selecteren ({total})" if lang == "nl" else f"Select all ({total})"))
 
     def pricelist_tasks_none(state, picks, approved):
         return pricelist_tasks_ticked(state, picks, approved, False)
@@ -5342,7 +6474,9 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
             titles = pricelist_page.list_titles(Path(list_now)) if list_now else []
         except Exception:
             titles = None                                # a list that the tab refuses: the fields as they are
-        labelled = [gr.update(label=strings[f"pricelist_column:{column}"], **({} if titles is None else {"choices": offered(titles, strings)}))
+        several = bool(titles and tiers_asked(list_now, name, ("",) * 5, None).columns)       # the empty choice of the price asks, as before the switch
+        labelled = [gr.update(label=strings[f"pricelist_column:{column}"], **({} if titles is None else {
+            "choices": offered(titles, strings, (), *(["pricelist_tier:open"] if several and column == "price" else []))}))
                     for column in columns_of]
         return (gr.update(label=strings["pricelist_tab"]), notice_now, strings["pricelist_intro"],
                 gr.update(label=strings["pricelist_supplier"], info=strings["pricelist_supplier_help"]),
@@ -5353,6 +6487,223 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 gr.update(value=strings["pricelist_table_empty"], visible=True),
                 table_of([], language_now), "",
                 gr.update(value=strings["pricelist_carry_out"], interactive=False), None)
+
+    no_extras = ("",) * 10                           # the fields under "Meer keuzes" for a list just chosen: nothing of the last one counts
+
+    def pricelist_options_offered(list_now, supplier_now, language_now, detailed=False, *extras) -> tuple:
+        """After a list was chosen, or the row of its titles or its sheet was named: the way out of what the tab refuses, and the
+        column fields for the choices made. (the five column fields, the row of the titles, the sheet, "Meer keuzes" open or not,
+        the columns for the quantity and for the discount, the note, the note of "Onthoud deze lijst", the two days of the list and the days
+        that the page put there: days_kept). A list with its titles in a later row is refused with the row
+        it seems to stand in, which fills the field "Kolomtitels staan in rij"; a workbook with several sheets with the dropdown of
+        their names; a PDF and a list that cannot be read leave everything as it is. A row of titles that was found is taken at
+        once, so that the fields are filled and "Bekijken" compares (titles_found)."""
+        same = [gr.update()] * 15
+        if not list_now or pr.pdf(list_now):
+            if list_now:                                 # a PDF has no fields of its own: what the last list left in them would count for it unseen
+                none = gr.update(choices=offered([], STRINGS[language_now]), value="")
+                return (*same[:8], none, none, *same[10:12], *days_kept(list_now, "", None, extras or no_extras))
+            return tuple(same)
+        strings = STRINGS[language_now]
+        path = Path(list_now)
+        try:
+            options = options_known(extras, language_now)
+        except LookupError as error:
+            return (*same[:7], gr.update(open=True), *same[8:10], str(error), *same[11:])
+        try:
+            titles, options, later = titles_found(path, options)
+        except (pricelist_page.ListRefused, ExportRefused) as refused:
+            emptied = [gr.update(choices=offered([], strings), value="") for _ in columns_of]
+            note_now = pricelist_page.refusal_text(refused, _literal(path.name), language_now, _literal)
+            if not isinstance(refused, pricelist_page.ListRefused):
+                return (*emptied, *same[5:10], note_now, *same[11:])
+            header = gr.update()
+            sheet_update = gr.update(choices=refused.names, value=None, visible=True) if refused.reason == "sheets" else gr.update()
+            wanted = refused.reason in ("title_row_none", "heading", "sheets")
+            return (*emptied, header, sheet_update, gr.update(open=True) if wanted else gr.update(), *same[8:10], note_now, *same[11:])
+        except Exception:
+            return tuple(same)
+        filled, _ = fields(list_now, supplier_named(supplier_now, stored_now()[0]), language_now, detailed, options)
+        header, opened_now, told = gr.update(), gr.update(), "" if extras else gr.update()       # a refusal of before the row or the sheet was named is over
+        if later is not None:                            # the row found is put in its field, and the note says so
+            header, opened_now = gr.update(value=str(later.row)), gr.update(open=True)
+            told = pricelist_page.refusal_text(later, _literal(path.name), language_now, _literal)
+        return (*filled, header, gr.update(visible=options.sheet is not None), opened_now,
+                gr.update(choices=offered(titles, strings), value=""), gr.update(choices=offered(titles, strings), value=""), told, gr.update(),
+                *days_kept(list_now, filled[1].get("value", ""), options, extras or no_extras))
+
+    def pricelist_sheet_chosen(list_now, supplier_now, language_now, detailed=False, *extras) -> tuple:
+        """A sheet was chosen: as pricelist_options_offered, without the row of titles that stood in its field, which was a row of
+        another sheet; the field is emptied or filled with the row found on this one."""
+        out = list(pricelist_options_offered(list_now, supplier_now, language_now, detailed, "", *extras[1:]))
+        if "value" not in out[5]:
+            out[5] = gr.update(value="")
+        return tuple(out)
+
+    def pricelist_list_options(list_now, supplier_now, language_now, detailed=False) -> tuple:
+        """A new list was chosen: what the buyer chose besides the columns for the last list is emptied, and the list is offered
+        its way out as pricelist_options_offered does (with the row of its titles filled in when they are not in the first row)."""
+        out = list(pricelist_options_offered(list_now, supplier_now, language_now, detailed))
+        if "value" not in out[5]:
+            out[5] = gr.update(value="")
+        if "choices" not in out[6]:
+            out[6] = gr.update(value=None, visible=False)
+        out[7] = gr.update(open=False) if "open" not in out[7] else out[7]
+        if "value" not in out[12]:                       # a list that waits for its sheet or its row, or none: the days of the last one do not count for it
+            out[12:15] = [gr.update(value=""), gr.update(value=""), ("", "")]
+        return (*out, "", "", "")
+
+    def per_kept(supplier_now: str | None) -> bool:
+        """Whether the supplier's last list was converted to prices per piece: the tick kept with the columns."""
+        try:
+            kept = kept_columns(cases_root)
+        except OSError:                                  # the kept columns are a help: without them nothing is remembered
+            return False
+        return (kept.get(supplier_named(supplier_now, kept)) or {}).get("per_piece") == "1"
+
+    def pricelist_per_kept(list_now, supplier_now, basis_title) -> dict:
+        """A list or a supplier was chosen: the tick of the conversion as it was for the supplier's last list, offered with a column for
+        the basis or with the tick on; hidden without a spreadsheet."""
+        sheet_chosen = bool(list_now) and not pr.pdf(list_now)
+        value = per_kept(supplier_now)
+        return gr.update(value=value, visible=sheet_chosen and bool(basis_title or value))
+
+    def pricelist_per_offered(list_now, supplier_now, basis_title, value, viewed) -> dict:
+        """The column for the basis changed, or a view came: the tick of the conversion offered while a column for the basis is pointed
+        out, while it is on, or when the view left rows out for their basis."""
+        left = isinstance(viewed, dict) and bool(viewed.get("per_other"))
+        return gr.update(visible=bool(list_now) and not pr.pdf(list_now) and bool(basis_title or value or left))
+
+    def pricelist_per_opened(viewed) -> dict:
+        """After a view that left rows out for their basis, "Meer keuzes" opens: the note names the tick in it."""
+        return gr.update(open=True) if isinstance(viewed, dict) and viewed.get("per_other") else gr.update()
+
+    def pricelist_more_relabelled(language_now: str) -> tuple:
+        """The page's language switched: the labels of the fields under "Meer keuzes" and of its buttons."""
+        strings = STRINGS[language_now]
+        return (gr.update(label=strings["pricelist_more"]), gr.update(label=strings["pricelist_o:header"]),
+                gr.update(label=strings["pricelist_o:sheet"]), gr.update(label=strings["pricelist_o:quantity"]),
+                gr.update(label=strings["pricelist_o:at_quantity"]), gr.update(label=strings["pricelist_o:discount"]),
+                gr.update(label=strings["pricelist_o:fixed"]), gr.update(label=strings["pricelist_o:compare_on"]),
+                gr.update(value=strings["pricelist_remember"]), gr.update(value=strings["pricelist_open_waiting"]),
+                gr.update(label=strings["pricelist_o:per_piece"]), gr.update(label=strings["pricelist_o:list_from"]),
+                gr.update(label=strings["pricelist_o:list_to"]),
+                gr.update(label=strings["pricelist_o:discount_choice"], choices=discount_choices(strings)))
+
+    def pricelist_after_view(list_now, language_now, viewed, *extras) -> tuple:
+        """After "Bekijken": (the row of the titles, the sheet, "Meer keuzes", "Vergelijk per ...", "Onthoud deze lijst", the note of
+        the last). A view that was refused for the place of the titles or for several sheets fills what the buyer can do (as
+        pricelist_options_offered); a view of a list with prices that start later offers to compare for that day and to remember the
+        list."""
+        strings = STRINGS[language_now]
+        hidden = (gr.update(visible=False), gr.update(visible=False))
+        if isinstance(viewed, dict):
+            start = viewed.get("start")
+            if start:
+                day = date.fromisoformat(start).strftime("%d-%m-%Y")
+                return (gr.update(), gr.update(), gr.update(), gr.update(visible=True, value=strings["pricelist_compare_day"].format(day=day)),
+                        gr.update(visible=True, value=strings["pricelist_remember"]), "")
+            return (gr.update(), gr.update(), gr.update(), *hidden, "")
+        try:
+            options = options_of(extras, language_now)
+            if list_now and not pr.pdf(list_now):
+                pricelist_page.list_table(Path(list_now), options)
+        except pricelist_page.ListRefused as refused:
+            header = gr.update(value=str(refused.row)) if refused.reason == "title_row" else gr.update()
+            sheet_update = gr.update(choices=refused.names, value=None, visible=True) if refused.reason == "sheets" else gr.update()
+            return (header, sheet_update, gr.update(open=True), *hidden, "")
+        except Exception:
+            pass
+        return (gr.update(), gr.update(), gr.update(), *hidden, "")
+
+    def pricelist_compare_day_set(viewed, language_now: str) -> str:
+        """"Vergelijk per ...": the field "Vergelijken per" set to the start day of the list that the view found (dd-mm-yyyy)."""
+        start = (viewed or {}).get("start") if isinstance(viewed, dict) else None
+        return date.fromisoformat(start).strftime("%d-%m-%Y") if start else ""
+
+    def pricelist_remembered(list_now, supplier_now, viewed, language_now: str, *shown_now) -> str:
+        """"Onthoud deze lijst": a copy of the list kept in the aid's own folder until the day its prices start (list_files.remember_list);
+        the note says on which day the block above the supplier names it. Without a view that has a start day nothing is kept."""
+        strings = STRINGS[language_now]
+        start = (viewed or {}).get("start") if isinstance(viewed, dict) else None
+        if not start or not list_now:
+            return ""
+        try:
+            name = supplier_named(supplier_now, stored_now()[0])
+            choices = list(shown_now) if len(shown_now) == len(remembered) else None
+            list_files.remember_list(cases_root, name, Path(list_now), start, live.now().clock(),
+                                     None if choices is None else dict(zip(remembered, choices), _file=Path(list_now).name, _asked=True))
+        except Exception as error:
+            return strings["settings_failed"].format(code=type(error).__name__)
+        return strings["pricelist_remembered"].format(day=date.fromisoformat(start).strftime("%d-%m-%Y"))
+
+    def pricelist_waiting_shown(language_now: str) -> dict:
+        """"Open de lijst die klaarstaat": shown while a remembered list has reached its start day."""
+        try:
+            waits = list_files.waiting(cases_root, live.now().clock().date())
+        except Exception:
+            waits = []
+        return gr.update(visible=bool(waits), value=STRINGS[language_now]["pricelist_open_waiting"])
+
+    remembered = ("item_code", "price", "basis", "valid_from", "valid_to", "detailed", "header_row", "sheet", "quantity", "at_quantity",
+                  "discount", "fixed_discount", "compare_on", "per_piece", "list_from", "list_to",
+                  "discount_choice")   # the fields a remembered list keeps
+
+    def pricelist_reopened(supplier_now: str | None) -> tuple:
+        """"Open de lijst die klaarstaat": the copy of the first list that waits (that of the supplier chosen when it has one) put
+        into the field of the list, with its supplier, and the columns and choices it was remembered with, for the step after the
+        fields were filled (pricelist_restored); the usual press of "Bekijken" follows."""
+        try:
+            waits = list_files.waiting(cases_root, live.now().clock().date())
+            typed = supplier_named(supplier_now, [one.supplier for one in waits])
+            one = next((one for one in waits if one.supplier == typed), waits[0])
+            return (_served(cases_root / one.copy, one.file), one.supplier,
+                    {**one.choices, "_supplier": one.supplier, "_sha256": one.sha256} if one.choices else None)
+        except Exception:
+            return gr.update(), gr.update(), None
+
+    def pricelist_restored(list_now, choices, supplier_now=None) -> tuple:
+        """The columns and the choices of a remembered list put back into their fields, over what the list offered by itself; a list
+        kept by an older version, and any list chosen by hand, leaves the fields as they are. Opening the list sets the list and the supplier,
+        and each starts its own steps; both end with this one, so the choices are kept as long as that list and that supplier stand there.
+        Once the buyer changed a field the choices are gone (pricelist_column_chosen): what was corrected is not put back.
+        A list remembered before the assistant asked for the price column ("_asked") has a price that nobody chose: with more than
+        one price column its field stays empty. Last but one: the days that the list itself gives for these choices (days_kept)."""
+        same = [gr.update()] * (len(remembered) + 1)
+        if not choices or not list_now or Path(list_now).name != choices.get("_file"):
+            return (*same, None)
+        if choices.get("_supplier") and supplier_named(supplier_now, [choices["_supplier"]]) != choices["_supplier"]:
+            return (*same, choices)                      # the field of the supplier may still be on its way
+        if choices.get("_sha256") and sha256_file(Path(list_now)) != choices["_sha256"]:
+            return (*same, None)
+        if not choices.get("_asked"):
+            chosen_then = tuple("" if column == "price" else choices.get(column) or "" for column in columns_of)
+            kept_options = pricelist_page.ListOptions(header_row=int(choices["header_row"]) if str(choices.get("header_row") or "").isdigit() else None,
+                                                      sheet=choices.get("sheet") or None)
+            if tiers_asked(list_now, supplier_now, chosen_then, kept_options).columns:
+                choices = {**choices, "price": ""}
+        titles, options = [choices[field] for field in ("price", "quantity") if choices.get(field)] if pr.pdf(list_now) else [], None
+        if not pr.pdf(list_now):
+            options = pricelist_page.ListOptions(header_row=int(choices["header_row"]) if str(choices.get("header_row") or "").isdigit() else None,
+                                                 sheet=choices.get("sheet") or None)
+            try:
+                titles = pricelist_page.list_titles(Path(list_now), options)
+            except Exception:
+                titles = []
+        out = []
+        for field in remembered:
+            value = choices.get(field)
+            if field in columns_of or field in ("quantity", "discount"):
+                out.append(gr.update(choices=offered(titles, STRINGS["nl"]), value=value if value in titles else ""))
+            elif field == "sheet":
+                out.append(gr.update(value=value, choices=[value], visible=True) if value else gr.update())
+            elif field == "discount_choice":
+                out.append(gr.update(value=value or None, visible=bool(value)))
+            elif field in ("detailed", "per_piece"):
+                out.append(gr.update(value=bool(value)))
+            else:
+                out.append(gr.update(value=value or ""))
+        return (*out, tuple(one["value"] for one in days_filled(list_now, choices.get("price"), options)), choices)
 
     def pricelist_setup_shown(language_now: str) -> dict:
         """Round 2 (plan of 4 December 2026, Task 5): "Instellen" beside the notice, shown while the columns of the export of articles
@@ -5372,6 +6723,7 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
         with gr.Column(elem_id="pricelist-aside"):
             intro = gr.Markdown(first["pricelist_intro"], elem_id="pricelist-intro")
             record = gr.Markdown("", visible=False, elem_id="pricelist-record", latex_delimiters=[])      # a name as it is
+            open_waiting = gr.Button(first["pricelist_open_waiting"], visible=False, size="sm", elem_id="pricelist-open-waiting")
         with gr.Row():                               # the press that asks to take a supplier's stored prices away, beside its field
             supplier = gr.Dropdown(choices=[], value=None, label=first["pricelist_supplier"], info=first["pricelist_supplier_help"],
                                    allow_custom_value=True, elem_id="pricelist-supplier", scale=4)
@@ -5395,6 +6747,28 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                                       elem_id=f"pricelist-column-{column}") for column in columns_of]
             hint = gr.Markdown(first["pricelist_columns_hint"], elem_id="pricelist-columns-hint")
             tier = gr.Markdown("", elem_id="pricelist-tier", latex_delimiters=[])                    # a name as it is
+            # what the buyer may choose besides the columns, and the way out of what the tab refuses (price_review, pricelist_page)
+            with gr.Accordion(first["pricelist_more"], open=False, elem_id="pricelist-more") as more:
+                with gr.Row():
+                    header_row = gr.Textbox(label=first["pricelist_o:header"], elem_id="pricelist-header-row", scale=1, min_width=120)
+                    sheet_pick = gr.Dropdown(choices=[], value=None, label=first["pricelist_o:sheet"], visible=False, elem_id="pricelist-sheet",
+                                             scale=2, min_width=150)
+                    qty_col = gr.Dropdown(choices=offered([], first), value="", label=first["pricelist_o:quantity"], elem_id="pricelist-qty-col",
+                                          scale=2, min_width=150)
+                    at_qty = gr.Textbox(label=first["pricelist_o:at_quantity"], elem_id="pricelist-at-qty", scale=1, min_width=120)
+                with gr.Row():
+                    disc_col = gr.Dropdown(choices=offered([], first), value="", label=first["pricelist_o:discount"], elem_id="pricelist-disc-col",
+                                           scale=2, min_width=150)
+                    disc_fixed = gr.Textbox(label=first["pricelist_o:fixed"], elem_id="pricelist-disc-fixed", scale=1, min_width=120)
+                    compare_on = gr.Textbox(label=first["pricelist_o:compare_on"], elem_id="pricelist-compare-on", scale=1, min_width=120,
+                                            placeholder="01-01-2027")
+                with gr.Row():                          # the days of the list as a whole, filled with what the list says
+                    list_from = gr.Textbox(label=first["pricelist_o:list_from"], elem_id="pricelist-list-from", scale=1, min_width=150,
+                                           placeholder="01-01-2027")
+                    list_to = gr.Textbox(label=first["pricelist_o:list_to"], elem_id="pricelist-list-to", scale=1, min_width=150,
+                                         placeholder="31-12-2027")
+                per_piece = gr.Checkbox(value=False, label=first["pricelist_o:per_piece"], visible=False, elem_id="pricelist-per-piece")
+            extras = [header_row, sheet_pick, qty_col, at_qty, disc_col, disc_fixed, compare_on, per_piece, list_from, list_to]
             modes = {"nl": "Valuta en ontbrekende artikelen controleren (uitzetten bij gelijke valuta en artikelcodes)",
                      "en": "Check currencies and missing items (turn off for matching currencies and item codes)"}
             detailed = gr.Checkbox(value=True, label=modes["nl"], elem_id="list-detailed")
@@ -5405,18 +6779,33 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                 all_prices = gr.Button("Alle prijswijzigingen kiezen", elem_id="list-all-prices", size="sm")
                 selected_prices = gr.CheckboxGroup(choices=[], value=[], elem_id="list-selected-prices")
                 confirmed = gr.Checkbox(value=False, elem_id="list-confirmed")
+                more_tasks = gr.Button("", visible=False, size="sm", elem_id="missing-more")
+                all_tasks_shown = gr.State(False)             # whether every task of the view is drawn (price_review.TASKS_DRAWN otherwise)
                 with gr.Row(visible=False, elem_id="missing-tools") as missing_tools:
                     missing_all = gr.Button("Alles selecteren", elem_id="missing-all", min_width=130, scale=1)
                     missing_clear = gr.Button("Selectie wissen", elem_id="missing-clear", min_width=130, scale=1)
                 selected_checks = gr.CheckboxGroup(choices=[], value=[], elem_id="list-selected-checks")
             with gr.Column(elem_id="pricelist-result"):  # round 2: the comparison in the right column (OTHER_CSS)
+                tier_choice, quantity_choice = [gr.Radio(choices=[], value=None, label=first[f"pricelist_tier:{key}"].format(n=2), visible=False, elem_id=name)
+                                                for key, name in (("ask", "pricelist-tier-choice"), ("ask_quantity", "pricelist-quantity-choice"))]
+                discount_choice = gr.Radio(choices=discount_choices(first), value=None, label=first["pricelist_o:discount_choice"], visible=False,
+                                           elem_id="pricelist-discount-choice")
+                extras.append(discount_choice)
                 table_empty = gr.Markdown(first["pricelist_table_empty"], visible=True, elem_id="pricelist-table-empty", elem_classes=["empty-line"])
                 table = gr.Dataframe(value=table_of([], "nl"), visible=False, interactive=False, wrap=True, elem_id="pricelist-table",
-                                     max_height=320)
+                                     max_height=320, column_widths=["21%", "12%", "21%", "17%", "29%"])
                 note = gr.Markdown("", elem_id="pricelist-note", elem_classes=["answer"], latex_delimiters=[])
                 carry = gr.Button(first["pricelist_carry_out"], variant="primary", interactive=False, elem_id="pricelist-carry-out")
+                with gr.Row():
+                    compare_btn = gr.Button("", visible=False, size="sm", elem_id="pricelist-compare-day")
+                    remember_btn = gr.Button(first["pricelist_remember"], visible=False, size="sm", elem_id="pricelist-remember")
+                remember_note = gr.Markdown("", elem_id="pricelist-remember-note", elem_classes=["answer"], latex_delimiters=[])
     given = gr.State(None)                           # the upload of the export stored last: one press stores one export
     viewed = gr.State(None)                          # what the last view showed; None: there is no view to carry out
+    reopened = gr.State(None)                        # the choices of a remembered list that is being opened
+    began = gr.State(None)                           # what stood in the fields when the last comparison began, and that comparison
+    emptied = gr.State(False)                        # whether the last check after a comparison emptied the table
+    days_put = gr.State(("", ""))                    # the first and the last day of the list that the page itself put in their fields
     asked_remove = gr.State(None)                    # the stored supplier named in the open removal question, or None
 
     opened = gr.on(triggers=[app.load, pricelist_tab.select], fn=pricelist_opened, inputs=[supplier, language],
@@ -5437,8 +6826,11 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     viewed.change(pricelist_choices_shown, inputs=[viewed, language],
                   outputs=[selection, selected_prices, selected_checks, confirmed, all_prices, missing_tools, missing_all, missing_clear],
                   show_progress="hidden")
-    missing_all.click(pricelist_tasks_all, inputs=[viewed, selected_prices, confirmed], outputs=[selected_checks, carry],
+    missing_all.click(pricelist_tasks_all, inputs=[viewed, selected_prices, confirmed, all_tasks_shown], outputs=[selected_checks, carry],
                       show_progress="hidden")
+    viewed.change(pricelist_more_tasks, inputs=[viewed, language], outputs=[more_tasks, all_tasks_shown], show_progress="hidden")
+    more_tasks.click(pricelist_tasks_expanded, inputs=[viewed, language], outputs=[selected_checks, more_tasks, all_tasks_shown, missing_all],
+                     show_progress="hidden")
     missing_clear.click(pricelist_tasks_none, inputs=[viewed, selected_prices, confirmed], outputs=[selected_checks, carry],
                         show_progress="hidden")
     all_prices.click(pricelist_prices_all, inputs=[viewed], outputs=[selected_prices, confirmed, carry], show_progress="hidden")
@@ -5446,12 +6838,74 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
                           show_progress="hidden")
     gr.on(triggers=[selected_checks.input, confirmed.input], fn=options_enabled,
           inputs=[viewed, selected_prices, selected_checks, confirmed], outputs=carry, show_progress="hidden")
-    list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language, detailed], outputs=[*chosen, table, note, carry, viewed])
-    gr.on(triggers=[field.input for field in [*chosen, detailed]], fn=pricelist_column_chosen, outputs=[carry, viewed])
-    view.click(pricelist_shown, inputs=[list_file, supplier, *chosen, language, detailed], outputs=[table, note, carry, viewed]).then(
-        None, js=_COUNT_INTO_VIEW, show_progress="hidden")                     # the count line and the press under it into view
+    # the questions of a list with more than one price, read again after each step that can change them
+    questions = dict(inputs=[list_file, supplier, language, *chosen, *extras], outputs=[tier_choice, quantity_choice], show_progress="hidden")
+    put_back = dict(inputs=[list_file, reopened, supplier], outputs=[*chosen, detailed, *extras, days_put, reopened], show_progress="hidden")
+    offered_outputs = [*chosen, header_row, sheet_pick, more, qty_col, disc_col, note, remember_note, list_from, list_to, days_put]
+    list_file.change(pricelist_file_chosen, inputs=[list_file, supplier, language, detailed], outputs=[*chosen, table, note, carry, viewed]).then(
+        pricelist_list_options, inputs=[list_file, supplier, language, detailed], outputs=[*offered_outputs, at_qty, disc_fixed, compare_on],
+        show_progress="hidden").then(
+        pricelist_per_kept, inputs=[list_file, supplier, chosen[2]], outputs=per_piece, show_progress="hidden").then(
+        pricelist_restored, **put_back).then(
+        pricelist_tiers_shown, **questions)
+    supplier.change(pricelist_options_offered, inputs=[list_file, supplier, language, detailed, *extras, days_put], outputs=offered_outputs,
+                    show_progress="hidden").then(pricelist_per_kept, inputs=[list_file, supplier, chosen[2]], outputs=per_piece,
+                                                 show_progress="hidden").then(pricelist_restored, **put_back).then(pricelist_tiers_shown, **questions)
+    gr.on(triggers=[chosen[1].input, chosen[2].input, qty_col.input, at_qty.blur, language.change], fn=pricelist_tiers_shown, **questions)
+    chosen[0].input(pricelist_code_pointed, inputs=questions["inputs"], outputs=chosen[1], show_progress="hidden").then(pricelist_tiers_shown, **questions)
+    gr.on(triggers=[chosen[2].input, header_row.input, sheet_pick.input], fn=pricelist_per_offered,
+          inputs=[list_file, supplier, chosen[2], per_piece, viewed], outputs=per_piece, show_progress="hidden")
+    language.change(pricelist_more_relabelled, inputs=language,
+                    outputs=[more, header_row, sheet_pick, qty_col, at_qty, disc_col, disc_fixed, compare_on, remember_btn, open_waiting, per_piece, list_from, list_to, discount_choice],
+                    show_progress="hidden", queue=False)
+    chosen[1].input(pricelist_days_offered, inputs=[list_file, chosen[1], *extras, days_put], outputs=[list_from, list_to, days_put], show_progress="hidden")
+    header_row.input(pricelist_options_offered, inputs=[list_file, supplier, language, detailed, *extras, days_put], outputs=offered_outputs,
+                     show_progress="hidden").then(pricelist_tiers_shown, **questions)
+    sheet_pick.input(pricelist_sheet_chosen, inputs=[list_file, supplier, language, detailed, *extras, days_put], outputs=offered_outputs,
+                     show_progress="hidden").then(pricelist_per_kept, inputs=[list_file, supplier, chosen[2]], outputs=per_piece,
+                                                  show_progress="hidden").then(pricelist_tiers_shown, **questions)
+    gr.on(triggers=[field.input for field in [*chosen, detailed, *extras[:-1]]], fn=pricelist_column_chosen, outputs=[carry, viewed, reopened])
+    viewed.change(pricelist_buttons_gone, inputs=viewed, outputs=[compare_btn, remember_btn], show_progress="hidden")
+    after_view = [header_row, sheet_pick, more, compare_btn, remember_btn, remember_note]
+    # a press or an answer while a comparison runs is carried out after it, and the comparison of what stood there before is not shown
+    fields_now = [list_file, supplier, *chosen, language, detailed, *extras]
+    # and the two never run at the same time
+    one_by_one = dict(concurrency_id="pricelist", concurrency_limit=1)
+    # a step after a comparison, or an answer, that is asked again while it runs is carried out again, and not left out
+    after_it = dict(show_progress="hidden", trigger_mode="always_last")
+    shown_with = dict(inputs=fields_now, outputs=[table, note, carry, viewed, began], trigger_mode="always_last", **one_by_one)
+    still = dict(inputs=[began, emptied, *fields_now], outputs=[table, note, carry, viewed, emptied], **after_it, **one_by_one)
+
+    def follow(viewing) -> None:
+        """The steps after each comparison: what the buyer can do with it, and the questions above the table."""
+        viewing.then(pricelist_still, **still).then(
+            pricelist_after_view, inputs=[list_file, language, viewed, *extras], outputs=after_view, **after_it).then(
+            pricelist_per_offered, inputs=[list_file, supplier, chosen[2], per_piece, viewed], outputs=per_piece, **after_it).then(
+            pricelist_per_opened, inputs=viewed, outputs=more, **after_it).then(
+            pricelist_choice_shown, inputs=[viewed, discount_choice], outputs=discount_choice, **after_it)
+        viewing.then(pricelist_tiers_viewed, **{**questions, **after_it})
+
+    discount_choice.input(pricelist_kept_dropped, outputs=reopened, show_progress="hidden")
+    viewing = gr.on(triggers=[view.click, discount_choice.input], fn=pricelist_shown, **shown_with)
+    follow(viewing)
+    viewing.then(None, js=_COUNT_INTO_VIEW, show_progress="hidden")            # the count line and the press under it into view
+    # one click on an answer fills the field it stands for and compares; the page stays where the buyer clicked
+    follow(tier_choice.input(pricelist_tier_chosen, inputs=[tier_choice, list_file, language], outputs=[chosen[1], discount_choice, reopened],
+                             **after_it).then(
+        pricelist_days_offered, inputs=[list_file, chosen[1], *extras, days_put], outputs=[list_from, list_to, days_put], **after_it).then(
+        pricelist_shown, **shown_with))
+    follow(quantity_choice.input(pricelist_quantity_chosen, inputs=[quantity_choice, list_file, supplier, *chosen, *extras], outputs=[qty_col, at_qty, reopened],
+                                 **after_it).then(pricelist_shown, **shown_with))
+    gr.on(triggers=[list_file.change, supplier.change, chosen[1].input, header_row.input, sheet_pick.input], fn=pricelist_choice_reset,
+          outputs=discount_choice, show_progress="hidden")
+    compare_btn.click(pricelist_compare_day_set, inputs=[viewed, language], outputs=compare_on, show_progress="hidden").then(
+        pricelist_shown, **shown_with).then(pricelist_still, **still).then(
+        pricelist_after_view, inputs=[list_file, language, viewed, *extras], outputs=after_view, **after_it)
+    remember_btn.click(pricelist_remembered, inputs=[list_file, supplier, viewed, language, *chosen, detailed, *extras], outputs=remember_note,
+                       show_progress="hidden")
+    open_waiting.click(pricelist_reopened, inputs=supplier, outputs=[list_file, supplier, reopened], show_progress="hidden")
     carried = carry.click(pricelist_carried_out,
-                          inputs=[list_file, supplier, *chosen, viewed, language, selected_prices, selected_checks, confirmed],
+                          inputs=[list_file, supplier, *chosen, viewed, language, selected_prices, selected_checks, confirmed, *extras],
                           outputs=[table, note, carry, viewed])
     if hand_label_read is not None:                  # the label of "In Exact invoeren" follows the press at once, not at the timer
         carried.then(hand_label_read, inputs=language, outputs=hand_tab, show_progress="hidden", queue=False)
@@ -5469,8 +6923,11 @@ def _pricelist_tab(gr, app, language, pricelist_tab, live: _Live, tab: _Tab, cas
     # after a press of the tab keeps the queue
     gr.on(triggers=[app.load, pricelist_tab.select, language.change], fn=pricelist_record_shown, inputs=language, outputs=record,
           show_progress="hidden", queue=False)
+    gr.on(triggers=[app.load, pricelist_tab.select, language.change], fn=pricelist_waiting_shown, inputs=language, outputs=open_waiting,
+          show_progress="hidden", queue=False)
     for done in (filed, removed, carried):
         done.then(pricelist_record_shown, inputs=language, outputs=record, show_progress="hidden")
+        done.then(pricelist_waiting_shown, inputs=language, outputs=open_waiting, show_progress="hidden")
     gr.on(triggers=[app.load, pricelist_tab.select, supplier.change, language.change], fn=pricelist_tier_shown, inputs=[supplier, language],
           outputs=tier, show_progress="hidden", queue=False)
     carried.then(pricelist_tier_shown, inputs=[supplier, language], outputs=tier, show_progress="hidden")
@@ -5483,7 +6940,7 @@ def kinds_key(key: str, settings: Settings) -> str:
     """The key of a text of the tab "Bestanden" that names the kinds of file it takes, by the settings as they are now: `key` with
     "_export" behind it while the columns of the export are set, and "_pictures" behind that while scan_reading is on (the scan reads a
     JPEG or a TIFF file only then), for the keys "files_intro", "files_refused:type" and "other_drop_types"."""
-    return key + ("_export" if settings.export_columns else "") + ("_pictures" if settings.scan_reading else "")
+    return key + ("_export" if settings.export_columns else "") + ("_pictures" if reads_scans(settings) else "")
 
 
 def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root: Path, ticker, words=None) -> None:
@@ -5548,7 +7005,7 @@ def _files_tab(gr, app, language, files_tab, live: _Live, tab: _Tab, cases_root:
             path, settings = Path(upload), live.settings()
             try:
                 given = intake.accept(path, path.name, settings.watched_folder, exports=bool(settings.export_columns),
-                                      pictures=settings.scan_reading)
+                                      pictures=reads_scans(settings))
             except intake.NotAccepted as refused:
                 note = strings[kinds_key("files_refused:type", settings) if refused.reason == "type" else f"files_refused:{refused.reason}"
                                ].format(name=_literal(refused.name))
@@ -5706,6 +7163,20 @@ def _upload_key(upload: str) -> tuple | None:
 _LITERAL = re.compile(r"([!-/:-@\[-`{-~])")         # every ASCII mark: Markdown takes each, escaped, as itself
 
 
+def _served(path: Path, name: str | None = None) -> str:
+    """A copy of a file in a folder of its own in the page library's temporary folder, under `name` (default: its own), where the
+    library may serve it: the cases folder may stand elsewhere than the working directory and the temporary folder, and a file there
+    is refused as an invalid path. The original stays where it is, as the record."""
+    import shutil
+    from gradio.utils import get_upload_folder
+
+    cache = Path(get_upload_folder())
+    cache.mkdir(parents=True, exist_ok=True)
+    target = Path(tempfile.mkdtemp(prefix="pricelist_", dir=cache)) / (name or Path(path).name)
+    shutil.copy2(path, target)
+    return str(target)
+
+
 def _literal(name: str) -> str:
     """A file's name as Markdown shows it as it is, at the start of a line too: every ASCII mark escaped (a heading, a list, a quote,
     code, emphasis, a link, an HTML tag or entity, a web or e-mail address that the page library would make a link of), and a space
@@ -5765,7 +7236,9 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
         if isinstance(error, WriteRouteSet):
             return strings["settings_file_write_route"]
         named = _labels([field for field in fields if field != "the file"], strings)
-        return strings["settings_file_unreadable"].format(fields=strings["settings_file_fields"].format(fields=named) if named else "")
+        line = strings["settings_file_unreadable"].format(fields=strings["settings_file_fields"].format(fields=named) if named else "")
+        place = setup_pages.slip_words(settings_slip(tab.file), strings) if not named else ""      # where the wrong character stands
+        return f"{line} {place}" if place else line
 
     def read(strings: dict[str, str]) -> tuple[Settings, str | None]:
         """The settings the file holds, and None. When the file cannot be read (it is missing, locked, no JSON, or holds a value
@@ -5779,6 +7252,7 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
         except (OSError, ValueError):
             return live.settings(), unreadable([], strings)
         live.now()
+        keep_last_working(tab.file)                  # the copy that "Herstel de laatste werkende versie" puts back
         return settings, None
 
     def write(build: Callable[[Settings], Mapping[str, object]], strings: dict[str, str]) -> tuple[Settings | None, str | None, str | None]:
@@ -5897,9 +7371,15 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
             state = None
         facts = rail_facts(settings, state)
         marks = rail_marks(mailbox=facts["mailbox"], exact_set=facts["exact_set"], exact_total=facts["exact_total"],
-                           assistant=facts["assistant"])
+                           assistant=facts["assistant"], extras_on=extras.count_on(settings))
         return (rail_style(marks, facts["supplier_count"], strings),
                 gr.update(value=chip_html(strings), visible=facts["test_mode"]))
+
+    def help_filled(language_now: str):
+        """The chip of the person who helps in the head of the page, "Hulp: IT-helpdesk, 088 123 45 67", from the settings in the file
+        (or those in use); hidden while help_contact is empty."""
+        found = current().help_contact
+        return gr.update(value=help_chip_html(found, STRINGS[language_now]), visible=bool(found))
 
     def local_now() -> datetime:
         """The time of the page's clock in the local time of this PC, without a zone, as aid/review/status.py reads the times of the
@@ -6195,9 +7675,30 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
         tone = "done" if text == STRINGS[language_now]["settings_buyer_saved"] else "problem"
         return gr.update(elem_classes=["answer", "ia-answer", f"tone-{tone}"])
 
+    def restore_shown(language_now: str, answer: str = ""):
+        """The button that puts the last working version back, offered while the file cannot be read and a copy is kept. Its answer
+        stays in sight after the file reads again; a new slip takes an old answer away."""
+        offered = setup_pages.restore_available(tab.file)
+        return (gr.update(visible=offered or bool(answer)),
+                gr.update(value=STRINGS[language_now]["settings_restore"], visible=offered),
+                gr.update(value="") if offered else gr.update())
+
+    def restore_pressed(language_now: str) -> tuple:
+        """The button: the last working copy is put back (the file with the slip is kept beside it); the line of the unreadable file is
+        cleared once it reads again, and the row keeps the answer: what was put back and from when."""
+        strings = STRINGS[language_now]
+        text, done = setup_pages.restore_press(tab.file, strings)
+        if done:
+            live.now()
+        return (gr.update(value=text, elem_classes=["answer", "ia-answer", f"tone-{'done' if done else 'problem'}"]),
+                "" if done else gr.update(), gr.update(visible=True), gr.update(visible=not done))
+
     # The line of a settings file that cannot be read stands above the sections, as the tab's first block; the sections follow in the
     # order of the work, the buyer's things first and the installer's after.
     file_line = gr.Markdown("", elem_id="settings-file-line")
+    with gr.Row(visible=False, elem_id="settings-restore-row") as restore_row:
+        restore_button = gr.Button(first["settings_restore"], elem_id="settings-restore", scale=0)
+        restore_note = gr.Markdown("", elem_id="settings-restore-note", elem_classes=["answer"])
     with gr.Tabs(elem_id="settings-sections", selected="regels", overflow_behavior="wrap") as sections:     # drawn as the rail
         rules_section, suppliers_section, supplier_saves = _buyer_section(gr, app, language, settings_tab, file_line, read, write)
         with gr.Tab(first["settings_connections"], id="koppelingen") as connections:
@@ -6294,14 +7795,21 @@ def _settings_tab(gr, app, language, settings_tab, live: _Live, tab: _Tab, accou
                   fn=mailbox_followed, inputs=[*typed, mailbox_status, mail_seen], outputs=[mailbox_status, *folds_seen],
                   show_progress="hidden", queue=False)
         saves += _exact_section(gr, app, language, settings_tab, read, write, lambda: live.now().clock(), ai)
-        assistant_section, assistant_parts, assistant_texts, read_after = _assistant_section(gr, language, tab, read, local_now,
-                                                                                             ticker=ticker)
+        extras_tab, extras_saves, _ = extras_section.build(gr, app, language, settings_tab, read, write, ticker)
+        saves += extras_saves
+        (assistant_section, assistant_parts, assistant_texts, read_after, help_saves) = _assistant_section(gr, app, language, tab, read, write,
+                                                                                                           local_now, ticker=ticker)
+        saves += help_saves
     language.change(sections_relabelled, inputs=language,
                     outputs=[*steps, sign_note, folder_note, reader_note, rules_section, suppliers_section, assistant_section, *assistant_parts],
                     show_progress="hidden")
     language.change(lambda language_now: gr.update(label=STRINGS[language_now]["settings_connections"]), inputs=language,
                     outputs=connections)
-    return _Sections(sections, read_after, rail_filled, tuple(saves))
+    gr.on(triggers=[app.load, settings_tab.select, language.change, *([ticker.tick] if ticker is not None else [])], fn=restore_shown,
+          inputs=[language, restore_note], outputs=[restore_row, restore_button, restore_note], show_progress="hidden", queue=False)
+    restore_button.click(restore_pressed, inputs=language, outputs=[restore_note, file_line, restore_row, restore_button],
+                         show_progress="hidden")
+    return _Sections(sections, read_after, rail_filled, tuple(saves), help_filled)
 
 
 # The section "Postvak en AI" in the settings redesign (plan of 3 December 2026, Task 5): three status rows on top, the five steps of
@@ -6677,13 +8185,14 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     first = STRINGS["nl"]
 
     def headers(strings: dict[str, str]) -> list[str]:
-        return [strings[f"settings_supplier_column:{name}"] for name in ("name", "email", "lead_time", "review", "messages_off", "rules")]
+        return [strings[f"settings_supplier_column:{name}"] for name in ("name", "email", "lead_time", "review", "messages_off", "rules", "language")]
 
     def table(settings: Settings, strings: dict[str, str]) -> dict:
         """The table of the suppliers: their values as text, a tick as the word for yes, the rules of P26 by their words."""
         data = [[name, email, str(lead), strings["settings_tick"] if review else "", strings["settings_tick"] if off else "",
-                 ", ".join(strings[f"suppliers_rule:{rule}"] for rule, on in (("incoterm", incoterm), ("price", price)) if on)]
-                for name, email, lead, review, off, incoterm, price in supplier_rows(settings)]
+                 ", ".join(strings[f"suppliers_rule:{rule}"] for rule, on in (("incoterm", incoterm), ("price", price)) if on),
+                 strings[f"language_choice:{language}"] if language else ""]
+                for name, email, lead, review, off, incoterm, price, language in supplier_rows(settings)]
         return {"headers": headers(strings), "data": data}
 
     def choices(settings: Settings, strings: dict[str, str]) -> list[tuple[str, str]]:
@@ -6700,10 +8209,10 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         filled with). A listed supplier with its values as the settings hold them and its name fixed; "Leverancier toevoegen", or
         a name the settings do not hold: the empty form with the name open."""
         if choice == NEW_SUPPLIER or choice not in supplier_names(settings):
-            return gr.update(value="", interactive=True), "", "", False, False, False, False, dict(NEW_FORM)
+            return gr.update(value="", interactive=True), "", "", False, False, False, False, "", dict(NEW_FORM)
         parts = supplier_shown(settings, choice)
         return (gr.update(value=choice, interactive=False), parts["email"], parts["lead_time"], parts["review"], parts["off"],
-                parts["incoterm"], parts["price"], {"name": choice} | parts)
+                parts["incoterm"], parts["price"], parts["language"], {"name": choice} | parts)
 
     def refused(problems: dict[str, str], strings: dict[str, str]) -> str:
         """The refused fields of a save, each by its label with its problem, never the value given."""
@@ -6724,6 +8233,14 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         values = shown(settings, language_now)
         return (top(line), *[values[field] for field in BUYER_FIELDS], values, table(settings, strings),
                 dropdown(settings, strings, NEW_SUPPLIER)[0], *supplier_form(settings, NEW_SUPPLIER), gr.update(visible=settings.test_mode))
+
+    def limit_shown(language_now: str):
+        """The sentence about the authorization limit, by the state of the settings in the file (never the amount): in the tone of
+        attention while no limit is set, since the assistant then never asks the approver to approve a PO again."""
+        strings = STRINGS[language_now]
+        unset = read(strings)[0].authorization_limit is None
+        return gr.update(value=ready.limit_text(read(strings)[0], strings),
+                         elem_classes=["ia-rules-limit", "ia-limit-unset"] if unset else ["ia-rules-limit"])
 
     def own_part_shown(language_now: str) -> dict:
         """The section "Uw regels" chosen: the part of the own addresses shown while the file's test mode is on and hidden otherwise,
@@ -6777,8 +8294,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         return ""
 
     def save_supplier(choice: str | None, name: str, email: str, lead_time: str, review: bool, off: bool, incoterm: bool, price: bool,
-                      filled: dict | None, language_now: str) -> tuple:
-        """Write the supplier of the form into the six supplier settings, built from the file as it is read inside the lock of the
+                      filled: dict | None, language_now: str, message_language: str | None = None) -> tuple:
+        """Write the supplier of the form into the seven supplier settings, built from the file as it is read inside the lock of the
         save: (a note, the line of a file that cannot be read, the table, the dropdown, the supplier form and what it is filled
         with). Of a listed supplier only the parts the buyer changed are written, its name as the file has it; with
         "Leverancier toevoegen" the typed name, trimmed, with every value typed. Nothing is written for a typed name that is
@@ -6786,12 +8303,13 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         whose fill the page no longer knows (or that was filled for another supplier than the one chosen), which is filled
         again."""
         strings = STRINGS[language_now]
-        same = [gr.update()] * 10                            # the table, the dropdown, the seven of the form and what it was filled with
+        same = [gr.update()] * 11                            # the table, the dropdown, the eight of the form and what it was filled with
         settings, line = read(strings)
         if line is not None:
             return (line, top(line), *same)
         new = not choice or choice == NEW_SUPPLIER
-        form = {"email": email, "lead_time": lead_time, "review": review, "off": off, "incoterm": incoterm, "price": price}
+        form = {"email": email, "lead_time": lead_time, "review": review, "off": off, "incoterm": incoterm, "price": price,
+                "language": message_language or ""}
         if new:
             supplier, changes = (name or "").strip(), supplier_changes(form, NEW_FORM)
             if supplier == NEW_SUPPLIER:                     # the dropdown's own value for "Leverancier toevoegen" names no supplier
@@ -6818,17 +8336,17 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
 
         saved, note, line = write(build, strings)
         if saved is None and note == strings["settings_supplier_listed"]:      # the list as the file has it, to choose the supplier in
-            return (note, "", table(read_inside[-1], strings), dropdown(read_inside[-1], strings, NEW_SUPPLIER)[0], *[gr.update()] * 8)
+            return (note, "", table(read_inside[-1], strings), dropdown(read_inside[-1], strings, NEW_SUPPLIER)[0], *[gr.update()] * 9)
         if saved is None:
             return (note, top(line), *same)
         shown_choice, kept = dropdown(saved, strings, supplier)
         return (strings["settings_buyer_saved"], "", table(saved, strings), shown_choice, *supplier_form(saved, kept))
 
     def remove_supplier(choice: str | None, language_now: str) -> tuple:
-        """Take the supplier chosen out of the six settings, its name as the file has it: (a note, the line of a file that cannot
+        """Take the supplier chosen out of the seven settings, its name as the file has it: (a note, the line of a file that cannot
         be read, the table, the dropdown on "Leverancier toevoegen", the supplier form emptied and what it is filled with)."""
         strings = STRINGS[language_now]
-        same = [gr.update()] * 10
+        same = [gr.update()] * 11
         if not choice or choice == NEW_SUPPLIER:
             return (strings["settings_supplier_choose"], gr.update(), *same)
         settings, line = read(strings)
@@ -6864,14 +8382,16 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
         relabelled = gr.update(label=strings["settings_supplier_choice"], choices=choices(settings, strings),
                                value=dropdown(settings, strings, choice_now)[1])
         has_suppliers = bool(table(settings, strings)["data"])
-        return (top(line), *[f"## {strings[f'settings_group:{group}']}" for group, _ in BUYER_GROUPS], *fields, strings["settings_limit"],
+        return (top(line), *[f"## {strings[f'settings_group:{group}']}" for group, _ in BUYER_GROUPS], *fields, ready.limit_text(settings, strings),
                 gr.update(value=strings["settings_buyer_save"]), "", f"### {strings['settings_suppliers']}",
                 strings["settings_suppliers_help"], table(settings, strings),
                 gr.update(value=strings["settings_suppliers_empty"], visible=not has_suppliers), relabelled,
                 gr.update(label=strings["settings_supplier_name"]), gr.update(label=strings["settings_supplier_email"]),
                 gr.update(label=strings["settings_supplier_lead_time"]), gr.update(label=strings["settings_supplier_review"]),
                 gr.update(label=strings["settings_supplier_messages_off"]), gr.update(label=strings["settings_supplier_incoterm"]),
-                gr.update(label=strings["settings_supplier_price"]), gr.update(value=strings["settings_supplier_save"]),
+                gr.update(label=strings["settings_supplier_price"]),
+                gr.update(label=strings["settings_supplier_language"], info=strings["settings_supplier_language_info"],
+                          choices=_message_language_choices(strings)), gr.update(value=strings["settings_supplier_save"]),
                 gr.update(value=strings["settings_supplier_remove"]))
 
     def looks_relabelled(language_now: str) -> dict:
@@ -6935,7 +8455,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                     elif field != "digest_time":
                         rule(field)
                 if group == "messages":
-                    limit = gr.Markdown(first["settings_limit"], elem_classes=["ia-rules-limit"])
+                    limit = gr.Markdown(ready.limit_text(read(first)[0], first), elem_classes=["ia-rules-limit"])
             with gr.Column(elem_id="look-part"):
                 look_choice = gr.Radio(choices=look_choices(first), value=DEFAULT_LOOK, label=first["look_choice"],
                                        info=first["look_choice_help"], elem_id="look-choice", elem_classes=["ia-row"])
@@ -6988,6 +8508,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 off = gr.Checkbox(value=False, label=first["settings_supplier_messages_off"])
                 incoterm = gr.Checkbox(value=False, label=first["settings_supplier_incoterm"])      # the two rules of P26
                 price = gr.Checkbox(value=False, label=first["settings_supplier_price"])
+                message_language = gr.Dropdown(choices=_message_language_choices(first), value="", label=first["settings_supplier_language"],
+                                               info=first["settings_supplier_language_info"], elem_id="supplier-message-language")
                 supplier_save = gr.Button(first["settings_supplier_save"], variant="primary")
                 supplier_note = gr.Markdown("", elem_id="settings-supplier-note", elem_classes=["answer"])
                 supplier_remove_ask = gr.Button(first["settings_supplier_remove"], elem_id="supplier-remove-ask", visible=False)
@@ -6999,13 +8521,14 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 supplier_filled = gr.State(None)             # the supplier form as it was filled, with the supplier it was filled for
 
     form = [fields[field] for field in BUYER_FIELDS]
-    supplier_form_fields = [name, email, lead_time, review, off, incoterm, price]
+    supplier_form_fields = [name, email, lead_time, review, off, incoterm, price, message_language]
     supplier_shown_again = [supplier_note, file_line, suppliers, supplier, *supplier_form_fields, supplier_filled]
     opened = gr.on(triggers=[app.load, settings_tab.select], fn=buyer_opened, inputs=language,
                    outputs=[file_line, *form, filled, suppliers, supplier, *supplier_form_fields, supplier_filled, own_part])
     gr.on(triggers=[app.load, settings_tab.select, suppliers_section.select, suppliers.change], fn=suppliers_table_shown,
           inputs=[suppliers, language], outputs=[suppliers, suppliers_empty], show_progress="hidden", queue=False)
     rules_section.select(own_part_shown, inputs=language, outputs=own_part)        # the switch of the test mode stands in another section
+    gr.on(triggers=[app.load, settings_tab.select, rules_section.select], fn=limit_shown, inputs=language, outputs=limit, show_progress="hidden")
     saved = save_button.click(save_buyer, inputs=[*form, filled, language], outputs=[note, file_line, *form, filled])
     counted = _rules_wired(gr, language, read, form, filled, refusals, changes, undo, note, saved, opened)
 
@@ -7025,7 +8548,8 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
     # save alone; the buyer's own choice (input) clears that note.
     supplier.change(supplier_chosen, inputs=[supplier, language], outputs=[*supplier_form_fields, supplier_filled])
     supplier.input(supplier_picked, outputs=supplier_note)
-    saves = (supplier_save.click(save_supplier, inputs=[supplier, *supplier_form_fields, supplier_filled, language], outputs=supplier_shown_again),
+    saves = (supplier_save.click(save_supplier, inputs=[supplier, *supplier_form_fields[:-1], supplier_filled, language, message_language],
+                                 outputs=supplier_shown_again),
              supplier_remove.click(remove_supplier, inputs=[supplier, language], outputs=supplier_shown_again))
     relabelled = language.change(buyer_relabel, inputs=[language, fields["digest"], fields["language"], supplier],
                                  outputs=[file_line, *headings, *form, limit, save_button, note, suppliers_title, suppliers_help, suppliers,
@@ -7117,6 +8641,11 @@ _SUPPLIER_NAME_FOCUS_JS = """() => { setTimeout(() => {
 }, 80); }"""
 
 
+def _message_language_choices(strings: dict[str, str]) -> list[tuple[str, str]]:
+    """The choices of the language of a supplier's messages: the language of the settings ("" ), Dutch, English, German."""
+    return [(strings[f"language_choice:{code}"], code) for code in ("", "nl", "en", "de")]
+
+
 def _supplier_found(row: Sequence, wanted: str) -> bool:
     """Whether a row of supplier_rows holds the search text (casefolded and trimmed) in its name or its address; no text finds all."""
     return not wanted or wanted in str(row[0]).casefold() or wanted in str(row[1] or "").casefold()
@@ -7155,7 +8684,7 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
 
     lines = []
     for name, email, days, review, off, *ruled in found:
-        incoterm, price = (list(ruled) + [False, False])[:2]          # a row of five, as before P26, has no rules
+        incoterm, price, message_language = (list(ruled) + [False, False, ""])[:3]          # a row of five, as before P26, has no rules
         named, mine = escape(str(name)), name == chosen
         address = (escape(str(email)).replace("@", "@<wbr>").replace(".", ".<wbr>") if email else
                    f'<span class="ia-suppliers-none">{ICONS["info"]}<span>{escape(strings["suppliers_no_email"])}</span></span>')
@@ -7163,10 +8692,12 @@ def suppliers_table_html(rows: list[list], chosen: str | None, query: str | None
         lines.append(f'<tr data-supplier="{named}"{row_mark}>'
                      f'<td class="ia-suppliers-name"><button type="button" data-supplier="{named}"{button_mark}>'
                      f'{named}</button>{ICONS["chevron"] if mine else ""}{rules(incoterm, price)}</td><td>{address}</td>'
-                     f'<td class="ia-num">{lead(days)}</td><td>{yes if review else ""}</td><td>{yes if off else ""}</td></tr>')
+                     f'<td class="ia-num">{lead(days)}</td><td>{yes if review else ""}</td><td>{yes if off else ""}</td>'
+                     f'<td>{escape(strings[f"language_choice:{message_language}"]) if message_language else ""}</td></tr>')
     heads = [strings["settings_supplier_column:name"], strings["settings_supplier_column:email"], strings["suppliers_column:lead_time"],
-             strings["settings_supplier_column:review"], strings["settings_supplier_column:messages_off"]]
-    columns = ("ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off")        # widths in SUPPLIERS_CSS
+             strings["settings_supplier_column:review"], strings["settings_supplier_column:messages_off"],
+             strings["settings_supplier_column:language"]]
+    columns = ("ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off", "ia-col-language")        # widths in SUPPLIERS_CSS
     head = "".join(f'<th scope="col" class="{column}">{escape(text)}</th>' for column, text in zip(columns, heads))
     return (f'<div class="ia-suppliers-scroll ia-scroll"><table class="ia-suppliers" aria-label="{escape(strings["settings_suppliers"])}">'
             f'<thead><tr>{head}</tr></thead><tbody>{"".join(lines)}</tbody></table></div>')
@@ -9132,7 +10663,7 @@ def _service_block(gr, value: str, strings: dict[str, str]) -> _ServiceBlock:
     return _ServiceBlock(heading, help_line, fields, key, line, save, remove, answer)
 
 
-def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]],
+def _assistant_section(gr, app, language, tab: _Tab, read: Callable[[dict[str, str]], tuple[Settings, str | None]], write: Callable,
                        clock: Callable[[], datetime], ticker=None) -> tuple:
     """The section "Stand van de assistent" of the settings tab and its events, its last (see the module docstring): the lines of the
     assistant's state (_assistant_lines), "Stand van de assistent vernieuwen", the last status.LOG_LINES lines of runner.log, the
@@ -9189,7 +10720,16 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
         rows = assistant_status_shown(language_now)
         return gr.update() if isinstance(rows, dict) or rows == rows_now else rows
 
+    def snapshot(language_now: str) -> tuple:
+        """What the block "Klaar voor gebruik?" is made of, read from the files of this PC: the settings, the state of the assistant, its
+        case lines, its problems and the time of the page's clock; raises OSError for a file that cannot be read."""
+        settings, now = read(STRINGS[language_now])[0], clock()
+        state = aid_status.assistant(tab.file, settings.cases_root, settings, now)
+        lines = aid_status.case_lines(settings.cases_root, now)
+        return settings, state, lines, aid_status.problems(state, lines), now
+
     with gr.Tab(first["settings_section:assistant"], id="assistent") as section:
+        setup_pages.build_top(gr, app, language, section, ticker, snapshot)
         # the settings redesign (Task 7): the state as status rows under a lead; today's lines stay, hidden, as what today's
         # handlers write
         status = gr.HTML(f'<p class="ia-state-lead">{escape(first["assistant_lead"])}</p>', elem_id="assistant-status",
@@ -9203,6 +10743,7 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
             # a box, not a Markdown: the runner's lines are shown as they stand, an underscore of a case id included
             log = gr.Textbox(label=first["assistant_log"], elem_id="assistant-log", interactive=False, lines=15, max_lines=15)
             help_line = gr.Markdown(first["assistant_log_help"], elem_id="assistant-log-help")
+        help_saves = setup_pages.build_foot(gr, app, language, section, read, write, tab.file)
     gr.on(triggers=[section.select, refresh.click], fn=assistant_shown, inputs=language, outputs=[lines, log, help_line],
           show_progress="hidden")
     refresh.click(assistant_refreshed, inputs=language, outputs=refresh_note, show_progress="hidden", queue=False)
@@ -9219,7 +10760,9 @@ def _assistant_section(gr, language, tab: _Tab, read: Callable[[dict[str, str]],
         event.then(assistant_shown, inputs=language, outputs=[lines, log, help_line], show_progress="hidden").then(
             assistant_status_shown, inputs=language, outputs=status, show_progress="hidden")
 
-    return section, [lines, refresh, refresh_note, log, help_line], texts, read_after
+    for helper_saved in help_saves:                  # the line under the log names who helps: it follows a helper that was just saved
+        read_after(helper_saved)
+    return section, [lines, refresh, refresh_note, log, help_line], texts, read_after, help_saves
 
 
 def assistant_status_html(settings: Settings, state: aid_status.Assistant, lines: list[aid_status.CaseLine], now: datetime,
@@ -9284,6 +10827,29 @@ def assistant_status_html(settings: Settings, state: aid_status.Assistant, lines
                                strings["assistant_detail:orders"].format(orders=", ".join(orders))))
     if state.store_refused:
         rows.append(status_row(strings["assistant_row:store"], "problem", strings["assistant_word:store"], strings["assistant_store"]))
+    language = "nl" if strings is STRINGS["nl"] else "en"
+    if state.mailbox.error is not None and state.mailbox.state != "off":            # the mailbox that cannot be read (aid/review/attention.py)
+        found = state.mailbox.error
+        rows.append(status_row(strings["mailbox_row:mailbox"], "problem", strings["assistant_word:mailbox_error"],
+                               strings["assistant_mailbox_error"].format(since=_day_time(found.since), reason=strings[f"mailbox_cause:{found.cause}"])))
+    if state.mailbox.orders is not None and state.mailbox.state != "off":
+        found = state.mailbox.orders
+        rows.append(status_row(strings["mailbox_row:orders"], "problem", strings["assistant_word:mailbox_error"],
+                               strings["orders_error_note"].format(folder=state.mailbox.folder, since=_day_time(found.since),
+                                                                   reason=strings[f"mailbox_cause:{found.cause}"])))
+    if state.disk is not None and attention.disk_low(*state.disk):
+        rows.append(status_row(strings["assistant_row:disk"], "problem", strings["assistant_word:disk_low"],
+                               strings["assistant_disk_low"].format(gb=attention.gigabytes(state.disk[0] // 10 ** 6, language))))
+    if state.slip is not None:                                                      # the settings file with a slip
+        place = setup_pages.slip_words(state.slip, strings)
+        rows.append(status_row(strings["assistant_row:settings_file"], "problem", strings["assistant_word:slip"],
+                               " ".join(filter(None, (strings["problem:settings_unreadable"] + ".", place)))))
+    limit_set = settings.authorization_limit is not None                            # its state only, never its amount
+    rows.append(status_row(strings["assistant_row:limit"], "done" if limit_set else "attention",
+                           strings["assistant_word:limit_set" if limit_set else "assistant_word:limit_unset"], ready.limit_text(settings, strings)))
+    if settings.digest == "daily":                                                  # a missing digest means that the assistant stands still
+        rows.append(status_row(strings["assistant_row:digest"], "info", settings.digest_time,
+                               strings["assistant_digest_note"].format(time=settings.digest_time)))
     return f'<p class="ia-state-lead">{escape(strings["assistant_lead"])}</p><div class="ia-status-rows">{"".join(rows)}</div>'
 
 
@@ -9594,6 +11160,9 @@ def _assistant_lines(settings: Settings, state: aid_status.Assistant, lines: lis
                        else strings["assistant_waiting_copilot"].format(orders=orders), None))
     if state.store_refused:
         shown.append((strings["assistant_store"], "store"))
+    if state.damaged:                                    # case folders the runner could not read, with their names (aid/runner.py, _look_through)
+        names = ", ".join(hand_list._markdown(case_id) for case_id, _ in state.damaged[:10]) + (" ..." if len(state.damaged) > 10 else "")
+        shown.append((strings["assistant_damaged"].format(ids=names), "damaged"))
     return "\n\n".join(f"**{text}**" if kind in told else text for text, kind in shown)
 
 

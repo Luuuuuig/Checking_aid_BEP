@@ -33,6 +33,19 @@ runs: neighbours with the same new value, a price or a quantity compared as a nu
 is one change (Change), with the entry ids of all its rows: the same change asked by several cases, or by three captures of one
 cart, is one change.
 
+A new line. A standard charge (aid/charges.py, rule X01 of aid/pipeline.py) is a change of its own kind, ADD_KIND ("po_line_add"): add this line to
+the order, its description (in the document column of the row), the quantity 1 and the amount (its new value). It is a change to enter, ticked,
+dropped, taken back and put back as any, but it is no change of a line of the order (it is not in LINE_KINDS and not in ARTICLE_KIND's place): it
+has no line id, is never laid over a version (as_entered), never withdrawn, and never ended by a newer print. Its place is the kind, the PO number
+and the key of the charge (charge_key: its words without fillers and costs) and its line_id, which is empty for a charge of the aid and the number of a
+further charge of that kind that the buyer decided to add (a second line of freight on one order is the buyer's to decide), so that the same charge asked by two confirmations, in whatever
+words, is one row, and another amount replaces the first as another price does.
+Each further charge line of the same words has its own line_id. reconcile() marks it as seen when the PO as it stands, filed after
+the row was asked, holds more lines with the charge's words and amount (shows_charge of aid/charges.py) than the print its case was compared with and
+than the other ticked or seen changes of those words and amount account for, by "version <n>" or "export"; when that
+cannot be told it stays on the list until it is ticked. Its undo row has the amount as the old value and none as the new one: the buyer removes the
+line again, and the aid never puts it back by itself.
+
 An undo row. undo_entry and undo_case of the writer prepare the reverse of a change as a row of its own, with the rule id "undo", the
 case id of the change it reverses, and the old and the new value swapped. Such a row stands alone among the runs, and it belongs to the
 last run of its place before it whose new value is the undo's old value (a number compared as a number), or, for a put-back linked by
@@ -186,7 +199,9 @@ from typing import Literal, NamedTuple, get_args
 
 from pydantic import BaseModel
 
+from aid.charges import charge_key, shows_charge
 from aid.comparison import date_matches, date_span, net_unit_price
+from aid.durable import sync
 from aid.execution.ops import OpKind
 from aid.execution.writer import PREPARED_FILE, UNDO_RULE_ID
 from aid.po_store import PoStore, PoVersion, po_total
@@ -197,7 +212,8 @@ FOLDER = "prepared"                              # under cases_root: prepared_ch
 MARKS_FILE = "marks.jsonl"                       # <cases_root>/prepared/marks.jsonl, appended, never rewritten
 LINE_KINDS = ("po_line_price", "po_line_date", "po_line_quantity")
 ARTICLE_KIND = "article_price"
-KINDS = (*LINE_KINDS, ARTICLE_KIND)              # the kinds of a change to enter
+ADD_KIND = "po_line_add"                         # a new line of the order (a standard charge, aid/charges.py): no line of the order yet
+KINDS = (*LINE_KINDS, ARTICLE_KIND, ADD_KIND)    # the kinds of a change to enter
 FIELDS = dict(zip(LINE_KINDS, ("price", "delivery_date", "quantity")))     # what each kind changes, as the comparison names the field
 Mark = Literal["entered", "dropped", "reopened", "seen", "replaced"]
 PUTS_BACK = "puts_back"                          # the mark that links a put-back row to the entry it puts back (link_put_back)
@@ -207,7 +223,7 @@ STEP_01 = "01_po_versions.json"                  # the step of a case that holds
 ASKED = "asked now"                              # the entry id of the row a look ahead adds (ArticleLook.asked): no entry id of a
                                                  # row of the file holds a space (_row)
 State = Literal["open", "entered", "seen", "dropped", "already", "replaced", "undone"]
-_NUMBERS = ("po_line_price", "po_line_quantity", "article_price")     # the kinds whose values compare as numbers
+_NUMBERS = ("po_line_price", "po_line_quantity", "article_price", ADD_KIND)     # the kinds whose values compare as numbers
 _NEEDED = ("entry_id", "case_id", "po_number", "version", "line_id", "article_code", "kind", "old_value", "new_value", "rule_id",
            "timestamp")                          # the columns a row is read from: those of the writer, the document aside
 _DONE = ("entered", "seen", "dropped")           # the marks that give a change its state, in the order they decide it
@@ -251,6 +267,7 @@ class Change(BaseModel):
     ended_by: str | None = None                  # and who had made the tick that print ended (the `by` of its mark "entered" or
                                                  # "seen"): "buyer", "exact" for a tick the aid made through a route, or a print
     withdrawn: bool = False                      # replaced by the mark "replaced": its supplier's newest document no longer asks it
+    description: str | None = None               # for a new line (ADD_KIND): its description, as the newest row gives it
 
 
 class _Row(NamedTuple):
@@ -266,7 +283,7 @@ class _Row(NamedTuple):
     new_value: str | None
     rule_id: str
     timestamp: str
-    document: str | None = None                  # the file a row attaches or detaches
+    document: str | None = None                  # the file a row attaches or detaches; the description of the line a po_line_add adds
     tryout: bool = False                         # whether the row's case is made from a try-out (_rows sets it)
     where: tuple = ()                            # for a PO line: the line of the order it names (_placed sets it)
     asked: "_Asked | None" = None                # for a PO line: what step 01 of its case says of that line (_placed sets it)
@@ -299,6 +316,13 @@ def mark(prepared: Path, ids: list[str], what: Mark, now: datetime, by: str = "b
     of a change of the folder gets no line, and neither does an entry of a change that is not open when the mark is "entered",
     "dropped", "seen" or "replaced": marking such a change writes nothing and returns 0. A mark that is not one of the five raises
     ValueError."""
+    return len(mark_many(prepared, [ids], what, now, by)[0][0])
+
+
+def mark_many(prepared: Path, groups: list[list[str]], what: Mark, now: datetime, by: str = "buyer") -> tuple[list[list[str]], list[Change]]:
+    """mark() for several rows in one go, with one read of the list and one write of marks.jsonl, on the disk before the call returns:
+    (for each group of entry ids the ids it got a line for, the changes as they were before the marks). An id in two groups gets its
+    line with the first."""
     if what not in get_args(Mark):
         raise ValueError(f"unknown mark {what!r}: expected one of {', '.join(get_args(Mark))}")
     prepared = Path(prepared)
@@ -306,11 +330,17 @@ def mark(prepared: Path, ids: list[str], what: Mark, now: datetime, by: str = "b
         found, _ = changes(prepared)
         owner = {entry_id: change for change in found for entry_id in change.ids}
         at = now.isoformat()
-        lines = [json.dumps({"entry_id": entry_id, "mark": what, "at": at, "by": by}, ensure_ascii=False) for entry_id in dict.fromkeys(ids)
-                 if entry_id in owner and (what == "reopened" or owner[entry_id].state == "open")]
+        taken: set[str] = set()
+        written = []
+        for ids in groups:
+            mine = [entry_id for entry_id in dict.fromkeys(ids)
+                    if entry_id not in taken and entry_id in owner and (what == "reopened" or owner[entry_id].state == "open")]
+            taken.update(mine)
+            written.append(mine)
+        lines = [json.dumps({"entry_id": entry_id, "mark": what, "at": at, "by": by}, ensure_ascii=False) for ids in written for entry_id in ids]
         if lines:
             _append(prepared / MARKS_FILE, lines)
-        return len(lines)
+        return written, found
 
 
 def reopen(prepared: Path, ids: list[str], now: datetime, by: str = "buyer") -> State | None:
@@ -441,12 +471,68 @@ def reconcile(prepared: Path, store: PoStore, cases_root: Path, now: datetime, p
     for change in open_changes(prepared):
         if po_number is not None and change.po_number != po_number:
             continue
-        look = _look(change, store, cases_root)
-        if look is not None and _shows(change.kind, look.shown, change.new_value):
-            if mark(prepared, change.ids, "seen", now, by=look.by) > 0:
-                seen += 1
+        look = _charge_look(change, store) if change.kind == ADD_KIND else _look(change, store, cases_root)
+        if change.kind == ADD_KIND:
+            shown = look is not None and _one_line_more(change, look.version, prepared, store, cases_root)
+        else:
+            shown = look is not None and _shows(change.kind, look.shown, change.new_value)
+        if shown and mark(prepared, change.ids, "seen", now, by=look.by) > 0:
+            seen += 1
     contradict(prepared, store, cases_root, now, po_number)
     return seen
+
+
+def _charge_look(change: Change, store: PoStore) -> "_Look | None":
+    """The PO as it stands, when it was filed after the row of a new line was asked and one of its lines holds the charge's words and its amount
+    (shows_charge); its `shown` is then the row's own new value. None otherwise, also for an undo row (no new value) and when the store cannot
+    say when the print was given."""
+    if change.new_value is None or change.description is None:
+        return None
+    last = _given_last(store, change.po_number)
+    standing = _filed(store, change.po_number, last[1]) if last is not None else None
+    if standing is None or standing[1].timestamp() <= datetime.fromisoformat(change.asked_at).timestamp():
+        return None
+    if not any(shows_charge(line, change.description, change.new_value) for line in last[0].document.lines):
+        return None
+    return _Look(last[0], change.new_value, *standing)
+
+
+def _compared(change: Change, store: PoStore, cases_root: Path) -> list[DocLine] | None:
+    """The lines of the print that the case of a change was compared with: by step 01 of its newest case that has it, else the stored PDF version
+    of the change's number; None when neither says."""
+    for case_id in reversed(change.case_ids):
+        if not case_id or case_id in (".", "..") or PureWindowsPath(case_id).name != case_id:
+            continue
+        try:
+            versions = json.loads((Path(cases_root) / case_id / "steps" / STEP_01).read_bytes().decode("utf-8"))["versions"]
+            for version in versions:
+                if version["version"] == change.version:
+                    return [DocLine.model_validate(line) for line in version["document"]["lines"]]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    try:
+        return next((stored.document.lines for stored in store.versions(change.po_number) if stored.version == change.version), None)
+    except (OSError, ValueError):
+        return None
+
+
+def _one_line_more(change: Change, version: PoVersion, prepared: Path, store: PoStore, cases_root: Path) -> bool:
+    """Whether the print holds a line of a new line's words and amount beyond those of the print its case was compared with, and beyond those
+    that other changes of the same words and amount, ticked or seen, account for. False when the compared print cannot be read: in doubt the
+    change stays on the list until it is ticked."""
+    holds = lambda one, lines: sum(shows_charge(line, one.description, one.new_value) for line in lines)      # noqa: E731
+    before = _compared(change, store, cases_root)
+    if before is None:
+        return False
+    base = holds(change, before)
+    accounted = 0
+    for other in changes(prepared)[0]:
+        if (other.kind == ADD_KIND and other.ids != change.ids and other.po_number == change.po_number and other.tryout == change.tryout
+                and other.state in ("entered", "seen") and charge_key(other.description) == charge_key(change.description)
+                and same_value(ADD_KIND, other.new_value, change.new_value)):
+            theirs = _compared(other, store, cases_root)
+            accounted += theirs is None or holds(other, theirs) >= base
+    return holds(change, version.document.lines) - base - accounted >= 1
 
 
 def contradict(prepared: Path, store: PoStore, cases_root: Path, now: datetime, po_number: str | None = None) -> int:
@@ -846,17 +932,29 @@ def held_now(po: PoVersion, prepared: Path, tryout: bool = False, store: PoStore
             for (index, kind), entered in _held_on(po, prepared, tryout, store).items()}
 
 
-def withdraw(po: PoVersion, prepared: Path, confirmed: Iterable[tuple[str, str]], now: datetime, by: str, tryout: bool = False) -> int:
+def withdraw(po: PoVersion, prepared: Path, confirmed: Iterable[tuple[str, str]], now: datetime, by: str, tryout: bool = False,
+             unentered: bool = False, taken: list[dict] | None = None, differing: dict[tuple[str, str], str] | None = None,
+             case_id: str = "") -> int:
     """Take off the list the open changes that the supplier no longer asks (see the module docstring). `po` is the version a case
     was compared with, the entered values laid over it (as_entered), and `confirmed` the (line id, field) pairs of its lines whose
     value the case's document names again. Where the marks say Exact holds a value for such a line and field and the version shows
     it, every open change of that line and field gets the mark "replaced", at now, by `by`: a later document asked another value
     and the newest one returns to the value Exact holds. A put-back is the buyer's own and stays, and a case made from a try-out
     (tryout) takes off the changes of try-outs alone, any other case those of the other cases alone. Returns the number of changes
-    taken off."""
+    taken off. With `unentered` (the setting linked_confirmations) a change of a line whose value the marks say nothing about is taken
+    off too: the case's document names the value the version shows, so the supplier no longer asks the open change; and the open change
+    of the price of that line's article that the same cases asked with the same value goes with it. Without it, only a line whose
+    value the marks say Exact holds is looked at, as before. `taken`, when given, gets a dict for each change taken off (its kind, line,
+    article, old and new value and the cases that asked it), for the record of the case. `differing` (the setting linked_confirmations
+    too) holds, by (line id, field), the value that the case `case_id`'s document names where it differs from the order: an open
+    change of that line and field that only other cases asked, with another value, is taken off with its article price, and the dict
+    of `taken` says "why": "other" (else "same")."""
     cases_root, lines, confirmed = Path(prepared).parent, po.document.lines, set(confirmed)
     held = _held_on(po, prepared, tryout)
     ids: list[list[str]] = []
+    prices: list[tuple[str, set[str], str | None]] = []       # (item code, cases, value) of the line prices taken off, for their articles
+    changed: dict[tuple, Change] = {}                          # the changes taken off, by their entry ids
+    other: set[tuple] = set()                                  # those taken off because the document names another value
     for change in open_changes(prepared):
         if (change.kind not in LINE_KINDS or change.po_number != po.po_number or change.tryout != tryout or change.puts_back is not None
                 or change.rule_id == UNDO_RULE_ID):
@@ -864,10 +962,37 @@ def withdraw(po: PoVersion, prepared: Path, confirmed: Iterable[tuple[str, str]]
         line = _line_of(change, po, cases_root)
         index = next((index for index, one in enumerate(lines) if one is line), None)
         entered = held.get((index, change.kind)) if index is not None else None
-        if (entered is not None and (line.line_id, FIELDS[change.kind]) in confirmed
-                and _shows(change.kind, _value_of(entered.change, line), entered.value)):
+        if line is None:
+            continue
+        named = (differing or {}).get((line.line_id, FIELDS[change.kind]))
+        if named is not None and case_id not in change.case_ids and not same_value(change.kind, change.new_value, named):
+            other.add(tuple(change.ids))
+        elif (line.line_id, FIELDS[change.kind]) not in confirmed:
+            continue
+        if tuple(change.ids) in other or (
+                _shows(change.kind, _value_of(entered.change, line), entered.value) if entered is not None else unentered):
             ids.append(change.ids)
-    return sum(1 for one in ids if mark(prepared, one, WITHDRAWN, now, by=by) > 0)
+            changed[tuple(change.ids)] = change
+            if change.kind == "po_line_price" and (entered is None or tuple(change.ids) in other) and line.item_code.value:
+                prices.append((line.item_code.value.upper(), set(change.case_ids), change.new_value))
+                if tuple(change.ids) in other:
+                    other.add(("article", line.item_code.value.upper()))
+    if prices:
+        for change in open_changes(prepared):
+            if (change.kind == ARTICLE_KIND and change.tryout == tryout and change.puts_back is None and change.rule_id != UNDO_RULE_ID
+                    and any((change.article_code or "").upper() == code and set(change.case_ids) <= cases
+                            and same_value("article_price", change.new_value, value) for code, cases, value in prices)):
+                ids.append(change.ids)
+                changed[tuple(change.ids)] = change
+    count = 0
+    for one in ids:
+        if mark(prepared, one, WITHDRAWN, now, by=by) > 0:
+            count += 1
+            if taken is not None and (change := changed.get(tuple(one))) is not None:
+                why = "other" if tuple(one) in other or ("article", (change.article_code or "").upper()) in other else "same"
+                taken.append({"kind": change.kind, "line_id": change.line_id, "article_code": change.article_code, "old_value": change.old_value,
+                              "new_value": change.new_value, "cases": change.case_ids, "why": why})
+    return count
 
 
 def filed_of(store: PoStore, version: PoVersion) -> datetime | None:
@@ -928,6 +1053,8 @@ def _place(row: _Row) -> tuple:
     """The place of a change: the kind, the PO and the line of the order for a PO line (the row's where, see _placed; its line id
     for a row that _placed did not see), the article of an article price; and, last, whether a case made from a try-out asked it
     (the row's tryout), so that a try-out's rows are never one run with those of other cases (see the module docstring)."""
+    if row.kind == ADD_KIND:
+        return (row.kind, row.po_number, ("charge", charge_key(row.document), row.line_id), row.tryout)
     where = (row.kind, row.po_number, row.where or ("id", row.line_id)) if row.kind in LINE_KINDS else (row.kind, row.article_code)
     return (*where, row.tryout)
 
@@ -943,6 +1070,8 @@ def place_of(change: Change) -> tuple:
     that was not made from rows has the place its own line id gives."""
     if change.place:
         return change.place
+    if change.kind == ADD_KIND:
+        return (change.kind, change.po_number, ("charge", charge_key(change.description), change.line_id), change.tryout)
     where = (change.kind, change.po_number, ("id", change.line_id)) if change.kind in LINE_KINDS else (change.kind, change.article_code)
     return (*where, change.tryout)
 
@@ -1058,7 +1187,8 @@ def _change(run: list[_Row], marks: dict[str, _Mark], links: dict[str, str], las
                   place=_place(newest), item=next((row.asked.code for row in reversed(run) if row.asked is not None and row.asked.code), None),
                   ended=prints[ending] if ending is not None and state == "open" else None,
                   ended_by=ticked_by.get(ending) if ending is not None and state == "open" else None,
-                  withdrawn=state == "replaced" and newest.entry_id in marks and marks[newest.entry_id].what == WITHDRAWN)
+                  withdrawn=state == "replaced" and newest.entry_id in marks and marks[newest.entry_id].what == WITHDRAWN,
+                  description=newest.document if newest.kind == ADD_KIND else None)
 
 
 def _state(run: list[_Row], marks: dict[str, _Mark], last: bool, held: list[str | None]) -> tuple[str, list[str]]:
@@ -1178,6 +1308,8 @@ def _row(values: dict[str, str]) -> _Row | None:
     line_id, article_code = values["line_id"] or None, values["article_code"] or None
     if (kind in LINE_KINDS and not (values["po_number"] and line_id)) or (kind == ARTICLE_KIND and not article_code):
         return None
+    if kind == ADD_KIND and not (values["po_number"] and values.get("document") and charge_key(values["document"])):
+        return None                              # a new line of no order, or with no description to know it by
     return _Row(entry_id=entry_id, case_id=values["case_id"], po_number=values["po_number"], version=version, line_id=line_id,
                 article_code=article_code, kind=kind, old_value=values["old_value"] or None, new_value=values["new_value"] or None,
                 rule_id=values["rule_id"], timestamp=values["timestamp"], document=values.get("document") or None)
@@ -1269,3 +1401,4 @@ def _append(path: Path, lines: list[str]) -> None:
             if f.read(1) != b"\n":
                 data = b"\n" + data
         f.write(data)                            # the file is opened for appending, so this goes to its end
+        sync(f)                                  # on the disk before the call returns (aid/durable.py)

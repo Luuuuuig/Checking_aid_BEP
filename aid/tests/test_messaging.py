@@ -114,7 +114,7 @@ def test_every_template_renders_with_one_item_and_with_none(language):
     buyer's name on the line under the department."""
     settings = NAMED.model_copy(update={"language": language})
     signature = "\n\nInkoop\nA. Koper\n" if language == "nl" else "\n\nPurchasing\nA. Koper\n"
-    for template in QUESTIONS:
+    for template in QUESTIONS[:3]:      # the three tables; the fourth question has sentences (test_plain_messages.py)
         for items in ([ITEM], []):
             message = render(MessageSpec(template=template, items=items), case_stub("250117"), ctx("250117", "S17"), settings, "sales@supplier.example.com")
             assert "PO 250117" in message.body and message.body.endswith(signature) and "{" not in message.body, (template, items)
@@ -145,7 +145,7 @@ def test_a_question_in_dutch_and_in_english():
 
 def test_each_question_asks_its_own_question():
     asked = {template: render(MessageSpec(template=template, items=[ITEM]), case_stub("250117"), ctx(), SETTINGS, "s@example.com").body
-             for template in QUESTIONS}
+             for template in QUESTIONS[:3]}
     assert "verschil in het aantal of de eenheid" in asked["quantity_unit"] and "Klopt het aantal of de eenheid" in asked["quantity_unit"]
     assert "regels die wij hebben besteld maar die op uw" in asked["line_missing_extra"]
     assert "bijvoorbeeld de Incoterm" in asked["missing_info"] and "Wilt u ons de ontbrekende of de juiste informatie sturen?" in asked["missing_info"]

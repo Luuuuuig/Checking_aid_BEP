@@ -96,14 +96,19 @@ is, so that the audit record and the freeze record of a case are what they were 
 The suppliers of the two lists are named as the PO names them, and compared exactly, as those of review_suppliers are. The settings
 tab writes all four.
 
-The two settings of package P31 (design of 7 December 2026) are off by default as well, and each is left out of a dump of the settings
-while it is, so that the audit record and the freeze record of a case are what they were before the settings existed:
+Of the two settings of package P31 (design of 7 December 2026) scan_reading is on by default (Yijie, 22 December 2026) and always in a dump of
+the settings, true or false: a record without it is one of an earlier version, where it was off by default and left out while off. On a PC
+without the text recognition it works as when it is off (reads_scans of aid/readers/ocr_text.py). pack_size_conversion is off by default and
+left out of a dump while it is, so that the audit record and the freeze record of a case are what they were before it existed:
 - scan_reading: a page that is a picture (a scan inside a PDF, or a PNG or JPEG file) is read with text recognition on the PC. The
   intake makes a searchable copy of such a document, places it and reads it as it does a confirmation with text, and the reader
   proves each value on a line of that copy; a value it cannot prove goes to the buyer, and so does the whole case of a scan whose page is
   cut off at its bottom edge (rule C01 of aid/pipeline.py), of a scan with a page that is read badly (C02), of a scan whose lines do not
-  add up to the total it prints (C03) and of a photo that text recognition cannot turn upright (C04). Off: a scan is a review item, as
-  before.
+  add up to the total it prints (C03) and of a photo that text recognition cannot turn upright (C04), and so does each scan
+  whose picture no AI service saw (C05). Off: a scan is a review item, as before.
+- keep_pricelist_copy: a copy of each price list put on the list "In Exact invoeren" is kept in the aid's own folder
+  (<cases_root>/pricelists/<day>/), and its place stands in the record of the list. Off: no copy is kept, as before. It is left out of a
+  dump while off.
 - pack_size_conversion: a confirmation line stated in packs ("1 BOX = 25 PCS") is converted to the unit of its purchase order line
   before the comparison, when the document prints the pack size and the conversion is exact; a pack size that is missing or in doubt
   leaves the line with the buyer. Off: a line in packs goes to the buyer for its unit, as before.
@@ -139,6 +144,49 @@ folder as an error for three passes in a row becomes a review item of the tab "B
 and the runner's record of the file then holds the keys "passes" and "reviewed". Off: the runner writes no such item and its records
 hold no such keys, as before the package; the file is set aside after STAY_DAYS days all the same. The settings tab does not show it:
 the settings file sets it (the manual, section 3.2).
+linked_confirmations and several_orders_to_buyer (package P32, design of 22 December 2026, the part on several documents about one order)
+are off by default, and each is left out of a dump of the settings while it is, so that the audit record and the freeze record of a case are
+what they were before the settings existed. The settings tab does not write them: the installation sets them in the file (the page's own
+switches are built apart). Both only add a look at the other cases of the same order, or at the text of the document, and neither writes
+to Exact.
+- linked_confirmations ("Een nieuwere bevestiging bij dezelfde order volgen"; aid/linked.py): (a) the attachments of an e-mail that
+  answers a question of the aid are read as documents of their own, so that a corrected confirmation sent as the answer is checked: only a
+  confirmation opens a case, which records the case it answers (case.json "answers") and, when it names no order, is placed on that case's
+  order as a guess; (b) a confirmation that holds every order line an earlier waiting or review case of the same order held, and whose
+  reading is whole, replaces that case (finish_replaced of aid/review/close.py), and takes off the list "In Exact invoeren" the open
+  changes it no longer asks; (c) a question that another open case of the same order asked already is not sent again: its point goes to
+  the buyer; (d) a "missing line" that another case of the same order matched is not asked.
+- several_orders_to_buyer ("Een document met meer dan één order aan u voorleggen"; aid/linked.py): a confirmation whose text, over all its
+  pages, holds the number of another order that the store holds, with an item code of that order on the document, goes to the buyer whole,
+  before any question or write (rule M01 of aid/pipeline.py).
+standard_charges, standard_charge_words and standard_charge_max (the owner's rule of 9 December 2026: "the carriage and packing fee is standard so
+when it happens we just add it to exact (always) without asking") are off, the default list of words and none, and each is left out of a dump of the
+settings while it is so. On, a line of a confirmation that the order lacks and whose every word is one of standard_charge_words, a cost word or a
+filler (aid/charges.py), with no quantity or one, and one amount read without doubt, is no question to the supplier: the pipeline prepares the line
+for the list "In Exact invoeren" under its rule X01 and the case can close. standard_charge_max, when set, sends a dearer line to the buyer. The
+settings tab does not show them: the settings file sets them.
+safety_mode (the safe mode, "Veilige stand", design of 22 December 2026; the owner's wish of 7 December 2026 that the checks of the model's answer
+can "later be retuned as safety mode") is off by default, and is left out of a dump of the settings while it is, as the settings above are.
+On, a case closes by itself only when it would also close with it off and the aid found every value it relies on on the confirmation itself
+(aid/readers/order_check.py and aid/readers/row_proof.py; aid/pipeline.py and aid/safe_mode.py,
+rules S01 to S08): a quantity, a price and a delivery date must stand on the
+line's own row of the document, a line the answer leaves out or invents, another order's document, a document without a text layer, a total
+that does not fit and a sentence addressed to a program send the case to the buyer, with the reason per line and per value. It never makes a
+difference a match and never closes a case that comes to the buyer today. Off: the answer of the model goes to the rules as it is, as before.
+The proof of the values (S01) belongs to the check with the order in hand: it runs for the readers azure_openai and foundry. With another reader (Copilot,
+the parser, a template, a cart) the values are not proven, and the mode does only what needs no answer of the check: S02 (the order the document names),
+S04 (a sentence to a program) and C03 (the total of a PDF with a text layer); S03, S06 (a row of the confirmation that the answer leaves out),
+S07 (a note of the AI service that asks for a check), S08 (a sentence that changes a line) and I01 for the check only.
+S05 is a document without a text layer.
+The constant CHECKS of aid/readers/order_check.py stays as it is. The settings tab does not write it: the settings file sets it.
+confirmation_notes ("Zinnen buiten de regels tonen (toeslag, voorbehoud, ander rekeningnummer)", "Show sentences outside the lines (surcharge, reservation,
+another bank account)") is off by default, and is left out of a dump of the settings while it is. On, the aid reads each confirmation PDF outside its lines
+for sentences a buyer wants to know (aid/readers/notes.py): bank details that changed, another bank account number than the supplier's earlier
+confirmations had, a surcharge or costs, a minimum order value, prices that are not binding, prepayment, a changed delivery address, a reservation on
+delivery, and freight or packing costs outside the lines. At most three; only news: a sentence that stood on an earlier confirmation of the same supplier
+(<cases_root>/notes_seen.json) is kept in steps/02_notes.json with "seen_in" and shown nowhere. They are shown above the points of a case, in the table
+of all cases and in the digest, and change no route, status or message. Off: no step file, no audit step, no word in the digest, the table or the page;
+every record as it was. The sentence to a program that reads the document belongs to safety_mode (rule S04) and does its own scan.
 follow_up_messages (package P31, design of 7 December 2026, rows 4.39 to 4.41 of its table) is off by default, and is left out of a
 dump of the settings while it is, as the settings of P26 are, so that the audit record and the freeze record of a case are what they
 were before the setting existed. The settings tab does not write it: the installation sets it in the file. On, the runner follows its
@@ -157,6 +205,30 @@ messages up (follow_up of aid/pipeline.py, which each pass of the runner calls a
 Every check that keeps a message from a supplier is as it was, for these messages too: no message goes around the guard of the
 test mode, none goes about a try-out document, and a supplier on messages_off_suppliers gets no reminder and no question sent once more.
 
+parallel_readings (the robustness round of 22 December 2026) is a whole number from 1 to 4 and 1 by default, and is left out of a dump of the
+settings while it is 1. With 2 or more the runner reads the documents of the cases of a pass side by side, at most that many at a time, and hands
+the readings to the cases in their order; everything that is written, sent and decided stays in the main thread, so that the records are the
+same apart from their times (aid/readings.py). The settings tab does not write it: the settings file sets it, or the block of the settings tab
+that another hand builds.
+
+desktop_alerts (the robustness round of 22 December 2026) is off by default, and is left out of a dump of the settings while it is. On, the
+launcher shows one message box of Windows when a problem that stops the work stands (the runner given up, no pass for long, the sign-in of the
+mailbox lapsed, the AI service down), at most once a day for each kind and never two at once (aid/alerts.py). The box holds no document
+text and no address.
+
+non_working_days (the robustness round of 22 December 2026) is a list of texts, empty by default, and is left out of a dump of the settings while it
+is empty. Each entry is a day ("25-12-2026") or a period ("28-12-2026 t/m 1-1-2027"), read with the date reading of aid/schema.py; the days it
+names do not count as working days in the wait on a supplier's answer, besides Saturday and Sunday (aid/messaging/working_days.py). An entry that
+cannot be read refuses the settings, with its place in the list and the sentence NOT_A_DAY. dutch_public_holidays of that module gives the
+public holidays of a year for a button of the settings page.
+plain_messages and supplier_languages (the messages round of 22 December 2026) are off and empty by default, and left out of a dump
+while they are. On, plain_messages gives each confirmation one question to the supplier, whatever the kinds of its points, with one
+numbered plain sentence for each point, a subject that says how many questions it holds, a reminder that names the open points and a
+request to the approver that says for each change which article, how many, from what to what and what it costs more or less on
+that line (never the total of the order or the limit). Off, the three table templates send what they sent. supplier_languages
+names "nl", "en" or "de" for a supplier: its questions and reminders go in that language, in both styles; the digest, the approver
+and the page keep the language above.
+
 reread_missing_lines (package P31, design of 7 December 2026, row 4.2 of its table) is off by default, and is left out of a dump of the
 settings while it is, as the settings of P26 are, so that the audit record and the freeze record of a case are what they were before
 the setting existed. The settings tab does not write it: the installation sets it in the file. A reading by an AI service that left out
@@ -167,6 +239,10 @@ copy), so that the case goes on as one whose reading was whole. An answer that s
 line that carries none of the codes asked for, changes nothing, and the case goes to the buyer by rule I01, as it does without the
 setting ("An incomplete reading" in aid/pipeline.py). The runner asks (llm_lines_reader of aid/runner.py); a run with no AI reader (the
 parser) asks nothing, whatever the setting says. Off: the reading used stays as it was, and the case goes to the buyer, as before.
+
+help_contact is the person or office that helps the buyer when something goes wrong, one line such as "IT-helpdesk, 088 123 45 67"
+(aid/review/contact.py). Empty it is left out of a dump and the page's sentences name "de onderzoeker" as before; filled, they name it
+instead and the head of the page shows it.
 
 own_addresses are the owner's own e-mail addresses for the test mode, one address to each entry, with no name around it, no second
 address, no comma and no colon (a mail program reads "x:y@example.org" as a group that holds y@example.org, and the SMTP mailer would
@@ -184,14 +260,18 @@ import stat
 import tempfile
 import threading
 from collections.abc import Callable, Mapping
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
+from aid.charges import DEFAULT_WORDS
+from aid.durable import sync
 from aid.patient_replace import patient_replace
 from aid.readers.po_layout import PoLayout
+from aid.schema import normalize_date
 
 _GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _DOMAIN = re.compile(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}")
@@ -200,6 +280,7 @@ _SENDER = re.compile(r"[^@\s,;<>()\[\]\"']+@" + _DOMAIN.pattern)       # the add
 # An own address of the test mode: as a sender's, and without a colon, by which a mail program reads "x:y@example.org" as the group
 # "x:" that holds y@example.org, an address the guard of the test mode would never have compared.
 _OWN = re.compile(r"[^@\s,;:<>()\[\]\"']+@" + _DOMAIN.pattern)
+CONTACT_LENGTH = 200                             # the longest help_contact
 _WRITING = threading.Lock()                      # one save of a settings file at a time in this process (update_settings_file)
 _BLANK = " \t\n\r"                               # the white space of JSON
 WRITE_ROUTE_SET = ('exact_base_url is set, but this version of the aid writes nothing in Exact: every change is prepared for the tab '
@@ -223,6 +304,22 @@ def _own_address(entry: str) -> str:
     return entry
 
 
+NOT_A_DAY = ("must be a day such as 25-12-2026 or a period such as 28-12-2026 t/m 1-1-2027, one entry for each; "
+             "this entry cannot be read as either")
+
+
+def non_working_period(text: str) -> tuple[date, date]:
+    """The first and the last day of an entry of non_working_days: a day ("25-12-2026"), or a period of two days ("28-12-2026 t/m
+    1-1-2027"), read with normalize_date of aid/schema.py, the date reading of the project. ValueError (NOT_A_DAY) for any other text:
+    a week, a month, a period that ends before it begins, and a day that does not exist."""
+    normal = normalize_date(text, None) if isinstance(text, str) else None
+    try:
+        first, _, last = (normal or "").partition("/")
+        return date.fromisoformat(first), date.fromisoformat(last or first)
+    except ValueError:
+        raise ValueError(NOT_A_DAY) from None
+
+
 class Settings(BaseModel):
     # A misspelled key must fail instead of being ignored: an ignored authorization limit or
     # threshold would silently change what the aid does on its own.
@@ -235,6 +332,10 @@ class Settings(BaseModel):
     # P26: a later delivery date of any supplier is taken over, also beyond the lead time plus the tolerance and without a known
     # lead time (rule R02 of aid/routing.py). Left out of a dump while false.
     always_take_delivery_date: bool = Field(default=False, exclude_if=lambda value: not value)
+    # Work of 22 December 2026: the tab In Exact invoeren shows one block per order, with the steps of attaching the confirmation and
+    # setting the status, a search field, the folder of the ready PDFs and a way to take the last press back (aid/review/order_blocks.py).
+    # Left out of a dump while false.
+    hand_helpers: bool = Field(default=False, exclude_if=lambda value: not value)
     ask_wait_working_days: int = 3
     first_cases_review: int = 5
     # Reserved: no module reads it yet. The cart pre-check runs through the batch (python3 -m aid.batch, kind "cart"), which files
@@ -261,6 +362,14 @@ class Settings(BaseModel):
     # P31: the runner follows its messages up (see the docstring): a message that could not be sent is sent again at the next passes,
     # a bounced question once more to the sender the case kept, and one reminder goes at half the wait. Left out of a dump while false.
     follow_up_messages: bool = Field(default=False, exclude_if=lambda value: not value)
+    # The questions to a supplier in plain sentences, one message for each confirmation (aid/messaging/sentences.py), and the language of
+    # each supplier's questions and reminders, by the supplier as the PO names it (empty: the language above). Each left out of a dump
+    # while off or empty.
+    plain_messages: bool = Field(default=False, exclude_if=lambda value: not value)
+    supplier_languages: dict[str, Literal["nl", "en", "de"]] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    # The message to the supplier written by the AI service when the buyer asks for it on the review page, every fact in it checked by code
+    # (aid/messaging/ai_text.py). Works only with plain_messages, whose text is the fallback. Left out of a dump while off.
+    ai_messages: bool = Field(default=False, exclude_if=lambda value: not value)
     po_number_pattern: str = r"(?i:PO|Inkooporder|Bestelling|Bestellung|Order)[\s:#-]*(\d{6,8})"
     cases_root: Path
     po_store_root: Path
@@ -275,8 +384,12 @@ class Settings(BaseModel):
     # its case fails (see the docstring). Left out of a dump of the settings while false.
     templates_after_service_failure: bool = Field(default=False, exclude_if=lambda value: not value)
     # P31: a page that is a picture is read with text recognition on the PC, and a confirmation line stated in packs is converted to the
-    # unit of its purchase order line (see the docstring). Each left out of a dump while false.
-    scan_reading: bool = Field(default=False, exclude_if=lambda value: not value)
+    # unit of its purchase order line (see the docstring). The first is on by default since 22 December 2026 and is always in a dump; the
+    # second is left out of a dump while false.
+    scan_reading: bool = True
+    # A copy of each price list put on the list "In Exact invoeren" is kept in the aid's own folder under <cases_root>/pricelists, with
+    # the record of the list (aid/review/price_review.py, prepare). Left out of a dump of the settings while false.
+    keep_pricelist_copy: bool = Field(default=False, exclude_if=lambda value: not value)
     pack_size_conversion: bool = Field(default=False, exclude_if=lambda value: not value)
     # P31, Task 13: a confirmation line that states the sum of the quantities of several lines of the purchase order for one article is
     # split into one part for each of those order lines before the lines are matched (see the docstring). Left out of a dump while false.
@@ -294,8 +407,39 @@ class Settings(BaseModel):
     # P31, Task 12a, row 1.7: a file that stays as an error for three passes in a row becomes a review item (see the docstring). Left out
     # of a dump while false.
     stuck_files_to_review: bool = Field(default=False, exclude_if=lambda value: not value)
+    # The robustness round of 22 December 2026: how many documents the runner reads at the same time (aid/readings.py). 1, the default, reads
+    # one after the other as before; left out of a dump while 1.
+    parallel_readings: int = Field(default=1, ge=1, le=4, exclude_if=lambda value: value == 1)
+    # The robustness round of 22 December 2026: the launcher shows a message box of Windows when the aid stands still (aid/alerts.py). Left out
+    # of a dump while off.
+    desktop_alerts: bool = Field(default=False, exclude_if=lambda value: not value)
+    # The robustness round of 22 December 2026: days that do not count as working days for the wait on a supplier's answer, besides Saturday
+    # and Sunday: days ("25-12-2026") and periods ("28-12-2026 t/m 1-1-2027"), read with the date reading of aid/schema.py. Left out of a dump
+    # while empty.
+    non_working_days: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    # P32: a newer confirmation of an order is followed (see the docstring): the documents of a reply are read, the newest confirmation takes
+    # the place of an earlier case of the order, no question is asked twice and no line another document confirms is asked as missing.
+    linked_confirmations: bool = Field(default=False, exclude_if=lambda value: not value)
+    # P32: a document that holds the confirmation of more than one order goes to the buyer whole (see the docstring).
+    several_orders_to_buyer: bool = Field(default=False, exclude_if=lambda value: not value)
+    # Standard charges (aid/charges.py, rule X01 of aid/pipeline.py): a carriage or packing line of a confirmation that the order lacks is taken
+    # over without a question: it is prepared for the list "In Exact invoeren". The words that make such a line (the default list is in aid/charges.py)
+    # and a highest amount per line (none: always). Each left out of a dump while untouched.
+    standard_charges: bool = Field(default=False, exclude_if=lambda value: not value)
+    standard_charge_words: list[str] = Field(default_factory=lambda: list(DEFAULT_WORDS), exclude_if=lambda value: list(value) == list(DEFAULT_WORDS))
+    standard_charge_max: Decimal | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
+    # The facts round, point 10: faster deciding on the review page (a row that gives every open point one choice, the keys 1 to 4 on the first
+    # open point, and the next case of the queue opened by itself after a close that went well). Display and clicks only: what a decision
+    # stores and what a close does are as before. Left out of a dump while false.
+    review_shortcuts: bool = Field(default=False, exclude_if=lambda value: not value)
     model: str = "claude-opus-5-5"
     effort: Literal["low", "medium", "high"] = "medium"
+    # The safe mode (see the docstring): a case closes by itself only when every value it relies on stands on the confirmation's own row. Left
+    # out of a dump while false.
+    safety_mode: bool = Field(default=False, exclude_if=lambda value: not value)
+    # The sentences of a confirmation outside its lines (aid/readers/notes.py): shown on the page, in the table of all cases and in the digest, only
+    # news (see the docstring). Left out of a dump while false.
+    confirmation_notes: bool = Field(default=False, exclude_if=lambda value: not value)
     # The two exploration services that the settings tab offers as readers (aid/readers/exploration.py): addresses and deployments,
     # which are no secrets. Their keys are no settings: the settings tab keeps them in the secrets store of this PC.
     azure_openai_endpoint: str | None = None     # the endpoint of the Azure OpenAI resource, https://<resource>.openai.azure.com
@@ -353,6 +497,22 @@ class Settings(BaseModel):
     # folder takes one (aid/tryout_mark.py). While it is on, mail goes to the own addresses only (own_addresses above). Off in the
     # example; the first settings file of the folder version turns it on, and the hand-over switches it off.
     test_mode: bool = False
+    # Who helps the buyer when something goes wrong: a name and a phone number or an address, on one line (at most CONTACT_LENGTH
+    # characters, no braces). Empty (null): the page's sentences name "de onderzoeker" as they always did. Left out of a dump while empty.
+    help_contact: str | None = Field(default=None, exclude_if=lambda value: not value)
+
+    @field_validator("help_contact", mode="before")
+    @classmethod
+    def _contact(cls, value):
+        """One trimmed line without braces; an empty text counts as null. The error names the field and never the text."""
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("must be a text of one line")
+        value = value.strip()
+        if len(value) > CONTACT_LENGTH or any(char in value for char in "\r\n{}"):
+            raise ValueError(f"must be one line of at most {CONTACT_LENGTH} characters, without braces")
+        return value or None
 
     @field_validator("ms_tenant_id", "ms_client_id", "mailbox", "mail_folder", "mail_folder_name", "order_folder", "order_folder_name",
                      "azure_openai_endpoint", "azure_openai_deployment", "foundry_resource", "foundry_base_url", "foundry_deployment",
@@ -360,6 +520,17 @@ class Settings(BaseModel):
     @classmethod
     def _empty_is_null(cls, value):
         return value.strip() or None if isinstance(value, str) else value
+
+    @field_validator("non_working_days")
+    @classmethod
+    def _non_working_days(cls, value: list[str]) -> list[str]:
+        """Each entry is a day or a period (non_working_period); an entry that cannot be read refuses the settings, naming its place."""
+        for number, entry in enumerate(value, 1):
+            try:
+                non_working_period(entry)
+            except ValueError:
+                raise ValueError(f"entry {number} {NOT_A_DAY}") from None
+        return [entry.strip() for entry in value]
 
     @field_validator("ms_tenant_id")
     @classmethod
@@ -503,12 +674,102 @@ def update_settings_file(path: Path, values: Mapping[str, object] | Callable[[Se
         try:
             with os.fdopen(handle, "wb") as f:
                 f.write(mark + text.encode("utf-8"))
+                sync(f)                          # on the disk before the rename (aid/durable.py)
             os.chmod(temporary, mode)
             patient_replace(temporary, path)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
     return settings
+
+
+LAST_WORKING = "settings.laatste-werkende.json"    # beside the settings file: the last content of it that validated (keep_last_working)
+WITH_SLIP = "settings.met-fout.json"                # beside it: the file as it was when restore_last_working put the last working one back
+
+
+class Slip(NamedTuple):
+    """What is wrong with a settings file (see slip): kind "missing", "unreadable" (it cannot be opened or is no UTF-8 text), "json" (a
+    character that is no JSON, at line and char counted from 1) or "fields" (the settings refuse the fields named; never a value)."""
+    kind: str
+    line: int | None = None
+    char: int | None = None
+    fields: tuple[str, ...] = ()
+
+
+def slip(path: Path) -> Slip | None:
+    """What is wrong with the settings file at path, or None when it reads: where the first wrong character stands for a file that is no
+    JSON, the fields the settings refuse otherwise. Nothing is written, and no value is named."""
+    path = Path(path).resolve()
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return Slip("missing")
+    except OSError:
+        return Slip("unreadable")
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except json.JSONDecodeError as error:
+        return Slip("json", error.lineno, error.colno)
+    except ValueError:
+        return Slip("unreadable")
+    try:
+        _validated(data, path)
+    except SettingsInvalid as error:
+        return Slip("fields", fields=tuple(error.fields))
+    return None
+
+
+def keep_last_working(path: Path) -> bool:
+    """Keep a copy of the settings file beside it (LAST_WORKING), with the access of the file, when the file as it is now validates and
+    differs from the copy; True when the copy was written. The bytes that were validated are the bytes copied, inside the lock of the
+    saves, so that a save of this process never lands between. Never raises: a failure leaves the copy as it was (False)."""
+    path = Path(path).resolve()
+    try:
+        with _WRITING:
+            content = path.read_bytes()
+            _validated(json.loads(content.decode("utf-8-sig")), path)
+            target = path.with_name(LAST_WORKING)
+            try:
+                if target.read_bytes() == content:
+                    return False
+            except OSError:
+                pass
+            _replace_with(target, content, stat.S_IMODE(path.stat().st_mode))
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def restore_last_working(path: Path) -> None:
+    """Put the last working copy (LAST_WORKING) in the place of the settings file, which is kept beside it as WITH_SLIP. Inside the
+    lock of the saves; the copy is validated first, and is the file's content only after the rename, so that a reader sees the old
+    file or the new one. Raises FileNotFoundError without a copy, SettingsInvalid or ValueError for a copy that no longer validates,
+    and the OSError of a write that fails; the file is then as it was."""
+    path = Path(path).resolve()
+    with _WRITING:
+        content = path.with_name(LAST_WORKING).read_bytes()
+        _validated(json.loads(content.decode("utf-8-sig")), path)
+        try:
+            broken, mode = path.read_bytes(), stat.S_IMODE(path.stat().st_mode)
+        except OSError:
+            broken, mode = None, stat.S_IMODE(path.with_name(LAST_WORKING).stat().st_mode)
+        if broken is not None:
+            _replace_with(path.with_name(WITH_SLIP), broken, mode)
+        _replace_with(path, content, mode)
+
+
+def _replace_with(target: Path, content: bytes, mode: int) -> None:
+    """Write the bytes to a temporary file of its own beside the target, for its owner only and then with the given access, and rename
+    it over the target (patient_replace); a failure removes the temporary file."""
+    handle, temporary = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(handle, "wb") as f:
+            f.write(content)
+        os.chmod(temporary, mode)
+        patient_replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def _validated(data, path: Path) -> Settings:

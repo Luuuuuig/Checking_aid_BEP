@@ -150,7 +150,6 @@ as above. Graph is called with requests, or with the `session` given, which the 
 """
 import hashlib
 import json
-import os
 import re
 import time
 from collections.abc import Callable
@@ -163,10 +162,12 @@ from urllib.parse import quote, unquote, urlsplit
 
 import requests
 
+from aid.durable import write_bytes
 from aid.case import _write_json                  # the state is rewritten whole or not at all, as a case file is
 from aid.connections.microsoft import (GRAPH, GRAPH_TIMEOUT, SIGN_IN_AGAIN, MicrosoftAccount, MicrosoftUnreachable, SignInNeeded, mail_scopes,
                                        owner_path)
 from aid.messaging import REPLY_OR_FORWARD
+from aid.patient_replace import patient_replace
 from aid.settings import Settings
 from aid.sources.mailbox import PROCESSED_FOLDER, is_po_pdf, order_file_name
 from aid.sources.mailbox import _named_attachments, _payload     # the attachments of an e-mail as the scan finds them, and their bytes
@@ -396,8 +397,8 @@ class _Reading:
             self.skipped += 1
             return
         partial = self.inbox / f".{name}.part"
-        partial.write_bytes(response.content)
-        os.replace(partial, self.inbox / name)
+        write_bytes(partial, response.content)                        # on the disk before the rename (aid/durable.py)
+        patient_replace(partial, self.inbox / name)                   # a scanner may hold a new file for a moment
         if identity is not None:
             self.used.record_quietly(identity, "main")
         marks.add(mark)
@@ -458,8 +459,8 @@ class _OrdersReading(_Reading):
             if target.exists() or (self.inbox / PROCESSED_FOLDER / name).exists():
                 continue                                                  # placed by a sync that ended before it recorded the message
             partial = self.inbox / f".{name}.part"
-            partial.write_bytes(data)
-            os.replace(partial, target)
+            write_bytes(partial, data)
+            patient_replace(partial, target)
             self.saved.append(target)
         self.used.record(identity, "orders")
         marks.add(mark)

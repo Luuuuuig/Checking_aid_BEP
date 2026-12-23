@@ -90,7 +90,7 @@ def test_the_hand_table_holds_one_row_per_choice_with_its_value(tmp_path, madeup
         assert f.inputs[1] is rows_box and f.outputs == [element] and f.queue is False and f.show_progress == "hidden"
         assert isinstance(f.inputs[0], gr.State) and f.inputs[0] is seen and f.inputs[2] is language
     assert after(page, "hand_table_drawn") == {"list_opened", "changes_entered", "changes_dropped", "block_entered", "pricelist_entered",
-                                               "hand_relabel", "change_reopened", "change_put_back"}
+                                               "hand_relabel", "change_reopened", "change_put_back", "pricelist_not_entered", "last_undone"}
     assert handler(page, "hand_table_drawn")({}, [], "nl") == ""                                   # nothing listed: no table
 
 
@@ -111,15 +111,15 @@ def test_a_note_and_a_put_back_stand_with_their_row(tmp_path, madeup_out):
 
 
 def test_a_tick_in_the_table_reaches_the_hidden_group():
-    """The page's script (PAGE_JS, one block of its own at its end) ticks the box of today's group whose value the table's row carries,
-    and dispatches its input and change events, so that tick_buttons and every press of today read the ticks as before; it draws the
+    """The page's script (PAGE_JS, one block of its own at its end) sets today's group to the values of the ticked rows in one event,
+    through the hidden text box hand-rows-set, so that tick_buttons and every press of today read the ticks as before; it draws the
     table's ticks from the group, the tick-all and the line "{n} van {m} aangevinkt" in the browser, and the copy buttons of the table
     copy as today's do. The group stays in the page, hidden (a carrier)."""
     script = look.PAGE_JS
     start = script.index("// round 2, Task 5 (the other tabs)")
     block_js = script[start:]
     assert block_js.rstrip().endswith("}") and script.count("// round 2, Task 5 (the other tabs)") == 1
-    for needed in ("#hand-rows", "#hand-table", "new Event('input', { bubbles: true })", "new Event('change', { bubbles: true })",
+    for needed in ("#hand-rows", "#hand-table", "new Event('input', { bubbles: true })", "#hand-rows-set", "window.iaHandTicked",
                    "hand-tick-all", "data-copy", "hand-copy-said", "dataset.ticked"):
         assert needed in block_js, needed
     assert not re.search(r"https?:|//[a-z]", block_js.replace("// ", ""))
@@ -262,14 +262,19 @@ def test_the_pricelist_setup_button_shows_with_the_notice_and_opens_part_3(tmp_p
 def test_the_pricelist_body_has_two_columns(tmp_path, madeup_out):
     """While the columns are set, the workflow stands in two columns (OTHER_CSS): on the left (440 px) the supplier, the export, the
     price list with its five column choices one under the other and "Bekijken"; on the right the comparison, its count line and
-    "Op de lijst In Exact invoeren zetten" right under the rows (pricelist-result, inside the part of the price list)."""
+    "Op de lijst In Exact invoeren zetten" right under the rows (pricelist-result, inside the part of the price list). The questions
+    which price column applies, at which quantity, and about a discount of the list, each shown only when the list asks for it, stand
+    above the comparison."""
     gr = import_gradio()
     page, d, clock = pricelist_page(tmp_path, madeup_out)
     tab = pricelist_tab(page)
     by_id = {one.elem_id: one for one in inside(tab) if getattr(one, "elem_id", None)}
     result = by_id["pricelist-result"]
     assert isinstance(result, gr.Column) and result.parent is by_id["pricelist-list-part"]
-    assert [one.elem_id for one in result.children] == ["pricelist-table-empty", "pricelist-table", "pricelist-note", "pricelist-carry-out"]
+    assert [one.elem_id for one in result.children[0].children] == ["pricelist-tier-choice", "pricelist-quantity-choice", "pricelist-discount-choice"]
+    assert not any(one.visible for one in result.children[0].children)
+    assert [one.elem_id for one in result.children[1:]] == ["pricelist-table-empty", "pricelist-table", "pricelist-note", "pricelist-carry-out",
+                                                            None, "pricelist-remember-note"]        # the row of the day's two buttons has no id
     css = look.OTHER_CSS
     assert "grid-template-columns: 440px minmax(0, 1fr)" in css and "#pricelist-result { grid-column: 2;" in css
     assert "#pricelist-list-part { display: contents; }" in css

@@ -18,8 +18,8 @@ from aid.execution.writer import UNDO_RULE_ID, PreparedWriter, WriteLog, undo_ca
 from aid.madeup.generate import MadeUpSpec, confirmation_pdf, export_csv, load_specs
 from aid.pipeline import record_dispositions, run_case
 from aid.po_store import PoStore, PoVersion
-from aid.review.hand_list import (COPY_PARTS, blocks, confirmation_lines, confirmations, copy_buttons, copy_parts, done_rows, ids_of,
-                                  row_text, take_back, tick_rows)
+from aid.review.hand_list import (COPY_PARTS, blocks, confirmation_lines, confirmations, confirmations_table, copy_buttons, copy_parts,
+                                   done_rows, ids_of, row_text, take_back, tick_rows)
 from aid.review.i18n import STRINGS
 from aid.sources.upload import open_upload_case
 from aid.tests.conftest import REPO_ROOT, deps
@@ -129,12 +129,12 @@ def test_values_in_dutch_and_in_english(tmp_path, madeup_out):
                            "regel 1 (KM-1001): leverdatum 16-11-2026 → week 47 (2026): 16-11-2026 t/m 20-11-2026",
                            "regel 2 (KM-1002): leverdatum 16-11-2026 → 16-11-2026/20-11-2026",
                            "regel 3 (KM-1003): leverdatum week 7 (2026): 09-02-2026 t/m 13-02-2026 → 13-02-2026",
-                           "artikel KM-1001: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging)", "artikel KM-1002: inkoopprijs 12,50 → 12,7"]
+                           "artikel KM-1001: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging)", "artikel KM-1002: inkoopprijs 12,50 → 12,70"]
     assert texts["en"] == ["line 1 (KM-1001): price 1234.50 → 1240.00", "line 1 (KM-1001): quantity 2.5 → 3",
                            "line 1 (KM-1001): delivery date 16-11-2026 → week 47 (2026): 16-11-2026 to 20-11-2026",
                            "line 2 (KM-1002): delivery date 16-11-2026 → 16-11-2026/20-11-2026",
                            "line 3 (KM-1003): delivery date week 7 (2026): 09-02-2026 to 13-02-2026 → 13-02-2026",
-                           "article KM-1001: new purchase price 12.70 (no previous price recorded for this change)", "article KM-1002: purchase price 12.50 → 12.7"]
+                           "article KM-1001: new purchase price 12.70 (no previous price recorded for this change)", "article KM-1002: purchase price 12.50 → 12.70"]
     assert (STRINGS["nl"]["hand_unknown"], STRINGS["en"]["hand_unknown"]) == ("onbekend", "unknown")
     assert ids_of("e1+e2") == ["e1", "e2"] and ids_of("e1") == ["e1"] and ids_of("") == []
 
@@ -349,17 +349,17 @@ def test_the_done_rows_say_how_the_aid_knows(tmp_path, madeup_out):
     assert rows == [("Inkooporder 250114 (S14), regel 1 (KM-1401): leverdatum 16-11-2026 → week 48 (2026): 23-11-2026 t/m 27-11-2026 (gezien in versie 2 van de inkooporder)",
                      "+".join(date.ids)),
                     ("artikel KM-0801: nieuwe inkoopprijs 12,70 (geen vorige prijs in deze wijziging) (niet ingevoerd, op 18-11-2026)", "+".join(article.ids)),
-                    ("Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 18-11-2026)", "+".join(price.ids)),
+                    ("Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70 (door u afgevinkt op 18-11-2026, nog niet gecontroleerd)", "+".join(price.ids)),
                     ("Inkooporder 250108 (S08), regel 2 (KM-0802): leverdatum 16-11-2026 → 23-11-2026 (gezien in een export uit Exact)", exported)]
     english = done_rows(changes(prepared)[0], LATER, "en", store=d.store, cases_root=d.settings.cases_root)
     assert [text for text, _ in english] == [
         "Purchase order 250114 (S14), line 1 (KM-1401): delivery date 16-11-2026 → week 48 (2026): 23-11-2026 to 27-11-2026 (seen in version 2 of the purchase order)",
         "article KM-0801: new purchase price 12.70 (no previous price recorded for this change) (not entered, on 18-11-2026)",
-        "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.70 (ticked by you on 18-11-2026)",
+        "Purchase order 250108 (S08), line 1 (KM-0801): price 12.50 → 12.70 (ticked by you on 18-11-2026, not checked yet)",
         "Purchase order 250108 (S08), line 2 (KM-0802): delivery date 16-11-2026 → 23-11-2026 (seen in an export from Exact)"]
     assert [text for text, _ in done_rows(changes(prepared)[0], datetime(2026, 11, 20, 9, 0), "nl", days=1)] == []   # one day back: none
     # without the store and the cases the order is named without its supplier and the line without its article
-    assert done_rows(changes(prepared)[0], LATER, "nl")[2][0] == "Inkooporder 250108, regel 1 (onbekend): prijs 12,50 → 12,70 (door u afgevinkt op 18-11-2026)"
+    assert done_rows(changes(prepared)[0], LATER, "nl")[2][0] == "Inkooporder 250108, regel 1 (onbekend): prijs 12,50 → 12,70 (door u afgevinkt op 18-11-2026, nog niet gecontroleerd)"
 
 
 def test_a_put_back_of_a_case_change_is_logged_recorded_and_listed(tmp_path, madeup_out):
@@ -533,6 +533,26 @@ def test_the_confirmations_of_seven_days(tmp_path):
     assert confirmation_lines(found[3:], tmp_path / "cases", "en") == ["18-11-2026: purchase order 250108 (S08), file MU08_conf.pdf"]
     assert confirmation_lines(found[1:2], tmp_path / "cases", "en") == [
         "19-11-2026: purchase order 250117, file MU17_conf.pdf (attach only: something is still open)"]
+
+
+def test_a_part_delivery_says_that_something_is_open_only_while_it_is(tmp_path):
+    """Two confirmations of one order, each with a part: the second closed while the first was open, so its row said "er staat nog iets
+    open". Once the first has closed too, its row above asks for the status, and the second row only asks to attach. A second case that is
+    itself still open keeps the words."""
+    cases = tmp_path / "cases"
+    first = {"date": "2026-11-20", "po_number": "250111", "file": "deel1.pdf", "set_status": True, "case_id": "250111_20261119T090000"}
+    second = {"date": "2026-11-19", "po_number": "250111", "file": "deel2.pdf", "set_status": False, "case_id": "250111_20261119T100000"}
+    made = open_case(cases, "confirmation", [], "250111", datetime(2026, 11, 19, 10, 0))
+    assert made.case_id == second["case_id"]
+    for status, note in (("review", " (alleen bijvoegen: er staat nog iets open)"), ("waiting", " (alleen bijvoegen: er staat nog iets open)"),
+                         ("closed", " (alleen bijvoegen)")):
+        made.write_step(8, "result", case_result(made.case_id, status))
+        assert confirmation_lines([first, second], cases, "nl")[1].endswith(f"bestand deel2.pdf{note}"), status
+    assert confirmation_lines([first, second], cases, "en")[1].endswith("(attach only)")
+    assert ">alleen bijvoegen<" in confirmations_table([first, second], cases, "nl")
+    older = {**first, "set_status": False}                                      # nothing above sets the status: something is open
+    assert confirmation_lines([older, second], cases, "nl")[1].endswith("(alleen bijvoegen: er staat nog iets open)")
+    assert confirmation_lines([second, first], cases, "nl")[0].endswith("(alleen bijvoegen: er staat nog iets open)")
 
 
 def test_the_count_of_the_confirmations_leaves_the_try_outs_out(tmp_path):

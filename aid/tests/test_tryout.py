@@ -14,8 +14,10 @@ from email.message import EmailMessage
 from pathlib import Path
 
 import pdfplumber
+import pypdfium2
 import pytest
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfgen.canvas import Canvas
 
 import aid.tryout
 from aid.capture_server import precheck
@@ -31,7 +33,7 @@ from aid.pipeline import GUESSED_PO, CaseResult, Deps, read_with_parser, run_cas
 from aid.po_store import PoStore, PoVersion
 from aid.readers.cart import first_heading, read_cart_html
 from aid.readers.llm_client import ReaderError
-from aid.readers.pdf_text import extract_lines, extract_rows
+from aid.readers.pdf_text import extract_lines, extract_rows, first_page_text
 from aid.readers.supplier_parser import detect_template, load_templates, read_with_template
 from aid.review import hand_list
 from aid.notify import list_link
@@ -50,7 +52,7 @@ from aid.tests.conftest import SETTINGS, deps
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, filed_on
 from aid.tryout import (CART_CHANGES, CHANGES, REASONS, TryoutRefused, cart_html, cart_link, checked_cart, checked_confirmation,
                         confirmation_pdf, file_name, known_pos, made_from, write_cart)
-from aid.tryout_mark import NOTHING_SENT, TRYOUT_NOT_SENT, TRYOUT_OUTSIDE, tryout_case, tryout_writer
+from aid.tryout_mark import NOTHING_SENT, TRYOUT_NOT_SENT, TRYOUT_OUTSIDE, is_tryout, tryout_case, tryout_writer
 from aid.versioning import select_version
 
 NOW = datetime(2026, 11, 12, 9, 0)                   # the time of the clock of deps(): the day of a try-out and its moment of making
@@ -801,7 +803,7 @@ def test_the_review_tab_asks_the_supplier_nothing_about_a_try_out(tmp_path, made
     page = Deps(settings=settings, store=d.store, reader=read_with_parser, decider=NoDecider(), writer=PreparedWriter(settings.cases_root / "prepared"),
                 mailer=FileMailer(settings.cases_root / "outbox", sender=settings.aid_email, clock=lambda: NOW), clock=lambda: NOW)
     closed = close_case(case, page)
-    assert closed.status == "review" and [(m["template"], m["status"]) for m in closed.messages] == [("missing_info", TRYOUT_NOT_SENT)]
+    assert closed.status == "review" and [(m["template"], m["status"]) for m in closed.messages] == [("point_other", TRYOUT_NOT_SENT)]
     assert outbox(settings) == [] and [path for path in (case.root / "messages").rglob("*")] == []
     assert close_text(case, page, "nl")[0] == STRINGS["nl"]["new_status"].format(status=STRINGS["nl"]["status:review"])
 
@@ -832,7 +834,8 @@ def test_the_list_marks_the_changes_of_try_out_documents(tmp_path, madeup_out, m
     read = []
     monkeypatch.setattr(aid.tryout_mark, "extract_lines", lambda path: read.append(path) or extract_lines(path))
     aid.tryout_mark._first_row_is_tryout.cache_clear()
-    assert [tryout_case(case) for case in (tryout, tryout, own, own)] == [True, True, False, False] and len(read) == 2
+    assert [tryout_case(case) for case in (tryout, tryout, own, own)] == [True, True, False, False]
+    assert read == [tryout.input_files[0]]        # each file is judged once, and the lines of a supplier's own are not read for it
     assert {path: path.read_bytes() for path in tryout.root.rglob("*") if path.is_file()} == before
     assert (STRINGS["nl"]["hand_tryout"], STRINGS["en"]["hand_tryout"]) == ("(proefdocument)", "(try-out document)")
 
@@ -878,8 +881,8 @@ def test_the_digest_marks_a_try_out_and_asks_nothing_of_exact_for_it(tmp_path, m
     runner_pass(settings, d.store)
     [text] = digest_texts(settings)
     lines = text.splitlines()
-    assert lines[:3] == ["Dagoverzicht 12-11-2026", f"In Exact in te voeren: 1 wijziging. Open het tabblad In Exact invoeren: {list_link(settings)}",
-                         "Behandelde zaken"]
+    assert lines[:3] == ["Dagoverzicht 12-11-2026", "In Exact in te voeren: 1 wijziging en 1 bevestiging om bij te voegen. Open het tabblad "
+                         f"In Exact invoeren: {list_link(settings)}", "Behandelde zaken"]       # the confirmation of PO 250114, never the try-out's
     start = lines.index("- PO 250108 (S08): afgesloten, 4 voorbereide wijzigingen (proefdocument)")
     assert lines[start + 1:start + 5] == ["    - prijs regel 1: 12,50 → 12,63 (proefdocument)", "    - artikelprijs KM-0801: onbekend → 12,63 (proefdocument)",
                                           f"    - bijlage {tryout_file} (proefdocument)", "    - status: Besteld → Bevestigd (proefdocument)"]
@@ -894,7 +897,7 @@ def test_the_digest_marks_a_try_out_and_asks_nothing_of_exact_for_it(tmp_path, m
     runner_pass(settings.model_copy(update={"test_mode": False, "digest_time": "00:01"}), d.store)
     [text] = digest_texts(settings)
     assert text.splitlines() == ["Daily digest 12-11-2026", "Handled cases", "- PO 250108 (S08): closed, 3 prepared changes (try-out document)",
-                                 "    - delivery date line 1: 2026-11-16 → 2026-11-19 (try-out document)",
+                                 "    - delivery date line 1: 16-11-2026 → 19-11-2026 (try-out document)",
                                  f"    - attachment {tryout_file} (try-out document)", "    - status: Besteld → Bevestigd (try-out document)"]
     assert (settings.cases_root / "digests" / "2026-11-12.html").read_text(encoding="utf-8").count("(try-out document)") == 4
 
@@ -1056,6 +1059,46 @@ def test_a_failed_read_of_a_try_out_is_tried_again_and_never_kept(tmp_path, made
     assert [change.tryout for change in open_changes(settings.cases_root / "prepared")] == [True, True] and torn == [0]
 
 
+def test_a_suppliers_document_is_told_from_a_try_out_without_its_lines(tmp_path, madeup_out, monkeypatch):
+    """The list "In Exact invoeren" asks of every case it names whether it is a try-out, and the lines of a PDF (extract_lines) take ten
+    times as long as the text PDFium gives of its first page. So a document whose first page does not hold the words of FIRST_ROW is
+    a supplier's at once, and only one that holds them is read by its lines, which decide: a supplier's document that quotes the words
+    further down is a supplier's. A file that PDFium cannot read says nothing, and its lines are read as before. A try-out saved again
+    by another program, without the title the aid gave it, is still a try-out."""
+    d = deps(tmp_path, madeup_out)
+    tryout = drawn(tmp_path, made_from(d.store, "250101"), "price_small")
+    quoted = tmp_path / "quoted.pdf"
+    canvas = Canvas(str(quoted))
+    canvas.drawString(72, 780, "Voorbeeld BV")
+    canvas.drawString(72, 740, f"Betreft: {aid.tryout_mark.FIRST_ROW}")
+    canvas.save()
+    again = tmp_path / "again.pdf"
+    with pypdfium2.PdfDocument(str(tryout)) as source, pypdfium2.PdfDocument.new() as saved:
+        saved.import_pages(source)
+        saved.save(str(again))
+    assert b"try-out" not in again.read_bytes()
+    read = []
+    monkeypatch.setattr(aid.tryout_mark, "extract_lines", lambda path: read.append(Path(path).name) or extract_lines(path))
+    aid.tryout_mark._first_row_is_tryout.cache_clear()
+    own = sorted(madeup_out.glob("MU0*_conf.pdf"))
+    assert own and not any(is_tryout(path) for path in own) and read == []
+    assert [is_tryout(path) for path in (quoted, tryout, again)] == [False, True, True] and read == ["quoted.pdf", tryout.name, "again.pdf"]
+    monkeypatch.setattr(aid.tryout_mark, "first_page_text", lambda path: None)
+    aid.tryout_mark._first_row_is_tryout.cache_clear()
+    assert [is_tryout(path) for path in (own[0], tryout)] == [False, True] and read[3:] == [own[0].name, tryout.name]
+
+
+def test_the_text_of_a_first_page_is_none_for_a_file_that_cannot_be_read(tmp_path):
+    """first_page_text gives None for a file that is not there or is no PDF, which says nothing about its text, and "" for a page that
+    holds no text at all."""
+    broken, empty = tmp_path / "broken.pdf", tmp_path / "empty.pdf"
+    broken.write_bytes(b"made-up: no PDF at all")
+    canvas = Canvas(str(empty))
+    canvas.rect(72, 72, 100, 100)
+    canvas.save()
+    assert [first_page_text(path) for path in (tmp_path / "gone.pdf", broken, empty)] == [None, None, ""]
+
+
 def test_a_read_that_fails_once_leaves_every_guard_in_force(tmp_path, madeup_out, monkeypatch):
     """Ruling Y29 (the checkers' failopen.py, F2 and F3, and failopen_page.py): a process whose first read of a try-out's first page
     fails once keeps every guard. The runner, with the Exact writer before the prepared writer, writes the try-out's changes prepared
@@ -1086,7 +1129,7 @@ def test_a_read_that_fails_once_leaves_every_guard_in_force(tmp_path, madeup_out
                 mailer=FileMailer(settings.cases_root / "outbox", sender=settings.aid_email, clock=lambda: NOW), clock=lambda: NOW)
     held_once(monkeypatch)
     closed = close_case(case, page)
-    assert closed.status == "review" and [(m["template"], m["status"]) for m in closed.messages] == [("missing_info", TRYOUT_NOT_SENT)]
+    assert closed.status == "review" and [(m["template"], m["status"]) for m in closed.messages] == [("point_other", TRYOUT_NOT_SENT)]
     assert outbox(settings) == [] and system.asked == []
     # the list: a supplier's own confirmation and a try-out of 250108, both in review, settled on the page
     settings = tryout_settings(tmp_path / "list", first_cases_review=5)

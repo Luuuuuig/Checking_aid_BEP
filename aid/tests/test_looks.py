@@ -703,7 +703,7 @@ def test_grootboek_bar_is_navy_on_every_tab(tmp_path, madeup_out):
     page = build_app(deps(tmp_path, madeup_out))
     [head] = [block for block in page.blocks.values() if isinstance(block, gr.Row) and block.elem_id == "page-head"]
     [tabs] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and "page-tabs" in (block.elem_classes or [])]
-    assert head.parent is tabs.parent and len([child for child in tabs.children if isinstance(child, gr.Tab)]) == 5
+    assert head.parent is tabs.parent and len([child for child in tabs.children if isinstance(child, gr.Tab)]) == 6
     parent = head.parent
     while parent is not None:
         assert not isinstance(parent, gr.Tab)

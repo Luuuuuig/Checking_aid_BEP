@@ -600,6 +600,59 @@ def test_a_point_without_an_address_has_a_field_with_the_address_of_the_email_an
     assert [json.loads(line)["to"] for line in (case.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()] == [[S07_SENDER]]
 
 
+def test_the_line_under_the_close_asks_for_the_address_while_the_question_waits_for_it(tmp_path, madeup_out):
+    """A question that a close could not send for want of an address needs no choice of its own, yet the next close without the address
+    keeps the case open: the line said "Alles is besloten: u kunt de zaak afsluiten.". It says what to do, until the address is saved."""
+    path, d, page, case = address_case(tmp_path, madeup_out, sender=None)
+    state = shown_state(page, case)
+    left = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "left_counted" and getattr(f, "rendered_in", None) is None)
+    for language in ("nl", "en"):
+        assert left(case.case_id, state, language) == STRINGS[language]["row_address_left"]
+    assert NL["row_address_left"] == "Een vraag is nog niet verstuurd: sla het e-mailadres van de leverancier op, of kies iets anders bij het punt."
+    one = decision_blocks(page, state)["helps"]["RI2"]
+    one.press.fn("verkoop@s07.example.com", "nl")
+    assert left(case.case_id, state, "nl") == NL["row_all_decided"]
+    path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"supplier_emails": {}}), encoding="utf-8")
+    decide(case, "RI2", "keep")
+    assert left(case.case_id, state, "nl") == NL["row_all_decided"]
+
+
+def test_the_line_under_the_close_is_read_again_after_a_close_that_leaves_the_case_open(tmp_path, madeup_out):
+    """A close that could not send the question leaves the case on the screen and changes no choice, so nothing else draws the line: it
+    still said "Alles is besloten: u kunt de zaak afsluiten." from before the close. Without a case it is left as it is, since the
+    next case that opens writes its own."""
+    path, d, page, case = address_case(tmp_path, madeup_out, sender=None)
+    [close_id] = [n for n, f in page.fns.items() if getattr(f.fn, "__name__", "") == "close"]
+    [line] = [f for f in page.fns.values() if f.trigger_after == close_id and [getattr(o, "elem_id", None) for o in f.outputs] == ["review-left"]]
+    assert line.fn(case.case_id, shown_state(page, case), "nl") == NL["row_address_left"]
+    assert line.fn(None, None, "nl") == gradio.skip()
+
+
+def test_a_question_of_the_run_without_an_address_is_a_point_to_decide_and_leaves_on_vragen(tmp_path, madeup_out):
+    """MU11: the aid itself asks about the quantity, and the supplier has no address. No close sends that question by itself, so the
+    line counts the point, the save of the address says to choose "Vragen", and "Vragen" then sends it."""
+    path, d, page, _ = sending_page(tmp_path, madeup_out, send_via="file", supplier_emails={})
+    case, _ = run(d, madeup_out, "MU11", "250111")
+    [(item_id, reason)] = items(case)
+    assert reason == UNADDRESSED
+    state = shown_state(page, case)
+    left = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "left_counted" and getattr(f, "rendered_in", None) is None)
+    assert [left(case.case_id, state, language) for language in ("nl", "en")] == [NL["row_left_one"], EN["row_left_one"]]
+    one = decision_blocks(page, state)["helps"][item_id]
+    assert one.press.fn("verkoop@s11.example.com", "nl")["value"] == NL["help_address_saved"].format(
+        supplier="S11", address=_literal("verkoop@s11.example.com")) + " " + NL["help_address_then_ask"]
+    assert NL["help_address_then_ask"] == "Kies nu Vragen bij dit punt en sluit de zaak af: dan gaat de vraag alsnog."
+    assert left(case.case_id, state, "nl") == NL["row_left_one"]
+    decide(case, item_id, "ask")
+    assert left(case.case_id, state, "nl") == NL["row_all_decided"]
+    after_the_press(page, case)
+    assert [json.loads(line)["to"] for line in (case.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()] == [
+        ["verkoop@s11.example.com"]]
+    for language in ("nl", "en"):
+        help_text = STRINGS[language]["reason_help:no address for the supplier"]
+        assert ("kies Vragen" if language == "nl" else "choose Ask") in help_text
+
+
 def test_a_typed_address_is_saved_and_one_that_is_no_address_is_refused_on_the_page(tmp_path, madeup_out):
     """Without a sender kept with the case the field is empty and the buyer types the address; an empty field is answered, a typed
     text that is no address is refused with the settings tab's sentence and nothing is written, a typed address is saved."""

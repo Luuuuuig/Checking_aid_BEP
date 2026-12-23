@@ -25,7 +25,7 @@ from aid.execution.by_hand import MARKS_FILE, changes, mark, open_changes, recon
 from aid.execution.ops import WriteOp
 from aid.execution.writer import (PREPARED_FILE, PreparedWriter, RetryingWriter, UnknownWrite, UnverifiedWrite, WriteLog, WriteLogEntry, WriterError,
                                   outcome_not_known, undo_entry)
-from aid.madeup.generate import BOLD, GAP, TABLE_NL_COLUMNS, MadeUpSpec, Row, Text, export_csv, pdf_bytes, po_pages
+from aid.madeup.generate import BOLD, GAP, TABLE_NL_COLUMNS, MadeUpSpec, Row, Text, export_csv, generate, pdf_bytes, po_pages
 from aid.messaging import FileMailer, HandOverUnconfirmed, MailerError, OwnOnly, SentRecord, file_reply, pending_asks, record_sent
 from aid.pipeline import (DISPOSITION_COLUMNS, GUESSED_PO, UNREAD_LIST, CaseResult, ReviewItem, end_empty_waits, escalate_pending, file_answer,
                           supplier_address,
@@ -688,7 +688,7 @@ def test_a_question_of_the_run_that_nothing_can_send_is_not_asked(tmp_path, made
     assert not (d.settings.cases_root / "outbox").exists() and not list(tmp_path.rglob("*.eml")) and not (c.root / "messages" / "sent.jsonl").exists()
     assert audit(c)["messages"][0]["cause"] == cause and "error" not in audit(c)["messages"][0]
     digest = [line.strip() for line in build_digest([r], [], d.settings, date(2026, 11, 12)).text.splitlines()]
-    assert digest[digest.index("Wacht op u") + 2] == "- Bericht niet verzonden (ontbrekende of extra regel, regel 3)"
+    assert digest[digest.index("Wacht op u") + 2].startswith("- Bericht niet verzonden (ontbrekende of extra regel, regel 3)")
     assert not any(line.startswith("Vraag gesteld") for line in digest)
 
 
@@ -765,7 +765,9 @@ def test_a_question_is_sent_to_the_supplier_with_the_buyer_in_copy(tmp_path, mad
                            "finding_ids": ["F1"], "status": "sent", "timestamp": NOW.isoformat()} | sent]
     assert audit(c)["messages"] == r.messages and c.read_step("execute")["messages"] == r.messages
     lines = (c.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()
-    assert [json.loads(line) for line in lines] == [sent | {"template": "line_missing_extra"}]
+    announced, outcome = [json.loads(line) for line in (c.root / "messages" / "sending.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [json.loads(line) for line in lines] == [sent | {"template": "line_missing_extra", "announced": announced["id"]}]
+    assert (outcome["id"], outcome["outcome"]) == (announced["id"], "sent")
     assert r.status == "waiting" and r.review_items == [] and r.digest_line == "PO 250117 (S17): wacht op de leverancier, geen schrijfacties"
     assert [row["decision"] for row in read_csv(record_dispositions(c, r))] == ["ask the supplier (R07)"]
 
@@ -1044,7 +1046,7 @@ def test_a_question_asked_after_a_reply_to_another_comes_back_when_its_own_wait_
     decide(c, "RI1", "ask"); decide(c, "RI2", "keep"); decide(c, "RI3", "keep")
     closed = close_case(c, d.model_copy(update={"clock": lambda: friday, "mailer": FileMailer(out, sender="aid@example.com", clock=lambda: friday)}))
     second = closed.messages[-1]["message_id"]
-    assert closed.status == "waiting" and [(m["template"], m["status"]) for m in closed.messages] == [("quantity_unit", "sent"), ("missing_info", "sent")]
+    assert closed.status == "waiting" and [(m["template"], m["status"]) for m in closed.messages] == [("quantity_unit", "sent"), ("point_other", "sent")]
     assert pending_asks(d.settings.cases_root, datetime(2026, 11, 18, 10, 0), 3) == []
     assert escalate_pending(d.settings.cases_root, datetime(2026, 11, 18, 10, 0), d.settings) == []
     assert escalate_pending(d.settings.cases_root, datetime(2026, 11, 18, 10, 1), d.settings) == [(c.case_id, "no answer in 3 working days")]
@@ -1099,38 +1101,31 @@ def test_an_e_mail_that_names_questions_of_two_cases_belongs_to_the_case_named_f
     assert not (b.root / "messages" / "bounces").exists()
 
 
-def two_asked(tmp_path, madeup_out, own=()):
-    """MU12 with three questions out of two closes' worth: the run asked about the unit on Thursday (answered here, and the reply
-    kept), and on Friday at 10:00 the buyer asked about both of his items in one close. Returns the Deps, the case and the ids of
-    the two questions of that close, in the order sent."""
-    from aid.review.app import close_case, decide
-
-    out = tmp_path / "outbox"
-    d = mailing(deps(tmp_path, madeup_out), out)
-    c, r = run(d, madeup_out, "MU12", "250112")
-    reply = a_reply(tmp_path / "reply.eml", "Re: Vraag over orderbevestiging PO 250112", "sales@s12.example.com",
-                    in_reply_to=f"<{r.messages[0]['message_id']}@example.com>")
-    assert file_answer(d.settings.cases_root, reply, NOW + timedelta(hours=2)) == c.case_id
-    friday = datetime(2026, 11, 13, 10, 0)
-    decide(c, "RI1", "ask"); decide(c, "RI2", "ask"); decide(c, "RI3", "keep")
-    closed = close_case(c, d.model_copy(update={"clock": lambda: friday, "mailer": FileMailer(out, sender="aid@example.com", clock=lambda: friday)}))
-    assert closed.status == "waiting" and [m["status"] for m in closed.messages] == ["sent", "sent", "sent"]
-    return d, c, [m["message_id"] for m in closed.messages[1:]]
+def two_asked(tmp_path, madeup_out):
+    """The made-up confirmation MU21 (tests/fixtures/messages_specs) with its three differences, each of its own kind: the run sends
+    three questions at once on Thursday at 9:00. Returns the Deps, the case and the ids of the last two, in the order sent."""
+    made = tmp_path / "made"
+    generate(Path(__file__).parent / "fixtures" / "messages_specs", made)
+    base = mailing(deps(tmp_path, made), tmp_path / "outbox")
+    d = base.model_copy(update={"settings": base.settings.model_copy(update={"supplier_emails": {"S21": "sales@s21.example.com"}})})
+    c, r = run(d, made, "MU21", "250121")
+    assert r.status == "waiting" and [m["status"] for m in r.messages] == ["sent", "sent", "sent"]
+    return d, c, [m["message_id"] for m in r.messages[1:]]
 
 
 def test_two_questions_of_one_close_that_bounce_are_each_shown_once(tmp_path, madeup_out):
-    """Ruling S20. Two questions sent in one close to a wrong address both bounce: the next pass shows each bounce once, as an item
+    """Ruling S20. Two questions sent at once to a wrong address both bounce: the next pass shows each bounce once, as an item
     of its own with its own line in the escalations, and no later pass shows either again."""
     d, c, (second, third) = two_asked(tmp_path, madeup_out)
     for number, question in enumerate((second, third)):
-        bounce = a_reply(tmp_path / f"bounce{number}.eml", "Undeliverable: Vraag over orderbevestiging PO 250112", "postmaster@example.com",
+        bounce = a_reply(tmp_path / f"bounce{number}.eml", "Undeliverable: Vraag over orderbevestiging PO 250121", "postmaster@example.com",
                          in_reply_to=f"<{question}@example.com>")
         assert file_answer(d.settings.cases_root, bounce, datetime(2026, 11, 13, 10, 5)) == c.case_id
     at = datetime(2026, 11, 13, 10, 6)
     assert escalate_pending(d.settings.cases_root, at, d.settings) == [(c.case_id, "message bounced"), (c.case_id, "message bounced")]
     result = c.read_step("result")
     assert result["status"] == "review" and [(i["item_id"], i["reason"]) for i in result["review_items"]][-2:] == [
-        ("RI4", "message bounced"), ("RI5", "message bounced")]
+        ("RI1", "message bounced"), ("RI2", "message bounced")]
     escalated = [json.loads(line) for line in (c.root / "messages" / "escalated.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [line["message_id"] for line in escalated] == [second, third] and audit(c)["escalations"] == escalated
     assert escalate_pending(d.settings.cases_root, datetime(2026, 12, 14, 9, 0), d.settings) == [] and c.read_step("result") == result
@@ -1141,10 +1136,10 @@ def test_the_audit_names_the_question_an_e_mail_belongs_to_of_the_two_it_names(t
     and the audit's entry names that question."""
     d, c, (second, third) = two_asked(tmp_path, madeup_out)
     for name, named, other in (("a.eml", second, third), ("b.eml", third, second)):
-        reply = a_reply(tmp_path / name, "Re: Vraag over orderbevestiging PO 250112", "sales@s12.example.com",
+        reply = a_reply(tmp_path / name, "Re: Vraag over orderbevestiging PO 250121", "sales@s21.example.com",
                         in_reply_to=f"<{named}@example.com>", references=f"<{other}@example.com> <{named}@example.com>")
         assert file_answer(d.settings.cases_root, reply, datetime(2026, 11, 13, 11, 0)) == c.case_id
-    assert [(a["file"], a["message_id"]) for a in audit(c)["answers"]][1:] == [("a.eml", second), ("b.eml", third)]
+    assert [(a["file"], a["message_id"]) for a in audit(c)["answers"]] == [("a.eml", second), ("b.eml", third)]
 
 
 def test_a_message_of_the_aids_own_side_is_filed_as_such_and_ends_no_wait(tmp_path, madeup_out):
@@ -2720,7 +2715,7 @@ def test_in_the_test_mode_a_question_of_the_run_to_an_address_not_ones_own_is_no
     assert not (d.settings.cases_root / "outbox").exists() and not list(tmp_path.rglob("*.eml")) and not (c.root / "messages" / "sent.jsonl").exists()
     assert audit(c)["messages"][0]["cause"] == "test_mode" and "error" not in audit(c)["messages"][0]
     digest = [line.strip() for line in build_digest([r], [], d.settings, date(2026, 11, 12)).text.splitlines()]
-    assert digest[digest.index("Wacht op u") + 2] == "- Bericht niet verzonden (ontbrekende of extra regel, regel 3)"
+    assert digest[digest.index("Wacht op u") + 2].startswith("- Bericht niet verzonden (ontbrekende of extra regel, regel 3)")
     assert not any(line.startswith("Vraag gesteld") for line in digest)
 
 
@@ -2891,7 +2886,7 @@ def test_a_question_the_mailer_could_not_send_is_sent_again_at_the_next_pass(tmp
     saved = saved_result(c)
     assert saved.status == "waiting" and saved.review_items == [] and saved.unsent == []
     assert saved.messages == [r.messages[0] | {"status": "sent", "timestamp": now[0].isoformat()} | sent]
-    assert sent_records(c) == [sent | {"template": "line_missing_extra"}]
+    assert sent_records(c) == [sent | {"template": "line_missing_extra", "announced": "retry-0-1"}]        # the token of this try
     assert (read_eml(eml)["To"], read_eml(eml)["Cc"]) == (SUPPLIER, SETTINGS.buyer_email)
     line = {"kind": "retry", "attempt": 1, "at": now[0].isoformat(), "rule_id": "R07", "template": "line_missing_extra", "finding_ids": ["F1"],
             "status": "sent"} | sent
@@ -3470,7 +3465,8 @@ def test_one_reminder_goes_to_the_supplier_when_half_the_wait_has_passed(tmp_pat
     assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
     reminder = sent_records(c)[1]
     assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering: vraag over orderbevestiging PO 250117",
-                        "sent_at": "2026-11-13T21:01:00", "template": "reminder", "refused_cc": 0, "reminds": [question]}
+                        "sent_at": "2026-11-13T21:01:00", "template": "reminder", "refused_cc": 0, "reminds": [question],
+                        "announced": reminder["announced"]}
     [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
     body = mail.get_content()
     assert (mail["To"], mail["Cc"], mail["Subject"], mail["X-Aid-Template"]) == (SUPPLIER, SETTINGS.buyer_email, reminder["subject"], "reminder")

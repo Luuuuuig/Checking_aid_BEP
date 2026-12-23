@@ -1,0 +1,18 @@
+Sehr geehrte Damen und Herren,
+
+vielen Dank für Ihre Auftragsbestätigung zu unserer Bestellung PO {{ po }}.
+Bei der Prüfung haben wir Positionen gefunden, die wir bestellt haben und die auf Ihrer Bestätigung fehlen, oder Positionen auf Ihrer Bestätigung, die wir nicht bestellt haben:
+
+{{ table([("Position", "line_id"), ("Artikelcode", "item_code"), ("Bezeichnung", "description"),
+          ("Unser Wert", "po_value"), ("Ihr Wert", "doc_value")], items) }}
+
+Ist das richtig, oder handelt es sich um ein Versehen? Falls es ein Versehen ist, senden Sie uns bitte eine korrigierte Auftragsbestätigung.
+
+Bitte antworten Sie innerhalb von {{ wait_days }} {{ "Arbeitstag" if wait_days == 1 else "Arbeitstagen" }} auf diese E-Mail.
+
+Mit freundlichen Grüßen
+
+Einkauf
+{% if buyer_name %}
+{{ buyer_name }}
+{% endif %}
