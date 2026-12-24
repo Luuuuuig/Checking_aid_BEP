@@ -1,6 +1,7 @@
 """Tests of the readings made side by side (aid/readings.py, the setting parallel_readings): the records of a pass are the same as one by
 one, a service that refuses keeps the rules of today, the check with the order in hand is read ahead too, and the parts the threads share
 (the Microsoft application, the work folder) are safe."""
+import json
 import re
 import threading
 import time
@@ -57,11 +58,12 @@ def one_pass(tmp_path, madeup_out, workers, **slow):
 
 
 def records(d) -> dict[str, str]:
-    """Everything a pass writes to the cases root, as text with the random ids made equal."""
+    """Everything a pass writes to the cases root, as text with the random ids and the folder of the pass made equal. The folder is replaced
+    as a record holds it, which on Windows is with each backslash doubled, and then as it is."""
     root, found = d.settings.cases_root, {}
     for path in sorted(root.rglob("*")):
         if path.is_file() and path.name not in ("audit.json", "runner.log") and "tmp" not in path.relative_to(root).parts[:1]:
-            text = path.read_text(encoding="utf-8", errors="replace").replace(str(root.parent), "ROOT")
+            text = path.read_text(encoding="utf-8", errors="replace").replace(json.dumps(str(root.parent))[1:-1], "ROOT").replace(str(root.parent), "ROOT")
             found[str(path.relative_to(root))] = re.sub(r"[0-9a-f]{32}", "ID", text)
     return found
 

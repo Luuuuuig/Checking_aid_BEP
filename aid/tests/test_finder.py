@@ -3,6 +3,7 @@ codes, over each period, newest first with the number of cases left out, the sta
 page has it open, the folders that cannot be read, the cache, the HTML of the list and that nothing is written. All files are made up
 under tmp_path."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -564,13 +565,14 @@ def test_a_case_without_an_order_number_or_a_supplier(cases):
 
 
 def test_a_supplier_named_with_markup_is_shown_as_text(cases):
-    put_case(cases, "250107", supplier="<b>x</b>", name="<i>conf.pdf", order=("<script>alert(1)</script>",))
+    name, shown = ("<i>conf.pdf", "&lt;i&gt;conf.pdf") if os.name != "nt" else ("i&conf.pdf", "i&amp;conf.pdf")     # Windows allows no < in a name
+    put_case(cases, "250107", supplier="<b>x</b>", name=name, order=("<script>alert(1)</script>",))
     found = find(cases, "x", None, NOW)
     assert numbers(found) == ["250107"] and found.cases[0].supplier == "<b>x</b>"
     for strings in (NL, EN):
         markup = html(found, strings)
         assert "<b>" not in markup and "<i>" not in markup and "<script" not in markup
-        assert "250107 (&lt;b&gt;x&lt;/b&gt;)" in markup and "&lt;i&gt;conf.pdf" in markup
+        assert "250107 (&lt;b&gt;x&lt;/b&gt;)" in markup and shown in markup
     assert "<b>x</b>" in text_of(html(found, NL))
 
 

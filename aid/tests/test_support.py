@@ -62,6 +62,9 @@ def make_data(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def data(tmp_path, monkeypatch):
+    """The made-up folder data, with a made-up name of the user who is signed in: the help file takes that name out, also where it is a word of
+    the file itself, such as "runner"."""
+    monkeypatch.setattr(support.getpass, "getuser", lambda: "m.adeup")
     monkeypatch.setenv("AID_MAIL_PASSWORD", "madeUpPassword9")
     return make_data(tmp_path)
 

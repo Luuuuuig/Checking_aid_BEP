@@ -1372,6 +1372,7 @@ def test_the_pages_of_a_picture_file_are_its_frames(tmp_path):
     assert "scan.tif: 2 pagina's foto.jpg: 1 pagina" in text_of(dossier(tmp_path / "cases", case.case_id, LIMITS, "nl"))
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows allows none of these signs in the name of a file")
 def test_a_name_with_markup_is_text_in_its_line_and_in_its_attribute(tmp_path):
     cases, case = put(tmp_path, '<b>"x".png', b"\x89PNG\r\n\x1a\n")
     markup = dossier(cases, case.case_id, LIMITS, "nl")

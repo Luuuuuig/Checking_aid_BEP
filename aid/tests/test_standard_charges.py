@@ -2,6 +2,7 @@
 prepared as a new line for the list "In Exact invoeren" and asks the supplier nothing, with the setting standard_charges on. The documents are
 made up with the helpers of the practice generator and read by the parser; no model is asked and nothing is sent. With the setting off every
 record is as it was."""
+import json
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -73,7 +74,8 @@ def test_a_case_without_a_charge_is_the_same_with_the_setting_on_or_off(tmp_path
     for on in (False, True):
         d, case = made(tmp_path / str(on), shown=(FIRST,), on=on)
         result = run_case(case, d)
-        results.append((result.status, [a.model_dump_json().replace(str(tmp_path / str(on)), "") for a in result.actions], result.findings,
+        folder = json.dumps(str(tmp_path / str(on)))[1:-1]          # as JSON holds it: on Windows with each backslash doubled
+        results.append((result.status, [a.model_dump_json().replace(folder, "") for a in result.actions], result.findings,
                         [e.op.kind for e in result.write_entries], result.digest_line))
     assert results[0] == results[1] and results[0][0] == "closed"
 
