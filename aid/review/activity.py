@@ -32,6 +32,7 @@ from typing import NamedTuple
 from aid.review import history
 from aid.review.excel_file import folder_of, write_table
 from aid.review.i18n import reason_label
+from aid.review.rows import ICONS
 
 BY = ("week", "month")
 LAST = 4                                         # the periods the reasons are counted over
@@ -119,7 +120,7 @@ def html(found: list[Period], strings: dict[str, str]) -> str:
     if not found:
         return f'<p class="ia-fig-none">{escape(strings["figures_none"])}</p>'
     sentence = history.skipped_sentence(found[0].skipped, strings)
-    skipped = f'<p class="ia-fig-note">{escape(sentence)}</p>' if sentence else ""
+    skipped = f'<p class="ia-fig-note tone-attention">{ICONS["attention"]}<span>{escape(sentence)}</span></p>' if sentence else ""
     by = found[0].by
     head = [f'<th scope="col">{escape(strings[f"figures_col:{by}"])}</th>']
     for column in COLUMNS:
@@ -132,10 +133,10 @@ def html(found: list[Period], strings: dict[str, str]) -> str:
         body.append(f'<tr><th scope="row">{escape(_label(period, strings))}</th>{cells}</tr>')
     why, failed = _gather(found[:LAST], strings)
     last = _last(len(found[:LAST]), by, strings)
-    return (f'<div class="ia-fig ia-fig-activity"><div class="ia-fig-scroll"><table class="ia-fig-table">'
-            f'<thead><tr>{"".join(head)}</tr></thead><tbody>{"".join(body)}</tbody></table></div>{skipped}'
-            f'{_block(strings["figures_why"].format(last=last), why, strings["figures_why_none"], "ia-fig-why")}'
-            f'{_block(strings["figures_fail"].format(last=last), failed, strings["figures_fail_none"], "ia-fig-fail")}</div>')
+    return (f'<div class="ia-fig ia-fig-activity"><div class="ia-fig-scroll" tabindex="0"><table class="ia-table ia-fig-table">'
+            f'<thead><tr>{"".join(head)}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+            f'<div class="ia-fig-blocks">{skipped}{_block(strings["figures_why"].format(last=last), why, strings["figures_why_none"], "ia-fig-why")}'
+            f'{_block(strings["figures_fail"].format(last=last), failed, strings["figures_fail_none"], "ia-fig-fail")}</div></div>')
 
 
 def _block(title: str, rows: list[tuple[str, int]], none: str, name: str) -> str:

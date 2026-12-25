@@ -423,7 +423,7 @@ def test_a_text_that_was_shown_is_the_text_the_close_sends_and_its_record_says_s
     c = asked(d, madeup_out)
     standin, one = pressed(c, d)
     page = ai_message.preview(c, d, "nl")
-    assert "De vragen en de getallen schrijft de assistent zelf. De AI-dienst schreef de gemarkeerde zinnen: lees die." in page
+    assert "Gemarkeerd: door de AI-dienst. Lees dat na." in page
     assert f'<mark class="ia-ai-part"><span class="ia-sr">Door de AI-dienst: </span>{OPENING}<span class="ia-sr"> (einde)</span></mark>' in page
     assert page.count("<mark ") == 3 and "Lieferbedingungen: FCA Rotterdam" in page
     result = close_case(c, d)
@@ -445,7 +445,7 @@ def test_a_text_that_failed_is_not_shown_as_good_and_the_fixed_text_goes(tmp_pat
     c = asked(d, madeup_out)
     pressed(c, d, lambda f: good(f, "Uw prijs is prima.", "Stuur maar.", {"P1": "EUR 9,99 korting."}))
     page = ai_message.preview(c, d, "nl")
-    assert "De AI-dienst gaf geen tekst die klopt; dit is de standaardtekst." in page and "prima" not in page and "<mark" not in page
+    assert "De AI-dienst gaf geen tekst die klopt. Dit is de standaardtekst." in page and "prima" not in page and "<mark" not in page
     assert "failed checks" not in page and "9,99" not in page
     result = close_case(c, d)
     assert "Hartelijk dank voor uw orderbevestiging" in read_eml(next((tmp_path / "outbox").glob("*.eml"))).get_content()
@@ -462,8 +462,8 @@ def test_a_change_after_the_text_gives_the_fixed_text_and_the_page_says_so_befor
     assert "<mark" in ai_message.preview(c, d, "nl")
     later = d.model_copy(update={"settings": d.settings.model_copy(update={"ask_wait_working_days": 5})})        # the fixed frame is another
     page = ai_message.preview(c, later, "nl")
-    assert "De punten zijn veranderd nadat de AI-dienst dit bericht schreef" in page and "<mark" not in page
-    assert "Have the AI service write this message" == ai_message.STRINGS["en"]["ai_write"]
+    assert "De punten zijn veranderd. Dit is nu de standaardtekst." in page and "<mark" not in page
+    assert "Have the AI service write this" == ai_message.STRINGS["en"]["ai_write"]
     result = close_case(c, later)
     assert result.messages[0]["ai_text"]["source"] == "fixed" and "changed" in result.messages[0]["ai_text"]["why"]
     assert OPENING not in read_eml(next((tmp_path / "outbox").glob("*.eml"))).get_content()
@@ -518,7 +518,7 @@ def test_a_press_on_a_case_whose_document_is_not_made_up_ends_in_the_fixed_text(
     path.write_bytes(path.read_bytes() + b"\n% a company document")
     ai_message.write(c, d.model_copy(update={"message_writer": guarded.complete}), NOW)
     assert standin.requests == [] and "<mark" not in ai_message.preview(c, d, "nl")
-    assert "dit is de standaardtekst" in ai_message.preview(c, d, "nl")
+    assert "Dit is de standaardtekst" in ai_message.preview(c, d, "nl")
 
 
 def test_the_page_offers_the_button_only_with_a_writer_a_setting_and_a_reader_that_asks_a_service(tmp_path, madeup_out):

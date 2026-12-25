@@ -269,10 +269,14 @@ class RowNotes:
             found["scans"] = self._refused(finding, ids)
         return {name: notes for name, notes in found.items() if notes}
 
+    def refused(self, line_id: str, name: str) -> ScanNote | None:
+        """The note of a value of the line that the proof of the scan refused, with the OCR line it stands on (refused_note); None for any other."""
+        line = self.line(line_id) if self.ocr else None
+        return refused_note(line_id, name, getattr(line, name), self.ocr, self._others(line, name)) if line is not None else None
+
     def code_source(self, line_id: str) -> SourceRef | None:
-        """The OCR line that the item code of the line stands on when the proof of the scan refused it (refused_note); None for any other line."""
-        line = self.line(line_id)
-        found = refused_note(line_id, "item_code", line.item_code, self.ocr, self._others(line, "item_code")) if line is not None and self.ocr else None
+        """The OCR line that the item code of the line stands on when the proof of the scan refused it; None for any other line."""
+        found = self.refused(line_id, "item_code")
         return found.source if found is not None else None
 
     def _refused(self, finding: Uncompared, ids: list[str]) -> list[ScanNote]:
@@ -285,16 +289,7 @@ class RowNotes:
             names = ("item_code",)
         else:
             return []
-        notes = []
-        for line_id in ids:
-            line = self.line(line_id)
-            if line is None:
-                continue
-            for name in names:
-                found = refused_note(line_id, name, getattr(line, name), self.ocr, self._others(line, name))
-                if found is not None:
-                    notes.append(found)
-        return notes
+        return [note for line_id in ids for name in names if (note := self.refused(line_id, name)) is not None]
 
     @staticmethod
     def _others(line: DocLine, name: str) -> set[str]:

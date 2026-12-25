@@ -13,7 +13,7 @@ from aid.readers.notes import NOTES_STEP, SHORT, accounts_in, find_notes, progra
 from aid.readers.order_check import Check, check_document
 from aid.readers.pdf_text import TextLine, extract_lines, extract_rows
 from aid.review.i18n import STRINGS, reason_label
-from aid.review.notes_view import case_notes, notes_markdown
+from aid.review.notes_view import case_notes, notes_html
 from aid.safe_mode import other_order
 from aid.tests.conftest import SETTINGS
 from aid.tests.fakes import line, po
@@ -433,17 +433,18 @@ def test_another_order_is_named_unless_the_cases_own_number_stands_on_the_docume
 # --- 6. the block of notes in the narrow panel ---
 
 def test_a_long_sentence_is_cut_with_an_ellipsis_and_its_whole_text_stands_in_a_title(tmp_path):
-    from aid.review.notes_view import SHOWN, NoteView, notes_markdown
+    from aid.review.notes_view import SHOWN, NoteView, notes_html
     long = "Prijzen onder voorbehoud van wijziging; " + "dit is een lange zin over voorwaarden die niemand leest. " * 6
-    block = notes_markdown([NoteView("price_not_binding", "Prijzen onder voorbehoud", long, True)], "nl")
-    assert "…" in block and f'title="{long.strip()[:40]}' in block and len(re.sub(r"<[^>]*>", "", block.split("\n")[-1])) < SHOWN + 40
-    short = notes_markdown([NoteView("bank", "Bankgegevens op de bevestiging", "Nieuw rekeningnummer", True)], "nl")
+    block = notes_html([NoteView("price_not_binding", "Prijzen onder voorbehoud", long, True)], "nl", tmp_path)
+    assert "…" in block and f'title="{long.strip()[:40]}' in block and len(re.sub(r"<svg.*?</svg>|<[^>]*>", "", block, flags=re.S)) < SHOWN + 40
+    short = notes_html([NoteView("bank", "Bankgegevens op de bevestiging", "Nieuw rekeningnummer", True)], "nl", tmp_path)
     assert "…" not in short and "title=" not in short
 
 
 def test_the_block_keeps_its_height_in_the_panel():
-    css = Path("aid/review/look.py").read_text(encoding="utf-8")
-    assert "#review-panel #review-entered { flex: none;" in css
+    from aid.review.look import PAGE_CSS
+    from aid.tests.css_rules import rule
+    assert rule(PAGE_CSS, "#review-panel #review-entered")["flex"] == "none"
 
 
 def test_a_note_that_is_no_news_is_shown_nowhere(tmp_path):
@@ -528,10 +529,9 @@ def test_the_block_shows_the_other_account_sentence_and_the_freight_sentence(tmp
     steps.mkdir()
     (steps / NOTES_STEP).write_text(json.dumps([{"kind": "bank_other", "page": 1, "line": 3, "text": "IBAN NL02", "warn": True},
                                                 {"kind": "freight", "page": 1, "line": 4, "text": "Vrachtkosten EUR 5", "warn": False}]), encoding="utf-8")
-    block = notes_markdown(case_notes(tmp_path, "nl"), "nl")
-    assert ("Een ander rekeningnummer dan op eerdere bevestigingen van deze leverancier. Bel de leverancier op een bekend nummer voor u betaalt. "
-            "IBAN NL02") in block
-    assert "Voeg ze zelf toe in Exact als ze voor deze order gelden. Vrachtkosten EUR 5" in block and ".:" not in block
+    block = notes_html(case_notes(tmp_path, "nl"), "nl", tmp_path)
+    assert "<b>Ander rekeningnummer dan eerder</b> Bel de leverancier op een bekend nummer voor u betaalt. <q>IBAN NL02</q>" in block
+    assert "Voeg ze zelf toe in Exact als ze voor deze order gelden. <q>Vrachtkosten EUR 5</q>" in block
 
 
 def test_the_row_text_puts_the_long_sentence_of_another_account_last():

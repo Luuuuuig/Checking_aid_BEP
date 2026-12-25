@@ -1,22 +1,24 @@
-"""Tests of the section "Leveranciers" of the settings redesign (plan of 3 December 2026, Task 4): the table of the suppliers as a
-small piece of HTML (suppliers_table_html of aid/review/page.py) whose row chooses the supplier in the page's own dropdown, kept and
-hidden; the search above it; "Leverancier toevoegen" at the top; the question in place before a supplier is removed; the words of
-the section in both languages; and its style rules (SUPPLIERS_CSS of aid/review/look.py). The handlers of today (supplier_chosen,
-save_supplier, remove_supplier, buyer_opened, buyer_relabel, suppliers_table_shown) keep their triggers, inputs and outputs: the
-table of today stays in the page as the hidden carrier of what they show, and the new parts are new handlers."""
-import html
+"""Tests of the section "Leveranciers" of the settings redesign (plan of 3 December 2026, Task 4): the table of the suppliers whose
+row chooses the supplier in the page's own dropdown, kept and hidden; the search above it; "Leverancier toevoegen" at the top; the
+question in place before a supplier is removed; and the words of the section in both languages. Its HTML and its style rules have
+their tests in test_view_rules.py. The handlers of today (supplier_chosen, save_supplier, remove_supplier, buyer_opened,
+buyer_relabel, suppliers_table_shown) keep their triggers, inputs and outputs: the table of today stays in the page as the hidden
+carrier of what they show, and the new parts are new handlers."""
 import re
 
 import pytest
 
-from aid.review import look
+from aid.review import look, view_rules
+from aid.review.buyer_settings import supplier_rows
 from aid.review.i18n import STRINGS
-from aid.review.page import NEW_SUPPLIER, build_app, import_gradio, suppliers_count_line, suppliers_table_html
+from aid.review.page import NEW_SUPPLIER, build_app, import_gradio
+from aid.review.rules_view import suppliers_count_html
+from aid.settings import load_settings
 from aid.tests.conftest import deps
+from aid.tests.css_rules import rule
 from aid.tests.test_settings_tab import BUYER, held, section, tab
+from aid.tests.test_view_rules import words
 
-ROWS = [["S30 Voorbeeld", "", "", True, False], ["S01", "s01@example.com", 10, False, False], ["S03", "", 14, False, True],
-        ["S07", "verkoop.s07@example.org", 1, True, False]]
 NEW_WORDS = ("suppliers_search", "suppliers_search_placeholder", "suppliers_count", "suppliers_count_one", "suppliers_found",
              "suppliers_without_email", "suppliers_none_found", "suppliers_no_email", "suppliers_no_lead_time", "suppliers_day",
              "suppliers_days", "suppliers_column:lead_time", "suppliers_new_title", "suppliers_remove_question", "suppliers_keep",
@@ -38,68 +40,12 @@ def by_id(page, elem_id: str):
     return found
 
 
-def body_rows(table: str) -> list[str]:
-    return re.findall(r"<tr data-supplier=.*?</tr>", table, re.S)
+def names_in(table: str) -> list[str]:
+    """The suppliers of the table drawn, by the name that a press on their row sends."""
+    return re.findall(r'<tr class="is-press" data-supplier="([^"]*)"', table)
 
 
-# --- the table, as HTML ---
-
-def test_the_table_marks_yes_and_a_missing_address():
-    """A tick is the word for yes with a check icon, never a colour alone; a supplier without an address shows a muted "geen
-    e-mailadres" with an icon, one without a lead time a muted "geen levertijd"; a lead time carries its unit, one day as "dag"."""
-    nl = STRINGS["nl"]
-    table = suppliers_table_html(ROWS, None, "", nl)
-    rows = body_rows(table)
-    assert len(rows) == 4 and table.count("<button") == 4 and table.count('data-supplier="') == 8      # the row and its one button
-    s30, s01, s03, s07 = rows
-    assert nl["suppliers_no_email"] in s30 and nl["suppliers_no_lead_time"] in s30 and "ia-icon-info" in s30
-    assert s30.count(f">{nl['settings_tick']}<") == 1 and s30.count("ia-icon-check") == 1          # always to the buyer: yes, once
-    assert "s01@<wbr>example.<wbr>com" in s01 and nl["suppliers_no_email"] not in s01 and f"10 <span class=\"ia-unit\">{nl['suppliers_days']}</span>" in s01
-    assert "ia-icon-check" not in s01 and nl["settings_tick"] not in re.sub(r"<[^>]+>", " ", s01).split()
-    assert "ia-icon-check" in s03 and f"14 <span class=\"ia-unit\">{nl['suppliers_days']}</span>" in s03
-    assert f"1 <span class=\"ia-unit\">{nl['suppliers_day']}</span>" in s07
-    for key in ("name", "email", "review", "messages_off"):
-        assert html.escape(nl[f"settings_supplier_column:{key}"]) in table
-    assert nl["suppliers_column:lead_time"] in table and 'scope="col"' in table
-    en = suppliers_table_html(ROWS, None, "", STRINGS["en"])
-    assert STRINGS["en"]["suppliers_no_email"] in en and f">{STRINGS['en']['settings_tick']}<" in en and nl["suppliers_no_email"] not in en
-    assert suppliers_table_html([], None, "", nl) == ""                       # no suppliers: the empty line of today says so
-
-
-def test_the_chosen_row_is_marked_for_the_eye_and_for_a_screen_reader():
-    table = suppliers_table_html(ROWS, "S03", "", STRINGS["nl"])
-    chosen = [row for row in body_rows(table) if 'aria-current="true"' in row]
-    assert len(chosen) == 1 and 'data-supplier="S03"' in chosen[0] and "is-chosen" in chosen[0] and "ia-icon-chevron" in chosen[0]
-    assert table.count('aria-current="true"') == 1
-    assert 'aria-current="true"' not in suppliers_table_html(ROWS, NEW_SUPPLIER, "", STRINGS["nl"])
-
-
-def test_the_table_escapes_names_and_addresses():
-    """A name of up to 80 characters may hold any sign: it comes out as text, in the cell and in the attribute that the click sends."""
-    rows = [['<b>"A&B"</b>', "x<y@example.com", "", False, False]]
-    table = suppliers_table_html(rows, '<b>"A&B"</b>', "<b", STRINGS["nl"])
-    assert "<b>" not in table and "x<y" not in table
-    assert 'data-supplier="&lt;b&gt;&quot;A&amp;B&quot;&lt;/b&gt;"' in table and "x&lt;y@<wbr>example.<wbr>com" in table
-    none = suppliers_table_html(rows, None, "<script>", STRINGS["nl"])
-    assert "<script>" not in none and "&lt;script&gt;" in none
-
-
-def test_search_filters_on_name_and_address():
-    """The search keeps the rows whose name or address holds what is typed, without regard to case; a search that keeps none says so
-    in place of the table; the count line says how many of how many are shown."""
-    nl, en = STRINGS["nl"], STRINGS["en"]
-    names = lambda table: re.findall(r'<tr data-supplier="([^"]*)"', table)     # noqa: E731
-    assert names(suppliers_table_html(ROWS, None, "s0", nl)) == ["S01", "S03", "S07"]
-    assert names(suppliers_table_html(ROWS, None, "  EXAMPLE.ORG ", nl)) == ["S07"]          # on the address, case folded, trimmed
-    assert names(suppliers_table_html(ROWS, None, "voorbeeld", nl)) == ["S30 Voorbeeld"]                 # a word of the name, case folded
-    nothing = suppliers_table_html(ROWS, None, "zz", nl)
-    assert names(nothing) == [] and html.escape(nl["suppliers_none_found"].format(query="zz")) in nothing
-    assert suppliers_count_line(ROWS, "", nl) == "4 leveranciers · 2 zonder e-mailadres"
-    assert suppliers_count_line(ROWS, "", en) == "4 suppliers · 2 without an e-mail address"
-    assert suppliers_count_line(ROWS[1:2], "", nl) == "1 leverancier"
-    assert suppliers_count_line(ROWS, "s0", nl) == "3 van 4 leveranciers"
-    assert suppliers_count_line([], "", nl) == ""
-
+# --- the table and its search ---
 
 def test_the_search_on_the_page_filters_the_table_and_keeps_the_choice(tmp_path, madeup_out):
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -110,10 +56,23 @@ def test_the_search_on_the_page_filters_the_table_and_keeps_the_choice(tmp_path,
     assert (search._id, "input") in filtered.targets
     shown, count, title, tools = filtered.fn("s0", "S07", "nl")
     assert tools == {"__type__": "update", "visible": True}
-    assert re.findall(r'<tr data-supplier="([^"]*)"', shown) == ["S01", "S07"] and '<tr data-supplier="S07" class="is-chosen">' in shown
-    assert '<button type="button" data-supplier="S07" aria-current="true">' in shown
-    assert count == "2 van 3 leveranciers" and "S07" in title
+    assert names_in(shown) == ["S01", "S07"] and '<tr class="is-press" data-supplier="S07" aria-current="true">' in shown
+    assert words(count, "nl") == "2 van 3 leveranciers ." and "S07" in title
     assert STRINGS["en"]["suppliers_new_title"] in filtered.fn("", NEW_SUPPLIER, "en")[2]
+
+
+def test_a_search_pasted_or_taken_away_filters_the_table_as_a_typed_one_does(tmp_path, madeup_out):
+    """The page library's input event of a text field comes for a letter typed, not for Backspace, Delete, a cut or a paste, so that a
+    search emptied with Backspace would leave the table filtered; its change event comes for each of them. So
+    suppliers_search_settled, bound to that change, gives what suppliers_filtered gives for a letter, with the same inputs and
+    outputs. It writes nothing into the search."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    settled, typed = fn_of(page, "suppliers_search_settled"), fn_of(page, "suppliers_filtered")
+    search = by_id(page, "suppliers-search")
+    assert settled.targets == [(search._id, "change")] and (search._id, "change") not in typed.targets
+    assert settled.inputs == typed.inputs and settled.outputs == typed.outputs and search not in settled.outputs
+    assert (settled.queue, settled.trigger_mode, settled.show_progress) == (False, "always_last", "hidden")
+    assert settled.fn("s07", NEW_SUPPLIER, "nl") == typed.fn("s07", NEW_SUPPLIER, "nl") and names_in(settled.fn("s07", None, "nl")[0]) == ["S07"]
 
 
 def test_the_table_is_drawn_again_whenever_the_choice_or_the_suppliers_change(tmp_path, madeup_out):
@@ -164,7 +123,7 @@ def test_the_dropdown_and_the_table_of_today_stay_and_are_hidden_by_a_class(tmp_
     [carrier] = [block for block in blocks if isinstance(block, gr.Dataframe)]
     assert "ia-hidden-carrier" in dropdown.elem_classes and "ia-hidden-carrier" in carrier.elem_classes
     assert dropdown.elem_id is None and carrier.elem_id is None          # their names in the wiring stay as they were
-    assert "#settings-sections .ia-hidden-carrier { display: none; }" in look.SUPPLIERS_CSS
+    assert re.search(r"\.ia-hidden-carrier[^{}]*\{ display: none;", look.PAGE_CSS)
 
 
 # --- add, and the question before a removal ---
@@ -192,7 +151,7 @@ def test_add_empties_the_form(tmp_path, madeup_out):
 
 
 def test_remove_asks_first_and_only_yes_removes(tmp_path, madeup_out):
-    """"Leverancier verwijderen" asks in place, in the form, and removes nothing; the removal of today (remove_supplier, unchanged) is
+    """"Verwijderen" at the foot of the form asks in place and removes nothing; the removal of today (remove_supplier, unchanged) is
     bound to the button of the question only, which names the action; without a supplier chosen the press says so, as today."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -257,9 +216,10 @@ def test_the_new_words_exist_in_both_languages():
 
 
 def test_the_switch_of_the_language_relabels_the_new_words_and_keeps_the_search_the_choice_and_the_question(tmp_path, madeup_out):
-    """One listener of this lane on the language switch, outside the queue: the search's label and hint, "Leverancier toevoegen",
-    "Leverancier verwijderen", the question in the new language for the supplier chosen, "Laten staan", the table, the count and the
-    form's title. It sends no value to the search and no visibility to the question, so that what is typed and an open question stay."""
+    """One listener of the section on the language switch, outside the queue: the search's label and hint, "Leverancier toevoegen",
+    "Verwijderen" and "Laten staan" in the new language, and the question, the table, the count and the form's title for the supplier
+    chosen and the search typed, which hold both languages. It sends no value to the search and no visibility to the question, so that
+    what is typed and an open question stay."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     relabelled = fn_of(page, "suppliers_relabelled")
     language = fn_of(page, "supplier_chosen").inputs[1]
@@ -272,13 +232,15 @@ def test_the_switch_of_the_language_relabels_the_new_words_and_keeps_the_search_
     assert search == {"__type__": "update", "label": en["suppliers_search"], "placeholder": en["suppliers_search_placeholder"]}
     assert add == {"__type__": "update", "value": en["settings_supplier_new"]} and opener == {"__type__": "update", "value": en["settings_supplier_remove"]}
     assert keep == {"__type__": "update", "value": en["suppliers_keep"]} and en["suppliers_remove_question"].format(name="S07") in question
-    assert en["suppliers_column:lead_time"] in table and re.findall(r'<tr data-supplier="([^"]*)"', table) == ["S01", "S07"]
-    assert count == "2 of 3 suppliers" and "S07" in title
+    assert en["suppliers_column:lead_time"] in table and names_in(table) == ["S01", "S07"]
+    assert (table, question, count, title) == tuple(relabelled.fn("nl", "s0", "S07")[at] for at in (5, 3, 6, 7))
+    assert words(count, "en") == "2 of 3 suppliers ." and "S07" in title
     assert relabelled.fn("nl", "", NEW_SUPPLIER)[3] == ""                    # no supplier chosen: no question to word
 
 
-NEW_HANDLERS = {"suppliers_filtered", "supplier_row_picked", "supplier_added", "supplier_remove_asked", "supplier_remove_closed",
-                "suppliers_relabelled", "supplier_remove_worded"}
+NEW_HANDLERS = {"suppliers_filtered", "suppliers_search_settled", "supplier_row_picked", "supplier_added", "supplier_remove_asked",
+                "supplier_remove_closed", "suppliers_relabelled", "supplier_remove_worded", "supplier_answered", "supplier_refusals_kept",
+                "supplier_refusals_gone", "supplier_form_emptied"}
 
 
 def test_on_a_public_link_and_without_a_file_the_new_handlers_are_not_there_either(tmp_path, madeup_out):
@@ -292,10 +254,10 @@ def test_on_a_public_link_and_without_a_file_the_new_handlers_are_not_there_eith
 # --- the arrangement of the section ---
 
 def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
-    """The head holds the help line and "Leverancier toevoegen" at its right; below it the search and the table at the left, and the
-    form of one supplier at the right as one column, its title first, so that more rules per supplier are more rows of it. Since round 2
-    (Task 4, Instellingen compact) the search and the count stand in the head, with the help behind a question mark, and the title
-    shares a row (supplier-form-head) with "Sluiten"."""
+    """The head holds the title with the help of the section behind its "?", the count of the suppliers under it, and the search and
+    "Leverancier toevoegen" at its right; below it the table at the left, and the form of one supplier at the right as one column: its
+    title in a row with "Sluiten", the name, the address, the lead time in a row with its unit, the four exceptions under a heading of
+    their own, and the two buttons, or the question in their place."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl = STRINGS["nl"]
@@ -309,44 +271,34 @@ def test_the_table_stands_beside_one_column_of_the_form(tmp_path, madeup_out):
         assert by_id(page, elem_id) in inside(head)
     assert by_id(page, "suppliers-table") in inside(listing)
     labels = [getattr(block, "label", None) for block in inside(form) if isinstance(block, (gr.Textbox, gr.Checkbox))]
-    assert labels == [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["settings_supplier_lead_time"],
+    assert labels == [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["suppliers_column:lead_time"],
                       nl["settings_supplier_review"], nl["settings_supplier_messages_off"], nl["settings_supplier_incoterm"],
                       nl["settings_supplier_price"]]
-    assert not [block for block in inside(form) if isinstance(block, gr.Row) and block.elem_id not in ("supplier-remove-confirm", "supplier-form-head")]
+    assert [block.elem_id for block in inside(form) if isinstance(block, gr.Row)] == ["supplier-form-head", "supplier-lead", "supplier-form-end",
+                                                                                      "supplier-remove-confirm"]
     assert inside(form)[1] is by_id(page, "supplier-form-head") and inside(form)[2] is by_id(page, "supplier-form-title")
     search = by_id(page, "suppliers-search")
     assert (search.label, search.placeholder, search.show_label) == (nl["suppliers_search"], nl["suppliers_search_placeholder"], False)
 
 
-# --- the style rules ---
-
-def test_suppliers_css_is_written_in_style_variables_under_the_bans():
-    css = look.SUPPLIERS_CSS
-    assert css.strip() and css in look.PAGE_CSS
-    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", re.sub(r"#[a-z][\w-]*", "", css))
-    for banned in ("!important", "overflow: hidden", "clip-path", "prefers-color-scheme", "http", "url(", "rgb(", "rgba(", "@import"):
-        assert banned not in css, banned
-    for selector in re.findall(r"^([^{}@/\n][^{}\n]*)\{", css, re.M):
-        for part in selector.split(","):
-            assert re.match(r"\s*(#suppliers-|#supplier-|#settings-sections \.ia-hidden-carrier|\.ia-suppliers)", part), part
-    assert "var(--ia-accent-tint)" in css and "var(--ia-problem-tint)" in css and "var(--ia-ring)" in css
-
+# --- the colours ---
 
 @pytest.mark.parametrize("look_id", ["standaard", "grootboek", "glas", "glas-donker"])
 def test_the_marks_of_the_table_hold_their_contrast_in_every_look(look_id):
-    """Beside the pairs every look is checked for, the table puts the check icon of yes (a mark, 3:1) and the muted words on the
-    chosen row's tint, and the words of the question on the tint of the problem tone (text, 4.5:1)."""
+    """Beside the pairs every look is checked for, the table puts the muted words of what is missing on the chosen row's tint, and the form
+    puts the words of the question on the tint of the problem tone (text, 4.5:1); "Uw regels" puts the days that count for nothing on
+    the quiet ground."""
     from aid.review.looks import look_tokens
     from aid.tests.test_settings_tab import contrast
     tokens = look_tokens(look_id)
-    assert contrast(tokens["--ia-done"], tokens["--ia-accent-tint"]) >= 3
+    assert contrast(tokens["--ia-muted"], tokens["--ia-surface-2"]) >= 4.5
     assert contrast(tokens["--ia-muted"], tokens["--ia-accent-tint"]) >= 4.5
     assert contrast(tokens["--ia-ink"], tokens["--ia-problem-tint"]) >= 4.5
 
 
 def test_the_focus_follows_the_question(tmp_path, madeup_out):
     """The press that asks hides itself while the question stands in its place, so the focus goes to "Laten staan", the safe answer;
-    "Laten staan" gives it back to "Leverancier verwijderen". Both run in the browser only."""
+    "Laten staan" gives it back to the press that asks. Both run in the browser only."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     asked = fn_of(page, "supplier_remove_asked")
     after = [f for f in page.fns.values() if f.fn is None and f.targets == [(None, "then")] and f.js and "#supplier-keep" in f.js]
@@ -357,32 +309,6 @@ def test_the_focus_follows_the_question(tmp_path, madeup_out):
 
 
 # --- the repairs after the second reading of Task 4 ---
-
-LONG_NAME = "Voorbeeldleverancier met een heel lange naam voor de toets van de tabel"         # 71 signs; a name may hold 80
-
-
-def test_a_long_name_and_a_long_address_wrap_inside_the_table():
-    """A supplier's name is often a long company name and may hold 80 signs: the table keeps its width (its columns are laid out by
-    the head, table-layout: fixed), so that a long name or address wraps inside its own column and never pushes the other columns
-    behind a scroll bar. A word is wrapped onto the next line before it is broken (overflow-wrap: break-word, never "anywhere"), and
-    an address may also wrap after its "@" and its dots (<wbr>). The three short columns have widths of their own, wide enough for
-    their heads on two lines; the name takes a share of the rest and the address the remainder."""
-    css = look.SUPPLIERS_CSS
-    assert ".ia-suppliers { width: 100%; table-layout: fixed;" in css
-    assert ".ia-suppliers th, .ia-suppliers td { overflow-wrap: break-word; }" in css
-    assert not re.search(r"\.ia-suppliers-name \{[^}]*nowrap", css)
-    assert "anywhere" not in css and "break-all" not in css and "word-break" not in css
-    for column, width in (("ia-col-name", "22%"), ("ia-col-lead", "88px"), ("ia-col-review", "64px"), ("ia-col-off", "108px")):
-        assert f".ia-suppliers th.{column} {{ width: {width}; }}" in css
-    assert ".ia-suppliers-none { display: inline-flex; align-items: flex-start;" in css          # the word wraps beside its icon
-    assert ".ia-suppliers-name button { all: unset; max-width: 100%;" in css       # a button sizes to its longest word unless held
-    assert "#supplier-remove-question { flex: 1 1 100%; overflow-wrap: break-word;" in css           # the question names it too
-    table = suppliers_table_html([[LONG_NAME, "inkoop.afdeling@voorbeeldleverancier.example.org", 14, False, True]], None, "", STRINGS["nl"])
-    heads = re.findall(r'<th scope="col" class="([^"]*)"', table)
-    assert heads == ["ia-col-name", "ia-col-email", "ia-num ia-col-lead", "ia-col-review", "ia-col-off", "ia-col-language"]
-    assert f">{LONG_NAME}</button>" in table                                  # the name itself is not cut
-    assert "inkoop.<wbr>afdeling@<wbr>voorbeeldleverancier.<wbr>example.<wbr>org" in table
-
 
 def test_the_lines_of_today_point_to_where_the_controls_now_stand():
     """Two lines of today named a place that the redesign moved: the empty line said "Leverancier toevoegen" stands below it (it now
@@ -411,8 +337,8 @@ def test_the_question_says_what_goes_in_words_that_stay_true():
 
 
 def test_the_button_of_the_question_says_verwijderen_also_after_a_switch_of_the_language(tmp_path, madeup_out):
-    """The button that removes says "Verwijderen", as the plan asks. buyer_relabel of today gives it "Leverancier verwijderen" at every
-    switch of the language; a new handler bound after it (.then, so always after it) gives it its own word again."""
+    """The button that removes says "Verwijderen", as the plan asks. buyer_relabel of today gives it the word of the press that asks at
+    every switch of the language; a handler bound after it (.then, so always after it) gives it its own word again."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     worded = fn_of(page, "supplier_remove_worded")
     relabel = fn_of(page, "buyer_relabel")
@@ -424,8 +350,8 @@ def test_the_button_of_the_question_says_verwijderen_also_after_a_switch_of_the_
 
 
 def test_the_press_that_asks_shows_only_while_a_supplier_is_chosen_and_the_search_only_with_suppliers(tmp_path, madeup_out):
-    """With no supplier chosen (a new one, or no suppliers at all) there is nothing to remove, so "Leverancier verwijderen" is not
-    shown; with no suppliers there is nothing to search, so the search and its count are not shown and the line of today says so."""
+    """With no supplier chosen (a new one, or no suppliers at all) there is nothing to remove, so the press that asks is not shown;
+    with no suppliers there is nothing to search, so the search and its count are not shown and the line of today says so."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     assert by_id(page, "supplier-remove-ask").visible is False               # the page opens on a new supplier
     filtered = fn_of(page, "suppliers_filtered")
@@ -444,18 +370,194 @@ def test_the_focus_after_a_removal_goes_to_the_search(tmp_path, madeup_out):
     after = [f for f in page.fns.values() if f.fn is None and f.targets == [(None, "then")] and f.trigger_after == removal._id]
     assert len(after) == 1 and after[0].inputs == [] and after[0].outputs == []
     assert "#suppliers-search" in after[0].js and "#suppliers-add" in after[0].js and ".focus()" in after[0].js
+    # the search goes a moment later when the last supplier is gone, and a focus on it with it: the script looks again, and gives the
+    # focus only while nothing in view has it
+    assert "setTimeout(go, 300)" in after[0].js and "tries++ <" in after[0].js
+    assert "at === document.body || at.offsetParent === null" in after[0].js
 
 
-def test_where_the_form_stands_below_the_table_a_row_brings_it_into_view(tmp_path, madeup_out):
-    """In a narrow or zoomed window the form stands below the table; a click on a row would then only tint the row. After the row's
-    supplier is chosen, a script in the browser scrolls the form into view when it stands below the table and out of sight; beside the
-    table it does nothing."""
+def test_the_name_of_a_supplier_stays_readable_in_a_narrow_window():
+    """At a zoom of 200 percent the four columns of the marks, the address and the lead time left 29 px for the name in the glass look, and
+    beside the open form 24 px at 1100 px: a name broke at each letter. The columns are narrower from 1280 px down, the lead time goes at
+    900 px and the address at 760 px, and beside an open form the marks go at 1200 px, which the form shows; the name keeps 75 px or more."""
+    css, narrower = view_rules.CSS, "(max-width: 1279.98px)"
+    mail = float(rule(css, ".ia-suppliers th:nth-child(2)")["width"].rstrip("%"))
+    lead, mark = (int(rule(css, selector, narrower)["width"].removesuffix("px")) for selector in (".ia-suppliers th:nth-child(3)", ".ia-suppliers .ia-mark"))
+    for column, narrow in ((3, "(max-width: 899.98px)"), (2, "(max-width: 760px)")):
+        for cell in ("th", "td"):
+            assert rule(css, f".ia-suppliers {cell}:nth-child({column})", narrow) == {"display": "none"}
+
+    def left(table: float, *, address: bool = True, days: bool = True, marks: int = 4) -> float:
+        """What a table of that many pixels leaves for the name beside its other columns."""
+        return table * (1 - mail / 100 * address) - lead * days - mark * marks
+
+    # the narrowest table of each step, in the glass look, whose frame takes most: at 1100, 900, 761 and 683 px
+    assert left(690) >= 90 and left(740) >= 90 and left(600, days=False) >= 90 and left(523, address=False, days=False) >= 200
+    assert rule(css, "#suppliers-body:has(#supplier-form) .ia-suppliers .ia-mark", "(max-width: 1199.98px)") == {"display": "none"}
+    # from 1200 px on the marks stay beside the form: a table of 440 px there leaves the name more than 120
+    assert left(440, address=False, days=False) >= 120
+    # the column of the language, while a supplier has one: with the address from 1200 px on, beside the form from 1280 px on
+    assert left(788, marks=5) >= 90 and rule(css, ".ia-suppliers .ia-mark-word", "(max-width: 1199.98px)") == {"display": "none"}
+    assert rule(css, "#suppliers-body:has(#supplier-form) .ia-suppliers .ia-mark-word", narrower) == {"display": "none"}
+    lead, mark = (int(rule(css, selector, *window)["width"].removesuffix("px")) for selector, window in (
+        (".ia-suppliers th:nth-child(3)", ()), (".ia-suppliers:has(.ia-mark-word) .ia-mark", ("(min-width: 1280px)",))))
+    assert left(868, marks=5) >= 100 and left(520, address=False, days=False, marks=5) >= 100
+
+
+def test_the_line_under_the_title_goes_only_when_it_says_nothing():
+    """The page library splits a selector list inside brackets in the copy it makes of each rule, and the half that came of it hid the
+    sentence after the removal of the last supplier. So the rule has no comma: it asks for the count and for the sentence apart."""
+    assert rule(view_rules.CSS, "#suppliers-line:not(:has(#suppliers-count span)):not(:has(#suppliers-removed span))") == {"display": "none"}
+    assert not re.findall(r"#suppliers-line:not\(:has\([^{]*,[^{]*\{", view_rules.CSS)
+
+
+def test_after_a_removal_the_form_closes_and_the_line_under_the_title_says_it(tmp_path, madeup_out):
+    """The form stayed open as an empty "Nieuwe leverancier" with "Opgeslagen" under it. It closes now, and the line under the title says
+    who is removed before the count of those that are left, in a live region (the old count stood beside it for a moment, and was read out
+    too); the next press in the section takes the sentence away in the browser. An answer that says something else, such as a refusal,
+    stays where it stands."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    removal, told = fn_of(page, "remove_supplier"), fn_of(page, "supplier_removed_said")
+    line = by_id(page, "suppliers-removed")
+    assert told.trigger_after == removal._id
+    assert told.outputs == [by_id(page, "supplier-form"), by_id(page, "settings-supplier-note"), line, by_id(page, "suppliers-count")]
+    assert "aria-live" in line.js_on_load and line.parent is by_id(page, "suppliers-count").parent and told.queue is False
+    for language, said in (("nl", "S07 is verwijderd."), ("en", "S01 is removed.")):
+        name = said.split()[0]
+        answer = removal.fn(name, language)[0]
+        assert answer == said and name not in held(path)["supplier_emails"]
+        shown, note, html, count = told.fn(answer, "")
+        assert shown == {"__type__": "update", "visible": False} and note == "" and words(html, language) == said
+        assert count == suppliers_count_html(supplier_rows(load_settings(path)), "") != ""
+    for other in (STRINGS["nl"]["settings_buyer_unchanged"], STRINGS["nl"]["settings_supplier_choose"], "", None):
+        assert told.fn(other, "") == ({"__type__": "update"}, {"__type__": "update"}, "", {"__type__": "update"})
+    [cleared] = [f for f in page.fns.values() if f.outputs == [line] and f.fn is None]
+    assert {(by_id(page, "suppliers-table")._id, "click"), (by_id(page, "suppliers-add")._id, "click"),
+            (section(page, "leveranciers")._id, "select")} < set(cleared.targets) and cleared.js == "() => ''"
+
+
+TYPED = ("supplier_name", "supplier_email", "supplier_lead_time")            # the fields of the form that a save can refuse
+
+
+def marked(updates) -> dict[str, list[str]]:
+    """The classes that a handler gives the three typed fields of the form, by the field."""
+    return {field: update["elem_classes"] for field, update in zip(TYPED, updates)}
+
+
+def test_a_refused_value_of_a_supplier_is_marked_at_its_field_and_the_answer_has_its_tone(tmp_path, madeup_out):
+    """After a press of "Leverancier opslaan" the save of today still refuses and names each refused field with its problem in the
+    answer; then supplier_answered marks these fields, with the kind of the problem, as rules_checked does in "Uw regels", so that the
+    style rules give them a red edge and say why under them, and gives the answer the tone of what it says. It reads the answer in the
+    language it was given in, writes no text and sends no value to a field."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    save, removal = fn_of(page, "save_supplier"), fn_of(page, "remove_supplier")
+    after = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_answered"]
+    fields = save.inputs[1:4]
+    note = by_id(page, "settings-supplier-note")
+    assert [f.trigger_after for f in after] == [save._id, removal._id]
+    for f in after:
+        assert f.inputs == [note, *fields] and f.outputs[:4] == [note, *fields] and type(f.outputs[4]).__name__ == "State" and len(f.outputs) == 5
+        assert (f.queue, f.show_progress) == (False, "hidden")
+    answered = after[0].fn
+    kinds = {"supplier_name": "supplier_name", "supplier_email": "address", "supplier_lead_time": "days"}
+    plain = {"supplier_name": ["ia-supplier-name"], "supplier_email": [], "supplier_lead_time": []}
+    before = held(path)
+    for language in STRINGS:
+        for wrong in (["supplier_email"], ["supplier_lead_time"], ["supplier_name", "supplier_email", "supplier_lead_time"]):
+            given = ["" if "supplier_name" in wrong else "New BV", "no address" if "supplier_email" in wrong else "new@example.org",
+                     "400" if "supplier_lead_time" in wrong else "5"]
+            answer = save.fn(NEW_SUPPLIER, *given, False, False, False, False, None, language)[0]
+            line, *marks, refused = answered(answer, *given)
+            assert line == {"__type__": "update", "elem_classes": ["answer", "ia-answer", "tone-problem"]}
+            assert marked(marks) == plain | {field: [*plain[field], "ia-refused", f"ia-problem-{kinds[field]}"] for field in wrong}, (language, wrong)
+            assert all(set(mark) == {"__type__", "elem_classes"} for mark in marks)
+            assert refused == {field: [given[TYPED.index(field)], kinds[field]] for field in wrong}
+    assert held(path) == before
+    saved = save.fn("S07", "S07", "orders@s07.example.org", "12", False, False, False, False, {"name": "S07", "email": "sales@s07.example.com",
+                    "lead_time": "10", "review": False, "off": False, "incoterm": False, "price": False}, "nl")[0]
+    for answer, tone in ((saved, "tone-done"), (STRINGS["en"]["settings_buyer_unchanged"], "tone-info"), (STRINGS["nl"]["settings_supplier_empty"], "tone-problem")):
+        line, *marks, refused = answered(answer, "S07", "orders@s07.example.org", "12")
+        assert line["elem_classes"] == ["answer", "ia-answer", tone] and marked(marks) == plain and refused == {}
+    assert saved == STRINGS["nl"]["settings_buyer_saved"] and answered("", "", "", "")[0]["elem_classes"] == ["answer"]
+
+
+def test_a_new_supplier_with_the_name_of_another_is_marked_at_its_name(tmp_path, madeup_out):
+    """A new supplier whose name is in the list already is refused with one sentence under the buttons, which says what to do. Its name
+    gets the red edge of a refused value (design section 13), without words of its own under it, until it holds another name."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    save, kept = fn_of(page, "save_supplier"), fn_of(page, "supplier_refusals_kept")
+    answered = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_answered")
+    edge = {"supplier_name": ["ia-supplier-name", "ia-refused"], "supplier_email": [], "supplier_lead_time": []}
+    before = held(path)
+    for language, strings in STRINGS.items():
+        answer = save.fn(NEW_SUPPLIER, " S07 ", "new@example.org", "5", False, False, False, False, None, language)[0]
+        assert answer == strings["settings_supplier_listed"]
+        line, *marks, refused = answered(answer, " S07 ", "new@example.org", "5")
+        assert line["elem_classes"] == ["answer", "ia-answer", "tone-problem"] and marked(marks) == edge, language
+        *marks, still = kept.fn(refused, "S07", "new@example.org", "50")
+        assert marked(marks) == edge and still == refused
+        *marks, still = kept.fn(refused, "S07 BV", "new@example.org", "5")
+        assert marked(marks) == edge | {"supplier_name": ["ia-supplier-name"]} and still == {}
+    assert held(path) == before
+
+
+def test_the_form_closes_when_the_tab_is_opened_again(tmp_path, madeup_out):
+    """Each time the tab is opened, the fill of today puts the file's values in every field and leaves the supplier form empty, for a new
+    supplier (buyer_opened). The form then closes: an empty "Nieuwe leverancier" that nobody asked for would stand there, and in a
+    window narrower than 1100 pixels in the place of the table, so that the buyer would come back to a page without his suppliers."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    [emptied] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_form_emptied"]
+    [opened] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "buyer_opened"]
+    assert emptied.trigger_after == opened._id and emptied.queue is False
+    assert emptied.inputs == [] and [block.elem_id for block in emptied.outputs] == ["supplier-form"]
+    assert emptied.fn() == {"__type__": "update", "visible": False}
+
+
+def test_the_mark_of_a_refused_value_goes_with_the_value(tmp_path, madeup_out):
+    """A refused field keeps its mark while it holds the text that was refused, as in "Uw regels"; another text in it, typed, pasted or
+    of another supplier, takes the mark away and leaves those of the other fields. "Leverancier toevoegen" starts afresh: it takes them
+    all away, also where the empty name was refused and the name stays empty."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    save, kept, gone = fn_of(page, "save_supplier"), fn_of(page, "supplier_refusals_kept"), fn_of(page, "supplier_refusals_gone")
+    fields = save.inputs[1:4]
+    [state] = {f.outputs[4] for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_answered"}
+    assert sorted(kept.targets) == sorted((field._id, "change") for field in fields) and kept.inputs == [state, *fields]
+    assert kept.outputs == [*fields, state] == gone.outputs and gone.inputs == [] and gone.trigger_after == fn_of(page, "supplier_added")._id
+    assert (kept.queue, kept.trigger_mode, kept.show_progress) == (False, "always_last", "hidden") and gone.queue is False
+    refused = {"supplier_email": ["no address", "address"], "supplier_lead_time": ["400", "days"]}
+    *marks, still = kept.fn(refused, "New BV", " no address ", "40")
+    assert marked(marks) == {"supplier_name": ["ia-supplier-name"], "supplier_email": ["ia-refused", "ia-problem-address"], "supplier_lead_time": []}
+    assert still == {"supplier_email": ["no address", "address"]}
+    for nothing in ({}, None):                                        # nothing was refused: a letter typed changes nothing on the page
+        assert list(kept.fn(nothing, "S", "", "")) == [{"__type__": "update"}] * 4
+    *marks, still = gone.fn()
+    assert marked(marks) == {"supplier_name": ["ia-supplier-name"], "supplier_email": [], "supplier_lead_time": []} and still == {}
+
+
+def test_the_answer_of_a_save_comes_into_view(tmp_path, madeup_out):
+    """The answer of a save stands under the buttons of the form, which in a low window is below the edge: after the save a script in the
+    browser brings the answer into view, and moves nothing where it is in view already. It brings the row of the supplier into view too: a
+    new one has its place in the order of the names, which can be far down, and the table drawn anew stands at its top."""
+    path, page, made = tab(tmp_path, madeup_out, **BUYER)
+    saved = fn_of(page, "save_supplier")
+    [answered] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_answered" and f.trigger_after == saved._id]
+    after = [f for f in page.fns.values() if f.fn is None and f.targets == [(None, "then")] and f.trigger_after == answered._id]
+    assert len(after) == 1 and after[0].inputs == [] and after[0].outputs == []          # after the reasons, which make the form higher
+    assert "#settings-supplier-note p" in after[0].js and "scrollIntoView({ block: 'nearest' })" in after[0].js
+    assert """'#suppliers-table tr[aria-current="true"]'""" in after[0].js and "row !== last" in after[0].js
+
+
+def test_where_the_form_takes_the_place_of_the_table_a_row_brings_it_into_view(tmp_path, madeup_out):
+    """In a narrow or zoomed window the form takes the place of the table, and with the table goes the row that held the focus. After
+    the row's supplier is chosen, a script in the browser then scrolls the form into view and gives the focus to its first field that
+    can be changed, once the form holds the supplier, whose name is fixed; beside the table it does nothing."""
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     picked = fn_of(page, "supplier_row_picked")
     after = [f for f in page.fns.values() if f.fn is None and f.targets == [(None, "then")] and f.trigger_after == picked._id]
     assert len(after) == 1 and after[0].outputs == []
     script = after[0].js
-    assert "#supplier-form" in script and "#suppliers-list" in script and "scrollIntoView" in script and "bottom" in script
+    assert "#supplier-form" in script and "scrollIntoView" in script and "textarea:not([disabled])" in script
+    assert "list = document.querySelector('#suppliers-list')" in script and "list.offsetParent !== null" in script     # the table is shown: nothing
 
 
 def test_the_question_and_the_count_are_told_to_a_screen_reader(tmp_path, madeup_out):
@@ -470,36 +572,3 @@ def test_the_question_and_the_count_are_told_to_a_screen_reader(tmp_path, madeup
     assert 'id="supplier-remove-sentence"' in asked.fn("S07", "nl")[1]
     count = by_id(page, "suppliers-count")
     assert count.js_on_load and "aria-live" in count.js_on_load and "polite" in count.js_on_load
-
-
-# --- P26: the two rules of a supplier ---
-
-def test_the_table_names_the_rules_of_p26_under_the_suppliers_name():
-    """A row of seven columns (supplier_rows since P26) shows the supplier's rules in a line under its name, "Niet naar u:" with
-    "Incoterm" and "Prijs", each a word with a check icon; a row without them has no such line, and a row of five, as before, neither.
-    The rules get no column of their own, so that the address keeps its room at 1366 pixels (the sixth column is the
-    language of the messages)."""
-    nl, en = STRINGS["nl"], STRINGS["en"]
-    rows = [["S08", "", 3, False, False, True, False], ["S09", "", 3, False, False, True, True], ["S10", "", 3, False, False, False, False]]
-    table = suppliers_table_html(rows, None, "", nl)
-    s08, s09, s10 = body_rows(table)
-    assert table.count("<th ") == 6 and "ia-col-rules" not in table
-    name_cell = re.search(r'<td class="ia-suppliers-name">.*?</td>', s09, re.S)[0]
-    assert f'<span class="ia-suppliers-rules-head">{nl["settings_supplier_column:rules"]}:</span>' in name_cell
-    assert nl["suppliers_rule:incoterm"] in name_cell and nl["suppliers_rule:price"] in name_cell and name_cell.count("ia-icon-check") == 2
-    assert nl["suppliers_rule:incoterm"] in s08 and nl["suppliers_rule:price"] not in s08 and s08.count("ia-icon-check") == 1
-    assert "ia-icon-check" not in s10 and "ia-suppliers-rules" not in s10
-    assert (nl["settings_supplier_column:rules"], en["settings_supplier_column:rules"]) == ("Niet naar u", "Not to you")
-    assert (nl["suppliers_rule:incoterm"], nl["suppliers_rule:price"], en["suppliers_rule:incoterm"], en["suppliers_rule:price"]) == (
-        "Incoterm", "Prijs", "Incoterm", "Price")
-    assert len(body_rows(suppliers_table_html(ROWS, None, "", nl))) == 4                          # rows of five as before
-    assert (nl["settings_supplier_incoterm"], en["settings_supplier_incoterm"]) == (
-        "Leveringsconditie (Incoterm) mag ontbreken: geen vraag", "The Incoterm may be missing: no question")
-    assert (nl["settings_supplier_price"], en["settings_supplier_price"]) == (
-        "Prijsverschil altijd overnemen (bijvoorbeeld een dienstverlener)", "Always take over a price difference (a service supplier, for example)")
-
-
-def test_the_rules_line_under_a_name_is_muted_and_wraps_in_its_cell():
-    css = look.SUPPLIERS_CSS
-    assert ".ia-suppliers-rules { display: flex; flex-wrap: wrap;" in css and "color: var(--ia-muted); }" in css
-    assert "ia-col-rules" not in css

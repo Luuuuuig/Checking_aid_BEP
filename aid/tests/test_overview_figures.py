@@ -1,4 +1,4 @@
-"""Tests of the folds of the figures on the tab 'Overzicht' of the review page (aid/review/overview_figures.py, the figures of
+"""Tests of the two views of figures on the tab 'Overzicht' of the review page (aid/review/overview_figures.py, the figures of
 aid/review/activity.py and aid/review/supplier_figures.py), through the handlers of the page by name, no browser. The orders and cases
 are made up under tmp_path; a file that a press writes is read back."""
 import csv
@@ -11,6 +11,7 @@ from aid.review import activity, look, supplier_figures
 from aid.review.overview import literal
 from aid.review.i18n import STRINGS
 from aid.review.page import import_gradio
+from aid.tests.css_rules import rule
 from aid.tests.figures_fixture import put_case, put_order
 from aid.tests.test_overview_tab import NOW, block_of, function, handler, inside, overview_page, tab_of
 
@@ -84,6 +85,7 @@ def test_the_opened_fold_shows_the_weeks_and_all_of_them_after_toon_alles(tmp_pa
     weeks(cases, 15)
     table, more, note, download, st = opened(page)
     assert st["open"] is True and len(rows(table)) == 12 and shown_more(more) and note == "" and download["visible"] is False
+    assert more["value"] == "Toon alle 15 weken" and opened(page, "month", language="en")[1]["value"] == "Show all 4 months"
     assert rows(table)[0][:2] == ["21-12-2026", "1"]
     table, more, st = table_of(page, "overview_activity_all", st)
     assert len(rows(table)) == 15 and more.get("visible") is False
@@ -148,7 +150,8 @@ def test_the_language_switch_draws_the_fold_and_the_answer_again(tmp_path):
     st = opened(page)[4]
     st = handler(page, "overview_activity_saved")("nl", st, "week")[2]
     fold, by, save, note, download, table, more, st = handler(page, "overview_activity_relabel")("en", st, "week")
-    assert fold["label"] == "What the assistant did" and save["value"] == "Save as a file (for Excel)" and more["value"] == "Show all"
+    assert fold["label"] == "What the assistant did" and save["value"] == "Save for Excel"
+    assert more == {"visible": False, "value": "Show all 3 weeks", "__type__": "update"}
     assert note.startswith("Saved in the folder ") and download["label"] == "Download overzicht-week-2026-12-22.csv"
     assert [row[0] for row in rows(table)] == ["21-12-2026", "14-12-2026", "07-12-2026"] and EN["figures_col:week"] in words(table)
     assert "open" not in fold and "visible" not in save
@@ -293,9 +296,9 @@ def test_the_language_switch_draws_the_supplier_fold_again(tmp_path):
     st = asked(page, dict(CLOSED), *UNASKED)["state"]
     st = handler(page, "overview_suppliers_saved")("nl", st, "", "", "all")[2]
     fold, from_day, to_day, supplier, show, save, note, download, table = handler(page, "overview_suppliers_relabel")("en", st)
-    assert fold["label"] == "Figures per supplier" and (from_day["label"], to_day["label"], supplier["label"]) == ("From", "To", "Supplier")
+    assert fold["label"] == "Figures per supplier" and (from_day["label"], to_day["label"], supplier["label"]) == ("From", "to", "Supplier")
     assert supplier["choices"][0] == ("all suppliers", "all") and "value" not in supplier and show["value"] == "Show"
-    assert save["value"] == "Save as a file (for Excel)" and note.startswith("Saved in the folder ") and download["label"].startswith("Download ")
+    assert save["value"] == "Save for Excel" and note.startswith("Saved in the folder ") and download["label"].startswith("Download ")
     assert suppliers(table) == ["S01", "S02"] and EN["figures_sup:supplier"] in words(table)
 
 
@@ -306,23 +309,50 @@ def test_nothing_of_the_supplier_figures_stands_on_a_share_link_or_without_a_set
         assert not [f for f in page.fns.values() if getattr(f.fn, "__name__", "").startswith("overview_suppliers")]
 
 
-def test_the_two_days_and_the_supplier_stand_in_one_line_with_their_buttons():
-    """The three fields, which the page library wraps in one frame, do not fall under each other: the frame is as wide as they are."""
-    css = look.OVERVIEW_CSS
-    [frame] = re.findall(r"(?m)^\.ia-fig-row > \.form \{([^}]*)\}", css)
-    assert "flex: 0 0 auto;" in frame and "flex-wrap: nowrap;" in frame
-    [days] = re.findall(r"(?m)^\.ia-fig-row > \.form > \.block \{([^}]*)\}", css)
-    assert "width: 140px;" in days
-    assert re.search(r"(?m)^\.ia-fig-row > \.form > #overview-suppliers-supplier \{ width: 260px; \}$", css)
+def view_of(page, name: str) -> list:
+    """What the view of a figure holds, in its order: the element ids of its parts, a row as the list of what it holds."""
+    [fold] = [block for block in inside(tab_of(page)) if getattr(block, "elem_id", None) == f"overview-{name}-fold"]
+    [column] = fold.children
+    assert column.elem_classes == ["ia-ov-view"]                                                    # it holds the whole view, and nothing stands beside it
+    found = []
+    for part in column.children:
+        held = [child for child in inside(part) if getattr(child, "elem_id", None)] if hasattr(part, "children") else []
+        found.append(part.elem_id if held in ([], [part]) else [child.elem_id for child in held if child is not part])
+    return found
 
 
-def test_the_tables_of_the_folds_start_where_the_text_above_them_starts():
-    """The page library gives a table padding of its own, which would set it 12 px inside the choices and the sentences above it."""
-    [rule] = re.findall(r"(?m)^\.ia-fig-table \{([^}]*)\}", look.FIGURES_CSS)
-    assert "padding: 0;" in rule
+def test_each_figure_is_a_view_with_its_title_the_save_button_the_answer_a_bar_and_the_table(tmp_path):
+    page = page_of(tmp_path)[0]
+    assert view_of(page, "activity") == ["overview-activity-head", "overview-activity-save", ["overview-activity-note", "overview-activity-download"],
+                                         ["overview-activity-by", "overview-activity-more"], "overview-activity-table"]
+    assert view_of(page, "suppliers") == [
+        "overview-suppliers-head", "overview-suppliers-save", ["overview-suppliers-note", "overview-suppliers-download"],
+        ["overview-suppliers-from", "overview-suppliers-to", "overview-suppliers-supplier", "overview-suppliers-show"], "overview-suppliers-table"]
+    head = words(block_of(page, "overview-activity-head").value)                                      # both languages, the one of the page shown
+    assert "Wat de assistent deed" in head and "What the assistant did" in head and "Zaken naar de week waarin ze binnenkwamen" in head
+    head = words(block_of(page, "overview-suppliers-head").value)
+    assert "Cijfers per leverancier" in head and "Figures per supplier" in head
+    assert block_of(page, "overview-activity-save").value == block_of(page, "overview-suppliers-save").value == "Bewaren voor Excel"
+
+
+def test_the_table_of_a_figure_scrolls_inside_itself_with_its_head_in_view(tmp_path):
+    """Forty weeks scroll in the table and not on the page: the frame takes what the window leaves, and its head stays (the head of .ia-table)."""
+    page, cases = page_of(tmp_path)
+    weeks(cases, 15)
+    orders(tmp_path, cases)
+    for markup in (opened(page)[0], asked(page, dict(CLOSED), *UNASKED)["table"]):
+        assert re.search(r'<div class="ia-fig-scroll" tabindex="0"[^>]*><table class="ia-table ia-fig-table[^"]*"><thead>', markup)
+    frame = rule(look.OVERVIEW_CSS, ".ia-fig-scroll")
+    assert (frame["overflow"], frame["min-height"], frame["grid-area"]) == ("auto", "0", "body")
+    assert frame["margin"] == "0 -10px" and "5px 10px" == rule(look.FIGURES_CSS, ".ia-table.ia-fig-table td")["padding"]      # its words start under the title
+    head = rule(look.PAGE_CSS, ".ia-table th")
+    assert (head["position"], head["top"]) == ("sticky", "0")
 
 
 def test_a_line_of_a_supplier_s_row_does_not_fold_in_two():
-    """Two lines to an ordinary row: a column is as wide as its words, and the name of the supplier takes what is left."""
-    [rule] = re.findall(r"(?m)^\.ia-fig-sup \.ia-fig-line \{([^}]*)\}", look.FIGURES_CSS)
-    assert "min-width: 0;" in rule and "white-space: nowrap;" in rule
+    """Two lines to an ordinary row: a column is as wide as its words, and the name of the supplier takes what is left. The fifth column is
+    the exception: "Zonder aantal, niet geteld: 1" on one line pushed the last column out of view at 1280 pixels."""
+    assert rule(look.FIGURES_CSS, ".ia-fig-line")["white-space"] == "nowrap"
+    assert rule(look.FIGURES_CSS, ".ia-fig-sup td:nth-child(5) > .ia-fig-line")["white-space"] == "normal"
+    assert supplier_figures.COLUMNS[4] == "prices"
+    assert rule(look.FIGURES_CSS, ".ia-table.ia-fig-sup tbody th")["white-space"] == "normal"

@@ -18,7 +18,7 @@ from aid.execution.writer import UNDO_RULE_ID, PreparedWriter, WriteLog, undo_ca
 from aid.madeup.generate import MadeUpSpec, confirmation_pdf, export_csv, load_specs
 from aid.pipeline import record_dispositions, run_case
 from aid.po_store import PoStore, PoVersion
-from aid.review.hand_list import (COPY_PARTS, blocks, confirmation_lines, confirmations, confirmations_table, copy_buttons, copy_parts,
+from aid.review.hand_list import (COPY_PARTS, blocks, confirmation_lines, confirmation_table_rows, confirmations, copy_buttons, copy_parts,
                                    done_rows, ids_of, row_text, take_back, tick_rows)
 from aid.review.i18n import STRINGS
 from aid.sources.upload import open_upload_case
@@ -549,7 +549,7 @@ def test_a_part_delivery_says_that_something_is_open_only_while_it_is(tmp_path):
         made.write_step(8, "result", case_result(made.case_id, status))
         assert confirmation_lines([first, second], cases, "nl")[1].endswith(f"bestand deel2.pdf{note}"), status
     assert confirmation_lines([first, second], cases, "en")[1].endswith("(attach only)")
-    assert ">alleen bijvoegen<" in confirmations_table([first, second], cases, "nl")
+    assert [row["note"] for row in confirmation_table_rows([first, second], cases, "nl")] == ["", "alleen bijvoegen"]
     older = {**first, "set_status": False}                                      # nothing above sets the status: something is open
     assert confirmation_lines([older, second], cases, "nl")[1].endswith("(alleen bijvoegen: er staat nog iets open)")
     assert confirmation_lines([second, first], cases, "nl")[0].endswith("(alleen bijvoegen: er staat nog iets open)")

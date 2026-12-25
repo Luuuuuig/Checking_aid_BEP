@@ -581,9 +581,9 @@ def test_a_case_opened_before_the_newer_confirmation_came_holds_the_close_once_a
     page, held = build_app(w.deps), {}
     _drawn(page, held, w.case(first))
     w.doc(l1(), date="28-10-2026")
-    said = f"Zaak {w.cases()[-1]}, een nieuwere bevestiging, noemt voor deze regel 12,50."
+    said = "Niet afgesloten: een nieuwere bevestiging noemt 12,50 voor regel 1. Druk nog eens om toch af te sluiten."
     assert _window(page, held, first) == said
-    assert held["open"] == first and w.result(first).status != "closed"
+    assert held["open"] == first and "read" not in held and w.result(first).status != "closed"          # the points are drawn again, not the message
     _drawn(page, held, w.case(first))
     assert _window(page, held, first) != said
     assert w.result(first).status == "closed"
@@ -606,8 +606,8 @@ def test_nothing_is_said_and_the_close_is_not_held_with_the_setting_off(story):
 def test_a_question_that_another_document_answered_is_no_longer_expected(story):
     w = story(order=BOTH)
     first = w.doc(l1(price="14,00"))
-    above = shown_state(build_app(w.deps), w.case(first))["above"]["nl"]
-    assert "antwoord verwacht" in above
+    done = shown_state(build_app(w.deps), w.case(first))["done"]["nl"]
+    assert "antwoord verwacht" in done
     w.doc(l2())
-    above = shown_state(build_app(w.deps), w.case(first))["above"]["nl"]
-    assert "S70 gemaild" in above and "antwoord verwacht" not in above
+    done = shown_state(build_app(w.deps), w.case(first))["done"]["nl"]
+    assert "Gevraagd op" in done and "antwoord verwacht" not in done

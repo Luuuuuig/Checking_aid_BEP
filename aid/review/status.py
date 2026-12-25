@@ -97,8 +97,9 @@ from aid.case import load_case
 from aid.connections import secrets              # the module: the folder of the store is looked up when it is asked for
 from aid.connections.microsoft import SIGN_IN_AGAIN
 from aid.execution.writer import LOG_FILE as WRITE_LOG
-from aid.messaging import MESSAGES, SENT_FILE
-from aid.pipeline import RESULT_FILE, CaseResult
+from aid.messaging import BOUNCES, ESCALATED_FILE, MESSAGES, QUESTIONS, REPLIES, SENT_FILE, outstanding_questions
+from aid.messaging.microsoft_mailer import OUTBOX
+from aid.pipeline import NOT_SENT, RESULT_FILE, UNADDRESSED, CaseResult
 from aid.readers.copilot_client import NO_TEXT_LAYER, NOT_ACCEPTED, UNREACHABLE
 from aid.review import attention
 from aid.review.app import CAPTURE_FILE, DECISIONS_FILE, marked_replaced
@@ -107,6 +108,7 @@ from aid.review.i18n import STRINGS
 from aid.settings import Settings, Slip, slip as settings_slip
 from aid.sources.mailbox import REVIEW_ITEMS_FILE
 from aid.sources.microsoft_mail import connection_of, orders_on, trigger_on
+from aid.tryout_mark import TRYOUT_NOT_SENT
 
 # The files and the keys of aid.runner, aid.start and aid.notify that are read here (see the module docstring); the tests hold them
 # equal to theirs.
@@ -509,6 +511,81 @@ def _lines(path: Path) -> list[dict]:
         if isinstance(value, dict):
             found.append(value)
     return found
+
+
+# --- the questions that did not go out ---
+
+class Unsent(NamedTuple):
+    """The questions to suppliers that did not go out (unsent_questions)."""
+    filed: int                                   # written as a file, as the settings said, while its case waits for the answer
+    failed: int                                  # could not be sent, while its case waits or stands with the buyer
+    cause: str | None                            # why the last of those was not sent, as its record names it ("not_sent:<cause>" are its
+                                                 # words); None when no record names it
+
+
+_ASKING = ("waiting", "review", "waiting_po", "failed")      # the states of a case that waits or stands with the buyer
+# The files and folders of a case that tell its questions, as _WATCHED tells its state.
+_ASKED_IN = (f"steps/{RESULT_FILE}", "audit.json", *(f"{MESSAGES}/{name}" for name in (SENT_FILE, ESCALATED_FILE, REPLIES, BOUNCES)))
+_WAIT_DAYS = Settings.model_fields["ask_wait_working_days"].default      # used only for an escalation of older data that names no question
+# Why a question was not sent whose record names no cause, by its status: a run without a mailer, and a supplier without an address.
+_UNNAMED_CAUSES = {NOT_SENT: "no_mailer", f"not sent ({UNADDRESSED})": "no_address"}
+_KEPT_QUESTIONS = 2000                           # the case folders whose questions are kept
+_QUESTIONS: dict[Path, tuple[tuple, tuple]] = {}             # by case folder: the sizes and times of its files, and what _asked read
+_QUESTIONS_LOCK = threading.Lock()
+
+
+def unsent_questions(cases_root: Path, lines: Iterable[CaseLine]) -> Unsent:
+    """The questions to suppliers that did not go out, counted over the cases of `lines` (case_lines). No change of the settings
+    sends such a question, so each counts until its case ends, or until a pass of the runner that follows the messages up
+    (follow_up_messages) sent it after all. There are two kinds:
+    - filed: a question written as a file because the settings said so, which its records hold as sent. It is a question of a waiting
+      case that is still out (outstanding_questions of aid/messaging) and whose message stands in the folder OUTBOX of the cases root;
+    - failed: a question whose last record, of the run or of a later close, says "not sent (...)". A close asks several questions in one
+      message, so a message counts while it is the last one about any of its lines. A question about a try-out document does not count:
+      the aid sends nothing about one.
+    What is told of a case is kept with the size and the time of its files, and read again only when one of them changed. A case that
+    cannot be read at this moment counts nothing."""
+    root, filed, failed = Path(cases_root), 0, []
+    for line in lines:
+        if line.state in _ASKING:
+            out, unsent = _questions_of(root.absolute() / line.case_id, line.state)
+            filed += sum(1 for message_id in out if Path(message_id).name == message_id and (root / OUTBOX / f"{message_id}.eml").is_file())
+            failed += unsent
+    failed.sort(key=lambda record: record[0])
+    return Unsent(filed, len(failed), failed[-1][1] if failed else None)
+
+
+def _questions_of(folder: Path, state: str) -> tuple[tuple[str, ...], tuple[tuple[datetime, str | None], ...]]:
+    """What _asked tells of the case folder, kept until one of its files changes (unsent_questions)."""
+    stats = (state, *(_stat(folder / name) for name in _ASKED_IN))
+    kept = _QUESTIONS.get(folder)
+    if kept is not None and kept[0] == stats:
+        return kept[1]
+    try:
+        found = _asked(folder, state)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return (), ()
+    with _QUESTIONS_LOCK:
+        _QUESTIONS[folder] = (stats, found)
+        while len(_QUESTIONS) > _KEPT_QUESTIONS:
+            _QUESTIONS.pop(next(iter(_QUESTIONS)))
+    return found
+
+
+def _asked(folder: Path, state: str) -> tuple[tuple[str, ...], tuple[tuple[datetime, str | None], ...]]:
+    """(the message ids of the questions of a waiting case that are still out, and of each question that was not sent when and why)."""
+    sent = state == "waiting" and (folder / MESSAGES / SENT_FILE).exists()
+    out = outstanding_questions(folder / MESSAGES, _WAIT_DAYS) if sent else []
+    last: dict[tuple, dict] = {}                 # by field and lines: the last message that asks about them
+    for record in json.loads((folder / "steps" / RESULT_FILE).read_bytes())["messages"]:
+        if record.get("template") in QUESTIONS:
+            for item in record.get("items") or [{}]:
+                last[tuple(item.get(name) for name in ("field", "po_line_ids", "doc_line_ids"))] = record
+    unsent = [record for record in {id(record): record for record in last.values()}.values()
+              if record["status"].startswith("not sent (") and record["status"] != TRYOUT_NOT_SENT]
+    return tuple(question.message_id for question in out), tuple(
+        (_time(record.get("timestamp")) or datetime.min, record.get("cause") or _UNNAMED_CAUSES.get(record["status"]))
+        for record in unsent)
 
 
 # --- the assistant ---

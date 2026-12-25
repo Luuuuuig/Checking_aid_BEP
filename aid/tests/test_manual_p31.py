@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from aid import pipeline
 from aid.readers import ocr_text
 from aid.readers import supplier_llm
+from aid.review import rail
 from aid.review.i18n import STRINGS
 from aid.tests.conftest import REPO_ROOT
 from aid.tests.test_hand_tab import manual_sections
@@ -136,3 +137,23 @@ def test_the_limits_of_a_scan_are_in_one_place_with_the_figures_of_the_code():
                   "at most 40 lines", "15 degrees", "Copilot", "A total that includes a charge the document does not name holds a correct scan back"):
         assert words in limits, words
     assert "section 4.11" in whole("README.md") and "section 4.11" in manual_sections()["2.2"]
+
+
+def test_the_manual_and_the_readme_quote_the_page_as_it_stands():
+    """The words of the page that the joined page gave another form stand in the manual in that form, in the chapter that tells of them, and a text
+    that the page keeps out of sight for the page library is quoted nowhere, since the buyer would look for it in vain. The README counts the tabs
+    and the sections that there are."""
+    nl, sections, both = STRINGS["nl"], manual_sections(), whole() + whole("README.md")
+    seen = {"message_not_sent": ("2.2", "3.14", "5", "7"), "fold_title": ("2.2", "7"), "extra:scan_reading:short": ("4.3",), "ai_write": ("3.15",),
+            "ended_list": ("2.6", "4.3"), "files_intro_pictures": ("2.7",), "other_remove_line": ("2.6",), "todo:closed_changes": ("2.2",),
+            "todo:closed_attach": ("2.2",), "exactview:lead:articles:1": ("3.17",)}
+    for key, places in seen.items():
+        for place in places:
+            assert nl[key] in sections[place], (key, place)
+    assert nl["closing_does"].format(what=f"{nl['closing_short_writes_one']}, {nl['closing_short_approval']}") in sections["2.2"]
+    for key in ("banner", "hand_left", "hand_left_go", "hand_put_back", "hand_reopen", "exact_articles_intro"):
+        words = nl[key].split("{")[0].rstrip()
+        assert f'"{words}' + ("" if "{" in nl[key] else '"') not in both, key
+    for gone in ('"Bron"', "Een bericht is niet verzonden; de zaak", ': tabblad In Exact invoeren."', "one block for each order"):
+        assert gone not in both, gone
+    assert "with the six tabs" in whole("README.md") and len(rail.SECTIONS) == 7 and "holds seven sections" in whole("README.md")

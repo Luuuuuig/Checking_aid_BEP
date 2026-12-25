@@ -5,7 +5,8 @@ case file, `documents` the files of the case's documents, which the tab draws wi
 aid/review/app.py).
 
 The parts. Each stands in the file only when there is something to say, in this order, under its own heading (an h3 in a section of the class
-ia-dossier-part), after the title (the order and its supplier) and the lead (when the case came, how, and how it stands now):
+ia-dossier-part), after the title (the order), one line that says whose it is, when the case came and how it stands now, and the lead (how it
+came):
 - why it came to the buyer, each reason once, with the line and the two values of each of its points as the page names them (a charge that
   the close takes over is no reason and stands where it is listed), or why the aid closed it by itself, which is "everything was within your
   rules" and, for each difference the aid took over, the values and the limits that held then (with the line when there are several) and
@@ -31,7 +32,7 @@ How the case came is told from what the folder holds: the buyer put the document
 in the browser sent it (capture.json), the assistant checked it again once its order was there or the buyer submitted it again on purpose
 (the line of intake.jsonl that opened it), or a message the work mailbox saved, or any other file of the watched folder, started it (the
 name of that file). Nothing is said of how a case came that none of these tells. A case made from a try-out document, a case that was
-replaced and a case that is still being read say so in the lead.
+replaced and a case that is still being read say so above the parts.
 A cart was never confirmed, so its case file speaks of the cart where another speaks of the supplier's confirmation (the keys
 "dossier_cart:<key>").
 Dates are as on the page, 22-12-2026 with the time as 09:15, a price or a quantity has the decimal mark of the language (12,50 in Dutch), and
@@ -301,7 +302,7 @@ def dossier(cases_root: Path, case_id: str, settings: Settings, language: str) -
         head = _head(read)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return f'<p class="ia-dossier-unreadable">{escape(STRINGS[language]["dossier_unreadable_case"])}</p>'
-    return f'<div class="ia-dossier">{head}{"".join(_section(read, part) for part in PARTS)}</div>'
+    return f'<div class="ia-dossier">{head}{"".join(_section(read, part) for part in PARTS)}</div></div>'
 
 
 def documents(cases_root: Path, case_id: str) -> list[Path]:
@@ -329,33 +330,35 @@ def _section(read: _Reading, part: _Part) -> str:
 
 
 def _head(read: _Reading) -> str:
-    """The title (the order and its supplier) and the lead: when the case came, how, how it stands now, and what it is when it is a try-out."""
+    """The title (the order), the line under it (the supplier, when the case came and how it stands now) and, as the first lines of what
+    stands under that (the element is closed by dossier), the lead: how the case came, when it was replaced, the version of the order it was
+    compared with, and what it is when it is a try-out."""
     strings = read.strings
-    number = read.case.po_number or strings["find_unknown_po"]
-    title = (strings["find_order_supplier"].format(po=number, supplier=read.supplier) if read.supplier else strings["find_order"].format(po=number))
-    sentences = []
+    title = strings["find_order"].format(po=read.case.po_number or strings["find_unknown_po"])
+    facts, sentences = [read.supplier] if read.supplier else [], []
     if read.opened is not None:
-        sentences.append(strings["dossier_came"].format(day=_day(read.opened), time=_clock(read.opened)))
+        facts.append(strings["dossier_when"].format(day=_day(read.opened), time=_clock(read.opened)))
     if (how := read.how) is not None:
         sentences.append(strings[f"dossier_how:{how}"])
     state = read.state
+    if state is not None:
+        facts.append(strings["find_state:replaced"] if state == REPLACED else _state_words(read, state))
     if state == REPLACED:
         sentences += _replaced_sentences(read)
-    elif state is not None:
-        sentences.append(strings["dossier_now"].format(state=_state_words(read, state)))
     if (version := read.compared_version) is not None:
         sentences.append(strings["dossier_compared"].format(version=version))
     if read.tryout:
         sentences.append(strings["dossier_tryout"])
     lead = f'<p class="ia-dossier-lead">{_text(" ".join(sentences))}</p>' if sentences else ""
-    return f'<h2 class="ia-dossier-title">{escape(title)}</h2>{lead}'
+    return (f'<h2 class="ia-dossier-title">{escape(title)}</h2><p class="ia-state ia-dossier-state"><span>{_text(", ".join(facts))}</span></p>'
+            f'<div class="ia-dossier-parts">{lead}')
 
 
 def _replaced_sentences(read: _Reading) -> list[str]:
     """What the lead says of a case that was replaced: when, and when the case that replaced it came in, as far as they are known."""
     strings, replaced = read.strings, read.replacement
-    if replaced.at is None:
-        return [strings["dossier_replaced_undated"]]
+    if replaced.at is None:                                           # the state above says it already
+        return []
     sentences = [strings["dossier_replaced"].format(day=_day(replaced.at), time=_clock(replaced.at))]
     came = None
     if replaced.by and Path(replaced.by).name == replaced.by:         # the id of a case, which is the name of one folder

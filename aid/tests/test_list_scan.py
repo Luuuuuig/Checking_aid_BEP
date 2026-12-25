@@ -334,8 +334,8 @@ def with_cover(path: Path, covers: int = 1) -> Path:
 
 
 @pytest.mark.parametrize("covers, ahead, said", [
-    (1, "1 van de 2 pagina's is een afbeelding. Klik op Bekijken: het lezen duurt tot een minuut.", "**Pagina 1 is een afbeelding**, twee keer gelezen"),
-    (3, "3 van de 4 pagina's zijn een afbeelding. Klik op Bekijken: het lezen duurt tot een minuut per afbeelding.",
+    (1, "*1 van de 2 pagina's is een afbeelding.* Het lezen duurt tot een minuut.", "**Pagina 1 is een afbeelding**, twee keer gelezen"),
+    (3, "*3 van de 4 pagina's zijn een afbeelding.* Het lezen duurt tot een minuut per afbeelding.",
      "**Pagina's 1, 2, 3 zijn afbeeldingen**, twee keer gelezen")])
 def test_a_list_with_text_behind_a_cover_that_is_a_picture_is_not_called_a_scan(tmp_path, madeup_out, covers, ahead, said):
     page, d, clock = pricelist_page(tmp_path, madeup_out, scan_reading=True)
@@ -354,7 +354,7 @@ def test_a_scan_that_will_not_be_read_says_so_before_the_press(tmp_path, madeup_
     Image.new("RGB", (1240, 1754), "white").save(picture)
     tab = Tab(page, d, clock, picture)
     tab.choose_file()
-    assert "Zet bij Instellingen, Extra functies de functie Gescande documenten lezen aan" in tab.note
+    assert "Zet bij Instellingen, Extra functies de functie Scans lezen aan" in tab.note
 
 
 # --- what a mark on the paper hides ---
@@ -588,9 +588,9 @@ def test_a_scan_is_not_read_with_the_function_off_and_the_sentence_says_where_to
     path = scanned(tmp_path / "l.pdf", paper(tmp_path / "text.pdf", ONE))
     with pytest.raises(LookupError) as refused:
         view(path, held, tmp_path, SETTINGS)
-    assert str(refused.value) == ("Deze prijslijst is een scan. Zet bij Instellingen, Extra functies de functie Gescande documenten lezen aan, of " + TEXT_INSTEAD)
+    assert str(refused.value) == ("**Deze prijslijst is een scan.** Zet bij Instellingen, Extra functies de functie Scans lezen aan, of " + TEXT_INSTEAD)
     monkeypatch.setattr(ocr_text, "installed", lambda: False)
-    with pytest.raises(LookupError, match="op deze pc ontbreekt de tekstherkenning. Vraag de leverancier"):
+    with pytest.raises(LookupError, match=re.escape("op deze pc ontbreekt de tekstherkenning.** Vraag de leverancier")):
         view(path, held, tmp_path)
     assert engine.reads == 0
 
@@ -598,7 +598,7 @@ def test_a_scan_is_not_read_with_the_function_off_and_the_sentence_says_where_to
 def test_a_scan_of_too_many_pages_and_one_that_fails_say_what_to_do(tmp_path, held, monkeypatch):
     engine = forbid(monkeypatch)
     path = scanned(tmp_path / "l.pdf", paper(tmp_path / "text.pdf", ONE))
-    with pytest.raises(LookupError, match=re.escape("De scan kon niet worden gelezen. Scan de lijst opnieuw, recht en scherp, of ")):
+    with pytest.raises(LookupError, match=re.escape("**De scan kon niet worden gelezen.** Scan de lijst opnieuw, recht en scherp, of ")):
         view(path, held, tmp_path)
     assert engine.reads == 1
     broken = tmp_path / "broken.jpg"
@@ -607,7 +607,7 @@ def test_a_scan_of_too_many_pages_and_one_that_fails_say_what_to_do(tmp_path, he
         view(broken, held, tmp_path)
     monkeypatch.setattr(ocr_text, "MAX_PICTURE_PAGES", 1)
     two = scanned(tmp_path / "two.pdf", tmp_path / "text.pdf", tmp_path / "text.pdf")
-    with pytest.raises(LookupError, match="een scan van 2 pagina's. De assistent leest er hoogstens 1: splits het bestand"):
+    with pytest.raises(LookupError, match=re.escape("**Deze prijslijst is een scan van 2 pagina's.** De assistent leest er hoogstens 1: splits het bestand")):
         view(two, held, tmp_path)
     assert engine.reads == 1
 
@@ -664,9 +664,9 @@ def test_choosing_a_scan_reads_nothing_yet_and_says_how_long_the_view_takes(tab,
     engine = forbid(monkeypatch)
     printed = paper(tmp_path / "text.pdf", LEVELS)
     tab.choose_file(scanned(tmp_path / "l.pdf", printed, printed))
-    assert tab.note == "Dit is een scan van 2 pagina's. Klik op Bekijken: het lezen duurt tot een minuut per pagina."
+    assert tab.note == "*Dit is een scan van 2 pagina's.* Het lezen duurt tot een minuut per pagina."
     tab.choose_file(scanned(tmp_path / "l.jpg", printed))
-    assert tab.note == "Dit is een scan. Klik op Bekijken: het lezen duurt tot een minuut." and tab.asked("tier") == {}
+    assert tab.note == "*Dit is een scan.* Het lezen duurt tot een minuut." and tab.asked("tier") == {}
     assert engine.reads == 0
 
 
@@ -694,11 +694,11 @@ def test_a_scan_without_a_table_that_can_be_read_says_to_scan_it_again(tab, tmp_
     letter = pdf_list(tmp_path / "text.pdf", ["Geachte heer, mevrouw,"], [["Hierbij onze nieuwe prijzen."]])
     tab.choose_file(scanned(tmp_path / "l.pdf", letter))
     tab.view()
-    assert tab.note.startswith("De scan kon niet worden gelezen. Scan de lijst opnieuw, recht en scherp") and tab.viewed is None
+    assert tab.note.startswith("**De scan kon niet worden gelezen.** Scan de lijst opnieuw, recht en scherp") and tab.viewed is None
 
 
 def test_a_scan_with_the_function_off_says_so_at_the_view(tab, tmp_path, monkeypatch):
     monkeypatch.setattr(ocr_text, "installed", lambda: False)
     tab.choose_file(scanned(tmp_path / "l.pdf", paper(tmp_path / "text.pdf", ONE)))
     tab.view()
-    assert tab.note.startswith("Deze prijslijst is een scan, en op deze pc ontbreekt de tekstherkenning.") and tab.viewed is None
+    assert tab.note.startswith("**Deze prijslijst is een scan, en op deze pc ontbreekt de tekstherkenning.**") and tab.viewed is None

@@ -10,7 +10,7 @@ from aid.review.app import build_app, decide
 from aid.tests.test_ai_mail import asked, on, pressed
 from aid.tests.test_review import asked_on_the_page, changed_on_disk, pressed_close, sending_page
 
-CHANGED = "Het bericht is veranderd sinds u het zag. Lees het bericht nog eens en sluit de zaak dan af."
+CHANGED = "Niet afgesloten: lees het bericht en sluit dan af."
 
 
 def bound(page, name):
@@ -115,7 +115,7 @@ def test_a_text_written_by_the_service_in_another_window_holds_the_close_and_the
     held = {}
     drawn(d, c, held)
     pressed(c, d)
-    assert close_with(page, c, held, "en")[0] == "The message changed since you saw it. Read the message once more and then close the case."
+    assert close_with(page, c, held, "en")[0] == "Not closed: read the message, then close."
     assert seen.differs(held, c.case_id, seen.messages(c, d))
     drawn(d, c, held)
     assert not seen.differs(held, c.case_id, seen.messages(c, d)) and not seen.differs(held, "another", seen.messages(c, d))

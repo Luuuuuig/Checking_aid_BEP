@@ -300,24 +300,18 @@ def test_a_document_left_to_the_buyer_is_read_and_named_in_words_never_by_its_re
         assert status.is_item(item.item_id) and not re.search(r"text layer|PO number|later version|class", " ".join(str(field) for field in item))
     assert items[0].written == NOW.isoformat() and len({item.item_id for item in items}) == 4
     assert not status.is_item("250105_20261112T090000") and not status.is_item(None) and not status.is_item("")    # a case id is none
-    words = {"scan": ("het is een scan zonder leesbare tekst, en de assistent kon niet zien wat voor document het is",
-                      "it is a scan without readable text, and the assistant could not tell what kind of document it is"),
-             "many": ("het noemt meer dan één inkooporder, en de assistent kon niet kiezen bij welke het hoort",
-                      "it names more than one purchase order, and the assistant could not choose which one it belongs to"),
-             "other": ("de assistent kon het niet plaatsen", "the assistant could not place it"),
-             "unsure": ("het is een scan, en het nummer van de inkooporder dat de assistent las staat er zonder een artikelcode van die order",
-                        "it is a scan, and the purchase order number the assistant read stands there without an item code of that order"),
-             "supplier": ("het is een scan, en de inkooporder die de assistent las is van een andere leverancier dan de leverancier van het "
-                          "adres waarvandaan het is verstuurd",
-                          "it is a scan, and the purchase order the assistant read is of another supplier than the supplier of the address "
-                          "it was sent from"),
-             "unfirm": ("het is een scan, en het nummer van de inkooporder dat de assistent las is niet zeker: de regel is slecht gelezen, of een andere "
-                        "order waarvan het nummer één cijfer afwijkt heeft ook een artikelcode van deze pagina",
-                        "it is a scan, and the purchase order number the assistant read is not certain: its line was read badly, or another order whose "
-                        "number differs by one digit has an item code of this page too"),
-             "pages": ("te veel gescande pagina's om te lezen", "too many scanned pages to read"),
-             "stuck": ("het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van de assistent",
-                       "the file could not be read in three passes in a row and is still in the folder of the assistant")}
+    words = {"scan": ("dit is een scan zonder leesbare tekst", "this is a scan without readable text"),
+             "many": ("dit document noemt meer dan één inkooporder", "this document names more than one purchase order"),
+             "other": ("de assistent kon dit document niet plaatsen", "the assistant could not place this document"),
+             "unsure": ("op deze scan staat geen artikelcode van de inkooporder die de assistent las",
+                        "this scan shows no item code of the purchase order that the assistant read"),
+             "supplier": ("de inkooporder op deze scan is van een andere leverancier dan de afzender",
+                          "the purchase order on this scan is of another supplier than the sender"),
+             "unfirm": ("het nummer van de inkooporder op deze scan is niet zeker gelezen",
+                        "the purchase order number on this scan was not read with certainty"),
+             "pages": ("deze scan heeft te veel pagina's om te lezen", "this scan has too many pages to read"),
+             "stuck": ("de assistent kan dit bestand niet lezen; het staat nog in zijn map",
+                       "the assistant cannot read this file; it is still in its folder")}
     for reason, (nl, en) in words.items():
         assert status.look_text(reason, "nl") == nl and status.look_text(reason, "en") == en
     for state, nl, en in (("look", "Zelf bekijken", "To look at yourself"), ("looked", "Door u afgehandeld", "Handled by you")):

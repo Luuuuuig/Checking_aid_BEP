@@ -410,13 +410,13 @@ def test_a_number_printed_in_the_other_convention_names_its_column_and_refuses_t
     assert check(ANDERS_PO, ANDERS_LAYOUT.model_copy(update={"decimal_comma": False}), "nl") == [
         NL["exact_problem:convention_comma"].format(column="Prijs")]                   # the Bedrag column is not read
     assert NL["exact_problem:convention_comma"] == ("In de kolom {column} staan getallen met een komma voor de decimalen (zoals 12,50): kies "
-                                                    "\"1.234,50 (komma voor de decimalen)\".")
+                                                    "bij Getallen \"1.234,50\".")
     assert NL["exact_problem:convention_point"] == ("In de kolom {column} staan getallen met een punt voor de decimalen (zoals 12.50): kies "
-                                                    "\"1,234.50 (punt voor de decimalen)\".")
+                                                    "bij Getallen \"1,234.50\".")
     assert EN["exact_problem:convention_comma"] == ("The column {column} holds numbers with a decimal comma (such as 12,50): choose "
-                                                    "\"1.234,50 (decimal comma)\".")
+                                                    "\"1.234,50\" at Numbers.")
     assert EN["exact_problem:convention_point"] == ("The column {column} holds numbers with a decimal point (such as 12.50): choose "
-                                                    "\"1,234.50 (decimal point)\".")
+                                                    "\"1,234.50\" at Numbers.")
     for language in ("nl", "en"):                                              # the choice is named as the radio button names it
         strings = STRINGS[language]
         assert f"\"{strings['exact_numbers:comma']}\"" in strings["exact_problem:convention_comma"]
@@ -536,8 +536,8 @@ def test_a_label_of_several_words_is_taken_and_the_help_says_so(tmp_path):
     layout, problems = layout_from_form(ANDERS_FORM | {"po_label": "Bestelling  nr."}, ANDERS_MEANINGS, "nl")
     assert problems == {} and layout.po_label == "Bestelling  nr." and check(phrase, layout, "nl") == []
     assert trial(phrase, layout, "nl").document.po_reference.value == "IB-2600417"
-    assert NL["exact_help:po_label"].startswith("Het woord dat op de pdf direct voor het nummer staat. Neem het over uit de regels hierboven.")
-    assert EN["exact_help:po_label"].startswith("The word that stands right before the number on the PDF. Copy it from the lines above.")
+    assert NL["exact_help:po_label"].startswith("Het woord dat op de pdf direct voor het nummer staat. Neem het over uit het voorbeeld.")
+    assert EN["exact_help:po_label"].startswith("The word that stands right before the number on the PDF. Copy it from the sample.")
     for strings in (NL, EN):
         assert "\"Inkooporder nr.\"" in strings["exact_help:po_label"] and "\"Inkooporder nr.\"" in strings["exact_help:label"]
     assert "meer woorden" in NL["exact_help:po_label"] and "samen" in NL["exact_help:label"]
@@ -1457,3 +1457,121 @@ def test_a_sample_with_data_on_a_hidden_sheet_only_is_told_so(tmp_path):
               "export_decimal_comma": True, "export_fill_down": False}
     assert export_trial(sample, values, "nl").problems == [dutch]
     assert articles_trial(sample, {"article_columns": {"item_code": "Artikel", "price": "Prijs"}, "article_decimal_comma": True}, "en").problems == [english]
+
+
+# --- a trial read, told in both languages (round 3) ---
+
+from aid.review.exact_settings import (LastRead, Reading, articles_judged, articles_read, articles_reading, columns_at_fault,  # noqa: E402
+                                       export_judged, export_read, export_reading, po_reading, po_text)
+
+
+def test_the_reading_of_a_purchase_order_has_its_line_its_values_and_its_table():
+    """What the last step of part 1 shows of a trial read, in a language: the sentence that says what was read, a single order line in
+    the singular; each value above the table by its name; the table with the places of its columns of numbers; and what the reader passed
+    over as remarks, apart from the problems. A reading with a problem has no sentence that asks to save it."""
+    for language, strings in STRINGS.items():
+        tried = trial(ANDERS_PO, ANDERS_LAYOUT, language)
+        read = po_reading(tried, ANDERS_LAYOUT, language)
+        header, lines = reading_shown(tried.document, language, ANDERS_LAYOUT)
+        assert read.line == po_text(tried, language) == strings["exact_read"].format(n=len(lines), answer=strings["exact_yes"]) and len(lines) > 1
+        assert [list(pair) for pair in read.values] == header and read.rows == lines and read.columns == line_headers(language, ANDERS_LAYOUT)
+        assert [read.columns[n] for n in read.numbers] == [strings["exact_meaning:quantity"], strings["exact_meaning:unit_price"]]
+        assert list(read.remarks) == tried.warnings and read.problems == [] == tried.problems
+        assert po_text(tried._replace(document=tried.document.model_copy(update={"lines": tried.document.lines[:1]}), total=False), language) == (
+            strings["exactview:read_one"].format(answer=strings["exact_no"]))
+        wrong = trial(ANDERS_PO, ANDERS_LAYOUT.model_copy(update={"po_label": "Ordernummer"}), language)
+        read = po_reading(wrong, ANDERS_LAYOUT, language)
+        assert read.line == "" == po_text(wrong, language) and list(read.problems) == wrong.problems == [strings["exact_problem:no_number"]]
+
+
+def test_the_reading_of_a_scan_holds_its_problem_alone(madeup_out):
+    scan = trial(madeup_out / "MU05_conf.pdf", ANDERS_LAYOUT, "nl")
+    assert po_reading(scan, ANDERS_LAYOUT, "nl") == Reading(problems=[NL["exact_problem:scan"]]) and po_text(scan, "nl") == ""
+
+
+def test_the_reading_of_an_export_tells_its_line_its_remarks_and_its_problems_apart(tmp_path):
+    """What the last step of part 2 shows of a trial read: the count line, the rows without a quantity and the cells that were not read as
+    remarks, and the problems; together they are what the reading said in one text."""
+    sample = write_sheet(tmp_path / "delivered.csv", [["Inkooporder", "Artikel", "Omschrijving", "Geleverd", "Prijs"], ["250301", "KM-1", "Slang", "", "12,50"],
+                                                      ["250301", "KM-2", "Klem", "25", "op aanvraag"], ["250302", "KM-3", "Ring", "4", "38,75"]])
+    values = {"export_columns": PLAIN_MAP | {"quantity": "Geleverd"}, "export_decimal_comma": True}
+    for language, strings in STRINGS.items():
+        tried = export_trial(sample, values, language)
+        read = export_reading(tried, values, language)
+        assert read.line.startswith(strings["exact_export_read"].split("{")[0]) and read.problems == tried.problems == []
+        assert list(read.remarks) == [strings["exact_export_no_quantity_one"].format(row=2, field=field_label("quantity", language)),
+                                      strings["exact_export_unread_one"].format(row=3, column="\"Prijs\"")]
+        assert "\n\n".join([read.line, *read.remarks, *read.problems]) == export_text(tried, values, language)
+        assert (read.columns, read.rows, read.values) == (export_headers(values, language), export_lines(tried, values, language), ())
+        assert [read.columns[n] for n in read.numbers] == [strings["exact_meaning:quantity"], strings["exact_meaning:unit_price"]]
+    pointed = values | {"export_decimal_comma": False}
+    wrong = export_reading(export_trial(sample, pointed, "nl"), pointed, "nl")
+    assert list(wrong.problems) == [NL["exact_problem:convention_comma"].format(column="\"Prijs\"")] and wrong.line and wrong.rows
+    refused = export_trial(sample, values | {"export_columns": PLAIN_MAP}, "nl")              # no column "Aantal" in the file
+    assert export_reading(refused, values, "nl") == Reading(problems=refused.problems) and len(refused.problems) == 1
+
+
+def test_the_reading_of_an_export_of_articles_has_its_line_and_its_first_rows(tmp_path):
+    sample = articles_sample(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "op aanvraag"]])
+    for language in STRINGS:
+        tried = articles_trial(sample, ARTICLES_SAVED, language)
+        read = articles_reading(tried, ARTICLES_SAVED, language)
+        assert read == Reading(line=articles_text(tried, language), columns=articles_headers(ARTICLES_SAVED, language), problems=[],
+                               rows=articles_rows(tried, ARTICLES_SAVED, language), numbers=(2,))
+    pointed = ARTICLES_SAVED | {"article_decimal_comma": False}
+    wrong = articles_reading(articles_trial(sample, pointed, "nl"), pointed, "nl")
+    assert list(wrong.problems) == [NL["exact_problem:convention_comma"].format(column="\"Inkoopprijs\"")] and wrong.line and wrong.rows
+    refused = articles_trial(sample, ARTICLES_SAVED | {"article_columns": {"item_code": "Code", "price": "Inkoopprijs"}}, "nl")
+    assert articles_reading(refused, ARTICLES_SAVED, "nl") == Reading(problems=refused.problems) and len(refused.problems) == 1
+
+
+def test_a_sample_read_once_is_judged_in_each_language(tmp_path):
+    """The file is read once (export_read, articles_read) and judged in each language from that read: the same trial as one made for the
+    language alone, a refusal of the reader included. A file that cannot be opened raises its OSError."""
+    values = export_from_form(EXPORT_NL_FORM, "nl")[0]
+    missing = values | {"export_columns": {"po_number": "Bestelling", "item_code": "Artikel"}}
+    articles = articles_sample(tmp_path / "artikelen.csv", [["KM-1001", "Slang", "12,50"]])
+    for language in STRINGS:
+        for settings in (values, missing):
+            assert export_judged(export_read(EXPORT_NL, settings), settings, language) == export_trial(EXPORT_NL, settings, language)
+        for settings in (ARTICLES_SAVED, {"article_columns": {"item_code": "Code", "price": "Prijs"}, "article_decimal_comma": True}):
+            assert articles_judged(articles_read(articles, settings), settings, language) == articles_trial(articles, settings, language)
+    for read, settings in ((export_read, values), (articles_read, ARTICLES_SAVED)):
+        with pytest.raises(OSError):
+            read(tmp_path / "weg.csv", settings)
+
+
+def test_the_last_read_of_a_sample_is_kept_for_the_same_file_and_the_same_settings(tmp_path):
+    """"Testen", "opslaan" and what the page draws of them ask for the same reading: the file is read once, also when two ask at the same
+    time. Another file, a changed file and other settings are read again, and nothing is kept of a file that cannot be opened."""
+    from concurrent.futures import ThreadPoolExecutor
+    from time import sleep
+    reads = []
+
+    def slow(path: Path, values: dict) -> str:
+        reads.append((path.name, dict(values)))
+        sleep(0.05)
+        return path.read_text(encoding="utf-8")
+
+    sample, other, kept = tmp_path / "a.csv", tmp_path / "b.csv", LastRead(slow)
+    sample.write_text("een", encoding="utf-8"), other.write_text("twee", encoding="utf-8")
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(lambda _: kept(str(sample), {"tick": True}), range(4))) == ["een"] * 4
+    assert reads == [("a.csv", {"tick": True})]
+    assert kept(sample, {"tick": False}) == "een" and kept(other, {"tick": False}) == "twee" and len(reads) == 3
+    other.write_text("twee en meer", encoding="utf-8")
+    assert kept(other, {"tick": False}) == "twee en meer" and len(reads) == 4
+    with pytest.raises(OSError):
+        kept(tmp_path / "weg.csv", {})
+    assert kept(other, {"tick": False}) == "twee en meer" and len(reads) == 4
+
+
+def test_the_columns_at_fault_are_those_without_a_meaning_a_first_same_and_the_doubled_ones():
+    """The words of the title row whose choice the form refuses, by their place from 1, so that each gets its red edge."""
+    words = ANDERS_FORM["title_row"]
+    assert columns_at_fault(words, ANDERS_MEANINGS) == []
+    assert columns_at_fault(words, [None] * SLOTS) == list(range(1, len(words) + 1)) == columns_at_fault(words, [])
+    changed = list(ANDERS_MEANINGS)
+    changed[0], changed[3] = "same", changed[2]                                                # the first belongs to no column; one field twice
+    assert columns_at_fault(words, changed) == [1, 3, 4]
+    assert columns_at_fault(words, ["skip"] * len(words)) == [] == columns_at_fault([], [None])      # no item code: no word is at fault

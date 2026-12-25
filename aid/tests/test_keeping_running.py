@@ -13,7 +13,8 @@ import pytest
 from aid import alerts, portable, runner, start, support
 from aid.review import attention, extras, ready, status
 from aid.review.i18n import STRINGS
-from aid.settings import keep_last_working, load_settings
+from aid.review.layout import both
+from aid.settings import LAST_WORKING, keep_last_working, load_settings
 from aid.sources import microsoft_mail as mm
 from aid.tests.conftest import SETTINGS
 
@@ -206,7 +207,7 @@ def test_a_held_file_is_read_again_at_the_next_pass(tmp_path, monkeypatch):
 SEND_CASES = [({"send_via": "smtp", "smtp_host": "mail.example.com", "smtp_user": "aid@example.com"}, {}, "attention", "AID_MAIL_PASSWORD"),
               ({"send_via": "auto", "smtp_host": "mail.example.com", "smtp_user": None}, {"AID_MAIL_PASSWORD": "made-up"}, "attention", "smtp_user"),
               ({"send_via": "smtp", "smtp_host": "mail.example.com", "smtp_user": "aid@example.com"}, {"AID_MAIL_PASSWORD": "made-up"}, "done", ""),
-              ({"send_via": "auto", "smtp_host": None}, {}, "attention", "Postvak en AI")]
+              ({"send_via": "auto", "smtp_host": None}, {}, "attention", "geen postvak gekoppeld")]
 
 
 @pytest.mark.parametrize("values, environ, tone, names", SEND_CASES)
@@ -217,7 +218,7 @@ def test_the_line_about_sending_follows_the_route_of_the_mailer(monkeypatch, val
     held = SETTINGS.model_copy(update=values | {"mail_folder": None})
     facts = ready.Facts(None, False, datetime(2026, 12, 22, 9, 0))
     (line,) = [line for line in ready.lines(held, None, facts, NL) if line.key == "send"]
-    assert line.tone == tone and names in line.detail and extras.sends(held) is (tone == "done")
+    assert line.tone == tone and names in line.detail and line.place == "koppelingen" and extras.sends(held) is (tone == "done")
 
 
 # --- 4. the folder for orders ---
@@ -284,6 +285,81 @@ def test_the_answer_of_a_restore_says_from_when_and_stays_in_sight(tmp_path, mad
     assert named(page, "restore_shown")("nl", "")[0]["visible"] is False
 
 
+def test_the_answer_of_a_restore_goes_with_the_language_of_the_page(tmp_path, madeup_out, monkeypatch):
+    """It stays above the sections until the page is opened again, so it stood in Dutch over the English settings."""
+    from aid.review import setup_pages
+    from aid.tests.test_extras_tab import named, tab
+    path, page, _ = tab(tmp_path, madeup_out)
+    slipped(path)
+
+    def said(key: str, **values) -> str:
+        return f'<span class="ia-both">{both(key, **values)}</span>'
+    assert named(page, "restore_pressed")("nl")[0]["value"] == said("settings_restored", when="21-12-2026 16:05")
+    (path.parent / LAST_WORKING).unlink()
+    assert setup_pages.restore_press(path) == (said("settings_restore_none"), False)
+
+    def held(_path):
+        raise PermissionError("held by another program")
+    (path.parent / LAST_WORKING).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(setup_pages, "restore_last_working", held)
+    assert setup_pages.restore_press(path) == (said("settings_restore_failed", code="PermissionError"), False)
+
+
+def test_after_a_restore_the_list_the_bar_and_the_verdict_are_read_again_at_once(tmp_path, madeup_out):
+    """The restore is one of the events after which the words of the list, the foot of the bar and "Stand van de assistent" are read
+    again, as they are after a save: no place says "Fout in instellingen" once the file reads."""
+    from aid.tests.test_extras_tab import named, tab
+    path, page, _ = tab(tmp_path, madeup_out)
+    [restored] = [event for event in page.fns.values() if getattr(event.fn, "__name__", "") == "restore_pressed"]
+    after = {getattr(event.fn, "__name__", "") for event in page.fns.values() if event.trigger_after == restored._id}
+    assert {"rail_filled", "bar_filled", "assistant_shown"} <= after
+    slipped(path)
+    assert NL["assistant_word:slip"] in str(named(page, "assistant_status_shown")("nl"))
+    named(page, "restore_pressed")("nl")
+    assert NL["assistant_word:slip"] not in str(named(page, "assistant_status_shown")("nl"))
+
+
+def test_the_notice_of_a_slip_is_one_band_with_its_line_its_button_and_its_answer():
+    """The line of a file that cannot be read stands at the left of the band and the button that puts the last working version back at its
+    end, above the list and the section, which keep the rest of the height. The band takes no room while there is nothing to say; after the press
+    the answer is the band, in the tone of what was done. In a narrow page the button stands under the line."""
+    from aid.review import setup_css
+    from aid.tests.css_rules import rule
+    css, page = setup_css.SETUP_CSS, ".page-tabs > .tabitem > .column:has(> {})"
+    for shown in ("#settings-file-line .prose p", "#settings-restore-row"):
+        whole = rule(css, page.format(shown))
+        assert (whole["display"], whole["height"]) == ("grid", "100%") and whole["grid-template"].startswith('"line act" auto "all all" minmax(0, 1fr)')
+        assert rule(css, page.format(shown) + " > #settings-sections")["grid-area"] == "all"
+        assert rule(css, page.format(shown), "(max-width: 1099.98px)") == {
+            "grid-template": '"line" auto "act" auto "all" 1fr / minmax(0, 1fr)', "flex-shrink": "0", "height": "auto", "min-height": "100%"}      # the page of a tab scrolls there
+    line, row = rule(css, "#settings-file-line"), rule(css, "#settings-restore-row")
+    assert (line["grid-area"], row["grid-area"]) == ("line", "act") and line["background"] == row["background"] == "var(--ia-problem-tint)"
+    for part in ("#settings-file-line", "#settings-restore-row"):
+        assert rule(css, part, "(forced-colors: active)") == {"border-bottom": "1px solid CanvasText"}           # its ground is not drawn there
+    assert rule(css, "#settings-file-line:not(:has(.prose p))") == {"display": "none"}
+    assert rule(css, "#settings-file-line:not(:has(.prose p)) + #settings-restore-row")["grid-area"] == "1 / 1 / auto / -1"
+    assert rule(css, "#settings-restore-row:has(> .tone-done)") == {"background": "var(--ia-done-tint)"}
+    # the handler of the page writes the line in bold, which has a colour of its own in the page's shared rules, as the text has a width
+    text = rule(css, "#settings-file-line .prose p")
+    assert (text["color"], text["max-width"]) == ("var(--ia-ink)", "none") and rule(css, "#settings-file-line .prose strong")["color"] == "inherit"
+
+
+def test_a_slip_without_a_copy_to_put_back_says_who_helps(tmp_path, madeup_out):
+    """While the page holds a copy the button stands in the notice, so the line only says what is wrong and what still works. Without a copy
+    there is no button, and the line says who to tell."""
+    from aid.settings import LAST_WORKING
+    from aid.tests.test_extras_tab import named, tab
+    path, page, _ = tab(tmp_path, madeup_out, help_contact=None)
+    slipped(path)
+    line = named(page, "buyer_opened")("nl")
+    assert "Het instellingenbestand kan niet worden gelezen: regel " in str(line) and "Geef dit door" not in str(line)
+    path.with_name(LAST_WORKING).unlink()
+    line = named(page, "buyer_opened")("nl")
+    assert "Opslaan kan pas weer na herstel. Geef dit door aan " in str(line)
+    row, button, _ = named(page, "restore_shown")("nl", "")
+    assert row["visible"] is False and button["visible"] is False
+
+
 # --- 6. the highest amount of freight ---
 
 @pytest.mark.parametrize("typed, stored", [("50", "50"), ("50,5", "50.5"), ("1000", "1000"), ("1000,00", "1000.00"), ("", None)])
@@ -309,9 +385,9 @@ def test_a_pc_that_cannot_reach_microsoft_is_told_to_look_at_its_internet(error)
 
 def test_the_row_about_starting_with_windows_has_no_button():
     facts = ready.Facts(None, False, datetime(2026, 12, 22, 9, 0))
-    html = ready.html(ready.lines(SETTINGS, None, facts, NL), NL)
-    row = html[html.index(NL["ready_row:autostart"]):].split("ia-status-row")[0]
-    assert "<button" not in row and html.count("<button") >= 5
+    page = ready.html({language: ready.lines(SETTINGS, None, facts, strings) for language, strings in STRINGS.items()}).split('class="ia-ready-page"')[1]
+    row = page[page.index(NL["ready_row:autostart"]):].split('<div class="ia-fact ')[0]
+    assert "<button" not in row and page.count("<button") >= 5
 
 
 def test_the_notes_of_the_first_digest_name_the_helper(tmp_path):

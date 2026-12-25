@@ -1,13 +1,14 @@
-"""What the aid already did in a case, for one short block above the points (point 5 of the facts round).
+"""What the aid already did in a case, in quiet lines above the points (point 5 of the facts round).
 
-The block holds, only when there is something to say: the changes the run already prepared (a price within the threshold, a date within the
-lead time), the questions it already sent, each with its day, address, the lines and the working days the supplier has; a reminder, and the
-request to the approver, each with its day and address; a message that came back, with the address and the cause the delivery report gives;
-a silence, with the question; and, for a reply, the question it answers (that of the reminder when it answers a reminder). A
-point whose line has a question that is still open says so when the buyer chooses "Vragen" (open_since). The records are read as they are:
-the result of the run, the write log, messages/sent.jsonl, the delivery reports in messages/bounces and the replies in messages/replies. A
-record, or a line of messages/sent.jsonl, that cannot be read leaves its own line out and no other. Everything is plain text; the page
-escapes it. Nothing here changes a close, a wait, the digest or what is sent."""
+They are there only when there is something to say: the changes the run already prepared (a price within the threshold, a date within the
+lead time, a new line of freight or packing), the questions it already sent, each with its day, address and lines and, while no reply came,
+the working days the supplier has; a reminder, and the request to the approver, each with its day and address. A message that came back, with
+the address and the cause the delivery report gives, and a silence, with its question, are the reason of a point of their own and stand in
+that point (point_reason); the question that a reply answers stands with the reply (aid/review/page.py). A point whose line has a question
+that is still open says so when the buyer chooses "Vragen" (open_since). The records are read as they are: the result of the run, the write
+log, messages/sent.jsonl, the delivery reports in messages/bounces and the replies in messages/replies. A record, or a line of
+messages/sent.jsonl, that cannot be read leaves its own line out and no other. Everything is plain text; the page escapes it. Nothing here
+changes a close, a wait, the digest or what is sent."""
 import json
 import re
 from email import policy
@@ -18,12 +19,13 @@ from aid.execution.writer import WriteLog
 from aid.linked_follow import CONFIRMED_ELSEWHERE
 from aid.messaging import BOUNCES, ESCALATED_FILE, MESSAGES, REAPPROVAL, REMINDER, REPLIES, SENT_FILE, outstanding_questions
 from aid.messaging.sentences import asked_templates
-from aid.review.effects import WRITES, Situation
+from aid.pipeline import UNADDRESSED
+from aid.review.effects import WRITES, Situation, _value
 from aid.review.facts_data import CaseData
 from aid.review.size_facts import day_words
 
 _STATUS = re.compile(r"^Status:\s*(\d\.\d+\.\d+)", re.MULTILINE)
-_VALUE_KINDS = (*WRITES.values(), "article_price")
+_VALUE_KINDS = (*WRITES.values(), "article_price", "po_line_add")
 
 
 def _sent(data: CaseData) -> list[dict]:
@@ -128,6 +130,10 @@ def done_lines(data: CaseData, strings: dict[str, str], language: str) -> list[s
         pass
     for entry in data.result.write_entries:
         if entry.op.kind in _VALUE_KINDS and entry.status in ("prepared", "done") and entry.entry_id not in undone and entry.rule_id != "B01":
+            if entry.op.kind == "po_line_add":
+                lines.append(strings["done_added"].format(description=entry.op.description or strings["other_field:po_line_add"],
+                                                          amount=_value(entry.new, "po_line_add", language)))
+                continue
             kind = strings[f"other_field:{entry.op.kind}"].lower()
             where = f"{strings['line_word']} {entry.op.line_id}" if entry.op.line_id else strings["article_word"] + f" {entry.op.article_code}"
             old, new = (day_words(v, language) if entry.op.kind == "po_line_date" else v.replace(".", "," if language == "nl" else ".")
@@ -135,32 +141,43 @@ def done_lines(data: CaseData, strings: dict[str, str], language: str) -> list[s
             lines.append(strings["done_change"].format(kind=kind, where=where, old=old, new=new))
     sent = {record["message_id"]: record for record in _sent(data)}
     days = wait_days(data.case)
-    supplier = data.result.supplier or ""
-    items = data.items
-    bounced = {item.question for item, _ in items.values() if item.question and item.reason == "message bounced"}
-    elsewhere = _answered_elsewhere(data)
+    own = {item.question for item, _ in data.items.values() if item.question and _says_itself(item.reason)}
+    over = _answered_elsewhere(data).union(_answered(data, sent))
     for message_id, record in sent.items():
         address, day = (record.get("to") or ["?"])[0], _day(str(record.get("sent_at", "")))
         if record.get("template") in (REAPPROVAL, REMINDER):
             lines.append(strings["done_reapproval" if record["template"] == REAPPROVAL else "done_reminded"].format(address=address, day=day))
             continue
-        what = _what(data, record, strings)
-        if message_id in bounced:
-            code, words = _bounce_cause(data, message_id)
-            cause = " ".join(part for part in (code, words) if part)
-            lines.append(strings["done_bounced"].format(address=address, cause=cause or strings["done_no_cause"]))
-        elif any(item.question == message_id and item.reason.startswith("no answer in") for item, _ in items.values()):
-            lines.append(strings["done_silent"].format(day=day, address=address, what=what))
-        else:
-            tail = strings["done_wait"].format(n=days) if days is not None and message_id not in elsewhere else ""
-            lines.append(strings["done_asked"].format(supplier=supplier or strings["done_supplier"], day=day, address=address, what=what, wait=tail))
-    for message_id in _answered(data, sent):
-        lines.append(strings["done_answers"].format(day=_day(str(sent[message_id].get("sent_at", ""))), what=_what(data, sent[message_id], strings)))
+        if message_id not in own:
+            tail = strings["done_wait"].format(n=days) if days is not None and message_id not in over else ""
+            lines.append(strings["done_asked"].format(day=day, address=address, what=_what(data, record, strings), wait=tail))
     for record in data.result.messages:
         status = str(record.get("status", ""))
+        if status == f"not sent ({UNADDRESSED})" and any(item.reason == UNADDRESSED for item, _ in data.items.values()):
+            continue                                                       # a point says it, with the field for the address
         if status.startswith("not sent (") and f"not_sent:{record.get('cause')}" in strings:      # a cause the page has words for
-            lines.append(strings["done_not_sent"].format(cause=strings[f"not_sent:{record.get('cause')}"]))
+            cause = strings[f"not_sent:{record.get('cause')}"].rstrip(".")
+            lines.append(strings["done_not_sent"].format(cause=cause[:1].lower() + cause[1:]))
     return list(dict.fromkeys(lines))
+
+
+def _says_itself(reason: str) -> bool:
+    """Whether a point is about a question that came back or got no answer, so that the point says it and no line above the points."""
+    return reason == "message bounced" or reason.startswith("no answer in")
+
+
+def point_reason(data: CaseData, item_id: str, strings: dict[str, str]) -> str:
+    """What the point of a question that came back says, with the address and the cause of the delivery report, and that of a question
+    without an answer, with its day, its address and what it was about; "" for any other point and for a question that no record holds."""
+    item = data.items[item_id][0]
+    record = next((one for one in _sent(data) if one["message_id"] == item.question), None) if _says_itself(item.reason) else None
+    if record is None:
+        return ""
+    address = (record.get("to") or ["?"])[0]
+    if item.reason != "message bounced":
+        return strings["done_silent"].format(day=_day(str(record.get("sent_at", ""))), address=address, what=_what(data, record, strings))
+    cause = " ".join(part for part in _bounce_cause(data, item.question) if part)
+    return strings["done_bounced"].format(address=address, cause=cause.rstrip(" .") or strings["done_no_cause"])
 
 
 def open_since(data: CaseData, item_id: str) -> str | None:

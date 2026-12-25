@@ -1071,8 +1071,8 @@ def test_an_older_document_that_holds_the_same_values_has_its_own_words(world):
     world.run()
     line = [line for line in world.intake() if line["outcome"] == "older"]
     assert [line_["detail"] for line_ in line] == [newer]
-    assert shown(line[0], "nl") == f"Een nieuwere bevestiging was al verwerkt (zaak {newer}). U hoeft met deze niets te doen."
-    assert shown(line[0], "en") == f"A newer confirmation was handled already (case {newer}). You need not do anything with this one."
+    assert shown(line[0], "nl") == "Niet gebruikt: een nieuwere bevestiging was al verwerkt. U hoeft er niets mee"
+    assert shown(line[0], "en") == "Not used: a newer confirmation was handled already. Nothing for you to do"
 
 
 def test_a_question_that_waits_to_be_sent_counts_as_asked(tmp_path, madeup_out):

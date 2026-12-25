@@ -1,89 +1,43 @@
 """The repairs of round 2's gate (plan of 4 December 2026, Task 6, step 3): what the two gate readers found on the merged page,
 each pinned here before its repair."""
 
-from aid.review import look
+from aid.review import look, view_case
 from aid.review.i18n import STRINGS
 from aid.tests.test_round2_frame import ONE_COLUMN, _rule
 
 
-def test_at_200_percent_the_close_bar_is_one_low_line_and_the_strip_one_row():
+def test_at_200_percent_the_close_bar_is_one_low_line():
     """Gate reader 1, must-fix: at 200 percent zoom (a window of 683 x 384) the sticky foot of the decision panel was 98 px high,
-    a quarter of the window, and on the first view of a case it covered the whole case list; the strip above took three lines.
-    Below 1100 px the close bar is one low line: the button beside the line of what is left, which wraps under it only when it
-    must, with 6 px of padding and a button of 36 px; and the strip is one row that scrolls sideways, its words and its problem
-    on one line, the button "Stand van de assistent openen" beside them. The rules name the panel and the bar by two ids, so that
-    they outrank the bar's own rule of the wide window."""
-    css = look.REVIEW_CSS
-    bar = _rule(css, "#review-panel #review-close", ONE_COLUMN)
+    a quarter of the window, and on the first view of a case it covered the whole case list.
+    In one column the close bar is one low line: the button of 36 px with 6 px of padding, and beside it the two lines of what is left
+    and of what the close does, together as high as the button."""
+    css = view_case.CSS
+    bar = _rule(css, "#review-close", ONE_COLUMN)
     assert (bar["flex-direction"], bar["flex-wrap"], bar["align-items"]) == ("row", "wrap", "center")
-    assert bar["padding"] == "6px 12px"
-    buttons = _rule(css, "#review-panel #review-close > .row:first-child", ONE_COLUMN)
+    assert bar["padding"] == "6px 20px"
+    buttons = _rule(css, "#review-close > .row:first-child", ONE_COLUMN)
     assert (buttons["flex"], buttons["width"]) == ("none", "auto")
-    assert _rule(css, "#review-panel #review-close > .row > button", ONE_COLUMN)["min-height"] == "36px"
-    left = _rule(css, "#review-panel #review-left", ONE_COLUMN)
-    assert (left["flex"], left["min-width"]) == ("1 1 160px", "0")
-    answer = _rule(css, "#review-panel #review-answer-row", ONE_COLUMN)
-    assert answer["flex-basis"] == "100%"                    # the answer of a close takes its own line
-    frame = look.FRAME_CSS
-    row = _rule(frame, "#review-strip-row", ONE_COLUMN)
-    assert (row["flex-wrap"], row["min-height"]) == ("nowrap", "0")
-    strip = _rule(frame, "#review-strip", ONE_COLUMN)
-    assert (strip["flex"], strip["min-width"]) == ("1 1 0", "0")
-    # the page library keeps a block from scrolling by a style of its own, so the strip's inner box scrolls
-    assert _rule(frame, "#review-strip > .html-container", ONE_COLUMN)["overflow-x"] == "auto"
-    for part in ("#review-strip .strip", "#review-strip .ia-strip-words"):
-        assert _rule(frame, part, ONE_COLUMN)["flex-wrap"] == "nowrap", part
-    assert _rule(frame, "#review-strip .ia-strip-word.ia-strip-problem", ONE_COLUMN)["white-space"] == "nowrap"
-
-
-TIGHT = "(max-width: 1365.98px)"
-SECTIONS = "#settings-sections#settings-sections"
-
-
-def test_at_1280_x_720_the_rules_and_the_overview_of_exact_end_in_the_window():
-    """Gate reader 1, should-fix: at 1280 x 720 the overview of "Koppeling met Exact" was 744 to 748 px high, and "Uw regels" in
-    English 728 to 730 px, while design section 9 asks for a window of 1280 x 720 "as at 1366, a little tighter". The rule rows
-    that ran on were those whose help wrapped to three lines (the name under the messages, the time of the digest): below 1366 px
-    the column of the unit gives 56 px to the help (236 px label, 84 px field, 156 px unit), so that the help, not the label,
-    keeps its lines; and the rows of the overview of Exact stand 2 px apart, its subheads 8 px above."""
-    css = look.COMPACT_CSS
-    assert _rule(css, f"{SECTIONS} #rules-compact", TIGHT)["--ia-cols"] == "236px 84px 156px minmax(0, 1fr)"
-    # after the rules of the wide window, which they must outrank at the same weight, and above 1200 px, where a rule row is drawn
-    # as round 1 drew it; the digest's own row takes the label column of the other rows (its rule with :has outweighed the old one)
-    late = "(min-width: 1200px) and (max-width: 1365.98px)"
-    assert css.rindex(f"@media {late}") > css.rindex("#exact-block .ia-status-row { padding: 4px 0;")
-    digest = _rule(css, f"{SECTIONS} #rules-digest-row > .form:has(fieldset) > fieldset.block.ia-row", late)
-    assert digest["grid-template-columns"] == "236px max-content max-content"
-    assert _rule(css, f"{SECTIONS} #exact-block .ia-status-row", late)["padding"] == "2px 0"
-    assert _rule(css, f"{SECTIONS} #exact-block .ia-exact-subhead", late)["margin"] == "8px 0 2px"
-
-
-def test_the_compact_short_lines_keep_to_twelve_words():
-    """Design section 10: a short help line stays twelve words or fewer. Gate reader 2 counted 14 and 17 words in the one-line
-    intros of "Postvak en AI" and "Koppeling met Exact"; and the time's line of the digest said "Bij de eerste ronde vanaf deze
-    tijd.", which did not say whose round. Both languages."""
-    from aid.review.i18n import STRINGS
-    for code in ("nl", "en"):
-        for key in ("compact_mail_intro", "compact_exact_intro", "compact_look", "compact_time"):
-            assert len(STRINGS[code][key].split()) <= 12, (code, key)
-    assert STRINGS["nl"]["compact_time"] == "Komt met de eerste ronde van de assistent daarna."
-    assert STRINGS["en"]["compact_time"] == "Comes with the assistant's first round after it."
+    assert _rule(css, "#review-close > .row:first-child > button")["min-height"] == "36px"
+    told = _rule(css, "#review-close > #review-told", ONE_COLUMN)
+    assert (told["flex"], told["min-width"], told["margin"]) == ("1 1 0", "0", "0") and _rule(css, "#review-told")["height"] == "36px"
+    assert _rule(css, "#review-case + #review-close > #review-answer-row", ONE_COLUMN) == told       # a short answer of a press in the same place
+    longer = _rule(css, '#review-case + #review-close[data-said="long"] > #review-answer-row', ONE_COLUMN)
+    assert longer["flex"] == "1 0 100%"                      # and one that is longer than two lines on lines of its own
 
 
 def test_an_open_comparison_takes_the_place_of_the_documents():
-    """Gate reader 1, should-fix: opening the fold "Vergelijking" kept the page at 768 px but squeezed both document frames to
-    about 120 to 160 px, so that only their heads showed and neither document could be read beside the lists; and the tool row of
-    the page library's table stood as an empty band of about 30 px between a list's heading and its table. While the fold is open it takes the place of the
-    documents (its head, which closes it, is the way back), filling the column and scrolling inside itself; and a table's tool row
-    stands over the table's top right corner, taking no room of its own."""
-    css = look.REVIEW_CSS
-    open_fold = "#review-docs:has(#review-comparison > button.open) #review-documents"
-    assert _rule(css, open_fold) == {"display": "none"}
-    fold = _rule(css, "#review-docs #review-comparison:has(> button.open)")
-    assert (fold["flex"], fold["max-height"], fold["min-height"]) == ("1 1 0", "none", "0")
-    assert _rule(css, "#review-comparison .table-container")["position"] == "relative"
-    tools = _rule(css, "#review-comparison .table-container > .header-row")
-    assert (tools["position"], tools["top"], tools["right"]) == ("absolute", "0", "0")
+    """Gate reader 1, should-fix: the comparison open under the documents kept the page at 768 px but squeezed both document frames to
+    about 120 to 160 px, so that only their heads showed and neither document could be read beside it. The comparison takes the
+    place of the documents once the buyer chooses it (the switch above both is the way back), and for a case that has no pages to
+    show beside it (a cart), filling the column and scrolling inside itself."""
+    css = view_case.CSS
+    assert _rule(css, "#review-compare")["display"] == "none"
+    for shown in ('#review-evidence[data-view="comparison"] #review-compare:has(.case-compare)', "#review-evidence:has(.is-only) #review-compare"):
+        assert _rule(css, shown) == {"display": "flex"}
+    for shown in ('#review-evidence[data-view="comparison"]:has(.case-compare)', "#review-evidence:has(.is-only)"):
+        assert _rule(css, f"{shown} #review-documents") == {"display": "none"}
+    table = _rule(css, ".case-scroll")
+    assert (table["flex"], table["min-height"], table["overflow"]) == ("1 1 0", "0", "auto")
 
 
 def test_a_case_that_left_the_list_offers_no_decision_and_no_close():
@@ -93,82 +47,71 @@ def test_a_case_that_left_the_list_offers_no_decision_and_no_close():
     choice, no note under it, no state word, no close and no line of what is left; and the chosen label of the list is brought
     above the list's fade again when it grows or is pushed down (a case that left the list takes a third line, and its heading
     may come in a later answer than its label), not only when it changes its place among the labels."""
-    css = look.REVIEW_CSS
     gone = "#review-panel:has(#review-gone .prose p)"
-    for part in (".decision-row fieldset", ".decision-row .decision-foot", ".ia-point-state", "#review-close > .row:first-child",
-                 "#review-left"):
-        assert _rule(css, f"{gone} {part}") == {"display": "none"}, part
+    for part in (".decision-row fieldset", ".decision-row .decision-foot", ".case-effects", ".ia-point-state", "#review-close > .row:first-child",
+                 "#review-close > #review-told", "#review-case-recheck", "#review-again"):
+        assert _rule(view_case.CSS, f"{gone} {part}") == {"display": "none"}, part
     script = look._REVIEW_JS
     place = script[script.index("const place ="):script.index("const moved")]
     assert "chosen.offsetTop" in place and "chosen.offsetHeight" in place
     assert "observe(document.body, { childList: true, subtree: true, characterData: true," in script
 
 
-def test_a_document_frame_names_its_pages_and_fades_when_it_runs_on():
+def test_a_document_frame_names_its_pages():
     """Gate reader 1, should-fix: a supplier's document of five pages looked exactly like one of one page (the frame showed only
     "Document van de leverancier"), so a buyer could not tell that four more pages follow. Design section 6 asks for the page
     count in the frame's title row. The page's script counts the pages of each document frame and writes the words of the page's
-    language ("1 pagina", "5 pagina's"; "1 page", "5 pages") on the frame's label, which the style rules show after its name, and
-    marks a frame whose pages run on under it, which then fades out over its last 28 px as ia-fade does."""
+    language ("1 pagina", "5 pagina's"; "1 page", "5 pages") on the frame's label, which the style rules show after its name."""
     from aid.review.i18n import STRINGS
     assert (STRINGS["nl"]["review_pages_one"], STRINGS["nl"]["review_pages"]) == ("1 pagina", "{n} pagina's")
     assert (STRINGS["en"]["review_pages_one"], STRINGS["en"]["review_pages"]) == ("1 page", "{n} pages")
     script = look._REVIEW_JS
-    for needed in ("#review-documents .doc-view", ".gallery-item", "dataset.pages", "dataset.runsOn", "\"{n} pagina's\"",
-                   '"{n} pages"'):
+    for needed in ("#review-documents .doc-view", ".gallery-item", "dataset.pages", "\"{n} pagina's\"", '"{n} pages"'):
         assert needed in script, needed
-    css = look.REVIEW_CSS
-    named = _rule(css, "#review-documents .doc-view > label[data-pages]::after")
-    assert named["content"] == '" · " attr(data-pages)' and named["color"] == "var(--ia-muted)"
-    faded = _rule(css, '#review-documents .doc-view .grid-wrap[data-runs-on="1"]')
-    assert faded["mask-image"] == "linear-gradient(to bottom, var(--ia-ink) calc(100% - 28px), transparent)"
+    named = _rule(view_case.CSS, "#review-documents .doc-view > label[data-pages]::after")
+    assert named["content"] == "attr(data-pages)" and named["color"] == "var(--ia-muted)"
 
 
-def test_points_on_one_line_each_get_their_disc_side_by_side():
-    """Gate reader 1, should-fix: where several points sit on one line of a document (a price and a date on one line are common),
-    only the first point's disc was drawn, so points 2 and on could not be found on the documents. Each point of a line gets its
-    own disc in the page's left margin, side by side from the left in the order of their numbers, 2 pixels apart, the last one
-    where a single disc stands; as many as the margin holds, the first numbers first."""
+def test_the_points_on_one_line_stand_in_one_disc_beside_it():
+    """Gate reader 1, should-fix: where several points sit on one line of a document (a price and a date on one line are common), only the
+    first point's disc was drawn, so points 2 and on could not be found on the documents. Discs side by side were the first answer; but the
+    page shows its document from just before its ink on, so that of four points on one line only the last disc was in sight. One disc holds
+    the numbers of all points of the line ("1-4", "1, 3-5"), as wide as they need, and ends where a disc of one number ends; a margin too
+    narrow for that has the disc of the first number alone."""
     import math
 
     from PIL import Image, ImageChops, ImageColor
 
     from aid.review.app import LineMark
-    from aid.review.page import NUMBER_DISC, _marked
+    from aid.review.page import MARK_PAD, NUMBER_DISC, NUMBER_ROOM, _marked, _numbered
 
+    assert [_numbered(points) for points in ([1], [1, 2], [1, 2, 3, 4], [1, 3, 4, 5], [2, 9])] == ["1", "1-2", "1-4", "1, 3-5", "2, 9"]
     edge, white = ImageColor.getrgb(look.TONES["attention"].mark), (255, 255, 255)
     blank = Image.new("RGB", (400, 200), white)
     box = (100.0, 100.0, 300.0, 112.0)
-    middle = round((box[1] + box[3]) / 2)
-    single_centre = math.floor(box[0]) - 3 - 12                 # where one disc stands (test_p25_review)
+    middle, half = round((box[1] + box[3]) / 2), NUMBER_DISC // 2
+    right = math.floor(box[0]) - MARK_PAD - NUMBER_ROOM + NUMBER_DISC            # where the disc of one number ends (test_p25_review)
     marks = [LineMark(page=1, box=box, item_id=f"RI{n}", number=n) for n in (1, 2, 3)]
-    [three] = _marked([blank], marks)
-    [one] = _marked([blank], marks[:1])
-    step = NUMBER_DISC + 2
-    for at in range(3):                                         # discs at the single place and two steps to its left
-        assert three.getpixel((single_centre - at * step - 6, middle)) == edge, at
+    [one], [three], [again] = _marked([blank], marks[:1]), _marked([blank], marks), _marked([blank], [marks[2], marks[0], marks[1], marks[0]])
+    assert three.tobytes() == again.tobytes()                                    # each number once, in its order, whatever the order of the rows
+    row = [three.getpixel((x, middle - half + 2)) == edge for x in range(right + 2)]            # a line of pixels above the digits
+    assert row.count(True) > NUMBER_DISC // 2 + 5 and True not in row[right + 1:]
+    assert all(row[row.index(True):len(row) - row[::-1].index(True)])                          # one shape without a gap
     changed = ImageChops.difference(three, one).getbbox()
-    assert changed is not None and changed[0] >= single_centre - 2 * step - 8 and changed[2] <= single_centre + 8 + 1
-    # in the order of their numbers, the last where a single disc stands: another last number changes only that disc
-    [last_other] = _marked([blank], marks[:2] + [marks[2].model_copy(update={"number": 7})])
-    differs = ImageChops.difference(three, last_other).getbbox()
-    assert differs is not None and single_centre - 9 <= differs[0] and differs[2] <= single_centre + 9
-    tight = (45.0, 100.0, 300.0, 112.0)                         # room for two discs only: 1 and 2 are drawn, at their places
-    [two_room] = _marked([blank], [mark.model_copy(update={"box": tight}) for mark in marks])
-    two_centre = math.floor(tight[0]) - 3 - 12
-    assert two_room.getpixel((two_centre - 6, middle)) == edge and two_room.getpixel((two_centre - step - 6, middle)) == edge
-    assert two_room.getpixel((two_centre - 2 * step - 6, middle)) == white
+    assert changed is not None and changed[0] < right - NUMBER_DISC and changed[2] <= right + 1 and middle - half <= changed[1] and changed[3] <= middle + half + 1
+    tight = (float(MARK_PAD + NUMBER_ROOM + 2), 100.0, 300.0, 112.0)             # room for the disc of one number
+    [narrow], [first] = (_marked([blank], [mark.model_copy(update={"box": tight}) for mark in some]) for some in (marks, marks[:1]))
+    assert narrow.tobytes() == first.tobytes()
 
 
 def test_the_confirmations_to_attach_stand_as_a_table(tmp_path, madeup_out):
     """Gate reader 1, should-fix: "Bevestigingen om bij te voegen" was still today's list of sentences ("04-12-2026: inkooporder
-    250114 (S14), bestand MU14_conf.pdf"), while design section 8 and the picture invoeren ask for a compact table. The section
-    keeps its heading and the line that counts them (today's Markdown, its handlers unchanged); under it a table drawn from the same
-    data (hand_list.confirmations_table) with the columns Datum, Inkooporder, Leverancier, Bestand and a note ("alleen bijvoegen:
-    er staat nog iets open", or the try-out's mark), every text escaped, "" when there is none. The new handler confirmations_drawn
-    draws it whenever the section's Markdown changes, without the queue, and the style rules leave the list of sentences out while
-    the table stands."""
-    from aid.review import hand_list
+    250114 (S14), bestand MU14_conf.pdf"), while the design asks for a table. The section's Markdown stays with its handlers, out of
+    sight, and a table drawn from the same data (hand_list.confirmation_table_rows, enter.attach_table) shows the confirmations with the
+    columns Inkooporder, Leverancier, Bestand, Datum and a note ("alleen bijvoegen: er staat nog iets open", or the try-out's mark),
+    every text escaped, "" when there is none. The handler confirmations_drawn draws it whenever the section's Markdown changes,
+    without the queue."""
+    from aid.review import enter, hand_list
     from aid.tests.test_round2_other_tabs import bound, heads_of
     from aid.tests.test_hand_tab import tab_page
 
@@ -176,25 +119,21 @@ def test_the_confirmations_to_attach_stand_as_a_table(tmp_path, madeup_out):
              {"date": "2026-12-03", "po_number": "250107", "file": "MU07_conf.pdf", "set_status": False, "case_id": "none-2"},
              {"date": "2026-12-03", "po_number": "250999", "file": "TRY_conf.pdf", "set_status": True, "case_id": "none-3",
               "tryout": True}]
-    for code, heads in (("nl", ["Datum", "Inkooporder", "Leverancier", "Bestand", "Opmerking"]),
-                        ("en", ["Date", "Purchase order", "Supplier", "File", "Note"])):
-        table = hand_list.confirmations_table(found, tmp_path, code)
-        assert heads_of(table) == heads
-        words = STRINGS[code]
-        assert table.count('<tr class="ia-conf-row">') == 3
-        assert "MU14&lt;conf&gt;.pdf" in table and "MU14<conf>" not in table
+    table = enter.attach_table({code: hand_list.confirmation_table_rows(found, tmp_path, code) for code in STRINGS})
+    assert heads_of(table) == ["Inkooporder", "Leverancier", "Bestand", "Datum", "Opmerking"]
+    assert heads_of(table, "en") == ["Purchase order", "Supplier", "File", "Date", "Note"]
+    assert table.count("<tr>") == 1 + 3                                                             # its head and a row each
+    assert "MU14&lt;conf&gt;.pdf" in table and "MU14<conf>" not in table and "04-12-2026" in table
+    for words in STRINGS.values():
         assert words["hand_attach_only"] in table and words["hand_confirmation_tryout"] in table
-        assert "04-12-2026" in table
-    assert hand_list.confirmations_table([], tmp_path, "nl") == ""
+    assert enter.attach_table({code: hand_list.confirmation_table_rows([], tmp_path, code) for code in STRINGS}) == ""
 
     page, prepared, d = tab_page(tmp_path, madeup_out)
     [listener] = bound(page, "confirmations_drawn")
     [markdown] = [b for b in page.blocks.values() if getattr(b, "elem_id", None) == "hand-confirmations"]
     [drawn] = [b for b in page.blocks.values() if getattr(b, "elem_id", None) == "hand-confirmations-table"]
     assert [(page.blocks[block], event) for block, event in listener.targets] == [(markdown, "change")]
-    assert listener.outputs == [drawn] and listener.queue is False
-    css = look.OTHER_CSS
-    assert _rule(css, "#hand-confirm-part:has(#hand-confirmations-table table) #hand-confirmations ul") == {"display": "none"}
+    assert listener.outputs == [drawn] and listener.queue is False and markdown.elem_classes == ["ia-hidden-carrier"]
 
 
 def test_a_short_word_shows_its_full_sentence_to_the_keyboard_and_a_screen_reader():
@@ -208,6 +147,5 @@ def test_a_short_word_shows_its_full_sentence_to_the_keyboard_and_a_screen_reade
     titles = script[script.index("const reviewLaidOut"):script.index("const box = document.getElementById('review-case-list')")]
     assert "setAttribute('aria-description', title)" in titles and "control.dataset.full = full" in titles
     assert "addEventListener('focusin', reviewLaidOut, true)" in script
-    css = look.REVIEW_CSS
-    shown = _rule(css, "#review-panel .decision-row fieldset[data-full]:has(input:focus-visible)::after")
+    shown = _rule(view_case.CSS, "#review-case .decision-row fieldset[data-full]:has(input:focus-visible)::after")
     assert (shown["content"], shown["display"], shown["color"]) == ("attr(data-full)", "block", "var(--ia-ink)")

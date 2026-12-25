@@ -4,6 +4,7 @@ import ast
 import itertools
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import get_args
@@ -157,19 +158,24 @@ LABELS = [  # (outcome, detail, Dutch, English): every outcome, and every reason
     ("answer", "250117_20261116T080000", "Antwoord van een leverancier bij de zaak gelegd", "A supplier's answer filed with its case"),
     ("recheck", "250101_20261112T090200", "Inkooporder 250101 is binnen: de wachtende zaak is opnieuw gecontroleerd",
      "Purchase order 250101 is in: the waiting case was checked again"),
-    ("reply_case", "250101_20261112T090200", "Bijlage van een antwoord gelezen als nieuwe bevestiging: zaak geopend voor inkooporder 250101",
-     "Attachment of an answer read as a new confirmation: case opened for purchase order 250101"),
+    ("reply_case", "250101_20261112T090200", "Nieuwe bevestiging uit een antwoord: zaak geopend voor inkooporder 250101",
+     "New confirmation from an answer: case opened for purchase order 250101"),
     ("reply_guess", "250101_20261112T090200",
-     "Bijlage van een antwoord gelezen als nieuwe bevestiging: zaak geopend op de inkooporder van de vraag (250101); kijk na of dat klopt",
-     "Attachment of an answer read as a new confirmation: case opened on the purchase order of the question (250101); check that this is right"),
-    ("older", "250101_20261112T090200", "Een nieuwere bevestiging was al verwerkt (zaak 250101_20261112T090200). U hoeft met deze niets te doen.",
-     "A newer confirmation was handled already (case 250101_20261112T090200). You need not do anything with this one."),
+     "Nieuwe bevestiging uit een antwoord: zaak geopend voor inkooporder 250101. Dat nummer komt uit uw vraag, niet uit de bijlage: kijk na of het klopt",
+     "New confirmation from an answer: case opened for purchase order 250101. That number comes from your question, not from the attachment: check that it is right"),
+    ("older", "250101_20261112T090200", "Niet gebruikt: een nieuwere bevestiging was al verwerkt. U hoeft er niets mee",
+     "Not used: a newer confirmation was handled already. Nothing for you to do"),
     ("withdrawn", "250101_20261112T090200 2",
-     "Inkooporder 250101: 2 voorbereide wijziging(en) is van de lijst In Exact invoeren gehaald, want deze bevestiging noemt de oude waarde weer",
-     "Purchase order 250101: 2 prepared change(s) taken off the list In Exact invoeren, because this confirmation names the old value again"),
-    ("replaced", "250101_20261112T090200",
-     "Nieuwere bevestiging voor inkooporder 250101 is binnen: deze zaak is vervangen en afgesloten, u hoeft er niets mee",
-     "A newer confirmation for purchase order 250101 is in: this case was replaced and closed, you need not do anything with it"),
+     "Inkooporder 250101: 2 wijzigingen van de lijst In Exact invoeren gehaald. Deze bevestiging noemt de oude waarde weer",
+     "Purchase order 250101: 2 changes taken off the list Enter in Exact. This confirmation names the old value again"),
+    ("withdrawn", "250101_20261112T090200 1 other",
+     "Inkooporder 250101: 1 wijziging van de lijst In Exact invoeren gehaald. Een nieuwere bevestiging noemt een andere waarde",
+     "Purchase order 250101: 1 change taken off the list Enter in Exact. A newer confirmation names another value"),
+    ("withdrawn", "250101_20261112T090200 1 charge",
+     "Inkooporder 250101: 1 wijziging van de lijst In Exact invoeren gehaald. Een nieuwere bevestiging noemt deze kosten niet, of een ander bedrag",
+     "Purchase order 250101: 1 change taken off the list Enter in Exact. A newer confirmation does not name these costs, or names another amount"),
+    ("replaced", "250101_20261112T090200", "Zaak van inkooporder 250101 vervangen door een nieuwere bevestiging. U hoeft er niets mee",
+     "Case of purchase order 250101 replaced by a newer confirmation. Nothing for you to do"),
     ("recheck_manual", "250101_20261112T090200", "Opnieuw ter controle aangeboden voor inkooporder 250101",
      "Submitted again for purchase order 250101"),
     ("recheck_manual", "unknown_20261112T090200", "Opnieuw ter controle aangeboden (inkoopordernummer onbekend)",
@@ -480,6 +486,16 @@ def test_a_line_that_opened_a_case_says_what_the_case_is_now(tmp_path, madeup_ou
         "Case opened for purchase order 250105. Now: failed.", "Case opened for purchase order 250106. Now: failed, handled by you.",
         "Case opened for purchase order 250108 (try-out document). Now: closed by itself.", "Case opened for purchase order 250110",
         "Submitted again for purchase order 250102. Now: closed by itself.")
+    # the tab draws the same lines in both languages at once (handled), with the case behind them while it is there and what went wrong
+    told = {line.file: line for line in intake.handled(root, limit=50)}
+    assert {file: (line.case, line.state) for file, line in told.items() if line.case is not None} == {
+        **{f"{state}.pdf": (case_id, state) for state, case_id in made.items()}, "gissing.pdf": (made["failed"], "failed"),
+        **{file: (made["closed_itself"], "closed_itself") for file in ("opnieuw.pdf", "handmatig.pdf")},
+        "PROEF orderbevestiging 250108.pdf": (tryout.case_id, "closed_itself")}
+    assert {file for file, line in told.items() if line.failed} == {"failed.pdf", "gissing.pdf", "scan.pdf"}
+    assert told["PROEF orderbevestiging 250108.pdf"].label == {"nl": "Zaak geopend voor inkooporder 250108 (proefdocument)",
+                                                              "en": "Case opened for purchase order 250108 (try-out document)"}
+    assert told["failed.pdf"].now == {"nl": "mislukt", "en": "failed"} and told["review.pdf"].now is None is told["weg.pdf"].state
     for language in ("nl", "en"):
         rows = {row[1]: row[2] for row in intake.rows(root, language, limit=50)}
         for event in events:
@@ -491,6 +507,23 @@ def test_a_line_that_opened_a_case_says_what_the_case_is_now(tmp_path, madeup_ou
         "files_now:closed_by_you": "door u afgesloten", "files_now:copilot_wait": "wacht op Copilot", "files_now:reading": "wordt gelezen",
         "files_now:service_wait": "wacht op {service}"}
     assert STRINGS["en"]["files_now"] == "{label}. Now: {state}." and (root / INTAKE_FILE).read_bytes() == written
+
+
+def test_a_newer_confirmation_shows_its_reason_apart_and_leads_to_the_case_it_is_about(tmp_path):
+    """What was done with a newer confirmation is one short sentence, and its reason a second one that the table shows under it; only a case
+    opened on a guessed order asks for a look. A confirmation that was not used, and changes taken off the list, lead to the case they are
+    about, and never show its internal number."""
+    from aid.tests.test_status import folder
+    newer, held = (folder(tmp_path, number, datetime(2026, 11, 18, 9, minute), "review").name for minute, number in ((1, "250105"), (2, "250106")))
+    append(tmp_path, [("oud.pdf", "older", newer), ("terug.pdf", "withdrawn", f"{held} 2"), ("gissing.pdf", "reply_guess", held), ("weg.pdf", "older", "250199_20261118T090000"),
+                      ("nieuw.pdf", "case", held)], NOW)
+    told = {line.file: line for line in intake.handled(tmp_path)}
+    assert {file: (line.case, line.state, line.opened, line.asks) for file, line in told.items()} == {
+        "oud.pdf": (newer, None, False, False), "terug.pdf": (held, None, False, False), "gissing.pdf": (held, "review", True, True),
+        "weg.pdf": (None, None, False, False), "nieuw.pdf": (held, "review", True, False)}
+    assert told["terug.pdf"].label["nl"] == "Inkooporder 250106: 2 wijzigingen van de lijst In Exact invoeren gehaald" and told["nieuw.pdf"].why is None
+    assert told["terug.pdf"].why == {"nl": "Deze bevestiging noemt de oude waarde weer", "en": "This confirmation names the old value again"}
+    assert not any(newer in text or held in text for row in intake.rows(tmp_path, "nl") for text in row)
 
 
 def test_a_purchase_order_of_the_folder_for_orders_is_shown_as_filed_with_the_mark_of_its_folder(tmp_path):
@@ -536,8 +569,8 @@ def test_the_upload_takes_the_picture_kinds_only_while_scan_reading_is_on(tmp_pa
 
 
 def test_the_texts_of_the_upload_say_what_it_takes_with_and_without_scan_reading():
-    """The tab says which kinds of file it takes: with scan_reading on it names the pictures (JPEG and TIFF beside PNG) in its intro, in
-    the note of a file it refuses and in the words of its drop zone, each in a key of its own beside today's, which are as they were;
+    """The tab says which kinds of file it takes: with scan_reading on its intro says that it takes a scan or photo too, and it names the
+    kinds (JPEG and TIFF beside PNG) in the note of a file it refuses and in the words of its drop zone, each in a key of its own;
     with the columns of the export set as well, the export is named too. Both languages have every key, and no text has a dash."""
     from aid.review.i18n import STRINGS
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -555,6 +588,9 @@ def test_the_texts_of_the_upload_say_what_it_takes_with_and_without_scan_reading
     for strings in (nl, en):
         for key in ("files_intro_pictures", "files_intro_export_pictures"):
             assert "foto" in strings[key].lower() or "photo" in strings[key].lower() or "scan" in strings[key].lower(), key
+        # one short sentence, the same but for the words in brackets: the kinds stand in the drop zone under it
+        for plain in ("files_intro", "files_intro_export"):
+            assert re.sub(r" \([^)]*\)", "", strings[f"{plain}_pictures"]) == strings[plain], plain
         assert "export" not in strings["files_intro_pictures"].lower()
         assert "export" in strings["files_intro_export_pictures"].lower()
     assert nl["files_intro"].count("jpeg") == 0 and nl["files_refused:type"] == "{name} is niet aangenomen: de assistent leest pdf, png en e-mail (.eml)."

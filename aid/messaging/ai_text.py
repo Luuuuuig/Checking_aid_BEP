@@ -356,7 +356,7 @@ def _read(case: Case) -> dict | None:
 
 
 def decline(case: Case) -> None:
-    """The buyer chooses the standard text ("Toch de standaardtekst"): the kept text is not used. A fault stops nothing."""
+    """The buyer chooses the standard text ("Standaardtekst"): the kept text is not used. A fault stops nothing."""
     try:
         record = _read(case)
         if record is not None:

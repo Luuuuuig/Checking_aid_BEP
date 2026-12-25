@@ -95,7 +95,7 @@ def test_nothing_is_offered_before_the_answer_and_one_click_compares(tab, tmp_pa
     tab.choose_file(book(tmp_path / "l.xlsx", LEVELS))
     tab.view()
     assert tab.viewed is None and tab.table["data"] == []
-    assert tab.note == "**Kies eerst welke prijskolom voor u geldt.** De vraag staat boven de tabel. Tot dan biedt de assistent geen prijs aan."
+    assert tab.note == "**Kies eerst welke prijskolom voor u geldt.** De vraag staat bij stap 3. Tot dan biedt de assistent geen prijs aan."
     tab.answer("Zilver")
     assert tab.values["price"] == "Zilver" and tab.viewed["eligible"]["KM-0002"][1] == f"{money(2, 1.03):.2f}" and len(tab.viewed["eligible"]) == 12
     assert tab.asked("tier")["value"] == "Zilver"                                      # the question stays, to choose another
@@ -111,7 +111,7 @@ def test_a_sheet_with_one_price_asks_nothing_and_is_filled_as_before(tab, tmp_pa
 
 def test_a_pdf_asks_after_view_and_is_compared_at_the_level_chosen(tab, tmp_path):
     tab.choose_file(paper(tmp_path / "l.pdf", LEVELS))
-    assert tab.asked("tier") == {} and tab.note == "Klik op Bekijken om de pdf te vergelijken."
+    assert tab.asked("tier") == {} and tab.note == ""             # "Bekijken" is the one press there, and needs no sentence
     tab.view()
     assert tab.viewed is None and "Kies eerst welke prijskolom voor u geldt" in tab.note
     assert (tab.asked("tier")["label"], tab.texts("tier")) == (ASKED, OFFERS)
@@ -311,6 +311,48 @@ def test_the_column_of_the_quantities_of_the_last_list_does_not_count_for_the_ne
     assert not {"KM-0003", "KM-0004"} & set((tab.viewed or {"eligible": {}})["eligible"])
 
 
+@pytest.mark.parametrize("kept", [False, True])
+def test_a_refused_list_is_compared_the_same_whether_the_last_columns_stay_or_go(tab, tmp_path, kept):
+    """A list that is refused empties the columns of the quantity and of the discount, so that "Meer keuzes" counts none that the list
+    does not have. That changes what is seen only: with the columns of the last list left in the fields (kept, as before) the same
+    list is refused in the same words, and its way out, a sheet or a row of titles, gives the same prices, choices and note."""
+    titles = ["Artikelnummer", "Vanaf aantal", "Nettoprijs", "Korting %"]
+    rows = [[f"KM-{i:04d}", 1, money(i, 1.03), 5] for i in N]
+    choices = {"qty": "Vanaf aantal", "at_qty": "10", "disc": "Korting %"}
+
+    def refused(path: Path) -> dict:
+        tab.choose_file(cells(tmp_path / "last.xlsx", [titles, *rows]))
+        tab.values |= choices
+        tab.choose_file(path)
+        assert (tab.values["qty"], tab.values["disc"], tab.values["at_qty"]) == ("", "", "")
+        if kept:
+            tab.values |= {"qty": choices["qty"], "disc": choices["disc"]}
+        return tab.view()
+
+    def state(shown: dict) -> tuple:
+        return shown["note"], shown["table"]["data"], tab.viewed and (tab.viewed["eligible"], tab.viewed["cols"]), {**tab.values}
+
+    made = Workbook()
+    for sheet in (made.active, made.create_sheet("Oud")):
+        for row in [titles, *rows]:
+            sheet.append(row)
+    made.active.title = "Prijzen"
+    made.save(tmp_path / "sheets.xlsx")
+    first = refused(tmp_path / "sheets.xlsx")
+    assert tab.viewed is None and "meer dan één werkblad" in first["note"] and state(first)[1] == []
+    tab.choose_sheet("Prijzen")
+    assert (tab.values["qty"], tab.values["disc"]) == ("", "")
+    opened = tab.view()
+    assert len(opened["table"]["data"]) == 12 and tab.viewed["cols"]["price"] == "Nettoprijs"
+    apart = state(opened)
+    tab.choose_file(tmp_path / "sheets.xlsx")
+    tab.choose_sheet("Prijzen")
+    assert state(tab.view()) == apart                                     # as when no list was there before it
+
+    none = refused(cells(tmp_path / "words.xlsx", [["Een lijst zonder kolommen"], ["Bel ons voor de prijzen"]]))
+    assert tab.viewed is None and state(none)[1] == [] and none["note"] == tab.note != ""
+
+
 def test_an_article_with_one_row_keeps_its_price_at_any_quantity(tab, tmp_path):
     """Its one price is the only one that the list gives, also where the row says "vanaf 25"."""
     rows = [[f"KM-{i:04d}", q, money(i, k)] for i in N for q, k in (((1, 1.2), (10, 1.03)) if i > 3 else ((25, 1.05),))]
@@ -409,7 +451,7 @@ def test_a_quantity_that_is_no_number_is_refused_with_a_sentence(tab, tmp_path, 
     tab.choose_file(steps(tmp_path, "l.xlsx"))
     tab.values.update(qty="Vanaf aantal", at_qty=typed)
     tab.view()
-    assert tab.viewed is None and tab.note == "Vul bij Prijs bij een afname van een aantal in, zoals 100."
+    assert tab.viewed is None and tab.note == "**Het aantal is geen getal.** Vul bij Prijs bij afname van een aantal in, zoals 100."
     assert tab.asked("quantity") and tab.asked("quantity")["value"] is None  # the question stays: one of its answers is a number
 
 
@@ -454,11 +496,27 @@ def test_the_remembered_answer_is_put_back_after_the_steps_of_the_list_and_of_th
         ends = []
         for press in [f for f in tab.page.fns.values() if (by_id[start]._id, "change") in f.targets]:
             chain, last = [], press
-            while following := [f for f in tab.page.fns.values() if f.trigger_after == last._id]:
+            while following := [f for f in tab.page.fns.values() if f.trigger_after == last._id and f.fn]:       # what only tells the script aside
                 last = following[0]
                 chain.append(getattr(last.fn, "__name__", ""))
             ends.append(chain[-2:])
         assert ["pricelist_restored", "pricelist_tiers_shown"] in ends, (start, ends)
+
+
+def test_the_other_choices_of_a_remembered_list_are_put_back_as_often_as_the_steps_run(tab, tmp_path):
+    """The fixed discount, the quantity, the day to compare on and the days of the list are choices about the prices too: a list compared
+    without them would offer wrong ones. The steps of the list and those of the supplier each empty the fields first, and both put them back."""
+    tab.choose_file(book(tmp_path / "l.xlsx", LEVELS))
+    tab.answer("Prijs")
+    kept = {"fixed": "5", "at_qty": "10", "day": "01-02-2027", "list_from": "01-01-2027", "list_to": "31-12-2027"}
+    tab.values.update(kept)
+    handler(tab.page, "pricelist_remembered")(tab.path, tab.supplier, {"start": "2026-12-01"}, "nl", *tab.columns(), True, *tab.extras(), None)
+    tab.clock.later(60 * 24 * 60)
+    _, _, choices = handler(tab.page, "pricelist_reopened")(tab.supplier)
+    for _ in ("the steps of the list", "those of the supplier"):
+        tab.run("pricelist_list_options", tab.path, tab.supplier, tab.language, True)
+        back = tab.run("pricelist_restored", tab.path, choices, "S01")
+        assert {one.get("value") for one in back[:-2]} >= set(kept.values()) and back[-1] == choices
 
 
 def test_the_last_press_or_answer_is_the_one_that_is_compared(tab):
@@ -499,7 +557,7 @@ def test_the_field_of_the_price_asks_in_the_other_language_too(tab, tmp_path):
     price = tab.run("pricelist_relabel", "en", "S01", tab.path)[11]
     assert price["choices"][0] == ("(choose which applies to you)", "")
     tab.choose_file(book(tmp_path / "m.xlsx", {"Prijs": 1.03}))
-    assert tab.run("pricelist_relabel", "en", "S01", tab.path)[11]["choices"][0] == ("(not in the file)", "")
+    assert tab.run("pricelist_relabel", "en", "S01", tab.path)[11]["choices"][0] == ("(none)", "")
 
 
 def test_the_question_of_the_quantity_follows_the_field_when_the_buyer_leaves_it(tab):
@@ -518,8 +576,8 @@ def test_a_remembered_pdf_comes_back_with_its_level(tab, tmp_path):
 
 def test_the_questions_stand_above_the_table_and_answering_compares(tab):
     by_id = {block.elem_id: block for block in inside(pricelist_tab(tab.page)) if getattr(block, "elem_id", None)}
-    result = [child.elem_id for child in inside(by_id["pricelist-result"]) if getattr(child, "elem_id", None)]
-    assert result[1:3] == ["pricelist-tier-choice", "pricelist-quantity-choice"] and result.index("pricelist-table") > 2
+    step = [child.elem_id for child in inside(by_id["pricelist-step-3"]) if getattr(child, "elem_id", None)]
+    assert step.index("pricelist-tier-choice") < step.index("pricelist-quantity-choice") < step.index("pricelist-table")
     assert not by_id["pricelist-tier-choice"].visible and not by_id["pricelist-quantity-choice"].visible
     for name, chained in (("pricelist_tier_chosen", "pricelist-tier-choice"), ("pricelist_quantity_chosen", "pricelist-quantity-choice")):
         [press] = [f for f in tab.page.fns.values() if getattr(f.fn, "__name__", "") == name]

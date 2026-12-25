@@ -232,8 +232,8 @@ def test_a_case_that_cannot_be_read_is_said_under_the_table(cases):
     weeks = activity.periods(cases, NOW, "week")
     assert counts(weeks[-1])[0] == 4                                        # the torn case is not counted
     soup = page(activity.html(weeks, NL))
-    note = soup.select_one(".ia-fig-scroll").find_next_sibling()
-    assert note.get("class") == ["ia-fig-note"] and note.get_text() == "1 map of bestand kon niet worden gelezen en telt niet mee."
+    note = soup.select_one(".ia-fig-scroll").find_next_sibling().find()     # the first line of what stands under the table
+    assert note.get("class") == ["ia-fig-note", "tone-attention"] and note.svg and note.get_text() == "1 map of bestand kon niet worden gelezen en telt niet mee."
     assert page(activity.html(weeks, EN)).select_one(".ia-fig-note").get_text() == "1 folder or file could not be read and is not counted."
     [other] = [folder for folder in cases.iterdir() if folder.name.startswith("250102_")]
     (other / "case.json").write_bytes(b"{")

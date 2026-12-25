@@ -1,28 +1,23 @@
-"""The tab "In Exact invoeren" as one list of blocks, one per order, while the switch hand_helpers is on (aid/settings.py): everything the
-buyer does in Exact for an order stands together, in the order in which one works. The page (aid/review/page.py) calls build for the
-data and blocks_html for the HTML; this module reads <cases_root>/prepared and writes nothing but through attach_marks and attach_folder.
+"""The tab "In Exact invoeren" with a row per order, while the switch hand_helpers is on (aid/settings.py): everything the buyer does in
+Exact for an order stands together, in the order in which one works. This module gives the data of those orders, build; the table that shows
+them is orders_table of aid/review/enter.py, and the page (aid/review/page.py) joins the two. It reads <cases_root>/prepared and writes
+nothing but through attach_marks and attach_folder.
 
-A block is an order: its heading (the order number as a copy button, the supplier, "bevestigd op <day>"), then its steps, each one tick
-box: the open changes of its lines (line, item code, kind, old and new value, the copy buttons of hand_list, two small buttons with the
-first and the last working day after a week or a range), an article price that a case of the order asked ("Artikelprijs"), then the
-steps of its confirmation, "Bevestiging bijvoegen: <the copy's name>" with a button that copies the path of the copy in the folder of
-the ready PDFs (aid/execution/attach_folder.py) and "Status op Bevestigd zetten", and, while the order has changes, "Daarna in Exact:
-Verrichten." The tick of the order ticks every step under it. An order with only a confirmation has a block as well. An article price
-that a price list asked (no order) stands in a block of its own at the end, under the name of the list, with its own tick for all. The
-authorization hint of an order stands in its block. The blocks come in this order: orders with open changes by order number (numbers as
-numbers), then orders with only a confirmation, the oldest confirmation first, then the price lists, the newest first.
+A block is an order: its number, its supplier and the day of its newest confirmation, then its steps, each one tick box: the open changes
+of its lines (line, item code, kind, old and new value, the copy buttons of hand_list, the first and the last working day of a week or a
+range), an article price that a case of the order asked, then the steps of its confirmation, "Bevestiging bijvoegen: <the copy's name>"
+with the path of the copy in the folder of the ready PDFs (aid/execution/attach_folder.py) and "Status op Bevestigd zetten", and, while
+the order has changes, that it is processed in Exact afterwards ("Verrichten"). An order with only a confirmation is a block as well. An
+article price that a price list asked (no order) stands in a block of its own at the end, under the name of the list. The authorization
+hint of an order stands in its block. The blocks come in this order: orders with open changes by order number (numbers as numbers), then
+orders with only a confirmation, the oldest confirmation first, then the price lists, the newest first.
 
 Values. A change's tick has its value as in hand_list (entry ids joined by "+"); the two steps have "attach:<entry id>" and "status:<entry
 id>" (aid/execution/attach_marks.py), carried by the same hidden group of the page. A step stays on the list until it is ticked, for
 STEP_DAYS (45) days at most from the newest row of its case; then it leaves, and for FADED_DAYS (14) more days one line says how many
 left unticked. What was ticked is a handled row (done_rows) with the changes. Nothing here is read by the comparison.
-
-Every text that comes from a document, a file name or a supplier is escaped before it is HTML.
 """
-import itertools
-import re
 from datetime import datetime
-from html import escape
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
@@ -36,8 +31,6 @@ from aid.review.i18n import STRINGS
 STEP_DAYS = 45                                   # how long an unticked step stays on the list, in place of the 7 days of the table
 FADED_DAYS = 14                                  # how long the line of the steps that left unticked stays
 HANDLED_DAYS = hand_list.DONE_DAYS               # how long a ticked step shows among the handled rows
-_DATE = re.compile(r"\d{2}-\d{2}-\d{4}")
-_READS = itertools.count(1)
 _WEEKDAYS = {"nl": ("ma", "di", "wo", "do", "vr", "za", "zo"), "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")}
 
 
@@ -227,11 +220,25 @@ def build(open_: list[Change], found: list[Change], store, cases_root: Path, pre
                             entry["confirmed"], _search(number, entry["supplier"], steps),
                             steps + ([{"kind": "then"}] if entry["changes"] and not tryout else []), tryout))
     blocks.sort(key=lambda block: (_waits_only(block), block.date if _waits_only(block) else "", hand_list._natural(block.number)))
-    for case_id, entry in price_lists.items():
-        title = strings["blk_pricelist"].format(label=entry["label"])
+    newest = list(dict.fromkeys(case_id for _, case_id, _ in hand_list.price_lists(open_, cases_root, language)))      # the newest list first, then the prices of none
+    for case_id, entry in sorted(price_lists.items(), key=lambda one: newest.index(one[0]) if one[0] in newest else len(newest)):
+        title = strings["blk_pricelist"].format(label=entry["label"]) if entry["case"] else entry["label"]
         blocks.append(Block(f"list:{case_id}", "", title, entry["supplier"], "", "", _search("", f"{entry['supplier']} {entry['label']}", entry["steps"]),
                             entry["steps"]))
     return blocks
+
+
+def counted(open_: list[Change], state: Confirmations, cases_root: Path) -> tuple[int, int]:
+    """How many orders and how many price lists the blocks of build stand for, without building them."""
+    lists = {value: case_id for _, case_id, values in hand_list.price_lists(open_, cases_root, "nl") for value in values}
+    orders, asked = {item["po_number"] for item in state.open}, set()
+    for change in open_:
+        order = _order_of(change, cases_root)
+        if change.kind == ARTICLE_KIND and not order:
+            asked.add(lists.get("+".join(change.ids), ""))
+        else:
+            orders.add(order)
+    return len(orders), len(asked)
 
 
 def _waits_only(block: Block) -> bool:
@@ -253,15 +260,16 @@ def _search(number: str, supplier: str, steps: list[dict]) -> str:
 
 
 def _change_step(row: dict, change: Change, language: str, strings: dict[str, str], article: bool) -> dict:
-    """A change of the list as a step: what its row of the table holds (hand_list.table_rows) and the buttons for a week or a range. A new
-    line (a standard charge, aid/charges.py) has its description as well, which the buyer copies into Exact."""
-    return {"kind": "article" if article else "change", "value": row["value"], "label": row["label"], "line": row["line"], "item": row["item"],
-            "field": row["field"], "old": row["old"], "new": row["new"], "back": row["back"], "tryout": row["tryout"], "note": row["note"],
-            "copies": row["copies"], "chips": day_chips(change, language), "added": change.kind == ADD_KIND}
+    """A change of the list as a step: what its row of the table holds (hand_list.table_rows), the first and the last working day of a
+    week or a range with the name of the week ("" for a range), and whether it is a new line (a standard charge, aid/charges.py), of
+    which the buyer copies the description into Exact."""
+    week = hand_list._WEEK.fullmatch(change.new_value or "")
+    return {**row, "kind": "article" if article else "change", "chips": day_chips(change, language), "added": change.kind == ADD_KIND,
+            "week": strings["hand_week_name"].format(week=int(week[2]), year=week[1]) if week else ""}
 
 
 def day_chips(change: Change, language: str) -> list[dict]:
-    """The two buttons after a delivery week or a range of days: the first and the last working day as the comparison counts them
+    """The two days of a delivery week or a range of days, each to copy: the first and the last working day as the comparison counts them
     (date_span), each {"text": "ma 23-11-2026", "copy": "23-11-2026", "name": its name for a screen reader}; none for any other
     change, a single day included, and none for a value date_span refuses."""
     if change.kind != "po_line_date" or change.new_value is None or hand_list.one_value(change):
@@ -281,129 +289,6 @@ def day_chips(change: Change, language: str) -> list[dict]:
     return chips
 
 
-# --- the HTML ---
-
-def blocks_html(blocks: list[Block], ticked: list[str], language: str, folder: dict | None = None) -> str:
-    """The list of blocks as HTML for the tab (see the module docstring): the tools line with the tick-all, the count and the search
-    field, the line of the folder of the ready PDFs (`folder`: {"path", "failed", "faded"} or None), and a section per block. Every
-    value from a document or a file is escaped. It carries a number of its own (data-read) by which the page's script knows the list was
-    read again, and the words the script needs (data-ticked, data-all, data-hidden, data-nothing)."""
-    strings = STRINGS[language]
-    sections = "".join(_block_html(block, set(ticked), strings, language) for block in blocks)
-    words = {"read": str(next(_READS)), "ticked": strings["other_ticked"], "all": strings["other_tick_all"], "hidden": strings["blk_hidden_ticked"],
-             "nothing": strings["blk_none_found"],
-             "undo": strings["blk_undo_last"], "cleared": strings["blk_cleared_hidden"], "more": strings["blk_more_below"], "more-some": strings["blk_more_some"], "and": strings["blk_more_and"],
-             **{f"{kind}-{many}": strings[f"blk_total_{kind}_{many}"] for kind in ("orders", "lists", "steps") for many in ("one", "many")}}
-    attributes = " ".join(f'data-{name}="{escape(text, quote=True)}"' for name, text in words.items())
-    tools = ('<div class="ia-hand-tools"><label class="ia-tick-all"><input type="checkbox" id="hand-tick-all-box">'
-             '<span id="hand-ticked-count" aria-hidden="true"></span></label><span id="hand-ticked-hidden" class="ia-muted"></span>'
-             f'<input type="search" id="hand-search" class="ia-hand-search" placeholder="{escape(strings["blk_search"], quote=True)}" '
-             f'aria-label="{escape(strings["blk_search"], quote=True)}" autocomplete="off"></div>')
-    empty = "" if blocks else f'<p class="ia-blocks-empty">{escape(strings["blk_empty"])}</p>'
-    total = f'<p class="ia-hand-total">{escape(_total(blocks, strings))}</p>' if blocks else ""
-    return (f'<div class="ia-hand-frame ia-blocks" {attributes}>{tools}{_folder_html(folder, strings)}{total}'
-            f'<div class="ia-scroll-wrap"><div class="ia-hand-scroll" tabindex="0" role="region" aria-label="{escape(strings["blk_list_name"], quote=True)}">'
-            f'{sections}{empty}<p class="ia-blocks-none" hidden>{escape(strings["blk_none_found"])}</p></div><p class="ia-more-below" hidden></p></div></div>')
-
-
-def _total(blocks: list[Block], strings: dict[str, str]) -> str:
-    """"7 inkooporders, 17 stappen": how many orders and price lists the list holds, and how many steps."""
-    lists = sum(1 for block in blocks if block.id.startswith("list:"))
-    counts = [("orders", len(blocks) - lists), ("lists", lists), ("steps", sum(1 for block in blocks for step in block.steps if "value" in step))]
-    return ", ".join(strings[f"blk_total_{kind}_{'one' if n == 1 else 'many'}"].format(n=n) for kind, n in counts
-                     if n or kind == "steps" or (kind == "orders" and not lists))
-
-
-def _folder_html(folder: dict | None, strings: dict[str, str]) -> str:
-    """The line above the blocks: the folder of the ready PDFs, a button that copies its path, "Map openen", and in a second line what
-    went wrong with a copy and how many steps left unticked; "" without a folder (a public link)."""
-    if not folder:
-        return ""
-    path = escape(folder["path"], quote=True)
-    name = escape(strings["blk_copy_path_of"].format(file=folder["path"]), quote=True)
-    line = (f'<div class="ia-folder"><span>{escape(strings["blk_folder"])}</span> <code>{escape(folder["path"])}</code> '
-            f'<button type="button" class="ia-copy" data-copy="{path}" aria-label="{name}"><span>{escape(strings["blk_copy_path"])}</span></button> '
-            f'<button type="button" class="ia-open-folder">{escape(strings["blk_open_folder"])}</button></div>')
-    said = []
-    if folder.get("failed"):
-        said.append(strings["blk_folder_failed_one" if folder["failed"] == 1 else "blk_folder_failed_many"].format(n=folder["failed"]))
-    if folder.get("held"):
-        said.append(strings["blk_folder_held_one" if folder["held"] == 1 else "blk_folder_held_many"].format(n=folder["held"]))
-    if folder.get("faded"):
-        said.append(strings["blk_expired_one" if folder["faded"] == 1 else "blk_expired_many"].format(n=folder["faded"]))
-    return line + "".join(f'<p class="ia-folder-note">{escape(text)}</p>' for text in said)
-
-
-def _copy(text: str, shown: str, name: str) -> str:
-    """A copy button: the shown text with the small icon, the text to copy in data-copy, a name for a screen reader."""
-    from aid.review.rows import ICONS
-
-    return (f'<button type="button" class="ia-copy" data-copy="{escape(text, quote=True)}" aria-label="{escape(name, quote=True)}">'
-            f'<span>{escape(shown)}</span>{ICONS["copy"]}</button>')
-
-
-def _block_html(block: Block, ticked: set[str], strings: dict[str, str], language: str) -> str:
-    """One block as a section."""
-    values = [step["value"] for step in block.steps if "value" in step]
-    head_title = escape(block.title)
-    if block.number:
-        order = strings["blk_order"] + " " + _copy(block.number, block.number, strings["hand_copy:order"].format(text=block.number))
-        supplier = f' <span class="ia-supplier">{escape(block.supplier)}</span>' if block.supplier else ""
-        if block.tryout:
-            supplier += f' <span class="ia-tryout-head">{escape(strings["hand_tryout"])}</span>'
-        confirmed = (f'<span class="ia-confirmed">{escape(strings["blk_confirmed_on"].format(date=hand_list._day_or_week(block.date, language)))}</span>'
-                     if block.date else "")
-    else:
-        order, supplier, confirmed = f"<strong>{head_title}</strong>", "", ""
-    hint = f'<p class="ia-order-hint"><span aria-hidden="true">!</span> {escape(block.hint)}</p>' if block.hint else ""
-    all_on = bool(values) and all(value in ticked for value in values)
-    name = escape(strings["blk_all_of"].format(title=block.title), quote=True)
-    head = (f'<div class="ia-order-head"><input type="checkbox" class="ia-order-tick" aria-label="{name}"{" checked" if all_on else ""}>'
-            f'<span class="ia-order-title">{order}{supplier}</span>{confirmed}</div>')
-    body = "".join(_step_html(step, ticked, strings) for step in block.steps)
-    return (f'<section class="ia-order" data-block="{escape(block.id, quote=True)}" data-search="{escape(block.search, quote=True)}">'
-            f'{head}{hint}<div class="ia-steps">{body}</div></section>')
-
-
-def _whole_dates(text: str) -> str:
-    """Escaped text with each day dd-mm-yyyy kept on one line: a browser would break it after a hyphen when the value wraps."""
-    return _DATE.sub(r'<span class="ia-date">\g<0></span>', text)
-
-
-def _step_html(step: dict, ticked: set[str], strings: dict[str, str]) -> str:
-    """One step of a block: a row with its tick box and what is to be done."""
-    if step["kind"] == "then":
-        return f'<p class="ia-then">{escape(strings["blk_then"])}</p>'
-    on = step["value"] in ticked
-    value, label = escape(step["value"], quote=True), escape(step["label"], quote=True)
-    tick = f'<input type="checkbox" class="ia-hand-tick" data-value="{value}" aria-label="{label}"{" checked" if on else ""}>'
-    cls = f'ia-step ia-hand-row{" ia-ticked" if on else ""}'
-    if step["kind"] == "status":
-        return f'<div class="{cls}" data-value="{value}">{tick}<span class="ia-what">{escape(strings["blk_status"])}</span></div>'
-    if step["kind"] == "attach":
-        path = _copy(step["path"], strings["blk_copy_path"], strings["blk_copy_path_of"].format(file=step["name"]))
-        return (f'<div class="{cls}" data-value="{value}">{tick}<span class="ia-what">{escape(strings["blk_attach"])} '
-                f'<span class="ia-file">{escape(step["name"])}</span> {path}</span></div>')
-    copies = step["copies"]
-
-    def part(which: str, text: str) -> str:
-        if which not in copies:
-            return _whole_dates(escape(text))
-        return _copy(copies[which], text, strings[f"hand_copy:{which}"].format(text=copies[which]))
-
-    line = strings["blk_article"] if step["kind"] == "article" else step["field"] if step["added"] else strings["blk_line"].format(n=step["line"])
-    back = f'<span class="ia-hand-back">{escape(strings["other_back"])}</span> ' if step["back"] else ""
-    chips = "".join(_copy(chip["copy"], chip["text"], chip["name"]).replace('class="ia-copy"', 'class="ia-copy ia-daychip"') for chip in step["chips"])
-    tryout = f' <span class="ia-muted">{escape(strings["hand_tryout"])}</span>' if step["tryout"] else ""
-    note = (f'<span class="ia-step-note"><span aria-hidden="true">!</span> {escape(step["note"])}</span>' if step["note"] else "")
-    field = part("description", copies.get("description", "")) if step["added"] else escape(step["field"])
-    before = (f'<span class="ia-field">{back}{field}</span><span class="ia-old">{_whole_dates(escape(step["old"]))}</span><span class="ia-arrow" aria-hidden="true">→</span>'
-              if step["old"] or not step["added"] else f'<span class="ia-field ia-wide">{field}</span>')        # a new line has no value before it
-    return (f'<div class="{cls}" data-value="{value}">{tick}<span class="ia-line">{escape(line)}</span>'
-            f'<span class="ia-item">{part("article", step["item"])}</span>{before}'
-            f'<span class="ia-new">{part("value", step["new"])}{chips}{tryout}</span>{note}</div>')
-
-
 # --- the handled steps ---
 
 def handled_rows(state: Confirmations, cases_root: Path, language: str) -> list[tuple[str, str, str]]:
@@ -416,7 +301,7 @@ def handled_rows(state: Confirmations, cases_root: Path, language: str) -> list[
         supplier = _supplier_of(item, cases_root)
         head = (strings["blk_done_head"] if supplier else strings["blk_done_head_alone"]).format(number=item["po_number"], supplier=supplier,
                                                                                                file=item["file"])
-        days = {kind: hand_list._day_or_week(datetime.fromisoformat(at).date().isoformat(), language) for kind, _, at in item["ticked"]}
+        days = {kind: _day_of(at, language) for kind, _, at in item["ticked"]}
         if set(days) == {"attach", "status"} and days["attach"] == days["status"]:
             how = strings["blk_done_both"].format(date=days["attach"])
         elif set(days) == {"attach", "status"}:
@@ -435,6 +320,33 @@ def done_rows(all_: list[Change], state: Confirmations, now: datetime, language:
     marked = {"+".join(change.ids): change.marked_at or "" for change in all_}
     merged = [(text, value, marked.get(value, "")) for text, value in hand_list.done_rows(all_, now, language, store=store, cases_root=cases_root)]
     merged += handled_rows(state, cases_root, language)
-    merged.sort(key=lambda row: hand_list._aware(datetime.fromisoformat(row[2])) if row[2] else datetime.min.replace(tzinfo=None).astimezone(),
-                reverse=True)
+    merged.sort(key=lambda row: _time_of(row[2]), reverse=True)
     return [(text, value) for text, value, _ in merged]
+
+
+def done_table_rows(all_: list[Change], state: Confirmations, now: datetime, language: str, store, cases_root: Path) -> list[dict]:
+    """The rows of done_rows as the table of the handled changes shows them (done_table of aid/review/enter.py), in the same order: the
+    changes as hand_list.done_table_rows gives them, and a row per confirmation whose steps were ticked ("step"), with its order, its file,
+    what was done with it, and the button that puts those steps back on the list. Its day is "" when the words name two."""
+    strings = STRINGS[language]
+    marked = {"+".join(change.ids): change.marked_at or "" for change in all_}
+    merged = [(marked.get(row["value"], ""), row) for row in hand_list.done_table_rows(all_, now, language, store, cases_root)]
+    for item, (label, value, newest) in zip(state.handled, handled_rows(state, cases_root, language), strict=True):
+        days = {kind: _day_of(at, language) for kind, _, at in item["ticked"]}
+        what = "both_days" if len(set(days.values())) > 1 else "both" if len(days) > 1 else next(iter(days))
+        merged.append((newest, {"order": item["po_number"], "supplier": _supplier_of(item, cases_root), "line": "", "item": item["file"],
+                                "field": strings["blk_done_field"], "description": "", "old": "", "new": "", "back": False, "tryout": False,
+                                "value": value, "label": label, "how": strings[f"blk_done_how:{what}"].format(**days),
+                                "day": "" if what == "both_days" else _day_of(newest, language), "reopen": True, "put_back": False, "step": True}))
+    merged.sort(key=lambda row: _time_of(row[0]), reverse=True)
+    return [row for _, row in merged]
+
+
+def _day_of(at: str, language: str) -> str:
+    """The day of a tick, as the handled list writes it."""
+    return hand_list._day_or_week(datetime.fromisoformat(at).date().isoformat(), language)
+
+
+def _time_of(at: str) -> datetime:
+    """The time of a mark to sort by; a mark without a time comes last."""
+    return hand_list._aware(datetime.fromisoformat(at)) if at else datetime.min.replace(tzinfo=None).astimezone()

@@ -1,13 +1,13 @@
 """The size of a difference, as one line on a point of the review page (point 1 of the facts round), and the exact price a supplier prints.
 
 A price: the difference in money per price basis and in percent of the order's price, the difference on the line, and which limit it
-passes, with the limits the run was made with (aid/review/facts_data.py). A price that the document prints per 100, or with a discount, or
-that the comparison rounded, also says what is printed. A delivery date: the days later or earlier, and by how many days it passes the last
-day the aid takes over by itself (the order's day plus the lead time of the supplier plus the margin; a date is compared on the last day it
-covers). A quantity: the difference. Everything is made with Decimal and compared exactly, with the same multiplied-out tests as the
-routing; nothing is asked of a model and nothing is written. exact_doc_price is also what the close writes on "Overnemen" when the
-comparison's rounded price is not the price the document states (aid/review/close.py); the comparison itself is called and not changed.
-A range of days is written with "t/m" ("to"), never with a slash."""
+passes, with the limits the run was made with (aid/review/facts_data.py), which the point says in the line of its reason. A price that the
+document prints per 100 or with a discount also says what is printed, behind its value, which is never the rounded one. A delivery date: the
+days later or earlier, and the last day the aid takes over by itself when it passes it (the order's day plus the lead time of the supplier
+plus the margin; a date is compared on the last day it covers). A quantity: the difference. Everything is made with Decimal and compared
+exactly, with the same multiplied-out tests as the routing; nothing is asked of a model and nothing is written. exact_doc_price is also what
+the close writes on "Overnemen" when the comparison's rounded price is not the price the document states (aid/review/close.py); the
+comparison itself is called and not changed. A range of days is written with "t/m" ("to"), never with a slash."""
 import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -22,11 +22,14 @@ _WEEK = re.compile(r"\d{4}-W\d{2}")
 
 
 class Size(NamedTuple):
-    """What a point says of the size of its difference: one line, the lines for the fold, and the value the supplier states when the
-    comparison rounded it (None when the rounded one is right)."""
+    """What a point says of the size of its difference: one line, the lines for the fold, the value the supplier states when the
+    comparison rounded it (None when the rounded one is right), the limit that the difference passes ("" for none) and what the document
+    prints where that is not the value of the point ("")."""
     line: str
     fold: list[str]
     doc_value: str | None
+    over: str = ""
+    printed: str = ""
 
 
 def exact_doc_price(po_line: DocLine | None, doc_line: DocLine | None) -> Decimal | None:
@@ -147,31 +150,23 @@ def _price(data: CaseData, flag: Flag, strings: dict[str, str], language: str) -
     over_abs = line_diff is not None and limits.price_abs is not None and abs(diff) * abs(quantity) > limits.price_abs * basis
     pct_text = strings["size_limit_pct"].format(n=whole(limits.price_pct, language)) if limits.price_pct is not None else ""
     abs_text = strings["size_limit_abs"].format(n=shown(limits.price_abs, language)) if limits.price_abs is not None else ""
+    over = [text for text, flagged in ((pct_text, over_pct), (abs_text, over_abs)) if text and flagged]
     if pct_text and abs_text:
-        over = [text for text, flagged in ((pct_text, over_pct), (abs_text, over_abs)) if flagged]
-        if len(over) == 2:
-            head += "; " + strings["size_limit_two"].format(a=pct_text, b=abs_text)
-        elif over:
-            head += "; " + strings["size_limit_one"].format(a=over[0])
-        else:
-            head += "; " + strings["size_limit_none"].format(a=pct_text, b=abs_text)
         fold.append(strings["size_limits_fold"].format(
             a=pct_text, ra=strings["size_over" if over_pct else "size_not_over"], b=abs_text, rb=strings["size_over" if over_abs else "size_not_over"]))
-    sentences = _printed(po_line, doc_line, exact, doc, strings, language)
-    shown_doc = shown(exact, language, None) if exact != doc else None
-    return Size(" ".join([*sentences, head + "."]) if sentences else head + ".", fold, shown_doc)
+    said = "" if not over else strings["size_over_one"].format(a=over[0]) if len(over) == 1 else strings["size_over_two"].format(a=over[0], b=over[1])
+    return Size(head, fold, shown(exact, language, None) if exact != doc else None, said, _printed(po_line, doc_line, strings, language))
 
 
-def _printed(po_line: DocLine | None, doc_line: DocLine | None, exact: Decimal, doc: Decimal, strings: dict[str, str], language: str) -> list[str]:
-    """What the document prints of the price when it is not what the point shows: a price per other units, a discount, or a price the
-    comparison rounded, with the exact price."""
+def _printed(po_line: DocLine | None, doc_line: DocLine | None, strings: dict[str, str], language: str) -> str:
+    """What the document prints of the price when it is not what the point shows, a price per other units or with a discount; "" else."""
     if doc_line is None or po_line is None:
-        return []
+        return ""
     own, basis = doc_line.price_basis.value, po_line.price_basis.value or ("1" if doc_line.price_basis.value is not None else None)
     discount = doc_line.discount_pct.value
     per_other = own is not None and basis is not None and Decimal(own) != Decimal(basis)
-    if not (per_other or discount or exact != doc):
-        return []
+    if not (per_other or discount):
+        return ""
     printed = doc_line.net_price if doc_line.net_price.value is not None else doc_line.unit_price
     text = decimal(printed.value)
     parts = shown(text, language, None) if text is not None else (printed.text or "")
@@ -179,12 +174,7 @@ def _printed(po_line: DocLine | None, doc_line: DocLine | None, exact: Decimal, 
         parts += strings["size_printed_basis"].format(n=whole(Decimal(own), language), unit=unit_word(doc_line, strings) or strings["size_unit"])
     if discount:
         parts += strings["size_printed_disc"].format(n=whole(abs(Decimal(discount)), language))
-    out = [strings["size_printed"].format(printed=parts)]
-    if per_other or exact != doc:
-        per = (whole(Decimal(basis), language) + " ") if basis and Decimal(basis) != 1 else ""
-        rounded = strings["size_exact_rounded"].format(n=shown(doc, language, None)) if exact != doc else ""
-        out.append(strings["size_exact"].format(per=per + (unit_word(po_line, strings) or strings["size_unit"]), exact=shown(exact, language, None), rounded=rounded))
-    return out
+    return strings["size_printed"].format(printed=parts)
 
 
 def _date(data: CaseData, flag: Flag, strings: dict[str, str], language: str) -> Size | None:
@@ -196,16 +186,17 @@ def _date(data: CaseData, flag: Flag, strings: dict[str, str], language: str) ->
         return None
     count = strings["day_one"] if abs(days) == 1 else strings["day_many"].format(n=abs(days))
     line = strings["size_date_later" if days > 0 else "size_date_earlier"].format(n=count)
-    limits = data.limits
+    limits, fold, said = data.limits, [], ""
     if days > 0 and limits.lead_time_days is not None and limits.tolerance_days is not None:
         last = date.fromordinal(po_day.toordinal() + limits.lead_time_days + limits.tolerance_days)
         over = (doc_day - last).days
         stamp = last.strftime("%d-%m-%Y")
         if over > 0:
-            line += "; " + strings["size_date_over"].format(n=strings["day_one"] if over == 1 else strings["day_many"].format(n=over), limit=stamp)
+            said = strings["size_date_last"].format(limit=stamp)
+            fold.append(strings["size_date_over"].format(n=strings["day_one"] if over == 1 else strings["day_many"].format(n=over), limit=stamp))
         else:
-            line += "; " + strings["size_date_within"].format(limit=stamp)
-    return Size(line + ".", [], None)
+            fold.append(strings["size_date_within"].format(limit=stamp))
+    return Size(line, fold, None, said)
 
 
 def _quantity(data: CaseData, flag: Flag, strings: dict[str, str], language: str) -> Size | None:
@@ -214,4 +205,4 @@ def _quantity(data: CaseData, flag: Flag, strings: dict[str, str], language: str
         return None
     unit = unit_word(first_line(flag.po_line_ids, data.po_lines), strings)
     key = "size_qty_more" if doc > po else "size_qty_less"
-    return Size(strings[key].format(n=whole(abs(doc - po), language), unit=(" " + unit) if unit else "") + ".", [], None)
+    return Size(strings[key].format(n=whole(abs(doc - po), language), unit=(" " + unit) if unit else ""), [], None)

@@ -89,9 +89,9 @@ TEXTS = {
     "hand_exact_handed_over_row": ("Aan Exact doorgegeven en nog niet verwerkt: kijk later in Exact en vink de regel af als het er staat.",
                                    "Handed over to Exact but not applied yet: check Exact later and tick the row off once it is there."),
     "hand_done_written": ("(door de assistent in Exact gezet op {date})", "(put into Exact by the assistant on {date})"),
-    "hand_reopen_written": ("Deze wijziging heeft de assistent zelf in Exact gezet. Kies Oude waarde op de lijst zetten als de oude waarde "
+    "hand_reopen_written": ("Deze wijziging heeft de assistent zelf in Exact gezet. Kies Oude waarde op de lijst als de oude waarde "
                             "terug moet.",
-                            "The assistant put this change into Exact itself. Choose Put old value on the list if the old value must return."),
+                            "The assistant put this change into Exact itself. Choose Old value on the list if the old value must return."),
     # the review round of 17 November: the safety items
     "hand_exact_stop:error": ("Er ging iets onverwachts mis: de assistent zet nu niets meer in Exact. Geef dit door aan de onderzoeker.",
                               "Something unexpected went wrong: the assistant has stopped putting changes into Exact. Pass this on to the "
@@ -309,7 +309,7 @@ def test_without_a_route_the_tab_has_no_button_and_never_reads_the_routes_log(tm
     assert WRITE not in names
     buttons = [block.value for block in inside(hand_tab(page)) if isinstance(block, gr.Button)]
     assert NL["hand_exact"] not in buttons and len(buttons) == len(set(buttons)) == 15       # with the five of 18 December 2026,
-    # "Prijslijst niet invoeren", and the two of the blocks, which the tab's style hides without the switch hand_helpers
+    # "Prijslijst niet invoeren", and the two of the switch hand_helpers, all three out of sight
 
 
 # --- the page with a route: the button and its press ---
@@ -338,7 +338,8 @@ def test_with_a_route_the_button_stands_first_above_the_list_and_is_wired_as_the
     assert press.targets == [(pair.children[2]._id, "click")] and press.inputs == [rows, language] and press.outputs == fill.outputs
     key = next(key for key, f in page.fns.items() if f is press)
     after = {getattr(f.fn, "__name__", "") for f in page.fns.values() if f.trigger_after == key}
-    assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn"}        # the last: round 2's table, drawn after every press of the tab
+    # as after every press of the tab: today's reads, and the table of the changes and the views with their tables drawn again
+    assert after == {"done_opened", "pricelists_opened", "copies_opened", "hand_table_drawn", "hand_views_drawn"}
     [cleared] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_new_cleared"]
     assert (pair.children[2]._id, "click") in cleared.targets and len(cleared.targets) == 10
     [relabel] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_relabel"]
@@ -790,11 +791,12 @@ def test_the_texts_of_the_button_in_both_languages():
 def test_the_documents_say_what_the_button_does_once_a_connection_exists_and_that_it_does_not_show_until_then():
     manual = manual_sections()
     two_six = " ".join(manual["2.6"].split())
-    for key in ("hand_exact", "hand_intro_route", "hand_exact_written_one", "hand_exact_not_made_one", "hand_exact_unsure_one",
+    for key in ("hand_exact", "hand_exact_written_one", "hand_exact_not_made_one", "hand_exact_unsure_one",
                 "hand_exact_handed_over_one", "hand_exact_passed_one", "hand_exact_unmarked_one", "hand_exact_unsure_row",
                 "hand_exact_handed_over_row", "hand_reopen_written", "hand_exact_stop:test_mode", "hand_exact_stop:live"):
         assert f"\"{NL[key]}\"" in two_six, key
-    assert "\"(door de assistent in Exact gezet op 18-11-2026)\"" in two_six
+    assert f"\"{NL['enter_route'].format(exact=NL['enter_exact'])}\"" in two_six                       # the line above the table with a route
+    assert f"\"{NL['enter_done:written']}\", with the day before it" in two_six
     assert "does not show until a connection to Exact exists" in two_six and "**The button for Exact.**" in two_six
     three_ten = " ".join(manual["3.10"].split())
     for words in ("`route_for(settings)` of `aid/execution/exact_route.py`", "returns `None`", "`cases/prepared/exact_writes.jsonl`",
@@ -1813,8 +1815,8 @@ def test_the_english_prose_of_the_button_calls_the_buyer_they():
     prose = {
         "exact_route.py": Path(exact_route.__file__).read_text(encoding="utf-8"),
         "test_exact_route.py": Path(__file__).read_text(encoding="utf-8"),
-        "page.py": between(page_module.__doc__, "The button into Exact.", "Under the list the tab has two sections"),
-        "hand_list.py": between(hand_list.__doc__, "On a page built with a route into Exact", "Under the list the tab has two sections")
+        "page.py": between(page_module.__doc__, "The button into Exact.", "Beside the list the tab has two sections"),
+        "hand_list.py": between(hand_list.__doc__, "On a page built with a route into Exact", "Beside the list the tab has two sections")
                         + hand_list.intro.__doc__,
         "MANUAL 2.6": between(manual["2.6"], "**The button for Exact.**", "\n"),
         "MANUAL 3.10": between(manual["3.10"], "**The plug point of the button.**", "\n"),

@@ -657,8 +657,8 @@ class _Loop:
                 _log(root, now, SETTINGS, f"{type(again).__name__}: the changed settings cannot be used; the settings in use are kept")
                 return
             _log(root, now, SETTINGS, f"SettingsRefused ({named}): the test mode is off, so the runner reads without AI from this pass; "
-                                      "tick the test mode on the settings tab again and the service reads from the next pass, or choose "
-                                      "\"without AI (parser)\" there")
+                                      "tick the test mode on the settings tab again and the service reads from the next pass, or press "
+                                      "\"Read without AI\" there")
         except Exception as exc:                 # its text may quote a value of the settings
             _log(root, now, SETTINGS, f"{type(exc).__name__}: the changed settings cannot be used; the settings in use are kept")
             return

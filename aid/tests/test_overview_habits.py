@@ -56,17 +56,19 @@ def test_nothing_is_drawn_and_no_heading_while_there_is_no_suggestion(tmp_path):
     assert update["visible"] is False and update["value"] == "" and st["read"] is True
 
 
-def test_a_suggestion_stands_under_the_lists_with_its_sentence_and_two_buttons(tmp_path):
+def test_a_suggestion_stands_in_a_view_of_its_own_with_its_sentence_and_two_buttons(tmp_path):
     page, settings_file, cases = page_of(tmp_path)
     weekly(cases, "S07", 8)
-    ids = [child.elem_id for child in tab_of(page).children if getattr(child, "elem_id", None)]
-    assert ids.index("overview-habits") > ids.index("overview-changed")
     update, st = read(page)
     markup = update["value"]
     assert update["visible"] is True and keys(markup) == ["price:S07"] and st["shown"] == ["price:S07"]
     assert "Voorstellen voor een vaste regel" in words(markup) and PRICE_SENTENCE in words(markup)
-    buttons = re.findall(r'<button type="button" class="ia-ov-button" data-act="([a-z]+)" data-key="price:S07">([^<]*)</button>', markup)
-    assert buttons == [("yes", "Ja, voor S07 altijd overnemen"), ("no", "Nee, blijf het vragen")]
+    assert "U koos hier steeds hetzelfde. De assistent kan het voortaan zelf doen." in words(markup)
+    assert 'data-part="habits" data-count="1"' in markup                                                  # the row in the list at the left shows the number
+    buttons = re.findall(r'<button type="button" class="ia-btn( is-quiet)? ia-ov-button" data-act="([a-z]+)" data-key="price:S07" '
+                         r'data-focus-after="title">([^<]*)</button>', markup)
+    assert '<span tabindex="-1" data-focus="title">' in markup                 # an answer puts the focus there, and not on the next suggestion
+    assert buttons == [("", "yes", "Ja, voor S07 altijd overnemen"), (" is-quiet", "no", "Nee, blijf het vragen")]
     english = read(page, language="en")[0]["value"]
     assert "Suggestions for a fixed rule" in words(english) and "Yes, always take over for S07" in words(english)
 

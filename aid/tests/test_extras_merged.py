@@ -89,7 +89,8 @@ def test_standard_charges_shows_its_words_and_its_amount_under_the_tick_while_it
     assert saver(page, "standard_charges")(False, "nl")[3]["visible"] is False
     words, amount = saver(page, "standard_charge_words"), saver(page, "standard_charge_max")
     assert words("vracht\n verpakking \n", "nl")[0] == "vracht\nverpakking" and load_settings(path).standard_charge_words == ["vracht", "verpakking"]
-    assert amount("50,5", "nl")[0] == "50.5" and load_settings(path).standard_charge_max == Decimal("50.5")
+    assert amount("50,5", "nl")[0] == "50,5" and load_settings(path).standard_charge_max == Decimal("50.5")
+    assert extras.amount_text(load_settings(path), "standard_charge_max", "en") == "50.5"       # a point in English, as in "Uw regels"
     bad = amount("abc", "nl")
     assert bad[0] == "abc" and bad[1]["value"] == STRINGS["nl"]["extra_refused_amount"] and load_settings(path).standard_charge_max == Decimal("50.5")
     assert amount("", "nl")[0] == "" and load_settings(path).standard_charge_max is None

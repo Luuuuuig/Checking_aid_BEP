@@ -121,7 +121,7 @@ def test_the_lines_of_a_choice_say_that_the_row_is_on_the_list_already(tmp_path,
     entered = shown_state(build_app(d), c)["effects"]["nl"]["RI1"]
     for choice in ("keep", "confirm", "unresolved"):
         assert entered[choice].startswith("Deze wijziging is op het tabblad In Exact invoeren al afgevinkt als ingevoerd.")
-        assert "Weer op de lijst zetten" in entered[choice] and "Oude waarde op de lijst zetten" in entered[choice]
+        assert entered[choice].endswith("Daar kunt u dat bij Afgehandeld terugdraaien met Weer op de lijst of Oude waarde op de lijst.")
 
 
 def test_while_a_question_is_out_the_line_says_that_the_case_waits(tmp_path, madeup_out):
@@ -174,8 +174,7 @@ def test_a_price_on_an_order_line_of_nothing_is_over_the_percentage(tmp_path, ma
     data = load_data(c)
     flag = data.items["RI1"][1].model_copy(update={"po_value": data.items["RI1"][1].po_value.model_copy(update={"value": "0"})})
     data = data._replace(items={"RI1": (data.items["RI1"][0], flag)})
-    line = size_of(data, "RI1", STRINGS["nl"], "nl").line
-    assert "uw grenzen zijn 2 % en 25,00 per regel" in line and "binnen uw grenzen" not in line
+    assert size_of(data, "RI1", STRINGS["nl"], "nl").over == "Boven uw grenzen: 2 % en 25,00 per regel"
 
 
 def test_a_week_is_written_as_the_point_writes_it():

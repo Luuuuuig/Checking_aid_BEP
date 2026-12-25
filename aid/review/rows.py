@@ -6,7 +6,10 @@ A state is never shown by colour alone: each tone of a row has its own icon besi
 colour, from the style variables --ia-* of aid/review/look.py. The icons are drawn inline, 16 px wide, in the colour of the text
 around them, and hidden from a screen reader, which reads the word; they name no address, so that nothing is fetched from outside
 the PC. Their paths are those of the Lucide icon set (ISC licence): circle-check, triangle-alert, circle-x, clock, info,
-chevron-right, chevron-left, lock, copy, search, plus, trash-2 and check.
+chevron-right, chevron-left, lock, copy, search, plus, trash-2, check, refresh-cw, arrow-right, folder, mail, upload and
+circle-question-mark. One is
+drawn here in the form of the others: recheck, a page with a small round arrow, for a check of one case once more, where the two
+arrows of refresh read a whole list again.
 """
 import html
 
@@ -28,6 +31,16 @@ _SHAPES = {
     "trash": ('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
               '<path d="M10 11v6"/><path d="M14 11v6"/>'),
     "check": '<path d="M20 6 9 17l-5-5"/>',
+    "refresh": ('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'
+                '<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
+    "recheck": ('<path d="M20 9.5V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+                '<path d="M20.6 14.6A4.5 4.5 0 1 0 21.5 18"/><path d="M21.5 12v3.2h-3.2"/>'),
+    "arrow": '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    "folder": ('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13'
+               'a2 2 0 0 0 2 2Z"/>'),
+    "mail": '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    "help": '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    "upload": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
 }
 
 ICONS: dict[str, str] = {

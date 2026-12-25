@@ -49,10 +49,10 @@ SAID = {"nl": {"title": "Prijseenheid per 100, gelezen in een kolomtitel of de t
                "assumed": "Price basis assumed: per 1; the assistant found none on the line, in the column title or in the line amount",
                "doubt_amount": "The line amount fits a price basis of per 100, but the reading gave per 1",
                "doubt_title": "The column title states a price basis of per 100, but the reading gave per 10"}}
-TITLE_PLACE = {"nl": " (pagina 1, tekstregel 9): Pos. Artikel Menge Preis je 100 Stück Liefertermin",
-               "en": " (page 1, text line 9): Pos. Artikel Menge Preis je 100 Stück Liefertermin"}
-WORDS_PLACE = {"nl": " (pagina 1, tekstregel 7): Prijs per stuk", "en": " (page 1, text line 7): Prijs per stuk"}
-SENTENCE_PLACE = {"nl": " (pagina 1, tekstregel 3): Alle prijzen zijn per 10 stuks.", "en": " (page 1, text line 3): Alle prijzen zijn per 10 stuks."}
+TITLE_PLACE = {"nl": " (pagina 1, regel 9): Pos. Artikel Menge Preis je 100 Stück Liefertermin",
+               "en": " (page 1, line 9): Pos. Artikel Menge Preis je 100 Stück Liefertermin"}
+WORDS_PLACE = {"nl": " (pagina 1, regel 7): Prijs per stuk", "en": " (page 1, line 7): Prijs per stuk"}
+SENTENCE_PLACE = {"nl": " (pagina 1, regel 3): Alle prijzen zijn per 10 stuks.", "en": " (page 1, line 3): Alle prijzen zijn per 10 stuks."}
 # A price flag of PO line 1 against document line 1, whose basis per 100 was converted to the PO's per one: 480,00 per 100 is 4,80.
 FLAG = Flag(flag_id="F1", field="price", po_line_ids=["1"], doc_line_ids=["1"], po_value=DocValue(value="4.50", text="4,50", source=PO_ROW),
             doc_value=DocValue(value="4.80", text="480,00", source=PRICE_ROW), detail="different")
@@ -137,7 +137,7 @@ def test_a_basis_in_doubt_says_both_bases():
         assert basis_text(price_row(entry(DOUBT_TITLE)), language, place=False) == [said["doubt_title"]]
     on_the_line = ON_LINE.model_copy(update={"uncertain": True, "doubt": BasisDoubt(basis="1", by="amount", text="1950,00", source=ON_LINE.source)})
     assert basis_text(price_row(entry(on_the_line)), "en", place=True) == [
-        "The line amount fits a price basis of per 1, but the reading gave per 100 (page 1, text line 11): 11 PB-0202 Moer 300 Stck "
+        "The line amount fits a price basis of per 1, but the reading gave per 100 (page 1, line 11): 11 PB-0202 Moer 300 Stck "
         "650,00 100 1950,00"]
     untold = DOUBT_AMOUNT.model_copy(update={"source": None, "text": None})
     assert basis_text(price_row(entry(untold)), "nl", place=True) == [SAID["nl"]["doubt_amount"]]
@@ -205,7 +205,7 @@ def test_the_block_of_a_point_escapes_the_line_of_its_basis():
     """The point's block in the decision panel of layout B escapes as HTML the sentence of the basis and the line it was read on,
     in both languages, and says the line once, as plain text, without the escapes of Markdown."""
     title = TITLE.model_copy(update={"source": SourceRef(page=1, line=9, text="Prijs <per 100> & *korting*")})
-    for language, place in (("nl", "pagina 1, tekstregel 9"), ("en", "page 1, text line 9")):
+    for language, place in (("nl", "pagina 1, regel 9"), ("en", "page 1, line 9")):
         block = _point_html(price_row(entry(title)), language, 2)
         assert f'<p class="ia-point-basis">{SAID[language]["title"]} ({place}): Prijs &lt;per 100&gt; &amp; *korting*</p>' in block
         assert "<per 100>" not in block and "\\*" not in block
@@ -276,9 +276,10 @@ def test_a_step_02_that_cannot_be_read_gives_no_bases(tmp_path):
 def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
     """The decision rows of the review tab, rendered by the page as test_review.py renders them: in the point's block of the decision
     panel of layout B (_point_html, read back by said of test_review.py as a decision row said it before round 2 of the redesign)
-    the sentence of the basis stands between the values and where they were read, as a paragraph of its own (ia-point-basis) above
-    the fold "Bron", with the line it was read on as plain text escaped as HTML, and the doubt's row, which has no values, says it
-    under its reason. Merged truth of round 2 and P29: the block is HTML, no longer the Markdown of _describe."""
+    the sentence of the basis stands under the choice (_point_notes), a paragraph of its own (ia-point-basis), with the line it was
+    read on as plain text escaped as HTML, and so for the doubt's row, which has no values. The two points of the case have room for
+    the lines the values were read on, under each value. Merged truth of round 2 and P29: the block is HTML, no longer the Markdown of
+    _describe."""
     d = deps(tmp_path, madeup_out)
     findings = Findings(version=None, flags=[FLAG], matches=[], uncompared=[DOUBTED])
     items = [ReviewItem(item_id="RI1", finding_id="F1", reason="price above threshold", field="price", po_value=FLAG.po_value,
@@ -288,16 +289,15 @@ def test_a_decision_row_says_where_the_basis_came_from(tmp_path, madeup_out):
                      findings, items, {})
     page = build_app(d)
     rows = decision_rows(page, shown_state(page, case))
-    assert said(rows["RI1"].what.value) == (
-        "**Prijs, regel 1**\n\nInkooporder 4,50 → Leverancier 4,80 · Prijsverschil boven de drempel\n\n"
+    assert said(rows["RI1"].text) == (
+        f"**Prijs, regel 1**\n\nPrijsverschil boven de drempel · Order 4,50 [{PO_ROW.text} (pagina 1, regel 8)] → Leverancier 4,80 "
+        f"[{PRICE_ROW.text} (pagina 1, regel 10)]\n\n"
         "Prijseenheid per 100, omgerekend naar per 1 zoals de inkooporder, gelezen in een kolomtitel of de tekst van het document"
-        f"{TITLE_PLACE['nl']}\n\n0,30 hoger per st (6,7 %).\n\nGelezen op de inkooporder (pagina 1, tekstregel 8): {PO_ROW.text}\n\n"
-        f"Gelezen bij de leverancier (pagina 1, tekstregel 10): {PRICE_ROW.text}")
-    assert said(rows["RI2"].what.value) == f"**Prijs, regel 3**\n\nPrijseenheid in twijfel\n\n{SAID['nl']['doubt_amount']}{WORDS_PLACE['nl']}"
-    block = rows["RI1"].what.value
-    assert block.index('<p class="ia-point-reason">') < block.index('<p class="ia-point-basis">') < block.index('<details class="ia-point-source">')
+        f"{TITLE_PLACE['nl']}\n\n0,30 hoger per st (6,7 %)")
+    assert said(rows["RI2"].text) == f"**Prijs, regel 3**\n\nPrijseenheid in twijfel\n\n{SAID['nl']['doubt_amount']}{WORDS_PLACE['nl']}"
+    assert "ia-point-basis" not in rows["RI1"].what.value and rows["RI1"].notes.elem_classes == ["case-notes"]
     english = decision_rows(page, shown_state(page, case, "en"), "en")
-    assert said(english["RI2"].what.value) == f"**Price, line 3**\n\nPrice basis in doubt\n\n{SAID['en']['doubt_amount']}{WORDS_PLACE['en']}"
+    assert said(english["RI2"].text) == f"**Price, line 3**\n\nPrice basis in doubt\n\n{SAID['en']['doubt_amount']}{WORDS_PLACE['en']}"
 
 
 def test_the_manual_says_where_a_basis_came_from_and_what_a_doubt_asks():
@@ -385,14 +385,13 @@ def test_the_manual_counts_a_line_without_a_basis_as_per_one_only_for_a_confirma
 UNPAIRED_PRICE = Uncompared(field="price", po_line_ids=["1"], doc_line_ids=["1"], reason="match uncertain")
 UNPAIRED_QUANTITY = Uncompared(field="quantity", po_line_ids=["1"], doc_line_ids=["1"], reason="match uncertain")
 ELSEWHERE = {"nl": ("1 prijs buiten de punten hierboven is vergeleken met een prijseenheid die niet op de regel stond (uit een kolomtitel "
-                    "of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder \"Vergelijking\" zegt welke en hoe.",
+                    "of de tekst, uit het regelbedrag of aangenomen per 1). Onder \"Vergelijking\" staat welke en hoe.",
                     "2 prijzen buiten de punten hierboven zijn vergeleken met een prijseenheid die niet op hun regel stond (uit een "
-                    "kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder \"Vergelijking\" zegt welke "
-                    "en hoe."),
+                    "kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). Onder \"Vergelijking\" staat welke en hoe."),
              "en": ("1 price outside the points above was compared under a price basis that was not on its line (from a column title or "
-                    "the text, from the line amount, or assumed per 1). The column Reason under \"Comparison\" says which and how.",
+                    "the text, from the line amount, or assumed per 1). Under \"Comparison\" you see which and how.",
                     "2 prices outside the points above were compared under a price basis that was not on their line (from a column title "
-                    "or the text, from the line amount, or assumed per 1). The column Reason under \"Comparison\" says which and how.")}
+                    "or the text, from the line amount, or assumed per 1). Under \"Comparison\" you see which and how.")}
 
 
 def test_the_block_of_a_line_that_could_not_be_paired_says_the_basis_of_its_price():
@@ -407,11 +406,11 @@ def test_the_block_of_a_line_that_could_not_be_paired_says_the_basis_of_its_pric
     rows = [price_row(entry(title)).model_copy(update={"item_id": "RI1", "reason": "match uncertain"}),
             FlagRow(item_id="RI2", field="quantity", line="1", po_value="", doc_value="", po_source="", doc_source="", thumbnail=None,
                     reason="match uncertain")]
-    for language, place in (("nl", "pagina 1, tekstregel 9"), ("en", "page 1, text line 9")):
+    for language, place in (("nl", "pagina 1, regel 9"), ("en", "page 1, line 9")):
         block = _group_html(group, candidates, language, rows)
         sentence = f'<p class="ia-point-basis">{SAID[language]["title"]} ({place}): Preis &lt;je 100&gt; &amp; Stück</p>'
         assert block.count('class="ia-point-basis"') == 1 and sentence in block, block
-        assert block.index('<p class="ia-point-values">') < block.index(sentence) < block.index('<dl class="ia-p25-lines">')
+        assert block.index('<p class="ia-point-reason">') < block.index(sentence) < block.index('<dl class="ia-p25-lines">')
         assert "<je 100>" not in block
         assert _group_html(group, candidates, language) == _group_html(group, candidates, language, []) == block.replace(sentence, "")
         stated = [rows[0].model_copy(update={"bases": [entry(ON_LINE)]}), rows[1]]
@@ -468,7 +467,9 @@ def rendered(page, state: dict, language: str = "nl") -> list:
         renderable.apply(state, language)
     finally:
         LocalContext.blocks_config.reset(token)
-    return [child for child in page.default_config.blocks[renderable.container_id].children if child.elem_id != "review-outgoing"]
+    children = page.default_config.blocks[renderable.container_id].children
+    return [child for child in children if "case-of" not in (child.elem_classes or [])        # without the name of the case, out of sight
+            and child.elem_id != "review-outgoing"]
 
 
 def drawn_points(children) -> list:

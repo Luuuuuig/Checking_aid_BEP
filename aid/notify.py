@@ -37,13 +37,13 @@ the same link, so that the digest does not look like a day with nothing to enter
 gelezen. Open het tabblad om te zien wat er nog in te voeren is: <link>" ("The list Enter in Exact could not be read. Open the tab to
 see what is still to enter: <link>"). While the runner cannot read the work mailbox because the Microsoft sign-in has
 lapsed (aid/runner.py), one line under the title, before the blocks, says so: "Postvak niet verbonden: meld u opnieuw aan op het
-tabblad Instellingen, onder Postvak en AI" ("Mailbox not connected: sign in again on the Settings tab, under Mailbox and AI").
+tabblad Instellingen, onder Postvak" ("Mailbox not connected: sign in again on the Settings tab, under Mailbox").
 Case folders whose case.json, result or audit record cannot be read (aid/runner.py, _look_through) are one line of their own, with
 their case ids and what to do: "Onleesbaar en daarom niet in de lijst: <ids>. Geef het document nog eens aan de assistent: het staat
 in inbox/processed." While Microsoft 365 Copilot, the AI service, fails (it refused, could not be reached, or its sign-in has lapsed), a line after it
 names the error and the number of cases waiting for Copilot: "Copilot werkt niet (<error>): 2 zaken wachten erop; meld u aan voor
-Copilot of test Copilot op het tabblad Instellingen, onder Postvak en AI". Both lines name the place of the buttons, because the
-settings tab keeps them in its part "Postvak en AI" (aid/review/page.py). The documents that Copilot could not read while it read
+Copilot of test Copilot op het tabblad Instellingen, onder Documenten lezen". Both lines name the place of the buttons, because the
+settings tab keeps them in two of its sections (aid/review/page.py). The documents that Copilot could not read while it read
 others (it refused them, or failed them after reading another case) are a line of their own: "Copilot kon 1 document niet lezen;
 nieuwe poging bij de volgende ronde".
 A day without cases and without skipped files says so. A price or a quantity has the decimal comma in Dutch and the point in
@@ -115,11 +115,11 @@ _WORDS = {
            "confirmations_one": "1 bevestiging", "confirmations_many": "{n} bevestigingen",
            "to_enter_unread": ("De lijst In Exact invoeren kon niet worden gelezen. Open het tabblad om te zien wat er nog in te voeren is: "
                                "{link}"),
-           "mailbox": "Postvak niet verbonden: meld u opnieuw aan op het tabblad Instellingen, onder Postvak en AI",
+           "mailbox": "Postvak niet verbonden: meld u opnieuw aan op het tabblad Instellingen, onder Postvak",
            "damaged": ("Onleesbaar: {ids}. Geef het document nog eens aan de assistent: het staat in inbox/processed. De assistent "
                        "controleert het dan vanaf het begin, ook als de zaak al was afgehandeld."),
            "copilot": ("Copilot werkt niet ({error}): {waiting}; meld u aan voor Copilot of test Copilot op het tabblad Instellingen, "
-                       "onder Postvak en AI"),
+                       "onder Documenten lezen"),
            "copilot_one": "1 zaak wacht erop", "copilot_many": "{n} zaken wachten erop",
            "copilot_refused": "Copilot kon {documents} niet lezen; nieuwe poging bij de volgende ronde",
            "document_one": "1 document", "documents_many": "{n} documenten",
@@ -142,11 +142,11 @@ _WORDS = {
            "changes_one": "1 change", "changes_many": "{n} changes",
            "confirmations_one": "1 confirmation", "confirmations_many": "{n} confirmations",
            "to_enter_unread": "The list Enter in Exact could not be read. Open the tab to see what is still to enter: {link}",
-           "mailbox": "Mailbox not connected: sign in again on the Settings tab, under Mailbox and AI",
+           "mailbox": "Mailbox not connected: sign in again on the Settings tab, under Mailbox",
            "damaged": ("Unreadable: {ids}. Give the document to the assistant again: it is in inbox/processed. The assistant then "
                        "checks it from the start, also when the case was already closed."),
            "copilot": ("Copilot is not working ({error}): {waiting}; sign in for Copilot or test Copilot on the Settings tab, under "
-                       "Mailbox and AI"),
+                       "Reading documents"),
            "copilot_one": "1 case waits for it", "copilot_many": "{n} cases wait for it",
            "copilot_refused": "Copilot could not read {documents}; {again} tried again at the next pass",
            "document_one": "1 document", "documents_many": "{n} documents",

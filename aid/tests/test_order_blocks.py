@@ -1,22 +1,38 @@
-"""Tests of the blocks of the tab 'In Exact invoeren' with the switch hand_helpers (aid/review/order_blocks.py and its place on the page)."""
+"""Tests of the orders of the tab 'In Exact invoeren' with the switch hand_helpers: their data (aid/review/order_blocks.py), and the table with
+a row per order in which they stand on the page (enter.orders_table)."""
+import json
 import re
+import shutil
+import subprocess
 from datetime import datetime
 from pathlib import Path
+
+import pytest
 
 from aid.execution import attach_folder, attach_marks
 from aid.execution.by_hand import changes, mark, open_changes
 from aid.execution.ops import WriteOp
 from aid.execution.writer import PreparedWriter
-from aid.review import order_blocks
+from aid.review import enter, look, order_blocks, order_blocks_look, view_enter
 from aid.review.hand_list import confirmation_rows
 from aid.review.i18n import STRINGS
+from aid.tests.css_rules import blocks as style_blocks, check_bans, rule, selectors
 from aid.tests.test_exact_part1 import attach, conf_case
-from aid.tests.test_hand_tab import shown, tab_page
+from aid.tests.test_hand_tab import handler, shown, tab_page
+from aid.tests.test_view_enter import Node, copies_in, said, seen_words, tree
 
 
 def drawn(page, seen, ticked, language):
     """What hand_table_drawn draws (the page binds it once for each listener whose output is the group: the first will do)."""
     return next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_table_drawn")(seen, ticked, language)
+
+
+def groups(html: str) -> dict[str, list[Node]]:
+    """The rows of each order or price list of the drawn table, by its id ("po:250108"), in their order."""
+    bodies = [body.all("tr") for body in tree(html).one("table").all("tbody")]
+    assert all([row["class"] for row in rows].count("is-group") == 1 and rows[0]["class"] == "is-group" for rows in bodies)
+    return {rows[0].one("input")["data-group"]: rows for rows in bodies}
+
 
 NOW = datetime(2026, 12, 22, 9, 0)
 NL, EN = STRINGS["nl"], STRINGS["en"]
@@ -87,24 +103,55 @@ def test_the_switch_is_off_by_default_and_a_dump_stays_as_it_was():
     assert Settings.model_fields["hand_helpers"].default is False
 
 
-def test_the_blocks_stand_in_the_tables_place_with_one_block_per_order(tmp_path, madeup_out):
+def test_an_order_is_a_row_with_what_is_to_do_for_it_under_it(tmp_path, madeup_out):
+    """A row per order with one tick box for all of it, the copy button of its number, its supplier, the day of its confirmation and, at its
+    right end, that the order is processed in Exact afterwards; under it a row for each change, which says the line, and for each step of the
+    confirmation, whose words take the whole width. Everything stands in both languages, as the rest of the tab does."""
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
     html = drawn(page, {}, [], "nl")
-    assert 'class="ia-hand-frame ia-blocks"' in html and html.count('class="ia-order"') == 2
-    assert html.index("250108") < html.index("250114") and "Daarna in Exact: Verrichten." in html
-    assert 'id="hand-search"' in html and 'placeholder="Zoek op inkoopordernummer"' in html
-    assert "attach:" in html and "status:" in html and "Bevestiging bijvoegen:" in html and "Status op Bevestigd zetten" in html
-    assert "ma 23-11-2026" in html and "vr 27-11-2026" in html and "Artikelprijs" in html
-    english = drawn(page, {}, [], "en")
-    assert "Search by purchase order number" in english and "Attach confirmation:" in english and "Mon 23-11-2026" in english
-    assert re.search(r"<script|onerror", html) is None
+    found = groups(html)
+    assert list(found) == ["po:250108", "po:250114"] and "is-orders" in tree(html).one("table")["class"].split()
+    head, *steps = found["po:250108"]
+    assert seen_words(head) == "Inkooporder 250108 S08 · bevestigd op 12-11-2026 Daarna in Exact: Verrichten"
+    assert seen_words(head, "en") == "Purchase order 250108 S08 · confirmed on 12-11-2026 Then in Exact: Verrichten"
+    assert [said(head.one("label"), language) for language in STRINGS] == ["Alles van Inkooporder 250108 (S08) aanvinken", "Tick everything of Purchase order 250108 (S08)"]
+    assert copies_in(head) == [("250108", "Kopieer 250108, inkoopordernummer")]
+    assert [seen_words(row) for row in steps] == [
+        "regel 1 KM-0801 Prijs 12,50 12,70", "artikelprijs KM-0801 Inkoopprijs onbekend 12,70", "Bevestiging bijvoegen: 250108 S08 MU08_conf.pdf",
+        "Status op Bevestigd zetten"]
+    assert [[cell["colspan"] for cell in row.all("td")][1:] for row in steps[2:]] == [["6"], ["6"]]
+    assert [box["data-group"] for row in steps for box in row.all("input")] == ["po:250108"] * 4
+    values = [row.one("input")["data-value"] for row in steps]
+    assert [value.partition(":")[0] for value in values[2:]] == ["attach", "status"]
+    [(path, name)] = copies_in(steps[2])
+    assert Path(path).parent == attach_folder.folder_of(d.settings.cases_root).resolve() and name.startswith("Kopieer pad van 250108 S08 MU08_conf.pdf")
+    # the week of the other order: its name, and its first and its last working day, each with its copy button in the notation of Exact
+    week = found["po:250114"][1]
+    assert seen_words(week) == "regel 1 KM-1401 Leverdatum 16-11-2026 week 48 (2026): ma 23-11-2026 vr 27-11-2026"
+    assert seen_words(week, "en") == "line 1 KM-1401 Delivery date 16-11-2026 week 48 (2026): Mon 23-11-2026 Fri 27-11-2026"
+    assert [text for text, _ in copies_in(week)] == ["KM-1401", "23-11-2026", "27-11-2026"]
+    # a ticked row, and only that one
+    assert [row.one("input")["data-value"] for rows in groups(drawn(page, {}, [values[2]], "nl")).values() for row in rows
+            if "checked" in row.one("input").attributes] == [values[2]]
+    assert re.search(r"<script|onerror", html) is None and seen_words(tree(drawn(page, {}, [], "en"))) == seen_words(tree(html))
+
+
+def test_the_words_of_the_search_stand_with_each_order(tmp_path, madeup_out):
+    """The script finds an order by its number, its supplier, its articles and the name of its file, without a press of the server; when none
+    holds the words, a line under the table says so and clears them."""
+    page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    html = drawn(page, {}, [], "nl")
+    looked_in = [body["data-search"] for body in tree(html).one("table").all("tbody")]
+    assert all(word in looked_in[0] for word in ("250108", "s08", "km-0801", "mu08_conf")) and "250114" in looked_in[1] and "250114" not in looked_in[0]
+    none = tree(html).one("p", kind="ia-enter-none")
+    assert "hidden" in none.attributes and said(none) == f"{NL['blk_none_found']} {NL['blk_search_clear']}" and none.one("button")["data-enter-act"] == "unfind"
 
 
 def test_the_switch_off_leaves_the_table_as_it_was(tmp_path, madeup_out):
     page, prepared, d = tab_page(tmp_path, madeup_out)
     listed = shown(page, "list_opened", "nl")
     assert listed["tab"]["label"] == "In Exact invoeren (3)" and not any(":" in value.partition("+")[0][:7] for _, value in listed["rows"]["choices"])
-    assert "ia-blocks" not in str(drawn(page, listed["seen"], [], "nl"))
+    assert "is-orders" not in str(drawn(page, listed["seen"], [], "nl"))
     assert not (prepared / "bijvoegen").exists() and not (prepared / attach_marks.FILE).exists()
 
 
@@ -154,7 +201,7 @@ def test_the_ready_pdfs_follow_the_open_attach_steps(tmp_path, madeup_out):
     assert changes(prepared) and mark and Path
 
 
-def test_the_intro_of_the_blocks_says_how_to_work_and_leaves_the_empty_sentence_to_the_list():
+def test_the_intro_of_the_orders_says_how_to_work_and_leaves_the_empty_sentence_to_the_list():
     from aid.review.hand_list import intro
 
     for language, strings in (("nl", NL), ("en", EN)):
@@ -163,33 +210,53 @@ def test_the_intro_of_the_blocks_says_how_to_work_and_leaves_the_empty_sentence_
         assert intro([], 0, language, helpers=False, to_attach=3).endswith(strings["hand_nothing_attach_many"].format(n=3))
 
 
-def test_a_price_list_has_a_block_at_the_end_under_its_name_with_a_tick_for_all(tmp_path, madeup_out):
+def test_a_price_list_stands_last_with_a_tick_for_all_and_its_file(tmp_path, madeup_out):
+    """The article prices of a price list stand under a row of that list, the newest list first and after the orders: a tick for all, when it
+    was put on the list, and the press that downloads its prices. A price that a confirmation asks too stands with its order alone."""
     from aid.tests.test_hand_tab import carry_out, price_list
 
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
     root = d.settings.cases_root
-    carry_out(Path(price_list(tmp_path, "s01.csv", [("KM-1001", "12.70"), ("KM-1002", "8.40")], titles=("item_code", "price"))), "S01",
-              {"KM-1001": "12.50", "KM-1002": "8.00"}, {}, root, datetime(2026, 11, 20, 9, 30))
-    carry_out(Path(price_list(tmp_path, "s08.csv", [("KM-0801", "12.70")], titles=("item_code", "price"))), "S08", {"KM-0801": "12.50"}, {}, root,
-              datetime(2026, 11, 21, 8, 5))                    # the price that the confirmation of PO 250108 asked too: one change, in its order
-    html = drawn(page, {}, [], "nl")
-    sections = html.split('<section class="ia-order"')[1:]
-    titles = [re.search(r"ia-order-tick\" aria-label=\"([^\"]+)\"", section)[1] for section in sections]
-    assert titles[-1] == "Alles van Prijslijst S01 (20-11-2026 09:30) aanvinken" and "Prijslijst S08" not in html
-    last = sections[-1]
-    assert last.count('class="ia-step ia-hand-row') == 2 and "KM-1001" in last and "KM-1002" in last and "Verrichten" not in last
-    assert 'data-block="list:' in last and html.index("250108") < html.index("Prijslijst S01")
+    for supplier, rows, old, at in (("S04", [("KM-0401", "4.95")], {"KM-0401": "4.80"}, datetime(2026, 11, 19, 9, 0)),
+                                    ("S01", [("KM-1001", "12.70"), ("KM-1002", "8.40")], {"KM-1001": "12.50", "KM-1002": "8.00"}, datetime(2026, 11, 20, 9, 30)),
+                                    ("S08", [("KM-0801", "12.70")], {"KM-0801": "12.50"}, datetime(2026, 11, 21, 8, 5))):     # the price that order 250108 asks
+        carry_out(Path(price_list(tmp_path, f"{supplier}.csv", rows, titles=("item_code", "price"))), supplier, old, {}, root, at)
+    found = groups(drawn(page, {}, [], "nl"))
+    assert list(found)[:2] == ["po:250108", "po:250114"] and [name[:18] for name in list(found)[2:]] == ["list:pricelist_S01", "list:pricelist_S04"]
+    head, *prices = found[list(found)[2]]
+    assert seen_words(head) == "Prijslijst S01 20-11-2026 09:30 Prijzen downloaden (csv voor Excel)"
+    assert said(head.one("label")) == "Alles van Prijslijst S01 (20-11-2026 09:30) aanvinken"
+    [file] = head.all("button")
+    assert (file["data-enter-act"], f"list:{file['data-value']}") == ("download", list(found)[2]) and said(file).endswith(": Prijslijst S01 (20-11-2026 09:30)")
+    assert [seen_words(row) for row in prices] == ["artikelprijs KM-1001 Inkoopprijs 12,50 12,70", "artikelprijs KM-1002 Inkoopprijs 8,00 8,40"]
 
 
-def test_the_authorization_hint_stands_once_in_the_block_of_its_order(tmp_path, madeup_out):
+def test_the_authorization_hint_stands_once_in_the_row_of_its_order(tmp_path, madeup_out):
     from decimal import Decimal
 
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True, limit=Decimal("100.13"))
     listed = shown(page, "list_opened", "nl")
     assert listed["intro"] == f"{NL['hand_intro_helpers']}" and NL["hand_hint"] not in listed["intro"]       # no line per order above the list
     html = drawn(page, listed["seen"], [], "nl")
-    assert html.count(NL["hand_hint"]) == 1 and html.index(NL["hand_hint"]) > html.index("250114") > html.index("250108")
-    assert "Inkooporder 250114" in html.split(NL["hand_hint"])[0].rsplit("<section", 1)[1]
+    [(name, row)] = [(name, row) for name, rows in groups(html).items() for row in rows if NL["hand_hint"] in seen_words(row)]
+    assert (name, row["class"], len(row.all("svg", kind="ia-icon-attention"))) == ("po:250114", "is-group", 1)
+
+
+def test_a_confirmation_without_a_copy_in_the_folder_says_so_in_its_own_row(tmp_path, madeup_out):
+    """What could not be copied stands under its own row, so that the buyer knows which file he must look for; the notice above the table is
+    for what no row can say: a copy that is still in the folder because the file is open."""
+    page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    for source in d.settings.cases_root.glob("250108*/input/*"):
+        source.unlink()
+    html = drawn(page, {}, [], "nl")
+    rows = groups(html)["po:250108"]
+    [note] = [row for row in rows if row["class"] == "ia-enter-note"]
+    before = rows[rows.index(note) - 1]
+    assert seen_words(note) == NL["blk_not_in_folder"] and seen_words(before).startswith("Bevestiging bijvoegen:")
+    assert note["data-for"] == before.one("input")["data-value"] and "ia-enter-told" not in html
+    built = {language: [] for language in STRINGS}
+    told = tree(enter.orders_table(built, [], [("blk_folder_failed", 0), ("blk_folder_held", 1)])).one(kind="ia-enter-told")
+    assert (said(told), said(told, "en")) == (NL["blk_folder_held_one"], EN["blk_folder_held_one"])
 
 
 def test_a_handled_confirmation_goes_back_on_the_list_by_the_button_of_the_handled_list(tmp_path, madeup_out):
@@ -228,7 +295,7 @@ def test_ticked_steps_leave_the_words_of_what_is_left_in_exact_while_the_switch_
     assert work_of_case(prepared, NOW, case_id) == (0, True, True) and cases_status_only(prepared, NOW) == set()      # switch off
     closed = CaseLine(case_id, "250101", "S01", NOW, "closed_itself", None)
     assert _todo(closed, set(), set(), {case_id}) == "closed_status" and _todo(closed, {case_id}, set(), {case_id}) == "closed_changes_status"
-    assert NL["todo:closed_status"] == "Zet de status in Exact op Bevestigd: tabblad In Exact invoeren."
+    assert NL["todo:closed_status"] == "Zet de status in Exact op Bevestigd."
     attach_marks.mark_done(prepared, [item["steps"][1][1]], NOW)
     assert work_of_case(prepared, NOW, case_id, helpers=True) == (0, False, False) and confirmations_waiting(prepared, NOW, True) == []
     later = datetime(2027, 1, 21, 9, 0)                                                                  # 30 days: past 7, within 45
@@ -237,23 +304,168 @@ def test_ticked_steps_leave_the_words_of_what_is_left_in_exact_while_the_switch_
     assert cases_attaching(prepared, later, helpers=True) == {other} and cases_attaching(prepared, later) == set()
 
 
-def test_the_section_of_the_confirmations_is_hidden_by_a_rule_that_beats_the_one_that_lays_it_out():
-    """The page lays the section out with "#hand-confirm-part:has(table)" (two ids' worth, aid/review/look.py): the rule that hides it
-    under the blocks names the id twice, or the old table stays on the page under the blocks."""
-    from aid.review.order_blocks_look import CSS
+def test_the_view_of_the_confirmations_goes_while_each_stands_with_its_order(tmp_path, madeup_out):
+    """With the switch the confirmations stand with their orders, so the list at the left has no view for them, or each would stand on the
+    page twice; without it the view is there."""
+    for helpers in (True, False):
+        page = tab_page(tmp_path / str(helpers), madeup_out, hand_helpers=helpers)[0]
+        views = handler(page, "hand_views_drawn")()[0]
+        assert 'data-value="open"' in views and ('data-value="attach"' in views) is not helpers
 
-    assert ".tabitem:has(.ia-blocks) #hand-confirm-part#hand-confirm-part" in CSS
+
+def test_the_file_of_a_price_list_comes_from_the_row_of_that_list(tmp_path, madeup_out):
+    """Today's choice of a list, its presses for the whole list and its download stay in the page, out of sight. The press in the row of a list
+    writes that list into a hidden field, behind a number that makes each press a change; the choice takes it, and once the file of the
+    list chosen is there, the page says whose file it is, by which the script waits before it presses the download."""
+    page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    by_id = {getattr(block, "elem_id", None): block for block in page.blocks.values()}
+    for name in ("hand-pricelist-dropped", "hand-pricelist-download", "hand-pricelist-asked"):
+        assert "ia-hidden-carrier" in by_id[name].elem_classes, name
+    [asked] = [f for f in page.fns.values() if f.targets == [(by_id["hand-pricelist-asked"]._id, "change")]]
+    [choice] = asked.outputs
+    assert asked.fn is None and "asked.indexOf(' ') + 1" in asked.js and "ia-hidden-carrier" in choice.elem_classes and choice.label == NL["hand_pricelist"]
+    [written] = [f for f in page.fns.values() if "dataset.enterFile" in str(f.js)]
+    assert page.fns[written.trigger_after].fn.__name__ == "prices_downloadable" and written.inputs == [choice]
+    for part in ("carrierFilled('#hand-pricelist-asked', mine + ' ' + wanted)", "document.documentElement.dataset.enterFile",
+                 "carrierPressed('#hand-pricelist-download')", "enterLine('noFile', false)"):
+        assert part in view_enter.JS, part
+    assert f'data-no-file="{NL["enter_file_failed"]}' in by_id["hand-copy"].value
 
 
-def test_the_file_of_a_price_list_stays_in_view_under_the_blocks_and_its_two_presses_are_the_tick_at_its_head():
-    """The line under the list holds two rows. The pair for one block goes, as each block has its own tick. The row of a price list keeps
-    its file ("Prijzen downloaden"), which nothing on the blocks replaces, with the choice of the list; its two presses for the whole
-    list go, as the tick at the head of the list with "Klaar in Exact" or "Niet invoeren" does the same. Without a file (a share link) the
-    row goes too."""
-    from aid.review.order_blocks_look import CSS
+SEARCH = r"""
+const vm = require('node:vm');
+const { script, address, steps } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+class Classes extends Set { contains(name) { return this.has(name); } toggle(name) { if (!this.delete(name)) this.add(name); } }
+let orders = [], read = '0';
+const field = { value: '' }, none = { hidden: true };
+let there = steps[0][0] !== 'sought', went = [];                       // the page draws the tab the first time it opens
+const document = { getElementById: (id) => (id === 'hand-search' && there ? field : null), querySelectorAll: () => orders, querySelector: () => none };
+const context = { document, enterRead: () => read, window: { location: { search: address } }, URLSearchParams, Date, enterSync: () => went.push('drawn'),
+  placeOpened: (place) => { went.push(place); } };
+const { run, sought } = vm.runInContext('(() => { let enterView; ' + script + '; const orderSync = orderFound; return { run: orderFound, sought: (text) => { orderSought(text); return enterView; } }; })()',
+  vm.createContext(context));
+process.stdout.write(JSON.stringify(steps.map(([what, value]) => {
+  if (what === 'sought') { went = []; return [sought(value), ...went]; }
+  if (what === 'draws') there = true;
+  if (what === 'types') field.value = value;
+  if (what === 'draws') { orders = value.map((search) => ({ dataset: { search }, classList: new Classes() })); read = String(Number(read) + 1); }
+  run();
+  return [field.value, orders.filter((order) => !order.classList.contains('ia-filtered')).map((order) => order.dataset.search), !none.hidden];
+})));
+"""
 
-    hidden = [part.strip() for rule in CSS.split("}") if "display: none" in rule for part in rule.split("{")[0].split("*/")[-1].split(", ")]
-    assert ".tabitem:has(.ia-blocks) #hand-pairs#hand-pairs > .row:not(#hand-pricelists)" in hidden
-    assert ".tabitem:has(.ia-blocks) #hand-pricelists#hand-pricelists > button:not(#hand-pricelist-download)" in hidden
-    assert ".tabitem:has(.ia-blocks) #hand-pricelists#hand-pricelists:not(:has(#hand-pricelist-download))" in hidden
-    assert not {".tabitem:has(.ia-blocks) #hand-pairs#hand-pairs", ".tabitem:has(.ia-blocks) #hand-pricelists#hand-pricelists"} & set(hidden)
+
+def test_the_search_leaves_the_orders_it_finds_and_goes_when_the_last_of_them_is_done():
+    """Every word must stand in what is known of the order; a term that finds nothing keeps its words and says so; and once the last order
+    found is ticked off the search goes, for "Geen order gevonden" would stand there while the other orders still wait. The term stays
+    through a drawing in which its order is still there, and the address of the page can hold one. A link on another tab, "In Exact
+    invoeren" under the answer of a close or above a price list that was put on the list, leads to what it names."""
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    script = "".join(part[part.index(start):part.index(end)] for part, start, end in (
+        (view_enter.JS, "  const enterSeen =", "  const enterActs ="), (order_blocks_look.JS, "  const orderFind =", "  const orderHidden =")))
+
+    def found(address: str, *steps) -> list:
+        given = json.dumps({"script": script, "address": address, "steps": steps})
+        done = subprocess.run([shutil.which("node"), "-e", SEARCH], input=given, capture_output=True, encoding="utf-8", timeout=60)
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout)
+    a, b, c = "250108 s08 km-0801", "250109 s09 km-0901", "250114 s14 km-1401"
+    assert found("", ["draws", [a, b, c]], ["types", "25010"], ["types", " KM-0901  S09 "], ["types", "zzz"], ["types", ""]) == [
+        ["", [a, b, c], False], ["25010", [a, b], False], [" KM-0901  S09 ", [b], False], ["zzz", [], True], ["", [a, b, c], False]]
+    assert found("", ["draws", [a, b, c]], ["types", "250109"], ["draws", [a, b, c]], ["draws", [a, c]]) == [
+        ["", [a, b, c], False], ["250109", [b], False], ["250109", [b], False], ["", [a, c], False]]
+    assert found("?tab=invoeren&order=250114", ["draws", [a, b, c]], ["types", ""]) == [["250114", [c], False], ["", [a, b, c], False]]
+    assert found("?order=259999", ["draws", [a, b, c]])[-1] == ["259999", [], True]                      # an order that is done already
+    # a link of another tab fills it too, also before this tab was opened for the first time, and in place of what was typed since
+    lists = [a, b, "s09 s09 (22-12-2026 22:25) km-0901"]
+    assert found("?order=250108", ["sought", "S09"], ["draws", lists], ["types", "250108"], ["sought", "250109"], ["draws", lists]) == [
+        ["open", "drawn", "invoeren"], ["S09", lists[1:], False], ["250108", [a], False], ["open", "drawn", "invoeren"], ["250109", [b], False]]
+
+
+LINK = r"""
+const vm = require('node:vm');
+const { script, steps } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+class Element {
+  constructor(href, row) { this.href = href; this.dataset = row; }
+  closest(asked) { return asked.startsWith('a[') === Boolean(this.href) ? this : null; }
+  getAttribute() { return this.href; }
+}
+const seen = { field: null, opened: [] }, clicked = [];
+const pressed = (event) => clicked.forEach((heard) => heard(event));
+const document = { addEventListener: (kind, heard) => { if (kind === 'click') clicked.push(heard); }, body: null, documentElement: { lang: 'nl' },
+  getElementById: (id) => (id === 'hand-search' ? seen.field : null), querySelectorAll: () => [],
+  querySelector: (asked) => (asked.includes('.is-orders') ? seen.field : null) };
+class MutationObserver { observe() {} }
+vm.runInContext('(() => { let enterView = "done"; ' + script + '; heard.drawn = orderSync; heard.view = () => enterView; })()', vm.createContext({ document, MutationObserver, Element, URL, URLSearchParams, setTimeout,
+  heard: seen, enterActs: {}, enterTables: [], enterTicked: () => {}, enterTicks: () => [], enterHand: { cleared: 0 }, enterRead: () => '1',
+  enterSync: () => {}, placeOpened: (tab) => seen.opened.push(tab), window: { location: { search: '', href: 'http://localhost/' } } }));
+process.stdout.write(JSON.stringify(steps.map(([what, value]) => {
+  if (what === 'comes') { seen.field = { value: '' }; seen.drawn(); }
+  if (what === 'types') seen.field.value = value;
+  if (what === 'goes') pressed({ target: new Element('?tab=invoeren&order=' + value, {}), preventDefault: () => {} });
+  if (what === 'left') pressed({ target: new Element('?tab=invoeren&order=' + value[1], { enterView: value[0] }), preventDefault: () => {} });
+  if (what === 'row') pressed({ target: new Element(null, { enterView: value[0], order: value[1] }), preventDefault: () => {} });
+  return what === 'row' || what === 'left' ? [seen.field && seen.field.value, seen.view()] : [seen.field && seen.field.value, seen.opened.length];
+})));
+"""
+
+
+def test_the_link_of_a_closed_case_opens_the_tab_also_when_it_was_never_open():
+    """The page library puts a tab into the page when it opens for the first time. The link under the answer of a close, "In Exact invoeren",
+    must open it before that too, and the order stands in the field once the field is there; a second link changes the field at once."""
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    seen = view_enter.JS[view_enter.JS.index("  const enterSeen ="):view_enter.JS.index("  const enterActs =")]
+    given = json.dumps({"script": seen + order_blocks_look.JS, "steps": [["goes", "250114"], ["comes", ""], ["types", ""], ["goes", "250109"]]})
+    done = subprocess.run([shutil.which("node"), "-e", LINK], input=given, capture_output=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [[None, 1], ["250114", 1], ["", 1], ["250109", 2]]
+
+
+def test_a_case_opens_the_list_where_its_work_stands():
+    """"In Exact invoeren" of a row of the start page and under the answer of a close: the tab opens at the list that holds the case, whatever
+    view was left there. A confirmation that is only to be attached stands on "Bijvoegen" while the switch is off, and never on "Nog
+    invoeren" (with the switch on that view is not there, and enterSync takes the first one); the order stands in the search."""
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    seen = view_enter.JS[view_enter.JS.index("  const enterSeen ="):view_enter.JS.index("  const enterActs =")]
+    given = json.dumps({"script": seen + order_blocks_look.JS, "steps": [["row", ["attach", "250104"]], ["comes", ""], ["row", ["open", "250108"]],
+                                                                           ["left", ["attach", "250103"]]]})
+    done = subprocess.run([shutil.which("node"), "-e", LINK], input=given, capture_output=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [[None, "attach"], ["250104", 0], ["250108", "open"], ["250103", "attach"]]
+
+
+def test_what_the_switch_adds_keeps_the_rules_of_the_page(tmp_path, madeup_out):
+    """The style of the orders keeps the bans of the page, its script names begin with their own word, and nothing of it shows or works while
+    the switch is off: the search, the links and the way back stand behind the class that enter.titles gives the heads with the switch on."""
+    css, script = order_blocks_look.CSS, order_blocks_look.JS
+    check_bans(css)
+    assert css in look.PAGE_CSS and script in look.PAGE_JS and look.PAGE_JS.index(view_enter.JS) < look.PAGE_JS.index(script)
+    assert all(name.startswith("order") for name in re.findall(r"^  (?:const|let|function) (\w+)", script, flags=re.M))
+    for banned in ("innerHTML", "http", "insertAdjacentHTML", "outerHTML", ".replace('{text}'"):
+        assert banned not in script, banned
+    hidden = {selector for head, body in style_blocks(css)[""] if body == {"display": "none"} for selector in selectors(head)}
+    assert "#hand-work:not(:has(.is-orders)) #hand-find" in hidden and '#hand-page[data-view]:not([data-view="open"]) #hand-find' in hidden
+    # the link of the folder goes behind the ticks that the search hides, which stand in its place under the buttons
+    assert [one for one in hidden if ".ia-enter-hidden > :not([hidden])" in one and one.endswith(".ia-state:has(.ia-enter-folder)")]
+    assert "if (!document.querySelector('.ia-enter-heads.is-orders, #hand-page[data-back]')) return;" in script
+    for helpers in (True, False):
+        page = tab_page(tmp_path / str(helpers), madeup_out, hand_helpers=helpers)[0]
+        heads = tree(handler(page, "hand_views_drawn")()[1])
+        assert ("is-orders" in heads.one(kind="ia-enter-heads")["class"].split()) is helpers
+        acts = [button["data-enter-act"] for button in heads.all("button", data_enter_act="")]
+        assert acts == (["folder", "undo"] if helpers else [])
+        assert len([block for block in page.blocks.values() if getattr(block, "elem_id", None) == "hand-find"]) == 1
+
+
+def test_the_rows_of_the_orders_are_34_pixels_high_and_only_the_table_scrolls():
+    """A row is as high as its tick box, of 24 px, needs: 34 px with its line, unless a note or a second value stands under it. The order stays in
+    view above its rows, as in the table without the switch, and a notice above the table leaves it the height that is left."""
+    css = view_enter.CSS
+    box, cell = rule(css, ".ia-enter-box > label"), rule(css, ".is-changes td")["padding"].split()
+    assert int(box["height"].removesuffix("px")) - 2 + sum(int(cell[at].removesuffix("px")) for at in (0, 2)) + 1 == 34 and box["margin"] == "-1px 0"
+    assert rule(css, ".is-changes .is-group")["position"] == "sticky" and tree(enter.orders_table({language: [] for language in STRINGS}, [])).inside == []
+    under = rule(order_blocks_look.CSS, ".ia-enter-told + .ia-enter-frame")
+    assert (under["flex"], under["height"], under["min-height"]) == ("0 1 auto", "auto", "0") and rule(css, ".ia-enter-frame")["overflow"] == "auto"

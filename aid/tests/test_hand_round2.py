@@ -84,40 +84,30 @@ def test_the_english_sentence(tmp_path, madeup_out):
         "Order 250108, line 1: not ticked off. The price is now 13.10 (you saw 12.70). Change it in Exact and then tick the line.")
 
 
-def test_an_old_value_of_a_block_wraps_within_its_column():
-    """A week or a range as the old value is wider than its column: it wraps, so that it never covers the new value."""
-    from aid.review.order_blocks_look import CSS
-
-    [rule] = [line for line in CSS.splitlines() if line.startswith(".ia-step .ia-old ")]
-    assert "nowrap" not in rule and "min-width: 0" in rule
-
-
-def test_the_blocks_say_how_many_orders_and_steps_there_are_and_the_list_takes_the_keyboard(tmp_path, madeup_out):
-    from aid.tests.test_order_blocks import drawn
+def test_the_list_of_views_says_how_many_orders_and_price_lists_wait(tmp_path, madeup_out):
+    """The steps are counted beside "Nog invoeren", and the line under it says for how many orders and price lists they are, so that no line
+    about the total stands under the table."""
+    from aid.review import enter
+    from aid.tests.test_view_enter import seen_words, tree
 
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
-    listed = shown(page, "list_opened", "nl")
-    html = drawn(page, listed["seen"], [], "nl")
-    steps = len(listed["rows"]["choices"])
-    assert f'<p class="ia-hand-total">2 inkooporders, {steps} stappen</p>' in html
-    assert 'class="ia-hand-scroll" tabindex="0" role="region" aria-label="Lijst met inkooporders"' in html
-    assert '<p class="ia-more-below" hidden></p>' in html and 'data-more="nog {what} hieronder"' in html
-    english = drawn(page, listed["seen"], [], "en")
-    assert f'<p class="ia-hand-total">2 purchase orders, {steps} steps</p>' in english and 'data-more="{what} more below"' in english
+    steps = len(shown(page, "list_opened", "nl")["rows"]["choices"])
+    [first, *_] = tree(handler(page, "hand_views_drawn")()[0]).all("button", kind="ia-item")
+    assert (seen_words(first), seen_words(first, "en")) == (f"Nog invoeren {steps} 2 inkooporders", f"To enter {steps} 2 purchase orders")
+    counts = {"open": 9, "done": 0, "tasks": 0}
+    said = {waiting: [seen_words(tree(enter.views(counts, waiting)).all("button", kind="ia-item")[0], language).split(" ", 3)[-1] for language in STRINGS]
+            for waiting in ((1, 1), (3, 2), (0, 1), (0, 0))}
+    assert said == {(1, 1): ["1 inkooporder, 1 prijslijst", "1 purchase order, 1 price list"], (3, 2): ["3 inkooporders, 2 prijslijsten", "3 purchase orders, 2 price lists"],
+                    (0, 1): ["1 prijslijst", "1 price list"], (0, 0): [NL["enter_about:open"], EN["enter_about:open"]]}
 
 
-def test_the_two_buttons_of_the_handled_list_go_while_it_is_empty_under_the_blocks():
-    from aid.review.order_blocks_look import CSS
-
-    assert ".tabitem:has(.ia-blocks):not(:has(#hand-done-list input)) #hand-done-row#hand-done-row { display: none; }" in CSS
-
-
-def test_a_date_of_a_block_is_never_broken_at_its_hyphens():
-    from aid.review.order_blocks import _whole_dates
-
-    assert _whole_dates("week 47 (2026): 16-11-2026 t/m 20-11-2026") == (
-        'week 47 (2026): <span class="ia-date">16-11-2026</span> t/m <span class="ia-date">20-11-2026</span>')
-    assert _whole_dates("12,50 &lt;x&gt;") == "12,50 &lt;x&gt;"
+def test_the_two_buttons_of_the_handled_list_go_while_it_is_empty(tmp_path, madeup_out):
+    """The two buttons stand in the row of each handled change; those of the page are carriers, out of sight. An empty list has none."""
+    page, _, _ = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    [row] = [block for block in page.blocks.values() if getattr(block, "elem_id", None) == "hand-done-row"]
+    assert "ia-hidden-carrier" in row.elem_classes
+    views, heads, done, _ = handler(page, "hand_views_drawn")()
+    assert "<button" not in done and "<tbody" not in done
 
 
 def test_the_ticks_reach_the_hidden_group_in_one_set(tmp_path, madeup_out):
@@ -142,6 +132,32 @@ def test_take_back_undoes_only_what_the_last_press_wrote(tmp_path, madeup_out):
     assert states[values[0]] == "open" and states[other] == "entered"
 
 
+def test_a_list_that_cannot_be_read_leaves_the_press_to_take_back(tmp_path, madeup_out, monkeypatch):
+    """A file that is held for a moment gives its answer; the press can still be taken back once the list can be read again."""
+    from aid.review import page as page_module
+
+    page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    values = [value for _, value in shown(page, "list_opened", "nl")["rows"]["choices"]]
+    shown(page, "changes_entered", [values[0]], "nl")
+
+    def held(*_):
+        raise PermissionError("held")
+    with monkeypatch.context() as patched:
+        patched.setattr(page_module, "changes", held)
+        assert shown(page, "last_undone", "nl")["note"] == NL["settings_failed"].format(code="PermissionError")
+    assert shown(page, "last_undone", "nl")["note"] == "1 regel staat weer op de lijst."
+
+
+def test_a_press_that_read_the_list_again_takes_the_line_of_new_changes_away(tmp_path, madeup_out):
+    """"Laatste keer terugnemen" and "Prijslijst niet invoeren" read the list again as every press does, so the line "Er zijn 2 nieuwe
+    wijzigingen bijgekomen" goes with them; the handler of the other presses keeps its triggers."""
+    page, _, _ = tab_page(tmp_path, madeup_out, hand_helpers=True)
+    by_id = {getattr(block, "elem_id", None): block for block in page.blocks.values()}
+    [gone] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_new_gone"]
+    assert sorted(gone.targets) == sorted((by_id[name]._id, "click") for name in ("hand-undo-last", "hand-pricelist-dropped"))
+    assert gone.outputs == [by_id["hand-new"]] and gone.fn()["visible"] is False
+
+
 def test_take_back_leaves_what_was_handled_again_since(tmp_path, madeup_out):
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
     value = shown(page, "list_opened", "nl")["rows"]["choices"][0][1]
@@ -152,23 +168,25 @@ def test_take_back_leaves_what_was_handled_again_since(tmp_path, madeup_out):
     assert shown(page, "last_undone", "nl")["note"] == NL["blk_undo_none"]
 
 
-def test_a_block_of_a_try_out_says_so_and_asks_no_processing(tmp_path, madeup_out, monkeypatch):
+def test_the_row_of_a_try_out_says_so_once_and_asks_no_processing(tmp_path, madeup_out, monkeypatch):
     from aid.execution import by_hand
-    from aid.tests.test_order_blocks import drawn
+    from aid.tests.test_order_blocks import drawn, groups
+    from aid.tests.test_view_enter import seen_words
 
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
     monkeypatch.setattr(by_hand, "case_is_tryout", lambda cases_root, case_id: case_id.endswith("_tryout"))
     PreparedWriter(prepared).apply(WriteOp(kind="po_line_price", po_number="270001", version=1, line_id="1", old_value="1.00", new_value="1.10"),
                                    "270001_tryout", "R04", {}, d.clock())
     listed = shown(page, "list_opened", "nl")
-    html = drawn(page, listed["seen"], [], "nl")
-    section = html.split('data-block="po:270001"')[1].split("</section>")[0]
-    assert '<span class="ia-tryout-head">(proefdocument)</span>' in section and "ia-then" not in section
-    assert "ia-then" in html.split('data-block="po:250108"')[1].split("</section>")[0]
+    found = groups(drawn(page, listed["seen"], [], "nl"))
+    told = [seen_words(row) for row in found["po:270001"]]
+    assert told[0] == "Inkooporder 270001 (proefdocument)" and "(proefdocument)" not in " ".join(told[1:])
+    assert seen_words(found["po:250108"][0]).endswith(NL["blk_then"])
 
 
 def test_two_confirmations_of_one_order_ask_the_status_once(tmp_path, madeup_out):
-    from aid.tests.test_order_blocks import drawn
+    from aid.tests.test_order_blocks import drawn, groups
+    from aid.tests.test_view_enter import seen_words
 
     page, prepared, d = tab_page(tmp_path, madeup_out, hand_helpers=True)
     rows = prepared_rows(prepared, ("set_status", "attach_document"))
@@ -184,8 +202,8 @@ def test_two_confirmations_of_one_order_ask_the_status_once(tmp_path, madeup_out
     steps = [value for text, value in listed["rows"]["choices"] if "250108" in text and value.startswith(("attach:", "status:"))]
     [status] = [value for value in steps if value.startswith("status:")]
     assert len(steps) == 3 and status.count("status:") == 2
-    section = drawn(page, listed["seen"], [], "nl").split('data-block="po:250108"')[1].split("</section>")[0]
-    assert section.count("Status op Bevestigd zetten") == 2                       # its row, and the name of its tick box
+    told = [seen_words(row) for row in groups(drawn(page, listed["seen"], [], "nl"))["po:250108"]]
+    assert told.count("Status op Bevestigd zetten") == 1 and sum(row.startswith("Bevestiging bijvoegen:") for row in told) == 2
     out = shown(page, "changes_entered", [status], "nl")
     assert out["note"] == "1 stap afgevinkt." and len(attach_marks.done(prepared)) == 2
     assert not [value for _, value in out["rows"]["choices"] if value.startswith("status:") and status.split("+")[0] in value]

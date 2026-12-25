@@ -9,10 +9,12 @@ from pathlib import Path
 from decimal import Decimal as D, ROUND_HALF_UP, localcontext
 from collections import defaultdict
 from datetime import date, datetime
+from typing import NamedTuple
 import threading, hashlib, re, json, time
 
 from aid.review import list_reading, list_scan
 from aid.review.i18n import STRINGS
+from aid.review.list_checks import said
 
 LOCK = threading.RLock()
 ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
@@ -385,7 +387,8 @@ def per_other_line(count, lang):
         return ""
     strings = STRINGS[lang]
     key = "pricelist_per_other_one" if count == 1 else "pricelist_per_other_many"
-    return strings[key].format(n=count, tick=strings["pricelist_o:per_piece"])
+    text = strings[key].format(n=count, tick=strings["pricelist_o:per_piece"])
+    return said(key, text, text[:text.index("**", 2) + 2])          # the press beside it says the rest
 
 
 def pack_count(text):
@@ -969,7 +972,8 @@ def looked_at(path, name, groups, refs, current, eligible, raws, digest, cols, o
                                          if t not in (cols.get("basis"), cols.get("valid_from"), cols.get("valid_to"))],
             price_title=cols.get("price", ""),
             kept_title=kept_price, discount_applied=bool(options.discount_column or pfixed is not None or options.discount_choice), today=today,
-            discount_asked=asked, discount_answer="" if asked else discount_answered(path, cols, options, pfixed, lang))
+            discount_asked=asked, discount_answer="" if asked else discount_answered(path, cols, options, pfixed, lang),
+            discount_chosen=bool(options.discount_choice))
         return list_checks.list_warnings(facts, lang)
     except Exception:
         return [], 0
@@ -998,7 +1002,7 @@ def compare_day(text, today, lang):
             return datetime.strptime(text, form).date()
         except ValueError:
             continue
-    raise LookupError(STRINGS[lang]["pricelist_day_wrong"])
+    raise LookupError(STRINGS[lang]["pricelist_compare_wrong"])
 
 
 class Fraction_(LookupError):
@@ -1035,18 +1039,22 @@ def pct_text(p, nl):
 
 def day_lines(cday, today, starts, ends, nl):
     """The lines about the days of a list, above the table: rows that apply only from a later day (the days, how many rows each),
-    rows that expired, and the day the list was compared for when it is not today."""
-    lines = []
+    rows that expired, and the day the list was compared for when it is not today. A price that has started on the day compared is no
+    price that is still to come."""
+    lines, strings = [], STRINGS["nl" if nl else "en"]
+    starts = {day: count for day, count in starts.items() if day > str(cday)}
     if starts:
         n = sum(starts.values())
         days = ", ".join(day_text(d) for d in sorted(starts)[:3])
-        lines.append(STRINGS["nl" if nl else "en"]["pricelist_from_one" if n == 1 else "pricelist_from_many"].format(n=n, days=days))
+        key_ = "pricelist_from_one" if n == 1 else "pricelist_from_many"
+        lines.append(said(key_, strings[key_].format(n=n, days=days)))
     if ends:
         n = sum(ends.values())
         days = ", ".join(day_text(d) for d in sorted(ends)[:3])
-        lines.append(STRINGS["nl" if nl else "en"]["pricelist_expired_one" if n == 1 else "pricelist_expired_many"].format(n=n, days=days))
+        key_ = "pricelist_expired_one" if n == 1 else "pricelist_expired_many"
+        lines.append(said(key_, strings[key_].format(n=n, days=days)))
     if cday != today:
-        lines.append(STRINGS["nl" if nl else "en"]["pricelist_compared_on"].format(day=cday.strftime("%d-%m-%Y")))
+        lines.append(said("pricelist_compared_on", strings["pricelist_compared_on"].format(day=cday.strftime("%d-%m-%Y"))))
     return lines
 
 
@@ -1183,7 +1191,8 @@ def list_day_lines(first, last, lang):
                      else strings["pricelist_at_pdf_under"] if place == -1 else strings["pricelist_at_row"].format(row=place) if isinstance(place, int)
                      else strings["pricelist_at_sheet"].format(sheet=place[0].replace("*", "").replace("[", "(")) if isinstance(place, tuple)
                      else strings["pricelist_at_title"].format(title=place.replace("*", "").replace("[", "(")))
-            lines.append(strings[key_].format(day=day_text(day), place=where))
+            text = strings[key_].format(day=day_text(day), place=where)
+            lines.append(said(key_, text + " " + strings[key_ + "_wrong"], text))
     return lines
 
 
@@ -1300,7 +1309,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
             continue
         groups[next(iter(keys)) if keys else ident].append(item)
     counts = defaultdict(int)
-    eligible, checks, sources, raws, info, given = {}, {}, {}, {}, {}, {}
+    eligible, checks, sources, raws, info, given, worked = {}, {}, {}, {}, {}, {}, {}
     existing = tasks(root)
     looks_like, may_be_listed = loose_pairs(refs, groups, pdf(path), nl, scan.pages if scan is not None else ())
 
@@ -1310,10 +1319,11 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
         are the amount, currency and basis of the listed price of an article the export lacks, which the panel formats when shown."""
         k = hashlib.sha256(repr((name.casefold(), kind, code.casefold())).encode()).hexdigest()
         if existing.get(k, {}).get("closed") is None and k in existing:
-            return
+            return ""
         checks[k] = dict(name=name, kind=kind, code=code, price=price, where=where, file=path.name, digest=digest, **fields)
         if advice:
             checks[k]["advisory"] = True
+        return k
 
     fx = None
     output = []
@@ -1376,6 +1386,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
             label += " " + t("per", "per") + " " + str(basis)
         why = ""
         fxinfo = ""
+        how = []                                     # what was done to the price of the list, as the page shows it under the price
         if (
             len(
                 {
@@ -1458,7 +1469,9 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
                         places = min(4, max(2, decimals(current[code]), decimals(value)))
                         value = (value * rate).quantize(D(1).scaleb(-places), rounding=ROUND_HALF_UP)
                         fxinfo = f"ECB {day} · 1 {unit} = {rate:.6f} {target}"
-                        notes.add(fxinfo)
+                        notes.add(said("pricelist_rate", fxinfo, pp.STRINGS[lang]["pricelist_rate"].format(
+                            day="-".join(reversed(str(day).split("-"))), unit=unit, target=target, rate=t(f"{rate:.6f}".replace(".", ","), f"{rate:.6f}"))))
+                        how.append(label.rpartition(" = ")[2])
                         label += " → " + fmt(value) + " " + target
                         if value <= 0:
                             why = t("Bedrag te klein", "Amount too small")
@@ -1467,10 +1480,15 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
             numbered = key(raw["_pack"]) not in PAIRS
             why = pp.STRINGS[lang]["pricelist_pack" if numbered else "pricelist_pair"].format(column=raw["_pack_title"], n=format(count.normalize(), "f"))
             packed.append((raw["_pack_title"], numbered))
+        if pct is not None and gross is not None and label:
+            how.insert(0, f"{fmt(gross)} {pct_text(pct, nl)}")
         if rounded and label:
             label = rounded + " · " + label if not differs else rounded
+            how.insert(0, rounded)
         if printed is not None and label:
-            label += " · " + pp.STRINGS[lang]["pricelist_per_row"].format(price=fmt(printed), basis=basis)
+            how.insert(0, pp.STRINGS[lang]["pricelist_per_row"].format(price=fmt(printed), basis=basis))
+            label += " · " + how[0]
+        worked[code] = ("" if value is None or differs else fmt(value) + " " + (target if fxinfo and target else unit), how) if how else ("", [])
         row = {k: raw.get(k, "") for k in pl.COLUMNS}
         for column, found in (("valid_from", first_day), ("valid_to", last_day)):
             if found and not row[column].strip():
@@ -1496,8 +1514,10 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
         old = D(current[code]) if code in current else None
         rank = 1
         difference = ""
+        group, pick, task, paired = "review", "", "", False          # paired: the export or the list may hold it under another code
         if reason == "unknown article":
             counts["new"] += 1
+            group = "new"
             rank = 4
             status = t("Niet in Exact-export", "Missing from Exact export")
             if why:
@@ -1510,14 +1530,17 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
                 )
             if code in looks_like:
                 status += " · " + t("lijkt op ", "looks like ") + looks_like[code][1]
+                paired = True
             elif row_cells.get("_scan"):                 # its code may be read wrongly: nothing to enter in Exact
                 counts["new"] -= 1
                 counts["review"] += 1
+                group = "review"
             elif text_line(sources[code]["item"], amount):
                 status = t("Tekstregel, geen artikel", "Text line, not an article")
                 counts["new"] -= 1
+                group = ""
             else:
-                todo("new", code, label, loc, **listed)
+                task = todo("new", code, label, loc, **listed)
         elif why or reason not in (None, "unchanged", pp.DIFFERS, pp.SHARED, pp.DROPPED, pp.TICKED):
             status = why or pp.STRINGS[lang].get(
                 "pricelist_outcome:" + pp.OUTCOMES.get(reason, ""), t("Controleren", "Check manually")
@@ -1563,6 +1586,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
                         starts[at] += 1
                 else:
                     eligible[code] = raws[code]
+                    pick = code
         output.append(
             (
                 rank,
@@ -1575,39 +1599,48 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
                     status + " · " + loc,
                 ],
                 code,
+                dict(group=group, pick=pick, task=task, place=loc, advisory=bool(advice), paired=paired, price=worked[code][0], how=worked[code][1]),
             )
         )
     for ident, value, cc, location, raw, problem in nocode:
         shown = (raw.get("price") or "").strip()[:30] or (fmt(value) if value is not None else "")
-        output.append((4, 0, [t("(geen code)", "(no code)"), "", shown, "", t("Geen artikelcode", "No item code") + " · " + ("p. " if pdf(path) else t("rij ", "row ")) + location], ""))
+        output.append((4, 0, [t("(geen code)", "(no code)"), "", shown, "", t("Geen artikelcode", "No item code") + " · " + ("p. " if pdf(path) else t("rij ", "row ")) + location], "",
+                       dict(group="review", pick="", task="", place=("p. " if pdf(path) else t("rij ", "row ")) + location, advisory=False, paired=False)))
     for code, (internal, other, cc, measure) in refs.items():
         if code in groups or code not in current:
             continue
-        unclear = code in ambiguous or missed > 0 or scan is not None and (beside > 0 or list_scan.second_only(scan, (code, internal, other)))
+        unclear, task = code in ambiguous or missed > 0 or scan is not None and (beside > 0 or list_scan.second_only(scan, (code, internal, other))), ""
         if unclear:
             counts["review"] += 1
             status = t("Niet eenduidig gelezen", "Unclear match")
         else:
             counts["absent"] += 1
             status = t("Niet op de prijslijst", "Missing from price list")
-        if code in may_be_listed:
+        paired = code in may_be_listed
+        if paired:
             status += " · " + t("staat mogelijk op de lijst als ", "may be on the list as ") + may_be_listed[code]
         else:
-            todo("price", code)
-        output.append((2, 0, [internal, fmt(D(current[code])) + " " + cc, "", "", status], ""))
+            task = todo("price", code)
+        about = dict(group="review" if unclear else "absent", pick="", task=task, place="", advisory=False, paired=paired)
+        output.append((2, 0, [internal, fmt(D(current[code])) + " " + cc, "", "", status], "", about))
     eligible = dict(sorted(eligible.items(), key=lambda pair: -abs(percent.get(pair[0], D(0)))))
+    output.sort(key=lambda x: x[:2])
     table = {
         "headers": (
             ["Artikel / leverancier", "Exact", "Prijslijst", "Verschil (bedrag en %)", "Uitkomst"]
             if nl
-            else ["Item / supplier", "Exact", "Price list", "Difference (amount and %)", "Result"]
+            else ["Article / supplier", "Exact", "Price list", "Difference (amount and %)", "Result"]
         ),
-        "data": [row for _, _, row, _ in sorted(output, key=lambda x: x[:2])],
+        "data": [row for _, _, row, _, _ in output],
     }
-    row_codes = [code for _, _, _, code in sorted(output, key=lambda x: x[:2])]
+    row_codes = [code for _, _, _, code, _ in output]
     n = counts["up"] + counts["down"]
     nl_count = "prijsverschil" if n == 1 else "prijsverschillen"
     en_count = "price difference" if n == 1 else "price differences"
+
+    def line_of(key_, **values):
+        return said(key_, pp.STRINGS[lang][key_].format(**values))
+
     lines = [
         t(
             f"**{n} {nl_count}** · {counts['up']} hoger · {counts['down']} lager · {counts['same']} gelijk.",
@@ -1618,15 +1651,16 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
             f"**Missing from the list** {counts['absent']} · **Missing from Exact export** {counts['new']} · **Check manually** {counts['review'] + bad}.",
         ),
     ]
+    counted = len(lines)                            # the two lines of counts, which the page shows above its table by group
     if missed and reading["mode"] == "parser":
         lines.append(
-            t(
+            said("pricelist_missed", t(
                 f"{missed} {'pagina' if missed == 1 else 'pagina’s'} niet gelezen. De vergelijking is onvolledig.",
                 f"{missed} {'page' if missed == 1 else 'pages'} unread. Comparison incomplete.",
-            )
+            ))
         )
     elif missed:
-        lines.append(t("De vergelijking is onvolledig.", "Comparison incomplete."))
+        lines.append(said("pricelist_missed", t("De vergelijking is onvolledig.", "Comparison incomplete.")))
     lines.extend(day_lines(cday, today, starts, ends, nl))
     watched, warning_count = looked_at(
         path, name, groups, refs, current, eligible, raws, digest, cols, options, pfixed=pct_fixed, root=root, today=today, lang=lang, asked=bool(ask),
@@ -1634,57 +1668,61 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
     )
     held_per = [basis for basis in far if basis]
     if len(held_per) * 2 > len(far):                 # most converted prices are that factor lower than what Exact holds
-        watched = [pp.STRINGS[lang]["pricelist_exact_per"].format(basis=max(set(held_per), key=held_per.count)), *watched]
+        watched = [line_of("pricelist_exact_per", basis=max(set(held_per), key=held_per.count)), *watched]
         warning_count += 1
+    warned_of, told = watched[:warning_count], watched[warning_count:]
     top = []                                        # what keeps prices from being offered comes first
     strings = pp.STRINGS[lang]
     if ask:
         where = strings["pricelist_discount_column"].format(title=ask[0]) if ask[0] else strings["pricelist_discount_line"].format(p=ask[1])
-        top.append(strings["pricelist_discount_ask"].format(where=where))
+        top.append(said("pricelist_discount_ask", strings["pricelist_discount_ask"].format(where=where), ""))        # the question itself says it
     if with_tax:
-        top.append(strings["pricelist_taxed"])
+        top.append(line_of("pricelist_taxed"))
     if listed_cc == "?":
-        top.append(strings["pricelist_two_currencies" if "," in answers or not answers else "pricelist_half_currency"].format(a=answers))
+        top.append(line_of("pricelist_two_currencies_unnamed" if not answers else "pricelist_two_currencies" if "," in answers else "pricelist_half_currency", a=answers))
     if dollar:
-        top.append(strings["pricelist_dollar"])
+        top.append(line_of("pricelist_dollar"))
     unseen = 0 if pdf(path) else list_reading.hidden(path, options)[1]
     if unseen:
-        top.append(strings["pricelist_hidden_row" if unseen == 1 else "pricelist_hidden_rows"].format(n=unseen))
-    lines[0:0] = [*top, *list_day_lines(first_day, last_day, lang), *watched]
+        top.append(line_of("pricelist_hidden_row" if unseen == 1 else "pricelist_hidden_rows", n=unseen))
+    list_days_said = list_day_lines(first_day, last_day, lang)
+    lines[0:0] = [*top, *list_days_said, *watched]
+    counted += len(top) + len(list_days_said) + len(watched)
     if per_other:
         lines.append(per_other_line(per_other, lang))
     if beside:
-        lines.append(pp.STRINGS[lang]["pricelist_scan_beside_one" if beside == 1 else "pricelist_scan_beside_many"].format(n=beside))
+        lines.append(line_of("pricelist_scan_beside_one" if beside == 1 else "pricelist_scan_beside_many", n=beside))
     if scan is not None and (about := list_scan.around(path, options)):
-        lines.append(pp.STRINGS[lang]["pricelist_scan_around"].format(what=pp.STRINGS[lang][f"pricelist_scan_about:{about}"]))
+        lines.append(line_of("pricelist_scan_around", what=pp.STRINGS[lang][f"pricelist_scan_about:{about}"]))
     elif scan is not None and (apart := list_scan.titles_differ(scan)):
         one, other = (re.sub(r"[*_`<>\[\]]", " ", text).strip() or "-" for text in apart)
-        lines.append(pp.STRINGS[lang]["pricelist_scan_titles"].format(one=one, other=other))
+        lines.append(line_of("pricelist_scan_titles", one=one, other=other))
     if unsure:
-        lines.append(pp.STRINGS[lang]["pricelist_scan_one" if unsure == 1 else "pricelist_scan_many"].format(n=unsure))
+        lines.append(line_of("pricelist_scan_one" if unsure == 1 else "pricelist_scan_many", n=unsure))
     if packed:
         column, numbered = packed[0]
-        lines.append(pp.STRINGS[lang]["pricelist_pack_line" if numbered else "pricelist_pair_line"].format(
-            n=len(packed), column=column, tick=pp.STRINGS[lang]["pricelist_o:per_piece"]))
+        lines.append(line_of("pricelist_pack_line" if numbered else "pricelist_pair_line", n=len(packed), column=column, tick=pp.STRINGS[lang]["pricelist_o:per_piece"]))
     if more:
-        lines.append(pp.STRINGS[lang]["pricelist_more_one" if more == 1 else "pricelist_more_many"].format(n=more))
+        lines.append(line_of("pricelist_more_one" if more == 1 else "pricelist_more_many", n=more))
     if pdf(path) and (left := price_tiers.lines_left(path)):
-        lines.append(pp.STRINGS[lang]["pricelist_left_one" if left == 1 else "pricelist_left_many"].format(n=left))
+        lines.append(line_of("pricelist_left_one" if left == 1 else "pricelist_left_many", n=left))
     if twice:
-        lines.append(pp.STRINGS[lang]["pricelist_twice_one" if twice == 1 else "pricelist_twice_many"].format(n=twice))
+        lines.append(line_of("pricelist_twice_one" if twice == 1 else "pricelist_twice_many", n=twice))
     if advice:
         lines.append(
-            t(
+            said("pricelist_retail", t(
                 "**Adviesprijzen.** Controleer uw prijsafspraak voordat u een prijs kiest.",
                 "**Retail prices.** Check your purchase agreement before selecting a price.",
-            )
+            ))
         )
+    # what the page shows as notices above its table, and as the facts in one small line (view_rows of aid/review/lists_view.py)
+    notices, facts = [*top, *warned_of, *lines[counted:]], [reading["label"], *list_days_said, *told, *sorted(notes)]
     lines.extend(sorted(notes))
     if eligible or checks:
         lines.append(
             t(
                 "Selecteer de prijzen en ontbrekende artikelen voor de werklijst In Exact invoeren.",
-                "Select the prices and missing items for the worklist Enter in Exact.",
+                "Select the prices and missing articles for the worklist Enter in Exact.",
             )
         )
     lines.insert(0, reading["label"])
@@ -1694,6 +1732,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
         stamp=stamp,
         digest=digest,
         path=str(path),
+        paper=pdf(path),
         cols=cols,
         current=current,
         eligible=eligible,
@@ -1702,6 +1741,7 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
         warnings=warning_count,
         per_other=per_other,
         discount_ask=bool(ask),
+        discount_where=where if ask else "",
         per_piece=options.per_piece,
         at_quantity=options.at_quantity if options.quantity_column else "",
         converted={code: list(pair) for code, pair in converted.items() if code in eligible},
@@ -1710,6 +1750,9 @@ def inspect_list(path, name, stored, cols, root, now, lang, *, settings=None, ke
         sources=sources,
         table=table,
         row_codes=row_codes,
+        rows=[about for *_, about in output],
+        notices=notices,
+        facts=facts,
         lang=lang,
         day=str(now.date()),
     )
@@ -1833,30 +1876,73 @@ TASK_WORDS = {
         "price": "Prijs ontbreekt",
         "heading": "**Ontbrekende artikelen en prijzen ({n})**",
         "failed": "Kan de taken niet openen of opslaan.",
-        "finish": "Geselecteerde taken afronden",
+        "finish": "Taken afronden",
+        "finish_count": "Taken afronden ({n})",
         "all": "Alle taken selecteren",
         "none": "Taakselectie wissen",
     },
     "en": {
         "new": "Missing from Exact export",
         "price": "Price missing",
-        "heading": "**Missing items and prices ({n})**",
+        "heading": "**Missing articles and prices ({n})**",
         "failed": "Could not open or save the tasks.",
-        "finish": "Complete selected tasks",
+        "finish": "Complete tasks",
+        "finish_count": "Complete tasks ({n})",
         "all": "Select all tasks",
         "none": "Clear task selection",
     },
 }
 
 
+def in_order(held):
+    """The tasks among `held` that the buyer did not finish yet, by their key, in the order they are shown: by kind, then by article."""
+    open_ = ((key, task) for key, task in held.items() if not task.get("closed"))
+    return dict(sorted(open_, key=lambda pair: (pair[1].get("kind", ""), pair[1].get("code", ""))))
+
+
+def still_open(root):
+    """The tasks of the price lists that the buyer did not finish yet (in_order). A file that cannot be read, or that holds no tasks,
+    raises."""
+    with LOCK:
+        return in_order(tasks(root))
+
+
+def task_rows(held, language):
+    """Tasks by their key as the rows of the table of "In Exact invoeren" (aid/review/enter.py, tasks_table), in the language, each a
+    dict: "value" (the key, the value of its tick box), "code", "supplier", "missing" (what Exact or the list misses, and for a task
+    from a list of advisory prices the mark "adviesprijs"; a task stored before the mark existed has none), "price" (task_price) and
+    "place" (where it stands on the list, in the words of the day it was stored)."""
+    words = TASK_WORDS[language]
+    return [
+        {
+            "value": key,
+            "code": task["code"],
+            "supplier": task["name"],
+            "missing": " · ".join([words[task["kind"]], *([ADVICE_MARK[language]] if task.get("advisory") else [])]),
+            "price": task_price(task, language),
+            "place": task["where"],
+        }
+        for key, task in held.items()
+    ]
+
+
+class TasksBound(NamedTuple):
+    """What the panel of the tasks gives the tab after its listeners are bound: the press that finishes the ticked tasks, whose end
+    the tab waits for, the tick boxes and the button."""
+
+    finished: object
+    ticks: object
+    button: object
+
+
 def panel(gr, app, hand_tab, refresh, language, root):
     """The tasks of the price lists on the tab "In Exact invoeren": the articles that an Exact export does not hold and the prices
-    that a list does not give, as the buyer chose them on the tab "Prijslijst" (prepare). The panel is shown while a task is open:
-    its heading with the count, "Alle taken selecteren", "Taakselectie wissen" and "Geselecteerde taken afronden" on one line, and
-    one tick box per task; a task from a list of advisory prices (the field advisory) carries the mark "adviesprijs" ("advisory
-    price"), and a task stored before the mark existed shows without it. Finishing a task closes it in the file of the tasks (todo_path) and writes nothing else: a task changes nothing in
-    Exact. Returns the function that binds the panel's listeners, which _hand_tab calls after its own, so that the listeners of the
-    tab keep their order."""
+    that a list does not give, as the buyer chose them on the tab "Prijslijst" (prepare). The panel is there while a task is open.
+    The buyer sees the tasks as a table (task_rows) and, of the panel, "Taken afronden" and, when their file cannot be read, the
+    sentence that says so; the page's script ticks the panel's tick boxes, one per task, for the table, so that they stay in the
+    page out of sight with "Alle taken selecteren" and "Taakselectie wissen". Finishing a task closes it in the file of the tasks
+    (todo_path) and writes nothing else: a task changes nothing in Exact. Returns the function that binds the panel's listeners,
+    which _hand_tab calls after its own, so that the listeners of the tab keep their order, and which gives it a TasksBound."""
     from aid.pricelist import _write_whole
     from datetime import datetime
 
@@ -1875,23 +1961,8 @@ def panel(gr, app, hand_tab, refresh, language, root):
                             held[task]["closed"] = datetime.now().isoformat()
                     _write_whole(todo_path(root), held)
                 rows = [
-                    (
-                        " · ".join(
-                            part
-                            for part in (
-                                v["code"],
-                                task_price(v, language_now),
-                                words[v["kind"]],
-                                ADVICE_MARK[language_now] if v.get("advisory") else "",
-                                v["name"],
-                                v["where"],
-                            )
-                            if part
-                        ),
-                        k,
-                    )
-                    for k, v in sorted(held.items(), key=lambda kv: (kv[1].get("kind", ""), kv[1].get("code", "")))
-                    if not v.get("closed")
+                    (" · ".join(filter(None, (row[part] for part in ("code", "price", "missing", "supplier", "place")))), row["value"])
+                    for row in task_rows(in_order(held), language_now)
                 ]
                 total = len(rows)
                 rows = rows[:TASKS_DRAWN]                # no more than TASKS_DRAWN tasks are drawn at once; finishing some brings the next
@@ -1908,13 +1979,13 @@ def panel(gr, app, hand_tab, refresh, language, root):
             gr.update(visible=bool(rows)),
             gr.update(value=words["heading"].format(n=total) + (STRINGS[language_now]["pricelist_tasks_capped"].format(shown=len(rows)) if total > len(rows) else "")),
             gr.update(choices=rows, value=[]),
-            gr.update(value=words["finish"], interactive=bool(rows)),
+            gr.update(value=words["finish"], interactive=False),         # nothing is ticked after a read
             [task for _, task in rows],
             *buttons,
         )
 
     def price_tasks_finished(language_now, ticked):
-        """ "Geselecteerde taken afronden": the ticked tasks closed, and the panel read again."""
+        """ "Taken afronden": the ticked tasks closed, and the panel read again."""
         return price_tasks_shown(language_now, ticked)
 
     def price_tasks_all(open_tasks):
@@ -1929,10 +2000,10 @@ def panel(gr, app, hand_tab, refresh, language, root):
     with gr.Column(visible=False, elem_id="price-todo") as box:
         info = gr.Markdown("", elem_id="price-todo-summary")
         with gr.Row(elem_id="price-todo-buttons"):
-            every = gr.Button(first["all"], elem_id="price-todo-all", min_width=125)
-            none = gr.Button(first["none"], elem_id="price-todo-none", min_width=125)
-            finish = gr.Button(first["finish"], elem_id="price-todo-done")
-        todo = gr.CheckboxGroup(choices=[], value=[], show_label=False, elem_id="price-todo-items")
+            every = gr.Button(first["all"], elem_id="price-todo-all", min_width=125, elem_classes=["ia-hidden-carrier"])
+            none = gr.Button(first["none"], elem_id="price-todo-none", min_width=125, elem_classes=["ia-hidden-carrier"])
+            finish = gr.Button(first["finish"], elem_id="price-todo-done", interactive=False)
+        todo = gr.CheckboxGroup(choices=[], value=[], show_label=False, elem_id="price-todo-items", elem_classes=["ia-hidden-carrier"])
     open_tasks = gr.State([])                    # the keys of the tasks shown, for "Alle taken selecteren"
     shown = [box, info, todo, finish, open_tasks, every, none]
 
@@ -1946,9 +2017,10 @@ def panel(gr, app, hand_tab, refresh, language, root):
             show_progress="hidden",
             queue=False,
         )
-        finish.click(price_tasks_finished, inputs=[language, todo], outputs=shown)
+        finished = finish.click(price_tasks_finished, inputs=[language, todo], outputs=shown)
         every.click(price_tasks_all, inputs=[open_tasks], outputs=todo, show_progress="hidden", queue=False)
         none.click(price_tasks_none, outputs=todo, show_progress="hidden", queue=False)
+        return TasksBound(finished, todo, finish)
 
     return bind
 
@@ -2013,7 +2085,7 @@ def choices(gr, state, lang, show_all=False):
             choices=missing,
             value=[],
             visible=bool(checks),
-            label="Ontbrekende artikelen of prijzen controleren" if nl else "Select missing items or prices",
+            label="Ontbrekende artikelen of prijzen controleren" if nl else "Select missing articles or prices",
         ),
         gr.update(
             value=False,

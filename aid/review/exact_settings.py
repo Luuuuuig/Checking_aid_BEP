@@ -127,7 +127,15 @@ an article listed twice for one supplier), then the problems. articles_rows give
 (articles_headers): the row, the item code, the price in plain digits with the cell's text in brackets when the two differ, and
 the supplier when the export names one.
 
-The state. state_lines are the lines of "Stand van de koppeling": whether a layout is set; how many POs the aid knows, by a PDF version
+What the page shows of a trial read. A Reading is what the last step of a part shows, as one language tells it: the sentence that says
+what was read, the problems, what the reader passed over, the values above the table of a PDF, and the table (po_reading,
+export_reading and articles_reading). The page draws both languages at once and draws again after a save, so the file of parts 2 and 3
+is read once (export_read and articles_read) and judged in each language (export_judged and articles_judged): LastRead keeps the last
+one for the same file and the same settings. columns_at_fault gives the words of the title row whose choice layout_from_form refuses,
+by their places, so that the page can mark them.
+
+The state. state_facts gives the state of the connection as numbers and times, from which the page draws its overview, and state_lines
+tells it in lines: whether a layout is set; how many POs the aid knows, by a PDF version
 or a look from an export, with the number and the time of what was filed last and the version of a PDF (known, by the time of its
 po.json; a look is named as coming from an export); whether the columns of the export are set; when the last export was filed
 (last_export, by the time of the po.json of the newest look); how many files lie in the watched folder longer than two passes of the
@@ -137,11 +145,12 @@ still to enter in Exact, counted as the tab "In Exact invoeren" counts them (sti
 show no line of a document, no supplier and no amount, so that the owner can report them in words. Later tasks add their lines.
 """
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
 from pathlib import Path
+from threading import Lock
 from typing import NamedTuple, get_args
 
 from pydantic import TypeAdapter, ValidationError
@@ -229,6 +238,36 @@ class ExportTrial(NamedTuple):
     """The trial read of an export sample with the three settings of part 2 (see the module docstring)."""
     reading: ExportReading | None                # what the export reader read; None when it refused the file
     problems: list[str]                          # what keeps the sample from being read with the settings, in the page's language
+
+
+class Reading(NamedTuple):
+    """What the last step of a part shows of a trial read, as one language tells it; the page makes one for each language, with the same
+    rows."""
+    line: str = ""                               # what was read; its first sentence is the title of a good reading
+    problems: Sequence[str] = ()                 # what keeps the sample from being read with the settings
+    remarks: Sequence[str] = ()                  # what the reader passed over, which refuses nothing
+    values: Sequence[Sequence[str]] = ()         # the values above the table of a PDF, each after its name
+    columns: Sequence[str] = ()                  # the table of what was read: its column titles, its rows
+    rows: Sequence[Sequence[str]] = ()
+    numbers: Sequence[int] = ()                  # the places of its columns that hold numbers
+
+
+class LastRead:
+    """The last sample that `read` read, kept for the same file (its path, size and modification time) and the same settings, so that a
+    test of a sample, the save after it and what the page draws of them read the file once, also when two of them ask at the same time.
+    A file that cannot be opened raises its OSError, and nothing is kept of it."""
+
+    def __init__(self, read: Callable[[Path, dict], object]):
+        self._read, self._lock, self._of, self._found = read, Lock(), None, None
+
+    def __call__(self, sample: str | Path, values: dict):
+        status = Path(sample).stat()
+        of = (str(sample), status.st_size, status.st_mtime_ns, values)
+        with self._lock:
+            if of != self._of:
+                self._found = self._read(Path(sample), values)
+                self._of = of
+            return self._found
 
 
 # --- the first page and the title row ---
@@ -332,6 +371,15 @@ def layout_from_form(form: dict, meanings: list, language: str) -> tuple[PoLayou
         key = {"po_label": "po_label", "supplier_line": "supplier_line", "title_row": "no_title"}.get(field, "meanings")
         return None, {field if field in ("po_label", "supplier_line", "title_row") else "columns": strings[f"exact_problem:{key}"]}
     return layout, {}
+
+
+def columns_at_fault(title_row: list[str], meanings: list) -> list[int]:
+    """The words of the title row whose choice layout_from_form refuses, by their place from 1: a word without a meaning, a first word
+    that belongs to the column on its left, and each word of a meaning that two columns have."""
+    chosen = list(meanings or [])[:len(title_row)]
+    chosen += [None] * (len(title_row) - len(chosen))
+    twice = {meaning for meaning in chosen if meaning not in NOT_FIELDS and chosen.count(meaning) > 1}
+    return [n for n, meaning in enumerate(chosen, 1) if meaning not in MEANINGS or meaning in twice or (n == 1 and meaning == "same")]
 
 
 def form_from_layout(layout: PoLayout | None) -> dict:
@@ -567,6 +615,26 @@ def reading_shown(doc: Document, language: str, layout: PoLayout | None = None) 
     return header, [[line.line_id, *[_shown(getattr(line, cell), number=cell in _NUMBERS) for cell in cells]] for line in doc.lines]
 
 
+def po_text(tried: Trial, language: str) -> str:
+    """What a trial read without a problem says: how many order lines were read, whether the total can be worked out, and that the layout
+    can be saved when everything is right; "" for one with a problem, which cannot be saved."""
+    if tried.problems or tried.document is None:
+        return ""
+    strings, n = STRINGS[language], len(tried.document.lines)
+    return strings["exactview:read_one" if n == 1 else "exact_read"].format(n=n, answer=strings["exact_yes" if tried.total else "exact_no"])
+
+
+def po_reading(tried: Trial, layout: PoLayout, language: str) -> Reading:
+    """A trial read as the last step of part 1 shows it: its text (po_text), its problems, the warnings of the reader as remarks, the
+    header values and the table of the order lines (reading_shown)."""
+    if tried.document is None:                   # a PDF without text: nothing read, and the problem that says so
+        return Reading(problems=tried.problems)
+    values, rows = reading_shown(tried.document, language, layout)
+    fields = ("line_id", *_cells_of(layout))
+    return Reading(line=po_text(tried, language), problems=tried.problems, remarks=tried.warnings, values=values, columns=line_headers(language, layout),
+                   rows=rows, numbers=tuple(n for n, field in enumerate(fields) if field in _NUMBERS))
+
+
 def line_headers(language: str, layout: PoLayout | None = None) -> list[str]:
     """The column titles of the table of order lines that reading_shown gives: the line number, then the layout's columns."""
     strings = STRINGS[language]
@@ -691,29 +759,48 @@ def saved_export(settings: Settings) -> dict:
             "export_fill_down": settings.export_fill_down}
 
 
-def field_label(field: str, language: str) -> str:
-    """The label of the dropdown of a field of EXPORT_FORM: the PO number and the item code with "(verplicht)", the supplier as the reading
-    of part 1 names it, any other field as part 1 names what a column holds."""
-    strings = STRINGS[language]
+def field_key(field: str) -> str:
+    """The text of aid/review/i18n.py that is the label of the dropdown of a field of EXPORT_FORM: the PO number and the item code with
+    "(verplicht)", the supplier as the reading of part 1 names it, any other field as part 1 names what a column holds."""
     if field in _REQUIRED:
-        return strings[f"exact_export_field:{field}"]
-    return strings["exact_header:supplier" if field == "supplier" else f"exact_meaning:{field}"]
+        return f"exact_export_field:{field}"
+    return "exact_header:supplier" if field == "supplier" else f"exact_meaning:{field}"
+
+
+def field_label(field: str, language: str) -> str:
+    """The label of the dropdown of a field of EXPORT_FORM (field_key) in a language."""
+    return STRINGS[language][field_key(field)]
+
+
+def export_read(path: Path, values: dict) -> tuple[ExportReading, list[list], int] | ExportRefused:
+    """An export sample as the export reader reads it with the three settings `values` (export_from_form gives them; a convention or a
+    tick left out is False), before anything of it is told in a language: what read_export_table gives, or the reader's refusal. It reads
+    the file once and writes nothing. A file that cannot be opened raises its OSError."""
+    columns, decimal_comma = dict(values.get("export_columns") or {}), bool(values.get("export_decimal_comma"))
+    try:
+        return read_export_table(Path(path), columns, decimal_comma, bool(values.get("export_fill_down")))
+    except ExportRefused as refused:
+        return refused.with_traceback(None)
 
 
 def export_trial(path: Path, values: dict, language: str, literal: Callable[[str], str] = str) -> ExportTrial:
-    """The trial read of an export sample with the three settings `values` (export_from_form gives them; a convention or a tick left out
-    is False), which reads the file once (read_export_table) and writes nothing: what the export reader reads, and the problems that
-    keep the sample from being read with the settings. A refusal of the reader is its fixed sentence (refusal_text, the names of the
+    """The trial read of an export sample with the three settings `values`, which reads the file once (export_read), as a language tells
+    it (export_judged). A file that cannot be opened raises its OSError."""
+    return export_judged(export_read(path, values), values, language, literal)
+
+
+def export_judged(read: tuple[ExportReading, list[list], int] | ExportRefused, values: dict, language: str,
+                  literal: Callable[[str], str] = str) -> ExportTrial:
+    """What export_read gave with the settings `values`, judged in a language: what the export reader read, and the problems that keep the
+    sample from being read with the settings. A refusal of the reader is its fixed sentence (refusal_text, the names of the
     sheets of a workbook refused for its sheets as `literal` makes a name showable) and nothing is read;
     else the problems are the rows whose item code is a date, a time or an error value, which the reader passes over (one problem, with
     how many there are and the first row), each column of numbers whose text shows the other convention than the one chosen
-    (_conventions_of), and a sample that gives no order line. A file that cannot be opened raises its OSError."""
-    strings, path = STRINGS[language], Path(path)
+    (_conventions_of), and a sample that gives no order line."""
+    if isinstance(read, ExportRefused):
+        return ExportTrial(None, [refusal_text(read, language, literal)])
+    strings, (reading, table, header) = STRINGS[language], read
     columns, decimal_comma = dict(values.get("export_columns") or {}), bool(values.get("export_decimal_comma"))
-    try:
-        reading, table, header = read_export_table(path, columns, decimal_comma, bool(values.get("export_fill_down")))
-    except ExportRefused as refused:
-        return ExportTrial(None, [refusal_text(refused, language, literal)])
     dated = reading.unread.get("item_code", [])
     problems = [_counted(strings, "exact_export_problem:item_code_date", dated)] if dated else []
     problems += _conventions_of(table, header, columns, decimal_comma, strings)
@@ -739,17 +826,32 @@ def export_text(tried: ExportTrial, values: dict, language: str) -> str:
     and no quantity, which the reader passed over (how many, the first row, and the quantity's field as the form names it); for each
     field with cells that were not read, but the item code, how many and the first row, the column by its title; then the problems. A
     repeated row of column titles is counted nowhere."""
-    strings, reading, lines = STRINGS[language], tried.reading, []
-    if reading is not None:
-        if reading.documents:
-            lines.append(_read_line(reading, strings))
-        if reading.without_quantity:
-            lines.append(_counted(strings, "exact_export_no_quantity", reading.without_quantity, field=field_label("quantity", language)))
-        if reading.documents:
-            titles = values.get("export_columns") or {}
-            lines += [_counted(strings, "exact_export_unread", rows, column=_quoted(titles.get(field, field).strip()))
-                      for field, rows in reading.unread.items() if field != "item_code"]
-    return "\n\n".join(lines + tried.problems)
+    line, remarks = _export_told(tried, values, language)
+    return "\n\n".join([*([line] if line else []), *remarks, *tried.problems])
+
+
+def _export_told(tried: ExportTrial, values: dict, language: str) -> tuple[str, list[str]]:
+    """What export_text says before the problems: (the count line, "" when no order was read, and what the reader passed over)."""
+    strings, reading, remarks = STRINGS[language], tried.reading, []
+    if reading is None:
+        return "", remarks
+    if reading.without_quantity:
+        remarks.append(_counted(strings, "exact_export_no_quantity", reading.without_quantity, field=field_label("quantity", language)))
+    if not reading.documents:
+        return "", remarks
+    titles = values.get("export_columns") or {}
+    remarks += [_counted(strings, "exact_export_unread", rows, column=_quoted(titles.get(field, field).strip()))
+                for field, rows in reading.unread.items() if field != "item_code"]
+    return _read_line(reading, strings), remarks
+
+
+def export_reading(tried: ExportTrial, values: dict, language: str) -> Reading:
+    """A trial read as the last step of part 2 shows it: what export_text says, apart, and the table of the orders shown (export_lines)."""
+    if tried.reading is None:
+        return Reading(problems=tried.problems)
+    line, remarks = _export_told(tried, values, language)
+    return Reading(line=line, problems=tried.problems, remarks=remarks, columns=export_headers(values, language), rows=export_lines(tried, values, language),
+                   numbers=tuple(n for n, field in enumerate(_export_shown(values)) if field in _NUMBERS))
 
 
 def export_lines(tried: ExportTrial, values: dict, language: str) -> list[list[str]]:
@@ -967,19 +1069,32 @@ def article_label(field: str, language: str) -> str:
     return STRINGS[language][f"exact_articles_field:{field}"]
 
 
+def articles_read(path: Path, values: dict) -> Articles | ExportRefused:
+    """A sample of the export of articles as its reader (read_articles of aid/pricelist.py) reads it with the two settings `values`
+    (articles_from_form gives them), before anything of it is told in a language, or the reader's refusal. It reads the file once and
+    writes nothing. A file that cannot be opened raises its OSError."""
+    try:
+        return read_articles(Path(path), dict(values.get("article_columns") or {}), bool(values.get("article_decimal_comma")))
+    except ExportRefused as refused:
+        return refused.with_traceback(None)
+
+
 def articles_trial(path: Path, values: dict, language: str, literal: Callable[[str], str] = str) -> ArticlesTrial:
-    """The trial read of a sample of the export of articles with the two settings `values` (articles_from_form gives them), which
-    reads the file once (read_articles of aid/pricelist.py) and writes nothing: what the reader reads, and the problems that keep the
+    """The trial read of a sample of the export of articles with the two settings `values`, which reads the file once (articles_read), as
+    a language tells it (articles_judged). A file that cannot be opened raises its OSError."""
+    return articles_judged(articles_read(path, values), values, language, literal)
+
+
+def articles_judged(reading: Articles | ExportRefused, values: dict, language: str, literal: Callable[[str], str] = str) -> ArticlesTrial:
+    """What articles_read gave with the settings `values`, judged in a language: what the reader read, and the problems that keep the
     sample from being read with the settings. A refusal of the reader is its fixed sentence (refusal_text) and nothing is read, a
     workbook with more than one visible sheet with data among them (its sheets named as `literal` makes a name showable); else the
     problems are a price column one of whose text cells shows the other convention than the one chosen (as _conventions_of
-    judges a column of part 2), and a sample that gives no article. A file that cannot be opened raises its OSError."""
+    judges a column of part 2), and a sample that gives no article."""
+    if isinstance(reading, ExportRefused):
+        return ArticlesTrial(None, [refusal_text(reading, language, literal)])
     strings = STRINGS[language]
     columns, decimal_comma = dict(values.get("article_columns") or {}), bool(values.get("article_decimal_comma"))
-    try:
-        reading = read_articles(Path(path), columns, decimal_comma)
-    except ExportRefused as refused:
-        return ArticlesTrial(None, [refusal_text(refused, language, literal)])
     mark, key = (".", "exact_problem:convention_point") if decimal_comma else (",", "exact_problem:convention_comma")
     problems = []
     if any(article.kind == "text" and _DECIMAL_MARK[mark].search(article.text) for article in reading.rows):
@@ -993,16 +1108,29 @@ def articles_text(tried: ArticlesTrial, language: str) -> str:
     """What a trial read of part 3 says, one paragraph each: the count line when the reader read the file (the articles read and the
     rows passed over, a count of one in the singular, and in brackets how many rows each reason that occurs passed over), then the
     problems."""
-    strings, lines = STRINGS[language], []
-    if tried.reading is not None:
-        read, left = len(tried.reading.rows), tried.reading.left_out
-        passed = sum(len(rows) for rows in left.values())
-        parts = {"articles": strings["pricelist_articles_one"] if read == 1 else strings["pricelist_articles_many"].format(n=read),
-                 "passed": strings["pricelist_passed_one"] if passed == 1 else strings["pricelist_passed_many"].format(k=passed)}
-        reasons = ", ".join(f"{strings[f'exact_articles_left:{reason}']}: {len(left[reason])}" for reason in LEFT_OUT if reason in left)
-        lines.append(strings["exact_articles_read_reasons"].format(reasons=reasons, **parts) if reasons else
-                     strings["exact_articles_read"].format(**parts))
-    return "\n\n".join(lines + tried.problems)
+    line = _articles_line(tried, language)
+    return "\n\n".join([*([line] if line else []), *tried.problems])
+
+
+def _articles_line(tried: ArticlesTrial, language: str) -> str:
+    """The count line of a trial read of part 3; "" when nothing was read."""
+    if tried.reading is None:
+        return ""
+    strings, read, left = STRINGS[language], len(tried.reading.rows), tried.reading.left_out
+    passed = sum(len(rows) for rows in left.values())
+    parts = {"articles": strings["pricelist_articles_one"] if read == 1 else strings["pricelist_articles_many"].format(n=read),
+             "passed": strings["pricelist_passed_one"] if passed == 1 else strings["pricelist_passed_many"].format(k=passed)}
+    reasons = ", ".join(f"{strings[f'exact_articles_left:{reason}']}: {len(left[reason])}" for reason in LEFT_OUT if reason in left)
+    return strings["exact_articles_read_reasons"].format(reasons=reasons, **parts) if reasons else strings["exact_articles_read"].format(**parts)
+
+
+def articles_reading(tried: ArticlesTrial, values: dict, language: str) -> Reading:
+    """A trial read as the last step of part 3 shows it: what articles_text says, apart, and the table of the first articles
+    (articles_rows)."""
+    if tried.reading is None:
+        return Reading(problems=tried.problems)
+    return Reading(line=_articles_line(tried, language), problems=tried.problems, columns=articles_headers(values, language),
+                   rows=articles_rows(tried, values, language), numbers=(2,))
 
 
 def articles_rows(tried: ArticlesTrial, values: dict | None, language: str, rows: int = ARTICLE_ROWS) -> list[list[str]]:
@@ -1082,25 +1210,41 @@ def last_export(store: PoStore) -> datetime | None:
     return max(filed, default=None)
 
 
+class StateFacts(NamedTuple):
+    """The state of the connection as numbers and times (state_facts)."""
+    known: int                                                   # the purchase orders the store holds
+    last: tuple[str, int | None, datetime] | None                # what was filed last (known): number, version or None, time
+    export: datetime | None                                      # when the last export was filed
+    unread: int                                                  # the files in the watched folder that could not be read
+    waiting: int                                                 # the cases that wait for their purchase order
+    to_enter: int | None                                         # the changes still to enter in Exact; None when they cannot be read
+
+
+def state_facts(settings: Settings, store: PoStore, now: datetime) -> StateFacts:
+    """The facts that "Stand van de koppeling" tells, read from the files of this PC: state_lines puts them into sentences, and the
+    overview of "Koppeling met Exact" into its rows and counts (aid/review/exact_view.py)."""
+    count, last = known(store)
+    return StateFacts(count, last, last_export(store), unread(settings.watched_folder, now), len(cases_waiting_for_po(settings.cases_root)),
+                      still_to_enter(settings.cases_root))
+
+
 def state_lines(settings: Settings, store: PoStore, now: datetime, language: str) -> list[str]:
     """The lines of "Stand van de koppeling" (see the module docstring), in the page's language; the time of the PO filed last and of the
-    last export in the local time of this PC."""
-    strings = STRINGS[language]
+    last export in the local time of this PC, and "?" for the changes still to enter while their list cannot be read."""
+    strings, facts = STRINGS[language], state_facts(settings, store, now)
     lines = [strings["exact_state_set" if settings.po_layout is not None else "exact_state_unset"]]
-    count, last = known(store)
-    if last is None:
+    if facts.last is None:
         lines.append(strings["exact_state_none"])
     else:
-        number, version, moment = last
+        number, version, moment = facts.last
         lines.append(strings["exact_state_known" if version is not None else "exact_state_known_export"].format(
-            count=count, number=number, version=version, time=moment.astimezone().strftime("%d-%m-%Y %H:%M")))
+            count=facts.known, number=number, version=version, time=moment.astimezone().strftime("%d-%m-%Y %H:%M")))
     lines.append(strings["exact_state_columns_set" if settings.export_columns else "exact_state_columns_unset"])
-    filed = last_export(store)
-    lines.append(strings["exact_state_no_export"] if filed is None else
-                 strings["exact_state_export"].format(time=filed.astimezone().strftime("%d-%m-%Y %H:%M")))
-    lines.append(strings["exact_state_unread"].format(n=unread(settings.watched_folder, now)))
-    lines.append(strings["exact_state_waiting"].format(n=len(cases_waiting_for_po(settings.cases_root))))
-    lines.append(_to_enter_line(settings, strings))
+    lines.append(strings["exact_state_no_export"] if facts.export is None else
+                 strings["exact_state_export"].format(time=facts.export.astimezone().strftime("%d-%m-%Y %H:%M")))
+    lines.append(strings["exact_state_unread"].format(n=facts.unread))
+    lines.append(strings["exact_state_waiting"].format(n=facts.waiting))
+    lines.append(strings["exact_state_to_enter"].format(n="?" if facts.to_enter is None else facts.to_enter))
     return lines
 
 
@@ -1111,12 +1255,6 @@ def still_to_enter(cases_root: Path) -> int | None:
         return len(open_changes(Path(cases_root) / FOLDER))
     except Exception:                            # a file of the list held by another program, or any other error, as the tab says it
         return None
-
-
-def _to_enter_line(settings: Settings, strings: dict[str, str]) -> str:
-    """The state line of the changes still to enter in Exact, "?" for the number while the list cannot be read."""
-    count = still_to_enter(settings.cases_root)
-    return strings["exact_state_to_enter"].format(n="?" if count is None else count)
 
 
 # --- helpers ---

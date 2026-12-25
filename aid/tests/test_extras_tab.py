@@ -2,10 +2,11 @@
 test_template_first.py and test_settings_tab.py: the section stands after "Koppeling met Exact", every tick saves at once and writes its
 own key alone, a tick whose need is missing is refused with the reason, and everything but the reading of scans is off by default."""
 import json
-
+import re
 
 from aid.review import extras
 from aid.review.i18n import STRINGS
+from aid.review.layout import both
 from aid.review.page import import_gradio
 from aid.settings import load_settings
 from aid.tests.test_settings_tab import section, tab
@@ -24,6 +25,11 @@ def saver(page, setting: str):
 
 def named(page, name: str):
     return next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == name)
+
+
+def two(key: str) -> str:
+    """A fixed text of the section, in both languages at once."""
+    return f'<span class="ia-both">{both(key)}</span>'
 
 
 def inside(block) -> list:
@@ -58,7 +64,7 @@ def test_the_rows_stand_under_small_headings_in_the_order_of_the_table(tmp_path,
     texts = [block.value for block in inside(rows) if isinstance(block, gr.Markdown)]
     heads = [text for text in texts if text.startswith("### ")]
     present = {extra.group for extra in extras.present()}
-    assert heads == [f"### {STRINGS['nl'][f'extra_group:{group}']}" for group in extras.GROUPS if group in present]
+    assert heads == [f"### {two(f'extra_group:{group}')}" for group in extras.GROUPS if group in present]
 
 
 def test_the_tab_opens_with_what_the_file_holds(tmp_path, madeup_out):
@@ -69,7 +75,8 @@ def test_the_tab_opens_with_what_the_file_holds(tmp_path, madeup_out):
     values = opened[0].fn("nl")
     on = {extra.setting for extra, value in zip(extras.present(), values) if value is True}
     assert on == {"scan_reading", "combined_lines"}
-    assert all("Nodig:" in html for html in values[-len(extras.present()):])
+    needs = dict(zip((extra.setting for extra in extras.present()), values[-len(extras.present()):]))
+    assert {name for name, html in needs.items() if "Nodig:" not in html} == {extra.setting for extra in extras.present() if not extras.need_states(extra)}
     by_row = dict(zip((extra.setting for extra in extras.present()), values))
     assert by_row["parallel_readings"] == "1" and by_row["non_working_days"] == ""
 
@@ -111,7 +118,7 @@ def test_a_file_that_cannot_be_read_refuses_the_tick_with_its_line_and_writes_no
     path.write_text(path.read_text(encoding="utf-8").replace('"reader": "parser"', '"reader": Parser'), encoding="utf-8")
     before = path.read_bytes()
     refused = saver(page, "combined_lines")(True, "nl")
-    assert refused[0] is False and "kan niet worden gelezen" in refused[1]["value"] and "Regel" in refused[1]["value"]
+    assert refused[0] is False and "kan niet worden gelezen: regel " in refused[1]["value"]
     assert path.read_bytes() == before
 
 
@@ -141,7 +148,7 @@ def test_the_language_switch_relabels_the_rows_and_empties_the_answer(tmp_path, 
                getattr(f.outputs[0], "elem_id", None) == "extras-intro"]
     assert len(relabel) == 1
     out = relabel[0].fn("en")
-    assert out[0] == STRINGS["en"]["extra_intro"] and out[1] == ""
+    assert out[0] == two("extra_intro") and out[1] == ""                       # the head holds both languages, so that it needs no answer
     labels = [item for item in out if isinstance(item, dict) and "label" in item]
     assert labels[0]["label"] == STRINGS["en"]["extra:scan_reading:label"] and labels[0]["info"] == STRINGS["en"]["extra:scan_reading:sentence"]
 
@@ -156,7 +163,8 @@ def test_help_contact_is_saved_when_the_field_is_left_and_then_names_the_contact
         assert "IT-helpdesk" in STRINGS["nl"]["assistant_pass_none"] and "onderzoeker" not in STRINGS["nl"]["assistant_pass_none"]
         refused = named(page, "help_contact_saved")("two\nlines", "nl")
         assert "tone-problem" in refused[1]["elem_classes"] and load_settings(path).help_contact == "IT-helpdesk, 088 123 45 67"
-        named(page, "help_contact_saved")("", "nl")
+        cleared = named(page, "help_contact_saved")("", "nl")
+        assert cleared[0] == "" and cleared[1]["value"] == STRINGS["nl"]["help_contact_cleared"]        # not that "this name" stands somewhere
         assert load_settings(path).help_contact is None and "help_contact" not in json.loads(load_settings(path).model_dump_json())
         assert contact.current() is None and "onderzoeker" in STRINGS["nl"]["assistant_pass_none"]
     finally:
@@ -168,7 +176,7 @@ def test_the_chip_in_the_head_names_the_contact_while_it_is_set(tmp_path, madeup
     path, page, _ = tab(tmp_path, madeup_out, help_contact="IT-helpdesk, 088 123 45 67")
     try:
         shown = named(page, "help_filled")("nl")
-        assert shown["visible"] is True and "Hulp: IT-helpdesk, 088 123 45 67" in shown["value"]
+        assert shown["visible"] is True and "<b>IT-helpdesk, 088 123 45 67</b>" in shown["value"]
     finally:
         contact.use(None)
     path2, page2, _ = tab(tmp_path / "b", madeup_out)
@@ -190,7 +198,7 @@ def test_the_page_says_the_authorization_limit_is_set_or_not_by_its_state_and_ne
     assert en["settings_limit_unset"] in relabel and "5000" not in str(relabel)
 
 
-# --- the block "Aanbevolen voor de start", the trial of the safe mode and the two rows that hang together ---
+# --- the advised functions in the head, the trial of the safe mode and the two rows that hang together ---
 
 LLM = {"reader": "llm", "ms_tenant_id": "contoso.example.com", "ms_client_id": "11111111-1111-1111-1111-111111111111"}
 
@@ -204,16 +212,16 @@ def test_one_press_turns_the_advised_functions_on_and_a_second_puts_exactly_thos
     path, page, _ = tab(tmp_path, madeup_out, safety_mode=True, combined_lines=True, scan_reading=False)
     nl = STRINGS["nl"]
     listed, press = named(page, "advised_shown")("nl")[:2]
-    assert nl["extra:review_shortcuts:short"] in listed and nl["extra:safety_mode:short"] not in listed
-    assert press["value"] == nl["advised_button_many"].format(n=10) and press["visible"] is True
+    assert "nog 10 uit." in listed and "10 still off." in listed              # more than three are counted, not named
+    assert press["value"] == nl["advised_button_many"].format(n=10) and press["visible"] is True and press["variant"] == "primary"
     before = json.loads(path.read_text(encoding="utf-8"))
     answer, put_on = named(page, "advised_pressed")([], "nl")
     wanted = {extra.setting for extra in extras.advised(extras.Facts(True, 0, True))} - {"safety_mode"}
     assert set(put_on) == wanted and on_in(path) >= wanted | {"safety_mode", "combined_lines"}
-    assert nl["extra:review_shortcuts:short"] in answer["value"]
+    assert answer["value"].startswith("10 functies aangezet.") and "ia-went" in answer["elem_classes"]
     assert {k: v for k, v in json.loads(path.read_text(encoding="utf-8")).items() if k not in wanted} == {k: v for k, v in before.items() if k not in wanted}
     listed, press = named(page, "advised_shown")("nl")[:2]
-    assert listed == nl["advised_all_on"] and press["visible"] is False
+    assert f"alle {len(wanted) + 1} staan aan." in listed and press["visible"] is False
     back, left = named(page, "advised_put_back")(put_on, "nl")
     assert left == [] and on_in(path) & (wanted | {"safety_mode"}) == {"safety_mode"} and load_settings(path).combined_lines is True
     assert back["value"] == nl["advised_put_back_done"].format(n=10)
@@ -233,13 +241,83 @@ def test_a_file_that_cannot_be_read_takes_the_press_for_nothing(tmp_path, madeup
     assert put_on == [] and "tone-problem" in answer["elem_classes"] and path.read_text(encoding="utf-8") == "{"
 
 
-def test_the_advised_rows_carry_a_chip_and_no_other_row(tmp_path, madeup_out, monkeypatch):
+def names_of(page) -> dict[str, str]:
+    """The HTML of the name of each function in the list, by its setting."""
+    drawn = [str(block.value) for block in inside(section(page, "extras")) if 'class="ia-extra-name"' in str(getattr(block, "value", "") or "")]
+    return {re.search(r'data-extra="(\w+)"', html)[1]: html for html in drawn}
+
+
+def test_the_advised_rows_carry_a_star_and_no_other_row(tmp_path, madeup_out, monkeypatch):
     monkeypatch.setattr(extras, "ocr_found", lambda: True)
+    path, page, _ = tab(tmp_path, madeup_out)
+    names = names_of(page)
+    assert list(names) == [extra.setting for extra in extras.present()]
+    assert {name for name, html in names.items() if 'class="ia-extra-star"' in html} == set(extras.ADVISED)
+
+
+def test_a_function_is_a_row_with_its_switch_and_its_name_and_an_explanation_with_all_that_belongs_to_it(tmp_path, madeup_out):
+    """The switch keeps its full label and its sentence for a screen reader; what the function does, what it needs, its help and its fields
+    stand in one block that the name refers to, and no field of a function stands in the list."""
     gr = import_gradio()
     path, page, _ = tab(tmp_path, madeup_out)
-    boxes = [block for block in inside(section(page, "extras")) if isinstance(block, gr.Checkbox)]
-    chipped = {box.elem_id.removeprefix("extra-") for box in boxes if "ia-advised" in box.elem_classes}
-    assert chipped == set(extras.ADVISED)
+    whole = inside(section(page, "extras"))
+    rows = [block for block in whole if "ia-extra" in (getattr(block, "elem_classes", None) or [])]
+    assert len(rows) == len(extras.present())
+    for extra, one in zip(extras.present(), rows):
+        line, about = one.children
+        assert "ia-extra-row" in line.elem_classes and about.elem_id == f"extra-about-{extra.setting}"
+        switches = [block for block in inside(line) if isinstance(block, gr.components.FormComponent)]
+        assert [block.elem_id for block in switches] == ([f"extra-{extra.setting}"] if extra.kind == "tick" else [])
+        assert all(set(block.elem_classes) == {"ia-tick", "ia-switch"} for block in switches)
+        text = "".join(str(getattr(block, "value", "") or "") for block in inside(about))
+        assert both(f"extra:{extra.setting}:label") in text and both(f"extra:{extra.setting}:sentence") in text and both(f"extra:{extra.setting}:help") in text
+        fields = [block.elem_id for block in inside(about) if isinstance(block, gr.components.FormComponent)]
+        assert fields == [f"extra-{name}" for name in ([] if extra.kind == "tick" else [extra.setting]) + list(extras.under_present(extra))]
+    [safe] = [one for extra, one in zip(extras.present(), rows) if extra.setting == "safety_mode"]
+    assert {"safety-trial", "safety-trial-answer"} <= {getattr(block, "elem_id", None) for block in inside(safe)}
+
+
+def test_the_head_says_how_the_advised_functions_stand_and_holds_the_one_button(tmp_path, madeup_out):
+    """The two buttons stand in the head and nowhere else, and all answers in the pane beside the columns, in no box."""
+    path, page, _ = tab(tmp_path, madeup_out)
+    whole = {getattr(block, "elem_id", None): block for block in inside(section(page, "extras"))}
+    head = [getattr(block, "elem_id", None) for block in inside(whole["extras-head"])]
+    assert [name for name in head if name in ("extras-intro", "advised-list", "advised-button", "advised-back")] == [
+        "extras-intro", "advised-list", "advised-button", "advised-back"]
+    pane = [getattr(block, "elem_id", None) for block in inside(whole["extras-pane"])]
+    assert pane == ["extras-pane", "advised-answer", "extras-hint", "extras-note"]
+    assert "advised-block" not in whole
+
+
+def test_with_a_few_advised_functions_off_the_head_names_them_and_the_button_is_plain(tmp_path, madeup_out, monkeypatch):
+    monkeypatch.setattr(extras, "ocr_found", lambda: True)
+    on = {name: True for name in extras.ADVISED if name not in ("scan_reading", "safety_mode")}
+    path, page, _ = tab(tmp_path, madeup_out, scan_reading=False, **on)
+    listed, press, safety = named(page, "advised_shown")("nl")[:3]
+    assert "Scans lezen en Veilige stand staan nog uit." in listed and press["variant"] == "secondary"
+    assert safety["visible"] is True and "meer punten" in safety["value"]
+    saver(page, "safety_mode")(True, "nl")
+    listed, press, safety = named(page, "advised_shown")("nl")[:3]
+    assert "Scans lezen staat nog uit." in listed and press["value"] == STRINGS["nl"]["advised_button_one"] and safety["visible"] is False
+
+
+def test_an_answer_names_the_function_it_is_about(tmp_path, madeup_out):
+    """The page shows the answer with that function alone: the class ia-of-<setting>, on what is saved, on what is refused and on the field
+    of a function, and none on what is about all of them."""
+    path, page, _ = tab(tmp_path, madeup_out)
+    assert "ia-of-combined_lines" in saver(page, "combined_lines")(True, "nl")[1]["elem_classes"]
+    assert "ia-of-ai_messages" in saver(page, "ai_messages")(True, "nl")[1]["elem_classes"]
+    assert "ia-of-standard_charges" in saver(page, "standard_charge_max")("abc", "nl")[1]["elem_classes"]
+    assert "ia-of-non_working_days" in named(page, "extras_holidays_saved")("", "nl")[1]["elem_classes"]
+    assert not [name for name in named(page, "advised_pressed")([], "nl")[0]["elem_classes"] if name.startswith("ia-of-")]
+
+
+def test_the_answer_of_the_one_press_names_what_still_lacks_something(tmp_path, madeup_out):
+    path, page, _ = tab(tmp_path, madeup_out, reader="parser", safety_mode=False)
+    answer = named(page, "advised_pressed")([], "nl")[0]
+    first, *rest = answer["value"].split("\n\n")
+    assert "Er ontbreekt nog iets bij: " in rest[-1] and STRINGS["nl"]["extra:safety_mode:short"] in rest[-1]
+    assert STRINGS["nl"]["extra:hand_helpers:short"] not in rest[-1] and "ia-lacks" in answer["elem_classes"]
 
 
 def test_the_ai_message_tick_is_refused_without_plain_messages_and_turning_them_off_says_that_it_does_nothing(tmp_path, madeup_out):
@@ -265,10 +343,14 @@ def test_the_button_under_the_safe_mode_first_says_to_wait_then_gives_the_one_se
     assert handler.queue is not False
     steps = list(handler.fn("nl"))
     assert [step["value"] for step in steps] == [STRINGS["nl"]["safety_trial_wait"], "Een zin &lt;b&gt;."] and asked == ["nl"]
+    assert all("tone-info" in step["elem_classes"] for step in steps)          # it tells something, and nothing went well or wrong
     assert path.read_bytes() == before
 
 
 def test_the_line_above_ready_for_use_changes_with_the_language(tmp_path, madeup_out):
-    """The sentence under the head of the fold "Klaar voor gebruik?" is named anew at a switch of the language, with the self-test."""
+    """The sentence of the fold of before is named anew at a switch of the language, with the self-test. What shows in its place, the row and
+    the page "Klaar voor gebruik", holds both languages."""
     _, page, _ = tab(tmp_path, madeup_out)
     assert named(page, "selftest_relabelled")("en")[0] == STRINGS["en"]["ready_lead"]
+    shown = named(page, "ready_shown")("nl")[1]
+    assert shown == named(page, "ready_shown")("en")[1] and all(strings["ready_lead"] in shown for strings in STRINGS.values())

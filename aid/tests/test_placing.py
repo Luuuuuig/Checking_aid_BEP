@@ -50,6 +50,12 @@ def scan_text(file: str) -> str:
     return "\n".join(f"{n} {row['item_code']} {row['quantity']} {row['unit']} {row['price'].replace('.', ',')}" for n, row in enumerate(rows, 1))
 
 
+def order_press(number: str, option: str, why: str) -> str:
+    """The press of one order that a document may belong to, as reasons_html writes it: the order and under it why it is likely."""
+    return (f'<li><button type="button" class="case-order" data-order="{escape(number)}" data-option="{escape(option)}" aria-pressed="false">'
+            f'<i aria-hidden="true"></i><span><strong>{escape(option)}</strong><small>{escape(why)}</small></span></button></li>')
+
+
 def page_of(pdf: Path) -> str:
     """The text of the first page of a made-up PDF, a line to each text line, as the intake reads it."""
     return "\n".join(line.text for line in extract_lines(pdf) if line.page == 1)
@@ -256,8 +262,9 @@ def test_the_choice_warns_when_the_document_names_another_order_or_another_suppl
 
 def test_a_review_item_shows_its_likely_order_beside_it(tmp_path, madeup_out):
     """On the tab "Beoordelen" the document left to the buyer has the order that is likely first in the frame of the purchase order
-    beside it, and the field "Bij welke inkooporder hoort dit?" offers the likely orders, each with its reason in words, with the
-    first chosen, and any held order typed; the button "Als bevestiging bij deze inkooporder openen" stands under it. The e-mail that
+    beside it, and under "Bij welke inkooporder hoort dit?" the likely orders, each a press with its reason in words; the field "Andere
+    inkooporder" offers them too, with the first chosen, and takes any held order typed (without a likely order it asks the question
+    itself); the button "Als bevestiging bij deze inkooporder openen" stands under it. The e-mail that
     names two orders offers both and then the orders of its sender (S07, by the settings); a photo with nothing but its sender
     offers the open orders of S07; a scan with neither text nor sender offers none, and its frame stays hidden. A case, and no case,
     show no field."""
@@ -274,25 +281,28 @@ def test_a_review_item_shows_its_likely_order_beside_it(tmp_path, madeup_out):
     assert [image.tobytes() for image in shown[1]] == images_of(madeup_out / "MU01_conf.pdf")      # the document stays in its frame
     choice = placing_of["review-place-choice"]
     assert choice["choices"] == [("Inkooporder 250101 (S01)", "250101"), ("Inkooporder 250102 (S02)", "250102"), ("Inkooporder 250107 (S07)", "250107")]
-    reasons = placing_of["review-place-why"]                              # the whole reason of each order stands under the field (finding 9)
+    reasons = placing_of["review-place-why"]                              # the whole reason of each order stands with its press (finding 9)
     assert reasons == {"__type__": "update", "visible": True, "value": (
         f'<p class="ia-place-why-head">{NL["place_reasons_title"]}</p><ul class="ia-place-why">'
-        f"<li>Inkooporder 250101 (S01): {NL['place_why:number_codes'].format(count=3)}</li>"
-        f"<li>Inkooporder 250102 (S02): {NL['place_why:number']}</li><li>Inkooporder 250107 (S07): {NL['place_why:sender']}</li></ul>")}
-    assert choice["value"] == "250101" and choice["label"] == "Bij welke inkooporder hoort dit?" == NL["place_choice"]
+        + order_press("250101", "Inkooporder 250101 (S01)", NL["place_why:number_codes"].format(count=3))
+        + order_press("250102", "Inkooporder 250102 (S02)", NL["place_why:number"])
+        + order_press("250107", "Inkooporder 250107 (S07)", NL["place_why:sender"]) + "</ul>")}
+    assert NL["place_reasons_title"] == "Bij welke inkooporder hoort dit?" and EN["place_reasons_title"] == "Which purchase order does this belong to?"
+    assert choice["value"] == "250101" and choice["label"] == "Andere inkooporder" == NL["place_choice"]
     assert (NL["place_go"], EN["place_go"]) == ("Als bevestiging bij deze inkooporder openen", "Open as a confirmation of this purchase order")
     assert NL["place_why:codes"].format(count=3, total=3) == "3 van de 3 artikelcodes staan op het document"
     assert placing_of["review-place"] == {"__type__": "update", "visible": True}
     note = (NL["place_warn:order"].format(names="250102") + "\n\n" + NL["place_warn:sender"].format(names="S07", supplier="S01"))
     assert placing_of["review-place-warn"] == {"__type__": "update", "value": note, "visible": True}
     english = called(page, "placing_shown", ids[MANY], "en")["review-place-choice"]
-    assert english["label"] == "Which purchase order does this belong to?" and english["choices"][1][0] == "Purchase order 250102 (S02)"
+    assert english["label"] == "Another purchase order" and english["choices"][1][0] == "Purchase order 250102 (S02)"
     photo = called(page, "placing_shown", ids[PHOTO], "nl")
     assert photo["review-place-choice"]["choices"] == [("Inkooporder 250107 (S07)", "250107")]
     assert photo["review-place-choice"]["value"] == "250107" and photo["review-place-warn"] == {"__type__": "update", "value": "", "visible": False}
     assert [image.tobytes() for image in photo["Inkooporder"]["value"]] == images_of(pdf("250107"))
     scan = called(page, "placing_shown", ids[SCAN], "nl")
     assert scan["review-place"]["visible"] is True and scan["review-place-choice"]["choices"] == [] and scan["review-place-choice"]["value"] is None
+    assert scan["review-place-choice"]["label"] == NL["place_reasons_title"]                  # no order above the field: it asks the question itself
     assert scan["review-place-warn"] == {"__type__": "update", "value": "", "visible": False} and scan["Inkooporder"] == NO_PAGES
     for case_id in (None, "", in_review.case_id):                                       # no case, or a case: no field
         assert called(page, "placing_shown", case_id, "nl")["review-place"] == HIDDEN
@@ -349,7 +359,8 @@ def test_the_buyers_press_opens_the_document_as_a_confirmation_and_takes_it_off_
 
 def test_the_placing_controls_follow_the_language_switch(tmp_path, madeup_out):
     """The switch gives the field, its hint, its choices with their reasons, the warning and the button their words, and keeps the
-    value; it treats a case, and none, as nothing to show. The handler skips the queue, as the page's relabels do."""
+    value, whose number the button names; it treats a case, and none, as nothing to show. The handler skips the queue, as the page's
+    relabels do."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
     relabel = handler_of(page, "placing_relabelled")
@@ -357,17 +368,18 @@ def test_the_placing_controls_follow_the_language_switch(tmp_path, madeup_out):
     english = called(page, "placing_relabelled", "en", ids[MANY], "250101")
     assert english["review-place-choice"]["label"] == EN["place_choice"] and english["review-place-choice"]["info"] == EN["place_info"]
     assert english["review-place-choice"]["choices"][0] == ("Purchase order 250101 (S01)", "250101")
-    assert f"<li>Purchase order 250101 (S01): {EN['place_why:number_codes'].format(count=3)}</li>" in english["review-place-why"]["value"]
+    assert order_press("250101", "Purchase order 250101 (S01)", EN["place_why:number_codes"].format(count=3)) in english["review-place-why"]["value"]
     assert english["review-place-why"]["visible"] is True and EN["place_reasons_title"] in english["review-place-why"]["value"]
-    assert english["review-place-go"] == {"__type__": "update", "value": EN["place_go"]}
+    assert english["review-place-go"] == {"__type__": "update", "value": EN["place_go_order"].format(po="250101")}
     assert english["review-place-warn"]["value"] == (EN["place_warn:order"].format(names="250102") + "\n\n"
                                                      + EN["place_warn:sender"].format(names="S07", supplier="S01"))
     dutch = called(page, "placing_relabelled", "nl", ids[MANY], "250102")
-    assert dutch["review-place-choice"]["label"] == NL["place_choice"] and dutch["review-place-go"]["value"] == NL["place_go"]
+    assert dutch["review-place-choice"]["label"] == NL["place_choice"] and dutch["review-place-go"]["value"] == NL["place_go_order"].format(po="250102")
     assert dutch["review-place-warn"]["value"].startswith("**Let op:** het document noemt een andere inkooporder: 250101")
     for case_id in (None, "no-such-case"):
         nothing = called(page, "placing_relabelled", "en", case_id, None)
         assert nothing["review-place-choice"]["choices"] == [] and nothing["review-place-warn"] == {"__type__": "update", "value": "", "visible": False}
+        assert nothing["review-place-go"]["value"] == EN["place_go"]
     assert set(NL) == set(EN) and all(f"place_{name}" in NL for name in ("choice", "info", "go", "none", "unknown", "done", "option"))
 
 
@@ -387,7 +399,7 @@ def test_an_order_number_with_marks_is_shown_as_text(tmp_path, madeup_out):
     assert item.file == "Post [1].eml/Scan_[1](2)#.pdf"
     chosen = called(page, "placing_shown", item.item_id, "nl")
     assert chosen["review-place-choice"]["choices"][0] == (f"Inkooporder {marked} ({firm})", marked)
-    assert f"<li>Inkooporder {escape(marked)} ({escape(firm)}): {NL['place_why:number']}</li>" in chosen["review-place-why"]["value"]
+    assert order_press(marked, f"Inkooporder {marked} ({firm})", NL["place_why:number"]) in chosen["review-place-why"]["value"]
     assert "<b>" not in chosen["review-place-why"]["value"] and "&lt;b&gt;BV&lt;/b&gt;" in chosen["review-place-why"]["value"]
     assert chosen["review-place-choice"]["value"] == marked
     assert chosen["review-place-warn"]["value"] == NL["place_warn:sender"].format(names="S07", supplier=_literal(firm))
@@ -582,10 +594,10 @@ def test_a_stuck_file_shows_its_own_words_and_its_document_from_the_watched_fold
     item = stuck_item(d, madeup_out)
     assert (item.file, item.reason, item.state) == ("Inkooporder 250101.pdf", "stuck", "look")
     framed = called(page, "case_framed", item.item_id, "nl")
-    notice = NL["item_notice"].format(reason=NL["look:stuck"])
+    notice = "**De assistent kan dit bestand niet lezen; het staat nog in zijn map.**  \nVerwerk het document zelf in Exact."
     assert framed["review-failed"] == {"__type__": "update", "value": notice, "visible": True} and "niet meer op deze pc" not in notice
-    assert "het bestand kon drie rondes achter elkaar niet worden gelezen" in notice
-    assert called(page, "failed_relabel", "en", item.item_id)["review-failed"]["value"] == EN["item_notice"].format(reason=EN["look:stuck"])
+    assert called(page, "failed_relabel", "en", item.item_id)["review-failed"]["value"] == (
+        "**The assistant cannot read this file; it is still in its folder.**  \nHandle the document yourself in Exact.")
     shown = handler_of(page, "show").fn(item.item_id, "nl")
     assert [image.tobytes() for image in shown[1]] == images_of(madeup_out / "MU01_po_v1.pdf")
     assert called(page, "queue_ticked", "nl", None, None)["Zaak"]["choices"] == [
@@ -640,7 +652,7 @@ def test_a_stuck_e_mail_is_found_in_the_watched_folder_and_shows_no_page(tmp_pat
         _pass(loop)
     [item] = aid_status.review_items(d.settings.cases_root, NOW)
     assert (item.file, item.reason) == ("m.eml", "stuck")
-    assert called(page, "case_framed", item.item_id, "nl")["review-failed"]["value"] == NL["item_notice"].format(reason=NL["look:stuck"])
+    assert called(page, "case_framed", item.item_id, "nl")["review-failed"]["value"] == "**De assistent kan dit bestand niet lezen; het staat nog in zijn map.**  \nVerwerk het document zelf in Exact."
     assert handler_of(page, "show").fn(item.item_id, "nl")[1] == []
 
 
@@ -664,7 +676,7 @@ def numberless(d, tmp_path: Path, madeup_out: Path, case_id: str = "MU02", at: d
 def test_a_case_opened_without_a_po_number_shows_the_order_that_is_likely_first_beside_its_document(tmp_path, madeup_out):
     """Row 1.9. A case that was opened without a PO number, in review, has the order its document most likely belongs to in the frame of
     the purchase order beside the document (the order whose item codes stand on its first page, by likely_orders), as a document left to
-    the buyer has it, and the field "Bij welke inkooporder hoort dit?" with the likely orders and their reasons, the first chosen, and
+    the buyer has it, and under "Bij welke inkooporder hoort dit?" the likely orders and their reasons, the first chosen in the field, and
     the button that places it: the same controls (review-place) as a review item has. With a sender kept with the case (P26) the
     open orders of the supplier its address names follow the order the codes give."""
     path, d, page, _ = sending_page(tmp_path, madeup_out)
@@ -677,7 +689,7 @@ def test_a_case_opened_without_a_po_number_shows_the_order_that_is_likely_first_
     chosen = called(page, "placing_shown", case.case_id, "nl")
     assert chosen["review-place"] == {"__type__": "update", "visible": True}
     assert chosen["review-place-choice"]["choices"] == [("Inkooporder 250102 (S02)", "250102")]
-    assert "Inkooporder 250102 (S02): 2 van de 2 artikelcodes staan op het document" in chosen["review-place-why"]["value"]
+    assert order_press("250102", "Inkooporder 250102 (S02)", "2 van de 2 artikelcodes staan op het document") in chosen["review-place-why"]["value"]
     assert chosen["review-place-choice"]["value"] == "250102" and chosen["review-place-choice"]["label"] == NL["place_choice"]
     assert chosen["review-place-warn"] == {"__type__": "update", "value": "", "visible": False}
     english = called(page, "placing_shown", case.case_id, "en")["review-place-choice"]
@@ -696,8 +708,8 @@ def test_a_case_opened_without_a_po_number_shows_the_order_that_is_likely_first_
     switched = called(page, "placing_relabelled", "en", other.case_id, "250107")
     assert switched["review-place-choice"]["label"] == EN["place_choice"] and [value for _, value in switched["review-place-choice"]["choices"]] == ["250102", "250107"]
     assert switched["review-place-choice"]["choices"][1][0] == "Purchase order 250107 (S07)"
-    assert f"<li>Purchase order 250107 (S07): {EN['place_why:sender']}</li>" in switched["review-place-why"]["value"]
-    assert switched["review-place-go"] == {"__type__": "update", "value": EN["place_go"]}
+    assert order_press("250107", "Purchase order 250107 (S07)", EN["place_why:sender"]) in switched["review-place-why"]["value"]
+    assert switched["review-place-go"] == {"__type__": "update", "value": EN["place_go_order"].format(po="250107")}
     assert switched["review-place-warn"]["value"] == EN["place_warn:document"].format(names="S02", supplier="S07")
 
 
@@ -938,19 +950,18 @@ def test_the_pages_of_a_document_are_shown_before_the_order_beside_it_is_read(tm
     assert called(page, "placing_shown", ids[MANY], "nl")["Inkooporder"]["visible"] is True and reads == ["item"]
 
 
-def test_the_reason_of_an_order_is_read_whole_under_the_field_at_1366_pixels(tmp_path, madeup_out):
+def test_the_reason_of_an_order_is_read_whole_above_the_field_at_1366_pixels(tmp_path, madeup_out):
     """Second reader's finding 9 (shot_item_a.png of the reader's probe): the field's choice read "Inkooporder 250101 (S01): het nummer van" at
     1366 pixels, the rest of the reason cut off by the field, which does not wrap. The choices are now short and the whole reason of each
-    order stands in a block of its own under the field (review-place-why), one line to each, which wraps at the edge of the panel
+    order stands in a block of its own above the field (review-place-why), a press to each, which wraps at the edge of the panel
     (overflow-wrap: break-word, never nowrap, never a width of its own) in the type of the other help of the panel, with the colours of the
-    style variables. The block sits between the field and its warning, and is empty and hidden while the field is."""
-    from aid.review import look
+    style variables. The block is empty and hidden while the field is."""
+    from aid.review.view_case import CSS
+    from aid.tests.css_rules import rule
     from aid.tests.test_review import by_elem_id, laid_out
-    from aid.tests.test_round2_frame import _blocks
-    rules = {head: body for found in _blocks(look.REVIEW_CSS).values() for head, body in found}
-    block, head, items = (rules[f"#review-panel #review-place-why{tail}"] for tail in ("", " .ia-place-why-head", " .ia-place-why"))
-    assert block == {"min-width": "0"} and items["overflow-wrap"] == "break-word" and items["color"] == "var(--ia-ink)" and head["color"] == "var(--ia-muted)"
-    assert all("nowrap" not in value and "ellipsis" not in value for rule in (block, head, items) for value in rule.values())
+    press, order, why = (rule(CSS, part) for part in (".case-order", ".case-order strong", ".case-order small"))
+    assert order["overflow-wrap"] == why["overflow-wrap"] == "break-word" and press["color"] == "var(--ia-ink)" and why["color"] == "var(--ia-muted)"
+    assert all("nowrap" not in value and "ellipsis" not in value for part in (press, order, why) for value in part.values())
     path, d, page, _ = sending_page(tmp_path, madeup_out)
     ids = left_to_the_buyer(d, madeup_out, tmp_path)
     shown = called(page, "placing_shown", ids[MANY], "nl")
@@ -959,7 +970,7 @@ def test_the_reason_of_an_order_is_read_whole_under_the_field_at_1366_pixels(tmp
     assert called(page, "placing_shown", ids[SCAN], "nl")["review-place-why"] == {"__type__": "update", "value": "", "visible": False}
     assert called(page, "placing_shown", None, "nl")["review-place-why"] == {"__type__": "update", "value": "", "visible": False}
     inside = [getattr(one, "elem_id", None) for one in laid_out(by_elem_id(page)["review-place"])]
-    assert [one for one in inside if one] == ["review-place", "review-place-choice", "review-place-why", "review-place-warn", "review-place-go"]
+    assert [one for one in inside if one] == ["review-place", "review-place-why", "review-place-choice", "review-place-warn", "review-place-go"]
 
 
 # --- P31, Task 12a, row 1.5: the pictures of a JPEG or TIFF document left to the buyer are shown ---
@@ -1010,7 +1021,8 @@ def test_a_tiff_left_to_the_buyer_shows_its_pictures_on_the_review_tab(tmp_path,
     assert (item.file, item.reason) == ("scan.tif", "unsure") and (inbox / "processed" / "scan.tif").is_file()
     shown = handler_of(page, "show").fn(item.item_id, "nl")
     assert [Image.open(io.BytesIO(png)).size if isinstance(png, bytes) else png.size for png in shown[1]] == [(1200, 1600), (1200, 1600)]
-    assert called(page, "case_framed", item.item_id, "nl")["review-failed"]["value"] == NL["item_notice"].format(reason=NL["look:unsure"])
+    assert called(page, "case_framed", item.item_id, "nl")["review-failed"]["value"] == (
+        "**Op deze scan staat geen artikelcode van de inkooporder die de assistent las.**  \nVerwerk het document zelf in Exact.")
 
 
 # --- a document left to the buyer that is a scan: the text of its searchable copy (package P31, Task 8, the open hook of Task 7) ---
@@ -1057,7 +1069,7 @@ def test_a_scan_left_to_the_buyer_is_offered_the_orders_whose_codes_stand_on_its
     expected = option_reason(d.store, Likely("250105", "codes", 1), NL)
     assert expected.startswith("Inkooporder 250105 (S05): 1 van de ") and expected.endswith(" artikelcodes staan op het document")
     shown = called(page, "placing_shown", item.item_id, "nl")
-    assert f"<li>{expected}</li>" in shown["review-place-why"]["value"]
+    assert order_press("250105", *expected.split(": ")) in shown["review-place-why"]["value"]
     assert shown["review-place-choice"]["choices"] == [(option_label(d.store, Likely("250105", "codes", 1), NL), "250105")] and shown["review-place-choice"]["value"] == "250105"
     assert shown["review-place"] == {"__type__": "update", "visible": True}
     english = called(page, "placing_shown", item.item_id, "en")["review-place-choice"]["choices"]

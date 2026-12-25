@@ -310,8 +310,14 @@ def test_bestanden_tab_duplicate_detection_recheck_and_automatic_dedup_intact(tm
     assert files_opened(page, "nl")["table"]["data"][0][2] == "Opnieuw ter controle aangeboden voor inkooporder 250101. Nu: vanzelf afgesloten."
     assert files_opened(page, "en")["table"]["data"][0][2] == "Submitted again for purchase order 250101. Now: closed by itself."
 
-    # Clicking Opnieuw controleren with no file or unmatched file answers cleanly
-    assert do_recheck(None, "nl", kept)[0] == NL["files_recheck_none"]
+    # The second press of a double click finds the field emptied, or the same upload still in it: the answer of the first one stays
+    nothing = {"__type__": "update"}
+    for second in (None, recheck_upload):
+        assert do_recheck(second, "nl", kept) == (nothing, nothing, nothing, nothing, nothing, kept)
+    assert len(list(root.glob("250101_*"))) == 2
+
+    # Clicking Opnieuw controleren with no file, when none came before it, or with an unmatched file answers cleanly
+    assert do_recheck(None, "nl", {"last": None, "failed": False})[0] == NL["files_recheck_none"]
     assert do_recheck(fresh_upload, "en", kept)[0] == EN["files_recheck_none"]
 
     # Language switch relabels #files-recheck via files_relabel

@@ -4,10 +4,11 @@ One table (EXTRAS) holds the rows: per row the setting, its heading (GROUPS), it
 stand under its tick while it is on (standard_charges: the list of words and the largest amount), and the way its need is judged (the
 function need, from the settings and a few Facts of this PC). Some rows are advised for the start (ADVISED): the section marks them
 and turns on with one press those that are off. The texts of a row stand in aid/review/setup_texts.py under
-"extra:<setting>:label", ":sentence" and ":help", and under "extra_need:<setting>:<state>" for what it needs. A row whose setting the
+"extra:<setting>:label", ":short" (its name in the list), ":sentence" and ":help", and under "extra_need:<setting>:<state>" for what it needs. A row whose setting the
 class Settings does not have is left out (present): the settings of the other packages come at the merge, and their rows appear with
-them. The page draws the rows, saves every tick at once through update_settings_file (which writes that key alone) and shows the need
-of each row beside the live state.
+them. The page saves every switch at once through update_settings_file (which writes that key alone) and shows the need of each row
+with its live state. The HTML of a row stands here as well (name_html, about_html, need_html, help_html): it holds both languages
+(layout.both), and aid/review/view_extras.py lays it out.
 
 A need has a state: "none" (nothing is needed), "ok" (what is needed is there), "partly" (the setting may be ticked, and the line
 says what is missing: an AI service is not chosen, no messages can be sent) and "missing" (the tick is refused, with the reason and what
@@ -15,11 +16,9 @@ to do: refusal_key). Two rows have a need that refuses: scan_reading (text recog
 ai_messages (plain_messages on and a reader that asks an AI service). Nothing here makes a web call or writes a file. Every tick is off by
 default, except scan_reading (on since 22 December 2026).
 """
-import html
 import os
 import re
 import sys
-from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -27,6 +26,8 @@ from typing import NamedTuple
 
 from aid.messaging import FileMailer
 from aid.messaging.microsoft_mailer import mailer_of
+from aid.review.i18n import STRINGS
+from aid.review.layout import both, link
 from aid.review.rows import ICONS
 from aid.settings import Settings
 
@@ -61,8 +62,14 @@ _STATES = {"scan_reading": ("ok", "missing"), "body_as_confirmation": ("ok", "pa
            "templates_after_service_failure": ("ok", "partly"), "parallel_readings": ("ok", "partly"), "linked_confirmations": ("ok", "partly"),
            "safety_mode": ("ok", "partly"), "plain_messages": ("ok", "partly"), "follow_up_messages": ("ok", "partly"),
            "desktop_alerts": ("ok", "partly"), "ai_messages": ("ok", "missing", "noreader")}
-_TONES = {"none": "info", "ok": "done", "partly": "attention", "missing": "attention", "noreader": "attention"}
-# The functions advised for the start (the block "Aanbevolen voor de start" and the chip beside a row); scan_reading is advised only on a PC
+_TONES = {"ok": "done", "partly": "attention", "missing": "attention", "noreader": "attention"}
+# Where the buyer sets what a row still needs: the id of the section of the settings with the text of its name.
+_MAILBOX, _READER = ("koppelingen", "settings_connections"), ("lezen", "settings_section:reading")
+_SET_AT = {("body_as_confirmation", "partly"): _MAILBOX, ("linked_confirmations", "partly"): _MAILBOX, ("plain_messages", "partly"): _MAILBOX,
+           ("follow_up_messages", "partly"): _MAILBOX, ("reread_missing_lines", "partly"): _READER,
+           ("templates_after_service_failure", "partly"): _READER, ("parallel_readings", "partly"): _READER, ("safety_mode", "partly"): _READER,
+           ("ai_messages", "noreader"): _READER}
+# The functions advised for the start (a star in the list, and the one button in the head of the section); scan_reading is advised only on a PC
 # with text recognition (advised). Every one but scan_reading, which is on by default, stays off until the buyer turns it on.
 ADVISED = frozenset({"review_shortcuts", "plain_messages", "hand_helpers", "linked_confirmations", "several_orders_to_buyer", "standard_charges",
                      "stuck_files_to_review", "desktop_alerts", "safety_mode", "confirmation_notes", "scan_reading"})
@@ -111,8 +118,8 @@ def under_present(extra: Extra) -> tuple[str, ...]:
 
 
 def need_states(extra: Extra) -> tuple[str, ...]:
-    """The states a row's need is told in: each has a text under "extra_need:<setting>:<state>"."""
-    return _STATES.get(extra.setting, ("none",))
+    """The states a row's need is told in: each has a text under "extra_need:<setting>:<state>". None for a row that needs nothing."""
+    return _STATES.get(extra.setting, ())
 
 
 def is_on(extra: Extra, settings: Settings) -> bool:
@@ -199,21 +206,78 @@ def need(extra: Extra, settings: Settings, facts: Facts) -> Need:
     return Need("none", {}, False)
 
 
-def need_html(found: Need, extra: Extra, strings: dict[str, str]) -> str:
-    """The line under a row: "Nodig:" and what the row needs with its live state, small, in the tone of the state with its icon."""
-    tone = _TONES[found.state]
-    text = strings[f"extra_need:{extra.setting}:{found.state}"].format(**found.values)
-    return (f'<div class="ia-need tone-{tone}">{ICONS[tone]}<span>{html.escape(strings["extra_needs"])} {html.escape(text)}</span></div>')
+STAR = ('<svg class="ia-icon ia-icon-star" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">'
+        '<path d="m12 2.5 2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>')
 
 
-def help_fold_html(setting: str) -> str:
-    """The closed "?" of a row with its longer help in both languages (the style rules show the one of the page's root, so that the
-    language switch sends it nothing and an open fold stays open)."""
-    from aid.review.i18n import STRINGS
-    words = '<span class="ia-q" aria-hidden="true">?</span>' + "".join(
-        f'<span class="ia-sr" lang="{code}">{html.escape(strings["rules_more"])}</span>' for code, strings in STRINGS.items())
-    helps = "".join(f'<p lang="{code}">{html.escape(strings[f"extra:{setting}:help"])}</p>' for code, strings in STRINGS.items())
-    return f'<div class="ia-both"><details class="ia-more ia-question"><summary>{words}</summary>{helps}</details></div>'
+def name_html(extra: Extra, starred: bool) -> str:
+    """The name of a row in the list: a press on it shows what the function does and changes nothing. Behind it a star for an advised one,
+    and the sign that something is missing, which the style rules show by the state of the need. A row without a switch, a number or a
+    list of days, says at its end how it stands: the style rules show the word for what its field holds. Beside a switch the name is no
+    stop of the Tab key, since the switch shows the same as soon as it has the focus."""
+    star = f'<span class="ia-extra-star">{STAR}<span class="ia-sr">, {both("extra_star")}</span></span>' if starred else ""
+    lacks = (f'<span class="ia-extra-lacks">{ICONS["attention"]}<span class="ia-sr">, {both("extra_lacks")}</span></span>' if need_states(extra) else "")
+    now = ""
+    if extra.kind == "number":
+        now = "".join(f'<span class="is-{number}">{number}</span>' for number in range(PARALLEL[0], PARALLEL[1] + 1))
+    elif extra.kind == "lines":
+        now = "".join(f'<span class="is-{state}">{both(f"extra_days:{state}")}</span>' for state in ("none", "set"))
+    refused = f'<span class="ia-extra-refused">{ICONS["problem"]}<span>{both("extra_refused_word")}</span></span>' if extra.kind != "tick" or extra.under else ""
+    return (f'<div class="ia-both"><button type="button" class="ia-extra-name" data-extra="{extra.setting}" aria-controls="extra-about-{extra.setting}"'
+            f'{"" if now else chr(32) + "tabindex=" + chr(34) + "-1" + chr(34)}><span>{both(f"extra:{extra.setting}:short")}</span>{star}{lacks}'
+            f'{f"<span class={chr(34)}ia-extra-now{chr(34)}>{now}</span>" if now else ""}{refused}</button></div>')
+
+
+def about_html(extra: Extra) -> str:
+    """The head of the explanation of a function: its full name and the one sentence."""
+    return f'<div class="ia-both"><h4>{both(f"extra:{extra.setting}:label")}</h4><p>{both(f"extra:{extra.setting}:sentence")}</p></div>'
+
+
+def need_html(found: Need, extra: Extra) -> str:
+    """The line under the sentence: "Nodig:" and what the row needs with its live state, in the tone of the state with its icon, and a link to
+    the section where the buyer sets what is missing. "" for a row that needs nothing."""
+    if found.state == "none":
+        return ""
+    tone, at = _TONES[found.state], _SET_AT.get((extra.setting, found.state))
+    text = f'<span>{both("extra_needs")} {both(f"extra_need:{extra.setting}:{found.state}", **found.values)}</span>'
+    return (f'<div class="ia-both ia-need tone-{tone}{" is-refusing" if found.refuses else ""}">{ICONS[tone]}{text}'
+            f'{link(both(at[1]), go=at[0]) if at else ""}</div>')
+
+
+def help_html(extra: Extra) -> str:
+    """The longer help of a function, open under what it needs."""
+    return f'<p class="ia-both ia-extra-help">{both(f"extra:{extra.setting}:help")}</p>'
+
+
+def hint_html() -> str:
+    """What stands in place of the explanation while no function is chosen: what a press on a name does, and what the two signs mean."""
+    return (f'<div class="ia-both"><p>{both("extra_pick")}</p><p class="ia-extra-star">{STAR}<span>{both("extra_star")}</span></p>'
+            f'<p class="ia-extra-lacks">{ICONS["attention"]}<span>{both("extra_lacks")}</span></p></div>')
+
+
+def _in_both(key: str, **values) -> str:
+    return f'<span class="ia-both">{both(key, **values)}</span>'
+
+
+def names(settings: list[str]) -> dict[str, str]:
+    """The short names of functions for a sentence, per language: "A", "A en B" or "A, B en C"."""
+    out = {}
+    for language, strings in STRINGS.items():
+        *before, last = [strings[f"extra:{name}:short"] for name in settings]
+        out[language] = f'{", ".join(before)} {strings["extra_and"]} {last}' if before else last
+    return out
+
+
+NAMED = 3                                        # so many functions are named in a sentence; more are counted
+
+
+def advised_words(off: list[str], total: int) -> str:
+    """How the advised functions stand, in both languages: how many are off, or which when it is a few, or that all are on."""
+    if not off:
+        return _in_both("advised_all_on", n=total)
+    if len(off) > NAMED:
+        return _in_both("advised_off_many", n=len(off))
+    return _in_both("advised_off_one" if len(off) == 1 else "advised_off_few", names=names(off))
 
 
 def tick_values(extra: Extra, ticked: bool) -> dict:
@@ -265,10 +329,11 @@ def words_text(settings: Settings, setting: str) -> str:
     return "\n".join(str(entry) for entry in value) if isinstance(value, (list, tuple)) else ""
 
 
-def amount_text(settings: Settings, setting: str) -> str:
-    """An optional amount as a field shows it; "" when it is not set."""
+def amount_text(settings: Settings, setting: str, language: str) -> str:
+    """An optional amount as a field shows it, with a decimal comma in Dutch and a point in English; "" when it is not set."""
     value = getattr(settings, setting, None)
-    return "" if value in (None, "") else str(value)
+    text = "" if value in (None, "") else str(value)
+    return text.replace(".", ",") if language == "nl" else text
 
 
 def _easter(year: int) -> date:
@@ -305,8 +370,3 @@ def with_holidays(text: str, today: date) -> str:
         if written not in lines:
             lines.append(written)
     return "\n".join(lines)
-
-
-def refused_by(extra_labels: Mapping[str, str], fields: list[str]) -> str:
-    """The labels of the refused settings, joined for a sentence."""
-    return ", ".join(extra_labels.get(field, field) for field in fields)

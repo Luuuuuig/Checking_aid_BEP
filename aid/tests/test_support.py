@@ -11,6 +11,7 @@ import pytest
 from aid import portable, support
 from aid.case import open_case
 from aid.pipeline import CaseResult
+from aid.review import view_extras
 
 NOW = datetime(2026, 12, 22, 10, 15)
 TOKEN = "made-up-token-for-the-test-shop"
@@ -307,5 +308,8 @@ def test_the_promise_is_no_more_than_is_true_in_the_file_on_the_page_and_in_the_
 
 
 def test_the_field_of_the_days_starts_its_sentence_with_een():
+    """And is one piece of text: the script that gives the page library's own words their language writes into the first piece it finds, so
+    that a sentence of two lines stood there with its second line twice."""
     from aid.review.i18n import STRINGS
     assert STRINGS["nl"]["extra_days_info"].startswith("Eén dag of periode per regel")
+    assert not any("\n" in STRINGS[language][key] for language in ("nl", "en") for key in view_extras.WORDS.values())

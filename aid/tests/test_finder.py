@@ -23,6 +23,7 @@ from aid.review.i18n import STRINGS
 from aid.review.status import HANDLED_FILE
 from aid.sources.upload import open_upload_case
 from aid.tests.conftest import deps
+from aid.tests.css_rules import check_bans
 from aid.tests.fakes import case_result, entry
 from aid.tests.test_unconfirmed import snapshot
 from aid.tryout_mark import FIRST_ROW
@@ -493,7 +494,12 @@ def one_of_each(cases: Path) -> None:
 
 
 def rows(markup: str) -> list[str]:
-    return re.findall(r"<tr data-case=.*?</tr>", markup, re.S)
+    return re.findall(r'<tr class="is-press" data-case=.*?</tr>', markup, re.S)
+
+
+def table_of(markup: str) -> str:
+    """The words of the table alone, without the line above it and those under it."""
+    return text_of(re.search(r"<table.*</table>", markup, re.S)[0])
 
 
 def test_one_line_to_press_for_each_case(cases):
@@ -503,24 +509,36 @@ def test_one_line_to_press_for_each_case(cases):
     lines = rows(markup)
     assert len(lines) == 7 == len(found.cases)
     for case, line in zip(found.cases, lines):
-        assert f'<tr data-case="{case.case_id}">' in line and line.count(f'data-case="{case.case_id}"') == 2
-        assert re.search(rf'<button type="button" data-case="{case.case_id}">Inkooporder {case.po_number}', line)
+        assert f' data-case="{case.case_id}">' in line and line.count(f'data-case="{case.case_id}"') == 2
+        assert re.search(rf'<button type="button" class="ia-ov-open" data-case="{case.case_id}" aria-label="Inkooporder {case.po_number}">'
+                         rf'{case.po_number}</button>', line)
         assert case.file in line and "22-12-2026" in line
     assert markup.count("data-case=") == 14 and "<script" not in markup and "onclick" not in markup
+
+
+def test_the_line_above_the_list_counts_the_cases_and_names_what_was_searched(cases):
+    one_of_each(cases)
+    found = find(cases, "conf", None, NOW)
+    assert '<p class="ia-state"><span>7 zaken met conf.</span></p>' in html(found, NL, " conf ")
+    assert '<p class="ia-state"><span>7 cases with conf.</span></p>' in html(found, EN, "conf")
+    assert "<span>7 zaken.</span>" in html(found, NL) and "<span>7 zaken met conf.</span>" in html(find(cases, "conf", None, NOW, limit=2), NL, "conf")
+    assert "<span>1 zaak met &lt;b&gt;x&lt;/b&gt;.</span>" in html(find(cases, "250101", None, NOW), NL, "<b>x</b>")
+    assert "Gezocht op inkooporder, leverancier, artikel en bestandsnaam." in text_of(html(found, NL))
+    assert "Searched by purchase order, supplier, article and file name." in text_of(html(found, EN))
 
 
 def test_the_line_of_a_case_in_dutch(cases):
     put_case(cases, "250107", ago=3 * DAY, supplier="S07", state="closed_by_you", name="MU07_conf.pdf", order=("KM-0701",))
     markup = html(find(cases, "km-0701 mu07", None, NOW), NL)
-    assert text_of(markup) == ("Dag Inkooporder Bestand Stand 19-12-2026 Inkooporder 250107 (S07) Gevonden in: bestandsnaam, artikelcode "
-                               "MU07_conf.pdf Door u afgesloten")
+    assert table_of(markup) == ("Inkooporder Leverancier Datum Bestand Stand 250107 S07 19-12-2026 MU07_conf.pdf "
+                                "Gevonden in: bestandsnaam, artikelcode Door u afgesloten")
 
 
 def test_the_line_of_a_case_in_english(cases):
     put_case(cases, "250107", ago=3 * DAY, supplier="S07", state="closed_by_you", name="MU07_conf.pdf", order=("KM-0701",))
     markup = html(find(cases, "km-0701 mu07", None, NOW), EN)
-    assert text_of(markup) == ("Day Purchase order File Status 19-12-2026 Purchase order 250107 (S07) Found in: file name, item code "
-                               "MU07_conf.pdf Closed by you")
+    assert table_of(markup) == ("Purchase order Supplier Date File Status 250107 S07 19-12-2026 MU07_conf.pdf "
+                                "Found in: file name, item code Closed by you")
 
 
 @pytest.mark.parametrize("state", ["review", "failed", "handled", "waiting", "reading", "closed_itself", "closed_by_you", "replaced"])
@@ -529,7 +547,9 @@ def test_each_state_has_its_words_and_its_tone(cases, state):
     for strings in (NL, EN):
         words = strings["find_state:replaced"] if state == "replaced" else strings[f"state:{state}"]
         markup = html(find(cases, "", None, NOW), strings)
-        assert re.search(rf'<span class="chip {finder.TONE[state]}">{re.escape(words)}</span>', markup), (state, markup)
+        tone = f" tone-{finder.TONE[state]}" if state in ("review", "failed") else ""            # a colour and a sign for what asks something only
+        [cell] = re.findall(r'<td class="ia-find-state">(.*?)</td>', markup)
+        assert f'<span class="ia-word{tone}">' in cell and text_of(cell) == words and ("<svg" in cell) == bool(tone), (state, cell)
     assert finder.TONE["review"] == "attention" and finder.TONE["failed"] == "problem" and finder.TONE["closed_itself"] == "done"
     assert finder.TONE["waiting"] == "waiting" and set(finder.TONE.values()) <= {"attention", "problem", "done", "waiting"}
 
@@ -540,12 +560,13 @@ def test_the_words_of_the_state_replaced(cases):
     assert "Replaced by a new case" in html(find(cases, "", None, NOW), EN)
 
 
-def test_a_case_open_on_the_page_says_so(cases):
-    put_case(cases, "250101", state="review", name="a.pdf")
-    put_case(cases, "250102", state="closed_itself", name="b.pdf", ago=2 * HOUR)
-    first, second = rows(html(find(cases, "", None, NOW), NL))
-    assert "Open op het tabblad Beoordelen" in text_of(first) and "Open op" not in text_of(second)
-    assert "Open on the Review tab" in text_of(rows(html(find(cases, "", None, NOW), EN))[0])
+def test_only_a_case_that_asks_something_has_a_colour_in_the_list(cases):
+    """The state says what still waits: "Ter beoordeling" and "Mislukt" with their sign, every other state as quiet words. The way to the tab
+    "Beoordelen" stands with the file of the case (test_overview_find.py)."""
+    one_of_each(cases)
+    markup = html(find(cases, "", None, NOW), NL)
+    assert [text_of(cell) for cell in re.findall(r'<td class="ia-find-state">(.*?<svg.*?)</td>', markup)] == ["Ter beoordeling", "Mislukt"]
+    assert "Open op" not in text_of(markup)
 
 
 def test_a_trial_and_a_cart_say_what_they_are(cases):
@@ -560,8 +581,9 @@ def test_a_trial_and_a_cart_say_what_they_are(cases):
 
 def test_a_case_without_an_order_number_or_a_supplier(cases):
     put_case(cases, None, supplier=None, state="reading", name="scan.pdf")
-    assert text_of(html(find(cases, "", None, NOW), NL)).endswith("22-12-2026 Inkooporder onbekend scan.pdf Wordt gelezen")
-    assert text_of(html(find(cases, "", None, NOW), EN)).endswith("22-12-2026 Purchase order unknown scan.pdf Being read")
+    assert table_of(html(find(cases, "", None, NOW), NL)).endswith("Stand onbekend onbekend 22-12-2026 scan.pdf Wordt gelezen")
+    assert 'aria-label="Inkooporder onbekend"' in html(find(cases, "", None, NOW), NL)
+    assert table_of(html(find(cases, "", None, NOW), EN)).endswith("Status unknown unknown 22-12-2026 scan.pdf Being read")
 
 
 def test_a_supplier_named_with_markup_is_shown_as_text(cases):
@@ -572,7 +594,7 @@ def test_a_supplier_named_with_markup_is_shown_as_text(cases):
     for strings in (NL, EN):
         markup = html(found, strings)
         assert "<b>" not in markup and "<i>" not in markup and "<script" not in markup
-        assert "250107 (&lt;b&gt;x&lt;/b&gt;)" in markup and shown in markup
+        assert "<td>&lt;b&gt;x&lt;/b&gt;</td>" in markup and shown in markup
     assert "<b>x</b>" in text_of(html(found, NL))
 
 
@@ -601,16 +623,18 @@ def test_how_many_more_and_how_many_could_not_be_read(cases):
 
 def test_nothing_found_says_so(cases):
     put_case(cases, "250107")
-    assert html(find(cases, "zzz", None, NOW), NL) == '<p class="empty">Er is geen zaak gevonden.</p>'
-    assert html(find(cases, "zzz", None, NOW), EN) == '<p class="empty">No case was found.</p>'
+    nothing = find(cases, "zzz", None, NOW)
+    assert html(nothing, NL).startswith('<p class="ia-state"><span>Er is geen zaak gevonden.</span></p>') and "<table" not in html(nothing, NL)
+    assert html(nothing, EN).startswith('<p class="ia-state"><span>No case was found.</span></p>')
     unread = html(Found([], 0, 1), NL)
-    assert unread.startswith('<p class="empty">Er is geen zaak gevonden.</p>') and "1 map kon niet worden gelezen" in unread
+    assert "Er is geen zaak gevonden." in unread and "1 map kon niet worden gelezen" in unread
 
 
 def test_the_list_holds_no_other_markup_than_its_own(cases):
     one_of_each(cases)
     markup = html(find(cases, "", None, NOW), NL)
-    assert set(re.findall(r"</?([a-z0-9]+)", markup)) <= {"div", "table", "thead", "tbody", "tr", "th", "td", "button", "span", "p"}
+    assert set(re.findall(r"</?([a-z0-9]+)", markup)) <= {
+        "div", "table", "thead", "tbody", "tr", "th", "td", "button", "span", "p", "small", "svg", "path", "circle"}
     assert 'aria-label="Gevonden zaken"' in markup and 'aria-label="Cases found"' in html(find(cases, "", None, NOW), EN)
 
 
@@ -622,10 +646,11 @@ def classes_of(markup: str) -> set[str]:
 
 
 def test_the_css_is_one_block_of_its_own_in_the_page_css():
-    css, rest = look.FIND_CSS, look.PAGE_CSS.replace(look.FIND_CSS, "")
+    css, rest = look.FIND_CSS, re.sub(r"/\*.*?\*/", "", look.PAGE_CSS.replace(look.FIND_CSS, ""), flags=re.S)
     assert look.PAGE_CSS.count(css) == 1                                     # blocks of other builds may follow it
     assert ".ia-find" in css and ".ia-dossier" in css and ".ia-nowrap" in css
-    assert not any(name in rest for name in (".ia-find", ".ia-dossier", ".ia-nowrap")), "no rule of the block stands outside it"
+    assert not any(name in rest for name in (".ia-find-", ".ia-dossier", ".ia-nowrap"))      # no rule of the block stands outside it, but
+    assert re.findall(r"\.ia-find[^\n{]*", rest) == [".ia-find small "]                                # the small lines of every table of the tab
 
 
 def test_the_css_has_the_colours_and_the_sizes_that_the_page_has():
@@ -634,15 +659,17 @@ def test_the_css_has_the_colours_and_the_sizes_that_the_page_has():
     defined = set(re.findall(r"(--ia-[a-z0-9-]+)\s*:", look.PAGE_CSS))
     assert set(re.findall(r"var\((--ia-[a-z0-9-]+)", css)) <= defined
     sizes = set(re.findall(r"(?:font-size|line-height|border-radius): *(?:var\([^)]*\)|[0-9.]+px)", css))
-    assert sizes <= set(re.findall(r"(?:font-size|line-height|border-radius): *(?:var\([^)]*\)|[0-9.]+px)", rest)) | {"border-radius: var(--ia-radius-s)"}
-    for banned in ("overflow: hidden", "clip-path", "!important", "anywhere", "prefers-color-scheme", "position: fixed", "@media"):
+    assert sizes <= set(re.findall(r"(?:font-size|line-height|border-radius): *(?:var\([^)]*\)|[0-9.]+px)", rest))
+    check_bans(css)
+    for banned in ("anywhere", "position: fixed"):
         assert banned not in css, banned
 
 
 def test_every_class_the_list_uses_has_a_rule(cases):
     one_of_each(cases)
     names = classes_of(html(find(cases, "", None, NOW), NL)) | classes_of(html(find(cases, "250105 mu05", None, NOW), NL))
-    assert {"ia-find"} <= names and len(names) >= 4
+    names -= {"ia-find-mark", "ia-find-hit", "ia-find-note", "ia-find-state"}              # small lines of every table of the tab, and names for the tests
+    assert {"ia-find", "ia-find-order", "ia-find-day"} == names
     for name in names:
         assert re.search(rf"\.{name}[ ,.:{{]", look.FIND_CSS), name
 

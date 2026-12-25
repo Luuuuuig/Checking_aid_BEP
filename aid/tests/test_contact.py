@@ -9,9 +9,11 @@ import pytest
 
 from aid.review import contact, rail
 from aid.review.i18n import STRINGS
+from aid.review.layout import LAYOUT_JS, SKELETON_CSS, bar_foot_html, both
 from aid.review.setup_css import SETUP_CSS
 from aid.settings import Settings, load_settings
 from aid.tests.conftest import SETTINGS
+from aid.tests.css_rules import blocks, rule
 
 WORDS = {"nl": "onderzoeker", "en": "researcher"}
 CONTACT = "IT-helpdesk, 088 123 45 67"
@@ -86,28 +88,32 @@ def test_the_formatted_strings_still_format_with_a_contact():
     assert CONTACT.split(",")[0] not in text and "tel 1" in text and text.format(time="10:00")
 
 
-def test_the_chip_names_the_contact_and_there_is_none_without_one():
-    assert rail.help_chip_html(None, STRINGS["nl"]) == ""
-    chip = rail.help_chip_html(CONTACT, STRINGS["nl"])
-    assert "Hulp: IT-helpdesk, 088 123 45 67" in chip and "ia-chip" in chip
-    assert "Help: IT-helpdesk" in rail.help_chip_html(CONTACT, STRINGS["en"])
-    assert "&lt;b&gt;" in rail.help_chip_html("<b>x</b>", STRINGS["nl"])
-    # a small control "Hulp" that opens a box with the whole contact and where the help file is made
-    assert chip.startswith('<details class="ia-chip-help ia-chip-fits"><summary') and ">Hulp</span>" in chip and STRINGS["nl"]["help_chip_where"] in chip
+def test_the_sign_opens_a_box_with_the_contact_and_there_is_none_without_one():
+    """"Hulp" is the third sign at the foot of the bar, in the form of the two above it, in both languages at once. Its box holds the whole
+    contact and the way to the button that makes the help file; Escape, a press elsewhere and a press on that way close it."""
+    assert rail.help_sign_html(None) == "" == rail.help_sign_html("")
+    sign = rail.help_sign_html(CONTACT)
+    assert sign.startswith('<div class="ia-both"><details class="ia-help-sign"><summary class="ia-sig"><svg class="ia-icon ia-icon-help"')
+    summary, _, box = sign.partition("</summary>")
+    assert both("help_sign") in summary and CONTACT not in summary                    # the bar is 84 px wide: the contact stands in the box
+    assert box.startswith(f'<div class="ia-help-box"><p><b>{CONTACT}</b></p><p>{both("help_sign_text")}</p>')
+    assert re.findall(r'data-ia-go="(\w+)"', box) == ["hulpbestand"] and both("support_button") in box
+    assert (STRINGS["nl"]["help_sign"], STRINGS["en"]["help_sign"]) == ("Hulp", "Help")
+    assert "&lt;b&gt;" in rail.help_sign_html("<b>x</b>") and "<b>x" not in rail.help_sign_html("<b>x</b>")
+    assert "Escape" in rail.HELP_SIGN_JS and "[data-ia-go]" in rail.HELP_SIGN_JS
+    assert "hulpbestand: 'assistent'" in LAYOUT_JS and "[data-act=\"support-make\"]" in LAYOUT_JS
     test_chip = rail.chip_html(STRINGS["nl"])                 # where only its icon shows, the words are its name and title
     assert 'role="img" aria-label="Proefstand aan" title="Proefstand aan"' in test_chip
-    assert "Escape" in rail.HELP_CHIP_JS
-    long = rail.help_chip_html("IT-helpdesk van de vestiging, 088 123 45 67", STRINGS["nl"])
-    assert "ia-chip-fits" not in long                          # a longer contact stays in the box, so that it never lies over a tab
 
 
-def test_the_words_of_the_test_mode_stay_in_the_head_from_1360_px_while_nobody_is_named():
-    """At 1366 px the head has room for "Proefstand aan", but not for "Hulp" beside it as well: only then the icon stands alone."""
-    hides = {width: re.findall(r"^  (#test-mode-chip.*?) \.ia-chip-word \{ display: none; \}$", block, re.M) or
-             re.findall(r"^  (#test-mode-chip) \.ia-chip-word \{ display: none; \}$", block, re.M)
-             for width, block in re.findall(r"@media \(max-width: ([\d.]+)px\) \{\n(.*?)\n\}", SETUP_CSS, re.S)}
-    assert {width: found for width, found in hides.items() if found} == {
-        "1499.98": ["#test-mode-chip:has(+ #help-chip .ia-chip-help)"], "1359.98": ["#test-mode-chip"]}
+def test_the_words_of_the_test_mode_stay_in_the_bar_also_while_somebody_is_named():
+    """The head of before had no room for "Proefstand aan" with "Hulp" beside it. In the bar each has a row of its own, so the words of the test
+    mode stay beside their icon, whoever helps; only the bar in one row, below 560 px, takes its words to a screen reader."""
+    foot, own = rule(SKELETON_CSS, "#bar-foot"), rule(SKELETON_CSS, "#page-head > #help-chip")
+    assert (foot["grid-row"], own["grid-row"]) == ("3", "4") and foot["width"] == own["width"] == "var(--ia-bar-w)"
+    said = bar_foot_html("running", True)
+    assert "Proefstand" in said and "Test mode" in said and "bar-foot" not in SETUP_CSS
+    assert not [head for rules in blocks(SKELETON_CSS + SETUP_CSS).values() for head, _ in rules if "help-chip" in head and "ia-sig" in head]
 
 
 def test_use_keeps_the_contact_for_the_next_lookup_and_none_clears_it():

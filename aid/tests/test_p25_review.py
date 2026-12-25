@@ -1,5 +1,5 @@
 """Tests of P25 points 1 to 3 on the review page, the part that needs no layout (round 2 of the page redesign, plan of 4 December
-2026, Task 3 part A): the points of one supplier's line that could not be paired as one group (point_groups of aid/review/page.py),
+2026, Task 3 part A): the points of one supplier's line that could not be paired as one group (point_groups of aid/review/points.py),
 its heading and the sentence of its cause in both languages, the saver that puts a choice on every item of a group (group_saver),
 and the marks on the two documents with the number of their point and a dashed edge for the lines of an unpaired line; then
 (Task 3 part B) the block of such a line in the decision panel of layout B, its three choices, and the count of a block as one point.
@@ -20,14 +20,16 @@ from PIL import Image, ImageChops, ImageColor
 from aid.pipeline import CaseResult, run_case
 from aid.readers.llm_client import RecordedClient
 from aid.readers.supplier_llm import read_supplier_document
-from aid.review import look
+from aid.review import look, view_case
 from aid.review.app import LineMark, build_app, close_case, load_case_view
 from aid.review.app import _decisions
 from aid.review.app import FlagRow, Unpaired, _line_number
 from aid.review.i18n import STRINGS
-from aid.review.page import PointGroup, _marked, group_words, numbered_marks, point_groups
+from aid.review.page import MARK_PAD, NUMBER_DISC, NUMBER_ROOM, PointGroup, _marked, group_words, numbered_marks, point_groups
+from aid.review.points import points_of
 from aid.sources.upload import open_upload_case
 from aid.tests.conftest import deps
+from aid.tests.css_rules import rule
 from aid.tests.test_quoted_line import PRINTED, RECORDED, StandIn, quoting_line_1, recorded_answer
 from aid.tests.test_review import boxed, handler_of
 
@@ -111,6 +113,19 @@ def test_five_uncertain_items_of_one_line_make_one_group(tmp_path, madeup_out):
     assert point_groups(rows, {}) == [PointGroup(n, (f"RI{i}",), None, None) for n, i in enumerate((1, 2, 3, 4, 6, 7), 1)]
 
 
+def test_a_settled_item_is_no_point_of_a_saved_case(tmp_path, madeup_out):
+    """A review item is settled once the message it reports as not sent was sent after all (ruling C7): the page shows no row for it,
+    and points_of, by which the lists count and name the points of a case, does not name it as something left to decide."""
+    result = CaseResult.model_validate_json((mu10(tmp_path, madeup_out, RecordedClient(RECORDED))[1].root / "steps" / "08_result.json")
+                                            .read_text(encoding="utf-8"))
+    [item] = result.review_items
+    unsent = item.model_copy(update={"item_id": "RI2", "finding_id": None, "reason": "message not sent", "field": None})
+    both = result.model_copy(update={"review_items": [item, unsent]})
+    assert [group.item_ids for group in points_of(both)] == [("RI1",), ("RI2",)]
+    done = result.model_copy(update={"review_items": [item, unsent.model_copy(update={"settled": True})]})
+    assert [group.item_ids for group in points_of(done)] == [("RI1",)]
+
+
 def test_the_group_names_its_cause_in_one_sentence_in_both_languages(tmp_path, madeup_out):
     """The heading "Regel {n}: niet gekoppeld" / "Line {n}: not paired" and one plain sentence why nothing of the line was compared,
     word for word as the design (section 6) gives it; an ordinary point has neither."""
@@ -184,8 +199,8 @@ def test_keep_on_every_item_of_a_group_lets_the_case_close(tmp_path, madeup_out)
 
 def test_marks_carry_the_number_of_their_point(tmp_path, madeup_out):
     """P25 point 1: each mark carries the number of its point (numbered_marks, by point_groups), and _marked draws it in a disc of
-    16 pixels in the mark colour of attention in the page's margin left of the mark, with the number in white (smoothed at its edges,
-    so nearly white); a mark with less than 20 pixels of margin on its left gets no disc. show draws the numbered marks: on MU10 as recorded, the one price flag is point 1 on
+    24 pixels in the mark colour of attention in the page's margin left of the mark, with the number in white (smoothed at its edges,
+    so nearly white); a mark with less than 30 pixels of margin on its left gets no disc. show draws the numbered marks: on MU10 as recorded, the one price flag is point 1 on
     both documents."""
     d, plain = mu10(tmp_path, madeup_out, RecordedClient(RECORDED))
     view = load_case_view(plain, d.store)
@@ -202,10 +217,10 @@ def test_marks_carry_the_number_of_their_point(tmp_path, madeup_out):
     blank = Image.new("RGB", (400, 200), white)
     box = (100.0, 100.0, 300.0, 112.0)
     [one], [two], [plain_mark] = (_marked([blank], [LineMark(page=1, box=box, item_id="RI1", number=n)]) for n in (1, 2, None))
-    left = math.floor(box[0]) - 3
-    centre = (left - 12, round((box[1] + box[3]) / 2))
-    assert one.getpixel((centre[0] - 6, centre[1])) == edge and one.getpixel((centre[0], centre[1] - 6)) == edge     # the disc
-    assert any(min(one.getpixel((x, y))) >= 230 for x in range(centre[0] - 3, centre[0] + 4) for y in range(centre[1] - 4, centre[1] + 5))
+    left, half = math.floor(box[0]) - MARK_PAD, NUMBER_DISC // 2
+    centre = (left - (NUMBER_ROOM - half), round((box[1] + box[3]) / 2))
+    assert one.getpixel((centre[0] - half + 2, centre[1])) == edge and one.getpixel((centre[0], centre[1] - half + 2)) == edge     # the disc
+    assert any(min(one.getpixel((x, y))) >= 230 for x in range(centre[0] - 4, centre[0] + 5) for y in range(centre[1] - 6, centre[1] + 7))
     assert ImageChops.difference(one, two).getbbox() is not None                                                    # 1 is not 2
     assert ImageChops.difference(one, plain_mark).getbbox()[2] <= left                                              # only the disc
     assert ImageChops.difference(blank, plain_mark).getbbox()[0] == left                                            # no number: none
@@ -215,7 +230,7 @@ def test_marks_carry_the_number_of_their_point(tmp_path, madeup_out):
 
 
 def test_a_number_stays_in_the_page_margin_beside_a_mark_that_starts_mid_page():
-    """The plan's rule for the number: in the page's left margin beside the mark, left out where the page has no margin of 20
+    """The plan's rule for the number: in the page's left margin beside the mark, left out where the page has no margin of 30
     pixels. A mark whose line starts in the middle of the page (a wrapped line, a second column) has its disc in the margin left of
     the page's ink, at the height of the mark, and never on the ink of the page; on a page whose ink starts at its very edge the
     disc is left out. Nothing of the page's ink changes but under the mark itself."""
@@ -223,19 +238,24 @@ def test_a_number_stays_in_the_page_margin_beside_a_mark_that_starts_mid_page():
 
     edge, white = ImageColor.getrgb(look.TONES["attention"].mark), (255, 255, 255)
     page = Image.new("RGB", (400, 200), white)
-    ImageDraw.Draw(page).rectangle((260, 102, 295, 110), fill=(0, 0, 0))          # a word just left of the mark, on its line
+    start = 300 - MARK_PAD                                                        # where the mark of a line at x 300 starts
+    ImageDraw.Draw(page).rectangle((start - 40, 102, start - 2, 110), fill=(0, 0, 0))     # a word just left of the mark, on its line
     ImageDraw.Draw(page).rectangle((120, 40, 200, 48), fill=(0, 0, 0))           # the page's text starts at x 120
     mark = LineMark(page=1, box=(300.0, 100.0, 380.0, 112.0), item_id="RI1", number=1)
     [one] = _marked([page], [mark])
     [bare] = _marked([page], [mark.model_copy(update={"number": None})])
-    assert one.crop((255, 0, 297, 200)).tobytes() == page.crop((255, 0, 297, 200)).tobytes()                      # the word
+    assert one.crop((start - 45, 0, start, 200)).tobytes() == page.crop((start - 45, 0, start, 200)).tobytes()    # the word
     changed = ImageChops.difference(one, bare).getbbox()
-    assert changed is not None and changed[2] <= 120 - 3 - 4 and changed[0] >= 120 - 3 - 4 - 16       # the disc in the margin
+    right = 120 - MARK_PAD - (NUMBER_ROOM - NUMBER_DISC)                          # the right side of the disc, in the margin
+    assert changed is not None and changed[2] <= right and changed[0] >= right - NUMBER_DISC
     middle = (100 + 112) // 2
-    assert one.getpixel((120 - 3 - 4 - 8 - 6, middle)) == edge
-    assert ImageChops.difference(one.crop((0, 0, 297, 200)), page.crop((0, 0, 297, 200))).getbbox()[1] >= middle - 8
+    assert one.getpixel((right - NUMBER_DISC + 2, middle)) == edge
+    assert ImageChops.difference(one.crop((0, 0, start, 200)), page.crop((0, 0, start, 200))).getbbox()[1] >= middle - NUMBER_DISC // 2
+    # the first value read from a line may have no point of its own (the unit of a price that does have one): the line keeps its number
+    unit = mark.model_copy(update={"number": None, "item_id": "RI2"})
+    assert _marked([page], [unit, mark])[0].tobytes() == _marked([page], [mark, unit])[0].tobytes() == one.tobytes()
 
-    ImageDraw.Draw(page).rectangle((5, 150, 60, 158), fill=(0, 0, 0))            # ink at the page's edge: no margin of 20 pixels
+    ImageDraw.Draw(page).rectangle((5, 150, 60, 158), fill=(0, 0, 0))            # ink at the page's edge: no margin of 30 pixels
     assert _marked([page], [mark])[0].tobytes() == _marked([page], [mark.model_copy(update={"number": None})])[0].tobytes()
 
 
@@ -270,8 +290,8 @@ def test_the_candidate_lines_get_a_dashed_mark(tmp_path, madeup_out):
     blank = Image.new("RGB", (400, 200), (255, 255, 255))
     box = (100.0, 100.0, 300.0, 112.0)
     [dashed], [solid] = (_marked([blank], [LineMark(page=1, box=box, item_id="RI1", dashed=flag)]) for flag in (True, False))
-    top = math.floor(box[1]) - 3
-    along = [x for x in range(math.floor(box[0]) - 3, math.ceil(box[2]) + 4)]
+    top = math.floor(box[1]) - MARK_PAD
+    along = [x for x in range(math.floor(box[0]) - MARK_PAD, math.ceil(box[2]) + MARK_PAD + 1)]
     assert {solid.getpixel((x, top)) for x in along} == {edge}
     assert edge in {dashed.getpixel((x, top)) for x in along} and len({dashed.getpixel((x, top)) for x in along}) > 1
     assert dashed.getpixel((150, 106)) == solid.getpixel((150, 106))                                              # the same ground
@@ -354,7 +374,7 @@ def test_the_block_offers_keep_ask_unresolved_only(tmp_path, madeup_out):
     the values keep, ask and unresolved, with no "Overnemen", since there is no single value to take over, and no tick of the
     article price; the page's script gives each short word its full sentence as its title, as on any point. Its radio's input runs
     the saver of the group (group_saver), with the radio, the language and the state, answering in the block's note and the hint,
-    and the line of what is left (left_counted) follows it."""
+    and the lines of what is left (left_counted) and of what a close does now (closing_told) follow it."""
     d, c = unsure_case(tmp_path, madeup_out)
     page = build_app(d)
     for language, words in (("nl", ("Houden", "Vragen", "Onopgelost")), ("en", ("Keep", "Ask", "Unresolved"))):
@@ -367,7 +387,7 @@ def test_the_block_offers_keep_ask_unresolved_only(tmp_path, madeup_out):
         _, state_block, language_block = called_handler(page, "left_counted").inputs
         assert block.save.inputs == [block.radio, language_block, state_block]
         assert block.save.outputs == [block.note, called_handler(page, "show").outputs[8]]
-        assert [f.fn.__name__ for f in block.then] == ["left_counted"]
+        assert [f.fn.__name__ for f in block.then] == ["closing_told", "left_counted"]
         titles = json.dumps({one: {decision: STRINGS[one][decision] for decision in ("confirm", "keep", "ask", "unresolved", "sent", "resend")}
                              for one in ("nl", "en")}, ensure_ascii=False)
         assert titles in look.PAGE_JS
@@ -392,8 +412,8 @@ def test_keep_on_the_block_lets_the_case_close(tmp_path, madeup_out):
 
 
 def test_the_case_counts_a_block_as_one_point(tmp_path, madeup_out):
-    """A block counts as one point everywhere on the page: the case's label in the case list and in the hidden dropdown "Zaak" ("1
-    punt", not five), the panel's title and the line of what is left under "Zaak afsluiten" ("Nog 1 punt te besluiten."), and the
+    """A block counts as one point everywhere on the page: the case's label in the case list ("regel", one word for its one point, and
+    not "5× regel") and in the hidden dropdown "Zaak" ("1 punt", not five), the panel's title and the line of what is left under "Zaak afsluiten" ("Nog 1 punt te besluiten."), and the
     note of a saved choice; one choice on the block decides the point. The count is that of point_groups."""
     from aid.tests.test_review_layout_b import called
 
@@ -404,7 +424,7 @@ def test_the_case_counts_a_block_as_one_point(tmp_path, madeup_out):
     assert len(point_groups(rows_of(state), state)) == 1
     [listed] = [label for label, value in called(page, "case_list_followed", c.case_id, "nl")["review-case-list"]["choices"]
                 if value == c.case_id]
-    assert f"{nl['item_one']} · " in listed and nl["items_many"].format(n=5) not in listed
+    assert listed.split("\n")[1] == nl["start_open:line_presence"]
     [chosen] = [label for label, value in called(page, "refreshed", "nl", c.case_id)["Zaak"]["choices"] if value == c.case_id]
     assert f": {nl['item_one']}, " in chosen
     title = called(page, "case_titled", c.case_id, state, "nl")["review-case-title"]
@@ -455,10 +475,10 @@ def test_the_candidate_lines_stand_beside_their_side_names_with_their_values_who
                 f'{value("KM-0101")} · {value("6 st")} · {value("20,00")}</dd>'
                 f'<dt>{strings["doc_value"]}</dt><dd>{strings["line_word"]} 1: Rückschlagventil DN20<br>'
                 f'{value("KM-0101")} · {value("6 Stk")} · {value("20,00")} · {value("5 %")}</dd></dl>') in block.what.value
-    css = look.PAGE_CSS
-    assert "#review-panel .decision-what .ia-p25-lines { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css
-    assert "#review-panel .decision-what .ia-p25-lines > dt { color: var(--ia-muted); }" in css
-    assert "#review-panel .decision-what .ia-p25-lines .ia-p25-value { white-space: nowrap; }" in css
+    beside = rule(view_case.CSS, ".decision-what .ia-p25-lines")
+    assert (beside["display"], beside["grid-template-columns"]) == ("grid", "80px minmax(0, 1fr)")
+    assert rule(view_case.CSS, ".decision-what .ia-p25-lines > dt")["color"] == "var(--ia-muted)"
+    assert rule(view_case.CSS, ".decision-what .ia-p25-lines .ia-p25-value") == {"white-space": "nowrap"}
 
 
 def test_items_decided_one_by_one_show_the_block_decided(tmp_path, madeup_out):
@@ -486,10 +506,10 @@ def test_items_decided_one_by_one_show_the_block_decided(tmp_path, madeup_out):
         assert block.note.value == f"{strings['row_saved']} {strings['p25_unpaired:apart']}"
         assert called(page, "left_counted", c.case_id, state, language) == {"review-left": strings["row_all_decided"]}
     assert STRINGS["nl"]["p25_unpaired:apart"] == "De onderdelen van dit punt zijn elk apart besloten."
-    assert STRINGS["en"]["p25_unpaired:apart"] == "The items of this point were each decided on their own."
-    css = look.PAGE_CSS
-    assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-open { display: none; }" in css
-    assert "#review-panel .decision-row.decision-settled:not(:has(input:checked)) .ia-point-decided { display: inline-flex; }" in css
+    assert STRINGS["en"]["p25_unpaired:apart"] == "The parts of this point were each decided on their own."
+    settled = ".decision-row.decision-settled:not(:has(input:checked))"
+    assert rule(view_case.CSS, f"{settled} .ia-point-open") == {"display": "none"}
+    assert rule(view_case.CSS, f"{settled} .ia-point-decided") == {"display": "inline"}
     assert close_case(c, d).status == "closed"
 
 
@@ -521,7 +541,7 @@ def test_the_point_of_a_line_that_could_not_be_paired_shows_the_message_that_ask
     state = handler_of(page, "show").fn(c.case_id, "nl")[7]
     fold = outgoing_of(page, state)
     [sent] = outgoing_messages(c, d)
-    assert fold is not None and "Bericht dat bij afsluiten naar S10 gaat" in fold.value and escape(sent.message.subject) in fold.value
+    assert fold is not None and 'aria-label="Bericht dat bij afsluiten naar S10 gaat"' in fold.value and escape(sent.message.subject) in fold.value
     assert escape(sent.message.body.splitlines()[0]) in fold.value and "niet met zekerheid koppelen" in fold.value
     assert [f for f in page.default_config.fns.values() if f.outputs == [fold] and f.trigger_after is not None]
     for item in LINE_1:

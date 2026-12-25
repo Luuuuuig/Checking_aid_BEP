@@ -11,7 +11,7 @@ page has one module to import from.
     load_case_view    one case as the page shows it (CaseView)
     decide            a decision of the buyer on a review item, appended to <case root>/decisions.jsonl
 
-The view. doc_pages are the pages of the supplier's document (the case's first input file) as PNG images at 100 dpi, rendered with
+The view. doc_pages are the pages of the supplier's document (the case's first input file) as PNG images at 150 dpi (DPI), rendered with
 render_page of aid/readers/pdf_text.py; a PNG cart is its own one page and an HTML cart has none, its rows being in the lists; a JPEG
 or TIFF file (a document left to the buyer that the scan read with scan_reading on) is drawn as PNG pictures, a page for each frame.
 po_pages are the pages of the PDF of the selected PO version, none for a look from an export; when step 01 names the store's copy
@@ -70,8 +70,9 @@ from the page's size in points times DPI/72 by more than 2 pixels (a page cut to
 /Rotate turns, which the aid does not mark (its text layer and its turned image need not agree where a line stands, as with a turn
 written as 90.0), and a line that does not lie on the page's image (text of the text layer printed above or beside the page, hidden
 or cut off), so that a mark is never drawn in the wrong place; reading the boxes never raises into the page: any error means no
-marks. The matches and the uncompared items are not marked, but for a line that could not be paired (below): its lines get a
-mark whose edge the page draws dashed (LineMark.dashed), the supplier's line on the supplier's document and each candidate line of
+marks. The matches are not marked. A point that could not be compared marks the lines that both documents say its value on, or should
+(Side.lines of aid/review/pairs.py, _pair_lines), as a difference does, so that the buyer finds them by its number. A line that could not
+be paired has marks of its own: its lines get a mark whose edge the page draws dashed (LineMark.dashed), the supplier's line on the supplier's document and each candidate line of
 the purchase order on the purchase order, once each, by the first item of the line; such a line is marked where a source of its
 reading cites it (its item code's, else its description's, else that of another of its values), by the same rules as above. A
 price item whose basis is in doubt (the pipeline's rule K01, BASIS_DOUBT) is uncompared and has no values, so the supplier's lines
@@ -109,6 +110,7 @@ from aid.readers.ocr_text import PICTURE_SUFFIXES, OcrLine, _load_picture, _pict
 from aid.readers.pdf_text import line_boxes, page_count, render_page
 from aid.review import line_facts
 from aid.review.facts_data import load_data
+from aid.review.pairs import Pair, pairs_of
 from aid.review.replies import Reply, replies_of
 from aid.review.row_notes import UNVERIFIED, PackNote, RowNotes, ScanNote, TotalNote
 from aid.routing import CaseContext, findings_by_id
@@ -119,7 +121,7 @@ from aid.tryout_mark import case_is_tryout, tryout_case
 
 DECISIONS_FILE = "decisions.jsonl"
 CAPTURE_FILE = "capture.json"                    # what the capture server keeps of its case, in the case folder (aid/capture_server.py)
-DPI = 100
+DPI = 150                                        # of the pages of a document: sharp where a page fills a wide window
 PAGE_SIDE = 2400                                 # the longest side, in pixels, of the picture of a JPEG or TIFF file as the page shows it
 MARK_FIT = 2                                     # pixels: a page image farther than this from its page's size gets no marks
 Decision = Literal["confirm", "keep", "ask", "unresolved", "sent", "resend"]
@@ -174,7 +176,7 @@ class LineMark(BaseModel):
     page: int                                    # counted from 1
     box: tuple[float, float, float, float]       # left, top, right, bottom, in pixels of the page image of _pages, at DPI
     item_id: str                                 # the row of the differences that cites the line, or the first item of the unpaired line
-    number: int | None = None                    # the number of its point on the page (point_groups of aid/review/page.py); the view gives none
+    number: int | None = None                    # the number of its point on the page (point_groups of aid/review/points.py); the view gives none
     dashed: bool = False                         # a line of a line that could not be paired: the page draws its edge dashed
 
 
@@ -203,6 +205,7 @@ class CaseView(BaseModel, arbitrary_types_allowed=True):
     doc_marks: list[LineMark] = []               # the lines of the supplier's document that the differences were read from
     po_marks: list[LineMark] = []                # the lines of the selected version's PDF that the differences were read from
     unpaired: dict[str, Unpaired] = {}           # the review items "match uncertain", by item id, with their line and its cause
+    pairs: dict[str, Pair] = {}                  # what the two documents say of each value that could not be compared, by item id (aid/review/pairs.py)
     required_items: set[str] = set()
 
 
@@ -261,31 +264,33 @@ def load_case_view(case: Case, store: PoStore | None = None) -> CaseView:
     matches += _combined_rows(case, len(matches))
     unpaired, doc_lines, po_lines = _unpaired(result, reading)
     version = _selected_version(case, result)
+    entered, unread = _entered(case)
+    pairs = pairs_of(result, version.document if version is not None else None, reading, _in_exact(entered), notes, case.kind == "cart")
     order = version if version is not None else _stored_order(case, store)      # beside the document: the selected version, else the PO's
     pdf = order.pdf_path if order is not None else None
     if order is not None and store is not None and Path(pdf).name == "po.pdf" and not Path(pdf).is_file():
         pdf = next((stored.pdf_path for stored in store.versions(order.po_number) if stored.version == order.version), pdf)
     summary = _summary(case.case_id, meta, result).model_copy(update={"tryout": tryout_case(case)})
-    entered, unread = _entered(case)
     doc_pages, po_pages = _pages(document), _pages(pdf)
+    doc_read = [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines, notes) + _doubted_lines(reading, uncompared, parents)
+    po_document = version.document if version is not None else None
+    po_read = [(item_id, po) for item_id, po, _ in read] + _cited_lines(po_document, po_lines)
     try:                                                      # the lines of the points without values (aid/review/line_facts.py)
         shown_doc, shown_po = line_facts.marked_lines(load_data(case))
     except Exception:
         shown_doc, shown_po = [], []
     shown_doc = [(i, l) for i, l in shown_doc if l not in dict(doc_lines).values()]
     shown_po = [(i, l) for i, l in shown_po if l not in dict(po_lines).values()]
-    po_document = version.document if version is not None else None
-    doc_marks = _marks(document, doc_pages, [(item_id, doc) for item_id, _, doc in read] + _cited_lines(reading, doc_lines, notes)
-                       + _doubted_lines(reading, uncompared, parents), notes.ocr)
-    po_marks = _marks(pdf, po_pages, [(item_id, po) for item_id, po, _ in read] + _cited_lines(po_document, po_lines))
-    doc_marks += _fresh(_marks(document, doc_pages, _cited_lines(reading, shown_doc, notes), notes.ocr), doc_marks)
+    doc_marks = _marks(document, doc_pages, doc_read + _pair_lines(result, pairs, "supplier", doc_read), notes.ocr)
+    po_marks = _marks(pdf, po_pages, po_read + _pair_lines(result, pairs, "order", po_read))
+    doc_marks += _fresh(_marks(document, doc_pages, _cited_lines(reading, shown_doc, notes), notes.ocr), doc_marks)      # where no pair gave a mark
     po_marks += _fresh(_marks(pdf, po_pages, _cited_lines(po_document, shown_po)), po_marks)
     return CaseView(summary=summary, doc_pages=doc_pages, po_pages=po_pages, flags=flags, matches=matches, uncompared=uncompared,
                     decisions={item_id: record["decision"] for item_id, record in _decisions(case).items()},
                     reapproval_banner=bool(context.po_above_authorization), entered=entered, entered_unread=unread,
                     compared=result.findings is not None, replies=replies_of(case),
                     doc_marks=_dashed(doc_marks, unpaired), po_marks=_dashed(po_marks, unpaired),
-                    unpaired=unpaired, required_items=required_review_items(result))
+                    unpaired=unpaired, pairs=pairs, required_items=required_review_items(result))
 
 
 def unsent_points(result: CaseResult) -> set[str]:
@@ -388,6 +393,15 @@ def _doubted_lines(reading: Document | None, uncompared: list[FlagRow], parents:
     return doubted
 
 
+def _pair_lines(result: CaseResult, pairs: dict[str, Pair], side: str, read: list[tuple[str, DocValue | None]]) -> list[tuple[str, DocValue]]:
+    """For each review item on a value that could not be compared, the item id with each line of one side of its pair ("order" or "supplier")
+    as printed (Side.lines of aid/review/pairs.py), so that the page marks the lines of such a point as those of a difference; none for an
+    item that `read`, the values marked already, gives a line of this document."""
+    marked = {item_id for item_id, value in read if value is not None and value.source is not None}
+    return [(item.item_id, DocValue(source=line)) for item in result.review_items if item.item_id in pairs and item.item_id not in marked
+            for line in getattr(pairs[item.item_id], side).lines]
+
+
 def _fresh(marks: list[LineMark], seen: list[LineMark]) -> list[LineMark]:
     """The marks that stand on a place (page and box) that no mark of `seen` and no earlier of their own stands on, so that a line is marked once."""
     places = {(mark.page, mark.box) for mark in seen}
@@ -413,6 +427,11 @@ def _entered(case: Case) -> tuple[list[EnteredValue], bool]:
         return values, step.get("unread") is True
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return [], False
+
+
+def _in_exact(entered: list[EnteredValue]) -> dict[tuple[str, str], str]:
+    """The values of step 03_entered by their line and field, as the pairs take them (aid/review/pairs.py)."""
+    return {(one.line, one.field): one.value for one in entered}
 
 
 def _combined(case: Case) -> list[Combined]:

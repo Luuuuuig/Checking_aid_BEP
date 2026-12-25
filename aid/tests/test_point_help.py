@@ -262,8 +262,8 @@ def test_a_point_without_other_prices_has_no_history(tmp_path, madeup_out):
 
 def decision_blocks(page, state: dict, language: str = "nl") -> dict:
     """What the review tab renders in the decision panel for the case of `state` in the language (gr.render, which a test can only
-    reach through the page's own render function): the HTML of each point by its item id, and each help row (class decision-help) by
-    its item id, with its text, its field, its button, its note and the press bound to the button."""
+    reach through the page's own render function): the HTML of each point by its item id, its block with its notes under the choices, and
+    each help row (class decision-help) by its item id, with its text, its field, its button, its note and the press bound to the button."""
     [renderable] = page.default_config.renderables
     token = LocalContext.blocks_config.set(page.default_config)
     try:
@@ -276,7 +276,8 @@ def decision_blocks(page, state: dict, language: str = "nl") -> dict:
         classes, inside = row.elem_classes or [], everything(row)
         if "decision-row" in classes:
             radio = next(block for block in inside if isinstance(block, gradio.Radio))
-            points[str(radio.key).rsplit("-", 1)[1]] = next(block for block in inside if isinstance(block, gradio.HTML)).value
+            points[str(radio.key).rsplit("-", 1)[1]] = "".join(block.value for block in inside if isinstance(block, gradio.HTML)
+                                                               and "case-effect" not in block.elem_classes)
         elif "decision-help" in classes:
             field = next(block for block in inside if isinstance(block, gradio.Textbox))
             button = next(block for block in inside if isinstance(block, gradio.Button))
@@ -302,7 +303,7 @@ def earlier_lines(html: str) -> list[str]:
 
 
 def test_a_price_point_shows_the_other_prices_of_its_article_in_both_languages(tmp_path, madeup_out):
-    """Row 4.14 on the page: under the values and the reason of the point "price above threshold", before the fold "Bron", stands a
+    """Row 4.14 on the page: under the choices of the point "price above threshold", which has its reason and its values above them, stands a
     closed fold "Andere prijzen van dit artikel (n)" with one line per price, oldest first: the price in the form of the language (a
     decimal comma in Dutch, a point in English), where it comes from and its day as dd-mm-yyyy in both. The case shown holds the
     history in its state, so that the language switch reads no file again. A point without other prices has no fold."""
@@ -319,7 +320,7 @@ def test_a_price_point_shows_the_other_prices_of_its_article_in_both_languages(t
         "13,00 · lijst In Exact invoeren, gezien in versie 3 van de inkooporder, 06-11-2026",
         "13,00 · inkoopprijs op het tabblad Prijslijst nu, met wat u sindsdien hebt ingevoerd"]
     assert '<details class="ia-point-earlier"><summary>Andere prijzen van dit artikel (7)</summary>' in nl and "<details open" not in nl
-    assert nl.index("ia-point-reason") < nl.index("ia-point-earlier") < nl.index("ia-point-source")              # before the fold "Bron"
+    assert nl.index("ia-point-reason") < nl.index("ia-point-values") < nl.index("ia-point-earlier")
     en = decision_blocks(page, state, "en")["points"]["RI1"]
     assert earlier_lines(en) == [
         "12.50 · purchase order, version 1, 19-10-2026", "14.00 · purchase order, version 3, 19-10-2026",
@@ -608,7 +609,7 @@ def test_the_line_under_the_close_asks_for_the_address_while_the_question_waits_
     left = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "left_counted" and getattr(f, "rendered_in", None) is None)
     for language in ("nl", "en"):
         assert left(case.case_id, state, language) == STRINGS[language]["row_address_left"]
-    assert NL["row_address_left"] == "Een vraag is nog niet verstuurd: sla het e-mailadres van de leverancier op, of kies iets anders bij het punt."
+    assert NL["row_address_left"] == "Vraag niet verstuurd: vul het adres in bij het punt."
     one = decision_blocks(page, state)["helps"]["RI2"]
     one.press.fn("verkoop@s07.example.com", "nl")
     assert left(case.case_id, state, "nl") == NL["row_all_decided"]
@@ -808,5 +809,5 @@ def test_a_run_that_was_cut_off_has_a_label_of_its_own_in_both_languages(tmp_pat
     for language in ("nl", "en"):
         assert [row[5] for row in page_rows(view.flags, language)] == [labels[language]]
     nl = decision_blocks(page, shown_state(page, case))["points"]["RI1"]
-    assert re.search(r"<strong>(.*?)</strong>", nl).group(1) == escape(labels["nl"]) and NL["reason:other"] not in nl
+    assert re.search(r"<strong>(.*?)</strong>", nl).group(1) == "Zaak afgebroken" and escape(labels["nl"]) in nl and NL["reason:other"] not in nl
     assert escape(labels["en"]) in decision_blocks(page, shown_state(page, case), "en")["points"]["RI1"]

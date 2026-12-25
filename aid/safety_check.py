@@ -257,6 +257,8 @@ def _unreadable_words(report: Report, language: str) -> str:
     """The words of the folders that could not be read, "" when there are none."""
     if not report.unreadable:
         return ""
+    if report.unreadable == 1:
+        return " 1 map kon niet worden gelezen." if language == "nl" else " 1 folder could not be read."
     return (f" {report.unreadable} mappen konden niet worden gelezen." if language == "nl" else f" {report.unreadable} folders could not be read.")
 
 

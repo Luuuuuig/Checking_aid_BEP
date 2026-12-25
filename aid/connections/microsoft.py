@@ -20,7 +20,8 @@ request and never answers cannot hold the runner or the page. The tests give the
   with the tenant ID.
 - account gives the signed-in account's name (its e-mail address), or None, read from the store's token cache without the network,
   also once the application is made: msal's own get_accounts asks Microsoft about the authority when it finds no account, as
-  after a sign-out. sign_out removes the account from the cache.
+  after a sign-out. granted gives the permissions of that sign-in in the same way, from which the review page tells a sign-in for the
+  mailbox from one for Copilot, and renewed when it was made or last renewed. sign_out removes the account from the cache.
 
 After a sign-in the cache holds that account only, so that the runner and the page always use the account last signed in. The
 scopes are mail_scopes(mailbox): MAIL_SCOPES for the account's own mailbox, and the SHARED_SCOPES besides for another mailbox given
@@ -131,6 +132,25 @@ class MicrosoftAccount:
         accounts in and which needs no network, whether the application is made or not (see the module docstring)."""
         accounts = list(self.store.token_cache().search(msal.TokenCache.CredentialType.ACCOUNT))
         return accounts[0].get("username") if accounts else None
+
+    def granted(self) -> frozenset[str]:
+        """The permissions Microsoft gave with the sign-in, in lower case and without the address of the resource before them
+        ("mail.read"), as msal keeps them beside the refresh token of this app registration in the store's token cache. It needs no
+        network, as account() needs none; empty without a sign-in, and when the cache cannot be read."""
+        return frozenset(scope.rpartition("/")[2].lower() for entry in self._refresh_tokens() for scope in (entry.get("target") or "").split())
+
+    def renewed(self) -> float | None:
+        """When this sign-in was made or last renewed, in seconds since the epoch, as msal dates the refresh token of this app
+        registration in the store's token cache. It needs no network; None without a sign-in, and when the cache cannot be read."""
+        times = [entry.get("last_modification_time") for entry in self._refresh_tokens()]
+        return max((float(time) for time in times if str(time or "").isdigit()), default=None)
+
+    def _refresh_tokens(self) -> list[dict]:
+        """The refresh tokens of this app registration in the store's token cache, without the network; empty when it cannot be read."""
+        try:
+            return list(self.store.token_cache().search(msal.TokenCache.CredentialType.REFRESH_TOKEN, query={"client_id": self.client_id}))
+        except Exception:                       # what cannot be read says nothing; account() raises it for the line that tells why
+            return []
 
     def sign_out(self) -> None:
         """Remove every account from the cache, with its tokens."""

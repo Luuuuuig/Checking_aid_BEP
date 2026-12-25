@@ -1,20 +1,23 @@
-"""The suggestions for a fixed rule on the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it, under the two lists):
+"""The suggestions for a fixed rule on the tab "Overzicht" of the review page, a view of their own (aid/review/overview_tab.py builds it):
 what the buyer kept deciding the same way (aid/review/habits.py), each as a sentence with "Ja" and "Nee, blijf het vragen" beside it, at
 most MOST at once. It takes `gr` as a parameter, as the other tabs of the page do, and imports no page library itself.
 
-What is drawn. Nothing, and no heading, while habits.habits gives no suggestion. Otherwise a heading, the answer of the last press and the
-sentences; the next ones come once the ones shown are answered. The suggestions are read after the two lists of the tab, in an event of
-their own, so that the lists do not wait for them; never when the page is built or loaded. A read that fails is one line under the heading.
+What is drawn. Nothing while habits.habits gives no suggestion, and the list at the left then has no row for them (it shows the number that
+the part gives as data-count). Otherwise the title, under it one line on what they are, or the answer of the last press in its place, and
+the sentences; the next ones come once the ones shown are answered. After the last answer the view stays until the tab is read again. The
+suggestions are read after the two lists of the tab, in an event of their own, so that the lists do not wait for them; never when the page
+is built or loaded. A read that fails is one line under the title.
 
 The presses. "Ja" writes the supplier into the one setting of the rule (habits.accept, which writes nothing else) and the page uses it at
 once; "Nee" notes the refusal (habits.decline, one line under the cases root) and the suggestion stays away for six months. A press sends
-the key of the suggestion, which is checked against the ones shown: any other does nothing. The answer is one sentence above the list. The
-language switch draws what is shown again, the answer included.
+the key of the suggestion, which is checked against the ones shown: any other does nothing. The answer is one sentence under the title,
+which takes the focus, so that a second Enter answers no other suggestion. The language switch draws what is shown again, the answer
+included.
 """
 from html import escape
 from pathlib import Path
 
-from aid.review import habits, overview
+from aid.review import habits, layout, overview
 from aid.review.i18n import STRINGS
 
 MOST = 3                                         # the suggestions shown at once
@@ -33,29 +36,34 @@ def batch(found: list, shown: list[str]) -> list:
 
 
 def part_html(language: str, found: list, said: list | None = None, failed: str | None = None) -> str:
-    """The part as the page draws it: the heading, the answer of the last press (`said`: the key of its words, the class of an error,
-    whether it was refused) and each suggestion with its two buttons, or the line of a read that failed; "" when there is nothing to say."""
+    """The part as the page draws it: the title, the answer of the last press (`said`: the key of its words, the class of an error,
+    whether it was refused) or what the suggestions are, and each suggestion with its two buttons, or the line of a read that failed; ""
+    when there is nothing to say."""
     if not found and said is None and failed is None:
         return ""
     strings = STRINGS[language]
-    inside = f'<h2 class="ia-ov-title">{escape(strings["figures_habits_title"])}</h2>'
+    state = f'<p class="ia-state"><span>{escape(strings["overview_habits_state"])}</span></p>' if found else ""
     if said is not None:
         key, code, refused = said
-        inside += f'<p class="ia-ov-said{" refused" if refused else ""}" role="status">{escape(strings[key].format(code=code))}</p>'
+        tone = "problem" if refused else "done"
+        state = f'<p class="ia-state tone-{tone}" role="status"><span>{escape(strings[key].format(code=code))}</span></p>'      # its sign: the style
+    inside = layout.head(f'<span tabindex="-1" data-focus="title">{escape(strings["figures_habits_title"])}</span>', state)
     if failed is not None:
         inside += overview.failed_line(language, failed)
     items = "".join(_item(habit, strings) for habit in found)
     if items:
         inside += f'<ul class="ia-fig-habit-list">{items}</ul>'
-    return f'<div class="ia-ov ia-ov-habits" data-part="habits">{inside}</div>'
+    count = len(found) if found else "?" if failed is not None else ""
+    return f'<div class="ia-ov ia-ov-habits" data-part="habits" data-count="{count}">{inside}</div>'
 
 
 def _item(habit, strings: dict) -> str:
     key = escape(habit.key, quote=True)
-    buttons = "".join(f'<button type="button" class="ia-ov-button" data-act="{act}" data-key="{key}">{escape(words)}</button>'
-                      for act, words in (("yes", habits.yes_label(habit, strings)), ("no", habits.no_label(strings))))
+    buttons = "".join(f'<button type="button" class="ia-btn{kind} ia-ov-button" data-act="{act}" data-key="{key}" '
+                      f'data-focus-after="title">{escape(words)}</button>'
+                      for act, kind, words in (("yes", "", habits.yes_label(habit, strings)), ("no", " is-quiet", habits.no_label(strings))))
     return (f'<li class="ia-fig-habit" data-habit="{key}"><p>{habits._days(escape(habits.sentence(habit, strings)))}</p>'
-            f'<div class="ia-ov-actions">{buttons}</div></li>')
+            f'<div class="ia-end">{buttons}</div></li>')
 
 
 def build(gr, language, live, tab, cases_root: Path, after) -> None:
@@ -121,8 +129,8 @@ def build(gr, language, live, tab, cases_root: Path, after) -> None:
         markup = part_html(language_now, [habit for habit in found if habit.key in st["shown"]], st["said"], failed)       # no new ones
         return gr.update(value=markup) if markup else gr.update()
 
-    box = gr.HTML("", elem_id="overview-habits-list", apply_default_css=False, container=False, padding=False, js_on_load=overview.SCRIPT,
-                  visible=False)
+    box = gr.HTML("", elem_id="overview-habits-list", elem_classes=["ia-ov-through"], apply_default_css=False, container=False, padding=False,
+                  js_on_load=overview.SCRIPT, visible=False)
     state = gr.State(unread())
     after.then(overview_habits_read, inputs=[language, state], outputs=[box, state], show_progress="hidden")
     box.click(overview_habits_pressed, inputs=[language, state], outputs=[box, state], show_progress="hidden")

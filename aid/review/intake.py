@@ -55,9 +55,10 @@ runner writes it, one whose outcome this table has no label for, and one whose d
 fixed label of a line in the page's language, by the keys of aid/review/i18n.py that begin with "files_": an outcome by its own label, a
 reason of a skip by SKIPPED, an error by ERRORS, its labels never quoting the error. A reason of a skip that SKIPPED does not know (a
 later version's) is "Overgeslagen: niets gedaan"; an export refused for a reason the table does not know has the label of every other
-reason of EXPORT_REFUSED, and any other detail of an error the label of an error the scan does not tell apart. rows gives the table as
-the tab shows it: the time (when), the file and the label, with the mark of a try-out ("(proefdocument)", hand_tryout) behind the label
-of a case made from a try-out document, as Task 33 marks such a case on the page (case_is_tryout of aid/tryout_mark.py). A purchase
+reason of EXPORT_REFUSED, and any other detail of an error the label of an error the scan does not tell apart. handled gives the lines
+as the tab shows them, in both languages (rows the same lines as plain texts in one language): the time (when), the file and the label,
+with the mark of a try-out ("(proefdocument)", hand_tryout) behind the label of a case made from a try-out document, as Task 33 marks
+such a case on the page (case_is_tryout of aid/tryout_mark.py), and whether nothing came of the file (failed, LOST). A purchase
 order that the folder for orders of the work mailbox gave the watched folder (sync_orders of aid/sources/microsoft_mail.py) is a bare
 file named <time>_<mark>_<code>.order.pdf (is_order_file of aid/sources/mailbox.py), a name the aid makes, which holds nothing of the
 e-mail: its line has the mark "(uit de map voor inkooporders)" ("files_from_orders") behind its label, whatever its outcome, and
@@ -68,7 +69,9 @@ label of a line that opened a case (OPENED: case, guess, recheck and recheck_man
 buyer, waiting for the supplier, closed by itself or by the buyer, waiting for Copilot (for the exploration service that reads,
 named by its label, while the settings read with Azure OpenAI or Foundry), or being read. A case in review, also one that
 waits for its purchase order, keeps its label alone, and so does a case whose folder is gone or cannot be read; no other outcome
-changes, also one that names a case.
+changes, also one that names a case. The label of a newer confirmation is one short sentence, and why that was done, or what is left
+to do about it, is a second one ("files_why:<outcome>"), which the tab shows as a line of its own. A line about a case that another file
+opened (ABOUT) leads to that case, whose number stands in no sentence.
 """
 import json
 import os
@@ -76,6 +79,7 @@ import re
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from aid.readers.po_export import EXPORT_SUFFIXES, REFUSALS
 from aid.review import status as aid_status     # the module: what a case is now, read when the table is read
@@ -95,6 +99,8 @@ OUTCOMES = ("po", "export", "case", "guess", "answer", "bounce", "auto", "own", 
             "reply_case", "reply_guess", "replaced", "older", "withdrawn")
 OPENED = ("case", "guess", "recheck", "recheck_manual", "reply_case", "reply_guess",
           "replaced")           # the outcomes of a line that opened a case, its id the detail
+ABOUT = ("older", "withdrawn")                                    # the outcomes of a line about a case that another file opened, its id the first word of the detail
+LOST = ("error", "unread", "set_aside")                           # the outcomes of a file that could not be read, for the buyer to look at
 UNKNOWN = "unknown"                                               # the PO part of the id of a case opened without a PO number
 TABLE_LINES = 20                                                  # the lines the table shows
 _BLOCK = 1 << 16                                                  # the bytes recent reads from the end of the file at a time
@@ -197,7 +203,21 @@ def recent(cases_root: Path, limit: int = TABLE_LINES) -> list[dict]:
 
 
 def shown(event: dict, language: str) -> str:
-    """The fixed label of the line in the language (see the module docstring), never its detail as it stands."""
+    """The fixed label of the line in the language (see the module docstring), never its detail as it stands, with the reason behind it
+    where it has one."""
+    label, why = _label(event, language), _why(event, language)
+    return f"{label}. {why}" if why else label
+
+
+def _why(event: dict, language: str) -> str:
+    """The reason of what was done with a newer confirmation, or what is left to do about it, as the second line of the table ("files_why"):
+    "" for every other outcome. A withdrawn change names the document that made it so, behind the count of its detail."""
+    key = event["outcome"] + ("_" + kind if event["outcome"] == "withdrawn" and (kind := event["detail"].partition(" ")[2].partition(" ")[2]) else "")
+    return STRINGS[language].get(f"files_why:{key}", "")
+
+
+def _label(event: dict, language: str) -> str:
+    """What was done with the file, without its reason."""
     strings = STRINGS[language]
     outcome, detail = event.get("outcome"), event.get("detail") or ""
     if outcome == "po":
@@ -208,11 +228,10 @@ def shown(event: dict, language: str) -> str:
         return strings["files_outcome:export_one" if orders == "1" else "files_outcome:export"].format(n=orders, m=new)
     if outcome == "withdrawn":
         case_id, _, count = detail.partition(" ")
-        count, _, why = count.partition(" ")
-        number = _po_of(case_id)
-        return strings[f"files_outcome:withdrawn{'_' + why if why else ''}"].format(number=number or "?", n=count)
+        count = count.partition(" ")[0]
+        return strings["files_outcome:withdrawn_one" if count == "1" else "files_outcome:withdrawn"].format(number=_po_of(case_id) or "?", n=count)
     if outcome == "older":
-        return strings["files_outcome:older"].format(case=detail)
+        return strings["files_outcome:older"]
     if outcome in ("case", "guess", "recheck", "reply_case", "reply_guess", "replaced"):
         number = _po_of(detail)
         if number is None:
@@ -243,26 +262,54 @@ def when(event: dict) -> str:
     return (moment.astimezone() if moment.utcoffset() is not None else moment).strftime("%d-%m-%Y %H:%M")
 
 
-def rows(cases_root: Path, language: str, limit: int = TABLE_LINES, reader: str = "llm") -> list[list[str]]:
-    """The table of the tab as it shows the last lines (recent): the time, the file and the label in the language, with the mark of a
-    try-out behind the label of a case made from a try-out document, the mark of the folder for orders behind the label of a line of
-    a purchase order that folder gave (a bare file named as is_order_file of aid/sources/mailbox.py names one), and behind the label of
-    a line that opened a case (OPENED) what the case is now (see the module docstring). `reader` is the reader of the settings: while
-    it is an exploration service, a case that waits for the AI service waits for that service by its label (waits_for of
-    aid/review/status.py), and else for Copilot."""
-    strings = STRINGS[language]
-    service = aid_status.waits_for(reader, strings)
+class Handled(NamedTuple):
+    """One of the last lines as the tab tells it (handled), each text in both languages, by language."""
+    time: str                                    # when, as when() writes it: "22-12-2026 00:42"
+    file: str
+    label: dict[str, str]                        # what became of the file (shown), with its marks behind it
+    case: str | None                             # the case that the line opened or is about (ABOUT), while it is there; None for any other line
+    state: str | None                            # what that case is now (STATES of aid/review/status.py)
+    now: dict[str, str] | None                   # that state in words, "files_now:<state>"; None for a case in review
+    failed: bool                                 # nothing came of the file: the case failed, or the file could not be read
+    why: dict[str, str] | None = None            # the reason, or what is left to do about it (_why); None for most lines
+    asks: bool = False                           # that second line asks the buyer to look at the case
+    opened: bool = True                          # the line opened its case, so that what waits in it belongs to the line; False for ABOUT
+
+
+def handled(cases_root: Path, limit: int = TABLE_LINES, reader: str = "llm") -> list[Handled]:
+    """The last lines (recent) as the tab tells them: the time, the file and the label, with the mark of a try-out behind the label of
+    a case made from a try-out document, the mark of the folder for orders behind the label of a line of a purchase order that folder
+    gave (a bare file named as is_order_file of aid/sources/mailbox.py names one), and for a line that opened a case (OPENED) what the
+    case is now (see the module docstring). `reader` is the reader of the settings: while it is an exploration service, a case that
+    waits for the AI service waits for that service by its label (waits_for of aid/review/status.py), and else for Copilot."""
     events = recent(cases_root, limit)
-    states = aid_status.case_states(Path(cases_root), [event["detail"] for event in events if event["outcome"] in OPENED])
-    table = []
+    states = aid_status.case_states(Path(cases_root), [event["detail"].partition(" ")[0] for event in events if event["outcome"] in (*OPENED, *ABOUT)])
+    service = {language: aid_status.waits_for(reader, strings) for language, strings in STRINGS.items()}
+    lines = []
     for event in events:
-        label = shown(event, language) + (f" {strings['hand_tryout']}" if _tryout(cases_root, event) else "") \
-            + (f" {strings['files_from_orders']}" if is_order_file(event["file"]) else "")
+        tryout, order = _tryout(cases_root, event), is_order_file(event["file"])
+        label = {language: _label(event, language) + (f" {strings['hand_tryout']}" if tryout else "")
+                 + (f" {strings['files_from_orders']}" if order else "") for language, strings in STRINGS.items()}
         state = states.get(event["detail"]) if event["outcome"] in OPENED else None
-        key = "files_now:service_wait" if state == "copilot_wait" and service is not None else f"files_now:{state}"
-        now = strings[key].format(service=service) if key in strings else None          # none for a case in review, or gone
-        table.append([when(event), event["file"], strings["files_now"].format(label=label, state=now) if now is not None else label])
-    return table
+        key = "files_now:service_wait" if state == "copilot_wait" and service["nl"] is not None else f"files_now:{state}"
+        now = {language: strings[key].format(service=service[language]) for language, strings in STRINGS.items()} if key in STRINGS["nl"] else None
+        about = event["detail"].partition(" ")[0] if event["outcome"] in ABOUT else event["detail"]
+        why = {language: _why(event, language) for language in STRINGS}
+        lines.append(Handled(when(event), event["file"], label, about if states.get(about) is not None and event["outcome"] in (*OPENED, *ABOUT) else None, state, now,
+                             state == "failed" or event["outcome"] in LOST, why if why["nl"] else None, event["outcome"] == "reply_guess",
+                             event["outcome"] not in ABOUT))
+    return lines
+
+
+def rows(cases_root: Path, language: str, limit: int = TABLE_LINES, reader: str = "llm") -> list[list[str]]:
+    """The lines of handled as rows of plain texts in one language: the time, the file, and the label with what its case is now
+    behind it ("files_now")."""
+    sentence = STRINGS[language]["files_now"]
+
+    def told(line: Handled) -> str:
+        label = f"{line.label[language]}. {line.why[language]}" if line.why else line.label[language]
+        return sentence.format(label=label, state=line.now[language]) if line.now else label
+    return [[line.time, line.file, told(line)] for line in handled(cases_root, limit, reader)]
 
 
 def _tryout(cases_root: Path, event: dict) -> bool:

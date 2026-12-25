@@ -295,14 +295,20 @@ def test_a_list_that_cannot_be_understood_has_a_sentence_of_its_own(tmp_path, ma
 
 
 def test_an_order_above_the_authorization_shows_the_hint_and_no_amount(tmp_path, madeup_out):
+    """The hint stands in the table, with the change of its order and with no other, in both languages, and no longer in the text above the
+    list; no text of the tab holds an amount or the limit. Each group of the list is a body of the table: here two orders of one change,
+    whose hint stands on a line under that change, and the article prices."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, limit=Decimal("100.13"))         # PO 250114 (272.40) above it, PO 250108 (58.50) not
     listed = shown(page, "list_opened", "nl")
-    assert listed["intro"] == f"{NL['hand_intro']}\n\n**Inkooporder 250114 (S14)** {NL['hand_hint']}"
+    assert listed["intro"] == NL["hand_intro"] and shown(page, "list_opened", "en")["intro"] == EN["hand_intro"]
     assert [text for text, _ in listed["rows"]["choices"]] == ROWS and [label for label, _ in listed["block"]["choices"]][1] == "Inkooporder 250114 (S14)"
-    english = shown(page, "list_opened", "en")["intro"]
-    assert english.endswith("**Purchase order 250114 (S14)** Note: after this change the purchase order must be approved again.")
-    seen = json.dumps([listed, english], default=str)
+    table = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "hand_table_drawn")(listed["seen"], [], "nl")
+    for hint in ("Let op: na deze wijziging moet de inkooporder opnieuw gefiatteerd worden.",
+                 "Note: after this change the purchase order must be approved again."):
+        assert [hint in group for group in re.findall(r"<tbody>(.*?)</tbody>", table, flags=re.S)] == [False, True, False]              # 250108, 250114, the prices
+        assert table.count(hint) == 1
+    seen = json.dumps([listed, table], default=str)
     assert not [amount for amount in ("100.13", "100,13", "272.4", "272,4", "58.5", "58,5") if amount in seen]
     config = json.dumps(page.config, default=str)                                          # the page as the browser gets it
     assert "100.13" not in config and "100,13" not in config
@@ -369,7 +375,7 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                             "hand-pricelist-download-note"]
     # the tasks of the price lists (18 December 2026), above the two sections under the list: heading, buttons, a tick box per task
     assert order[15:20] == ["price-todo-summary", "button Alle taken selecteren", "button Taakselectie wissen",
-                            "button Geselecteerde taken afronden", "price-todo-items"]
+                            "button Taken afronden", "price-todo-items"]
     assert order[20:] == ["hand-confirmations", "hand-done", "Afgehandelde wijziging", f"button {NL['hand_reopen']}",
                           f"button {NL['hand_put_back']}", "hand-done-note",
                           f"button {NL['blk_undo_last']}", f"button {NL['blk_open_folder']}"]  # the two sections of Task 35 under the list, then the
@@ -382,22 +388,15 @@ def test_the_tab_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("hand_relabel") == ([("language", "change")], ["language", "hand-rows", chooser],
                                      [*listed, refresh, entered, dropped, whole, tick_all, tick_none])
     [rows] = [block for block in inside(tab) if isinstance(block, gr.CheckboxGroup) and block.elem_id == "hand-rows"]
-    assert rows.show_label is False and rows.choices == [] and isinstance(tab.parent, gr.Tabs) and rows.elem_classes == ["hand-rows"]
-    # one tick box under the other: a style rule given to the page through the head of an HTML block of the tab, for the group's class
-    # (the other HTML block of the tab carries the copy buttons of the rows: test_each_row_has_its_copy_buttons_on_the_page)
-    [style] = [block for block in inside(tab) if isinstance(block, gr.HTML) and block.elem_id not in ("hand-copy", "hand-table",
-                                                                                                "hand-confirmations-table")]   # round 2: the tables
-    assert ".hand-rows .wrap" in style.head and "flex-direction: column" in style.head and style.head.startswith("<style>")
-    # a list without a row is not drawn as an empty bar under the pair: the rule hides it, and leaves it in the page for the script of
-    # the copy buttons, which looks for it there
-    assert ".form:has(> .block.hand-rows):not(:has(input)) { display: none; }" in style.head
+    # the group stands in the page out of sight, the carrier of these handlers: its rows show in the table under it (hand-table)
+    assert rows.show_label is False and rows.choices == [] and isinstance(tab.parent, gr.Tabs) and rows.elem_classes == ["ia-hidden-carrier"]
 
 
 def copy_data(element: str) -> tuple[dict, str, str]:
     """What the element of the copy buttons carries for the page's script: the buttons of each row by the value of its tick box, and
     the two lines of a press."""
     [(rows, copied, failed)] = re.findall(r'<div id="hand-copy-data" hidden data-rows="([^"]*)" data-copied="([^"]*)" data-failed="([^"]*)" '
-                                          r'data-done="[^"]*" data-not-done="[^"]*"></div>', element)
+                                          r'data-done="[^"]*" data-not-done="[^"]*" data-no-file="[^"]+"></div>', element)
     return json.loads(html.unescape(rows)), html.unescape(copied), html.unescape(failed)
 
 
@@ -476,80 +475,41 @@ def test_the_copy_buttons_are_read_again_with_the_list(tmp_path, madeup_out):
     assert after == sorted(key for key, f in page.fns.items() if getattr(f.fn, "__name__", "") in presses) and len(after) == 8
 
 
-def test_the_pages_script_draws_the_copy_buttons_and_the_style_gives_them_their_place():
-    """The buttons are drawn in the browser by the page's load script (aid/review/look.py, PAGE_JS), which reads the hidden element
-    and puts a holder with the buttons after each tick box by the box's name, the value of its row; a press copies the button's text
-    through the browser's clipboard, never ticks the row, says what it copied in the line that stays in view, and shows the word
-    "Gekopieerd" or "Niet gekopieerd" on the button itself for a moment. The style puts each row and its buttons on one line, in the
-    look of the page's small secondary buttons, and lets both give way in a narrow window. Without the script the list is as it
-    was. No test here runs a browser: this one pins the parts of the script and the style, and aid/tests/check_copy_buttons.js is
-    the check in a real browser, run by hand on the made-up set (its head says how) before a change of the script is merged."""
-    from aid.review import look
-    script, css = look.PAGE_JS, look.PAGE_CSS
-    for part in ("getElementById('hand-copy-data')", "#hand-rows [data-testid=\"checkbox-group\"]", "dataset.rows", "classList.add('hand-copies')",
-                 "(box.querySelector('input') || {}).name", "box.after(holder)", "button.dataset.copy = text", "button.textContent = words",
-                 "navigator.clipboard.writeText", "document.execCommand('copy')", "event.preventDefault()", "getElementById('hand-copy-said')",
-                 "attributeFilter: ['name', 'data-rows']", "setAttribute('aria-label'", "button.type = 'button'",
-                 "words.split('{text}').join(", "button.focus({ preventScroll: true })", "clearTimeout(button.copiedTimer)",
-                 "data.dataset.done : data.dataset.notDone"):
-        assert part in script, part
-    assert "innerHTML" not in script and "http" not in script                   # a text of a document is never read as markup; no address
-    assert ".replace('{text}'" not in script                                     # nor as a pattern: a code may hold a dollar sign
-    assert Path("aid/tests/check_copy_buttons.js").is_file()
-    for rule in (".block.hand-rows input, .hand-copy button { scroll-margin-top: 148px; }",
-                 ".block.hand-rows .wrap label { font-size: 14px; line-height: 20px; }",
-                 ".block.hand-rows .wrap.hand-copies { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); "
-                 "justify-content: start; align-items: center; gap: 8px 12px; padding-right: 4px; }",
-                 ".hand-copy { display: flex; flex-wrap: wrap; gap: 8px; }",
-                 f".hand-copy button {{ min-height: 32px; max-width: 100%; padding: 4px 12px; font-size: 14px; line-height: 20px; "
-                 f"font-weight: 600; color: {look.INK}; background: {look.SURFACE}; border: 1px solid {look.CONTROL}; border-radius: 4px; "
-                 "cursor: pointer; text-align: left; overflow-wrap: break-word; }",
-                 f".hand-copy button:hover {{ background: {look.SURFACE_2}; border-color: {look.MUTED}; }}",
-                 f".hand-copy button.copied {{ color: {look.TONES['done'].text}; background: {look.TONES['done'].tint}; "
-                 f"border-color: {look.TONES['done'].mark}; }}",
-                 f".hand-copy button.refused {{ color: {look.TONES['problem'].text}; background: {look.TONES['problem'].tint}; "
-                 f"border-color: {look.TONES['problem'].mark}; }}",
-                 "#hand-copy, #hand-copy .html-container { margin: 0; padding: 0; }",
-                 f"#hand-copy-said {{ margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; "
-                 f"color: {look.TONES['done'].text}; }}",
-                 "#hand-copy-said:not(:empty) { margin-top: 8px; }",
-                 f"#hand-copy-said.refused {{ color: {look.TONES['problem'].text}; }}"):
-        assert rule in css, rule
-
-
 def test_the_documents_say_what_the_copy_buttons_do():
     """The manual's section 2.6, its Dutch guide for the buyer, the README and the page's own description name the copy buttons with
     the page's words: what each copies, that a press ticks nothing, the line of what was copied, the row without a value to paste,
     and that pasting into Exact depends on how the virtual application is set up."""
     section = " ".join(manual_sections()["2.6"].split())
-    for sentence in ('**Copying.** Behind each row stand buttons that copy what the row asks, so that you paste it into Exact (Ctrl+V) and do not type it',
+    for sentence in ('**Copying.** Behind the order number, the article code and the new value stands a small button that copies it, so that you '
+                     'paste it into Exact (Ctrl+V) and do not type it',
                      '"Kopieer 250108" copies the order number, "Kopieer KM-0801" the article code of the line and "Kopieer 12,70" the new value.',
-                     "The words on a button are the text it copies, in the form the row shows",
+                     "those words appear when you point at it, and a screen reader reads them. It copies the text in the form the row shows",
                      'A press ticks nothing and changes nothing: the line under the two buttons at the top, which stays in view while the '
-                     'list scrolls, says what was copied, "Gekopieerd: 12,70", and the button itself reads "Gekopieerd" for a moment.',
+                     'table scrolls, says what was copied, "Gekopieerd: 12,70", and the button itself shows a check for a moment.',
                      "A row whose new value is a week or a range of days has no button for the value, because you choose the day",
                      f'When the browser gives the page no clipboard, the line says "{NL["hand_copy_failed"].format(text="12,70")}" and the '
-                     'button reads "Niet gekopieerd".',
+                     'button shows no check.',
                      "Exact is opened as a virtual application (section 3.10): whether a text copied in the browser can be pasted there "
                      "depends on how that application is set up, so try it once."):
         assert sentence in section, sentence
     assert section.index("**The list.**") < section.index("**Copying.**") < section.index("**Ticking.**")
     manual = " ".join(Path("aid/MANUAL.md").read_text(encoding="utf-8").split())
-    for sentence in ('Achter elke regel staan knoppen die kopiëren wat u in Exact invoert: "Kopieer 250108" kopieert het ordernummer, '
+    for sentence in ('Achter het ordernummer, de artikelcode en de nieuwe waarde staat een knop die kopieert wat u in Exact invoert: '
+                     '"Kopieer 250108" kopieert het ordernummer, '
                      '"Kopieer KM-0801" de artikelcode en "Kopieer 12,70" de nieuwe waarde; plak de tekst in Exact met Ctrl+V.',
                      'Zo\'n knop vinkt niets aan: onder de twee knoppen bovenaan staat wat er gekopieerd is, bijvoorbeeld "Gekopieerd: '
-                     '12,70", en op de knop zelf staat even "Gekopieerd".',
+                     '12,70", en op de knop zelf staat even een vinkje.',
                      'Komt de tekst niet in Exact aan, typ hem dan over: Exact draait in een eigen venster, dat een gekopieerde tekst niet '
                      'altijd overneemt.',
                      'Staat er "Kopiëren is niet gelukt. Typ 12,70 over in Exact.", typ de waarde dan ook over.',
                      "Is de nieuwe waarde een week of een periode, dan is er geen knop voor de waarde en kiest u de dag zelf."):
         assert sentence in manual, sentence
     readme = " ".join(Path("aid/README.md").read_text(encoding="utf-8").split())
-    assert ("with buttons behind it that copy the order number, the article code and the new value for pasting into Exact, to tick "
-            "as entered or as not to enter") in readme
+    assert ("buttons that copy the order number, the article code and the new value for pasting into Exact, and a tick for "
+            '"In Exact invoeren" or "Niet invoeren"') in readme
     from aid.review import page as page_module
     described = " ".join(page_module.__doc__.split())
-    assert ('behind each row its copy buttons, "Kopieer 250108", "Kopieer KM-0801" and "Kopieer 12,70", which copy the order number, the '
+    assert ('in each row its copy buttons, "Kopieer 250108", "Kopieer KM-0801" and "Kopieer 12,70", which copy the order number, the '
             "article code and the new value for pasting into Exact and tick nothing") in described
     assert (NL["hand_copy"].format(text="250108"), NL["hand_copied"].format(text="12,70")) == ("Kopieer 250108", "Gekopieerd: 12,70")
     assert (NL["hand_copy_done"], NL["hand_copy_not_done"]) == ("Gekopieerd", "Niet gekopieerd")
@@ -690,15 +650,22 @@ def test_the_documents_say_what_the_tab_does():
     by hand, and the README names no one where it says what the aid needs."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
     assert manual["2.6"].startswith("### 2.6 The tab In Exact invoeren\n") and manual["2.8"].startswith("### 2.8 Your settings on the page\n")
-    for key in ("hand_intro", "hand_entered", "hand_dropped", "hand_block", "hand_block_entered", "hand_tick_first", "hand_hint", "hand_nothing",
-                "hand_entered_one", "hand_dropped_one", "hand_unreadable_one", "refresh"):
+    for key in ("hand_entered", "hand_dropped", "hand_tick_first", "hand_hint", "hand_nothing",
+                "hand_entered_one", "hand_dropped_one", "hand_unreadable_one", "refresh", *[f"enter_view:{view}" for view in ("open", "attach", "done", "tasks")]):
         assert f"\"{NL[key]}\"" in manual["2.6"], key                                    # quoted word for word
+    for exact in ("enter_exact", "enter_exact_test"):                                    # the line above the table, in the test mode and out of it
+        assert f"\"{NL['enter_open'].format(exact=NL[exact])}\"" in manual["2.6"], exact
+    assert f"Under the line \"{NL['enter_open'].format(exact=NL['enter_exact'])}\"" in manual["2.6"] and NL["hand_intro"] not in whole
+    for stale in ("with the answer of every press right under them", "Voer deze wijzigingen alleen in het test-Exact in.", "Werk alleen in het test-Exact."):
+        assert stale not in whole, stale
+    for gone in ("hand_block", "hand_block_entered", "hand_pricelist_entered", "hand_choose_first", "hand_done_choice", "hand_done_choose_first"):
+        assert f"\"{NL[gone]}\"" not in whole, gone                    # the controls out of sight, and what only they can answer
     for row in ROWS:
         assert row in manual["2.6"] or row.split(", ", 1)[-1] in manual["2.6"], row
     assert "In Exact in te voeren: 2 wijzigingen. Open het tabblad In Exact invoeren: <link>" in manual["2.1"]
     guide = manual["7"]
     assert "\"(voorbereid)\" betekent: nog niet in Exact. Het staat op het tabblad In Exact invoeren." in guide
-    assert "\"Postvak niet verbonden: meld u opnieuw aan op het tabblad Instellingen, onder Postvak en AI\"" in guide and "meld je" not in whole
+    assert "\"Postvak niet verbonden: meld u opnieuw aan op het tabblad Instellingen, onder Postvak\"" in guide and "meld je" not in whole
     for words in ("researcher applies", "applies those changes by hand", "onderzoeker voert", "onderzoeker draait", "changes to apply by hand"):
         assert words not in whole, words
     door = manual["3.10"]
@@ -709,7 +676,7 @@ def test_the_documents_say_what_the_tab_does():
     # the corrections of the settings' review round: the reasons as the page shows them, and the save note of the connections
     reasons = manual["2.4"]
     assert (f"| messages off for this supplier | {NL['reason:messages off for this supplier']} | {EN['reason:messages off for this supplier']} |"
-            in reasons) and NL["reason:messages off for this supplier"] == NL["settings_supplier_messages_off"]
+            in reasons)
     assert "| new supplier | Nieuwe leverancier | New supplier | Until as many cases of this supplier are closed as" in reasons
     assert f"\"{NL['settings_buyer_saved']}\"" in manual["3.14"] and "De controle neemt dit over" not in whole
     readme = Path("aid/README.md").read_text(encoding="utf-8")
@@ -731,8 +698,8 @@ def test_the_documents_say_what_the_review_round_settled():
     guide = manual["7"]
     # Z1 and Z7
     assert "as the tab showed them when the list was last read" in manual["2.6"] and "stays on the list" in manual["2.6"]
-    # round 2 (gate of 4 December): the pair stands above the table only, on the line of the tick-all, as the page has it
-    assert "one under the other" in manual["2.6"] and "above the table, on one line with" in manual["2.6"]
+    # the pair stands above the table only, as the page has it
+    assert "one under the other" in manual["2.6"] and "The two buttons stand above the table and stay in view while the table scrolls" in manual["2.6"]
     assert "above the rows and again below them" not in manual["2.6"]
     # Z2: the undo of a change not entered takes it off the list, the undo of one entered asks the old value back
     for number in ("2.6", "3.10"):
@@ -874,7 +841,7 @@ def test_a_tick_and_a_drop_are_taken_back_and_a_seen_change_is_not(tmp_path, mad
     for language in ("nl", "en"):
         refused = done_of(page, "change_reopened", price, language)
         assert refused["done_note"] == STRINGS[language]["hand_reopen_seen"] and refused["tab"]["label"] == STRINGS[language]["hand_tab_count"].format(n=2)
-    assert NL["hand_reopen_seen"] == ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst zetten als de oude waarde "
+    assert NL["hand_reopen_seen"] == ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst als de oude waarde "
                                       "terug moet.")
     assert (prepared / MARKS_FILE).read_bytes() == before
     assert done_of(page, "change_reopened", None, "nl")["done_note"] == "Kies eerst een wijziging bij Afgehandelde wijziging."   # nothing chosen
@@ -967,8 +934,8 @@ def test_the_texts_of_the_sections_in_both_languages():
              "hand_put_back": ("Oude waarde op de lijst zetten", "Put old value on the list"),
              "hand_done_choice": ("Afgehandelde wijziging", "Handled change"),
              "hand_reopened": ("De regel staat weer op de lijst.", "The row is on the list again."),
-             "hand_reopen_seen": ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst zetten als de oude waarde terug moet.",
-                                  "The assistant saw this change in Exact itself. Choose Put old value on the list if the old value must return."),
+             "hand_reopen_seen": ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst als de oude waarde terug moet.",
+                                  "The assistant saw this change in Exact itself. Choose Old value on the list if the old value must return."),
              "hand_put_back_listed": ("Nog niet teruggedraaid in Exact. Op de lijst staat nu: {row}. Voer de oude waarde in Exact in en vink de regel af.",
                                       "Not put back in Exact yet. The list now holds: {row}. Enter the old value in Exact and tick the row."),
              "hand_put_back_on_list": ("Het terugzetten staat al op de lijst.", "The put-back is on the list already."),
@@ -1020,20 +987,20 @@ def test_the_texts_of_the_sections_in_both_languages():
 
 
 def test_the_documents_say_what_task_35_added():
-    """The manual's 2.6 quotes the sections under the list and their notes word for word, 3.10 says how a new PDF ticks a change off
+    """The manual's 2.6 quotes the sections beside the list and their notes word for word, 3.10 says how a new PDF ticks a change off
     and how a put-back is made and recorded, and the Dutch guide says when the aid ticks a change itself, since Task 43 in the two
     sentences of the answer to check A7, which took the place of the brief's one; no sentence says any more that a tick cannot be
     taken back on the page or that the confirmations are listed nowhere."""
     manual, whole = manual_sections(), Path("aid/MANUAL.md").read_text(encoding="utf-8")
-    for key in ("hand_done", "hand_done_choice", "hand_reopen", "hand_put_back", "hand_reopened", "hand_reopen_seen", "hand_reopen_not",
+    for key in ("enter_view:done", "enter_how", "enter_reopen", "enter_put_back", "enter_done:entered", "enter_done:dropped", "hand_reopened", "hand_reopen_seen", "hand_reopen_not",
                 "hand_put_back_on_list", "hand_put_back_done", "hand_put_back_unknown", "hand_put_back_not_entered", "hand_put_back_cannot",
                 "hand_confirmations"):
         assert f"\"{NL[key]}\"" in manual["2.6"], key
-    for words in ("(door u afgevinkt op 18-11-2026)", "(gezien in versie 2 van de inkooporder)", "(niet ingevoerd, op 18-11-2026)",
+    for words in (f"\"{NL['enter_done:seen'].format(n=2)}\"",
                   "Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,50",
                   "Inkooporder 250108 (S08), regel 1 (KM-0801): prijs 12,50 → 12,70. Exact toont nu 12,80.",
                   NL["hand_put_back_listed"].format(row="Inkooporder 250108 (S08), Terugzetten: regel 1 (KM-0801): prijs 12,70 → 12,50"),
-                  "18-11-2026: inkooporder 250108 (S08), bestand MU08_conf.pdf", f"({NL['hand_attach_only']})", "a day inside the new week counts"):
+                  "250108, S08, MU08_conf.pdf, 18-11-2026", f"\"{NL['hand_attach_only']}\"", "a day inside the new week counts"):
         assert words in manual["2.6"], words
     for words in ("`reconcile` of `aid/execution/by_hand.py`", "\"version <n>\"", "\"list of changes\"", "`undo` of `aid/review/close.py`",
                   "`undo_entry`", "`<cases_root>/pricelists/`", '"mark": "puts_back"', "check A7"):
@@ -1041,7 +1008,7 @@ def test_the_documents_say_what_task_35_added():
     assert ("Laat u Exact de inkooporder na de wijziging opnieuw versturen, dan vinkt de assistent de wijziging zelf af. Doet u dat niet, "
             "vink de wijziging dan af op het tabblad In Exact invoeren: de assistent vergelijkt latere documenten dan met de waarde die u "
             "hebt ingevoerd.") in manual["7"]
-    assert "\"Weer op de lijst zetten\"" in manual["7"] and "\"Oude waarde op de lijst zetten\"" in manual["7"]
+    assert "\"Weer op de lijst\"" in manual["7"] and f"\"{NL['enter_put_back']}\"" in manual["7"]
     for words in ("A tick cannot be taken back on the page", "niet terugnemen", "lists them nowhere yet", "on no list yet",
                   "nog op geen lijst", "which it lists nowhere yet"):
         assert words not in whole, words
@@ -1109,13 +1076,12 @@ def test_the_documents_say_what_the_review_round_of_task_35_settled():
     for number in ("2.1", "2.2", "2.6"):
         assert "7 days after the aid last prepared the attachment or the status" in manual[number], number
     assert "`reopen(" in three_ten and '"reopened", datetime.now())' not in three_ten and "writes the mark whatever the state" in three_ten
-    assert f"\"{NL['hand_done_choose_first']}\"" in two_six
     assert "stays among the handled ones as it was, next to its put-back" in two_six and f"\"{NL['hand_put_back_done']}\"" in two_six
     assert ("came in after the put-back, it replaced the put-back on the list, also one you had dropped, as a newer value replaces any "
             "older change; while that newer change is on the list, or is entered or seen and Exact still holds it, a press says "
             f"\"{NL['hand_reopen_not']}\"") in two_six                                                         # (K22)
-    assert f"\"{NL['hand_done_seen_export']}\"" in two_six
-    assert "kies die dan bij \"Afgehandelde wijziging\"" in guide and "kies haar dan" not in guide and '.".' not in guide
+    assert f"\"{NL['enter_done:export']}\"" in two_six
+    assert "druk dan bij \"Afgehandeld\" in de rij van die wijziging op" in guide and '.".' not in guide
     assert "tot dan blijft de wijziging zelf als ingevoerd staan" not in guide and "naast haar terugzetregel" in guide
 
 
@@ -1174,7 +1140,7 @@ def test_the_documents_say_what_the_second_review_round_settled():
     assert "check in Exact" in two_six and "put-backs it ticked off as seen" in two_six
     tick = next(line for line in two_six.splitlines() if line.startswith("**What a tick is.**"))
     handled = next(line for line in two_six.splitlines() if line.startswith("**Handled changes.**"))
-    assert "export" in tick and '"export"' in tick and f"\"{NL['hand_done_seen_export']}\"" in handled
+    assert "export" in tick and '"export"' in tick and f"\"{NL['enter_done:export']}\"" in handled
     assert "in a new PDF of the purchase order or in an export from Exact" in two_one
     assert '"export"' in inspect.getsource(by_hand.Change)
     assert "for that confirmation" in two_six and "for that order" not in two_six
@@ -1219,36 +1185,37 @@ def test_the_documents_say_what_the_fourth_review_round_settled():
     assert second in undo and "Each change is undone once." not in undo
     assert second in tab and "a second press does not prepare it again." not in tab
     assert ("an undo made with it that a later case's request for the same value joins, or whose change's tick is taken back, may be "
-            "passed over by the list; prefer \"Oude waarde op de lijst zetten\" on the tab") in three_ten
+            "passed over by the list; prefer \"Oude waarde op de lijst\" on the tab") in three_ten
     doc = " ".join((writer.__doc__ or "").split())
     assert "undoes an entry a second time once its first put-back was replaced or dropped and nothing newer stands in the way" in doc
 
 
 # --- the redesign of the page (chunk 4): the answer of the tick buttons in view, the label on the page's timer ---
 
-def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_path, madeup_out):
-    """B4.1 of the redesign: the note that answers every press of the list stands right under the pair of tick buttons above the
-    rows, in one column (hand-actions) that the page's style keeps at the top of the window while the list scrolls; that pair holds
-    the one filled button of the tab, and the pair under the rows is small and secondary. The confirmations to attach in Exact, a
-    task of every day, stand before the handled changes, under a heading of their own with a line that counts them, and the block
-    of the style rule stays the last child of the tab."""
+def test_the_answer_of_the_tick_buttons_stands_above_the_table_and_stays_in_view(tmp_path, madeup_out):
+    """B4.1 of the redesign: the note that answers every press of the list follows the pair of tick buttons above the rows, in one column
+    (hand-actions), which stays in view while the table scrolls inside its own frame, and is shown in the place of the line under the title
+    (test_above_the_table_stands_one_line_and_the_answer_takes_its_place in aid/tests/test_view_enter.py); that pair holds
+    the one filled button of the tab, and no pair stands under the rows. The confirmations to attach in Exact, a
+    task of every day, stand before the handled changes, under a heading of their own with a line that counts them."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out)
     tab = hand_tab(page)
     by_id = {block.elem_id: block for block in inside(tab) if getattr(block, "elem_id", None)}
     actions, note, rows, new = by_id["hand-actions"], by_id["hand-note"], by_id["hand-rows"], by_id["hand-new"]
-    assert isinstance(actions, gr.Column) and actions.parent is tab
+    work = by_id["hand-work"]                                             # the work beside the list of views
+    assert isinstance(actions, gr.Column) and actions.parent is work and work.elem_classes == ["ia-work"]
     pair, answer, copied_line = actions.children                          # the pair, right under it its answer, then the line of a copy
     assert copied_line is by_id["hand-copy"]
     assert isinstance(pair, gr.Row) and answer is note and note.elem_classes == ["answer"]
     above = pair.children                                                 # the two that tick every row or none come first
     assert [(button.value, button.variant) for button in above] == [
         (NL["hand_tick_all"], "secondary"), (NL["hand_tick_none"], "secondary"), (NL["hand_entered"], "primary"), (NL["hand_dropped"], "secondary")]
-    children = tab.children
+    children = work.children
 
     def top(block):
-        """The child of the tab that holds the block (the page library puts a group of tick boxes in a form block of its own)."""
-        return block if block.parent is tab else top(block.parent)
+        """The child of the work that holds the block (the page library puts a group of tick boxes in a form block of its own)."""
+        return block if block.parent is work else top(block.parent)
     assert children.index(new) + 1 == children.index(actions) == children.index(top(rows)) - 1  # under the intro and the new line
     below = children[children.index(top(rows)) + 1]                    # no second pair under the rows: the pair above stays in view
     assert not (isinstance(below, gr.Row) and any(getattr(button, "value", None) == NL["hand_entered"] for button in below.children))
@@ -1258,11 +1225,9 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
     for name in ("changes_entered", "changes_dropped", "block_entered", "pricelist_entered"):      # every press of the list answers there
         [press] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == name]
         assert any(output is note for output in press.outputs), name
-    # the confirmations before the handled changes, and the style block last
+    # the confirmations before the handled changes
     assert [block.elem_id for block in inside(tab) if isinstance(block, gr.Markdown)] == [
         "hand-intro", "hand-new", "hand-note", "hand-pricelist-download-note", "price-todo-summary", "hand-confirmations", "hand-done", "hand-done-note"]
-    [*_, style] = [child for child in children if not isinstance(child, (gr.State, gr.Button))]    # the states and the two buttons of the blocks
-    assert isinstance(style, gr.HTML) and ".hand-rows .wrap" in style.head
     # the section of the confirmations: its heading, the line that counts them, then a line each
     for language, strings in (("nl", NL), ("en", EN)):
         text = done_of(page, "done_opened", language, None)["confirmations"]
@@ -1282,8 +1247,9 @@ def test_the_answer_of_the_tick_buttons_stands_under_them_and_stays_in_view(tmp_
              "hand_block_entered": ("Groep invoeren", "Enter group")}
     assert {key: (NL[key], EN[key]) for key in texts} == texts
     manual = manual_sections()["2.6"]
-    assert "stays at the top of the window while the list scrolls" in manual and "with the answer of every press right under it" in manual
-    assert f"\"{NL['hand_confirmations_many'].format(n=2)}\"" in manual and "before the handled changes" in manual
+    assert "The two buttons stand above the table and stay in view while the table scrolls" in manual
+    for line in ("enter_attach_many", "enter_attach_one", "enter_attach_none"):                    # as the line reads out of the test mode
+        assert f"\"{NL[line].format(exact=NL['enter_exact'])}\"" in manual, line
 
 
 def test_the_texts_say_there_is_no_connection_to_exact_yet():
@@ -1295,7 +1261,6 @@ def test_the_texts_say_there_is_no_connection_to_exact_yet():
                   '"Bevestigd" with the PDF files attached.',
                   "**You enter the changes in Exact.** Until there is a connection to Exact, the aid changes nothing in Exact itself (section 3.10):",
                   "The aid changes nothing in Exact yet: there is no connection, and from your seat no program reaches Exact.",
-                  f"Under the line \"{NL['hand_intro']}\"",
                   "Until there is a connection to Exact, attach that file to the order in Exact and set its status to Bevestigd; then the aid "
                   "does this after each case.",
                   "**The list.** The aid writes nothing in Exact yet, because there is no connection.",
@@ -1389,11 +1354,9 @@ def test_the_hand_tab_label_follows_the_list_and_leaves_the_ticks(tmp_path, made
     assert f"\"{NL['hand_new_rows_many'].format(n=2)}\"" in manual and "every 30 seconds" in manual
 
 
-def test_the_style_keeps_the_pair_in_view_and_gives_each_standing_line_its_look(tmp_path, madeup_out):
-    """The style rules of aid/review/look.py for the parts of chunk 4 (spec 3.5): the column of the top pair and its answer
-    (hand-actions) stays at the top of the window on the page's ground while the list scrolls, above the tick rows that pass under
-    it, which needs the page's container to clip what overflows rather than hide it; a tick box or a copy button the keyboard reaches stops 148 px
-    under the top of the window, below that column; the line of the changes that came in (hand-new) has the look of every standing
+def test_the_style_gives_each_standing_line_its_look(tmp_path, madeup_out):
+    """The style rules of aid/review/look.py for the parts of chunk 4 (spec 3.5): the page's container clips what overflows rather
+    than hide it, which a part that keeps to the top of the window needs; the line of the changes that came in (hand-new) has the look of every standing
     message, a notice; the sentence in the place of an empty table (files-empty, as the three of Beoordelen) is muted; and a button
     beside a field, as "Groep invoeren" beside the dropdown of the blocks, stands level with the field, not with its
     label: the page library's row puts its parts at the top."""
@@ -1403,11 +1366,7 @@ def test_the_style_keeps_the_pair_in_view_and_gives_each_standing_line_its_look(
     by_id = {block.elem_id: block for block in page.blocks.values() if getattr(block, "elem_id", None)}
     css = look.PAGE_CSS
     for rule in (".gradio-container { overflow: clip; }",
-                 f"#hand-actions {{ position: sticky; top: 0; z-index: 41; background: {look.GROUND}; gap: 0; padding: 8px 0; margin-bottom: -8px; }}",
-                 "#hand-note:has(.prose p) { margin-top: 8px; }",
-                 ".block.hand-rows input, .hand-copy button { scroll-margin-top: 148px; }",
-                 f".block.notice, #pricelist-notice {{ background: {look.TINT}; border: 0; border-left: 4px solid {look.CONTROL}; border-radius: 6px; "
-                 "padding: 12px 16px; }",
+                 f".block.notice {{ background: {look.TINT}; border: 0; border-left: 4px solid {look.CONTROL}; border-radius: 6px; padding: 12px 16px; }}",
                  f".block.empty-line .prose, .block.empty-line .prose * {{ color: {look.MUTED}; }}",
                  ".row > .form ~ button { align-self: flex-end; }"):
         assert rule in css, rule
@@ -1417,28 +1376,6 @@ def test_the_style_keeps_the_pair_in_view_and_gives_each_standing_line_its_look(
                    and any(isinstance(child, gr.Button) and child.value == NL["hand_block_entered"] for child in block.children)]
     form, button = block_row.children
     assert type(form).__name__ == "Form" and [field.label for field in form.children] == [NL["hand_block"]] and isinstance(button, gr.Button)
-
-
-def test_the_style_keeps_lijst_vernieuwen_on_one_line(tmp_path, madeup_out):
-    """"Lijst vernieuwen" of In Exact invoeren and of Bestanden stands in a narrow column beside a text, which at a width of 683 px
-    (a zoom of 200 percent) broke its words over two lines: the column takes the button's natural width as its start, and the
-    button keeps its words on one line at the right end of its column. The rules read the rows as the page lays them out: the
-    button alone in the column right after the column of hand-intro or files-done."""
-    from aid.review import look
-    gr = import_gradio()
-    page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
-    css = look.PAGE_CSS
-    for rule in (".column:has(> #hand-intro) + .column, .column:has(> #files-done) + .column { flex-basis: auto; }",
-                 ".column:has(> #hand-intro) + .column > button, #files-refresh { width: auto; min-width: 160px; white-space: nowrap; "
-                 "align-self: flex-end; }"):
-        assert rule in css, rule
-    for text_id, refresh_id in (("hand-intro", None), ("files-done", "files-refresh")):
-        [row] = [block for block in page.blocks.values() if isinstance(block, gr.Row) and len(block.children) == 2
-                 and isinstance(block.children[0], gr.Column) and [getattr(child, "elem_id", None) for child in block.children[0].children] == [text_id]]
-        text_column, button_column = row.children
-        assert isinstance(text_column, gr.Column) and isinstance(button_column, gr.Column)
-        [button] = button_column.children
-        assert isinstance(button, gr.Button) and button.value == NL["refresh"] and button.elem_id == refresh_id
 
 
 # --- the tab 'Bestanden' (Task 37): files given on the page, and what became of them ---
@@ -1564,9 +1501,10 @@ def test_the_upload_field_takes_any_file_and_the_tab_answers_in_its_language(tmp
 
 def test_the_files_tab_stands_before_the_settings_and_is_wired(tmp_path, madeup_out):
     """The tab 'Bestanden' stands between 'In Exact invoeren' and 'Instellingen' (amendment 4): the four tabs in their order. It has
-    fixed controls only: the title, the intro, the upload field and its button, which is inactive while no file is chosen (ruling O9),
-    the note, then the heading "Laatst verwerkt" with "Lijst vernieuwen", the table and the sentence in its place while it has no line
-    (the redesign's B4.4), and what the tab keeps for the session. The list is read when the page loads, when the tab is selected and
+    fixed controls only: the intro, the title of the part that takes a file, the upload field with its note and, for a confirmation that
+    the aid checked before, "Opnieuw controleren", all of the file chosen, then the button that gives it, which is inactive while no file is
+    chosen (ruling O9), then the heading "Laatst verwerkt" with "Lijst vernieuwen", the table and the sentence in its place while it has no
+    line (the redesign's B4.4), and what the tab keeps for the session. The list is read when the page loads, when the tab is selected and
     with "Lijst vernieuwen"; the button gives the file and reads the list; the field makes the button active or inactive; the
     language switch relabels everything and clears the note."""
     gr = import_gradio()
@@ -1596,7 +1534,7 @@ def test_the_files_tab_stands_before_the_settings_and_is_wired(tmp_path, madeup_
 
     give, recheck_btn, refresh = f"button {NL['files_give']}", f"button {NL['files_recheck']}", f"button {NL['refresh']}"
     order = [name(block) for block in inside(tab) if isinstance(block, (gr.Markdown, gr.Button, gr.File, gr.Dataframe))]
-    assert order == ["files-title", "files-intro", "files-upload", give, recheck_btn, "files-note", "files-done", refresh, "files-table", "files-empty"]
+    assert order == ["files-intro", "files-title", "files-upload", "files-note", recheck_btn, give, "files-done", refresh, "files-table", "files-empty"]
     assert bound("files_opened") == (sorted([("page", "load"), ("tab", "select"), (refresh, "click")]), ["language", "kept"],
                                      ["files-intro", "files-table", "files-note", "kept"])
     assert bound("file_given") == ([(give, "click")], ["files-upload", "language", "kept"], ["files-note", "files-table", "files-upload", "kept"])
@@ -1808,8 +1746,18 @@ FILES_LABELS = ("files_outcome:", "files_skipped:", "files_error")          # th
 
 
 def label_patterns() -> dict[str, re.Pattern]:
-    """The Dutch label of each key of the tab's table as a pattern, a placeholder standing for any text."""
-    return {key: re.compile(re.sub(r"\\\{\w+\\\}", "(.+?)", re.escape(value))) for key, value in NL.items() if key.startswith(FILES_LABELS)}
+    """The Dutch label of each key of the tab's table as a pattern, a placeholder standing for any text. What was done with a newer
+    confirmation has its reason behind it ("files_why:<outcome>"): the label counts with it, in the singular or the plural."""
+    def pattern(text: str) -> str:
+        return re.sub(r"\\\{\w+\\\}", "(.+?)", re.escape(text))
+
+    labels = {key: pattern(value) for key, value in NL.items() if key.startswith(FILES_LABELS)}
+    for key in filter(lambda key: key.startswith("files_why:"), NL):
+        outcome = "files_outcome:" + key.removeprefix("files_why:").partition("_other")[0].partition("_charge")[0]
+        counted = [pattern(NL[name]) for name in (outcome, f"{outcome}_one") if name in NL]
+        labels[key] = f"(?:{'|'.join(counted)})\\. {pattern(NL[key])}"
+    with_reason = {key.removeprefix("files_why:") for key in labels if key.startswith("files_why:")} | {"withdrawn_one"}
+    return {key: re.compile(text) for key, text in labels.items() if key.removeprefix("files_outcome:") not in with_reason}
 
 
 # The references to sections 2.7 and 2.8 in the manual, section by section, each read by hand: each one to 2.7 is to the tab "Bestanden"
@@ -1819,11 +1767,11 @@ def label_patterns() -> dict[str, re.Pattern]:
 # cart's walk of 3.17 step 2 names that tab (2.7) and step 3 the settings of the tab "Instellingen" (2.8).
 REFERENCES = {"1": {"2.7": 1}, "2.2": {"2.7": 2, "2.8": 1}, "2.3": {"2.8": 1}, "2.5": {"2.7": 1}, "3.1": {"2.7": 3}, "3.2": {"2.8": 2},
               "3.3": {"2.7": 1}, "3.6": {"2.7": 2}, "3.7": {"2.7": 1, "2.8": 2}, "3.12": {"2.7": 3}, "3.13": {"2.7": 3}, "3.16": {"2.8": 1},
-              "3.14": {"2.7": 1}, "3.15": {"2.8": 1}, "3.17": {"2.7": 8, "2.8": 3}, "4.1": {"2.8": 1}, "4.2": {"2.8": 2}, "4.5": {"2.7": 1},
+              "3.14": {"2.7": 1}, "3.15": {"2.8": 1}, "3.17": {"2.7": 8, "2.8": 3}, "4.1": {"2.8": 1}, "4.2": {"2.8": 2}, "4.3": {"2.8": 1}, "4.5": {"2.7": 1},
               "5": {"2.7": 3, "2.8": 1}}
 # 3.2, 3.7 and 3.17 each send the reader to "Uw eigen adressen in de proefstand" in 2.8, the own addresses of the test mode; 3.14 sends
 # the reader to 2.7 for a purchase order of the folder for purchase orders that stays unread and is set aside, and 3.15 to 2.8 for the
-# setting that sends every case of the first weeks to the buyer.
+# setting that sends every case of the first weeks to the buyer; 4.3 sends the reader to 2.8 for the switch "Scans lezen".
 
 
 def test_the_documents_say_what_the_files_tab_does():
@@ -1875,15 +1823,15 @@ def test_the_documents_say_what_the_files_tab_does():
         assert words in four_five, words
     assert "({ } ! $ * and the backtick" in files and "naming the file as it lies in `inbox/`" in files
     assert files.startswith("### 2.7 The tab Bestanden\n") and manual["2.8"].startswith("### 2.8 Your settings on the page\n")
-    for key in ("files_title", "files_intro", "files_choose", "files_give", "files_done", "refresh", "files_column:time", "files_column:file",
-                "files_column:what", "files_choose_first"):
+    for key in ("files_title", "files_intro", "other_drop", "files_give", "files_done", "refresh", "files_open_case", "files_column:time",
+                "files_column:file", "files_column:what", "files_choose_first"):
         assert f"\"{NL[key]}\"" in files, key                                           # quoted word for word
     for key, name in (("files_accepted", "Inkooporder 250108.pdf"), ("files_refused:type", "Inkooporder 250108.docx"),
                       ("files_refused:empty", "Inkooporder 250108.pdf"), ("files_refused:export", "Orderregels.xlsx")):
         assert f"\"{NL[key].format(name=name)}\"" in files, key
     assert "een export uit Exact (Excel of csv)" in files and "3.17" in files and "--share" in files
     assert "\"Inkooporder 250101 is binnen: de wachtende zaak is opnieuw gecontroleerd\"" in files
-    assert "The page has six tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Overzicht\" (section 2.9), \"Prijslijst\" (section 4.3), " \
+    assert "The bar at the left holds the six tabs: \"Beoordelen\" (this section), \"In Exact invoeren\" (section 2.6), \"Overzicht\" (section 2.9), \"Prijslijst\" (section 4.3), " \
            "\"Bestanden\" (section 2.7) and \"Instellingen\" (section 2.8)." in manual["2.2"]         # the tab Prijslijst came with Task 42
     assert f"\"{NL['waiting_hint:po'].format(number='250101')}\"" in manual["2.2"]
     assert "geef dan de pdf of de e-mail van Exact op het tabblad Bestanden" in manual["7"]
@@ -1909,16 +1857,18 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
     that gives the table, shown while it has a line, and the sentence in its place while it has none (files-empty), and nothing else:
     neither the field, the note nor what the tab keeps. It runs as well with every other read of the table (the page loaded, the tab
     selected, "Lijst vernieuwen", "Aan de assistent geven", the language switch), so that the table and the sentence never stand
-    together; it writes nothing, and an intake file that cannot be read leaves both as they are. The drop zone is 120 px high (round 2). None
-    of it is on a page opened on a public share link or without a settings file, where the tab keeps its one line."""
+    together; it writes nothing, and an intake file that cannot be read leaves both as they are. The table itself stays in the page
+    unseen, as what these handlers fill; the tab shows the list that files_list_drawn draws of the same lines (test_view_lists.py).
+    None of it is on a page opened on a public share link or without a settings file, where the tab keeps its one line."""
     gr = import_gradio()
     page, prepared, d = tab_page(tmp_path, madeup_out, cases=())
     tab = files_tab(page)
     by_id = {block.elem_id: block for block in inside(tab) if getattr(block, "elem_id", None)}
     table, empty, refresh, give = (by_id[f"files-{part}"] for part in ("table", "empty", "refresh", "give"))
-    assert tab.children[tab.children.index(table) + 1] is empty                  # the sentence stands in the place of the table
+    beside = table.parent.children
+    assert beside[beside.index(table) + 1] is empty                              # the sentence stands in the place of the table
     assert (empty.value, empty.visible, empty.elem_classes, table.visible) == (NL["files_empty"], False, ["empty-line"], True)
-    assert by_id["files-upload"].height == 120                                   # round 2 of the redesign: 120 px
+    assert table.elem_classes == ["ia-hidden-carrier"]
     [timer] = [block for block in page.blocks.values() if isinstance(block, gr.Timer)]
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [opened] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "files_opened"]
@@ -1962,7 +1912,7 @@ def test_the_files_table_follows_by_itself(tmp_path, madeup_out):
         "No files handled yet. What the assistant does with a file appears here by itself.")
     manual = manual_sections()
     assert f"\"{NL['files_empty']}\"" in manual["2.7"] and "every 30 seconds" in manual["2.7"]
-    assert "\"Tijd\" (when the runner handled the file, as \"12-11-2026 09:00\")" in manual["2.7"]
+    assert "\"Tijd\" (when the runner handled the file, as \"09:00\" today and \"12-11 09:00\" on a day before" in manual["2.7"]
     [guide] = [line for line in manual["7"].splitlines() if line.startswith("**Bestanden.**")]
     assert "elke 30 seconden" in guide and "druk op \"Lijst vernieuwen\" om het te zien" not in guide
 
@@ -2052,22 +2002,21 @@ def test_the_price_list_tab_shows_the_view_and_puts_the_changes_on_the_list(tmp_
     opened = called(page, "pricelist_opened", PRICELIST_OPENED, None, "nl")
     assert opened["notice"] == {"__type__": "update", "value": "", "visible": False} and opened["body"] == {"__type__": "update", "visible": True}
     assert (opened["supplier"]["choices"], opened["supplier"]["value"]) == ([], None)
-    assert opened["state"] == "Kies eerst een leverancier." and opened["list_part"] == {"__type__": "update", "visible": False}
+    assert opened["state"] == NL["pricelist_choose_supplier"] and opened["list_part"] == {"__type__": "update", "visible": False}
     chosen = called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, " S01 ", None, "nl")
-    assert chosen["state"] == ("Van S01 zijn nog geen inkoopprijzen opgenomen. Geef eerst de export van de artikelen van deze leverancier "
-                               "uit Exact.") and chosen["list_part"] == {"__type__": "update", "visible": False}
+    assert chosen["state"] == "Er zijn nog geen inkoopprijzen van S01 opgenomen." and chosen["list_part"] == {"__type__": "update", "visible": False}
     export = articles_export(tmp_path, "artikelen S01.csv", [["KM-1001", "Slang", "12,50"], ["KM-1002", "Klem", "8,00"], ["KM-1003", "Ring", "op aanvraag"]])
     filed = called(page, "prices_filed", PRICES_FILED, export, " S01 ", "nl", None)
     assert filed["export_note"] == "Inkoopprijzen van S01 opgenomen: 2 artikelen; 1 rij overgeslagen." + NOT_FOUND
     assert filed["export"] == {"__type__": "update", "value": None} and filed["given"] is not None
     assert (filed["supplier"]["choices"], filed["supplier"]["value"]) == (["S01"], "S01")
-    assert filed["state"] == "Inkoopprijzen van S01 opgenomen op 20-11-2026 09:15 uit artikelen S01\\.csv: 2 artikelen."
+    assert filed["state"] == "Inkoopprijzen opgenomen op 20-11-2026 09:15: 2 artikelen."
     assert filed["list_part"] == {"__type__": "update", "visible": True}
     assert current_prices(root, "S01") == ({"KM-1001": "12.50", "KM-1002": "8.00"}, "2026-11-20T09:15:00")
     clock.later(15)
     listed = price_list(tmp_path, "prijslijst.csv", [("KM-1001", "12,70", "", "", ""), ("KM-1002", "8,00", "", "", ""), ("KM-9999", "4,10", "", "", "")])
     fields = called(page, "pricelist_file_chosen", LIST_CHOSEN, listed, "S01", "nl")
-    offered = [("(staat niet in het bestand)", ""), *[(title, title) for title in OWN]]
+    offered = [("(geen)", ""), *[(title, title) for title in OWN]]
     assert [fields[name] for name in COLUMN_FIELDS] == [{"__type__": "update", "choices": offered, "value": title} for title in OWN]
     assert fields["carry"] == {"__type__": "update", "interactive": False} and fields["viewed"] is None
     before = files_of(tmp_path)
@@ -2134,9 +2083,9 @@ def test_a_carry_out_gives_the_tab_in_exact_invoeren_its_count_at_once(tmp_path,
     tab = hand_tab(page)
     language = [block for block in page.blocks.values() if isinstance(block, gr.Radio) and block.label == NL["language"]][0]
     [carry] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_carried_out"]
-    chained = [f for f in page.fns.values() if f.trigger_after == carry._id]
-    assert sorted(getattr(f.fn, "__name__", "") for f in chained) == ["hand_label_read", "pricelist_record_shown", "pricelist_tier_shown",
-                                                                    "pricelist_waiting_shown"]
+    chained = [f for f in page.fns.values() if f.trigger_after == carry._id and f.fn]               # the steps that ask the server
+    assert sorted(f.fn.__name__ for f in chained) == ["hand_label_read", "pricelist_answered", "pricelist_record_shown", "pricelist_tier_shown",
+                                                      "pricelist_waiting_shown"]
     [after] = [f for f in chained if getattr(f.fn, "__name__", "") == "hand_label_read"]
     assert after.inputs == [language] and after.outputs == [tab]
     assert after.queue is False and after.show_progress == "hidden"
@@ -2194,10 +2143,10 @@ def test_without_article_prices_the_tab_says_how_to_give_them(tmp_path, madeup_o
     update_settings_file(tmp_path / "settings.json", {"article_columns": ARTICLE_COLUMNS, "article_decimal_comma": True})
     opened = called(page, "pricelist_opened", PRICELIST_OPENED, None, "nl")
     assert opened["notice"] == {"__type__": "update", "value": "", "visible": False} and opened["body"] == {"__type__": "update", "visible": True}
-    assert opened["state"] == "Kies eerst een leverancier." and opened["list_part"] == {"__type__": "update", "visible": False}
-    assert called(page, "pricelist_opened", PRICELIST_OPENED, None, "en")["state"] == "Choose a supplier first."
+    assert opened["state"] == NL["pricelist_choose_supplier"] and opened["list_part"] == {"__type__": "update", "visible": False}
+    assert called(page, "pricelist_opened", PRICELIST_OPENED, None, "en")["state"] == EN["pricelist_choose_supplier"]
     listed = price_list(tmp_path, "prijslijst.csv", [("KM-1001", "12,70", "", "", "")])
-    for supplier, dutch, english in ((None, "Kies eerst een leverancier.", "Choose a supplier first."),
+    for supplier, dutch, english in ((None, NL["pricelist_choose_supplier"], EN["pricelist_choose_supplier"]),
                                      ("S02", NL["pricelist_state_none"].format(supplier="S02"), EN["pricelist_state_none"].format(supplier="S02"))):
         for language, sentence in (("nl", dutch), ("en", english)):
             assert called(page, "pricelist_supplier_chosen", SUPPLIER_CHOSEN, supplier, listed, language)["state"] == sentence
@@ -2291,10 +2240,11 @@ def test_step6_put_back_label_dropdown_empty_and_readme_command(tmp_path, madeup
     buttons have their own empty-selection message, and aid/README.md gives the Part 3 test command."""
     assert NL["hand_put_back"] == "Oude waarde op de lijst zetten"
     assert EN["hand_put_back"] == "Put old value on the list"
-    assert "Terugdraaien in Exact" not in NL["hand_reopen_seen"] and NL["hand_put_back"] in NL["hand_reopen_seen"]
-    assert "Put back in Exact" not in EN["hand_reopen_seen"] and EN["hand_put_back"] in EN["hand_reopen_seen"]
-    assert "Terugdraaien in Exact" not in NL["hand_reopen_written"] and NL["hand_put_back"] in NL["hand_reopen_written"]
-    assert "Put back in Exact" not in EN["hand_reopen_written"] and EN["hand_put_back"] in EN["hand_reopen_written"]
+    # an answer that sends the buyer to that button names it as it stands on screen, in the row of the change, and not as its carrier out of sight
+    assert (NL["enter_put_back"], EN["enter_put_back"]) == ("Oude waarde op de lijst", "Old value on the list")
+    for key in ("hand_reopen_seen", "hand_reopen_written"):
+        assert f"Kies {NL['enter_put_back']} als" in NL[key] and "Terugdraaien in Exact" not in NL[key] and NL["hand_put_back"] not in NL[key]
+        assert f"Choose {EN['enter_put_back']} if" in EN[key] and "Put back in Exact" not in EN[key] and EN["hand_put_back"] not in EN[key]
     page, prepared, d = tab_page(tmp_path, madeup_out)
     for language in ("nl", "en"):
         strings = STRINGS[language]
@@ -2304,11 +2254,9 @@ def test_step6_put_back_label_dropdown_empty_and_readme_command(tmp_path, madeup
         assert shown(page, "changes_entered", [], language)["note"] == strings["hand_tick_first"]
         assert shown(page, "changes_dropped", [], language)["note"] == strings["hand_tick_first"]
     manual = manual_sections()
-    put_back_q = chr(34) + NL["hand_put_back"] + chr(34)
-    choose_q = chr(34) + NL["hand_choose_first"] + chr(34)
+    put_back_q = chr(34) + NL["enter_put_back"] + chr(34)                 # as the buyer sees it, in the row of the change
     assert put_back_q in manual["2.2"] and "Terugdraaien in Exact" not in manual["2.2"]
     assert put_back_q in manual["2.6"] and "Terugdraaien in Exact" not in manual["2.6"]
-    assert choose_q in manual["2.6"]
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     part3_cmd = "python -B -W error -m pytest aid/tests -q -p no:cacheprovider --basetemp " + chr(60) + "a temporary folder" + chr(62) + " -k " + chr(34) + "not real_launcher" + chr(34)
     assert part3_cmd in readme
@@ -2358,29 +2306,6 @@ def test_tick_buttons_stay_inactive_until_a_row_is_ticked_and_show_the_count(tmp
     assert "pas actief" in manual["7"].lower() and "hoeveel" in manual["7"].lower()
 
 
-def test_hand_tab_rows_and_empty_action_bar_layout_repairs():
-    """Follow-up of work package 19: on In Exact invoeren, row labels sit at 14/20 so long rows fit on one line beside their
-    copy buttons at 1366 px wide, and #hand-actions collapses its empty answer and copy-feedback slots instead of leaving a wide
-    blank band above the list."""
-    from aid.review import look
-    css = look.PAGE_CSS
-    rules = [line.strip() for line in css.splitlines() if "{" in line]
-    assert ".block.hand-rows .wrap label { font-size: 14px; line-height: 20px; }" in css
-    assert f"#hand-actions {{ position: sticky; top: 0; z-index: 41; background: {look.GROUND}; gap: 0; padding: 8px 0; margin-bottom: -8px; }}" in css
-    assert "#hand-note:has(.prose p) { margin-top: 8px; }" in css
-    assert f"#hand-copy-said {{ margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: {look.TONES['done'].text}; }}" in css
-    assert "#hand-copy-said:not(:empty) { margin-top: 8px; }" in css
-    assert [rule for rule in rules if rule.startswith("#hand-actions {")] == [
-        f"#hand-actions {{ position: sticky; top: 0; z-index: 41; background: {look.GROUND}; gap: 0; padding: 8px 0; margin-bottom: -8px; }}"]
-    assert [rule for rule in rules if rule.startswith("#hand-copy-said {")] == [
-        f"#hand-copy-said {{ margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: {look.TONES['done'].text}; }}"]
-    assert "anywhere" not in css
-    assert not [rule for rule in rules if any(part in rule for part in ("#hand-actions", "#hand-note", "#hand-copy-said", ".hand-rows"))
-                and "!important" in rule]
-
-
-
-
 # --- P31, Task 12a, row 1.5: the tab takes the picture kinds while scan_reading is on ---
 
 def test_the_tab_takes_pictures_while_scan_reading_is_on_and_says_so(tmp_path, madeup_out):
@@ -2405,9 +2330,9 @@ def test_the_tab_takes_pictures_while_scan_reading_is_on_and_says_so(tmp_path, m
     assert refused["note"] == NL["files_refused:type_pictures"].format(name=_literal("notes.docx"))
     assert refused["note"].endswith("de assistent leest pdf, png, jpeg, tiff en e-mail (.eml).")
     assert file_given(page, uploaded(tmp_path, "notes.docx", b"made-up"), "en")["note"].startswith("notes\\.docx was not accepted: the assistant reads PDF, PNG, JPEG, TIFF")
-    assert handler(page, "files_words_styled")("nl") == (
-        '<style>#files-upload, #pricelist-list { --ia-files-drop: "Sleep een bestand hierheen of klik om te kiezen"; } '
-        '#files-upload { --ia-files-types: "pdf, png, jpeg, tiff of e-mail (.eml), één bestand"; }</style>')
+    assert handler(page, "files_words_styled")("nl").startswith(
+        '<style>#files-upload { --ia-files-drop: "Sleep een bestand hierheen of klik om te kiezen"; '
+        '--ia-files-types: "pdf, png, jpeg, tiff of e-mail (.eml), één bestand"; } ')
     update_settings_file(tmp_path / "settings.json", {"export_columns": EXPORT_COLUMNS})
     assert files_opened(page, "nl")["intro"] == NL["files_intro_export_pictures"]
     assert file_given(page, uploaded(tmp_path, "notes.docx", b"made-up"), "nl")["note"] == NL["files_refused:type_export_pictures"].format(

@@ -12,13 +12,13 @@ from aid.decider import NoDecider
 from aid.execution.writer import PreparedWriter
 from aid.pipeline import Deps, read_with_parser
 from aid.po_store import PoStore
-from aid.review import overview, overview_find, overview_tab
+from aid.review import overview, overview_find, overview_page as page_parts, overview_tab
 from aid.review.i18n import STRINGS
 from aid.review.page import build_app, import_gradio
 from aid.settings import load_settings
 from aid.tests.conftest import SETTINGS
 from aid.tests.test_changed_orders import LINES, SECOND, line, print_of, put, run
-from aid.tests.test_overview import card, read, rows, sentence
+from aid.tests.test_overview import about, card, foot, read, rows, shows, side, tables
 from aid.tests.test_unconfirmed import put_case, put_order, snapshot
 from aid.unconfirmed import MARKS_FILE, notes, open_orders
 
@@ -86,6 +86,11 @@ def tab_of(page):
 
 def inside(block) -> list:
     return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
+
+
+def held(block) -> list[str]:
+    """The element ids of what a block holds itself, in its order."""
+    return [child.elem_id for child in block.children if getattr(child, "elem_id", None)]
 
 
 def block_of(page, elem_id: str):
@@ -175,12 +180,12 @@ def test_the_orders_that_wait_are_shown_when_the_tab_is_opened(tmp_path):
     shown = opened(page)
     assert rows(shown["html"]) == [["250106", "S07", "01-12-2026", "15 werkdagen", "20-12-2026 verstreken"],
                                    ["250107", "S08", "08-12-2026", "10 werkdagen", "15-01-2027"]]
-    assert sentence(shown["html"], "ia-ov-count") == "2 orders wachten al langer dan 3 werkdagen op een bevestiging."
-    assert sentence(shown["html"], "ia-ov-left") == "Niet in de lijst: 1 order die nog niet lang genoeg wacht."
+    assert side(shown["html"], "ia-ov-count") == "2 orders wachten langer dan 3 werkdagen."
+    assert foot(shown["html"]) == ["1 order wacht nog niet lang genoeg."]
     assert shown["state"] == {"open": None, "lang": "nl", "read": True} and shown["note"] == ""
     english = opened(page, "en")["html"]
     assert rows(english)[0] == ["250106", "S07", "01-12-2026", "15 working days", "20-12-2026 passed"]
-    assert sentence(english, "ia-ov-count") == "2 orders have been waiting for a confirmation for more than 3 working days."
+    assert side(english, "ia-ov-count") == "2 orders have been waiting for more than 3 working days."
 
 
 def test_the_orders_that_changed_are_shown_when_the_tab_is_opened(tmp_path):
@@ -188,7 +193,7 @@ def test_the_orders_that_changed_are_shown_when_the_tab_is_opened(tmp_path):
     with_orders(store, cases)
     html, state = handler(page, "overview_changed_read")("nl", dict(UNREAD))
     assert rows(html) == [["250103", "S07", "05-11-2026", "20-11-2026 versie 2", "1 wijziging"]]
-    assert sentence(html, "ia-ov-count") == "1 order is veranderd nadat de leverancier hem bevestigde."
+    assert side(html, "ia-ov-count") == "1 order is veranderd nadat de leverancier hem bevestigde."
     assert state["read"] is True
     assert rows(handler(page, "overview_changed_read")("en", dict(UNREAD))[0]) == [["250103", "S07", "05-11-2026", "20-11-2026 version 2", "1 change"]]
 
@@ -196,9 +201,9 @@ def test_the_orders_that_changed_are_shown_when_the_tab_is_opened(tmp_path):
 def test_the_tab_has_the_quiet_lines_when_nothing_waits(tmp_path):
     page = overview_page(tmp_path)[0]
     html = opened(page)["html"]
-    assert sentence(html, "ia-ov-count") == "Geen order wacht langer dan 3 werkdagen op een bevestiging." and not read(html).find("table")
+    assert side(html, "ia-ov-count") == "Geen order wacht langer dan 3 werkdagen op een bevestiging." and not read(html).find("table")
     html = handler(page, "overview_changed_read")("nl", dict(UNREAD))[0]
-    assert sentence(html, "ia-ov-count") == "Geen bevestigde order is daarna veranderd." and not read(html).find("table")
+    assert side(html, "ia-ov-count") == "Geen bevestigde order is daarna veranderd." and not read(html).find("table")
 
 
 def test_a_part_that_cannot_be_read_shows_one_line_and_leaves_the_other_part_standing(tmp_path, monkeypatch):
@@ -214,7 +219,7 @@ def test_a_part_that_cannot_be_read_shows_one_line_and_leaves_the_other_part_sta
     assert line_.text() == "Dit deel kon niet worden gelezen (OSError). De rest van het overzicht staat er gewoon."
     assert "secret-folder" not in shown["html"] and not read(shown["html"]).find("table")
     assert shown["state"]["read"] is True                                                           # read: the language switch draws it again
-    assert read(shown["html"]).find("h2")[0].text() == "Orders zonder bevestiging"
+    assert read(shown["html"]).find("h2")[0].text() == "Zonder bevestiging"
     assert rows(handler(page, "overview_changed_read")("nl", dict(UNREAD))[0]) == [["250103", "S07", "05-11-2026", "20-11-2026 versie 2", "1 wijziging"]]
     monkeypatch.undo()
     monkeypatch.setattr(overview_tab, "changed_orders", broken)
@@ -229,8 +234,9 @@ def test_the_language_switch_gives_the_label_and_the_lists_in_the_language_once_
     relabel = lambda language, one, two: dict(zip(RELABEL, handler(page, "overview_relabel")(language, one, two)))      # noqa: E731
     shown = relabel("en", dict(UNREAD), dict(UNREAD))
     assert (shown["tab"]["label"], shown["refresh"]["value"], shown["note"]) == ("Overview", "Refresh the list", "")
-    assert (shown["fold"]["label"], shown["day"]["label"]) == ("Leave out old orders in one go", "Date")
-    assert shown["go"]["value"] == "Stop showing everything from before this date"
+    assert (shown["fold"]["label"], shown["day"]["label"]) == (
+        "Leave out old orders in one go", "Stop showing everything from before this date")
+    assert shown["go"]["value"] == "Leave out"
     assert shown["open"] == SAME and shown["changed"] == SAME                                       # not read yet: filled when opened
     shown = relabel("en", dict(READ), dict(READ))
     assert rows(shown["open"])[0][3] == "15 working days" and rows(shown["changed"])[0][3] == "20-11-2026 version 2"
@@ -293,10 +299,10 @@ def test_a_press_on_a_line_opens_it_and_a_second_press_closes_it_and_another_lin
     assert text.startswith("Geachte heer, mevrouw,") and "250106" in text and "01-12-2026" in text
     assert numbers(shown) == ["250106", "250107"]
     shown = pressed(page, "open", "250107", st=shown["state"])
-    assert shown["state"]["open"] == "250107" and card(shown["html"]).attrs["id"] == "ov-open-detail-1"
+    assert shown["state"]["open"] == "250107" and card(shown["html"]).find("h3")[0].text() == "Herinnering voor 250107"
     assert "inkooporder 250107" in card(shown["html"]).find("pre")[0].text()
     shown = pressed(page, "open", "250107", st=shown["state"])
-    assert shown["state"]["open"] is None and not read(shown["html"]).find("tr", "ia-ov-detail")
+    assert shown["state"]["open"] is None and not read(shown["html"]).find("aside")
 
 
 def test_the_language_of_the_message_is_chosen_with_a_press_and_kept_while_another_line_opens(tmp_path):
@@ -326,8 +332,8 @@ def test_the_message_is_the_one_of_the_module_with_the_buyers_name_and_a_link_to
     mail = unconfirmed.reminder(order, d.settings, "nl")
     assert detail.find("pre")[0].raw() == mail.text and "Jan" in mail.text.splitlines()[-1]                  # the buyer's name from the settings
     assert detail.find("a", "ia-ov-mail")[0].attrs["href"] == mail.mailto
-    assert not card(pressed(page, "open", "250107")["html"]).find("a")                           # S08: no address in the settings
-    said = card(pressed(page, "open", "250107")["html"]).find("p", "ia-ov-noaddress")[0].text()
+    assert not card(pressed(page, "open", "250107")["html"]).find("a", "ia-ov-mail")             # S08: no address in the settings
+    said = card(pressed(page, "open", "250107")["html"]).find("div", "ia-ov-noaddress")[0].text()
     assert said.startswith("Het e-mailadres van deze leverancier is niet bekend.")
 
 
@@ -339,7 +345,7 @@ def test_i_have_sent_this_notes_that_the_supplier_was_asked_and_the_line_says_so
     assert marks(cases) == [{"what": "asked", "po": "250106", "at": "2026-12-22T09:00:00"}]
     assert notes(cases).asked == {"250106": date(2026, 12, 22)}
     assert numbers(shown) == ["250106", "250107"] and shown["state"] == {"open": None, "lang": "nl", "read": True}
-    assert rows(shown["html"])[0][1] == "S07 herinnerd op 22-12-2026" and not read(shown["html"]).find("tr", "ia-ov-detail")
+    assert rows(shown["html"])[0][1] == "S07 herinnerd op 22-12-2026" and not read(shown["html"]).find("aside")
     assert shown["note"] == "Genoteerd: u hebt de leverancier van inkooporder 250106 op 22-12-2026 herinnerd."
     again = pressed(page, "open", "250106", st=shown["state"])
     assert "22-12-2026" in card(again["html"]).find("pre")[0].text()                                    # the text says that the supplier was asked before
@@ -355,17 +361,16 @@ def test_no_confirmation_needed_leaves_the_order_out_and_show_again_brings_it_ba
     shown = pressed(page, "not_needed", "250106", st=shown["state"])
     assert marks(cases) == [{"what": "not_needed", "po": "250106", "at": "2026-12-22T09:00:00"}]
     assert numbers(shown) == ["250107"] and shown["state"]["open"] is None
-    assert shown["note"] == "Inkooporder 250106 staat niet meer in de lijst. U vindt hem terug onder Door u weggelaten."
-    assert sentence(shown["html"], "ia-ov-left") == "Niet in de lijst: 1 order die u hebt weggelaten en 1 order die nog niet lang genoeg wacht."
-    [fold] = read(shown["html"]).find("details")
-    assert fold.find("summary")[0].text() == "Door u weggelaten (1)" and fold.find("tr", "ia-ov-noted")[0].find("td")[0].text() == "250106"
+    assert shown["note"] == "Inkooporder 250106 staat niet meer in de lijst. U vindt hem terug onder Weggelaten."
+    assert shows(shown["html"]) == [("list", "In de lijst 1"), ("left", "Weggelaten 1")] and foot(shown["html"]) == ["1 order wacht nog niet lang genoeg."]
+    assert tables(shown["html"])[1:] == [("is-left", [["250106", "S07", "01-12-2026", "Weer tonen"]])]
     assert unconfirmed.open_orders(d.store, cases, d.settings, NOW.date()).noted[0].po_number == "250106"
     shown = pressed(page, "back", "250106", st=shown["state"])
     assert marks(cases)[1] == {"what": "back", "po": "250106", "at": "2026-12-22T09:00:00"}
-    assert numbers(shown) == ["250106", "250107"] and not read(shown["html"]).find("details")
+    assert numbers(shown) == ["250106", "250107"] and [which for which, _ in tables(shown["html"])] == ["is-list"]
     assert shown["note"] == "Inkooporder 250106 staat weer in de lijst."
     assert pressed(page, "not_needed", "250107", language="en")["note"] == (
-        "Purchase order 250107 is no longer in the list. You can find it again under Left out by you.")
+        "Purchase order 250107 is no longer in the list. You can find it again under Left out.")
 
 
 def test_a_press_that_does_not_fit_the_lists_writes_nothing(tmp_path):
@@ -379,7 +384,7 @@ def test_a_press_that_does_not_fit_the_lists_writes_nothing(tmp_path):
     assert snapshot(store, cases) == before and not (cases / MARKS_FILE).exists()
     stale = pressed(page, "asked", "250999", st={"open": "250999", "lang": "nl", "read": True})
     assert stale["state"]["open"] is None
-    assert pressed(page, "open", "250999")["state"]["open"] is None and not read(pressed(page, "open", "250108")["html"]).find("tr", "ia-ov-detail")
+    assert pressed(page, "open", "250999")["state"]["open"] is None and not read(pressed(page, "open", "250108")["html"]).find("aside")
 
 
 def test_a_press_that_is_none_of_ours_is_passed_over(tmp_path):
@@ -432,7 +437,7 @@ def test_the_note_shows_the_number_as_it_is_and_never_as_markup(tmp_path):
     page, d, store, cases = overview_page(tmp_path)
     put_order(store, "25_06 `x` [y]", supplier="<b>x</b>", printed="2026-12-01", days=("2026-12-20",))
     shown = pressed(page, "not_needed", "25_06 `x` [y]")
-    assert shown["note"] == "Inkooporder 25\\_06 \\`x\\` \\[y\\] staat niet meer in de lijst. U vindt hem terug onder Door u weggelaten."
+    assert shown["note"] == "Inkooporder 25\\_06 \\`x\\` \\[y\\] staat niet meer in de lijst. U vindt hem terug onder Weggelaten."
     assert marks(cases)[0]["po"] == "25_06 `x` [y]"
     html = pressed(page, "back", "25_06 `x` [y]")["html"]
     assert rows(html)[0][:2] == ["25_06 `x` [y]", "<b>x</b>"] and "<b>x</b>" not in html
@@ -469,7 +474,7 @@ def test_the_presses_of_the_changed_orders_are_bound_to_their_click_and_answer_b
     assert [type(block).__name__ for block in press.inputs] == ["Radio", "State"] and press.inputs[1] is press.outputs[1]
     assert press.outputs[1] is not function(page, "overview_open_pressed").outputs[1]            # each part has its own state
     assert html.js_on_load == overview.SCRIPT
-    # the answer stands right above the list that was pressed, not at the top of the tab, and is brought into view when it is not
+    # the answer stands in the view that was pressed, in the place of the line under its title, and is brought into view when it is not
     assert "answer" in note.elem_classes and note.value == "" and note is not block_of(page, "overview-note")
     [column] = [block for block in inside(tab_of(page)) if html in getattr(block, "children", [])]
     assert column.children[column.children.index(html) - 1] is note
@@ -495,7 +500,7 @@ def test_a_press_on_a_changed_order_opens_it_with_each_change_in_a_sentence_and_
     assert shown["state"] == {"open": "250103", "lang": "nl", "read": True} and shown["note"] == ""
     detail = card(shown["html"])
     assert [li.text() for li in detail.find("li")] == ["Regel 2 (KM-0302): de hoeveelheid is gewijzigd van 4 naar 6."]
-    assert detail.find("p", "ia-ov-lead")[0].text() == "Sinds uw bevestiging is veranderd (versie 2 van 20-11-2026):"
+    assert about(shown["html"]) == "S07, bevestigd op 05-11-2026, veranderd op 20-11-2026 (versie 2)"
     order = current(d, cases)
     mail = changed_module.update_request(order, d.settings, "nl")
     assert detail.find("pre")[0].raw() == mail.text and detail.find("a", "ia-ov-mail")[0].attrs["href"] == mail.mailto
@@ -507,7 +512,7 @@ def test_a_press_on_a_changed_order_opens_it_with_each_change_in_a_sentence_and_
     assert card(german["html"]).find("pre")[0].text().startswith("Sehr geehrte Damen und Herren,")
     assert changed_pressed(page, "lang", lang="fr", st=german["state"])["state"]["lang"] == "de"
     closed = changed_pressed(page, "open", "250103", st=shown["state"])
-    assert closed["state"]["open"] is None and not read(closed["html"]).find("tr", "ia-ov-detail")
+    assert closed["state"]["open"] is None and not read(closed["html"]).find("aside")
     assert changed_pressed(page, "open", "250999")["state"]["open"] is None
 
 
@@ -521,13 +526,12 @@ def test_seen_notes_the_change_at_its_version_and_print_and_the_order_leaves_the
     assert notes(cases).seen == {"250103": [(2, order.print_id)]}
     assert rows(shown["html"]) == [] and shown["state"] == {"open": None, "lang": "nl", "read": True}
     assert shown["note"] == ("Genoteerd: u hebt de wijziging van inkooporder 250103 gezien. De order blijft uit de lijst tot er een nieuwe versie komt.")
-    assert sentence(shown["html"], "ia-ov-left") == "Niet in de lijst: 1 order waarvan u de wijziging hebt gezien."
-    [fold] = read(shown["html"]).find("details")
-    assert fold.find("summary")[0].text() == "Gezien (1)" and fold.find("tr", "ia-ov-noted")[0].find("td")[0].text() == "250103"
+    assert shows(shown["html"]) == [("list", "Nieuw 0"), ("left", "Gezien 1")]
+    assert tables(shown["html"]) == [("is-left", [["250103", "S07", "20-11-2026 versie 2", "Weer tonen"]])]
     assert changed_module.changed_orders(d.store, cases, d.settings, NOW.date()).noted[0].po_number == "250103"
     shown = changed_pressed(page, "back", "250103", st=shown["state"])
     assert marks(cases)[1] == {"what": "back", "of": "seen", "po": "250103", "at": "2026-12-22T09:00:00"}
-    assert [row[0] for row in rows(shown["html"])] == ["250103"] and not read(shown["html"]).find("details")
+    assert [row[0] for row in rows(shown["html"])] == ["250103"] and shows(shown["html"])[1] == ("left", "Gezien 0")
     assert shown["note"] == "Inkooporder 250103 staat weer in de lijst."
     english = changed_pressed(page, "seen", "250103", key=key_of(order), language="en")
     assert english["note"] == ("Noted: you have seen the change of purchase order 250103. It stays out of the list until a new version comes in.")
@@ -659,19 +663,34 @@ def old_orders(store: Path, cases: Path) -> None:
     put_order(store, "250102", supplier="S07", printed="2026-11-30", days=("2027-01-15",))          # the day before the day chosen below
 
 
-def test_the_fold_of_the_old_orders_is_closed_between_the_two_parts_and_wired(tmp_path):
+def test_the_tab_is_a_list_with_its_search_and_its_views_and_the_work_beside_it(tmp_path):
+    """The list at the left, and in the work a column for each view; what the new list presses for the buyer stays in the page out of sight."""
+    page = overview_page(tmp_path)[0]
+    whole = block_of(page, "overview-page")
+    assert tab_of(page).children[0] is whole and whole.elem_classes == ["ia-view"] and held(whole) == ["overview-side", "overview-work"]
+    side_, work = block_of(page, "overview-side"), block_of(page, "overview-work")
+    assert (side_.elem_classes, work.elem_classes) == (["ia-list"], ["ia-work"])
+    assert held(side_) == ["overview-side-head", "overview-intro", "overview-refresh", "overview-find", "overview-rows"]
+    assert held(work) == ["overview-view-open", "overview-view-changed", "overview-results", "overview-habits", "overview-activity", "overview-suppliers"]
+    assert held(block_of(page, "overview-view-open")) == ["overview-note", "overview-open", "overview-all"]
+    assert held(block_of(page, "overview-view-changed")) == ["overview-changed-note", "overview-changed"]
+    hidden = [block.elem_id for block in inside(whole) if "ia-hidden-carrier" in (getattr(block, "elem_classes", None) or [])]
+    assert hidden == ["overview-intro", "overview-refresh", "overview-find-go", "overview-all-help", "overview-found-close", "overview-case-close"]
+
+
+def test_the_line_of_the_old_orders_stands_with_the_orders_left_out_and_is_wired(tmp_path):
     gr = import_gradio()
     page = overview_page(tmp_path)[0]
     fold = block_of(page, "overview-all")
-    assert isinstance(fold, gr.Accordion) and fold.open is False and fold.label == "Oude orders in één keer weglaten"
-    assert [child.elem_id for child in tab_of(page).children if getattr(child, "elem_id", None)] == [
-        "overview-intro", "overview-head", "overview-find", "overview-open", "overview-all", "overview-changed-note", "overview-changed",
-        "overview-habits", "overview-activity", "overview-suppliers"]
+    assert isinstance(fold, gr.Accordion) and fold.open is True and fold.label == "Oude orders in \u00e9\u00e9n keer weglaten"      # its label is out of sight
     day, go, back, now = (block_of(page, name) for name in ("overview-all-day", "overview-all-go", "overview-all-back", "overview-all-now"))
-    assert (day.label, day.placeholder, go.value, back.value, back.visible) == ("Datum", "dd-mm-jjjj", "Alles van v\u00f3\u00f3r deze datum niet meer tonen",
-                                                                                "Alles weer tonen", False)
+    assert (day.label, day.placeholder, go.value, back.value, back.visible) == ("Alles van v\u00f3\u00f3r deze datum niet meer tonen", "dd-mm-jjjj",
+                                                                                "Weglaten", "Alles weer tonen", False)
     assert [child.elem_id for child in inside(fold) if getattr(child, "elem_id", None)] == [
-        "overview-all", "overview-all-help", "overview-all-row", "overview-all-day", "overview-all-go", "overview-all-now", "overview-all-back"]
+        "overview-all", "overview-all-help", "overview-all-row", "overview-all-before", "overview-all-day", "overview-all-after", "overview-all-go",
+        "overview-all-said", "overview-all-now", "overview-all-back"]
+    line_ = " ".join(read(block_of(page, name).value).find("span")[1].text() for name in ("overview-all-before", "overview-all-after"))
+    assert line_ == "Alles van v\u00f3\u00f3r niet meer tonen"                                                  # the date stands between the two pieces
     html, note = block_of(page, "overview-open"), block_of(page, "overview-note")
     one = function(page, "overview_all_marked")
     assert sorted(one.targets) == sorted([(go._id, "click"), (day._id, "submit")]) and one.show_progress == "hidden"
@@ -692,8 +711,9 @@ def test_a_date_chosen_leaves_out_every_order_sent_before_it_and_the_fold_says_w
     assert shown["all"] == "Gedaan. Nu weggelaten: alles van v\u00f3\u00f3r 01-12-2026."
     assert shown["undo"] == {"__type__": "update", "value": "Alles weer tonen", "visible": True}
     assert shown["day"] == {"__type__": "update", "value": ""} and shown["note"] == ""
-    assert sentence(shown["html"], "ia-ov-left") == "Niet in de lijst: 2 orders die u hebt weggelaten en 1 order die nog niet lang genoeg wacht."
-    assert not read(shown["html"]).find("details") and notes(cases).until == date(2026, 11, 30)
+    assert shows(shown["html"])[1] == ("left", "Weggelaten 2") and foot(shown["html"]) == ["1 order wacht nog niet lang genoeg."]
+    assert side(shown["html"], "ia-ov-count", "is-left").endswith(" 2 orders van v\u00f3\u00f3r de datum staan hier niet apart.")
+    assert [which for which, _ in tables(shown["html"])] == ["is-list"] and notes(cases).until == date(2026, 11, 30)
     assert unconfirmed.open_orders(d.store, cases, d.settings, NOW.date()).noted == ()           # no single order was noted
     again = opened(page)
     assert again["all"] == "Nu weggelaten: alles van v\u00f3\u00f3r 01-12-2026." and again["undo"]["visible"] is True and numbers(again) == ["250106", "250107"]
@@ -771,7 +791,7 @@ def test_the_orders_noted_one_by_one_stay_as_they_are_when_the_day_is_set_and_ta
     marked(page, "01-12-2026")
     shown = undone(page)
     assert numbers(shown) == ["250106", "250101", "250102"]
-    assert [row.find("td")[0].text() for row in read(shown["html"]).find("tr", "ia-ov-noted")] == ["250107"]
+    assert tables(shown["html"])[1:] == [("is-left", [["250107", "S08", "08-12-2026", "Weer tonen"]])]
     assert [(line_["what"], line_.get("of")) for line_ in marks(cases)] == [("not_needed", None), ("all_until", None), ("back", "all_until")]
 
 
@@ -786,8 +806,8 @@ def test_the_line_of_the_fold_is_empty_while_no_day_is_left_out_and_the_language
     assert relabelled["fold"] == {"__type__": "update", "label": "Leave out old orders in one go"}
     assert relabelled["help"] == ("Choose the first day that you still want to see. Orders that were sent before that day are no longer shown. "
                                   "You can take this back.")
-    assert relabelled["day"] == {"__type__": "update", "label": "Date", "placeholder": "dd-mm-yyyy"}
-    assert relabelled["go"] == {"__type__": "update", "value": "Stop showing everything from before this date"}
+    assert relabelled["day"] == {"__type__": "update", "label": "Stop showing everything from before this date", "placeholder": "dd-mm-yyyy"}
+    assert relabelled["go"] == {"__type__": "update", "value": "Leave out"}
     assert relabelled["all"] == "Left out now: everything from before 02-12-2026." and relabelled["undo"]["value"] == "Show everything again"
     back = dict(zip(RELABEL, handler(page, "overview_relabel")("nl", dict(READ), dict(READ))))
     assert back["day"]["placeholder"] == "dd-mm-jjjj" and back["help"].startswith("Kies de eerste dag") and back["all"].startswith("Nu weggelaten")
@@ -806,15 +826,18 @@ class WatchedMailer:
         raise AttributeError(name)
 
 
-def test_the_tab_says_in_a_few_words_that_neither_the_assistant_nor_a_button_on_it_sends_anything(tmp_path):
-    page = overview_page(tmp_path)[0]
+def test_under_each_message_stands_that_the_buyer_sends_it_himself(tmp_path):
+    """The sentence stands with the message, where it is read; the first sentence of the tab, which said it before, is out of sight."""
+    page, d, store, cases = overview_page(tmp_path)
+    with_orders(store, cases)
+    for language, words_ in (("nl", "U verstuurt het bericht zelf."), ("en", "You send the message yourself.")):
+        for shown in (pressed(page, "open", "250106", language=language), changed_pressed(page, "open", "250103", language=language)):
+            [said] = card(shown["html"]).find("p", "ia-ov-self")
+            assert said.text() == words_
     intro = block_of(page, "overview-intro")
-    assert intro.value == "De assistent en de knoppen hier versturen niets: u verstuurt elk bericht zelf." and len(intro.value.split()) <= 13
-    assert [child.elem_id for child in tab_of(page).children if getattr(child, "elem_id", None)][:2] == ["overview-intro", "overview-head"]
+    assert intro.elem_classes == ["ia-hidden-carrier"] and function(page, "overview_relabel").outputs[1] is intro
     shown = dict(zip(RELABEL, handler(page, "overview_relabel")("en", dict(UNREAD), dict(UNREAD))))
     assert shown["intro"] == "The assistant and the buttons here send nothing: you send each message yourself."
-    assert dict(zip(RELABEL, handler(page, "overview_relabel")("nl", dict(UNREAD), dict(UNREAD))))["intro"] == intro.value
-    assert function(page, "overview_relabel").outputs[1] is intro
 
 
 def test_no_press_of_the_tab_sends_a_message_or_writes_anything_but_its_notes(tmp_path):
@@ -840,7 +863,7 @@ def test_no_press_of_the_tab_sends_a_message_or_writes_anything_but_its_notes(tm
 
 
 def test_the_modules_of_the_tab_import_no_way_to_send_a_message():
-    source = "".join(Path(module.__file__).read_text(encoding="utf-8") for module in (overview, overview_tab))
+    source = "".join(Path(module.__file__).read_text(encoding="utf-8") for module in (overview, overview_tab, page_parts))
     forbidden = ("smtplib", "send_message", "sendmail", "Mailer", "FileMailer", "mailer_of", "requests", "urllib.request", "httpx", "webbrowser",
                  "os.startfile")
     assert [word for word in forbidden if word in source] == []
@@ -1004,10 +1027,9 @@ def test_a_part_that_cannot_be_built_is_one_line_in_its_place_and_the_rest_stand
 
     monkeypatch.setattr(overview_find, "build", broken)
     page, d, store, cases = overview_page(tmp_path)
-    ids = [child.elem_id for child in tab_of(page).children if getattr(child, "elem_id", None)]
-    assert ids == ["overview-intro", "overview-head", "overview-find", "overview-open", "overview-all", "overview-changed-note",
-                   "overview-changed", "overview-habits", "overview-activity", "overview-suppliers"]
-    find = block_of(page, "overview-find")
-    assert isinstance(find, gr.Column) and [type(child).__name__ for child in find.children] == ["Markdown"]
-    assert find.children[0].value == "Dit deel kon niet worden gelezen (ValueError). De rest van het overzicht staat er gewoon."
-    assert rows(opened(page)["html"]) == [] and sentence(opened(page)["html"], "ia-ov-count").startswith("Geen order wacht")
+    assert held(block_of(page, "overview-work")) == ["overview-view-open", "overview-view-changed", "overview-results", "overview-habits",
+                                                     "overview-activity", "overview-suppliers"]
+    results = block_of(page, "overview-results")
+    assert isinstance(results, gr.Column) and [type(child).__name__ for child in results.children] == ["Markdown"]
+    assert results.children[0].value == "Dit deel kon niet worden gelezen (ValueError). De rest van het overzicht staat er gewoon."
+    assert rows(opened(page)["html"]) == [] and side(opened(page)["html"], "ia-ov-count").startswith("Geen order wacht")

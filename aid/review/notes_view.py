@@ -5,27 +5,34 @@ confirmation outside its lines that a buyer wants to know (bank details, a surch
 a delivery address, a reservation on delivery, a sentence to a program) or, as a milder kind without a warning, freight and packing words.
 - case_notes(case_root, language): the notes of one case as NoteView, from its step 02_notes.json; none for a case without the file, with a file
   that cannot be read, and for an entry that is no note of a kind the module knows.
-- notes_markdown(notes, language): the block above the points of a case and at a closed case, in Markdown, its text escaped; "" for none.
+- notes_html(notes, language, cases_root): what stands above the points of a case: one notice with the gravest note open and the others behind a
+  press, and in a quiet line what another document of the order holds; "" for none.
 - row_text(case_root, language) and row_texts(cases_root, case_ids, language): the short text for a row of a list ("Let op: bankgegevens op de
   bevestiging"), for one case and for the cases named, by case id; "" and no entry for a case without notes.
 Only news is shown: a note whose sentence an earlier confirmation of the supplier had ("seen_in" in the record) is shown nowhere. A sentence longer than
-SHOWN characters is cut with an ellipsis, its whole text in a title (tooltip) of the line; the block does not grow with a long sentence. The column
-"Opmerking" of the list   "In Exact invoeren" calls row_text with the root of the case.
+SHOWN characters is cut with an ellipsis, its whole text in a title (tooltip) of the line; the notice does not grow with a long sentence. The column
+"Opmerking" of the list "In Exact invoeren" calls row_text with the root of the case.
 A fault of the reading means no note: these only add something to the page, never a fault of it.
 """
 import json
-import re
+from collections.abc import Iterable
 from html import escape
 from pathlib import Path
 from typing import NamedTuple
 
 from aid.readers.notes import NOTES_STEP, SHORT, short_text
 from aid.review.i18n import STRINGS
+from aid.review.point_facts import case_link
+from aid.review.reason_words import by_day, other_case
+from aid.review.rows import ICONS
 
 
 LINKED_STEP, ELSEWHERE_NOTE = "06_linked.json", "elsewhere"
 _LINKED = ("elsewhere", "held_for")              # the notes of aid/linked.py: whole sentences of their own, no quote and no warning
-SHOWN = 140                                      # the characters of a sentence shown on the page; the whole text stands in a title
+SHOWN = 100                                      # the characters of a sentence shown on the page; the whole text stands in a title
+ORDER = ("bank_other", "bank", "instruction", "payment", "address", "price_not_binding", "partial", "minimum", "surcharge", "freight")   # the gravest first
+OPEN = ("bank_other", "bank")                    # never behind a press: another account number is money, or fraud
+GRAVE = (*OPEN, "instruction", "payment")        # a notice with one of these asks for attention; any other only says so
 
 
 class NoteView(NamedTuple):
@@ -87,14 +94,27 @@ def _confirmation_notes(case_root: Path, language: str) -> list[NoteView]:
     return found
 
 
-def notes_markdown(notes: list[NoteView], language: str) -> str:
-    """The block of notes above the points of a case, "**Let op: ...**" and a line for each note, its label (a whole sentence needs no
-    colon) and its sentence escaped; "" for none."""
-    said = [_escaped(note.label) for note in notes if note.kind in _LINKED]
-    lines = [f"- {note.label}{' ' if note.label.endswith('.') else ': '}{_cut(note.text)}" for note in notes if note.kind not in _LINKED]
-    if lines:
-        lines = [f"**{STRINGS[language]['note_header']}**", "", *lines]
-    return "\n\n".join(part for part in ("\n\n".join(said), "\n".join(lines)) if part)
+def notes_html(notes: list[NoteView], language: str, cases_root: Path) -> str:
+    """The notes above the points of a case, in the language: one notice that says them in the order of ORDER, the first open and the others,
+    except those on a bank account, behind "Nog 2 op de bevestiging"; its name for a screen reader says that they stand outside the lines.
+    Under it a quiet line for lines that stand on another document of the order, with the way to that case. "" for none."""
+    strings = STRINGS[language]
+    said = sorted((note for note in notes if note.kind not in _LINKED), key=lambda note: ORDER.index(note.kind) if note.kind in ORDER else len(ORDER))
+    shown = [note for at, note in enumerate(said) if at == 0 or note.kind in OPEN]
+    rest = [note for note in said if note not in shown]
+    more = (f'<details class="ia-more-notes"><summary>{escape(strings["note_more"].format(n=len(rest)))}</summary>'
+            f'{"".join(_note(note, strings) for note in rest)}</details>') if rest else ""
+    tone = "attention" if any(note.kind in GRAVE for note in said) else "info"
+    box = (f'<section class="ia-notes tone-{tone}" aria-label="{escape(strings["note_header"].rstrip(":"), quote=True)}">{ICONS[tone]}'
+           f'<div>{"".join(_note(note, strings) for note in shown)}{more}</div></section>') if said else ""
+    return box + "".join(f'<p class="ia-note-linked">{escape(by_day(note.label))} {case_link(cases_root, other_case(note.label))}</p>'
+                         for note in notes if note.kind in _LINKED)
+
+
+def _note(note: NoteView, strings: dict[str, str]) -> str:
+    """One note of the notice: its kind in bold, what to do with it where that is known, and the sentence as printed."""
+    todo = strings.get(f"note_do:{note.kind}", "")
+    return f'<p><b>{escape(note.label)}</b>{f" {escape(todo)}" if todo else ""} <q>{_cut(note.text)}</q></p>'
 
 
 def row_text(case_root: Path, language: str) -> str:
@@ -115,14 +135,16 @@ def row_texts(cases_root: Path, case_ids: list[str], language: str) -> dict[str,
     return found
 
 
+def first_kinds(cases_root: Path, case_ids: Iterable[str]) -> dict[str, str]:
+    """The kind of the gravest note of each case that row_texts names, by case id; "linked" for one that only another document of the order says
+    something about."""
+    found = {case_id: [note.kind for note in case_notes(Path(cases_root) / case_id, "nl") if note.kind not in _LINKED] for case_id in case_ids}
+    return {case_id: min(kinds, key=lambda kind: ORDER.index(kind) if kind in ORDER else len(ORDER)) if kinds else "linked" for case_id, kinds in found.items()}
+
+
 def _cut(text: str) -> str:
-    """A sentence for the block: escaped, and when it is longer than SHOWN characters cut with an ellipsis in a span whose title holds the whole text."""
+    """A sentence of a document, escaped, and when it is longer than SHOWN characters cut with an ellipsis in a span whose title holds the whole text."""
     whole = " ".join(text.split())
     if len(whole) <= SHOWN:
-        return _escaped(whole)
-    return f'<span title="{escape(whole, quote=True)}">{_escaped(whole[:SHOWN - 1].rstrip())}…</span>'
-
-
-def _escaped(text: str) -> str:
-    """A sentence of a document as Markdown that shows it as it is: no markup, no HTML."""
-    return re.sub(r"([\\`*_{}\[\]<>()#+!|~])", r"\\\1", " ".join(text.split()))
+        return escape(whole)
+    return f'<span title="{escape(whole, quote=True)}">{escape(whole[:SHOWN - 1].rstrip())}…</span>'

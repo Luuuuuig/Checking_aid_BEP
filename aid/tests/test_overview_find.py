@@ -11,9 +11,10 @@ from aid.review import app as app_module
 from aid.review import dossier, finder, look, overview_find
 from aid.review.i18n import STRINGS
 from aid.review.page import import_gradio
+from aid.tests.css_rules import rule
 from aid.tests.fakes import case_result
 from aid.tests.figures_fixture import put_case
-from aid.tests.test_overview_tab import NOW, block_of, function, handler, inside, overview_page, tab_of
+from aid.tests.test_overview_tab import NOW, block_of, function, handler, held, inside, overview_page, tab_of
 from aid.tests.test_review_layout_b import followers
 
 NL, EN = STRINGS["nl"], STRINGS["en"]
@@ -21,7 +22,7 @@ HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 PRINTED = pdf_bytes([[Row([Text(0, "Orderbevestiging 250101", BOLD, 14)])], [Row([Text(0, "Tweede blad", BOLD, 14)])]], "made-up confirmation")
 SEARCHED = ("found", "html", "case", "state")                    # what overview_find_search gives, in the order of its outputs
 PRESSED = ("case", "review", "html", "docs", "note", "unshown", "pages", "state")
-UNSEARCHED = {"found": None, "case": None, "pending": False, "unshown": [], "failed": None}
+UNSEARCHED = {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None}
 
 
 def page_of(tmp_path, **values):
@@ -56,7 +57,7 @@ def press(page, st, case_id, language="nl") -> dict:
 
 def listed(markup: str) -> list[str]:
     """The case ids of the rows of a list of the finder, in their order."""
-    return re.findall(r'<tr data-case="([^"]*)"', markup)
+    return re.findall(r'<tr class="is-press" data-case="([^"]*)"', markup)
 
 
 def words(markup: str) -> str:
@@ -70,21 +71,26 @@ def hidden(update) -> bool:
 
 # --- where it stands and what it reads ---
 
-def test_the_finder_stands_above_the_lists_as_one_row_with_nothing_under_it(tmp_path):
-    gr = import_gradio()
+def test_the_field_stands_at_the_top_of_the_list_and_its_results_and_a_case_file_are_views_of_their_own(tmp_path):
     page = page_of(tmp_path)[0]
-    ids = [child.elem_id for child in tab_of(page).children if getattr(child, "elem_id", None)]
-    assert ids[:3] == ["overview-intro", "overview-head", "overview-find"] and ids.index("overview-find") < ids.index("overview-open")
+    assert held(block_of(page, "overview-find")) == ["overview-find-text", "overview-find-go", "overview-find-sign"]
+    assert block_of(page, "overview-find") in block_of(page, "overview-side").children
     field, period, go = (block_of(page, f"overview-find-{name}") for name in ("text", "period", "go"))
-    assert field.placeholder == "Order, leverancier, artikel of bestandsnaam" and not field.value
-    assert [label for label, _ in period.choices] == ["laatste 30 dagen", "laatste 12 maanden", "alles"] and period.value == "all"
-    assert go.value == "Zoeken"
-    closers = [block_of(page, f"overview-{name}-close").value for name in ("found", "case")]
-    assert closers == ["Resultaten sluiten", "Sluiten"]                              # each says what it closes when both stand
-    assert not block_of(page, "overview-found").visible and not block_of(page, "overview-case").visible
-    for block in (block_of(page, "overview-find-row"), field, period, go):
-        assert block.visible is not False
-    assert isinstance(block_of(page, "overview-find-row"), gr.Row)
+    assert (field.placeholder, field.label) == ("Zaak terugvinden", "Zoeken op inkooporder, leverancier, artikel of bestandsnaam") and not field.value
+    assert [label for label, _ in period.choices] == ["30 dagen", "12 maanden", "Alles"] and period.value == "all"
+    assert go.value == "Zoeken" and "ia-hidden-carrier" in go.elem_classes                               # the sign in the field presses it, and Enter searches
+    results, found, case = (block_of(page, f"overview-{name}") for name in ("results", "found", "case"))
+    assert results.children == [found, case, *results.children[2:]] and not found.visible and not case.visible
+    assert found.elem_classes == case.elem_classes == ["ia-ov-view"]
+    assert held(found) == ["overview-find-title", "overview-found-list", "overview-found-close"]
+    assert held(found.children[1]) == ["overview-find-period"]                                            # in the frame that the page library puts round it
+    assert held(case) == ["overview-case-back", "overview-case-open", "overview-case-close", "overview-case-note", "overview-case-file",
+                          "overview-case-papers"]
+    assert held(block_of(page, "overview-case-papers")) == ["overview-case-docs", "overview-case-unshown", "overview-case-pages"]
+    assert "Gevonden zaken" in words(block_of(page, "overview-case-back").value) and 'data-act="overview-back"' in block_of(page, "overview-case-back").value
+    for name in ("found", "case"):                                                                    # pressed by the script
+        assert "ia-hidden-carrier" in block_of(page, f"overview-{name}-close").elem_classes
+    assert "Gevonden zaken" in words(block_of(page, "overview-find-title").value)
 
 
 def test_building_loading_and_opening_the_tab_reads_no_case(tmp_path, monkeypatch):
@@ -110,6 +116,7 @@ def test_a_search_shows_the_cases_that_it_finds(tmp_path):
     second = a_case(cases, "250102", "S02", status="closed", ago=2 * HOUR)
     shown = searched(page)
     assert listed(shown["html"]) == [first, second] and shown["found"].get("visible") is True and hidden(shown["case"])
+    assert "2 zaken." in words(shown["html"]) and "1 zaak met s02." in words(searched(page, "s02")["html"])
     assert [case.case_id for case in shown["state"]["found"].cases] == [first, second]
     assert listed(searched(page, "s02")["html"]) == [second] and listed(searched(page, "250101")["html"]) == [first]
     english = searched(page, "250101", language="en")["html"]
@@ -174,14 +181,14 @@ def test_a_supplier_named_as_markup_is_text(tmp_path):
 
 # --- the case file ---
 
-def test_a_press_on_a_result_opens_its_case_file_under_the_results(tmp_path):
+def test_a_press_on_a_result_opens_its_case_file(tmp_path):
     page, d, cases = page_of(tmp_path)
     open_case = a_case(cases, "250101", "S01")
     closed = a_case(cases, "250102", "S02", status="closed", ago=2 * HOUR)
     st = searched(page)["state"]
     shown = press(page, st, open_case)
     assert shown["case"].get("visible") is True and shown["state"]["case"] == open_case
-    assert f'data-case="{open_case}"' in shown["html"] and "ia-dossier-title" in shown["html"] and "250101" in words(shown["html"])
+    assert f'data-of-case="{open_case}"' in shown["html"] and "ia-dossier-title" in shown["html"] and "250101" in words(shown["html"])
     assert shown["review"].get("visible") is True and shown["docs"].get("visible") is True and hidden(shown["pages"])
     assert shown["note"] == shown["unshown"] == ""
     shown = press(page, shown["state"], closed)
@@ -295,7 +302,7 @@ def test_a_case_that_left_the_review_tab_meanwhile_is_not_opened_there(tmp_path)
     st = press(page, searched(page)["state"], case_id)["state"]
     (cases / case_id / "handled_by_hand.json").write_text('{"at": "2026-12-22T08:00:00"}', encoding="utf-8")
     tabs, chosen, button, note = handler(page, "overview_find_open_review")("nl", st)
-    assert tabs == chosen == {"__type__": "update"} and hidden(button) and note == "Deze zaak staat niet meer op het tabblad Beoordelen."
+    assert tabs == chosen == {"__type__": "update"} and hidden(button) and note == "Deze zaak staat niet meer bij Beoordelen."
 
 
 def test_the_case_list_on_beoordelen_is_read_after_the_way_there(tmp_path):
@@ -313,7 +320,7 @@ def test_the_case_list_on_beoordelen_is_read_after_the_way_there(tmp_path):
 
 # --- closing and the language ---
 
-def test_sluiten_takes_the_results_and_the_case_file_away(tmp_path):
+def test_the_way_back_takes_the_case_file_away_and_another_view_the_results_too(tmp_path):
     page, d, cases = page_of(tmp_path)
     case_id = a_case(cases)
     st = press(page, searched(page)["state"], case_id)["state"]
@@ -331,13 +338,15 @@ def test_the_language_switch_draws_what_is_shown_again_and_closes_nothing(tmp_pa
     names = [block.elem_id for block in outputs if block.elem_id]
     quiet = dict(zip(names, [value for block, value in zip(outputs, relabel(dict(UNSEARCHED)), strict=True) if block.elem_id]))
     assert quiet["overview-find-go"]["value"] == "Search" and quiet["overview-found-list"] == {"__type__": "update"}
-    assert [label for label, _ in quiet["overview-find-period"]["choices"]] == ["last 30 days", "last 12 months", "any time"]
-    assert [quiet[f"overview-{name}-close"]["value"] for name in ("found", "case")] == ["Close the results", "Close"]
-    st = press(page, searched(page)["state"], case_id)["state"]
+    assert [label for label, _ in quiet["overview-find-period"]["choices"]] == ["30 days", "12 months", "Any time"]
+    assert [quiet[f"overview-{name}-close"]["value"] for name in ("found", "case")] == ["Close", "Close"]
+    assert "Cases found" in words(quiet["overview-find-title"]) and quiet["overview-find-text"]["placeholder"] == "Find a case"
+    st = press(page, searched(page, "250101")["state"], case_id)["state"]
     shown = dict(zip(names, [value for block, value in zip(outputs, relabel(st), strict=True) if block.elem_id]))
     assert listed(shown["overview-found-list"]) == [case_id] and "For review" in words(shown["overview-found-list"])
+    assert "1 case with 250101." in words(shown["overview-found-list"])                       # what was searched is kept with the results
     assert "Why it came to you" in words(shown["overview-case-file"]) or "Documents" in words(shown["overview-case-file"])
-    assert shown["overview-case-open"] == {"__type__": "update", "value": "Open on the tab Review"}
+    assert shown["overview-case-open"] == {"__type__": "update", "value": "Open in Review"}
     for block in ("overview-found-list", "overview-case-file"):
         assert not isinstance(shown[block], dict)                                               # redrawn, and neither hidden nor shown
 
@@ -350,21 +359,23 @@ def test_nothing_of_the_finder_stands_on_a_share_link_or_without_a_settings_file
         assert not [f for f in page.fns.values() if getattr(f.fn, "__name__", "").startswith("overview_find")]
 
 
-def test_the_finder_stands_at_the_edge_of_the_lists_and_its_choice_of_period_is_not_cut_off():
-    """The HTML parts of the finder have no padding of their own, as the two lists have none, and the frame of the round choices gives
-    their borders room: the page library clips that frame, with round corners of its own."""
-    css = look.OVERVIEW_CSS
-    [flush] = [selectors for selectors in re.findall(r"(?m)^([^{}\n]*) \{ padding: 0; \}$", css) if "#overview-found-list" in selectors]
-    for part in ("overview-find-title", "overview-found-list", "overview-case-file"):
-        assert f"#{part} > .html-container" in flush, part
-    [room] = re.findall(r"(?m)^#overview-find-period, #overview-activity-by \{([^}]*)\}", css)
-    assert "padding: 0 2px;" in room and "margin: 0 -2px;" in room and "border-radius: var(--ia-radius-s);" in room
+def test_the_pages_of_a_document_stand_without_the_presses_of_the_page_library(tmp_path):
+    """As at an open case, whose script opens a page in a tab of its own here too (view_case.py). The library's own view shows it smaller,
+    under signs in English of which one offers the picture to a website."""
+    pages = block_of(page_of(tmp_path)[0], "overview-case-pages")
+    assert (pages.allow_preview, pages.buttons) == (False, [])
 
 
-def test_the_results_stand_in_a_frame_of_about_ten_rows_and_the_open_one_is_marked():
-    """The frame and the mark of the pressed row are rules of this tab's own component: the classes of the finder's table stay in the
-    finder's block of style rules."""
-    css = look.OVERVIEW_CSS
-    assert re.search(r"(?m)^#overview-found-list \.ia-scroll \{ max-height: min\(480px, 62vh\);", css)
-    assert re.search(r"(?m)^#overview-found-list tbody tr\.ia-open td \{ background: var\(--ia-accent-tint\); \}", css)
-    assert ".ia-find" not in css
+def test_the_cases_found_scroll_in_their_table_and_their_columns_keep_their_width():
+    """The frame of the results is that of every table of the tab, and a long file name does not push the state out of view."""
+    assert rule(look.OVERVIEW_CSS, ".ia-ov-frame")["overflow"] == "auto"
+    assert rule(look.FIND_CSS, ".ia-find")["table-layout"] == "fixed"
+    assert rule(look.FIND_CSS, ".ia-find td")["overflow-wrap"] == "break-word"
+
+
+def test_the_case_file_scrolls_beside_the_documents_which_scroll_in_a_pane_of_their_own():
+    case = rule(look.FIND_CSS, "#overview-case")
+    assert '"body papers papers"' in case["grid-template-areas"] and case["grid-template-columns"].startswith("var(--ia-panel-w) ")
+    assert rule(look.FIND_CSS, ".ia-dossier-parts")["overflow"] == "auto"
+    pages = rule(look.FIND_CSS, "#overview-case-pages")
+    assert (pages["flex"], pages["min-height"]) == ("1 1 0", "0")

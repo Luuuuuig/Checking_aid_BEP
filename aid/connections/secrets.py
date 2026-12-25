@@ -11,7 +11,7 @@ a folder was made with is written in its file "backend" ("dpapi", "keychain", "l
 the folder takes that kind: a folder made plain stays plain, and a process that cannot use the kind recorded (a runner started
 without the desktop session whose keyring the page used) is refused with StoreRefused, a ValueError that says so, instead of
 reading a second, empty cache. On Windows the cache is encrypted for one Windows user: the review page and the runner must run as
-that same user.
+that same user. Within a process one thread at a time reads or writes the cache (_WholeCache).
 
 The store refuses a directory that lies inside a git work tree (the directory, or a folder above it, holds .git), so that a token
 can never be committed, with StoreRefused too. work_tree_refusal(directory) gives that refusal without making anything, so that the
@@ -104,7 +104,7 @@ class SecretStore:
         """The sign-in's persisted token cache: one per store, read again from its file whenever another process changed it."""
         with self._cache_lock:
             if self._cache is None:
-                self._cache = msal_extensions.PersistedTokenCache(self._cached)
+                self._cache = _WholeCache(self._cached)
             return self._cache
 
     def get(self, name: str) -> str | None:
@@ -168,6 +168,29 @@ class LazySecretStore:
             if self._store is None:
                 self._store = SecretStore(self.directory)
             return self._store
+
+
+class _WholeCache(msal_extensions.PersistedTokenCache):
+    """msal-extensions' token cache for a process with several threads. msal writes a sign-in in parts, each to the file, and a search
+    reads the file again when it changed: one that fell between two parts would leave this process with half a sign-in until the file
+    changed again, and the review page, whose timer asks who is signed in, would say that nobody is. Here a search waits until the
+    sign-in is written whole."""
+
+    def __init__(self, persistence):
+        super().__init__(persistence)
+        self._whole = threading.RLock()
+
+    def add(self, event, **kwargs):
+        with self._whole:
+            super().add(event, **kwargs)
+
+    def modify(self, credential_type, old_entry, new_key_value_pairs=None):
+        with self._whole:
+            super().modify(credential_type, old_entry, new_key_value_pairs)
+
+    def search(self, credential_type, **kwargs):
+        with self._whole:
+            return iter(list(super().search(credential_type, **kwargs)))
 
 
 class _OwnerOnlyFile(msal_extensions.FilePersistence):

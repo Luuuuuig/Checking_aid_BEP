@@ -125,8 +125,8 @@ def check_upload(browser, url, deps, stop_file):
     submit.click()
     expect(page.locator("#files-note")).to_contain_text("staat in de wachtrij")
     check_result(deps, stop_file)
-    page.locator("#files-refresh").click()
-    expect(page.locator("#files-table")).to_contain_text(f"Zaak geopend voor inkooporder {PO_NUMBER}")
+    page.locator("#files-refresh-press button").click()
+    expect(page.locator("#files-list")).to_contain_text(f"Zaak geopend voor inkooporder {PO_NUMBER}")
     page.close()
 
 
@@ -137,7 +137,6 @@ def open_case(page, url):
     expect(page.locator(".decision-row")).to_have_count(1)
     expect(page.locator(".ia-point-head")).to_contain_text("Prijs, regel 1")
     expect(page.locator(".ia-point-value strong")).to_have_text([str(price).replace(".", ",") for price in PRICES])
-    expect(page.locator("#review-next-point")).to_be_visible()
     expect(page.locator("#review-documents .doc-view")).to_have_count(2)
     page.wait_for_function("""() => Array.from(document.querySelectorAll('#review-documents .doc-view'))
         .every(frame => frame.querySelector('.gallery-item img')?.naturalWidth > 0)""")
@@ -176,6 +175,7 @@ def open_during_startup(page, url):
 def check_desktop(browser, url):
     page = browser.new_page(viewport={"width": 1366, "height": 768})
     open_during_startup(page, url)
+    expect(page.locator("#review-next-point")).to_be_hidden()  # the one open point is in view: the button would lead nowhere
     close = page.get_by_role("button", name="Zaak afsluiten", exact=True)
     for width, height in ((1366, 768), (1280, 720)):
         page.set_viewport_size({"width": width, "height": height})
@@ -185,14 +185,13 @@ def check_desktop(browser, url):
         expect(close).to_be_in_viewport()
         assert page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]") == [width, height]
         print(f"Correct review values, both highlights and close control visible at {width} x {height}")
-    page.locator("#review-next-point").press("Enter")
-    expect(page.locator(".ia-point-head")).to_be_focused()
     page.close()
 
 
 def check_narrow(browser, url):
     page = browser.new_page(viewport={"width": 683, "height": 384})
     open_case(page, url)
+    expect(page.locator("#review-next-point")).to_be_visible()  # the choice of the point lies under the foot of this low window
     evidence = page.get_by_role("button", name="Toon op documenten voor punt 1")
     evidence.evaluate("(el) => el.scrollIntoView({block: 'center', inline: 'nearest'})")
     evidence.click()
@@ -201,6 +200,10 @@ def check_narrow(browser, url):
     page.keyboard.press("Enter")
     expect(page.locator(".ia-point-head")).to_be_focused()
     print("Narrow evidence jump and keyboard return passed")
+    evidence.click()
+    page.locator("#review-next-point").press("Enter")
+    expect(page.locator(".ia-point-head")).to_be_focused()
+    print("The next open point is offered while it is out of view, and the keyboard goes to it")
     page.close()
 
 

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from email import message_from_bytes, policy
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 import requests
@@ -31,7 +32,10 @@ from aid.review.exact_settings import (EXPORT_FORM, MEANINGS, NO_COLUMN, SLOTS, 
                                        table_head)
 from aid.review import extras
 from aid.review.i18n import STRINGS
+from aid.review.layout import both
 from aid.review.page import COMPACT_GROUPS, NEW_SUPPLIER, build_app, import_gradio
+from aid.review.ready import limit_text
+from aid.review.rules_view import EXCEPTIONS, RULE_ROWS
 from aid.settings import Settings, SettingsInvalid, is_address, load_settings, read_settings, update_settings_file
 from aid.sources.mailbox import NOT_AN_EXPORT, scan_folder
 from aid.tests.conftest import SETTINGS, ReachedMicrosoft, deps, preprocess_file
@@ -64,7 +68,7 @@ def settings_file(tmp_path: Path, **values) -> Path:
 
 
 def local(utc: str, form: str = "%d-%m-%Y %H:%M") -> str:
-    """A time of Graph or of the state as the tab shows it: in the local time of the PC, in the form of "Postvak en AI", or another."""
+    """A time of Graph or of the state as the tab shows it: in the local time of the PC, in the form of "Postvak", or another."""
     return datetime.fromisoformat(utc).astimezone().strftime(form)
 
 
@@ -352,8 +356,8 @@ def test_a_store_the_pc_refuses_is_named_with_both_folders_and_what_to_do(tmp_pa
     """Finding 2 of the owner's test: a folder .git in the home folder made the PC refuse the store of the sign-in, and the tab said
     only that the store was refused. The tab now names the store's folder and the folder that holds .git, each as it is, and says
     what to do: before any press, on the line under the sign-in buttons (store_checked, when the page loads and when the part
-    opens), and at each of those buttons; the other buttons that need the sign-in point to that line ("Aanmelden kan niet: onder
-    stap 2, Aanmelden bij Microsoft, staat waarom."). The account line says "Niet aangemeld", so the sentence stands once, it
+    opens), and at each of those buttons; the other buttons that need the sign-in point to that line ("Aanmelden kan niet: bij
+    stap 2 staat waarom."), which is step 2 of "Documenten lezen" too. The account line says "Niet aangemeld", so the sentence stands once, it
     follows the language switch, and nothing is made in the refused folder. A store made by another Windows user is named with
     its folder, before any press as well (the page's account of the saved IDs made, as the account line makes it when the page
     loads) and at a press, and any other failure to make the account keeps the fixed line of before, under every button."""
@@ -379,8 +383,8 @@ def test_a_store_the_pc_refuses_is_named_with_both_folders_and_what_to_do(tmp_pa
              list(handler(page, "sign_in_copilot")(TENANT_ID, CLIENT_ID, "", "nl"))[-1][1], handler(page, "test_copilot")(TENANT_ID, CLIENT_ID, "nl")]
     see = nl["settings_store_refused_see"]
     assert notes == [git(nl)] * 3 + [see] * 4                                 # the sign-in buttons' line holds it, the others point there
-    assert (see, en["settings_store_refused_see"]) == ("Aanmelden kan niet: onder stap 2, Aanmelden bij Microsoft, staat waarom.",
-                                                       "Signing in is not possible: step 2, Sign in with Microsoft, says why.")
+    assert (see, en["settings_store_refused_see"]) == ("Aanmelden kan niet: bij stap 2 staat waarom.",
+                                                       "Signing in is not possible: step 2 says why.")
     before = path.read_bytes()
     assert handler(page, "save_reader")("llm", "nl") == ("parser", see) and path.read_bytes() == before
     assert handler(page, "sections_relabelled")("en")[5] == git(en) and handler(page, "store_checked")("en") == git(en)
@@ -490,7 +494,7 @@ def test_saving_on_the_tab_writes_the_settings_and_says_that_the_check_takes_the
     assert note == STRINGS["nl"]["settings_buyer_saved"] == "Opgeslagen. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut."
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert {key: saved[key] for key in SIX} == SIX and trigger == STRINGS["nl"]["settings_trigger_pending"]
-    assert ACCESS_TOKEN not in path.read_text(encoding="utf-8") and STRINGS["en"]["settings_buyer_saved"] == "Saved. The aid uses this from its next pass, within a minute."
+    assert ACCESS_TOKEN not in path.read_text(encoding="utf-8") and STRINGS["en"]["settings_buyer_saved"] == "Saved. The assistant uses this from its next pass, within a minute."
     assert "settings_saved" not in STRINGS["nl"] and "settings_saved" not in STRINGS["en"]      # one note for a save the runner takes over
     refused, _ = save(TENANT_ID, "not-a-guid-xyz", "", FOLDER, "auto", listed, "nl")
     assert refused == STRINGS["nl"]["settings_not_saved"].format(fields=STRINGS["nl"]["settings_client"]) and "not-a-guid-xyz" not in refused
@@ -654,9 +658,9 @@ def test_the_page_launches_with_a_local_look_that_names_no_outside_host(tmp_path
     """The review command launches the page with the look of aid/review/look.py, with a public link or without: a theme built in
     code (a theme's name would make the page library ask the Hub for it) with no stylesheet and no font file, as it names the PC's
     own fonts; style rules and a load script that hold no address; and no footer, whose links lead off the PC. The page itself is
-    built without any of them, which gr.Blocks would warn about, and no gr.HTML of the page holds an address in its head. The only
-    address in the theme's style is the name of the SVG namespace inside the page library's own pictures of a tick and a dot,
-    which a browser does not ask for."""
+    built without any of them, which gr.Blocks would warn about, and no gr.HTML of the page brings a head of its own. The only
+    address in the theme's style and in the style rules is the name of the SVG namespace, inside the page library's own pictures of a
+    tick and a dot and inside the pictures of the bar's tabs, which the rules hold whole; a browser does not ask for it."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out)
     for share in (False, True):
@@ -667,9 +671,10 @@ def test_the_page_launches_with_a_local_look_that_names_no_outside_host(tmp_path
                                                  "'Liberation Sans', sans-serif")
         css = theme._get_theme_css()
         assert "@import" not in css and "url(http" not in css and set(re.findall(r"https?://[^\s\"')]*", css)) <= {"http://www.w3.org/2000/svg"}
-        assert "http" not in options["css"] and "http" not in options["js"] and options["footer_links"] == []
-    heads = [block.head for block in page.blocks.values() if isinstance(block, gr.HTML) and block.head]
-    assert heads and [head for head in heads if "http" in head] == []          # the style rules of the hand tab and of the export part
+        rules = unquote(options["css"])
+        assert "@import" not in rules and "url(http" not in rules and set(re.findall(r"https?:[^\s\"')]*", rules)) <= {"http://www.w3.org/2000/svg"}
+        assert "http" not in options["js"] and options["footer_links"] == []
+    assert [block.elem_id for block in page.blocks.values() if isinstance(block, gr.HTML) and block.head] == []      # no part brings a head
     assert (page.theme, page.css, page.js, page.head) == (None, None, None, None)
     assert [getattr(page, f"_deprecated_{name}") for name in ("theme", "css", "css_paths", "js", "head", "head_paths")] == [None] * 6
 
@@ -685,14 +690,12 @@ def test_the_palette_meets_its_contrast_ratios():
     text += [(look.MUTED, ground) for ground in (*grounds, look.LINE)]          # help, meta, heads, a filled button not to press yet
     text += [(look.CONTROL, ground) for ground in (look.SURFACE, look.TINT)]                     # placeholders, in a field or a notice
     text += [(look.ACCENT, ground) for ground in (*grounds, look.ACCENT_TINT)]                                    # links
-    # the light top chrome: app title, inactive tabs, hovered tab, active tab pill, segmented language switch, and overflow button
-    text += [(look.INK, look.BAND), (look.MUTED, look.BAND), (look.INK, look.INK_HOVER), (look.ACCENT, look.ACCENT_TINT), (look.INK, look.SURFACE)]
+    text += [(ink, look.LIST_ACTIVE) for ink in (look.INK, look.MUTED, look.ACCENT)]                 # the chosen row of a list
     text += [(tone.text, tone.tint) for tone in look.TONES.values()] + [(look.TONES["done"].text, look.GROUND), (look.TONES["done"].text, look.SURFACE)]
     text += [(look.INK, tone.tint) for tone in look.TONES.values()]                                     # a notice in a tone
     problem = look.TONES["problem"]
     text += [(problem.mark, look.SURFACE)]                                       # the words of a button that takes something away
     marks = [(edge, ground) for edge in (look.CONTROL, look.ACCENT) for ground in grounds]               # a control's edge, the focus ring
-    marks += [(look.ACCENT, look.BAND), (look.CONTROL, look.BAND)]               # the focus ring on the top bar, the edge of its "..." press
     marks += [(tone.mark, tone.tint) for tone in look.TONES.values()] + [(problem.mark, look.SURFACE)]
     assert [pair for pair in text if contrast(*pair) < 4.5] == [] and [pair for pair in marks if contrast(*pair) < 3] == []
     placed = {"body_background_fill": look.GROUND, "background_fill_primary": look.SURFACE, "background_fill_secondary": look.SURFACE_2,
@@ -705,13 +708,14 @@ def test_the_palette_meets_its_contrast_ratios():
               "button_secondary_background_fill_hover": look.SURFACE_2, "button_secondary_text_color": look.INK,
               "color_accent": look.ACCENT, "link_text_color": look.ACCENT, "input_border_color_focus": look.ACCENT,
               "checkbox_label_border_color_selected": look.ACCENT, "checkbox_label_background_fill_selected": look.ACCENT_TINT,
-              "checkbox_background_color_selected": look.INK, "block_border_color": look.LINE, "table_border_color": look.LINE,
+              "checkbox_background_color_selected": look.ACCENT, "checkbox_border_color_selected": look.ACCENT,
+              "block_border_color": look.LINE, "table_border_color": look.LINE,
               "button_cancel_text_color": problem.mark, "button_cancel_border_color": problem.mark, "error_text_color": problem.text,
               "error_background_fill": problem.tint}
     theme = look.page_theme(import_gradio())
     assert {name: getattr(theme, name) for name in placed} == placed
-    tokens = {look.GROUND, look.SURFACE, look.SURFACE_2, look.TINT, look.INK, look.INK_HOVER, look.MUTED, look.CONTROL, look.LINE,
-              look.LINE_STRONG, look.ACCENT, look.ACCENT_HOVER, look.ACCENT_TINT, look.BAND, *[colour for tone in look.TONES.values() for colour in tone]}
+    tokens = {look.GROUND, look.SURFACE, look.SURFACE_2, look.TINT, look.INK, look.MUTED, look.CONTROL, look.LINE,
+              look.LINE_STRONG, look.ACCENT, look.ACCENT_HOVER, look.ACCENT_TINT, look.LIST_ACTIVE, *[colour for tone in look.TONES.values() for colour in tone]}
     assert set(re.findall(r"#[0-9A-Fa-f]{6}\b", look.PAGE_CSS)) <= tokens
 
 
@@ -733,10 +737,9 @@ def test_a_dropdown_has_the_edge_of_a_field():
 def test_running_text_has_the_line_of_the_type_scale():
     """Spec 3.2: every sentence the buyer reads stands at 16/24. The page library sets a paragraph of a Markdown at its own line of
     1.625 (26 px at 16 px), over the line that a block's rules give its text, so the style rules give a paragraph the scale's 24 px;
-    the meta lines of a decision row (13/18) and the note of a row (14/20) keep their own, by rules that weigh more."""
+    the note of a row (14/20) keeps its own, by a rule that weighs more."""
     from aid.review import look
     assert ".prose p { line-height: 24px; }" in look.PAGE_CSS
-    assert f".block.decision-what .prose p:nth-of-type(n+3) {{ font-size: 13px; line-height: 18px; color: {look.MUTED}; }}" in look.PAGE_CSS
     assert ".block.row-note .prose, .block.row-note .prose * { font-size: 14px; line-height: 20px;" in look.PAGE_CSS
 
 
@@ -763,57 +766,16 @@ def test_the_page_stays_light_in_dark_mode():
     assert light and dark == light
 
 
-def test_the_head_band_carries_the_name_the_language_switch_and_the_tabs_as_pills():
-    """The unified light desktop top bar (BAND, white chrome with a hairline rule below) carries the tool's name in ink and the
-    language switch as a segmented pill control on SURFACE_2, with the page's tabs integrated below it as calm pills (accent tint
-    for the active tab). The chrome extends edge-to-edge by a border image without clip-path or overflow: hidden, so at 200 percent
-    zoom (683 px) the overflow "..." menu still opens cleanly over the page. Every text and control on the top bar stands at least
-    4.5:1 against it."""
+def test_notices_and_table_heads_stand_on_a_tint_and_one_button_of_a_view_is_filled():
+    """The page's daylight canvas is GROUND (#F5F5F7), on which ink and the edges of controls keep their contrast. No part of a tab lies
+    on a card any more (round 3). Notices and table headers use TINT; the one filled button of a view uses ACCENT."""
     from aid.review import look
     css = look.PAGE_CSS
-    band = f"border-image: linear-gradient({look.BAND}, {look.BAND}) fill 0 //"
-    assert look.BAND == look.SURFACE
-    for rule in (f"#page-head {{ align-items: center; padding: 10px 0 4px; {band} 100vmax 100vmax 16px; }}",
-                 f".prose h1 {{ font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; color: {look.INK}; letter-spacing: -0.025em; }}",
-                 f".block.language-switch .wrap {{ flex-wrap: nowrap; gap: 2px; padding: 3px; background: {look.SURFACE_2}; border-radius: 999px; }}",
-                 f".page-tabs > .tab-wrapper {{ height: auto; margin-top: -8px; padding: 4px 0 12px; border-bottom: 1px solid {look.LINE}; {band} 0 100vmax; }}",
-                 ".page-tabs > .tab-wrapper > .tab-container { height: auto; gap: 4px; overflow: visible; }",
-                 f'.page-tabs > .tab-wrapper > .tab-container [role="tab"] {{ height: 34px; padding: 0 14px; border-radius: 999px; '
-                 f"font-size: 14px; color: {look.MUTED}; }}",
-                 f'.page-tabs > .tab-wrapper > .tab-container [role="tab"]:hover:not([aria-selected="true"]) {{ background: {look.INK_HOVER}; '
-                 f"color: {look.INK}; }}",
-                 f'.page-tabs > .tab-wrapper > .tab-container [role="tab"][aria-selected="true"] {{ background: {look.ACCENT_TINT}; color: {look.ACCENT}; font-weight: 600; }}',
-                 f".page-tabs > .tab-wrapper > .overflow-menu > button {{ min-width: 44px; min-height: 34px; color: {look.INK}; "
-                 f"background: {look.SURFACE}; border-color: {look.CONTROL}; border-radius: 999px; }}"):
-        assert rule in css, rule
-    rules = [rule for rule in css.splitlines() if "{" in rule]
-    assert [rule for rule in rules if "clip-path" in rule or "overflow: hidden" in rule] == []
-    assert [rule for rule in css.splitlines() if "page-tabs" in rule and ":focus-visible" in rule and f"outline-color: {look.ACCENT}" in rule]
-    on_band = [look.INK, look.MUTED, look.ACCENT]
-    assert [colour for colour in on_band if contrast(colour, look.BAND) < 4.5] == []
-    assert contrast(look.INK, look.INK_HOVER) >= 4.5 and contrast(look.ACCENT, look.ACCENT_TINT) >= 4.5
-
-
-def test_the_parts_of_each_tab_lie_on_white_cards_on_a_grey_ground():
-    """The page's daylight canvas is GROUND (#F5F5F7), and the workspace sections lie on crisp white cards with a hairline edge,
-    12 px corners and a subtle layered shadow: the unified status bar (including its action button), the decisions and evidence of
-    a case, the list of In Exact invoeren, the parts of Prijslijst and Bestanden and each section of Instellingen. Notices and
-    table headers use TINT; the one filled button of a view uses ACCENT; and the five Prijslijst column fields stay clear of the
-    dropdown arrow."""
-    from aid.review import look
-    css = look.PAGE_CSS
-    cards = ("#review-strip-row", "#review-case", "#review-evidence", ".form:has(> #hand-rows)", "#pricelist-body",
-             ".column:has(> #files-title)", "#settings-sections > .tabitem")
-    assert (f"{', '.join(cards)} {{ background: {look.SURFACE}; border: 1px solid {look.LINE}; border-radius: 12px; "
-            f"box-shadow: {look.CARD_SHADOW}; }}") in css
     assert look.GROUND != look.SURFACE and contrast(look.INK, look.GROUND) >= 4.5 and contrast(look.CONTROL, look.GROUND) >= 3
-    assert ".block.notice, #pricelist-notice { background: " + look.TINT in css and look.TINT not in (look.GROUND, look.SURFACE)
+    assert ".block.notice { background: " + look.TINT in css and look.TINT not in (look.GROUND, look.SURFACE)
     assert f".table-container .header-cell {{ font-weight: 600; color: {look.MUTED}; background-color: {look.TINT} !important; }}" in css
-    assert f"#review-all-table th {{ font-weight: 600; color: {look.MUTED}; border-bottom-color: {look.LINE_STRONG}; background: {look.TINT}; }}" in css
     assert [rule for rule in css.splitlines() if "!important" in rule and "{" in rule and "header-cell" not in rule and "transition: none" not in rule] == []
     assert f"button.primary:disabled {{ background: {look.LINE}; border-color: {look.LINE}; color: {look.MUTED}; opacity: 1; }}" in css
-    columns = ", ".join(f"#pricelist-column-{column} input" for column in ("item_code", "price", "basis", "valid_from", "valid_to"))
-    assert f"{columns} {{ padding-right: 28px; text-overflow: ellipsis; }}" in css
     theme = look.page_theme(import_gradio())
     assert (theme.body_background_fill, theme.button_primary_background_fill, theme.button_primary_background_fill_hover) == (
         look.GROUND, look.ACCENT, look.ACCENT_HOVER)
@@ -850,9 +812,10 @@ def test_the_head_names_the_tool_and_keeps_the_label_of_the_language_switch_for_
 
 def test_a_number_or_a_time_of_the_rules_stands_in_a_short_field(tmp_path, madeup_out):
     """The fields of "Uw regels" that hold a percentage, an amount, a number of days or of cases, or the time of the digest have the
-    class short-field, which the style rules of aid/review/look.py keep at most 16 rem wide; the name, the two addresses and the own
-    addresses of the test mode keep the width of the section."""
+    class of a number or of an amount (ia-inline of aid/review/layout.py), which keeps them as short as what they hold; the name and
+    the addresses are longer."""
     from aid.review import look
+    from aid.tests.css_rules import rule
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out)
     nl = STRINGS["nl"]
@@ -861,15 +824,17 @@ def test_a_number_or_a_time_of_the_rules_stands_in_a_short_field(tmp_path, madeu
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
     fields = [block for block in inside(section(page, "regels")) if isinstance(block, gr.Textbox)]
     short = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "digest_time")
-    assert [block.label for block in fields if "short-field" in (block.elem_classes or [])] == [nl[f"settings_field:{field}"] for field in short]
-    assert len(fields) == 10 and ".block.short-field textarea, .block.short-field input { max-width: 16rem; }" in look.PAGE_CSS
+    assert [block.label for block in fields if {"is-number", "is-amount"} & set(block.elem_classes)] == [nl[f"settings_field:{field}"] for field in short]
+    assert len(fields) == 10 and all(block.elem_classes[0] == "ia-inline" for block in fields)
+    for width, pixels in (("is-number", 58), ("is-amount", 72)):
+        assert rule(look.PAGE_CSS, f".ia-inline.{width}")["width"] == f"{pixels}px", width
 
 
 def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     """B2.4 of the redesign: in each section of "Instellingen" the headings the page shows follow its one h1, the tool's name in the
-    head of the page, without skipping a level. The four groups of "Uw regels", the state of the mailbox and the five steps of
-    "Postvak en AI" are h2, and "Microsoft 365 Copilot" inside step 5 is an h3, as are the blocks of Azure OpenAI and Foundry after it
-    (26 November). "Leveranciers" shows no heading, as the section's
+    head of the page, without skipping a level. The four groups of "Uw regels" are h2. "Postvak" and
+    "Documenten lezen" draw their headings in HTML since round 3 of the redesign (test_view_settings.py holds them), so what stands
+    in Markdown there is hidden carriers only. "Leveranciers" shows no heading, as the section's
     label names it and its own "### Leveranciers" stays hidden, and "Stand van de assistent" has none. "Koppeling met Exact", the
     part for the installation, keeps its h3 headings for now. The other four tabs, "Beoordelen" with a case chosen among them, have
     a test of their own in test_hand_tab.py."""
@@ -877,29 +842,26 @@ def test_each_tab_has_its_headings_in_order(tmp_path, madeup_out):
     path, page, made = tab(tmp_path, madeup_out)
     nl = STRINGS["nl"]
     [sections] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and block.elem_id == "settings-sections"]
-    assert [child.id for child in sections.children] == ["regels", "leveranciers", "koppelingen", "exact", "extras", "assistent"]
-    shown = {child.id: shown_headings(child) for child in sections.children}
-    # round 2, Task 4 (Instellingen compact): the rules stand under three headings; the four of today stay as hidden carriers
+    assert [child.id for child in sections.children] == list(SECTIONS)
+    shown = {child.id: shown_headings(child) for child in sections.children if child.id not in ("koppelingen", "lezen")}
+    # the rules stand under three headings of HTML (aid/tests/test_view_rules.py), whose words before stay as hidden carriers
     assert shown["regels"] == [f"## {nl[f'compact_group:{group}']}" for group in ("handle", "messages", "digest")]
     assert shown["leveranciers"] == []
-    # the set-up work of 22 December 2026: the self-test and "Hulp nodig?" in "Stand van de assistent", and the rows of "Extra functies" under
-    # six headings (those of the settings that the class has)
-    assert shown.pop("assistent") == [f"### {nl['selftest_title']}", f"### {nl['support_title']}"]
-    assert shown.pop("extras") == [f"### {nl['advised_title']}"] + [f"### {nl[f'extra_group:{group}']}" for group in ("read", "compare", "decide", "messages", "exact", "warn")
+    # "Stand van de assistent" shows the one heading "Hulp", drawn as HTML (aid/tests/test_state_section.py), and keeps the two of the set-up
+    # work of 22 December 2026 as hidden carriers; that work has the rows of "Extra functies" under six headings in both languages (those of
+    # the settings that the class has)
+    assert shown.pop("assistent") == [f"### {nl['support_title']}", f"### {nl['selftest_title']}"]
+    assert shown.pop("extras") == [f'### <span class="ia-both">{both(f"extra_group:{group}")}</span>' for group in ("read", "compare", "decide", "messages", "exact", "warn")
                                    if group in {extra.group for extra in extras.present()}]
-    # the settings redesign (Task 5): the five steps are folds whose labels carry their titles, and the first status row tells the
-    # state of the mailbox; their headings of today stay as hidden carriers, under the one heading "Inrichting"
-    assert shown["koppelingen"] == [f"## {nl['mailbox_setup']}",
-                                    f"### {nl['settings_ai']}", f"### {nl['settings_reader:azure_openai']}", f"### {nl['settings_reader:foundry']}"]
     exact = shown.pop("exact")
     assert exact and all(heading.startswith("### ") for heading in exact)          # the part for the installation, to align later
     assert {name: skipped_headings(headings) for name, headings in shown.items()} == dict.fromkeys(shown, [])
 
 
 def test_the_extension_code_is_shown_on_the_local_page_only(tmp_path, madeup_out):
-    """The code the browser extension sends (capture_token) is one line inside the section "Postvak en AI" that cannot be edited,
-    with a button to copy it, filled from the settings file when the page loads: on the page of this PC only, not on a public link
-    and not on a page without its settings file."""
+    """The code the browser extension sends (capture_token) is one line inside the section "Postvak" that cannot be edited, with a
+    button to copy it (code_html of aid/review/mail_ai.py; the field of before is its hidden carrier), filled from the settings file
+    when the page loads: on the page of this PC only, not on a public link and not on a page without its settings file."""
     gr = import_gradio()
     nl, en = STRINGS["nl"], STRINGS["en"]
     assert (nl["settings_extension_code"], en["settings_extension_code"]) == ("Code voor de uitbreiding in de browser", "Code for the browser extension")
@@ -936,31 +898,32 @@ def test_switching_the_language_relabels_the_tab_and_clears_its_note(tmp_path, m
     assert shown[0] == STRINGS["en"]["settings_intro"] and shown[1]["label"] == "Directory (tenant) ID" and shown[-1] == ""
 
 
-def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_path, madeup_out):
-    """Finding 1 of the owner's test: the answer of a sign-in stood at the end of the part, 618 px under its buttons. The part
-    "Postvak en AI" now reads as the state first and then five numbered steps, and each group of buttons answers on a line of its
-    own, the next block after the group: the three sign-in buttons on settings-sign-note (the waiting line, the code and the
-    address, a refusal, "Afgemeld." and the folders listed), "Mappen ophalen" and "Verbinding testen" on settings-folder-note,
-    "Postvak opslaan", the one filled button of the part, on the note right after it, the choice of the reader on
-    settings-reader-note right after its radio, and the two Copilot buttons on the line under them. Selecting the part's section
-    reads the account and the state of the mailbox again, and the language switch relabels the steps and empties the new answer
-    lines."""
+def test_each_group_of_buttons_of_the_connections_answers_in_its_own_step(tmp_path, madeup_out):
+    """Finding 1 of the owner's test: the answer of a sign-in stood at the end of the part, 618 px under its buttons. Since round 3 of
+    the redesign (design of 22 December 2026, sections 6.1 and 6.2) the buttons of before are hidden carriers, which the page's own
+    buttons press, and each answer stands at the end of the step that holds those: the three sign-in buttons on settings-sign-note
+    (the waiting line, the code and the address, a refusal, "Afgemeld." and the folders listed), "Mappen ophalen" and "Verbinding
+    testen" on settings-folder-note, "Postvak opslaan" on the note after it, the two buttons of a service on the line of its step, the
+    sign-in for Copilot and its test on the line under that step, and the choice of the reader on settings-reader-note under the last
+    one. Selecting the section "Postvak" reads the account and the state of the mailbox again, and the language switch relabels the
+    steps of before and empties the answer lines."""
     gr = import_gradio()
     session = FakeSession({("GET", f"{GRAPH}/me/mailFolders?$top=100"): FOLDERS})
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=session, **SIX)
     nl, en = STRINGS["nl"], STRINGS["en"]
-    connections = section(page, "koppelingen")
 
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
+    blocks = [*inside(section(page, "koppelingen")), *inside(section(page, "lezen"))]
+    with_id = {block.elem_id: block for block in blocks if getattr(block, "elem_id", None)}
 
     def bound(fn_name: str):
         [found] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == fn_name]
         return found
 
     opened = bound("settings_opened")
-    roles = {id(opened.outputs[5]): "account", id(opened.outputs[6]): "trigger", id(bound("save_settings").outputs[0]): "save note",
-             id(bound("test_copilot").outputs[0]): "copilot note"}           # the lines of before, which have no id of their own
+    save_note, copilot_note = bound("save_settings").outputs[0], bound("test_copilot").outputs[0]     # two lines without an id of their own
+    roles = {id(opened.outputs[5]): "account", id(opened.outputs[6]): "trigger", id(save_note): "save note", id(copilot_note): "copilot note"}
 
     def name(block) -> str:
         """A block as the buyer sees it: a line by its role or its id, a heading or a text by itself, a button by its text."""
@@ -975,93 +938,55 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
     def triggers(f) -> list:
         return sorted((name(page.blocks[block]) if block != page._id else "page", event) for block, event in f.targets)
 
-    def after(block):
-        """The next block after this one, in the same row or part; a field the page library holds in a form of its own is taken with
-        that form."""
-        while type(block.parent).__name__ == "Form":
-            block = block.parent
-        siblings = block.parent.children
-        return siblings[siblings.index(block) + 1]
-
     steps = [f"## {nl[f'mail_step:{step}']}" for step in ("ids", "sign_in", "mailbox", "send", "read")]
     assert steps == ["## 1. Gegevens van de app-registratie", "## 2. Aanmelden bij Microsoft", "## 3. Map van het postvak", "## 4. Verzenden",
                      "## 5. Documenten lezen"]
-    order = [name(block) for block in inside(connections) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Dropdown, gr.Radio, gr.Button))]
-    # the settings redesign (Task 5): the introduction, the status rows (HTML, not listed), today's line of the state as a hidden
-    # carrier, the heading "Inrichting", then the steps as folds (their headings hidden carriers), the signed-in account in step 2
-    # above its buttons, "Postvak opslaan" with its answer in a save bar under step 4
-    assert order == [nl["settings_intro"], f"## {nl['settings_trigger']}", "trigger", "mailbox-setup",
-                     steps[0], nl["settings_tenant"], nl["settings_client"],
-                     steps[1], "account", nl["settings_browser_note"], f"button {nl['settings_sign_in']}", f"button {nl['settings_sign_in_code']}",
-                     f"button {nl['settings_sign_out']}", "settings-sign-note",
-                     steps[2], nl["settings_mailbox"], nl["settings_folder"], f"button {nl['settings_folders']}", nl["settings_order_folder"],
-                     f"button {nl['settings_test']}", "settings-folder-note",
-                     steps[3], nl["settings_send_via"], f"button {nl['settings_save']}", "save note",
-                     steps[4], "settings-reader-state", nl["settings_ai_reader"], "settings-reader-note", f"### {nl['settings_ai']}",
-                     nl["settings_ai_needs"],
-                     f"button {nl['settings_ai_sign_in']}", f"button {nl['settings_ai_test']}", "copilot note",
-                     *[block for value, fields in (("azure_openai", ("azure_openai_endpoint", "azure_openai_deployment")),
-                                                   ("foundry", ("foundry_resource", "foundry_base_url", "foundry_deployment")))
-                       for block in (f"### {nl[f'settings_reader:{value}']}", nl["settings_ai_service_help"],
-                                     *[nl[f"settings_ai_field:{field}"] for field in fields], nl["settings_ai_field:key"],
-                                     f"settings-{value}-key-line", f"button {nl[f'settings_ai_save:{value}']}",
-                                     f"button {nl['settings_ai_key_remove']}", f"settings-{value}-note")],
-                     nl["settings_extension_code"]]
     assert (nl["settings_trigger"], nl["settings_save"], nl["settings_ai"]) == ("Stand van het postvak", "Postvak opslaan", "Microsoft 365 Copilot")
-    filled = [block.value for block in inside(connections) if isinstance(block, gr.Button) and block.variant == "primary"]
-    assert filled == [nl["settings_save"]]                                           # the one filled button of the part
-    # each group of buttons and the line right under it
-    lines = {block.elem_id: block for block in inside(connections) if isinstance(block, gr.Markdown) and block.elem_id}
-    [sign_in_row, copilot_row, azure_row, foundry_row] = [block for block in inside(connections) if isinstance(block, gr.Row) and all(
-        isinstance(child, gr.Button) for child in block.children)]
-    for row, value in ((azure_row, "azure_openai"), (foundry_row, "foundry")):     # a block's two buttons answer on its own line
-        assert [name(child) for child in row.children] == [f"button {nl[f'settings_ai_save:{value}']}", f"button {nl['settings_ai_key_remove']}"]
-        assert after(row) is lines[f"settings-{value}-note"]
+    # each answer ends its step, after the fields and the buttons of that step
+    assert with_id["mail-stair-signed"].children[-1] is with_id["settings-sign-note"]
+    assert with_id["mail-stair-box"].children[-2:] == [with_id["settings-folder-note"], save_note]
+    for value in SERVICES:
+        shown = [block for block in with_id[f"read-stair-{value}"].children if "ia-hidden-carrier" not in (block.elem_classes or [])]
+        assert shown[-1] is with_id[f"settings-{value}-note"], value
+    ways = with_id["read-stair-signed"].parent.children
+    assert ways[ways.index(with_id["read-stair-signed"]) + 1] is copilot_note
+    assert ways[ways.index(with_id["read-stair-swap"]) + 1:] == [with_id["settings-reader-note"]]
+    answers = [with_id["settings-sign-note"], with_id["settings-folder-note"], with_id["settings-reader-note"], save_note, copilot_note,
+               *[with_id[f"settings-{value}-note"] for value in SERVICES]]
+    assert [line.elem_classes[0] for line in answers] == ["answer"] * 7 and [line.value for line in answers] == [""] * 7
+    # what each press writes
+    for value in SERVICES:
         assert [name(output) for output in bound(f"save_{value}").outputs] == [nl["settings_ai_field:key"], f"settings-{value}-key-line",
                                                                                f"settings-{value}-note"]
         assert [name(output) for output in bound(f"remove_{value}_key").outputs] == [f"settings-{value}-key-line", f"settings-{value}-note",
                                                                                      nl["settings_ai_reader"], "settings-reader-state",
                                                                                      "settings-reader-note"]
-    assert [name(child) for child in sign_in_row.children] == [f"button {nl[key]}" for key in ("settings_sign_in", "settings_sign_in_code",
-                                                                                                "settings_sign_out")]
-    assert after(sign_in_row) is lines["settings-sign-note"] and name(after(copilot_row)) == "copilot note"
     for fn_name in ("sign_in_browser", "sign_in_code", "sign_out"):
         assert [name(output) for output in bound(fn_name).outputs] == ["account", nl["settings_folder"], "State", "settings-sign-note",
                                                                        nl["settings_order_folder"]], fn_name
-    [test_button, save_button] = [block for block in inside(connections) if name(block) in (f"button {nl['settings_test']}", f"button {nl['settings_save']}")]
-    assert after(test_button) is lines["settings-folder-note"] and name(after(save_button)) == "save note"
     assert [name(output) for output in bound("load_folders").outputs] == [nl["settings_folder"], "State", "settings-folder-note",
                                                                           nl["settings_order_folder"]]
     assert [name(output) for output in bound("check_connection").outputs] == ["settings-folder-note"]
     assert [name(output) for output in bound("save_settings").outputs] == ["save note", "trigger"]
+    assert [name(output) for output in bound("save_reader").outputs] == [nl["settings_ai_reader"], "settings-reader-note"]
     # the folder for purchase orders goes to the test and the save as their last input, to the language switch after the folders
     # listed, and the page's load fills it last; a click that lost it would save the folder for orders empty
     assert [name(block) for block in bound("save_settings").inputs][-1:] == [nl["settings_order_folder"]]
     assert [name(block) for block in bound("check_connection").inputs][-1:] == [nl["settings_order_folder"]]
     assert [name(block) for block in bound("settings_relabel").inputs][-2:] == ["State", nl["settings_order_folder"]]
     assert name(bound("settings_opened").outputs[-1]) == nl["settings_order_folder"]
-    [reader] = [block for block in inside(connections) if isinstance(block, gr.Radio) and block.label == nl["settings_ai_reader"]]
-    assert after(reader) is lines["settings-reader-note"]
-    # the review's page-9: the full address of Foundry, whose label and example are long, stands on a row of its own, so that at
-    # 1366 by 768 neither breaks inside a word; the fields of Azure OpenAI share one row
-    boxes = {block.elem_id: block for block in inside(connections) if isinstance(block, gr.Textbox) and block.elem_id}
-
-    def row_of(field: str):
-        """The row that holds the field's box (the page library puts the boxes of a row in a form of its own inside it)."""
-        block = boxes[f"settings-{field}"].parent
-        while not isinstance(block, gr.Row):
-            block = block.parent
-        return block
+    # the review's page-9: the full address of Foundry, whose example is long, stands on a row of its own, so that at 1366 by 768 it
+    # does not break inside a word; the fields of Azure OpenAI share one row, and so do the name and the deployment of Foundry
 
     def in_row(field: str) -> list[str]:
-        return [block.elem_id for block in inside(row_of(field)) if isinstance(block, gr.Textbox)]
+        """The fields in the row of this one (the page library puts the boxes of a row in a form of its own inside it)."""
+        block = with_id[f"settings-{field}"].parent
+        while not isinstance(block, gr.Row):
+            block = block.parent
+        return [found.elem_id for found in inside(block) if isinstance(found, gr.Textbox)]
     assert in_row("foundry_base_url") == ["settings-foundry_base_url"]
     assert in_row("azure_openai_endpoint") == ["settings-azure_openai_endpoint", "settings-azure_openai_deployment"]
-    assert row_of("foundry_resource") is not row_of("foundry_base_url") and row_of("foundry_base_url") is not row_of("foundry_deployment")
-    assert [name(output) for output in bound("save_reader").outputs] == [nl["settings_ai_reader"], "settings-reader-note"]
-    answers = [lines["settings-sign-note"], lines["settings-folder-note"], lines["settings-reader-note"], after(save_button), after(copilot_row),
-               lines["settings-azure_openai-note"], lines["settings-foundry-note"]]
-    assert [line.elem_classes for line in answers] == [["answer"]] * 7 and [line.value for line in answers] == [""] * 7
+    assert in_row("foundry_resource") == ["settings-foundry_resource", "settings-foundry_deployment"]
     waiting, signed = list(handler(page, "sign_in_browser")(TENANT_ID, CLIENT_ID, "", "nl"))
     assert (waiting[3], signed[3]) == (nl["settings_waiting"], nl["settings_folders_loaded"].format(count=2))
     # selecting the part's section reads the account and the state of the mailbox again, and the line under the sign-in buttons
@@ -1080,7 +1005,7 @@ def test_each_group_of_buttons_of_the_connections_answers_right_under_it(tmp_pat
         since=local("2026-11-12T08:00:00+00:00"), last=local("2026-11-12T09:15:00+00:00"), saved=3))
     assert checked.fn("nl") == {"__type__": "update"}          # a store the PC takes: the line keeps the answer it holds
     # the language switch: the five steps in the other language, the new answer lines emptied (its other outputs are the sections
-    # it relabels, which test_the_settings_tab_has_five_sections holds)
+    # it relabels, which test_the_settings_tab_has_seven_sections holds)
     relabelled = bound("sections_relabelled")
     assert triggers(relabelled) == [(nl["language"], "change")] and relabelled.show_progress == "hidden"
     assert [name(block) for block in relabelled.outputs[:8]] == [*steps, "settings-sign-note", "settings-folder-note", "settings-reader-note"]
@@ -1106,11 +1031,11 @@ def test_the_two_languages_have_the_same_strings_for_the_tab():
     assert STRINGS["nl"]["settings_ids_needed"] == "Vul eerst een geldige map-id (tenant) en toepassings-id (client) in."
 
 
-# --- the five sections of the tab, and the state of the assistant (findings 7 and 8 of the owner's test) ---
+# --- the seven sections of the tab, and the state of the assistant (findings 7 and 8 of the owner's test) ---
 
 # Each section of the tab by its id, in the order of the page, with the key of its label.
 SECTIONS = {"regels": "settings_section:rules", "leveranciers": "settings_section:suppliers", "koppelingen": "settings_connections",
-            "exact": "exact_title", "extras": "settings_section:extras", "assistent": "settings_section:assistant"}
+            "lezen": "settings_section:reading", "exact": "exact_title", "extras": "settings_section:extras", "assistent": "settings_section:assistant"}
 # Each save of the tab by its handler, with the key of its button's text.
 SAVES = {"save_buyer": "settings_buyer_save", "save_supplier": "settings_supplier_save", "save_settings": "settings_save",
          "exact_saved": "exact_save", "exact_numbers_saved": "exact_po_number_save", "export_saved": "exact_export_save",
@@ -1118,15 +1043,16 @@ SAVES = {"save_buyer": "settings_buyer_save", "save_supplier": "settings_supplie
          "save_foundry": "settings_ai_save:foundry"}
 
 
-def test_the_settings_tab_has_six_sections(tmp_path, madeup_out):
+def test_the_settings_tab_has_seven_sections(tmp_path, madeup_out):
     """Finding 7 of the owner's test: the tab was one long page, the buyer's rules and the suppliers on top and two folds under
-    them. Under the line of a settings file that cannot be read, which stays its first block, the tab now holds five sections in a
+    them. Under the line of a settings file that cannot be read, which stays its first block, the tab now holds seven sections in a
     gr.Tabs of its own, settings-sections, the buyer's things first and the installer's after: "Uw regels" (chosen when the page
-    opens), "Leveranciers", "Postvak en AI", "Koppeling met Exact" (the block of before, with its id) and "Stand van de assistent".
-    Each part stands in its section, and no fold is left but the five steps of "Postvak en AI" (the settings redesign of 3 December
-    2026 reverses that rule for them). The language switch relabels the three new sections
-    (sections_relabelled), while the other two keep their own relabel, and selecting "Postvak en AI" reads its state again, as
-    opening its fold did. On a public link and without a settings file the tab shows its one line and nothing else."""
+    opens), "Leveranciers", "Postvak", "Documenten lezen", "Koppeling met Exact" (the block of before, with its id), "Extra functies" and
+    "Stand van de assistent"; round 3 of the redesign (design of 22 December 2026, section 6) made two of "Postvak en AI". Each part stands in its
+    section, and no fold is left that the buyer sees: the five of the steps of before are hidden carriers. The language switch relabels
+    "Uw regels", "Leveranciers" and "Stand van de assistent" (sections_relabelled), while the others have a relabel of their own, and
+    selecting "Postvak" reads its state again, as opening its fold did. On a public link and without a settings file the tab shows its
+    one line and nothing else."""
     gr = import_gradio()
     shared = tab(tmp_path / "share", madeup_out, share=True, **BUYER)[1]
     without = build_app(deps(tmp_path / "nofile", madeup_out))
@@ -1139,9 +1065,9 @@ def test_the_settings_tab_has_six_sections(tmp_path, madeup_out):
     assert isinstance(sections, gr.Tabs) and (sections.elem_id, sections.selected) == ("settings-sections", "regels")
     assert [(child.id, child.label) for child in sections.children] == [(tab_id, nl[key]) for tab_id, key in SECTIONS.items()]
     assert all(isinstance(child, gr.Tab) for child in sections.children) and section(page, "exact").elem_id == "exact-block"
-    assert [nl[key] for key in SECTIONS.values()] == ["Uw regels", "Leveranciers", "Postvak en AI", "Koppeling met Exact", "Extra functies",
+    assert [nl[key] for key in SECTIONS.values()] == ["Uw regels", "Leveranciers", "Postvak", "Documenten lezen", "Koppeling met Exact", "Extra functies",
                                                       "Stand van de assistent"]
-    assert [en[key] for key in SECTIONS.values()] == ["Your rules", "Suppliers", "Mailbox and AI", "Connection to Exact", "Extra functions",
+    assert [en[key] for key in SECTIONS.values()] == ["Your rules", "Suppliers", "Mailbox", "Reading documents", "Connection to Exact", "Extra functions",
                                                       "The assistant's state"]
 
     def inside(block) -> list:
@@ -1155,14 +1081,18 @@ def test_the_settings_tab_has_six_sections(tmp_path, madeup_out):
     suppliers = {nl["settings_supplier_choice"], nl["settings_supplier_name"], nl["settings_supplier_review"], "settings-supplier-note"}
     assert rules <= held_in("regels") and suppliers <= held_in("leveranciers")
     assert not rules & held_in("leveranciers") and not suppliers & held_in("regels")
-    assert {nl["settings_tenant"], nl["settings_folder"], nl["settings_ai_reader"], nl["settings_extension_code"]} <= held_in("koppelingen")
+    mailbox = {nl["settings_mailbox"], nl["settings_folder"], nl["settings_order_folder"], nl["settings_send_via"], nl["settings_extension_code"]}
+    reading = {nl["settings_ai_reader"], nl["settings_template_first"], nl["settings_ai_field:azure_openai_endpoint"], nl["settings_ai_field:foundry_resource"]}
+    assert mailbox <= held_in("koppelingen") and not mailbox & held_in("lezen")
+    assert reading <= held_in("lezen") and not reading & held_in("koppelingen")
+    assert {nl["settings_tenant"], nl["settings_client"]} <= held_in("koppelingen") & held_in("lezen")          # step 1 of both
     assert {nl["exact_sample"], nl["exact_export_sample"], nl["exact_articles_sample"], nl["tryout_switch"]} <= held_in("exact")
     assert {"assistant-lines", "assistant-refresh", "assistant-log", "assistant-log-help", "ready-fold", "selftest-button", "support-button"} <= held_in("assistent")
-    # reversed by the settings redesign (design of 2 December 2026, section 4 (a), Task 5): "no fold is left" holds but for the five
-    # steps of "Postvak en AI", each a fold of its own
-    assert [block.elem_id for block in inside(settings) if isinstance(block, gr.Accordion)] == [*[f"mail-step-{n}" for n in range(1, 6)], "ready-fold"]
-    # the one fold of the set-up work of 22 December 2026 is "Klaar voor gebruik?", closed, at the top of "Stand van de assistent"
-    # the language switch: the three new sections by sections_relabelled, "Postvak en AI" and the Exact section by their own relabel
+    folds = [block for block in inside(settings) if isinstance(block, gr.Accordion)]
+    assert [fold.elem_id for fold in folds] == [*[f"mail-step-{n}" for n in range(1, 6)], "ready-fold"]
+    # the one fold that shows is that of the set-up work of 22 December 2026, "Klaar voor gebruik?" in "Stand van de assistent"
+    assert all(fold.parent.elem_classes == ["ia-hidden-carrier"] for fold in folds[:-1])
+    # the language switch: three sections by sections_relabelled, "Postvak", "Documenten lezen" and the Exact section by a relabel of their own
     [relabelled] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "sections_relabelled"]
     new = [section(page, tab_id) for tab_id in ("regels", "leveranciers", "assistent")]
     assert [block for block in relabelled.outputs if isinstance(block, gr.Tab)] == new
@@ -1172,10 +1102,11 @@ def test_the_settings_tab_has_six_sections(tmp_path, madeup_out):
     connections = section(page, "koppelingen")
     [own] = [f for f in page.fns.values() if f.outputs and f.outputs[0] is connections]
     assert own.fn("en") == {"__type__": "update", "label": en["settings_connections"]} and len(own.outputs) == 1
+    assert [f.fn("en") for f in page.fns.values() if section(page, "lezen") in f.outputs] == []          # its name stands in the list in both languages
     assert handler(page, "exact_relabel")("en", None, "comma", [], *[None] * SLOTS)[0] == {"__type__": "update", "label": en["exact_title"]}
     [exact_relabel] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "exact_relabel"]
     assert exact_relabel.outputs[0] is section(page, "exact")
-    # selecting "Postvak en AI" reads its state again: the account and the mailbox, the line under the sign-in buttons, the reader
+    # selecting "Postvak" reads its state again: the account and the mailbox, the line under the sign-in buttons, the reader
     for fn_name in ("connections_selected", "store_checked", "reader_shown"):
         assert [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == fn_name and (connections._id, "select") in f.targets], fn_name
     # the two folds of the tab "Overzicht" read their figures when they are opened (22 December 2026); no fold of the settings reads anything
@@ -1190,13 +1121,13 @@ def test_the_settings_tab_has_six_sections(tmp_path, madeup_out):
 
 def test_each_save_of_the_tab_names_what_it_saves(tmp_path, madeup_out):
     """Finding 7 of the owner's test, after proposal C (its B11): five buttons of the tab read "Opslaan", each in another part. Each
-    save now names what it saves, in both languages, each name differs from the others and none is "Opslaan" alone: "Regels
-    opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan" (part 1 of "Koppeling met Exact"), "Nummerherkenning opslaan" (at
-    the end of part 1), "Exportkolommen opslaan" (part 2) and "Artikelkolommen opslaan" (part 3), and since 26 November "Azure OpenAI
-    opslaan" and "Foundry opslaan", the saves of the two blocks of the exploration services in step 5 of "Postvak en AI", which the
-    brief named "Opslaan". The language switch gives each its own name, and the sentence of part 1 that sends the buyer to its save
-    names that button. The three "Testen" of the Exact parts
-    each stand inside their own numbered part and stay as they are."""
+    save now names what it saves, in both languages, each name differs from the others and none is "Opslaan" alone: "Wijzigingen
+    opslaan" (the rules), "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan" (part 1 of "Koppeling met Exact"),
+    "Nummerherkenning opslaan" (its own page), "Exportkolommen opslaan" (part 2) and "Artikelkolommen opslaan" (part 3), and since 26
+    November "Azure OpenAI opslaan" and "Foundry opslaan", which read "Verbinding opslaan" since round 3 of the redesign (design of 22
+    December 2026, section 6.1): each stands under the way of reading it belongs to, and no two ways show at once. The language switch
+    gives each its own name, and the sentence of part 1 that sends the buyer to its save says what it saves. The three "Opnieuw
+    testen" of the Exact parts each stand on the page of their own part and read the same."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -1204,15 +1135,15 @@ def test_each_save_of_the_tab_names_what_it_saves(tmp_path, madeup_out):
         [f] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == fn_name]
         [(button, event)] = f.targets
         assert (type(page.blocks[button]).__name__, page.blocks[button].value, event) == ("Button", nl[key], "click"), fn_name
-    assert [nl[key] for key in SAVES.values()] == ["Regels opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan",
+    assert [nl[key] for key in SAVES.values()] == ["Wijzigingen opslaan", "Leverancier opslaan", "Postvak opslaan", "Opmaak opslaan",
                                                    "Nummerherkenning opslaan", "Exportkolommen opslaan", "Artikelkolommen opslaan",
-                                                   "Azure OpenAI opslaan", "Foundry opslaan"]
-    assert [en[key] for key in SAVES.values()] == ["Save the rules", "Save the supplier", "Save the mailbox", "Save the layout",
+                                                   "Verbinding opslaan", "Verbinding opslaan"]
+    assert [en[key] for key in SAVES.values()] == ["Save the changes", "Save the supplier", "Save the mailbox", "Save the layout",
                                                    "Save number recognition", "Save the export columns", "Save the article columns",
-                                                   "Save Azure OpenAI", "Save Foundry"]
+                                                   "Save the connection", "Save the connection"]
     for strings in (nl, en):
         names = [strings[key] for key in SAVES.values()]
-        assert len(set(names)) == len(names) and not {"Opslaan", "Save"} & set(names)
+        assert len(set(names)) == len(names) - 1 and not {"Opslaan", "Save"} & set(names)         # one name for the saves of the two services
     [settings] = [block for block in page.blocks.values() if isinstance(block, gr.Tab) and block.label == nl["settings_tab"]]
 
     def inside(block) -> list:
@@ -1230,13 +1161,13 @@ def test_each_save_of_the_tab_names_what_it_saves(tmp_path, madeup_out):
                             ("articles_relabel", ("en", None, None, *[NO_COLUMN] * len(ARTICLE_FORM), [], "point"), "exact_articles_save"),
                             ("ai_relabel", ("en", None), "settings_ai_save:azure_openai"), ("ai_relabel", ("en", None), "settings_ai_save:foundry")):
         assert {"__type__": "update", "value": en[key]} in handler(page, name)(*args), (name, key)
-    assert nl["exact_read"].endswith("Klopt alles, druk dan op Opmaak opslaan.") and en["exact_read"].endswith("press Save the layout.")
+    assert "Sla dan de opmaak op." in nl["exact_read"] and "Then save the layout." in en["exact_read"]
 
 
 def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_path, madeup_out, monkeypatch):
     """Finding 8 of the owner's test: whether the assistant still made its passes, whether the launcher ran it and what the runner
     wrote could be seen in PowerShell only. The section "Stand van de assistent" shows it, read from the files of this PC alone
-    (aid/review/status.py) and never from Microsoft, when the section is selected and with "Stand van de assistent vernieuwen"
+    (aid/review/status.py) and never from Microsoft, when the section is selected and with "Vernieuwen"
     (assistant_shown): a line each for the runner's last pass, the launcher, a STOP file, a runner the launcher gave up, the mailbox
     with its lapse, what reads the documents with the purchase orders that wait for Copilot, and a refused store, a line that tells a
     problem in bold; then the last 20 lines of runner.log, the newest first, in a box that cannot be edited, and whom they are for. A
@@ -1262,7 +1193,7 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
     assert refresh_note.value == "" and refresh_note.elem_classes == ["answer", "ia-answer", "tone-info"]     # as information (Task 7)
     assert (type(log).__name__, log.label, log.interactive, log.lines, log.max_lines) == ("Textbox", nl["assistant_log"], False, 15, 15)          # round 2, Task 4: fifteen lines, the log fits the window
     assert help_line.value == nl["assistant_log_help"] == "Deze regels zijn voor de onderzoeker. Ze staan alleen op deze pc."
-    assert (nl["assistant_refresh"], nl["assistant_log"]) == ("Stand van de assistent vernieuwen",
+    assert (nl["assistant_refresh"], nl["assistant_log"]) == ("Vernieuwen",
                                                               "Laatste meldingen van de assistent (runner.log), de nieuwste bovenaan")
     # bound once to the section and its button, and chained once after the strip's button of the tab "Beoordelen" (test_review.py)
     [bound] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "assistant_shown" and f.trigger_after is None]
@@ -1337,9 +1268,9 @@ def test_the_assistants_state_shows_its_lines_and_the_last_lines_of_the_log(tmp_
         strong("De assistent heeft sinds 12-11-2026 08:49 geen ronde gemaakt. Zolang hij stilstaat, komt er niets binnen. Start de "
                "Inkoopassistent opnieuw, of geef dit door aan de onderzoeker. Is de schijf vol? Maak dan ruimte vrij."),
         nl["assistant_launcher_off"], read,
-        strong("De aanmelding van het postvak is verlopen sinds 12-11-2026 08:40: meld u opnieuw aan onder Postvak en AI."),
+        strong("De aanmelding van het postvak is verlopen sinds 12-11-2026 08:40: meld u opnieuw aan onder Postvak."),
         strong(nl["reader_state:down"].format(since="12-11-2026 08:15", cause="code 400", n=2)), "Wachten op Copilot: inkooporder 250108, 250109.",
-        strong("Aanmelden kan niet: de beveiligde opslag is geweigerd. Onder Postvak en AI staat waarom.")]
+        strong("Aanmelden kan niet: de beveiligde opslag is geweigerd. Onder Postvak staat waarom.")]
     english = shown("en")
     assert english[0].split("\n\n")[0] == strong(en["assistant_pass_old"].format(time="12-11-2026 08:49"))
     assert english[0].split("\n\n")[-2:] == [en["assistant_waiting_copilot"].format(orders="250108, 250109"), strong(en["assistant_store"])]
@@ -1599,8 +1530,8 @@ def test_choosing_copilot_writes_it_once_copilot_answers(tmp_path, madeup_out):
 
 
 def test_the_reader_line_says_what_reads_the_documents_now(tmp_path, madeup_out):
-    """Step 5 of "Postvak en AI" opens with a line that says what reads the documents now: the parser, Copilot, or Copilot while it
-    fails as a whole, as the runner notes it in its digest state under "copilot" (aid/runner.py), with the time it began, its cause
+    """A line says what reads the documents now, a hidden carrier since round 3 of the redesign (read_head_html of
+    aid/review/mail_ai.py says it to the buyer): the parser, Copilot, or Copilot while it fails as a whole, as the runner notes it in its digest state under "copilot" (aid/runner.py), with the time it began, its cause
     by a status code and never by the error's text, and the cases that wait for it; or Copilot while it refuses documents, with the
     cases that failed for it in the last seven days. The line is read when the page loads, when the part's section is selected, at
     the language switch and after each choice, from the files of this PC only."""
@@ -1828,11 +1759,11 @@ def test_a_refused_service_writes_nothing_and_names_the_field_of_the_tab(tmp_pat
 
     azure, foundry = nl["settings_reader:azure_openai"], nl["settings_reader:foundry"]
     assert refused("key", "azure_openai", key=None) == said(nl, "key", "azure_openai", field=nl["settings_ai_field:key"]) == (
-        f"Niet opgeslagen: typ bij {azure} de sleutel in het veld \"Sleutel\" en druk op Azure OpenAI opslaan.")
+        f"Niet opgeslagen: typ bij {azure} de sleutel in het veld \"Sleutel\" en druk op Verbinding opslaan.")
     assert refused("blank key", "foundry", key=" ") == said(nl, "key", "foundry", field=nl["settings_ai_field:key"])
     assert refused("endpoint", "azure_openai", azure_openai_endpoint=None) == said(
         nl, "missing", "azure_openai", field=nl["settings_ai_field:azure_openai_endpoint"]) == (
-        f"Niet opgeslagen: vul bij {azure} het veld \"Endpoint van de resource\" in en druk op Azure OpenAI opslaan.")
+        f"Niet opgeslagen: vul bij {azure} het veld \"Endpoint van de resource\" in en druk op Verbinding opslaan.")
     assert refused("deployment", "foundry", foundry_deployment=" ") == said(nl, "missing", "foundry", field=nl["settings_ai_field:foundry_deployment"])
     assert refused("place", "foundry", foundry_resource=None) == said(nl, "missing_place", "foundry", field=nl["settings_ai_field:foundry_resource"],
                                                                      other=nl["settings_ai_field:foundry_base_url"])
@@ -1841,10 +1772,9 @@ def test_a_refused_service_writes_nothing_and_names_the_field_of_the_tab(tmp_pat
     assert refused("both", "foundry", foundry_base_url="https://made-up.services.ai.azure.com/anthropic") == said(
         nl, "both", "foundry", field=nl["settings_ai_field:foundry_resource"], other=nl["settings_ai_field:foundry_base_url"])
     assert refused("test mode", "azure_openai", test_mode=False) == said(nl, "test_mode", "azure_openai", switch=nl["tryout_switch"]) == (
-        f"Niet opgeslagen: {azure} werkt alleen in de proefstand: zet onder Koppeling met Exact \"Proefstand: de assistent werkt met het "
-        "test-Exact\" aan en kies daarna opnieuw.")
+        f"Niet opgeslagen: {azure} werkt alleen in de proefstand: zet onder Koppeling met Exact \"Proefstand\" aan en kies daarna opnieuw.")
     assert refused("english", "azure_openai", strings=en, key=None) == said(en, "key", "azure_openai", field=en["settings_ai_field:key"]) == (
-        "Not saved: type the key into the field \"Key\" under Azure OpenAI (made-up documents) and press Save Azure OpenAI.")
+        "Not saved: type the key into the field \"Key\" under Azure OpenAI (made-up documents) and press Save the connection.")
     monkeypatch.setenv("ANTHROPIC_FOUNDRY_BASE_URL", "")
     assert refused("environment", "foundry") == said(nl, "environment", "foundry", variable="ANTHROPIC_FOUNDRY_BASE_URL",
                                                     field=nl["settings_ai_field:foundry_resource"], other=nl["settings_ai_field:foundry_base_url"])
@@ -2083,7 +2013,7 @@ def test_the_page_script_asks_the_browser_not_to_remember_a_key():
     boxes = "#settings-azure_openai-key input, #settings-foundry-key input"
     assert f"document.querySelectorAll('{boxes}')" in script
     assert "box.setAttribute('autocomplete', 'new-password')" in script
-    assert "\n  keys();\n" in script and "new MutationObserver(() => { language(); answers(); copies(); keys(); named(); })" in script
+    assert "\n  keys();\n" in script and "new MutationObserver(() => { language(); answers(); keys(); named(); })" in script
     assert [f"settings-{value}-key" for value in SERVICES] == ["settings-azure_openai-key", "settings-foundry-key"]
 
 
@@ -2226,7 +2156,7 @@ def test_a_save_of_a_service_refuses_an_address_or_a_key_in_another_form_and_a_r
         "Niet opgeslagen: het veld \"Endpoint van de resource\" bij Azure OpenAI (verzonnen documenten) neemt alleen het adres van de "
         "resource bij Microsoft, `https://<resource>.openai.azure.com` of `https://<resource>.services.ai.azure.com`, zonder pad, vraag, "
         "poort of gebruikersnaam. Toont Azure een adres op cognitiveservices.azure.com, typ dan `https://<resource>.openai.azure.com` "
-        "met dezelfde naam van de resource. Verbeter het veld en druk op Azure OpenAI opslaan.")
+        "met dezelfde naam van de resource. Verbeter het veld en druk op Verbinding opslaan.")
     path_too = handler(page, "save_azure_openai")("https://made-up.openai.azure.com/openai/deployments/dep", "dep", "", "en")
     assert path_too[2] == said("azure_openai", "endpoint_form", strings=en, field=en["settings_ai_field:azure_openai_endpoint"],
                                example="https://<resource>.openai.azure.com")
@@ -2243,7 +2173,7 @@ def test_a_save_of_a_service_refuses_an_address_or_a_key_in_another_form_and_a_r
         assert refused == ("", SAME, said("azure_openai", "key_form", field=nl["settings_ai_field:key"])), repr(key)
     assert said("azure_openai", "key_form", field=nl["settings_ai_field:key"]) == (
         "Niet opgeslagen: de sleutel in het veld \"Sleutel\" bij Azure OpenAI (verzonnen documenten) mag geen spatie, regeleinde of "
-        "ander teken bevatten dan letters, cijfers en leestekens zonder accent: typ hem opnieuw en druk op Azure OpenAI opslaan.")
+        "ander teken bevatten dan letters, cijfers en leestekens zonder accent: typ hem opnieuw en druk op Verbinding opslaan.")
     english = handler(page, "save_foundry")(*typed("foundry"), "made-up key", "en")[2]
     assert english == said("foundry", "key_form", strings=en, field=en["settings_ai_field:key"]) and "\"Key\"" in english
     assert path.read_bytes() == before and not (tmp_path / "default-secrets").exists()
@@ -2325,17 +2255,18 @@ def test_a_key_only_save_whose_file_time_cannot_be_moved_says_when_the_new_key_i
     for language, key in (("nl", NEW_KEY), ("en", OLD_KEY)):
         words = STRINGS[language]
         saved = handler(page, f"save_{value}")(*typed(value), key, language)
-        later = words["settings_ai_saved_tested_later"].format(parser=words["settings_reader:parser"], choice=words["settings_ai_reader"])
-        assert saved == ("", words["settings_ai_key:stored"], later) and store == {SERVICE_SECRET[value]: key}
+        assert saved == ("", words["settings_ai_key:stored"], words["settings_ai_saved_tested_later"]) and store == {SERVICE_SECRET[value]: key}
         assert path.read_bytes() == before and path.stat().st_mtime_ns == modified
     loop.reload()
     assert loop.deps is reading                                      # the runner keeps the key it read, as the note says
-    assert STRINGS["nl"]["settings_ai_saved_tested_later"].format(parser="zonder AI (parser)", choice="Documenten lezen met") == (
-        "Opgeslagen en getest. De assistent gebruikt de nieuwe sleutel pas na de volgende start van de assistent, of nadat u onder "
-        "Documenten lezen met eerst \"zonder AI (parser)\" en daarna deze dienst weer hebt gekozen.")
-    assert STRINGS["en"]["settings_ai_saved_tested_later"].format(parser="without AI (parser)", choice="Read documents with") == (
-        "Saved and tested. The assistant uses the new key only after its next start, or after you have chosen \"without AI (parser)\" "
-        "and then this service again under Read documents with.")
+    assert STRINGS["nl"]["settings_ai_saved_tested_later"] == (
+        "Opgeslagen en getest. De assistent gebruikt de nieuwe sleutel pas na de volgende start van de assistent, of nadat u eerst "
+        "Lezen zonder AI en daarna deze dienst weer hebt gekozen.")
+    assert STRINGS["en"]["settings_ai_saved_tested_later"] == (
+        "Saved and tested. The assistant uses the new key only after its next start, or after you have chosen Read without AI and then "
+        "this service again.")
+    assert STRINGS["nl"]["readview:use_none"] in STRINGS["nl"]["settings_ai_saved_tested_later"]                    # the words of its button
+    assert STRINGS["en"]["readview:use_none"] in STRINGS["en"]["settings_ai_saved_tested_later"]
 
 
 @pytest.mark.parametrize("value", SERVICES)
@@ -2414,6 +2345,23 @@ def test_a_save_whose_test_fails_while_the_service_reads_keeps_the_key_and_the_f
 
 
 @pytest.mark.parametrize("value", SERVICES)
+def test_a_save_with_nothing_in_the_fields_asks_for_them(tmp_path, madeup_out, monkeypatch, value):
+    """"Verbinding opslaan" with every field empty said "Opgeslagen" with a green sign, though nothing was there to save. While nothing is
+    stored for the service either, it saves nothing and asks for the fields; with a key or a field stored, emptying still saves."""
+    from aid.review.mail_ai import answer_tone
+    made, store = answering(monkeypatch), shared_store(monkeypatch)
+    path, page, accounts = tab(tmp_path, madeup_out, test_mode=True)
+    before, save, nothing = path.read_bytes(), handler(page, f"save_{value}"), [""] * len(SERVICE_BOXES[value])
+    asked = {"azure_openai": ("Vul eerst het endpoint, de deployment en de sleutel in.", "Fill in the endpoint, the deployment and the key first."),
+             "foundry": ("Vul eerst de resource, de deployment en de sleutel in.", "Fill in the resource, the deployment and the key first.")}[value]
+    for language, said in zip(("nl", "en"), asked):
+        assert save(*nothing, " ", language) == ("", SAME, said) and answer_tone(said) == "problem"
+    assert path.read_bytes() == before and store == {} and made == []
+    store[SERVICE_SECRET[value]] = OLD_KEY                                               # a key alone is something that is stored
+    assert save(*nothing, "", "nl")[2] == STRINGS["nl"]["settings_ai_saved_untested"]
+
+
+@pytest.mark.parametrize("value", SERVICES)
 def test_a_save_while_the_service_does_not_read_sends_nothing_and_a_failed_write_puts_the_old_key_back(tmp_path, madeup_out, key_log, monkeypatch,
                                                                                                        value):
     """While another reader reads, a save of a service's block keeps the key and writes the fields without a test: nothing is sent,
@@ -2424,9 +2372,8 @@ def test_a_save_while_the_service_does_not_read_sends_nothing_and_a_failed_write
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True)
     nl = STRINGS["nl"]
     saved = handler(page, f"save_{value}")(*typed(value), NEW_KEY, "nl")
-    assert saved == ("", nl["settings_ai_key:stored"], nl["settings_ai_saved_untested"].format(choice=nl["settings_ai_reader"]))
-    assert nl["settings_ai_saved_untested"].format(choice=nl["settings_ai_reader"]) == (
-        "Opgeslagen. De dienst wordt getest zodra u hem kiest onder Documenten lezen met.")
+    assert saved == ("", nl["settings_ai_key:stored"], nl["settings_ai_saved_untested"])
+    assert nl["settings_ai_saved_untested"] == "Opgeslagen. De dienst wordt getest zodra u erop overschakelt."
     assert made == [] and store == {SERVICE_SECRET[value]: NEW_KEY} and held(path)["reader"] == "parser"
     assert {field: held(path)[field] for field in SERVICE_FIELDS[value]} == SERVICE_FIELDS[value]
 
@@ -2496,9 +2443,9 @@ def test_a_save_with_a_new_address_and_no_key_typed_asks_for_the_key_and_sends_n
             service=words[f"settings_reader:{value}"], field=words["settings_ai_field:key"], save=words[f"settings_ai_save:{value}"]))
     assert made == [] and store == {SERVICE_SECRET[value]: OLD_KEY} and path.read_bytes() == before
     assert STRINGS["nl"]["settings_ai_key_new_address"].format(service="Azure OpenAI (verzonnen documenten)", field="Sleutel",
-                                                               save="Azure OpenAI opslaan") == (
+                                                               save="Verbinding opslaan") == (
         "Niet opgeslagen: het adres van Azure OpenAI (verzonnen documenten) is gewijzigd, en de opgeslagen sleutel gaat niet vanzelf "
-        "naar een nieuw adres. Typ de sleutel voor dit adres in het veld \"Sleutel\" en druk opnieuw op Azure OpenAI opslaan.")
+        "naar een nieuw adres. Typ de sleutel voor dit adres in het veld \"Sleutel\" en druk opnieuw op Verbinding opslaan.")
     assert STRINGS["en"]["settings_ai_key_new_address"].format(service="Azure OpenAI (made-up documents)", field="Key",
                                                                save="Save Azure OpenAI") == (
         "Not saved: the address of Azure OpenAI (made-up documents) has changed, and the stored key does not go to a new address on "
@@ -2604,6 +2551,14 @@ BUYER = {"price_pct": "2.0", "price_abs": "25.00", "lead_time_tolerance_days": 7
 SHOWN = ["2", "25,00", "7", "0", "3", "", "daily", "16:30", "buyer@example.com", "nl", "approver@example.com", "",
          False, False]                                                                                     # BUYER, in the Dutch form
 CODE = re.compile(r"\b[RB]\d\d\b|_")                 # a rule code, or a setting's name such as price_pct
+
+
+def refused_note(language: str, *fields: str) -> str:
+    """The answer of a refused save of "Uw regels" or of a supplier: that nothing is saved, and for a screen reader the refused fields with
+    their problems, which the page draws under each field."""
+    return f'{STRINGS[language]["settings_refused"]} <span class="ia-sr">{"; ".join(fields)}.</span>'
+
+
 SUPPLIER_FORM = ("name", "email", "lead_time", "review", "off", "incoterm", "price", "message_language")
 OPENED = ("line", *BUYER_FIELDS, "filled", "table", "choice", *SUPPLIER_FORM, "supplier_filled", "own_part")   # the fill, in its order
 SAVED = ("note", "line", *BUYER_FIELDS, "filled")                                                       # what the main save gives
@@ -2670,10 +2625,11 @@ def by_hand(path: Path, **values) -> None:
     os.utime(path, ns=(before + 1_000_000_000, before + 1_000_000_000))
 
 
-def unreadable(language: str, *labels: str) -> str:
-    """The line of a settings file that cannot be read, naming the fields by their labels."""
+def unreadable(language: str, *labels: str, slip: tuple[int, int] | None = None) -> str:
+    """The line of a settings file that cannot be read, naming the fields by their labels, or the place of the wrong character."""
     strings = STRINGS[language]
-    return strings["settings_file_unreadable"].format(fields=strings["settings_file_fields"].format(fields=", ".join(labels)) if labels else "")
+    place = strings["settings_file_slip"].format(line=slip[0], char=slip[1]) if slip else ""
+    return strings["settings_file_unreadable"].format(fields=strings["settings_file_fields"].format(fields=", ".join(labels)) if labels else place)
 
 
 def test_the_form_shows_the_file_when_the_page_loads_and_each_time_the_settings_tab_is_selected(tmp_path, madeup_out):
@@ -2714,7 +2670,7 @@ def test_a_save_writes_each_of_the_twelve_fields_where_it_belongs_and_keeps_ever
              "sender_as_supplier_address": True}
     result = changed(page, **typed)
     assert result["note"] == STRINGS["nl"]["settings_buyer_saved"] == "Opgeslagen. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut."
-    assert STRINGS["en"]["settings_buyer_saved"] == "Saved. The aid uses this from its next pass, within a minute."
+    assert STRINGS["en"]["settings_buyer_saved"] == "Saved. The assistant uses this from its next pass, within a minute."
     after = held(path)
     assert {key: after[key] for key in BUYER_FIELDS} == {
         "price_pct": "3.5", "price_abs": "40", "lead_time_tolerance_days": 9, "first_cases_review": 4, "ask_wait_working_days": 6,
@@ -2770,8 +2726,8 @@ def test_a_refused_field_writes_nothing_also_not_a_valid_field_changed_with_it_a
     before = path.read_bytes()
     result = changed(page, "en", price_pct="150-xyz", digest_time="25:00", buyer_name="A. Buyer", approver_email="boss@example.com")
     en = STRINGS["en"]
-    assert result["note"] == en["settings_buyer_refused"].format(fields="; ".join(
-        [f"{en['settings_field:price_pct']}: {en['settings_problem:percent']}", f"{en['settings_field:digest_time']}: {en['settings_problem:time']}"]))
+    assert result["note"] == refused_note("en", f"{en['settings_field:price_pct']}: {en['settings_problem:percent']}",
+                                          f"{en['settings_field:digest_time']}: {en['settings_problem:time']}")
     assert path.read_bytes() == before and "150-xyz" not in result["note"]
     assert [result[field] for field in BUYER_FIELDS] == [SAME] * len(BUYER_FIELDS) and result["filled"] == SAME      # what he typed stays in the form
     # a field that is not valid but that he did not change is not read and holds nothing back
@@ -2786,7 +2742,7 @@ def test_a_thousand_written_with_a_point_or_a_comma_is_refused_and_a_saved_numbe
     nl = STRINGS["nl"]
     for text in ("1.000", "10.000", "1,000"):
         result = changed(page, price_abs=text)
-        assert result["note"] == nl["settings_buyer_refused"].format(fields=f"{nl['settings_field:price_abs']}: {nl['settings_problem:decimals']}")
+        assert result["note"] == refused_note("nl", f"{nl['settings_field:price_abs']}: {nl['settings_problem:decimals']}")
         assert "1000" in result["note"] and path.read_bytes() == before
     result = changed(page, price_abs="1000", price_pct="2,50", digest_time="9:05")
     assert result["note"] == nl["settings_buyer_saved"] and (held(path)["price_abs"], held(path)["price_pct"], held(path)["digest_time"]) == (
@@ -2836,7 +2792,7 @@ def test_a_file_that_cannot_be_read_shows_one_line_and_the_settings_in_use_and_e
         before = path.read_bytes() if path.exists() else None
         line = lines.get(how, unreadable("nl"))
         if how == "no JSON":                                   # the line also says where the wrong character stands
-            line = f"{line} {nl['settings_file_slip'].format(line=1, char=20)}"
+            line = unreadable("nl", slip=(1, 20))
         shown = opened(page)
         assert shown["line"] == f"**{line}**" and "secret-xyz" not in line and "tien" not in line, how
         assert (shown["price_pct"], shown["buyer_name"]) == ("5", "A. Buyer"), how                # the settings in use, not those of the start
@@ -2854,9 +2810,9 @@ def test_a_file_that_cannot_be_read_shows_one_line_and_the_settings_in_use_and_e
         assert handler(page, "save_reader")("parser", "nl")[1] == line, how
         assert handler(page, "save_reader")("llm", "nl")[1] == line, how                      # the line, before the need of the IDs
         assert (path.read_bytes() if path.exists() else None) == before, how
-    assert unreadable("nl") == ("Het instellingenbestand kan niet worden gelezen. Hieronder staan de instellingen die de assistent nu gebruikt. "
-                                "Opslaan kan pas weer als het bestand is hersteld.")
-    assert unreadable("en", "Digest") == ("The settings file cannot be read: check Digest. Below are the settings the aid uses now. "
+    assert unreadable("nl", slip=(5, 3)) == ("Het instellingenbestand kan niet worden gelezen: regel 5, teken 3 klopt niet. De assistent werkt door met "
+                                             "de oude instellingen. Opslaan kan pas weer na herstel.")
+    assert unreadable("en", "Digest") == ("The settings file cannot be read: check Digest. The assistant goes on with the old settings. "
                                           "Saving works again once the file is repaired.")
     path.write_text(json.dumps(good, indent=4), encoding="utf-8")                              # repaired: the line goes and a save works
     assert opened(page, "en")["line"] == "" and changed(page, digest_time="08:00")["note"] == nl["settings_buyer_saved"]
@@ -2874,11 +2830,11 @@ def test_a_file_in_which_exact_base_url_is_set_shows_the_sentence_of_the_route_a
     before = path.read_bytes()
     line = nl["settings_file_write_route"]
     assert line == ('exact_base_url staat ingesteld, maar deze versie van de assistent schrijft niets in Exact: elke wijziging wordt '
-                    'klaargezet op het tabblad "In Exact invoeren". Haal exact_base_url uit het instellingenbestand. Hieronder staan de '
-                    'instellingen die de assistent nu gebruikt. Opslaan kan pas weer als het bestand is hersteld.')
+                    'klaargezet op het tabblad "In Exact invoeren". Haal exact_base_url uit het instellingenbestand. De assistent werkt '
+                    'door met de oude instellingen. Opslaan kan pas weer na herstel.')
     assert en["settings_file_write_route"] == (
         'exact_base_url is set, but this version of the aid writes nothing in Exact: every change is prepared for the tab "In Exact '
-        'invoeren". Remove exact_base_url from the settings file. Below are the settings the aid uses now. Saving works again once the '
+        'invoeren". Remove exact_base_url from the settings file. The aid goes on with the old settings. Saving works again once the '
         'file is repaired.')
     shown = opened(page)
     assert shown["line"] == f"**{line}**" and shown["price_pct"] == "5"                         # the settings in use, not the file's
@@ -2966,19 +2922,19 @@ def test_a_supplier_is_added_changed_and_removed_across_the_four_settings(tmp_pa
     data = held(path)
     refused = save_supplier(page, NEW_SUPPLIER, "en", name="", email="no-address-xyz", lead_time="400")
     en = STRINGS["en"]
-    assert refused["note"] == en["settings_buyer_refused"].format(fields="; ".join([
-        f"{en['settings_supplier_name']}: {en['settings_problem:supplier_name']}", f"{en['settings_supplier_email']}: {en['settings_problem:address']}",
-        f"{en['settings_supplier_lead_time']}: {en['settings_problem:days']}"])) and "no-address-xyz" not in refused["note"]
+    assert refused["note"] == refused_note(
+        "en", f"{en['settings_supplier_name']}: {en['settings_problem:supplier_name']}", f"{en['settings_supplier_email']}: {en['settings_problem:address']}",
+        f"{en['settings_supplier_lead_time']}: {en['settings_problem:days']}") and "no-address-xyz" not in refused["note"]
     assert held(path) == data and refused["table"] == SAME and refused["email"] == SAME
     name = "N" * 80                                                                          # a name of 80 characters is taken, one of 81 is not
     assert save_supplier(page, NEW_SUPPLIER, name=name, lead_time="1")["note"] == nl["settings_buyer_saved"] and name in held(path)["supplier_lead_times"]
-    no_name = nl["settings_buyer_refused"].format(fields=f"{nl['settings_supplier_name']}: {nl['settings_problem:supplier_name']}")
+    no_name = refused_note("nl", f"{nl['settings_supplier_name']}: {nl['settings_problem:supplier_name']}")
     data = held(path)
     assert save_supplier(page, NEW_SUPPLIER, name="N" * 81, lead_time="1")["note"] == no_name
     assert save_supplier(page, NEW_SUPPLIER, name=NEW_SUPPLIER, lead_time="1")["note"] == no_name and held(path) == data      # the dropdown's own value
     removed = remove_supplier(page, "New BV")
     data = held(path)
-    assert removed["note"] == nl["settings_buyer_saved"] and all("New BV" not in data[field] for field in SUPPLIER_FIELDS)
+    assert removed["note"] == "New BV is verwijderd." and all("New BV" not in data[field] for field in SUPPLIER_FIELDS)
     assert "New BV" not in [row[0] for row in removed["table"]["data"]] and removed["choice"]["value"] == NEW_SUPPLIER
     assert ("New BV", "New BV") not in removed["choice"]["choices"] and ("S07", "S07") in removed["choice"]["choices"]
     assert (removed["name"]["value"], removed["name"]["interactive"], removed["email"], removed["lead_time"], removed["review"], removed["off"]) == (
@@ -3053,7 +3009,7 @@ def test_a_listed_supplier_whose_name_has_a_space_around_it_is_changed_and_remov
     assert data["supplier_lead_times"] == {" Spaced ": 6, "S01": 10} and result["choice"]["value"] == " Spaced "
     removed = remove_supplier(page, " Spaced ")
     data = held(path)
-    assert removed["note"] == STRINGS["nl"]["settings_buyer_saved"] and data["supplier_lead_times"] == {"S01": 10} and data["supplier_emails"] == {}
+    assert removed["note"] == " Spaced  is verwijderd." and data["supplier_lead_times"] == {"S01": 10} and data["supplier_emails"] == {}
     assert [row[0] for row in removed["table"]["data"]] == ["Acme", "S01"]
     assert remove_supplier(page, "Gone BV")["note"] == STRINGS["nl"]["settings_buyer_unchanged"]      # no longer in the file: nothing to take out
 
@@ -3063,7 +3019,7 @@ def test_a_supplier_chosen_in_the_dropdown_keeps_its_name_as_the_file_had_it_whe
     a save of what the buyer changed (his change wins) adds it again under that same name, never a trimmed one."""
     path, page, made = tab(tmp_path, madeup_out, **(BUYER | {"supplier_lead_times": {" Spaced ": 5, "S01": 10}, "supplier_emails": {}}))
     chosen = choose(page, " Spaced ")
-    assert remove_supplier(page, " Spaced ")["note"] == STRINGS["nl"]["settings_buyer_saved"]                 # in the other browser tab
+    assert remove_supplier(page, " Spaced ")["note"] == " Spaced  is verwijderd."                                  # in the other browser tab
     result = named(SUPPLIER_SAVED, handler(page, "save_supplier")(" Spaced ", " Spaced ", "", "6", False, False, False, False,
                                                                   chosen["supplier_filled"], "nl"))
     assert result["note"] == STRINGS["nl"]["settings_buyer_saved"] and held(path)["supplier_lead_times"] == {"S01": 10, " Spaced ": 6}
@@ -3092,9 +3048,16 @@ def test_the_note_of_a_supplier_save_is_cleared_by_the_buyers_own_choice_only(tm
         assert f.outputs[0] is note and dropdown in f.outputs
     # nothing else writes the note: not the fill of the tab, not the main save, not the switch of the page's language; of the settings
     # redesign (Task 4) the buyer's own presses only: a row of the table (the buyer's own choice, as the input), "Leverancier
-    # toevoegen" and "Leverancier verwijderen", which asks
-    assert sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs) == [
-        "remove_supplier", "save_supplier", "supplier_added", "supplier_picked", "supplier_remove_asked", "supplier_row_picked"]
+    # toevoegen" and "Verwijderen" at the foot of the form, which asks; and of round 4 what he types or ticks in the form, which takes a
+    # line that is not true any more away, "Sluiten", and a removal, whose answer goes to the line under the title
+    writers = sorted(getattr(f.fn, "__name__", "") for f in page.fns.values() if note in f.outputs)
+    assert [name for name in writers if name != "supplier_answered"] == [
+        "remove_supplier", "save_supplier", "supplier_added", "supplier_form_left", "supplier_picked", "supplier_remove_asked", "supplier_removed_said",
+        "supplier_row_picked", "supplier_settled", "supplier_ticked", "supplier_typed"]
+    # after a save and after a removal the note gets the tone of what it says (round 3): its classes and never a text
+    assert writers.count("supplier_answered") == 2
+    [answered, _] = [f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "supplier_answered"]
+    assert all("value" not in answered(answer, "S07", "x", "1")[0] for answer in ("", STRINGS["nl"]["settings_buyer_saved"], "x"))
     # and in the handlers themselves: the dropdown's change gives the form and its fill, nothing for a note
     assert len(handler(page, "supplier_chosen")("S07", "nl")) == len(bound[("supplier_chosen", "change")].outputs) == 9
 
@@ -3140,7 +3103,8 @@ def test_two_saves_pressed_at_the_same_moment_both_land(tmp_path, madeup_out):
         [thread.start() for thread in threads]
         [thread.join() for thread in threads]
         data = held(path)                                                                    # the file is JSON after every round
-        assert notes["main"] == notes["supplier"] == saved and notes["removal"] in (saved, STRINGS["nl"]["settings_buyer_unchanged"]), (round_, notes)
+        removed = STRINGS["nl"]["suppliers_removed"].format(name=f"R{round_ - 1} BV")
+        assert notes["main"] == notes["supplier"] == saved and notes["removal"] in (removed, STRINGS["nl"]["settings_buyer_unchanged"]), (round_, notes)
         assert data["buyer_name"] == f"Buyer {round_}" and data["supplier_lead_times"].get(f"R{round_} BV") == 4, round_
         assert f"R{round_ - 1} BV" not in data["supplier_lead_times"], round_
     assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith(".")) == []
@@ -3234,7 +3198,7 @@ def test_a_file_locked_when_the_page_looks_at_it_is_read_at_the_next_look(tmp_pa
 
 
 def test_a_question_the_buyer_chooses_on_the_review_tab_goes_to_a_supplier_the_aid_asks_nothing_by_itself(tmp_path, madeup_out):
-    """What the tick, the column and the help of "no questions by itself" say: the aid's own questions come to the buyer, and a
+    """What the help of the tick, the hidden table and the help of the section say of "no questions by itself": the aid's own questions come to the buyer, and a
     question the buyer chooses on the review tab is sent to the supplier (the review tab's behaviour, which this pins)."""
     from aid.messaging import FileMailer
     from aid.pipeline import run_case
@@ -3257,7 +3221,7 @@ def test_a_question_the_buyer_chooses_on_the_review_tab_goes_to_a_supplier_the_a
     manual = manual_sections()
     for language, itself, chosen in (("nl", "uit zichzelf", "zelf op het tabblad \"Beoordelen\" kiest"), ("en", "by itself", "choose yourself on the review tab")):
         strings = STRINGS[language]
-        assert itself in strings["settings_supplier_messages_off"] and itself in strings["settings_supplier_column:messages_off"]
+        assert itself in strings["suppliers_tick_help:off"].lower() and itself in strings["settings_supplier_column:messages_off"]
         assert "nooit" not in strings["settings_suppliers_help"] and "never" not in strings["settings_suppliers_help"]
         assert len(strings["settings_suppliers_help"]) <= 200
     assert "uit zichzelf geen vragen" in manual["7"] and "zelf op het tabblad \"Beoordelen\" kiest" in manual["7"]
@@ -3346,12 +3310,13 @@ def test_one_name_per_thing_on_the_tab():
     assert "webshop" in nl["settings_help:language"] and "webshop" in en["settings_help:language"]
     for strings in (nl, en):                                   # the choices of the aid's language read as the page's own switch does
         assert (strings["settings_language:nl"], strings["settings_language:en"]) == ("Nederlands", "English")
-    assert nl["settings_connections"] == "Postvak en AI"
-    assert en["settings_connections"] == "Mailbox and AI"
+    assert (nl["settings_connections"], en["settings_connections"]) == ("Postvak", "Mailbox") == (nl["mailbox_row:mailbox"], en["mailbox_row:mailbox"])
+    assert (nl["settings_section:reading"], en["settings_section:reading"]) == ("Documenten lezen", "Reading documents") == (
+        nl["mailbox_row:read"], en["mailbox_row:read"])
 
 
 def test_the_connections_name_the_tool_the_assistant():
-    """4.7 of the redesign: the section "Postvak en AI" names the tool as the rest of the page does, "de assistent" ("the assistant"),
+    """4.7 of the redesign: the section "Postvak" names the tool as the rest of the page does, "de assistent" ("the assistant"),
     in its intro and in the two lines of the mailbox's state that named it "de controle" ("the check"), word for word in both
     languages; no text of the tab names it so any more."""
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -3401,7 +3366,7 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                 [name(component) for component in f.inputs], [name(component) for component in f.outputs])
 
     fields = [nl[f"settings_field:{field}"] for field in BUYER_FIELDS]
-    supplier_form = [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["settings_supplier_lead_time"], nl["settings_supplier_review"],
+    supplier_form = [nl["settings_supplier_name"], nl["settings_supplier_email"], nl["suppliers_column:lead_time"], nl["settings_supplier_review"],
                      nl["settings_supplier_messages_off"], nl["settings_supplier_incoterm"], nl["settings_supplier_price"],
                      nl["settings_supplier_language"]]
     page_language, choice = STRINGS["nl"]["language"], nl["settings_supplier_choice"]
@@ -3418,8 +3383,8 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                                         [supplier_note, line, "table", choice, *supplier_form, "supplier filled"])
     relabel = bound("buyer_relabel")
     assert relabel[0] == [(page_language, "change")] and line in relabel[2] and set(fields) <= set(relabel[2])
-    # what the page shows when it is built: each field with its short help (its full help folded under it since the settings redesign
-    # of 3 December 2026, aid/tests/test_rules_section.py), the headings in their order, the table read-only
+    # what the page shows when it is built: each field with its short help (its full help stands behind the "?" of its rule,
+    # aid/tests/test_rules_section.py), the headings in their order, the table read-only
     shown = {block.label: block for block in buyers if getattr(block, "label", None)}
     assert [shown[label].info for label in fields] == [nl[f"settings_short:{field}"] for field in BUYER_FIELDS]
     assert [type(shown[label]).__name__ for label in fields] == ["Textbox"] * 6 + ["Radio", "Textbox", "Textbox", "Radio", "Textbox", "Textbox",
@@ -3427,26 +3392,28 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert shown[nl["settings_field:digest"]].choices == [(nl["settings_digest:daily"], "daily"), (nl["settings_digest:per_case"], "per_case")]
     assert shown[nl["settings_field:language"]].choices == [("Nederlands", "nl"), ("English", "en")]
     headings = [block.value for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("#")]
-    # round 2, Task 4 (Instellingen compact): the four headings of today stay as hidden carriers, and the rules stand under three
-    # headings of their own in the order of the design, the save bar beside the first, "Uiterlijk" the last row; in "Leveranciers"
-    # the search stands in the head and the form of one supplier opens with "Sluiten"
+    # the headings of the layouts before this one stay as the hidden carriers of their relabel; the rules stand under three headings of
+    # HTML in the order of the design (aid/tests/test_view_rules.py), "Uiterlijk" the last row and the save bar under them; in
+    # "Leveranciers" the search stands in the head and the form of one supplier opens with "Sluiten", with the language beside the lead time
     assert headings == ["## Wat de assistent zelf mag afhandelen", "## Vragen aan leveranciers", "## Dagoverzicht en taal", "## Fiattering",
-                        "## Wat de assistent zelf mag afhandelen", "## Vragen, berichten en fiattering", "## Dagoverzicht, taal en uiterlijk",
-                        "### Leveranciers"]
+                        "## Zelf afhandelen", "## Vragen en fiattering", "## Dagoverzicht en uiterlijk", "### Leveranciers"]
     assert [block.visible for block in buyers if isinstance(block, gr.Markdown) and str(block.value).startswith("## ")] == [False] * 4 + [True] * 3
     rules = {group: [nl[f"settings_field:{field}"] for field in grouped] for group, grouped in COMPACT_GROUPS}
     order = [block for block in buyers if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown, gr.Checkbox))]
     labels = [name(block) if not isinstance(block, gr.Markdown) or block.elem_id else block.value for block in order]
-    assert labels == [line, *headings[:4], "rules-head-handle", note, f"button {nl['rules_undo']}", f"button {nl['settings_buyer_save']}", *rules["handle"],
-                      "rules-head-messages", *rules["messages"], nl["settings_limit_unset"], "rules-head-digest", *rules["digest"], nl["look_choice"],
+    assert labels == [line, *headings[:4], "rules-head-handle", *rules["handle"], "rules-head-messages",
+                      *(text for field in rules["messages"] for text in ((field, limit_text(load_settings(path), nl))
+                                                                         if field == nl["settings_field:approver_email"] else (field,))),
+                      "rules-head-digest", *rules["digest"], nl["look_choice"], note, f"button {nl['rules_undo']}",
+                      f"button {nl['settings_buyer_save']}",
                       headings[7], nl["settings_suppliers_help"], nl["suppliers_search"], f"button {nl['settings_supplier_new']}", "table",
-                      "settings-suppliers-empty", f"button {nl['compact_close']}", choice, *supplier_form,
-                      f"button {nl['settings_supplier_save']}", supplier_note, f"button {nl['settings_supplier_remove']}",
-                      f"button {nl['suppliers_remove_yes']}", f"button {nl['suppliers_keep']}"]
+                      "settings-suppliers-empty", f"button {nl['compact_close']}", choice, *supplier_form[:3], supplier_form[-1], *supplier_form[3:-1],
+                      f"button {nl['settings_supplier_save']}", f"button {nl['settings_supplier_remove']}",
+                      f"button {nl['suppliers_remove_yes']}", f"button {nl['suppliers_keep']}", supplier_note]
     assert set(fields) == {label for grouped in rules.values() for label in grouped}
-    # the settings redesign: the save bar of "Uw regels" (Task 3) holds the note, "Ongedaan maken" and "Regels opslaan"; "Leverancier
-    # toevoegen" and the search stand above the table (Task 4), the first "Leverancier verwijderen" only asks (supplier_remove_asked),
-    # and the removal of today is bound to "Verwijderen", in the question, beside "Laten staan"
+    # the settings redesign: the save bar of "Uw regels" (Task 3) holds the note, "Ongedaan maken" and "Wijzigingen opslaan"; "Leverancier
+    # toevoegen" and the search stand above the table (Task 4), the first "Verwijderen" only asks (supplier_remove_asked), and the
+    # removal of today is bound to the second, in the question, beside "Laten staan"
     [table] = [block for block in buyers if isinstance(block, gr.Dataframe)]
     assert table.interactive is False and settings.children[-1] is sections and settings.children[0].elem_id == line
     [suppliers_title] = [block for block in buyers if isinstance(block, gr.Markdown) and block.value == headings[7]]
@@ -3475,20 +3442,21 @@ def test_the_connections_have_their_own_section_and_still_work(tmp_path, madeup_
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), **SIX)
     [settings] = [block for block in page.blocks.values() if isinstance(block, gr.Tab) and block.label == STRINGS["nl"]["settings_tab"]]
-    connections = section(page, "koppelingen")
-    assert connections.label == STRINGS["nl"]["settings_connections"] == "Postvak en AI"
-    assert isinstance(connections, gr.Tab) and [child.id for child in connections.parent.children].index("koppelingen") == 2
+    connections, reading = section(page, "koppelingen"), section(page, "lezen")
+    assert (connections.label, reading.label) == (STRINGS["nl"]["settings_connections"], STRINGS["nl"]["settings_section:reading"])
+    assert isinstance(connections, gr.Tab) and isinstance(reading, gr.Tab) and connections.parent.children[2:4] == [connections, reading]
 
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
     labels = {getattr(block, "label", None) for block in inside(connections)}
-    assert {STRINGS["nl"]["settings_tenant"], STRINGS["nl"]["settings_folder"], STRINGS["nl"]["settings_ai_reader"]} <= labels
-    buyer_labels = {getattr(block, "label", None) for block in inside(settings) if block not in inside(connections)}
+    assert {STRINGS["nl"]["settings_tenant"], STRINGS["nl"]["settings_folder"]} <= labels
+    assert STRINGS["nl"]["settings_ai_reader"] in {getattr(block, "label", None) for block in inside(reading)}
+    buyer_labels = {getattr(block, "label", None) for block in inside(settings) if block not in [*inside(connections), *inside(reading)]}
     assert {STRINGS["nl"][f"settings_field:{field}"] for field in BUYER_FIELDS} <= buyer_labels
     assert handler(page, "settings_opened")("nl")[0] == TENANT_ID and handler(page, "ai_opened")("nl") == "parser"
 
 
-def test_the_buyers_part_shows_no_rule_code_and_no_setting_name_and_says_the_limit_is_set_at_the_installation(tmp_path, madeup_out):
+def test_the_buyers_part_shows_no_rule_code_and_no_setting_name_and_says_whether_a_limit_is_set(tmp_path, madeup_out):
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
     texts = [str(block.value) for block in page.blocks.values() if isinstance(block, gr.Markdown)]
@@ -3501,14 +3469,14 @@ def test_the_buyers_part_shows_no_rule_code_and_no_setting_name_and_says_the_lim
         assert CODE.findall(strings["settings_file_write_route"]) == ["_"] * 4 and strings["settings_file_write_route"].count("exact_base_url") == 2
         assert all(strings[f"settings_help:{field}"] for field in BUYER_FIELDS)
         assert not [text for text in mine if "—" in text or "–" in text], language          # no dash as punctuation
-    # the sentence follows the settings (its state, never the amount); the constant of the old page stays among the strings
-    assert ((STRINGS["nl"]["settings_limit_set"] if load_settings(path).authorization_limit is not None else STRINGS["nl"]["settings_limit_unset"])
-            in texts and "installatie" in STRINGS["nl"]["settings_limit"])
+    # the sentence follows the settings (its state, never the amount), and says who sets a limit while there is none
+    assert STRINGS["nl"]["settings_limit_set" if load_settings(path).authorization_limit is not None else "settings_limit_unset"] in texts
+    assert "uw beheerder" in STRINGS["nl"]["settings_limit_unset"] and "your administrator" in STRINGS["en"]["settings_limit_unset"]
     assert [STRINGS["nl"][f"settings_group:{group}"] for group in ("handled", "questions", "digest", "approval")] == [
         "Wat de assistent zelf mag afhandelen", "Vragen aan leveranciers", "Dagoverzicht en taal", "Fiattering"]
     assert f"### {STRINGS['nl']['settings_suppliers']}" in texts and STRINGS["nl"]["settings_suppliers"] == "Leveranciers"
     assert (STRINGS["nl"]["settings_buyer_save"], STRINGS["nl"]["settings_supplier_save"], STRINGS["nl"]["settings_supplier_remove"]) == (
-        "Regels opslaan", "Leverancier opslaan", "Leverancier verwijderen")
+        "Wijzigingen opslaan", "Leverancier opslaan", "Verwijderen")
 
 
 def test_on_a_public_link_and_without_a_file_the_buyers_part_is_not_there_either(tmp_path, madeup_out):
@@ -3675,12 +3643,12 @@ def manual_sections() -> dict[str, str]:
 def test_the_manual_names_the_tab_as_the_page_does():
     nl, manual = STRINGS["nl"], manual_sections()
     buyers = manual["2.8"]
-    for key in ([f"settings_group:{group}" for group in ("handled", "questions", "digest", "approval")]
-                + [f"settings_field:{field}" for field in BUYER_FIELDS]
+    for key in ([f"compact_group:{group}" for group in RULE_ROWS] + [f"rule_name:{row}" for rows in RULE_ROWS.values() for row, _ in rows]
+                + [f"settings_field:{field}" for field in BUYER_FIELDS] + list(EXCEPTIONS.values())
                 + ["settings_digest:daily", "settings_digest:per_case", "settings_buyer_save", "settings_buyer_saved", "settings_buyer_unchanged",
-                   "settings_suppliers", "settings_supplier_column:review", "settings_supplier_column:messages_off", "settings_supplier_choice",
-                   "settings_supplier_new", "settings_supplier_save", "settings_supplier_remove", "settings_supplier_review",
-                   "settings_supplier_messages_off", "settings_supplier_listed", "settings_supplier_empty", "settings_connections"]):
+                   "settings_suppliers", "suppliers_search_placeholder", "suppliers_exceptions", "settings_supplier_choice", "settings_supplier_new",
+                   "settings_supplier_save", "settings_supplier_remove", "settings_supplier_listed", "settings_supplier_empty",
+                   "settings_connections"]):
         assert f"\"{nl[key]}\"" in buyers, key                                              # quoted word for word
     assert nl["settings_file_unreadable"].format(fields="") in buyers and nl["settings_problem:decimals"] in buyers
     whole = Path("aid/MANUAL.md").read_text(encoding="utf-8")
@@ -3703,7 +3671,7 @@ def test_the_manual_names_the_tab_as_the_page_does():
 
 
 def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
-    """The owner's decisions of 26 November in the documents. Section 3.15 names the tab's four choices and the blocks of the two services
+    """The owner's decisions of 26 November in the documents. Section 3.15 names the tab's four ways and the steps of the two services
     as the page does, where the key is kept and how it is removed, that the folder version supports both services, that the made-up
     documents only and the test mode still apply, that a mailbox of one's own with made-up mails only may be read with them while the
     guard still sends only the package's made-up files, and that AID_STAND_IN still works for a copy started from a window; section
@@ -3714,14 +3682,16 @@ def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
     ai, folder, mail, settings = manual["3.15"], manual["3.16"], manual["3.14"], manual["3.2"]
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     results = Path("aid/evalscripts/results/README.md").read_text(encoding="utf-8")
-    for key in ("settings_reader:llm", "settings_reader:azure_openai", "settings_reader:foundry", "settings_reader:parser",
+    for key in ("mailbox_row:read", "readview:name:parser", "readview:name:llm", "readview:name:azure_openai", "readview:name:foundry",
+                "readview:sub:azure_openai", "readview:use_none", "stair:connection", "stair:connection_done", "stair:change", "stair:key_yes",
                 "settings_ai_save:azure_openai", "settings_ai_save:foundry", "settings_ai_key_remove", "settings_ai_field:key",
                 "settings_ai_field:azure_openai_endpoint", "settings_ai_field:foundry_resource", "settings_ai_field:foundry_base_url"):
         assert f"\"{nl[key]}\"" in ai, key
     assert ai.index("**Exploring Azure OpenAI") < ai.index("**On the settings tab.**") < ai.index("**The switch.**")
     tab_part = ai[ai.index("**On the settings tab.**"):ai.index("**The switch.**")]
     for words in ("`%LOCALAPPDATA%\\Inkoopassistent`", "DPAPI", "never in the settings file", "the folder version", "test mode",
-                  "made-up files of the package", "started from a window", nl["settings_ai_key:stored"], nl["settings_ai_key_removed_reader"],
+                  "made-up files of the package", "started from a window", nl["settings_ai_key_removed_reader"], nl["settings_ai_saved_untested"],
+                  nl["readview:use"].format(service="Azure OpenAI"), nl["readview:use"].format(service="Foundry"),
                   "a mailbox of your own", "company mail never comes to a PC outside the company",
                   "one per Windows user, not one per folder of the aid", "deleting the aid's folder does not remove it",
                   "Opgeslagen en getest",
@@ -3731,7 +3701,7 @@ def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
     assert "only \"Sleutel verwijderen\" does" not in tab_part
     # the final review's dm-5: the two exceptions of a save (addendum code-miss-1 and code-4)
     assert ("When that time cannot be moved (the settings file is held by another program), the save says so: the runner takes the new "
-            "key at the next start of the aid, or after choosing \"zonder AI (parser)\" and then the service again.") in tab_part
+            "key at the next start of the aid, or after you press \"Lezen zonder AI\" and then switch to the service again.") in tab_part
     assert "When that fails too, the note says that the protected store now holds the key typed." in tab_part
     # the save takes the spaces and line ends around a key off and keeps it; only a space or line end inside it, or a character that
     # is not printable ASCII, is refused
@@ -3754,19 +3724,19 @@ def test_the_documents_say_how_the_tab_reads_with_azure_openai_and_foundry():
 
 def test_the_documents_say_where_the_services_are_chosen_and_that_the_hand_over_leaves_none_of_them():
     """The review's folder-docs-2. "On the settings tab" (3.15) says to choose the two services only in a folder on a PC of one's own,
-    never on the work PC and never in the folder of the owner's test whose settings file goes to the buyer, and that clearing the
-    test mode puts the parser back. Step 1 of the hand-over (3.16) has the reader on "zonder AI (parser)" or "Copilot", the fields of
+    never on the work PC and never in the folder of the owner's test whose settings file goes to the buyer, and that turning the
+    test mode off puts the parser back. Step 1 of the hand-over (3.16) has "Zonder AI" or "Copilot" in use, the fields of
     both services empty and their keys removed with "Sleutel verwijderen" before the settings file is handed over."""
     manual = manual_sections()
     ai, folder = manual["3.15"], manual["3.16"]
     tab_part = ai[ai.index("**On the settings tab.**"):ai.index("**The switch.**")]
     for words in ("Choose these two services only in a folder of the aid on a PC of your own", "never on the work PC",
                   "never in the folder of the owner's test, whose settings file goes to the buyer at the hand-over",
-                  "Clearing that tick while one of the two services reads also writes \"zonder AI (parser)\" in its place"):
+                  "Turning it off while one of the two services reads also switches to reading without AI"):
         assert words in tab_part, words
     hand_over = folder[folder.index("**Hand-over.**"):folder.index("**Update.**")]
     step = hand_over[hand_over.index("\n1. "):hand_over.index("\n2. ")]
-    for words in ("Before that settings file is handed over", "\"Documenten lezen met\" says \"zonder AI (parser)\" or \"Copilot\"",
+    for words in ("Before that settings file is handed over", "in \"Documenten lezen\"", "\"Zonder AI\" or \"Copilot\" is in use",
                   "the fields of Azure OpenAI and Foundry are empty", "\"Sleutel verwijderen\""):
         assert words in step, words
 
@@ -3794,13 +3764,12 @@ def test_the_documents_say_what_the_keys_leave_outside_the_folder_and_how_to_rem
 
 def test_the_manual_says_that_foundry_takes_the_effort_and_that_the_keys_are_no_settings():
     """The review's folder-docs-7 and folder-docs-8: section 3.2 says that the keys of Azure OpenAI and Foundry are no settings, as the
-    tokens of the sign-in are not, and that Foundry chosen on the tab takes the effort; section 3.15 says that a refused choice of
-    Copilot goes back to the reader in the settings file, which need not be the parser."""
+    tokens of the sign-in are not, and that Foundry chosen on the tab takes the effort; section 3.15 says that after a refused switch
+    to Copilot the aid reads on with the reader in the settings file, which need not be the parser."""
     manual = manual_sections()
     assert "Nor are the keys of Azure OpenAI and Foundry: the settings tab keeps them in the same store (section 3.15)." in manual["3.2"]
     assert "Foundry takes it too when it is chosen on the settings tab (section 3.15)" in manual["3.2"]
-    assert "the choice goes back to the reader in the settings file" in manual["3.15"]
-    assert "the choice goes back to \"zonder AI (parser)\"" not in manual["3.15"]
+    assert "the aid reads on with the reader in the settings file" in manual["3.15"]
 
 
 def test_the_manual_gives_no_size_of_the_folder_that_a_new_version_changes():
@@ -3853,7 +3822,7 @@ def test_the_places_that_offer_the_tab_s_services_do_not_bind_them_to_the_files_
         "help nl": STRINGS["nl"]["settings_ai_service_help"], "help en": STRINGS["en"]["settings_ai_service_help"],
         "3.2": next(line for line in manual["3.2"].splitlines() if line.startswith("| `reader` |")),
         "3.14": next(line for line in manual["3.14"].splitlines() if line.startswith("**Company mail stays in the company.**")),
-        "3.15 step 3": next(line for line in manual["3.15"].splitlines() if line.startswith("3. Under \"Documenten lezen met\"")),
+        "3.15 step 3": next(line for line in manual["3.15"].splitlines() if line.startswith("3. Press \"Lezen met Copilot\"")),
         "3.16": next(line for line in manual["3.16"].splitlines() if "the Anthropic library included (since 26 November)" in line),
         "README": next(line for line in readme.splitlines() if line.startswith("`reader` says how the documents are read")),
     }
@@ -3874,8 +3843,8 @@ def test_ending_the_exploration_removes_a_key_typed_on_the_tab():
     assert step.index("\"Sleutel verwijderen\"") < step.index("end the exploration")     # the press while the page still runs (F1)
     end = ai[ai.index("To end the exploration, "):]
     end = end[:end.index("\n")]
-    assert end.startswith("To end the exploration, press \"Sleutel verwijderen\" in the block of each service whose key you typed on "
-                          "the settings tab (while that service reads, this also writes \"zonder AI (parser)\")")
+    assert end.startswith("To end the exploration, press \"Sleutel verwijderen\" at each service whose key you typed on the settings "
+                          "tab (while that service reads, this also switches to reading without AI)")
     assert "every folder of the aid of this Windows user can read with such a key" in end
     assert end.index("\"Sleutel verwijderen\"") < end.index("press Ctrl+C")
 
@@ -3897,8 +3866,8 @@ def test_the_documents_keep_the_resolution_of_the_merge():
     assert manual.count("**The guard.**") == 1
     guard = manual[manual.index("**The guard.**"):]
     guard = guard[:guard.index("\n\n")]
-    assert ("(\"Copilot testen\", the choice of a service under \"Documenten lezen met\", or, while that service reads, the save of its "
-            "block, \"Azure OpenAI opslaan\" or \"Foundry opslaan\")") in guard          # the review's merge-docs-miss-1
+    assert ("(\"Copilot testen\", the switch to a service with \"Lezen met Azure OpenAI\" or \"Lezen met Foundry\", or, while that "
+            "service reads, \"Verbinding opslaan\")") in guard          # the review's merge-docs-miss-1
 
 
 def test_the_manual_and_the_readme_say_what_a_save_does_and_does_not_do():
@@ -3969,7 +3938,7 @@ def test_the_sample_shows_its_lines_and_the_title_row_its_dropdowns(tmp_path, ma
     assert shown["page"]["data"][2] == ["3", "Proefleverancier S23"] and shown["sample_note"] == ""
     assert (shown["summary"], shown["problems"], shown["note"], shown["lines"]["value"]["data"]) == ("", "", "", [])     # an earlier reading goes
     found = named(TITLE_FOUND, handler(page, "exact_title_found")(str(ANDERS_PO), "Artikelcode", [], *[None] * SLOTS, "nl"))
-    assert found["title_row"] == ANDERS_LAYOUT.title_row and found["title_note"] == nl["exact_title_found"]
+    assert found["title_row"] == ANDERS_LAYOUT.title_row and found["title_note"] == nl["exact_title_found"].format(n=8)
     slots = [found[name] for name in SLOT_NAMES]
     assert [slot["label"] for slot in slots[:8]] == ANDERS_LAYOUT.title_row and [slot["visible"] for slot in slots] == [True] * 8 + [False] * 12
     assert slots[0]["choices"] == [(nl[f"exact_meaning:{meaning}"], meaning) for meaning in MEANINGS] and [s["value"] for s in slots] == [None] * 20
@@ -3987,7 +3956,7 @@ def test_the_sample_shows_its_lines_and_the_title_row_its_dropdowns(tmp_path, ma
         kept = named(TITLE_FOUND, handler(page, "exact_title_found")(None if sample is None else str(sample), word, ANDERS_LAYOUT.title_row,
                                                                      *chosen, "nl"))
         assert kept["title_note"] == note and kept["title_row"] == ANDERS_LAYOUT.title_row and [kept[n] for n in SLOT_NAMES] == [SAME] * 20, note
-    assert nl["exact_title_found"] == "Kopregel gevonden. Kies bij elk woord wat er in die kolom staat."
+    assert nl["exact_title_found"] == "{n} kolommen gevonden. Kies bij elk woord wat er in die kolom staat."
     assert nl["exact_title_missing"] == "Op de eerste pagina staat geen regel met dit woord."
     scan = named(SAMPLE_SHOWN, handler(page, "exact_sample_shown")(str(madeup_out / "MU05_conf.pdf"), "en"))
     assert (scan["page"]["headers"], scan["page"]["data"], scan["sample_note"]) == (["Line", "Text"], [], en["exact_problem:scan"])
@@ -4002,7 +3971,8 @@ def test_testing_writes_nothing(tmp_path, madeup_out):
     nl, en = STRINGS["nl"], STRINGS["en"]
     result = named(TESTED, handler(page, "exact_tested")(*exact_args(ANDERS_PO)))
     assert result["summary"] == nl["exact_read"].format(n=12, answer=nl["exact_yes"]) and result["note"] == ""
-    assert result["summary"].startswith("Het voorbeeld is gelezen: 12 orderregels; het totaal is te berekenen: ja.")
+    assert result["summary"] == ("Het voorbeeld is gelezen: 12 orderregels. Klopt alles met de inkooporder in Exact? Sla dan de opmaak op. "
+                                 "Het totaal is te berekenen: ja.")
     assert result["header"]["headers"] == [nl["exact_read_what"], nl["exact_read_value"]]
     assert result["header"]["data"][:2] == [["Inkoopordernummer", "IB-2600417"], ["Datum", "2026-11-03 (03-11-2026)"]]
     assert result["lines"]["value"]["headers"] == line_headers("nl", ANDERS_LAYOUT) and len(result["lines"]["value"]["data"]) == 12
@@ -4012,7 +3982,7 @@ def test_testing_writes_nothing(tmp_path, madeup_out):
     flat = json.dumps(result, ensure_ascii=False)
     assert not any(text in flat for text in ("777", "4417", "4.417", "fiat", "Fiat", "grens", "limiet", "boven de"))
     unpriced = named(TESTED, handler(page, "exact_tested")(*exact_args(ANDERS_PO, ANDERS_FORM | {"per_piece": False}, language="en")))
-    assert unpriced["summary"] == en["exact_read"].format(n=12, answer=en["exact_no"]) and unpriced["summary"].endswith("press Save the layout.")
+    assert unpriced["summary"] == en["exact_read"].format(n=12, answer=en["exact_no"]) and unpriced["summary"].endswith("can be worked out: no.")
     # a form that gives no layout reads nothing and says why, in the note
     refused = named(TESTED, handler(page, "exact_tested")(*exact_args(ANDERS_PO, ANDERS_FORM | {"po_label": ""}, senders="Inkoop")))
     assert refused["note"] == " ".join([nl["exact_problem:po_label"], nl["exact_problem:sender"].format(text="Inkoop")])
@@ -4154,8 +4124,7 @@ def test_both_languages_hold_the_same_keys():
                                  "Exact eruitzien. Uw voorbeeldbestanden blijven op deze pc.")
     assert en["exact_intro"] == ("The assistant reads what Exact itself delivers and, until there is a connection, changes nothing in Exact. Here you set what the documents "
                                  "from Exact look like. Your sample files stay on this PC.")
-    assert (nl["exact_part_po"], en["exact_part_po"]) == ("1. Inkooporders die Exact per e-mail stuurt (pdf)",
-                                                          "1. Purchase orders that Exact sends by e-mail (PDF)")
+    assert (nl["exact_part_po"], en["exact_part_po"]) == ("Inkooporders per e-mail instellen", "Set up purchase orders by e-mail")
     assert [nl[f"exact_meaning:{meaning}"] for meaning in MEANINGS] == [
         "Regelnummer", "Artikelcode", "Omschrijving", "Aantal", "Eenheid", "Prijs", "Prijs per (aantal)", "Korting in procenten", "Nettoprijs",
         "Leverdatum", "Hoort bij de kolom links ervan", "Niet nodig"]
@@ -4164,23 +4133,20 @@ def test_both_languages_hold_the_same_keys():
         "Delivery date", "Belongs to the column on its left", "Not needed"]
     assert [nl[f"exact_field:{field}"] for field in ("po_label", "date_label", "supplier_label", "supplier_line", "version_label", "currency_label",
                                                       "incoterm_label")] == [
-        "Tekst voor het inkoopordernummer", "Tekst voor de datum (mag leeg)", "Tekst voor de leverancier",
-        "Of: het nummer van de regel waarop alleen de leverancier staat",
-        "Tekst voor het versienummer (leeg: de pdf noemt geen versie; de assistent nummert dan in de volgorde van binnenkomst)",
-        "Tekst voor de valuta (mag leeg)", "Tekst voor de leveringsconditie (mag leeg)"]
+        "Inkoopordernummer", "Datum", "Leverancier", "of op regel", "Versienummer", "Valuta", "Leveringsconditie"]
     assert (nl["exact_sample"], nl["exact_page"], nl["exact_page_line"], nl["exact_page_text"]) == (
         "Voorbeeld: een inkooporder uit Exact als pdf", "De eerste pagina van het voorbeeld, regel voor regel", "Regel", "Tekst")
     assert (nl["exact_field:title_word"], nl["exact_find"], en["exact_find"]) == (
-        "Een woord uit de kopregel boven de orderregels, bijvoorbeeld Artikel", "Kopregel zoeken", "Find title row")
+        "Woord uit de kopregel", "Kopregel zoeken", "Find title row")
     assert (nl["exact_field:table_end"], nl["exact_field:numbers"], nl["exact_numbers:comma"], nl["exact_numbers:point"]) == (
-        "De tabel houdt op bij de regel met deze tekst (leeg: tot het eind)", "Getallen op de pdf", "1.234,50 (komma voor de decimalen)",
-        "1,234.50 (punt voor de decimalen)")
-    assert nl["exact_field:per_piece"] == "De pdf heeft geen kolom prijs per: elke prijs is per 1 stuk"
-    assert (nl["exact_test"], nl["exact_save"], en["exact_test"], en["exact_save"]) == ("Testen", "Opmaak opslaan", "Test", "Save the layout")
+        "Tabel eindigt bij de regel", "Getallen", "1.234,50", "1,234.50")
+    assert nl["exact_field:per_piece"] == "Elke prijs is per 1 stuk"
+    assert (nl["exact_test"], nl["exact_save"], en["exact_test"], en["exact_save"]) == ("Opnieuw testen", "Opmaak opslaan", "Test again",
+                                                                                       "Save the layout")
     assert (nl["exact_reading"], nl["exact_state_title"], nl["exact_refresh"]) == ("Zo leest de assistent het voorbeeld", "Stand van de koppeling",
-                                                                                  "Stand vernieuwen")
-    assert nl["exact_read"] == ("Het voorbeeld is gelezen: {n} orderregels; het totaal is te berekenen: {answer}. Vergelijk de tabel met de "
-                                "inkooporder in Exact. Klopt alles, druk dan op Opmaak opslaan.")
+                                                                                  "Vernieuwen")
+    assert nl["exact_read"] == ("Het voorbeeld is gelezen: {n} orderregels. Klopt alles met de inkooporder in Exact? Sla dan de opmaak op. "
+                                "Het totaal is te berekenen: {answer}.")
     assert nl["exact_saved"] == ("Opgeslagen. De assistent leest inkooporders in deze opmaak vanaf de volgende ronde, binnen een minuut. "
                                  "Inkooporders die nog in de bewaakte map liggen omdat de assistent ze niet kon lezen, worden dan opgenomen; "
                                  "andere geeft u opnieuw.")
@@ -4191,8 +4157,8 @@ def test_both_languages_hold_the_same_keys():
                                             "gelden tot u een nieuwe opslaat.")
     assert en["exact_title_saved_long"] == ("The saved title row has more than 20 words, which this form cannot show. The layout stays in force "
                                             "until you save a new one.")
-    assert (nl["exact_page_more"], en["exact_page_more"]) == ("De tabel toont de eerste {n} regels van de eerste pagina.",
-                                                              "The table shows the first {n} lines of the first page.")
+    assert (nl["exact_page_more"], en["exact_page_more"]) == ("De assistent toont de eerste {n} regels van de eerste pagina.",
+                                                              "The assistant shows the first {n} lines of the first page.")
     assert nl["exact_changed"] == ("Niet opgeslagen: de koppeling is intussen op een andere plek gewijzigd. Open het tabblad Instellingen "
                                    "opnieuw en kijk de opmaak na.")
     assert en["exact_changed"] == "Not saved: the connection was changed elsewhere meanwhile. Open the tab Settings again and check the layout."
@@ -4200,7 +4166,7 @@ def test_both_languages_hold_the_same_keys():
 
 
 def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
-    """The built page itself: the block in a section of its own, after "Postvak en AI" and before the state of the assistant, its
+    """The built page itself: the block in a section of its own, after "Documenten lezen" and before the state of the assistant, its
     controls in their order, each field's help, and each handler's trigger, inputs and outputs."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -4238,16 +4204,15 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     order = [block for block in inside(exact) if isinstance(block, (gr.Markdown, gr.Textbox, gr.Radio, gr.Button, gr.Dataframe, gr.Dropdown,
                                                                      gr.Checkbox, gr.File))]
     names = [name(block) for block in order]
-    # the settings redesign (plan of 3 December 2026, Task 6): the overview first, with the switch of the test mode in its last row; then
-    # part 1 as a view of its own (its way back, its title, the sample and its line in step 1, the fields in step 2, the reading in
-    # step 3, the first page of the sample beside the steps, and the save bar), the number recognition as the next view, and the way
-    # back of part 2's view
+    # the overview first, with the switch of the test mode at its foot; then part 1 as a page of its own (its way back, its title, the
+    # sample, its line and the senders in step 1, the fields above the table, the first page of the sample and the table in step 2, the
+    # reading in step 3, and the buttons at the foot), the number recognition as the next page, and the way back of part 2's page
     back = f"button {nl['exact_title']}"
     assert names[:names.index(f"### {nl['exact_part_export']}")] == [                # part 1, up to part 2 (Task 39)
         nl["exact_intro"], f"### {nl['exact_state_title']}", "exact-state", f"button {nl['exact_refresh']}", nl["tryout_switch"],
-        "exact-switch-note", back, f"### {nl['exact_part_po']}", sample, "exact-sample-note", *fields, word, f"button {nl['exact_find']}", "exact-title-note", *slots,
-        nl["exact_field:table_end"], nl["exact_field:numbers"], nl["exact_field:per_piece"], senders, f"### {nl['exact_reading']}", *reading,
-        "exact-page", f"button {nl['exact_test']}", f"button {nl['exact_save']}", "exact-note",
+        "exact-switch-note", back, f"### {nl['exact_part_po']}", sample, "exact-sample-note", senders, *fields, "exact-page", word,
+        f"button {nl['exact_find']}", "exact-title-note", *slots, nl["exact_field:numbers"], nl["exact_field:per_piece"], nl["exact_field:table_end"],
+        f"### {nl['exact_reading']}", *reading, f"button {nl['exact_test']}", f"button {nl['exact_save']}", "exact-note",
         back, f"### {nl['exact_numbers_title']}", nl["exact_field:po_words"], nl["exact_field:po_digits_least"],
         nl["exact_field:po_digits_most"], f"button {nl['exact_po_number_save']}", "exact-number-note", back]
     # the fill at the load and at each select of the settings tab, as the buyer's part (ruling L6)
@@ -4263,11 +4228,9 @@ def test_the_exact_block_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("exact_relabel")[0] == [(page_language, "change")]
     [lines] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "exact-lines"]          # ruling L10: a width for each column
     assert len(lines.column_widths) == len(line_headers("nl")) and sum(float(width.rstrip("%")) for width in lines.column_widths) == 100
-    shown = {block.label: block for block in inside(exact) if getattr(block, "label", None)}
-    # the settings redesign (Task 6, design 7.2): the labels share one short help line above them, table_end and senders have a
-    # short help beside the label; today's whole helps folded (aid/tests/test_exact_overview.py)
-    assert [shown[label].info for label in fields] == [None] * 7
-    assert (shown[nl["exact_field:table_end"]].info, shown[senders].info) == (nl["exactview:short:table_end"], nl["exactview:short:senders"])
+    shown = {block.label: block for block in reversed(inside(exact)) if getattr(block, "label", None)}        # the first of each label
+    # the helps of the fields stand behind the "?" of their headings (aid/tests/test_exact_overview.py)
+    assert [shown[label].info for label in (*fields, word, nl["exact_field:table_end"], senders)] == [None] * 10
     assert shown[nl["exact_field:numbers"]].choices == [(nl["exact_numbers:comma"], "comma"), (nl["exact_numbers:point"], "point")]
     assert shown[sample].file_types is None and shown[nl["exact_page"]].elem_id == "exact-page"      # any file reaches the handler (M3)
     assert all(block.interactive is False for block in inside(exact) if isinstance(block, gr.Dataframe))
@@ -4284,11 +4247,11 @@ def test_switching_the_language_relabels_the_exact_block_and_keeps_what_is_chose
     nl, en = STRINGS["nl"], STRINGS["en"]
     shown = named(RELABELLED, handler(page, "exact_relabel")("en", str(ANDERS_PO), "point", ANDERS_LAYOUT.title_row, *ANDERS_MEANINGS, *[None] * 12))
     flat = json.dumps(shown, default=str, ensure_ascii=False)
-    for key in ("exact_title", "exact_intro", "exact_field:po_label", "exactview:short:senders", "exact_test", "exact_state_unset", "exact_reading"):
+    for key in ("exact_title", "exact_intro", "exact_field:po_label", "exact_field:senders", "exactview:empty_end", "exact_test", "exact_state_unset",
+                "exact_reading"):
         assert en[key] in flat, key
-    assert nl["exact_field:po_label"] not in flat and nl["exactview:short:senders"] not in flat
-    assert (shown["block"]["label"], shown["po_label"]["label"], shown["po_label"]["info"]) == (en["exact_title"], en["exact_field:po_label"],
-                                                                                                None)
+    assert not [key for key in ("exact_field:po_label", "exact_field:senders", "exactview:empty_end", "exact_test") if nl[key] in flat]
+    assert (shown["block"]["label"], shown["po_label"]) == (en["exact_title"], {"__type__": "update", "label": en["exact_field:po_label"]})
     assert shown["numbers"]["value"] == "point" and shown["numbers"]["choices"] == [(en["exact_numbers:comma"], "comma"),
                                                                                     (en["exact_numbers:point"], "point")]
     choices = [(en[f"exact_meaning:{meaning}"], meaning) for meaning in MEANINGS]
@@ -4322,10 +4285,18 @@ def test_the_sample_is_read_where_the_page_library_put_it_and_copied_nowhere(tmp
 def test_the_manual_and_the_readme_say_how_the_layout_is_set_on_the_page():
     nl, manual = STRINGS["nl"], manual_sections()
     exact = manual["3.17"]
-    for key in ("exact_title", "exact_part_po", "exact_sample", "exact_page", "exact_field:po_label", "exact_field:supplier_line",
-                "exact_field:title_word", "exact_find", "exact_meaning:same", "exact_meaning:skip", "exact_field:table_end", "exact_field:numbers",
-                "exact_field:per_piece", "exact_field:senders", "exact_test", "exact_save", "exact_reading", "exact_state_title", "exact_refresh"):
+    for key in ("exact_title", "exact_part_po", "exactview:drop:po", "exactview:sample", "exactview:above", "exact_field:po_label",
+                "exact_field:supplier_line", "exactview:table", "exact_field:title_word", "exact_find", "exact_meaning:same", "exact_meaning:skip",
+                "exact_field:table_end", "exact_field:numbers", "exact_field:per_piece", "exact_field:senders", "exact_test", "exact_save",
+                "exactview:step:1", "exactview:step:2", "exactview:step:3", "exactview:previous", "exactview:lead:po:3", "exactview:not_right",
+                "exactview:not_saved", "exactview:remarks", "exact_refresh", "exactview:reads",
+                "exactview:row:po", "exactview:row:export", "exactview:row:articles", "exactview:row:numbers", "exactview:open:set",
+                "exactview:open:change", "exactview:open:tryout", "exactview:left:0", "exactview:mode_ask", "exactview:mode_ask_yes",
+                "exactview:mode_ask_no", "tryout_switch"):
         assert f"\"{nl[key]}\"" in exact, key                                               # quoted word for word
+    for step in (2, 3):                                                                    # the button at the foot names the next step
+        name = nl[f"exactview:step:{step}"]
+        assert f"\"{nl['exactview:next'].format(step=name[0].lower() + name[1:])}\"" in exact, step
     assert "the layout first, the mailbox second" in exact and "not on a shared screen" in exact and "ANDERS_po_v1.pdf" in exact
     assert "test walk" in exact and "B2" in exact and "\"Bestelnummer\"" in exact and "\"Artikelcode\"" in exact
     assert "3.17" in manual["3.12"] and "Until the trial read on the page exists" not in manual["3.12"]
@@ -4367,10 +4338,10 @@ def test_the_table_says_when_it_shows_only_the_first_lines_of_the_first_page(tmp
         pdf.write_bytes(pdf_bytes([[Row([Text(0, f"Regel {n}", "Helvetica", 5)]) for n in range(1, count + 1)]], "made-up page"))
     shown = named(SAMPLE_SHOWN, handler(page, "exact_sample_shown")(str(many), "nl"))
     assert len(shown["page"]["data"]) == 60 and shown["page"]["data"][-1] == ["60", "Regel 60"]
-    assert shown["sample_note"] == STRINGS["nl"]["exact_page_more"].format(n=60) == "De tabel toont de eerste 60 regels van de eerste pagina."
+    assert shown["sample_note"] == STRINGS["nl"]["exact_page_more"].format(n=60) == "De assistent toont de eerste 60 regels van de eerste pagina."
     assert named(SAMPLE_SHOWN, handler(page, "exact_sample_shown")(str(sixty), "nl"))["sample_note"] == ""         # all 60 shown
     relabelled = named(RELABELLED, handler(page, "exact_relabel")("en", str(many), "comma", [], *[None] * SLOTS))
-    assert relabelled["sample_note"] == "The table shows the first 60 lines of the first page."
+    assert relabelled["sample_note"] == "The assistant shows the first 60 lines of the first page."
 
 
 def test_a_save_from_a_form_the_file_no_longer_holds_is_refused_and_selecting_the_tab_fills_it_again(tmp_path, madeup_out):
@@ -4445,7 +4416,9 @@ def test_the_manual_says_how_the_review_round_reads_a_sample():
     exact = manual_sections()["3.17"]
     assert "the first 60 lines" in exact and "\"1000 (1.000)\"" in exact and "\"1 (1.000)\"" in exact
     assert "\"Inkooporder:\"" in exact and "which is two purchase orders in one PDF" not in exact
-    assert "another browser tab" in exact and "\"Klopt alles, druk dan op Opmaak opslaan\"" in exact
+    asked = "Klopt alles met de inkooporder in Exact? Sla dan de opmaak op."
+    assert "another browser tab" in exact and f"\"{asked}\"" in exact and asked in STRINGS["nl"]["exact_read"]
+    assert f"\"{STRINGS['nl']['exactview:untested']}\"" in exact        # a reading of another form goes when the file fills the form again
 
 
 # --- the number recognition of part 1, and the count of the cases that wait for their purchase order (Task 36) ---
@@ -4487,8 +4460,8 @@ def test_the_two_fields_write_the_po_number_pattern_only(tmp_path, madeup_out):
     after = held(path)
     assert list(after) == [*before, "po_number_pattern"] and {key: after[key] for key in before} == before and after["po_number_pattern"] == pattern
     assert path.read_text(encoding="utf-8").startswith(text[:text.rindex("\n}")]) and load_settings(path).po_number_pattern == pattern
-    # refused: each problem by the label of its field, nothing written
-    words, digits = nl["exact_field:po_words"], f"{nl['exact_field:po_digits_least']} {nl['exact_field:po_digits_most']}"
+    # refused: each problem by the name of its field, the two fields of the digits by one name, nothing written
+    words, digits = nl["exact_field:po_words"], nl["exactview:digits"]
     written = path.read_bytes()
     for typed, problems in ((("", "6", "8"), [(words, nl["exact_problem:po_words"])]), (("Inkooporder", "0", "8"), [(digits, nl["exact_problem:po_digits"])]),
                             (("Inkooporder", "9", "8"), [(digits, nl["exact_problem:po_digits"])]),
@@ -4497,7 +4470,7 @@ def test_the_two_fields_write_the_po_number_pattern_only(tmp_path, madeup_out):
         assert refused["note"] == nl["settings_buyer_refused"].format(fields="; ".join(f"{label}: {problem}" for label, problem in problems)), typed
         assert (refused["words"], refused["least"], refused["most"], refused["filled"]) == (SAME, SAME, SAME, pattern) and path.read_bytes() == written
     assert nl["settings_buyer_refused"].format(fields=f"{words}: {nl['exact_problem:po_words']}") == (
-        "Niet opgeslagen: Woorden waar leveranciers uw inkoopordernummer achter zetten: vul minstens een woord in.")
+        "Niet opgeslagen: Woorden voor het nummer: vul minstens een woord in.")
     # the file's pattern changed after the fill (another browser tab, or the file itself): refused with the fields' own note (ruling N12)
     by_hand(path, po_number_pattern=r"(?i:Order)[\s:#.-]*(\d{6,8})(?!\d)")
     changed = path.read_bytes()
@@ -4528,8 +4501,7 @@ def test_a_pattern_of_another_form_is_shown_as_an_own_pattern_and_left_alone_whi
     left = named(NUMBERS_SAVED, handler(page, "exact_numbers_saved")(" ", "", "", own, "nl"))
     assert left["note"] == nl["settings_buyer_unchanged"] and path.read_bytes() == before and path.stat().st_mtime_ns == 1_700_000_000_000_000_000
     half = named(NUMBERS_SAVED, handler(page, "exact_numbers_saved")("Uw referentie", "", "", own, "nl"))
-    assert half["note"] == nl["settings_buyer_refused"].format(
-        fields=f"{nl['exact_field:po_digits_least']} {nl['exact_field:po_digits_most']}: {nl['exact_problem:po_digits']}") and path.read_bytes() == before
+    assert half["note"] == nl["settings_buyer_refused"].format(fields=f"Aantal cijfers: {nl['exact_problem:po_digits']}") and path.read_bytes() == before
     relabelled = handler(page, "exact_numbers_relabel")("en", own)
     assert relabelled[0] == f"### {en['exact_numbers_title']}"                                   # the heading of the fields (ruling N11)
     assert relabelled[1] == {"__type__": "update", "label": en["exact_field:po_words"], "info": en["exact_help:po_words"],
@@ -4553,20 +4525,19 @@ def test_the_texts_of_the_number_recognition_and_the_count_of_the_waiting_cases(
     the two run while the store does not hold their POs, not a closed, a replaced or a decided one, one in review for another reason,
     nor one opened without a PO number (ruling N10)."""
     nl, en = STRINGS["nl"], STRINGS["en"]
-    assert (nl["exact_numbers_title"], en["exact_numbers_title"]) == (
-        "Hoe de assistent het inkoopordernummer op een orderbevestiging vindt", "How the assistant finds the purchase order number on an order confirmation")
+    assert (nl["exact_numbers_title"], en["exact_numbers_title"]) == ("Nummerherkenning", "Number recognition")
+    assert (nl["exactview:lead:numbers"], en["exactview:lead:numbers"]) == (
+        "Zo vindt de assistent uw inkoopordernummer op een orderbevestiging.",
+        "This is how the assistant finds your purchase order number on an order confirmation.")
     assert (nl["exact_number_changed"], en["exact_number_changed"]) == (
         "Niet opgeslagen: de nummerherkenning is intussen op een andere plek gewijzigd. Open het tabblad Instellingen opnieuw en kijk de woorden "
         "en de cijfers na.",
         "Not saved: the number recognition was changed elsewhere meanwhile. Open the tab Settings again and check the words and the digits.")
-    assert (nl["exact_field:po_words"], en["exact_field:po_words"]) == ("Woorden waar leveranciers uw inkoopordernummer achter zetten",
-                                                                      "Words after which suppliers print your purchase order number")
+    assert (nl["exact_field:po_words"], en["exact_field:po_words"]) == ("Woorden voor het nummer", "Words before the number")
     assert (nl["exact_help:po_words"], en["exact_help:po_words"]) == ("Met een komma ertussen, bijvoorbeeld: Inkooporder, Uw referentie, Uw ordernummer.",
                                                                     "With a comma between them, for example: Inkooporder, Uw referentie, Uw ordernummer.")
-    assert (nl["exact_field:po_digits_least"], nl["exact_field:po_digits_most"]) == ("Een inkoopordernummer heeft minstens zoveel cijfers",
-                                                                                    "en hoogstens zoveel cijfers")
-    assert (en["exact_field:po_digits_least"], en["exact_field:po_digits_most"]) == ("A purchase order number has at least this many digits",
-                                                                                    "and at most this many digits")
+    assert (nl["exact_field:po_digits_least"], nl["exact_field:po_digits_most"]) == ("Aantal cijfers, van", "tot en met")
+    assert (en["exact_field:po_digits_least"], en["exact_field:po_digits_most"]) == ("Number of digits, from", "up to")
     assert (nl["exact_po_number_save"], en["exact_po_number_save"]) == ("Nummerherkenning opslaan", "Save number recognition")
     assert (nl["exact_problem:po_words"], en["exact_problem:po_words"]) == ("vul minstens een woord in", "fill in at least one word")
     assert (nl["exact_problem:po_digits"], en["exact_problem:po_digits"]) == (
@@ -4630,8 +4601,11 @@ def test_the_manual_says_when_a_case_is_checked_again():
     assert f"\"{nl['waiting_hint:version'].format(number='250103', version='1')}\"" in manual["2.2"]
     assert "Inkooporder 250101 kent de assistent nog niet." in manual["7"] and "niet meer vanzelf opnieuw" in manual["7"]
     exact = manual["3.17"]
-    for key in ("exact_numbers_title", "exact_number_changed", "exact_po_number_save", "exact_field:po_words", "exact_state_waiting"):
+    for key in ("exact_numbers_title", "exact_number_changed", "exact_po_number_save", "exact_field:po_words", "exact_field:po_digits_least",
+                "exact_field:po_digits_most"):
         assert f"\"{nl[key].split('{')[0].rstrip(': ')}" in exact, key
+    # the count of the overview, which shows only while a case waits
+    assert f"\"{nl['exactview:count:waiting_one'].format(n=1)}\"" in exact and f"\"{nl['exactview:count:waiting'].format(n=0)}\"" not in exact
     assert "a longer number is taken whole or not at all, in the default as in the fields' form" in exact
     assert "the two differ only in that the fields' form also passes a full stop between the word and the number" in exact
     assert "waits for nothing" in exact and "never for another" in exact
@@ -4960,8 +4934,7 @@ def test_the_export_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
     assert bound("export_relabel")[0] == [(page_language, "change")]
     shown = {name(block): block for block in order[names.index(f"### {nl['exact_part_export']}"):names.index(f"### {nl['exact_part_articles']}")]}
     assert shown[sample].file_types is None and (shown[row].precision, shown[row].minimum, shown[row].value) == (0, None, None)   # M3, M4
-    assert shown[nl["exact_meaning:line_id"]].info == nl["exact_export_help:line_id"]
-    assert [shown[label].info for label in labels if label != nl["exact_meaning:line_id"]] == [None] * 11
+    assert [shown[label].info for label in labels] == [None] * 12      # the help of the line number stands behind the "?" of the heading
     assert [(shown[label].choices, shown[label].value) for label in labels] == [([(nl["exact_export_no_column"], NO_COLUMN)], NO_COLUMN)] * 12
     assert shown[numbers].choices == [(nl["exact_numbers:comma"], "comma"), (nl["exact_numbers:point"], "point")]
     assert all(shown[table].interactive is False for table in ("export-head", "export-lines")) and shown["export-head"].label == nl["exact_export_head"]
@@ -4978,16 +4951,15 @@ def test_switching_the_language_relabels_the_export_part_and_keeps_what_is_chose
     assert shown["head"]["value"] == {"headers": ["Row", *"ABCDEFGHIJ"], "data": table_head(EXPORT_NL)} and shown["sample_note"] == ""
     assert [shown[name]["label"] for name in CHOSEN] == [field_label(field, "en") for field in EXPORT_FORM]
     assert [shown[name]["choices"] for name in CHOSEN] == [offered(EXPORT_NL_TITLES, "en")] * 12
-    assert [shown[name]["value"] for name in CHOSEN] == chosen and shown["field:line_id"]["info"] == en["exact_export_help:line_id"]
+    assert [shown[name]["value"] for name in CHOSEN] == chosen and not [name for name in CHOSEN if "info" in shown[name]]
     assert (shown["numbers"]["label"], shown["numbers"]["value"]) == (en["exact_export_field:numbers"], "comma")
     assert shown["numbers"]["choices"] == [(en["exact_numbers:comma"], "comma"), (en["exact_numbers:point"], "point")]
-    assert (shown["fill_down"]["label"], shown["test"]["value"], shown["save"]["value"]) == (en["exact_export_field:fill_down"], "Test",
+    assert (shown["fill_down"]["label"], shown["test"]["value"], shown["save"]["value"]) == (en["exact_export_field:fill_down"], "Test again",
                                                                                                           "Save the export columns")
     assert (shown["note"], shown["reading"], shown["lines"]["value"]) == ("", "", {"headers": export_headers(None, "en"), "data": []})
     flat = json.dumps(shown, default=str, ensure_ascii=False)
-    assert nl["exact_export_sample"] not in flat and nl["exact_export_no_column"] not in flat and nl["exact_export_help:line_id"] not in flat
-    assert (nl["exact_part_export"], en["exact_part_export"]) == ("2. Inkooporders als export uit Exact (voor de controle voor het bestellen)",
-                                                                  "2. Purchase orders as an export from Exact (for the check before ordering)")
+    assert nl["exact_export_sample"] not in flat and nl["exact_export_no_column"] not in flat
+    assert (nl["exact_part_export"], en["exact_part_export"]) == ("Export van orderregels instellen", "Set up the export of order lines")
     assert nl["exact_export_intro"] == ("Voor het bestellen bestaat de pdf van de inkooporder nog niet. Geef de assistent dan een export van de "
                                         "orderregels uit Exact (Excel of csv). Hier stelt u een keer in welke kolom wat bevat.")
     assert en["exact_export_intro"] == ("Before ordering the PDF of the purchase order does not exist yet. Then give the assistant an export of "
@@ -4998,8 +4970,8 @@ def test_switching_the_language_relabels_the_export_part_and_keeps_what_is_chose
         "Het inkoopordernummer staat alleen op de eerste regel van elke inkooporder",
         "The purchase order number stands on the first line of each purchase order only")
     assert (nl["exact_export_help:line_id"], en["exact_export_help:line_id"]) == (
-        "Zonder kolom telt de assistent de regels van elke inkooporder in de volgorde van het bestand.",
-        "Without a column the assistant counts the lines of each purchase order in the order of the file.")
+        "Zonder kolom voor het regelnummer telt de assistent de regels van elke inkooporder in de volgorde van het bestand.",
+        "Without a column for the line number the assistant counts the lines of each purchase order in the order of the file.")
     refused = named(RELABELLED_EXPORT, handler(page, "export_relabel")("en", str(tmp_path / "gone.xls"), None, *NONE_CHOSEN, [], "point"))
     assert refused["sample_note"] == en["exact_export_refused:file_type"] and refused["head"]["value"]["data"] == []
 
@@ -5060,16 +5032,16 @@ def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_ano
     nl, manual = STRINGS["nl"], manual_sections()
     exact = manual["3.17"]
     part2 = exact[exact.index(f"**Part 2, \"{nl['exact_part_export']}\".**"):]
-    for key in ("exact_part_export", "exact_export_sample", "exact_export_head", "exact_export_header_row", "exact_export_field:po_number",
-                "exact_export_field:item_code", "exact_export_no_column", "exact_export_help:line_id", "exact_export_field:numbers",
-                "exact_numbers:comma", "exact_export_field:fill_down", "exact_test", "exact_export_save", "exact_export_saved", "exact_state_columns_set",
-                "exact_state_columns_unset", "exact_state_no_export", "exact_export_first_and_last"):
+    for key in ("exact_part_export", "exactview:drop:export", "exact_export_head", "exact_export_header_row", "exact_export_field:po_number",
+                "exact_export_field:item_code", "exact_export_no_column", "exactview:columns", "exact_export_help:line_id", "exact_export_field:numbers",
+                "exact_numbers:comma", "exact_export_field:fill_down", "exact_test", "exact_export_save", "exact_export_saved", "rail_state:set",
+                "rail_state:not_set", "exact_state_no_export", "exact_export_first_and_last"):
         assert f"\"{nl[key]}\"" in exact, key                                                # quoted word for word
-    assert EXPORT_NL_READ in part2 and "Laatste export opgenomen" in exact
+    assert EXPORT_NL_READ in part2 and "\"Laatste export: 12-11-2026 09:30.\"" in exact
     assert "EXPORT_nl.csv" in part2 and "B4" in part2 and "later parts are to follow" not in exact
     assert "Compare three lines of that order at least with the same order in Exact" in part2                  # M13: part 2's own advice
     assert "Compare three lines of the first and the last order with Exact's screen" in part2
-    assert "report the lines under \"Stand van de koppeling\" in words" in exact and "report the three lines" not in exact
+    assert "report what the overview says in words" in exact and "report the three lines" not in exact
     assert f"\"{NOT_AN_EXPORT}\"" in part2 and "\"Overgeslagen\"" in part2                   # amendment 4
     # M1: step 5 tells the rows passed over apart
     assert "the rows without an item code" in part2 and "rows with an item code but no quantity" in part2
@@ -5083,7 +5055,7 @@ def test_the_manual_says_how_the_columns_are_set_and_what_the_digest_says_of_ano
     assert "names the column or the row where the reader gives one, and says what to do" in part2
     assert nl["exact_export_refused:no_column"].format(column="\"Netto\"") in part2
     # M8: a purchase order known from an export counts among those the assistant knows
-    assert "not counted there" not in exact and "\"uit een export\"" in exact
+    assert "not counted there" not in exact and "how many purchase orders the aid knows, from a PO PDF or from an export" in exact
     # M15: the order of the file's last order line is shown, also when the file names another PO last
     assert "the order of the file's last order line" in part2 and "the order the file names last when that is another one" in part2
     assert "a total row to which the tick gives the number of the order above it" in part2 and "a total row which the tick" not in part2
@@ -5165,7 +5137,7 @@ def test_the_row_field_takes_no_value_or_0_and_part_2_is_filled_and_relabelled(t
         assert ["Inkooporder", "Inkooporder"] in opened["field:po_number"]["choices"] and opened["numbers"] == "point"
         relabelled = dict(zip(RELABELLED_EXPORT, run("export_relabel", ["en", None, typed, *NONE_CHOSEN, None, "point"])))
         assert relabelled["part"] == f"### {en['exact_part_export']}" and relabelled["row"]["label"] == en["exact_export_header_row"], typed
-        assert relabelled["field:line_id"]["info"] == en["exact_export_help:line_id"]
+        assert relabelled["field:line_id"]["label"] == field_label("line_id", "en")
         changed = dict(zip(EXPORT_HEADER_SHOWN, run("export_header_shown", [None, typed, *NONE_CHOSEN, "nl"])))
         assert changed["field:po_number"] == {"__type__": "update"}, typed                     # no sample: nothing to offer, no error
     # with a sample, an empty row and 0 both find the row with the column titles by themselves
@@ -5275,16 +5247,19 @@ def test_a_select_of_the_tab_or_a_language_switch_with_the_same_sample_reads_it_
 
 
 def test_the_tables_of_part_2_keep_their_titles_whole_and_scroll_inside_the_block(tmp_path, madeup_out):
-    """Ruling M12 (as Task 32's ruling L10 for part 1): at 1366 by 768 a column title of part 2's two tables breaks between its words
-    only, never inside one ("Rij" stays whole), and a table wider than the block scrolls sideways inside it: a style rule of the page for
-    the two tables, which the browser check of the review round measured (no title broken inside a word, both tables scrolling)."""
+    """Ruling M12 (as Task 32's ruling L10 for part 1): a column title of part 2's two tables breaks between its words only, never inside
+    one, and a table wider than the page scrolls sideways inside its own frame. The two are HTML of the page now, whose rules stand with
+    the other rules of the section (aid/review/view_exact.py): the part puts no style of its own in the head."""
     gr = import_gradio()
+    from aid.review import view_exact
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
-    heads = [block.head for block in page.blocks.values() if isinstance(block, gr.HTML) and block.head and "#export-head" in block.head]
-    assert heads == ["<style>#export-head th, #export-head th *, #export-lines th, #export-lines th * { word-break: normal; overflow-wrap: "
-                     "normal; }</style>"]
-    without = tab(tmp_path / "share", madeup_out, share=True, **BUYER)[1]          # nothing of part 2 on a share link, its style neither
-    assert not [block for block in without.blocks.values() if isinstance(block, gr.HTML) and block.head and "#export-head" in block.head]
+    rows, read = [block for block in page.blocks.values() if getattr(block, "elem_id", None) in ("export-rows", "export-reading")]
+    assert isinstance(rows, gr.HTML) and isinstance(read, gr.HTML) and "break-all" not in view_exact.CSS
+    for frame in (".exact-scroll", ".exact-wide"):
+        assert re.search(re.escape(frame) + r" \{[^}]*overflow(-x)?: auto;", view_exact.CSS), frame
+    assert not [block for block in page.blocks.values() if isinstance(block, gr.HTML) and block.head and "export-" in block.head]
+    without = tab(tmp_path / "share", madeup_out, share=True, **BUYER)[1]          # nothing of part 2 on a share link
+    assert not [block for block in without.blocks.values() if getattr(block, "elem_id", None) in ("export-rows", "export-reading")]
 
 
 # --- the part "Proefdraaien" at the end of the block, and the switch of the test mode (Task 33) ---
@@ -5375,7 +5350,7 @@ def test_the_try_out_is_offered_in_the_test_mode_without_a_limit_only(tmp_path, 
 
 
 def test_the_switch_writes_the_test_mode_only(tmp_path, madeup_out):
-    """Rule 10: the switch "Proefstand: de assistent werkt met het test-Exact" writes test_mode into the settings file and nothing else
+    """Rule 10: the switch "Proefstand" writes test_mode into the settings file and nothing else
     while the parser or Copilot reads (cleared while Azure OpenAI or Foundry reads, it writes the parser as the reader as well:
     test_switching_the_test_mode_off_while_a_service_reads_puts_the_parser_back): the key is added at the end of a file that lacks it
     and replaced where it stands after that, every other key keeping its place and its bytes. The part follows the switch: offered
@@ -5397,8 +5372,8 @@ def test_the_switch_writes_the_test_mode_only(tmp_path, madeup_out):
                                                                                         en["tryout_saved"])
     assert off["cart"] == HIDDEN_PART
     assert path.read_text(encoding="utf-8") == after.replace('"test_mode": true', '"test_mode": false')
-    assert (nl["tryout_switch"], nl["tryout_saved"]) == ("Proefstand: de assistent werkt met het test-Exact", "Opgeslagen.")
-    assert (en["tryout_switch"], en["tryout_saved"]) == ("Test mode: the assistant works with the test Exact", "Saved.")
+    assert (nl["tryout_switch"], nl["tryout_saved"]) == ("Proefstand", "Opgeslagen.")
+    assert (en["tryout_switch"], en["tryout_saved"]) == ("Test mode", "Saved.")
     by_hand(path, reader="llm", test_mode=True)               # Copilot needs no test mode: the switch writes the test mode alone
     copilot = path.read_text(encoding="utf-8")
     off = named(SWITCHED, handler(page, "test_mode_saved")(False, True, "nl"))
@@ -5461,7 +5436,7 @@ def test_the_switch_refuses_a_save_when_the_file_changed_meanwhile(tmp_path, mad
     assert STRINGS["en"]["tryout_switch_refilled"] == "The test mode was changed elsewhere meanwhile; the switch now shows what the settings file holds."
     path.write_text("{ not json", encoding="utf-8")
     broken = named(SWITCHED, handler(page, "test_mode_saved")(False, True, "nl"))
-    assert (broken["switch"], broken["note"]) == (True, f"{unreadable('nl')} {STRINGS['nl']['settings_file_slip'].format(line=1, char=3)}")
+    assert (broken["switch"], broken["note"]) == (True, unreadable("nl", slip=(1, 3)))
     assert path.read_text(encoding="utf-8") == "{ not json"
 
 
@@ -5502,12 +5477,12 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     # still says what a toggle of the switch did, and the cart's part in a second column after it (tryout-cart), shown with the first
     # the settings redesign (Task 6): the switch of the test mode stands in the last row of the block's overview, before the part
     assert part == [f"### {nl['tryout_title']}", nl["tryout_intro"], "tryout-why", nl["tryout_po"], nl["tryout_change"],
-                    f"button {nl['tryout_make']}", f"button {nl['tryout_give']}", "tryout-note", "tryout-download", "tryout-cart-change",
+                    f"button {nl['tryout_give']}", f"button {nl['tryout_make']}", "tryout-note", "tryout-download", "tryout-cart-change",
                     f"button {nl['tryout_cart_make']}"]
     assert [name(block) for block in shown].index(nl["tryout_switch"]) < [name(block) for block in shown].index(f"### {nl['exact_part_po']}")
     [controls] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "tryout-controls"]
     assert controls.visible is False and [name(block) for block in inside(controls) if block in shown] == [
-        nl["tryout_po"], nl["tryout_change"], f"button {nl['tryout_make']}", f"button {nl['tryout_give']}"]
+        nl["tryout_po"], nl["tryout_change"], f"button {nl['tryout_give']}", f"button {nl['tryout_make']}"]
     [cart_part] = [block for block in inside(exact) if getattr(block, "elem_id", None) == "tryout-cart"]
     assert cart_part.visible is False and [name(block) for block in inside(cart_part) if block in shown] == [
         "tryout-download", "tryout-cart-change", f"button {nl['tryout_cart_make']}"]
@@ -5531,7 +5506,7 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     assert bound("tryout_given") == ([(f"button {nl['tryout_give']}", "click")], [nl["tryout_po"], nl["tryout_change"], language],
                                      [nl["tryout_po"], "tryout-download", "tryout-note"])
     assert bound("tryout_refreshed") == ([(f"button {nl['exact_refresh']}", "click")], [language, nl["tryout_po"]],
-                                         [*part_outputs, "tryout-download", "tryout-note"])           # ruling Y7: "Stand vernieuwen"
+                                         [*part_outputs, "tryout-download", "tryout-note"])           # ruling Y7: "Vernieuwen"
     assert bound("tryout_chosen") == ([(nl["tryout_po"], "input"), (nl["tryout_change"], "input")], [], ["tryout-download"])   # ruling Y14
     assert bound("test_mode_saved") == ([(nl["tryout_switch"], "input")], [nl["tryout_switch"], "filled", language], [*part_outputs, "tryout-note"])
     assert bound("tryout_relabel")[0] == [(language, "change")]
@@ -5565,7 +5540,7 @@ def test_the_try_out_part_stands_at_the_end_of_the_exact_block(tmp_path, madeup_
     assert [en[f"tryout_change:{value}"] for value in CHANGES] == [
         "Nothing: everything agrees", "The price of the first line is 1 percent higher", "The price of the first line is 10 percent higher",
         "The delivery date of the first line is three days later", "The delivery date of the first line is sixty days later"]
-    assert (nl["tryout_title"], en["tryout_title"]) == ("Proefdraaien met een inkooporder uit Exact", "Trying out with a purchase order from Exact")
+    assert (nl["tryout_title"], en["tryout_title"]) == ("Proefdraaien", "Try out")
     assert nl["tryout_intro"] == ("Maak hier voor een bekende inkooporder een verzonnen bevestiging of winkelwagen met een gekozen "
                                   "afwijking; het proefdocument blijft op deze pc.")
     assert en["tryout_intro"] == ("Make a made-up confirmation or cart with a chosen difference for a known purchase order here; the try-out "
@@ -5640,7 +5615,7 @@ def test_the_try_out_cart_button_writes_the_page_and_gives_its_link(tmp_path, ma
     # a settings file that cannot be read: its line, nothing written
     (folder / "settings.json").write_text("{ not json", encoding="utf-8")
     assert named(CART_MADE, handler(page, "tryout_cart_made")("250108", "none", "nl")) == {
-        "po": SAME, "note": f"{unreadable('nl')} {nl['settings_file_slip'].format(line=1, char=3)}"}
+        "po": SAME, "note": unreadable("nl", slip=(1, 3))}
 
 
 def offered_page(tmp_path: Path, madeup_out: Path, **values):
@@ -5657,7 +5632,7 @@ def export_of(folder: Path, rows: str) -> None:
 
 
 def test_the_part_follows_the_store(tmp_path, madeup_out, monkeypatch):
-    """Ruling Y7, finding 9: "Stand vernieuwen" fills the part again as the store now stands, the dropdown and its note, keeping the
+    """Ruling Y7, finding 9: "Vernieuwen" fills the part again as the store now stands, the dropdown and its note, keeping the
     order chosen while the store knows it; and a button pressed with no order chosen fills the dropdown from the store before it
     answers, so that it never says that the assistant knows no purchase order while the store holds one."""
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(tmp_path / "gradio"))
@@ -5825,8 +5800,9 @@ def test_the_manual_walks_the_owners_test_and_the_hand_over_starts_empty_with_th
     nl, manual = STRINGS["nl"], manual_sections()
     exact, folder = manual["3.17"], manual["3.16"]
     for key in ("tryout_title", "tryout_switch", "tryout_po", "tryout_change", "tryout_change:price_small", "tryout_make", "tryout_give",
-                "tryout_not_offered", "tryout_given", "hand_test_mode"):
+                "tryout_not_offered", "tryout_given"):
         assert f"\"{nl[key]}\"" in exact, key                                               # quoted word for word
+    assert f"\"{nl['enter_open'].format(exact=nl['enter_exact_test'])}\"" in exact             # the line above the table of In Exact invoeren
     assert "B3" in exact and "test Exact" in exact and "nothing made up" in exact
     for section in (exact, folder):
         assert "The hand-over starts with an empty data folder and the test mode off" in section
@@ -5853,7 +5829,7 @@ def test_the_documents_say_what_the_review_round_of_the_try_out_settled():
                  "so that no request to approve an order again can come of it", "prints wrong, which only the owner's own order shows"):
         assert gone not in exact, gone
     assert "a try-out is made only when the assistant would find its order" in exact and "refused with its reason" in exact     # Y5
-    assert "with \"Stand vernieuwen\", so press \"Stand vernieuwen\" once the state names the order" in exact                      # Y7
+    assert "with \"Vernieuwen\" on the overview, so press \"Vernieuwen\" until the overview names the order" in exact               # Y7
     assert "python3 -m aid.start --settings live/settings.json" in exact and "section 3.4.1" in exact                               # Y8
     assert f"\"{nl['settings_field:first_cases_review']}\" to 5" in exact and "with 0 the aid takes the price over by itself" in exact
     assert "only its rows on the tab \"In Exact invoeren\" show the change" in exact
@@ -6004,7 +5980,7 @@ def test_a_save_of_part_3_is_refused_with_each_problem_and_writes_nothing(tmp_pa
 
 def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path, madeup_out):
     """The built page: part 3 below part 2 and above the try-out in the block's section, its controls in their order, each
-    handler's trigger, inputs and outputs, its buttons 'Testen' and 'Artikelkolommen opslaan', and the part in English after a switch
+    handler's trigger, inputs and outputs, its buttons 'Opnieuw testen' and 'Artikelkolommen opslaan', and the part in English after a switch
     of the language. On a share link and without a settings file the part is not on the page (rule 11)."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, **BUYER)
@@ -6057,7 +6033,7 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     [saved] = [f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "articles_saved"]
     by_id = {block.elem_id: block for block in order if getattr(block, "elem_id", None)}
     assert tested.targets == [(by_id["articles-test"]._id, "click")] and saved.targets == [(by_id["articles-save"]._id, "click")]
-    assert (by_id["articles-test"].value, by_id["articles-save"].value) == ("Testen", "Artikelkolommen opslaan")
+    assert (by_id["articles-test"].value, by_id["articles-save"].value) == ("Opnieuw testen", "Artikelkolommen opslaan")
     assert [name(component) for component in tested.inputs] == inputs == [name(component) for component in saved.inputs]
     assert [by_id[key] for key in ("articles-read", "articles-rows", "articles-note")] == tested.outputs
     assert saved.outputs == [by_id["articles-note"], fill.outputs[-1], by_id["articles-read"], by_id["articles-rows"]]
@@ -6070,7 +6046,7 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     # the part in English
     sample = articles_sample(tmp_path)
     shown = named(ARTICLES_RELABEL, handler(page, "articles_relabel")("en", str(sample), 3, "Artikel", "Inkoopprijs", NO_COLUMN, ARTICLE_TITLES, "comma"))
-    assert shown["part"] == "### 3. Purchase prices of articles as an export from Exact (for the price list)"
+    assert shown["part"] == "### Set up the export of articles"
     assert shown["intro"] == ("Choose a sample of the Exact article export and map the columns; without a supplier column, you choose the "
                               "supplier on the tab Price list.")
     assert (shown["sample"]["label"], shown["row"]["label"]) == ("Sample: an export of articles from Exact", en["exact_export_header_row"])
@@ -6078,10 +6054,10 @@ def test_part_3_is_wired_as_the_page_shows_it_and_switches_its_language(tmp_path
     assert [shown[name]["label"] for name in ARTICLE_CHOSEN] == ["Item code (required)", "Purchase price (required)", "Supplier"]
     assert [shown[name]["value"] for name in ARTICLE_CHOSEN] == ["Artikel", "Inkoopprijs", NO_COLUMN]
     assert [shown[name]["choices"] for name in ARTICLE_CHOSEN] == [offered(ARTICLE_TITLES, "en")] * 3
-    assert (shown["numbers"]["value"], shown["test"]["value"], shown["save"]["value"]) == ("comma", "Test", "Save the article columns")
+    assert (shown["numbers"]["value"], shown["test"]["value"], shown["save"]["value"]) == ("comma", "Test again", "Save the article columns")
     assert (shown["note"], shown["reading"], shown["rows"]["value"]) == ("", "", {"headers": articles_headers(None, "en"), "data": []})
     assert (nl["exact_part_articles"], nl["exact_articles_intro"]) == (
-        "3. Inkoopprijzen van artikelen als export uit Exact (voor de prijslijst)",
+        "Export van artikelen instellen",
         "Kies een voorbeeld van de artikelexport uit Exact en wijs de kolommen aan; ontbreekt een leverancierskolom, dan kiest u die op het "
         "tabblad Prijslijst.")
     assert [article_label(field, "nl") for field in ARTICLE_FORM] == ["Artikelcode (verplicht)", "Inkoopprijs (verplicht)", "Leverancier"]
@@ -6181,9 +6157,9 @@ def test_the_sample_of_part_2_is_read_from_the_sheet_the_buyer_sees(tmp_path, ma
 # --- the own addresses of the test mode, and the switch that lifts their guard ---
 
 def test_the_own_addresses_are_on_the_tab_in_the_test_mode_only(tmp_path, madeup_out):
-    """"Uw eigen adressen in de proefstand" stands in the group "Dagoverzicht en taal" under "Uw e-mailadres", in a part of its own
-    that shows while the test mode is on: the fill gives its visibility from the file, and so does choosing the section "Uw regels",
-    since the switch of the test mode stands in another section."""
+    """"Uw eigen adressen in de proefstand" stands in the group "Vragen en fiattering", in a part of its own that shows while the test
+    mode is on: the fill gives its visibility from the file, and so does choosing the section "Uw regels", since the switch of the
+    test mode stands in another section."""
     gr = import_gradio()
     path, page, made = tab(tmp_path, madeup_out, test_mode=True, **BUYER)
     nl = STRINGS["nl"]
@@ -6214,7 +6190,7 @@ def test_a_save_writes_the_own_addresses_and_names_a_wrong_one_by_its_label(tmp_
     assert {key: after[key] for key in before} == before and result["own_addresses"] == "owner@example.org, BUYER@example.com"
     saved = path.read_bytes()
     refused = changed(page, own_addresses="Owner <owner@example.org>")
-    assert refused["note"] == "Niet opgeslagen: Uw eigen adressen in de proefstand: e-mailadressen met een komma ertussen."
+    assert refused["note"] == refused_note("nl", "Uw eigen adressen in de proefstand: e-mailadressen met een komma ertussen")
     assert path.read_bytes() == saved and "Owner" not in refused["note"]
     # the step of the hand-over (sections 3.16 and 3.17 of the manual): the field emptied and saved writes no address at all
     emptied = changed(page, own_addresses="")
@@ -6270,20 +6246,21 @@ def test_the_manual_names_the_guard_as_the_page_does():
         assert "lifts the guard" in manual[number], number
 
 
-# --- the folder for purchase orders of step 3 of "Postvak en AI" ---
+# --- the folder for purchase orders of step 3 of "Postvak" ---
 
 SENT_ITEMS = "AAMkADInbox="                           # the folder of FOLDERS that these tests choose as the folder for orders
 LISTED = {"mailbox": "", "folders": {"AAMkADInbox=": "Postvak IN", FOLDER: "Orderbevestigingen"}}      # the folders as a sign-in lists them
 NL_HELP = "Kies Verzonden items als Exact de inkooporders via uw Outlook verstuurt: de assistent neemt uit deze map alleen inkooporders."
 EN_HELP = ("Choose Sent Items when Exact sends the purchase orders through your Outlook: the assistant takes only purchase orders from "
            "this folder.")
-NL_SAME = "Niet opgeslagen: bij Map voor inkooporders staat dezelfde map als bij Map. Kies een andere map, of Geen map voor inkooporders."
-NL_ALONE = ("Niet opgeslagen: Map voor inkooporders is een tweede map van het postvak. Kies eerst bij Map de map die de assistent leest, "
-            "of kies Geen map voor inkooporders.")
+NL_SAME = ("Niet opgeslagen: bij Map voor inkooporders staat dezelfde map als bij Map met bevestigingen. Kies een andere map, of Geen map "
+           "voor inkooporders.")
+NL_ALONE = ("Niet opgeslagen: Map voor inkooporders is een tweede map van het postvak. Kies eerst bij Map met bevestigingen de map die de "
+            "assistent leest, of kies Geen map voor inkooporders.")
 
 
 def connection_blocks(page) -> list:
-    """The blocks of the part "Postvak en AI", top to bottom."""
+    """The blocks of the section "Postvak", top to bottom."""
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
     return inside(section(page, "koppelingen"))
@@ -6295,9 +6272,9 @@ def order_choices(language: str, *folders: tuple[str, str]) -> list[tuple[str, s
 
 
 def test_step_3_offers_the_folder_for_orders_from_the_same_folder_list_with_its_sentence(tmp_path, madeup_out):
-    """Step 3 holds "Map voor inkooporders" between the row of "Map" and "Verbinding testen", with the sentence that says when to choose
-    Sent Items, in both languages. Its first choice is "Geen map voor inkooporders"; its other choices are the folders that "Map" is
-    chosen from, listed by a sign-in or "Mappen ophalen". The tab opens with the saved folder chosen, and the folders listed then hold
+    """Step 3 holds "Map voor inkooporders" beside "Map met bevestigingen", with the first words of the sentence that says when to choose
+    Sent Items under it, in both languages, and the whole sentence behind its "?". Its first choice is "Geen map voor inkooporders";
+    its other choices are the folders that "Map met bevestigingen" is chosen from, listed by a sign-in or "Mappen ophalen". The tab opens with the saved folder chosen, and the folders listed then hold
     it, so that a save without "Mappen ophalen" keeps its name."""
     gr = import_gradio()
     nl, en = STRINGS["nl"], STRINGS["en"]
@@ -6308,12 +6285,13 @@ def test_step_3_offers_the_folder_for_orders_from_the_same_folder_list_with_its_
     session = FakeSession({("GET", f"{GRAPH}/me/mailFolders?$top=100"): FOLDERS})
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]), session=session, **SIX, order_folder=SENT_ITEMS,
                            order_folder_name="Postvak IN")
-    shown = [block.label if isinstance(block, gr.Dropdown) else block.value for block in connection_blocks(page)
-             if isinstance(block, (gr.Dropdown, gr.Button))]
-    at = shown.index(nl["settings_order_folder"])
-    assert shown[at - 2:at + 2] == [nl["settings_folder"], nl["settings_folders"], nl["settings_order_folder"], nl["settings_test"]]
+    assert [block.label for block in connection_blocks(page) if isinstance(block, gr.Dropdown)] == [nl["settings_folder"], nl["settings_order_folder"]]
     [field] = [block for block in connection_blocks(page) if isinstance(block, gr.Dropdown) and block.label == nl["settings_order_folder"]]
-    assert (field.info, field.choices, field.value) == (NL_HELP, order_choices("nl"), "")
+    assert (field.info, field.choices, field.value) == (nl["stair:order_short"], order_choices("nl"), "")
+    for strings, whole in ((nl, NL_HELP), (en, EN_HELP)):                       # the start of the whole sentence, which stands behind the "?"
+        assert whole.startswith(strings["stair:order_short"].removesuffix("."))
+    [help_line] = [block for block in connection_blocks(page) if getattr(block, "elem_id", None) == "mail-orders-help"]
+    assert NL_HELP in help_line.value and EN_HELP in help_line.value
     opened = handler(page, "settings_opened")("nl")
     assert (opened[-1]["choices"], opened[-1]["value"]) == (order_choices("nl", ("Postvak IN", SENT_ITEMS)), SENT_ITEMS)
     assert opened[3]["choices"] == [("Orderbevestigingen", FOLDER)] and opened[7] == {"mailbox": "", "folders": {FOLDER: "Orderbevestigingen",
@@ -6323,14 +6301,14 @@ def test_step_3_offers_the_folder_for_orders_from_the_same_folder_list_with_its_
     assert (signed[-1]["choices"], signed[-1]["value"]) == (order_choices("nl", ("Postvak IN", SENT_ITEMS), ("Orderbevestigingen", FOLDER)), SENT_ITEMS)
     relabelled = handler(page, "settings_relabel")("en", TENANT_ID, CLIENT_ID, "", "auto", LISTED, SENT_ITEMS)
     assert relabelled[-1] == "" and (relabelled[-2]["label"], relabelled[-2]["info"], relabelled[-2]["value"]) == (
-        en["settings_order_folder"], EN_HELP, SENT_ITEMS)
+        en["settings_order_folder"], en["stair:order_short"], SENT_ITEMS)
     assert relabelled[-2]["choices"] == order_choices("en", ("Postvak IN", SENT_ITEMS), ("Orderbevestigingen", FOLDER))
 
 
 def test_postvak_opslaan_writes_the_folder_for_orders_and_refuses_the_same_folder_by_its_field(tmp_path, madeup_out):
-    """"Postvak opslaan" writes the folder for orders with its display name from the folders listed. The same folder as "Map", a folder
-    for orders without "Map", and a folder listed for another mailbox are refused before anything is written, each with a sentence that
-    names the fields and the way out."""
+    """"Postvak opslaan" writes the folder for orders with its display name from the folders listed. The same folder as "Map met
+    bevestigingen", a folder for orders without that one, and a folder listed for another mailbox are refused before anything is
+    written, each with a sentence that names the fields and the way out."""
     path, page, made = tab(tmp_path, madeup_out, app=FakeApp(accounts=[USERNAME]))
     save, nl, en = handler(page, "save_settings"), STRINGS["nl"], STRINGS["en"]
     assert (nl["settings_order_same"], nl["settings_order_alone"]) == (NL_SAME, NL_ALONE)
@@ -6498,7 +6476,7 @@ def test_the_manual_and_the_readme_say_what_the_folder_for_orders_does():
     for key in ("settings_order_unread", "settings_order_on"):
         assert all(part in mailbox for part in re.split(r"\{\w+\}", nl[key])), key
     test = mailbox[mailbox.index("A test of the folder for purchase orders"):]
-    assert nl["exact_state_unset"].split(". ")[0] + "." in test and "only while no layout is saved" in test
+    assert f"the row \"{nl['exactview:row:po']}\"" in test and f"\"{nl['rail_state:not_set']}\"" in test and "only while no layout is saved" in test
     assert "a mark of 12 characters" in mailbox and "Keep that \"FW:\"" in mailbox
     # the four points settled for the build: check A4 decides whether the folder is needed, a forward without its "FW:" is a known
     # limit, the marks are kept while the folder is connected, and the sender field of part 1 holds your own address
@@ -6539,8 +6517,11 @@ def test_page_help_texts_stay_concise_and_details_live_in_manual():
             stripped = text.replace("J. Jansen", "Jansen")
             assert not re.search(r"\.\s+[A-Z]", stripped), (lang, key, text)
     # Warnings and safety notices are preserved intact
-    for warning in ("tryout_switch_help", "pricelist_older", "settings_file_write_route", "waiting_hint:po", "failed_notice", "not_sent:test_mode"):
+    for warning in ("tryout_switch_help", "pricelist_older", "settings_file_write_route", "waiting_hint:po", "not_sent:test_mode"):
         assert len(STRINGS["nl"][warning]) >= 180 and len(STRINGS["en"][warning]) >= 180, warning
+    # the notice of a failed case is two short lines of its own, the cause and what the buyer has to do: no word of that is moved here
+    assert STRINGS["nl"]["failed_notice"].split("  \n") == ["**{reason}**", "Verwerk de bevestiging zelf in Exact."]
+    assert STRINGS["en"]["failed_notice"].split("  \n") == ["**{reason}**", "Handle the confirmation yourself in Exact."]
     # Moved details live in aid/MANUAL.md
     manual = manual_sections()
     assert all(scope in manual["3.15"] for scope in COPILOT_SCOPES)
@@ -6564,9 +6545,9 @@ def test_item5_suppliers_and_assistant_primary_empty_state_and_answer(tmp_path, 
     sup_tab = section(page, "leveranciers")
     sup_blocks = inside(sup_tab)
     [save_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_save"]]
-    # the settings redesign (Task 4): "Leverancier verwijderen" asks first; the stop button that removes, "Verwijderen", stands in the question
-    [ask_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["settings_supplier_remove"]]
-    [rem_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == nl["suppliers_remove_yes"]]
+    # the settings redesign (Task 4): "Verwijderen" asks first; the stop button that removes, with the same word, stands in the question
+    [ask_btn, rem_btn] = [b for b in sup_blocks if isinstance(b, gr.Button) and b.value == "Verwijderen"]
+    assert nl["settings_supplier_remove"] == nl["suppliers_remove_yes"] == "Verwijderen"
     assert save_btn.variant == "primary" and rem_btn.variant == "stop" and ask_btn.variant == "secondary"
     assert ask_btn.elem_id == "supplier-remove-ask" and rem_btn.parent.elem_id == "supplier-remove-confirm"
     [sup_table] = [b for b in sup_blocks if isinstance(b, gr.Dataframe)]
@@ -6614,18 +6595,18 @@ def test_the_waiting_line_names_the_save_that_tests_the_service_again_and_sends_
             service = words[f"settings_reader:{value}"]
             for n in (1, 3):
                 text = _problem_text(aid_status.Problem("service_wait", n=n), words, service)
-                assert words[f"settings_ai_save:{value}"] in text and words["settings_connections"] in text
+                assert words[f"settings_ai_save:{value}"] in text and words["settings_section:reading"] in text
                 assert "runner.log" not in text and "opnieuw kiezen" not in text and "kies de dienst opnieuw" not in text
                 assert "choose the service again" not in text
                 assert ("onderzoeker" if language == "nl" else "researcher") in text
     assert _problem_text(aid_status.Problem("service_wait", n=1), STRINGS["nl"], "Azure OpenAI (verzonnen documenten)") == (
         "1 document wacht op Azure OpenAI (verzonnen documenten): het lezen lukt nu niet. Controleer de sleutel en de velden bij Azure "
-        "OpenAI (verzonnen documenten) onder Postvak en AI en druk daar op Azure OpenAI opslaan: de pagina test de dienst dan opnieuw en "
-        "zegt wat er niet klopt. Lukt het daarna nog niet, geef dit dan door aan de onderzoeker.")
+        "OpenAI (verzonnen documenten) onder Documenten lezen en druk daar op Verbinding opslaan: de pagina test de dienst dan opnieuw "
+        "en zegt wat er niet klopt. Lukt het daarna nog niet, geef dit dan door aan de onderzoeker.")
     assert _problem_text(aid_status.Problem("service_wait", n=2), STRINGS["en"], "Foundry (made-up documents)") == (
         "2 documents wait for Foundry (made-up documents): reading does not work now. Check the key and the fields of Foundry (made-up "
-        "documents) under Mailbox and AI and press Save Foundry there: the page then tests the service again and says what is wrong. If "
-        "it still does not work, pass this on to the researcher.")
+        "documents) under Reading documents and press Save the connection there: the page then tests the service again and says what is "
+        "wrong. If it still does not work, pass this on to the researcher.")
     # the step the line names does what it says: while the service reads, its save with the box empty tests it with the stored key
     for value in SERVICES:
         made = answering(monkeypatch)
@@ -6672,7 +6653,7 @@ def test_each_button_and_shared_field_of_the_two_blocks_has_a_name_of_its_own_fo
     script = look.PAGE_JS
     assert json_module.dumps(names, ensure_ascii=False) in script and "__NAMES__" not in script
     assert "element.setAttribute('aria-label', name)" in script
-    assert "new MutationObserver(() => { language(); answers(); copies(); keys(); named(); })" in script
+    assert "new MutationObserver(() => { language(); answers(); keys(); named(); })" in script
     assert "document.addEventListener('change', () => { language(); named(); }, true);" in script
 
 
@@ -6680,7 +6661,7 @@ def test_each_button_and_shared_field_of_the_two_blocks_has_a_name_of_its_own_fo
 def test_the_reader_line_says_when_the_service_that_reads_has_no_key_and_what_to_do(tmp_path, madeup_out, key_log, monkeypatch, value):
     """The gate's P7: with the store emptied by hand, the line said that the service reads while the key line under it said that
     no key is stored. The line now adds, while the service that reads has no key, that the assistant cannot read with it without
-    a key, and what to do: type the key and press the block's save, or choose the parser. With a key it is the line as before."""
+    a key, and what to do: type the key and press the block's save, or read without AI. With a key it is the line as before."""
     store = shared_store(monkeypatch)
     path, page, accounts = tab(tmp_path, madeup_out, test_mode=True, reader=value, **SERVICE_FIELDS[value])
     shown = next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "reader_shown")
@@ -6688,14 +6669,12 @@ def test_the_reader_line_says_when_the_service_that_reads_has_no_key_and_what_to
         words = STRINGS[language]
         service = words[f"settings_reader:{value}"]
         missing = words["reader_state:no_key"].format(service=service, field=words["settings_ai_field:key"],
-                                                      save=words[f"settings_ai_save:{value}"], parser=words["settings_reader:parser"],
-                                                      choice=words["settings_ai_reader"])
+                                                      save=words[f"settings_ai_save:{value}"])
         assert shown(language) == f"{words[f'reader_state:{value}']}\n\n{missing}"          # a paragraph of its own
     assert STRINGS["nl"]["reader_state:no_key"].format(service="Azure OpenAI (verzonnen documenten)", field="Sleutel",
-                                                        save="Azure OpenAI opslaan", parser="zonder AI (parser)",
-                                                        choice="Documenten lezen met") == (
+                                                        save="Verbinding opslaan") == (
         "Er is geen sleutel van Azure OpenAI (verzonnen documenten) opgeslagen, en zonder sleutel kan de assistent er niet mee lezen. "
-        "Typ de sleutel in het veld \"Sleutel\" en druk op Azure OpenAI opslaan, of kies \"zonder AI (parser)\" onder Documenten lezen met.")
+        "Typ de sleutel in het veld \"Sleutel\" en druk op Verbinding opslaan, of kies Lezen zonder AI.")
     store.set(SERVICE_SECRET[value], OLD_KEY)
     assert shown("nl") == STRINGS["nl"][f"reader_state:{value}"]
     by_hand(path, reader="parser")
@@ -6735,7 +6714,7 @@ def test_the_manual_starts_the_two_services_on_the_settings_tab_and_marks_the_wi
     account = part[part.index("**Your own Azure account.**"):]
     account = account[:account.index("**What it costs.**")]
     assert "each key only through `Read-Host`" not in account
-    assert "into the fields of its block on the settings tab and the key into \"Sleutel\"" in account
+    assert "into the fields of its step \"Verbinding\" on the settings tab and the key into \"Sleutel\"" in account
 
 
 def test_the_manual_names_each_refusal_and_limit_of_the_tab_with_what_to_do():
@@ -6750,7 +6729,7 @@ def test_the_manual_names_each_refusal_and_limit_of_the_tab_with_what_to_do():
     for sentence in (nl["settings_ai_key_new_address"].format(**filled), nl["settings_ai_key:stored_plain"],
                      nl["service_why:endpoint_form"].format(**endpoint),
                      nl["problem:service_wait_one"].format(n=1, **filled),
-                     nl["reader_state:no_key"].format(parser=nl["settings_reader:parser"], choice=nl["settings_ai_reader"], **filled)):
+                     nl["readview:no_key"].format(service=nl["readview:name:azure_openai"])):
         assert sentence in part, sentence
     assert "the test mode is off, so the runner reads without AI from this pass; tick the test mode on the settings tab" in part
 

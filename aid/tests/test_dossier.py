@@ -269,13 +269,14 @@ def item_of(item_id: str, reason: str, field: str | None, po: str | None, doc: s
 # --- the head ---
 
 def test_the_head_of_a_case_the_aid_closed_by_itself(world):
-    assert said(world, "itself").startswith("Inkooporder 250101 (S01) Binnengekomen op 12-11-2026 om 09:00. Stand nu: Vanzelf afgesloten. ")
-    assert said(world, "itself", "en").startswith("Purchase order 250101 (S01) Came in on 12-11-2026 at 09:00. Now: Closed by itself. ")
+    assert said(world, "itself").startswith("Inkooporder 250101 S01, 12-11-2026 om 09:00, Vanzelf afgesloten ")
+    assert said(world, "itself", "en").startswith("Purchase order 250101 S01, 12-11-2026 at 09:00, Closed by itself ")
 
 
 def test_the_case_file_is_a_block_with_a_title_a_lead_and_parts(world):
     markup = dossier(world.home("itself"), world.ids["itself"], world.d.settings, "nl")
-    assert markup.startswith('<div class="ia-dossier"><h2 class="ia-dossier-title">Inkooporder 250101 (S01)</h2><p class="ia-dossier-lead">')
+    assert markup.startswith('<div class="ia-dossier"><h2 class="ia-dossier-title">Inkooporder 250101</h2><p class="ia-state ia-dossier-state">')
+    assert markup.count('<div class="ia-dossier-parts">') == 1 and markup.count("<div") == markup.count("</div>") == 2    # the parts scroll together
     assert markup.endswith("</div>") and re.findall(r"<h3>(.*?)</h3>", markup)[0] == "Waarom de assistent het zelf afsloot"
     assert '<section class="ia-dossier-part"><h3>Waarom de assistent het zelf afsloot</h3><p>Alles viel binnen uw regels.</p></section>' in markup
 
@@ -292,7 +293,7 @@ def test_the_head_names_the_version_a_case_was_compared_with_when_the_order_has_
     second = tmp_path / "store" / "250107" / "v2" / "po.json"
     second.parent.mkdir()
     second.write_text(version.model_copy(update={"version": 2}).model_dump_json(), encoding="utf-8")
-    assert "Stand nu: Ter beoordeling. Vergeleken met versie 1 van de inkooporder." in head()
+    assert "Ter beoordeling Vergeleken met versie 1 van de inkooporder." in head()
     assert "Compared with version 1 of the purchase order." in text_of(dossier(cases, case.case_id, settings, "en"))
 
 
@@ -308,8 +309,8 @@ def test_the_head_names_the_version_a_case_was_compared_with_when_the_order_has_
 def test_how_a_case_came(tmp_path, intake, words_nl, words_en):
     cases, case = put(tmp_path)
     note_intake(cases, [(intake[0], intake[1], case.case_id), ("other.pdf", "case", "250199_20261112T090000")], NOW)
-    assert f"Binnengekomen op 12-11-2026 om 09:00. {words_nl} Stand nu: Wordt gelezen." in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
-    assert f"Came in on 12-11-2026 at 09:00. {words_en} Now: Being read." in text_of(dossier(cases, case.case_id, LIMITS, "en"))
+    assert f"Inkooporder 250107 12-11-2026 om 09:00, Wordt gelezen {words_nl} " in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
+    assert f"Purchase order 250107 12-11-2026 at 09:00, Being read {words_en} " in text_of(dossier(cases, case.case_id, LIMITS, "en"))
 
 
 def test_a_document_the_buyer_placed_on_an_order_says_so(tmp_path):
@@ -322,14 +323,14 @@ def test_a_document_the_buyer_placed_on_an_order_says_so(tmp_path):
 
 def test_a_case_that_came_no_way_the_aid_knows_says_nothing_of_it(world):
     assert "Het kwam binnen" not in said(world, "itself") and "It came in" not in said(world, "itself", "en")
-    assert said(world, "itself").count("Binnengekomen") == 1
+    assert 'class="ia-dossier-lead"' not in dossier(world.home("itself"), world.ids["itself"], world.d.settings, "nl")
 
 
 def test_a_cart_came_through_the_pre_check(world):
-    assert said(world, "cart").startswith("Inkooporder 250202 (S22) Binnengekomen op 12-11-2026 om 09:08. Het kwam binnen via de voorcontrole in de browser. "
-                                         "Stand nu: Ter beoordeling. ")
-    assert said(world, "cart", "en").startswith("Purchase order 250202 (S22) Came in on 12-11-2026 at 09:08. It came in through the pre-check in the browser. "
-                                               "Now: For review. ")
+    assert said(world, "cart").startswith("Inkooporder 250202 S22, 12-11-2026 om 09:08, Ter beoordeling "
+                                         "Het kwam binnen via de voorcontrole in de browser. ")
+    assert said(world, "cart", "en").startswith("Purchase order 250202 S22, 12-11-2026 at 09:08, For review "
+                                               "It came in through the pre-check in the browser. ")
 
 
 def test_a_cart_that_was_given_by_hand_and_not_captured_says_nothing_of_how_it_came(tmp_path):
@@ -339,21 +340,20 @@ def test_a_cart_that_was_given_by_hand_and_not_captured_says_nothing_of_how_it_c
 
 def test_a_trial_says_so(tmp_path):
     cases, case = put(tmp_path, "PROEF orderbevestiging 250107.pdf", pdf_bytes([[Row([Text(0, FIRST_ROW, BOLD, 14)])]], "made-up try-out"))
-    assert "Stand nu: Wordt gelezen. Dit is een proefdocument." in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
-    assert "Now: Being read. This is a try-out document." in text_of(dossier(cases, case.case_id, LIMITS, "en"))
+    assert "Wordt gelezen Dit is een proefdocument." in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
+    assert "Being read This is a try-out document." in text_of(dossier(cases, case.case_id, LIMITS, "en"))
 
 
 def test_a_case_without_a_result_is_being_read(world):
-    assert said(world, "reading") == "Inkooporder 250112 Binnengekomen op 12-11-2026 om 09:07. Stand nu: Wordt gelezen. Documenten MU12_conf.pdf: 1 pagina"
-    assert said(world, "reading", "en") == "Purchase order 250112 Came in on 12-11-2026 at 09:07. Now: Being read. Documents MU12_conf.pdf: 1 page"
+    assert said(world, "reading") == "Inkooporder 250112 12-11-2026 om 09:07, Wordt gelezen Documenten MU12_conf.pdf: 1 pagina"
+    assert said(world, "reading", "en") == "Purchase order 250112 12-11-2026 at 09:07, Being read Documents MU12_conf.pdf: 1 page"
 
 
 def test_a_replaced_case_says_by_what_and_when(world):
-    assert said(world, "replaced").startswith("Inkooporder 250107 Binnengekomen op 12-11-2026 om 09:05. Op 12-11-2026 om 09:06 is deze zaak vervangen door een "
-                                              "nieuwe zaak. De nieuwe zaak kwam binnen op 12-11-2026 om 09:03.")
-    assert said(world, "replaced", "en").startswith("Purchase order 250107 Came in on 12-11-2026 at 09:05. On 12-11-2026 at 09:06 this case was replaced by a "
-                                                    "new case. The new case came in on 12-11-2026 at 09:03.")
-    assert "Stand nu" not in said(world, "replaced")
+    assert said(world, "replaced").startswith("Inkooporder 250107 12-11-2026 om 09:05, Vervangen door een nieuwe zaak "
+                                              "Op 12-11-2026 om 09:06 is deze zaak vervangen door een nieuwe zaak. De nieuwe zaak kwam binnen op 12-11-2026 om 09:03.")
+    assert said(world, "replaced", "en").startswith("Purchase order 250107 12-11-2026 at 09:05, Replaced by a new case "
+                                                    "On 12-11-2026 at 09:06 this case was replaced by a new case. The new case came in on 12-11-2026 at 09:03.")
     in_order(said(world, "replaced"), "Waarom het naar u kwam", "Prijsverschil boven de drempel (regel 1):")      # as for the case it was
     in_order(said(world, "replaced", "en"), "Why it came to you", "(line 1):")
 
@@ -370,16 +370,16 @@ def test_a_case_of_the_capture_server_marked_as_replaced_says_so(tmp_path):
     cases, case = put(tmp_path, "doc.html", b"<html></html>", kind="cart")
     case.write_step(8, "result", case_result(case.case_id, "review", supplier="S22"))
     (case.root / "capture.json").write_text(json.dumps({"host": "shop.example.com", "replaced_by": "250202_20261112T091000"}), encoding="utf-8")
-    assert "Deze zaak is vervangen door een nieuwe zaak." in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
-    assert "This case was replaced by a new case." in text_of(dossier(cases, case.case_id, LIMITS, "en"))
+    assert "12-11-2026 om 09:00, Vervangen door een nieuwe zaak" in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
+    assert "12-11-2026 at 09:00, Replaced by a new case" in text_of(dossier(cases, case.case_id, LIMITS, "en"))
 
 
 # --- why it came to the buyer, or why the aid closed it by itself ---
 
 def test_a_case_with_everything_within_the_rules(world):
-    assert said(world, "itself").startswith("Inkooporder 250101 (S01) Binnengekomen op 12-11-2026 om 09:00. Stand nu: Vanzelf afgesloten. "
+    assert said(world, "itself").startswith("Inkooporder 250101 S01, 12-11-2026 om 09:00, Vanzelf afgesloten "
                                             "Waarom de assistent het zelf afsloot Alles viel binnen uw regels.")
-    assert said(world, "itself", "en").startswith("Purchase order 250101 (S01) Came in on 12-11-2026 at 09:00. Now: Closed by itself. "
+    assert said(world, "itself", "en").startswith("Purchase order 250101 S01, 12-11-2026 at 09:00, Closed by itself "
                                                   "Why the assistant closed it itself Everything was within your rules.")
     assert "Waarom het naar u kwam" not in said(world, "itself") and "Why it came to you" not in said(world, "itself", "en")
 
@@ -454,9 +454,9 @@ def test_the_decisions_of_the_audit_record_are_read_when_step_06_cannot_be_read(
 
 
 def test_a_case_that_came_to_the_buyer_says_why_with_the_two_values(world):
-    in_order(said(world, "review"), "Stand nu: Ter beoordeling.", "Waarom het naar u kwam",
+    in_order(said(world, "review"), ", Ter beoordeling ", "Waarom het naar u kwam",
              "Prijsverschil boven de drempel (regel 1): op de inkooporder staat 12,50, de leverancier bevestigt 14,00.")
-    in_order(said(world, "review", "en"), "Now: For review.", "Why it came to you",
+    in_order(said(world, "review", "en"), ", For review ", "Why it came to you",
              "Price difference above the threshold (line 1): the purchase order says 12.50, the supplier confirms 14.00.")
     assert "Waarom de assistent het zelf afsloot" not in said(world, "review") and "closed it itself" not in said(world, "review", "en")
 
@@ -680,7 +680,7 @@ def test_a_case_that_failed_says_why_in_the_words_of_the_page(world):
             "Het ging mis tijdens het lezen van het document.") in said(world, "failed")
     assert ("Why it failed The case was not finished: the assistant does not recognise the layout of this document. "
             "It went wrong while reading the document.") in said(world, "failed", "en")
-    assert "Stand nu: Mislukt." in said(world, "failed") and "Now: Failed." in said(world, "failed", "en")
+    assert ", Mislukt " in said(world, "failed") and ", Failed " in said(world, "failed", "en")
     assert "no template" not in said(world, "failed") and "ReaderError" not in said(world, "failed")
 
 
@@ -689,7 +689,7 @@ def test_a_failed_case_the_buyer_handled_says_so(tmp_path):
     case.write_step(8, "result", case_result(case.case_id, "failed", supplier="S05").model_copy(update={"error": f"{status.UNREAD_SCAN}: no text layer"}))
     (case.root / "handled_by_hand.json").write_text(json.dumps({"at": "2026-11-12T10:30:00"}), encoding="utf-8")
     nl, en = text_of(dossier(cases, case.case_id, LIMITS, "nl")), text_of(dossier(cases, case.case_id, LIMITS, "en"))
-    assert "Stand nu: Mislukt, door u afgehandeld." in nl and "Now: Failed, handled by you." in en
+    assert ", Mislukt, door u afgehandeld " in nl and ", Failed, handled by you " in en
     assert "het document is een scan zonder leesbare tekst." in nl and "the document is a scan without readable text." in en
     assert "U hebt de zaak op 12-11-2026 om 10:30 zelf afgehandeld." in nl and "You handled the case yourself on 12-11-2026 at 10:30." in en
 
@@ -700,9 +700,9 @@ def test_a_part_that_cannot_be_read_says_so_in_one_line_and_the_rest_stands(tmp_
     cases, case = put(tmp_path)
     (case.root / "steps" / "08_result.json").write_text('{"case_id": "250107_2026', encoding="utf-8")
     nl, en = text_of(dossier(cases, case.case_id, LIMITS, "nl")), text_of(dossier(cases, case.case_id, LIMITS, "en"))
-    assert nl.startswith("Inkooporder 250107 Binnengekomen op 12-11-2026 om 09:00. De uitkomst van de zaak kan nu niet worden gelezen.")
-    assert en.startswith("Purchase order 250107 Came in on 12-11-2026 at 09:00. The outcome of the case cannot be read now.")
-    assert nl.count("De uitkomst van de zaak kan nu niet worden gelezen.") == 1 and "Stand nu" not in nl and "Now:" not in en
+    assert nl.startswith("Inkooporder 250107 12-11-2026 om 09:00 De uitkomst van de zaak kan nu niet worden gelezen.")
+    assert en.startswith("Purchase order 250107 12-11-2026 at 09:00 The outcome of the case cannot be read now.")
+    assert nl.count("De uitkomst van de zaak kan nu niet worden gelezen.") == 1 and "12-11-2026 om 09:00," not in nl and "12-11-2026 at 09:00," not in en
     assert nl.endswith("Wat er is gevraagd De berichten van de zaak kunnen nu niet worden gelezen. Documenten doc.pdf: kan nu niet worden gelezen")
 
 
@@ -710,7 +710,7 @@ def test_the_audit_record_that_cannot_be_read_leaves_the_rest(tmp_path):
     cases, case_id = made_up(tmp_path, "R04", "price within threshold", flag_of("F1", "price", "12.50", "12.70"), PRICE)
     (cases / case_id / "audit.json").write_text("not json", encoding="utf-8")
     nl, en = text_of(dossier(cases, case_id, LIMITS, "nl")), text_of(dossier(cases, case_id, LIMITS, "en"))
-    assert nl.startswith("Inkooporder 250107 (S07) Binnengekomen op 12-11-2026 om 09:00. Stand nu: Vanzelf afgesloten. "
+    assert nl.startswith("Inkooporder 250107 S07, 12-11-2026 om 09:00, Vanzelf afgesloten "
                          "Waarom de assistent het zelf afsloot De beslissingen van de assistent kunnen nu niet worden gelezen.")
     assert "Why the assistant closed it itself The decisions of the assistant cannot be read now." in en
     assert "Alles viel binnen uw regels" not in nl and "Everything was within your rules" not in en       # not said when it cannot be known
@@ -731,7 +731,7 @@ def test_a_folder_that_is_being_written_has_no_file_that_is_half_read(tmp_path):
     cases, case = put(tmp_path)
     (case.root / "steps" / "08_result.json.tmp").write_text('{"case_id": "250107_', encoding="utf-8")        # the file the next write makes first
     (case.root / "case.json.tmp").write_text('{"case_id": "250107_', encoding="utf-8")
-    assert "Stand nu: Wordt gelezen." in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
+    assert ", Wordt gelezen " in text_of(dossier(cases, case.case_id, LIMITS, "nl"))
 
 
 # --- what was asked ---
@@ -743,16 +743,16 @@ ASKED_EN = ("On 12-11-2026 at 09:10 sales@s11.example.com was asked about the qu
 
 
 def test_a_question_that_waits_for_the_answer(world):
-    in_order(said(world, "waiting"), "Stand nu: Wacht op de leverancier.", "Wat er is gevraagd", ASKED_NL, "Er is nog geen antwoord.")
-    in_order(said(world, "waiting", "en"), "Now: Waits for the supplier.", "What was asked", ASKED_EN, "There is no answer yet.")
+    in_order(said(world, "waiting"), ", Wacht op de leverancier ", "Wat er is gevraagd", ASKED_NL, "Er is nog geen antwoord.")
+    in_order(said(world, "waiting", "en"), ", Waits for the supplier ", "What was asked", ASKED_EN, "There is no answer yet.")
     assert "Waarom" not in said(world, "waiting") and "Why" not in said(world, "waiting", "en")          # the aid asked it itself: no reason to tell
 
 
 def test_a_question_that_was_answered_says_when_the_answer_came(world):
     nl, en = said(world, "answered"), said(world, "answered", "en")
-    in_order(nl, "Stand nu: Ter beoordeling.", "Waarom het naar u kwam", "De leverancier heeft geantwoord: lees het antwoord.", "Wat er is gevraagd",
+    in_order(nl, ", Ter beoordeling ", "Waarom het naar u kwam", "De leverancier heeft geantwoord: lees het antwoord.", "Wat er is gevraagd",
              ASKED_NL.replace("09:10", "09:13"), "Het antwoord kwam op 12-11-2026 om 09:20.")
-    in_order(en, "Now: For review.", "Why it came to you", "The supplier answered: read the reply.", "What was asked",
+    in_order(en, ", For review ", "Why it came to you", "The supplier answered: read the reply.", "What was asked",
              ASKED_EN.replace("09:10", "09:13"), "The answer came on 12-11-2026 at 09:20.")
 
 
@@ -814,8 +814,8 @@ def test_a_question_that_nobody_answered_in_time(world):
 
 def test_a_question_that_bounced(world):
     nl, en = said(world, "bounced"), said(world, "bounced", "en")
-    in_order(nl, "Stand nu: Wacht op de leverancier.", "Wat er is gevraagd", ASKED_NL.replace("09:10", "09:25"), "Het bericht kwam terug: het is niet bezorgd.")
-    in_order(en, "Now: Waits for the supplier.", "What was asked", ASKED_EN.replace("09:10", "09:25"), "The message came back: it was not delivered.")
+    in_order(nl, ", Wacht op de leverancier ", "Wat er is gevraagd", ASKED_NL.replace("09:10", "09:25"), "Het bericht kwam terug: het is niet bezorgd.")
+    in_order(en, ", Waits for the supplier ", "What was asked", ASKED_EN.replace("09:10", "09:25"), "The message came back: it was not delivered.")
     assert "Er is nog geen antwoord" not in nl
 
 
@@ -925,11 +925,11 @@ def test_messages_that_cannot_be_read_are_one_line(tmp_path):
 
 def test_what_the_buyer_decided_with_what_it_changed(world):
     nl, en = said(world, "decided"), said(world, "decided", "en")
-    in_order(nl, "Stand nu: Door u afgesloten.", "Waarom het naar u kwam", "Wat u besloot",
+    in_order(nl, ", Door u afgesloten ", "Waarom het naar u kwam", "Wat u besloot",
              "Prijsverschil boven de drempel (regel 1): op 12-11-2026 om 09:31 nam u de waarde van de leverancier over en paste u ook de artikelprijs aan. "
              "Voor Exact klaargezet: de prijs van regel 1 van 12,50 naar 14,00 en de artikelprijs van KM-0701 naar 14,00.",
              "U sloot de zaak af op 12-11-2026 om 09:32.")
-    in_order(en, "Now: Closed by you.", "Why it came to you", "What you decided",
+    in_order(en, ", Closed by you ", "Why it came to you", "What you decided",
              "Price difference above the threshold (line 1): on 12-11-2026 at 09:31 you took over the supplier's value and also updated the article price. "
              "Prepared for Exact: the price of line 1 from 12.50 to 14.00 and the article price of KM-0701 to 14.00.",
              "You closed the case on 12-11-2026 at 09:32.")
@@ -962,14 +962,14 @@ def test_a_decision_that_was_not_carried_out_yet_says_so(world):
             "Dit is nog niet uitgevoerd: de zaak is nog niet afgesloten.") in nl
     assert ("Price difference above the threshold (line 1): on 12-11-2026 at 10:01 you took over the supplier's value. This has not been carried out yet: "
             "the case has not been closed.") in en
-    assert "Stand nu: Ter beoordeling." in nl and "U sloot de zaak af" not in nl and "Dat veranderde" not in nl
+    assert ", Ter beoordeling " in nl and "U sloot de zaak af" not in nl and "Dat veranderde" not in nl
 
 
 def test_a_case_the_aid_closed_by_itself_that_the_buyer_undid_a_write_of(world):
     nl, en = said(world, "itself_undone"), said(world, "itself_undone", "en")
-    in_order(nl, "Stand nu: Vanzelf afgesloten.", "Waarom de assistent het zelf afsloot", "Wat u besloot",
+    in_order(nl, ", Vanzelf afgesloten ", "Waarom de assistent het zelf afsloot", "Wat u besloot",
              "Op 12-11-2026 om 10:11 maakte u dit ongedaan: de wijziging van de prijs van regel 1 naar 12,70.")
-    in_order(en, "Now: Closed by itself.", "Why the assistant closed it itself", "What you decided",
+    in_order(en, ", Closed by itself ", "Why the assistant closed it itself", "What you decided",
              "On 12-11-2026 at 10:11 you undid this: the change of the price of line 1 to 12.70.")
     assert "nam u de waarde" not in nl and "U sloot de zaak af" not in nl
 
@@ -1236,7 +1236,7 @@ def test_a_list_for_exact_that_cannot_be_read_is_one_line(tmp_path):
     nl, en = text_of(dossier(cases, case.case_id, LIMITS, "nl")), text_of(dossier(cases, case.case_id, LIMITS, "en"))
     assert "Wat er in Exact moest De lijst met wijzigingen voor Exact kan nu niet worden gelezen." in nl
     assert "What had to be done in Exact The list of changes for Exact cannot be read now." in en
-    assert nl.startswith("Inkooporder 250107 (S07) Binnengekomen") and "Stand nu: Vanzelf afgesloten." in nl
+    assert nl.startswith("Inkooporder 250107 S07, ") and ", Vanzelf afgesloten " in nl
 
 
 def test_a_list_that_does_not_name_the_case_says_nothing_of_it_whether_or_not_it_can_be_read(tmp_path):
@@ -1342,7 +1342,7 @@ def test_the_documents_by_name_with_their_pages(world):
     assert said(world, "itself").endswith("Documenten MU01_conf.pdf: 1 pagina") and said(world, "itself", "en").endswith("Documents MU01_conf.pdf: 1 page")
     markup = dossier(world.home("itself"), world.ids["itself"], world.d.settings, "nl")
     assert markup.endswith('<section class="ia-dossier-part"><h3>Documenten</h3><ul class="ia-dossier-list">'
-                           '<li data-file="MU01_conf.pdf" data-pages="1">MU01_conf.pdf: 1 pagina</li></ul></section></div>')
+                           '<li data-file="MU01_conf.pdf" data-pages="1">MU01_conf.pdf: 1 pagina</li></ul></section></div></div>')
 
 
 def test_documents_of_every_kind(tmp_path):
@@ -1421,7 +1421,7 @@ def test_the_documents_of_a_case_whose_case_file_is_damaged_are_none(tmp_path):
 def test_a_supplier_named_with_markup_is_text_in_every_part(tmp_path):
     cases, case_id = made_up(tmp_path, "R04", "price within threshold", flag_of("F1", "price", "12.50", "12.70"), PRICE, supplier="<b>x</b>")
     markup = dossier(cases, case_id, LIMITS, "nl")
-    assert "<b>" not in markup and "Inkooporder 250107 (&lt;b&gt;x&lt;/b&gt;)" in markup
+    assert "<b>" not in markup and "<span>&lt;b&gt;x&lt;/b&gt;, " in markup
     items = [item_of("RI1", "different", "required_info", "<i>FCA</i>", "<u>EXW</u>")]
     other, other_id = review_case(tmp_path / "second", items, Findings(version=1, flags=[], matches=[], uncompared=[]))
     shown = dossier(other, other_id, LIMITS, "en")
@@ -1439,8 +1439,10 @@ def test_every_class_the_case_file_uses_has_a_rule(world):
     shown = [dossier(world.home(name), case_id, world.d.settings, "nl") for name, case_id in world.ids.items()]
     shown.append(dossier(world.root, "no such case", world.d.settings, "nl"))
     names = {each for markup in shown for found in re.findall(r'class="([^"]*)"', markup) for each in found.split()}
-    assert {"ia-dossier", "ia-dossier-title", "ia-dossier-lead", "ia-dossier-part", "ia-dossier-list", "ia-dossier-unreadable", "ia-nowrap"} <= names
+    assert {"ia-dossier", "ia-dossier-parts", "ia-dossier-lead", "ia-dossier-part", "ia-dossier-list", "ia-dossier-unreadable", "ia-nowrap"} <= names
+    names -= {"ia-dossier-title", "ia-dossier-state", "ia-state"}                    # the title and the line under it are those of every view of the tab
     assert all(re.search(rf"\.{each}[ ,.:{{]", look.FIND_CSS) for each in names), names
+    assert "ia-state" in look.PAGE_CSS
 
 
 def test_a_day_is_never_broken_over_two_lines(world):
@@ -1499,7 +1501,7 @@ def test_a_freight_line_the_aid_added_itself_is_told_and_listed(tmp_path, madeup
     world_.run()
     case_id = only(world_)
     nl = read_nl(world_, case_id)
-    in_order(nl, "Stand nu: Vanzelf afgesloten.", "Alles viel binnen uw regels.",
+    in_order(nl, ", Vanzelf afgesloten ", "Alles viel binnen uw regels.",
              "Regel 1: prijs binnen uw drempel (2% en 25,00 euro): 12,50 werd 12,70, dat is 1,6% meer.",
              "Regel 2: prijs binnen uw drempel (2% en 25,00 euro): 8,00 werd 8,10, dat is 1,3% meer.",
              "Vracht- of verpakkingskosten overgenomen als nieuwe regel: Transportkosten, 45,00.",

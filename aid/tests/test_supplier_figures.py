@@ -412,7 +412,7 @@ def test_few_orders_are_said_once_in_a_row_and_explained_once_under_the_table(hi
 def test_the_period_is_named_when_it_is_given(history):
     found = list(figures_of(history).values())
     text = supplier_figures.html(found, NL, FIRST, LAST)
-    assert BeautifulSoup(text, "html.parser").select_one(".ia-fig-period").get_text() == "Orders verstuurd van 02-11-2026 tot en met 20-12-2026"
+    assert BeautifulSoup(text, "html.parser").select_one(".ia-fig-period").get_text() == "Orders verstuurd van 02-11-2026 tot en met 20-12-2026."
     assert "ia-fig-period" not in supplier_figures.html(found, NL)
 
 

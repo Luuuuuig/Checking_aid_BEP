@@ -3,6 +3,8 @@ counts as a change, the changes the aid prepared from the confirmation, the note
 written into a case or the store. All files are made up under tmp_path."""
 import json
 import os
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -1061,3 +1063,11 @@ def test_the_steps_of_a_case_are_read_only_when_a_change_is_left(folders, monkey
 
     monkeypatch.setattr(co, "_confirmation", refused)
     assert result_of(cases.parent).orders == []
+
+
+@pytest.mark.parametrize("module", ["aid.order_reads", "aid.unconfirmed", "aid.changed_orders"])
+def test_each_module_of_the_orders_can_be_imported_first(module):
+    """They import aid/review/app.py, which imports the page at its end: a module that the page imports with itself may import none of them
+    (the tab "Overzicht" is imported where the page builds it), or a program that begins with one of them does not start."""
+    done = subprocess.run([sys.executable, "-B", "-c", f"import {module}"], cwd=Path(__file__).parents[2], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-600:]

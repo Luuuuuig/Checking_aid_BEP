@@ -45,9 +45,10 @@ so that the first search is several times quicker. A step that does not end in t
 decoded, is damaged. A folder that cannot be read is never kept, and a step that cannot be opened is read again at the next search. The cache
 keeps the cases roots of the last CACHED_ROOTS calls, and of those only the folders still there.
 
-The list as HTML. html gives one line to press for each case, in the form of the table of the suppliers (aid/review/page.py): each row has
-data-case with the case id, and its first cell a button with the same data-case, which is what a press reads. The page's own words and tones
-give the state (a chip). Every name goes through html.escape, so that a supplier called "<b>x</b>" is text.
+The list as HTML. html gives a line that says how many cases there are, a table (aid/review/layout.py) with one line to press for each
+case, whose row has data-case with the case id and whose first cell is a button with the same data-case, which is what a press reads, and
+the lines under the table. The page's own words give the state, in colour and with its icon only where something is to be done. Every name
+goes through html.escape, so that a supplier called "<b>x</b>" is text.
 """
 import json
 import os
@@ -63,14 +64,14 @@ from typing import NamedTuple
 from aid.case import _read_meta
 from aid.execution.writer import LOG_FILE, WriteLog
 from aid.order_reads import _tryout              # the try-out test that three thousand cases can afford (see the module docstring)
-from aid.review import status
+from aid.review import layout, status
 
 KINDS = ("po", "supplier", "file", "item")      # what a word is looked for in: the four of the module docstring
 LIMIT = 50                                       # the cases a search gives at most, unless it is given another limit
 REPLACED = "replaced"                            # the state of a case that was replaced by another: the one state added to status.STATES
 EVER = 36500                                     # the days that case_lines is asked for: no case is left out by its age there
 STEP_01, STEP_02 = "steps/01_po_versions.json", "steps/02_read_document.json"
-# The tone of each state, as the page's chips have it (aid/review/page.py, _TONE), for the state REPLACED a neutral one; the tests hold
+# The tone of each state, as the page's chips had it (aid/review/page.py, _TONE), for the state REPLACED a neutral one; the tests hold
 # the keys equal to STATES and REPLACED.
 TONE = {"review": "attention", "waiting_po": "waiting", "failed": "problem", "handled": "done", "copilot_wait": "waiting",
         "reading": "waiting", "waiting": "waiting", "closed_itself": "done", "closed_by_you": "done", REPLACED: "waiting"}
@@ -347,46 +348,51 @@ def _read_codes(folder: Path) -> tuple[str, ...]:
 
 # --- the list as HTML ---
 
-def html(found: Found, strings: dict[str, str]) -> str:
-    """The cases of `found` as one line to press for each: a row with data-case (the case id) whose first cell is a button with the same
-    data-case, the day it came, its file, its state as a chip in the page's own words and tone, whether the page has it open, the marks
-    of a try-out and a cart, and in which of the four a search found it; then a line for the cases left out over the limit and one for the
-    folders that could not be read. Nothing found is one sentence. `strings` is STRINGS of a language. Every name goes through html.escape."""
-    notes = "".join(f'<p class="ia-find-note">{escape(text)}</p>' for text in _notes(found, strings))
+def html(found: Found, strings: dict[str, str], text: str = "") -> str:
+    """The cases of `found` under the line that says how many there are, and with which `text`, one line to press for each: a row with
+    data-case (the case id) whose first cell is a button with the same data-case that shows its order, its supplier, the day it came, its file
+    and its state in the page's own words, with the marks of a try-out and a cart and, where it is not the order number alone, in which of
+    the four a search found it; then a line for the cases left out over the limit, one for the folders that could not be read and one that
+    says what is searched. Nothing found is one sentence. `strings` is STRINGS of a language. Every name goes through html.escape."""
+    foot = f'<div class="ia-ov-foot">{_notes(found, strings)}<p class="ia-find-note">{escape(strings["find_looked"])}</p></div>'
     if not found.cases:
-        return f'<p class="empty">{escape(strings["find_none"])}</p>{notes}'
-    heads = "".join(f'<th scope="col" class="ia-col-{column}">{escape(strings[f"find_column:{column}"])}</th>'
-                    for column in ("day", "order", "file", "state"))
+        return f'<p class="ia-state"><span>{escape(strings["find_none"])}</span></p>{foot}'
+    number = len(found.cases) + found.more
+    said = [strings["find_count_one" if number == 1 else "find_count_many"].format(n=number)]
+    if words := " ".join(text.split()):
+        said.append(strings["find_with"].format(text=words))
+    heads = "".join(f'<th scope="col">{escape(strings[f"find_column:{column}"])}</th>' for column in ("order", "supplier", "day", "file", "state"))
     rows = "".join(_row(case, strings) for case in found.cases)
-    return (f'<div class="ia-find-scroll ia-scroll"><table class="ia-find" aria-label="{escape(strings["find_aria"])}">'
-            f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>{notes}")
+    return (f'<p class="ia-state"><span>{escape(" ".join(said))}.</span></p>'
+            f'<div class="ia-ov-frame"><table class="ia-table ia-find" aria-label="{escape(strings["find_aria"])}">'
+            f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>{foot}")
 
 
 def _row(case: FoundCase, strings: dict[str, str]) -> str:
     """The row of a case (see html)."""
     number = case.po_number or strings["find_unknown_po"]
-    name = (strings["find_order_supplier"].format(po=number, supplier=case.supplier) if case.supplier
-            else strings["find_order"].format(po=number))
     marks = [strings["find_mark:tryout"]] * case.tryout + [strings["find_mark:cart"]] * case.cart
-    words = "".join(f'<span class="ia-find-mark">{escape(mark)}</span>' for mark in marks)
-    if case.matched:
+    words = "".join(f'<small class="ia-find-mark">{escape(mark)}</small>' for mark in marks)
+    if set(case.matched) - {"po"}:
         where = ", ".join(strings[f"find_in:{kind}"] for kind in case.matched)
-        words += f'<span class="ia-find-hit">{escape(strings["find_in"].format(where=where))}</span>'
-    state = strings["find_state:replaced"] if case.state == REPLACED else strings.get(f"state:{case.state}", "")
-    chip = f'<span class="chip {TONE.get(case.state, "waiting")}">{escape(state)}</span>'      # a state this module does not know: no word, never a fault
-    if case.open:
-        chip += f'<span class="ia-find-open">{escape(strings["find_open"].format(tab=strings["review_tab"]))}</span>'
-    named = escape(case.case_id)
-    return (f'<tr data-case="{named}"><td class="ia-find-day">{case.day:%d-%m-%Y}</td>'
-            f'<td class="ia-find-order"><button type="button" data-case="{named}">{escape(name)}</button>{words}</td>'
-            f'<td>{escape(case.file or "")}</td><td class="ia-find-state">{chip}</td></tr>')
+        words += f'<small class="ia-find-hit">{escape(strings["find_in"].format(where=where))}</small>'
+    supplier = escape(case.supplier) if case.supplier else f'<span class="ia-ov-quiet">{escape(strings["overview_unknown"])}</span>'
+    state = strings["find_state:replaced"] if case.state == REPLACED else strings.get(f"state:{case.state}", "")     # one it does not know: no word
+    tone = TONE.get(case.state, "waiting")
+    word = layout.word(tone if tone in ("attention", "problem") else "quiet", escape(state))
+    named, name = escape(case.case_id), strings["find_order"].format(po=number)
+    return (f'<tr class="is-press" data-case="{named}"><td class="ia-find-order"><button type="button" class="ia-ov-open" data-case="{named}" '
+            f'aria-label="{escape(name)}">{escape(number)}</button></td><td>{supplier}</td><td class="ia-find-day">{case.day:%d-%m-%Y}</td>'
+            f'<td>{escape(case.file or "")}{words}</td><td class="ia-find-state">{word}</td></tr>')
 
 
-def _notes(found: Found, strings: dict[str, str]) -> list[str]:
-    """The lines under the list: the cases left out over the limit and the folders that could not be read."""
-    notes = []
+def _notes(found: Found, strings: dict[str, str]) -> str:
+    """The lines under the list: the cases left out over the limit and, as a warning with its icon, the folders that could not be read."""
+    notes = ""
     if found.more:
-        notes.append(strings["find_more_one"] if found.more == 1 else strings["find_more_many"].format(n=found.more))
+        said = strings["find_more_one"] if found.more == 1 else strings["find_more_many"].format(n=found.more)
+        notes += f'<p class="ia-find-note">{escape(said)}</p>'
     if found.unread:
-        notes.append(strings["find_unread_one"] if found.unread == 1 else strings["find_unread_many"].format(n=found.unread))
+        said = strings["find_unread_one"] if found.unread == 1 else strings["find_unread_many"].format(n=found.unread)
+        notes += f'<p class="ia-find-note tone-attention">{layout.ICONS["attention"]}<span>{escape(said)}</span></p>'
     return notes

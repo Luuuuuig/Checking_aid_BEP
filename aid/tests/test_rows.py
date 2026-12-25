@@ -13,12 +13,18 @@ import pytest
 from aid.review import look, rows
 
 TONES = ("done", "attention", "problem", "waiting", "info")
-ICON_NAMES = ("done", "attention", "problem", "waiting", "info", "chevron", "back", "lock", "copy", "search", "plus", "trash", "check")
+ICON_NAMES = ("done", "attention", "problem", "waiting", "info", "chevron", "back", "lock", "copy", "search", "plus", "trash", "check",
+              "refresh", "recheck", "arrow", "folder", "mail", "help", "upload")
 VARIABLES = ("--ia-ground --ia-surface --ia-surface-2 --ia-tint --ia-ink --ia-muted --ia-control --ia-line --ia-line-strong "
              "--ia-accent --ia-accent-hover --ia-accent-tint --ia-on-accent --ia-rail --ia-rail-ink --ia-rail-muted --ia-rail-active "
              "--ia-rail-mark --ia-ring --ia-done --ia-done-tint --ia-attention --ia-attention-tint --ia-problem --ia-problem-tint "
-             "--ia-waiting --ia-waiting-tint --ia-radius-s --ia-radius-m --ia-radius-l --ia-shadow").split()
-LANES = ("RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS")
+             "--ia-waiting --ia-waiting-tint --ia-radius-s --ia-radius-m --ia-radius-l --ia-shadow "
+             # round 3: the hairlines of rows, the bar at the left, the list beside it, the panes of a look that floats, a switch
+             # that is on
+             "--ia-hair --ia-rule --ia-soft --ia-bar --ia-bar-brand --ia-bar-ink --ia-bar-muted --ia-bar-active --ia-bar-mark "
+             "--ia-bar-edge --ia-bar-badge --ia-bar-badge-ink --ia-bar-ring --ia-bar-done --ia-bar-attention --ia-bar-problem "
+             "--ia-bar-shadow --ia-list --ia-list-active --ia-list-mark --ia-list-shadow --ia-float --ia-pane-r --ia-tab-in "
+             "--ia-tab-r --ia-check").split()
 ANCHORS = ("looks", "rail", "rules", "suppliers", "mailbox", "exact", "state")
 REVIEW = Path(look.__file__).parent
 
@@ -79,12 +85,12 @@ def test_rows_needs_no_page_library():
 
 
 def test_tokens_css_names_every_variable():
-    """Each of the 31 variables of the redesign is defined once in IA_TOKENS_CSS, on :root, from today's tokens, so that the
+    """Each of the 57 variables of the redesign is defined once in IA_TOKENS_CSS, on :root, from today's tokens, so that the
     default look shows the new rules in today's colours; the rail of the default look is today's surface with the ink of today and
     the chosen item in the accent tint."""
     css = look.IA_TOKENS_CSS
     defined = re.findall(r"(--ia-[a-z0-9-]+)\s*:", css)
-    assert sorted(defined) == sorted(VARIABLES) and len(defined) == len(set(defined)) == 31
+    assert sorted(defined) == sorted(VARIABLES) and len(defined) == len(set(defined)) == 57
     assert css.strip().startswith(":root {") and css.strip().endswith("}") and css.count("{") == 1
     value = dict(re.findall(r"(--ia-[a-z0-9-]+)\s*:\s*([^;]+);", css))
     assert {name: value[name] for name in ("--ia-ground", "--ia-surface", "--ia-surface-2", "--ia-tint", "--ia-ink", "--ia-muted",
@@ -100,39 +106,6 @@ def test_tokens_css_names_every_variable():
         assert (value[f"--ia-{tone}"], value[f"--ia-{tone}-tint"]) == (look.TONES[tone].text, look.TONES[tone].tint), tone
     assert (value["--ia-radius-s"], value["--ia-radius-m"], value["--ia-radius-l"]) == ("6px", "8px", "12px")
     assert value["--ia-shadow"] == look.CARD_SHADOW
-
-
-def test_page_css_holds_the_lane_constants_in_order():
-    """PAGE_CSS ends with IA_TOKENS_CSS and then the constant of each lane, in the order of the plan; each lane's constant is
-    defined in a block of its own, under a comment that names its lane, at least five unchanged lines from the next, so that two
-    lanes that work at the same time change different lines of look.py. The round 2 layers and the buyer workspace styles follow."""
-    from aid.tests.test_round2_frame import LANES as ROUND2
-    joined = look.IA_TOKENS_CSS + "".join(getattr(look, name) for name in LANES)
-    assert (joined + "".join(getattr(look, name) for name in ROUND2) + look.BUYER_WORKSPACE_CSS) in look.PAGE_CSS     # later blocks may follow
-    assert all(isinstance(getattr(look, name), str) for name in LANES)
-    source = (REVIEW / "look.py").read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    lines = source.splitlines()
-    where = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            where.setdefault(node.targets[0].id, (node.lineno, node.end_lineno))
-    assert [name for name in where if name in LANES] == list(LANES)
-    for name in LANES:
-        start, _ = where[name]
-        above = lines[start - 2]
-        assert above.startswith("#") and "lane" in above.lower(), (name, above)
-    for before, after in zip(LANES, LANES[1:]):
-        assert where[after][0] - 1 - where[before][1] >= 5, (before, after)
-    [join, _round2, *_later] = [node for node in tree.body if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)
-                                and node.target.id == "PAGE_CSS"]
-
-    def names(node) -> list[str]:
-        if isinstance(node, ast.BinOp):
-            return names(node.left) + names(node.right)
-        return [node.id] if isinstance(node, ast.Name) else ["?"]
-    assert names(join.value) == ["IA_TOKENS_CSS", *LANES]
-    assert join.lineno > where["STATE_CSS"][1]
 
 
 def test_i18n_holds_an_anchor_for_each_lane_in_each_language():

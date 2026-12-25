@@ -18,7 +18,8 @@ from aid.tests.conftest import deps
 from aid.tests.test_settings_tab import section, tab
 
 NEW = ("grootboek", "glas", "glas-donker")
-FOUNDATION = tuple(re.findall(r"(--ia-[\w-]+):", look.IA_TOKENS_CSS))       # the 31 variables of Task 0
+BAR = ".column:has(> #page-head)::before"                                   # the ground of the bar at the left (aid/review/layout.py)
+FOUNDATION = tuple(re.findall(r"(--ia-[\w-]+):", look.IA_TOKENS_CSS))       # the 31 variables of Task 0 and the 26 of round 3
 GLASS = ("--ia-wall", "--ia-glass", "--ia-glass-rim", "--ia-glass-blur")    # the four the plan adds for the looks
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
@@ -75,7 +76,7 @@ def test_every_look_defines_every_token():
     Windows does not change the look), with every variable of Task 0, the four of the wallpaper and the glass, and the few of the
     looks' own, each once and each with the value of LOOK_TOKENS."""
     assert looks.LOOKS == ("standaard", *NEW) and looks.DEFAULT == "standaard"
-    assert set(looks.LOOK_TOKENS) == set(NEW) and len(FOUNDATION) == 31
+    assert set(looks.LOOK_TOKENS) == set(NEW) and len(FOUNDATION) == 31 + 26
     assert set(FOUNDATION) | set(GLASS) <= set(looks.TOKEN_NAMES) and len(set(looks.TOKEN_NAMES)) == len(looks.TOKEN_NAMES)
     for look_id in NEW:
         tokens = looks.LOOK_TOKENS[look_id]
@@ -88,6 +89,7 @@ def test_every_look_defines_every_token():
     grootboek = looks.LOOK_TOKENS["grootboek"]                    # the company's colours, by the owner's word of 2 December
     assert (grootboek["--ia-accent"], grootboek["--ia-rail"], grootboek["--ia-ink"], grootboek["--ia-ring"], grootboek["--ia-ground"],
             grootboek["--ia-rail-mark"]) == ("#29235C", "#29235C", "#17104C", "#4945FF", "#ECECF2", "#F7941D")
+    assert (grootboek["--ia-bar"], grootboek["--ia-bar-mark"]) == ("#29235C", "#F7941D")
     assert looks.LOOK_TOKENS["glas-donker"]["--ia-scheme"] == "dark" and looks.LOOK_TOKENS["glas"]["--ia-scheme"] == "light"
 
 
@@ -185,17 +187,31 @@ def test_every_colour_of_todays_rules_is_repainted_in_the_new_looks():
         assert f"\n  {head} {{" in repaint, head
     assert "\n  .prose h1 { color: var(--ia-ink); }" in repaint
     assert "\n  :focus-visible { outline: 2px solid var(--ia-ring); }" in repaint
-    assert "\n  .chip.waiting { color: var(--ia-waiting); background: var(--ia-waiting-tint); }" in repaint
-    cards = ", ".join(("#review-strip-row", "#review-case", "#review-evidence", ".form:has(> #hand-rows)", "#pricelist-body",
-                       ".column:has(> #files-title)", "#settings-sections > .tabitem"))
-    assert (f"\n  {cards} {{ background: var(--ia-surface); border: 1px solid var(--ia-line); border-radius: var(--ia-radius-l); "
-            "box-shadow: var(--ia-shadow); }") in repaint
     assert "background-color: var(--ia-tint) !important" in repaint             # the one exception, as in today's rule
     parent = ", ".join(f':root[data-look="{look_id}"] .gradio-container .contain' for look_id in NEW)
-    assert looks.LOOK_CSS.count(f"{parent} {{") == (2 if looks._lanes().strip() else 1) and repaint in looks.LOOK_CSS
-    lane = "#settings-sections .ia-row { color: var(--ia-ink); }"
+    assert looks.LOOK_CSS.count(f"{parent} {{") == (3 if looks._lanes().strip() else 2) and repaint in looks.LOOK_CSS
+    lane = "#settings-sections .ia-more { color: var(--ia-ink); }"
     built = looks.build_look_css(css, lane)
-    assert built.index(looks.repaint(css)) < built.index(f"\n  {lane}") < built.index("ia-savebar")
+    assert built.index(looks.repaint(css)) < built.index(f"\n  {lane}") < built.index(looks._flat()[0])
+
+
+def test_a_new_look_repeats_the_colours_of_round_3_after_every_older_rule():
+    """The rules of the layout and its views name the variables themselves, but a new look nests today's rules in a parent that weighs
+    more than any rule outside it. So the look repeats their colours, grounds, edges, corners and shadows last, in the same parent, and
+    a rule of a view wins there over an older one as it does in today's look. A size or a place is not repeated, so that a narrow
+    window can still change it, and a rule inside @media is not either."""
+    css = """
+#review-case { padding: 4px; background: var(--ia-soft); border-top: 1px solid var(--ia-hair); border-radius: var(--ia-radius-m); }
+.ia-only-a-size { width: 10px; }
+@media (max-width: 1099.98px) {
+  #review-case { background: none; padding: 0; }
+}
+"""
+    again = looks.restated(css)
+    assert again.count("{") == 2 and "#review-case { background: var(--ia-soft); border-top: 1px solid var(--ia-hair); border-radius: var(--ia-radius-m); }" in again
+    assert "ia-only-a-size" not in again and "padding" not in again and "@media" not in again
+    built = looks.build_look_css("#review-case { background: #FFFFFF; }", "#review-case { color: var(--ia-ink); }", css)
+    assert built.endswith(again) and built.index(looks._flat()[0]) < built.index("var(--ia-soft)")
 
 
 def declarations(body: str) -> dict[str, str]:
@@ -263,105 +279,68 @@ def test_every_colour_one_rule_sets_on_a_ground_passes_in_every_look():
     assert checked > 40 and failed == []
 
 
-def test_the_state_words_of_the_rail_hold_4_5_on_the_rail_in_every_look():
-    """The rail of the settings tab (Task 2, aid/review/rail.py) writes each state word in --ia-rail-<tone> where a look sets one,
-    else in the tone of the page, and a word of the tone "info" in --ia-rail-muted: each holds 4.5:1 on the rail and on its chosen
-    item in every look, and look_contrast_pairs names these pairs. Found when the two lanes were merged: Grootboek's tones for its
-    white pane stood on its navy rail at 1.5 to 2.2:1, and the red of "glas" on its chosen rail item at 4.44:1. Grootboek takes
-    the state colours of its rail from DESIGN.grootboek.md."""
-    from aid.review import rail
+def test_the_words_of_the_list_of_the_settings_hold_4_5_on_the_list_and_on_its_chosen_row_in_every_look():
+    """The list of the settings (aid/review/rail.py, RAIL_CSS) writes a name in the ink, the word of a section where all is well in the
+    muted text, and the word and the icon of one that waits or is wrong in the tone of the page: each holds 4.5:1 on the list and on its
+    chosen row in every look, and look_contrast_pairs names these pairs. The chosen row lies on the pane of the list in every look, so
+    its ground is measured on that pane laid on the wallpaper."""
+    from aid.review import layout, rail
+    from aid.tests.css_rules import rule
+    listed = '#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]'
+    assert rule(look.RAIL_CSS, listed)["color"] == rule(look.RAIL_CSS, f'{listed}[aria-selected="true"]')["color"] == "var(--ia-ink)"
+    assert rule(look.RAIL_CSS, f"{listed}::after")["color"] == "var(--ia-rail-tone, var(--ia-muted))"
+    assert rule(layout.SKELETON_CSS, "#settings-sections > .tab-wrapper")["background"] == "var(--ia-list)"
+    loud = [re.search(r"--ia-rail-tone: var\((--ia-[\w-]+)\);", rail._LOUD_CSS.format(icon="", tone=tone))[1] for tone in rail.LOUD]
+    assert loud == ["--ia-attention", "--ia-problem"]
     failed = []
     for look_id in looks.LOOKS:
-        tokens = looks.look_tokens(look_id)
         pairs = {(one, two) for one, two, minimum in looks.look_contrast_pairs(look_id) if minimum == 4.5}
-        for tone in ("done", "attention", "problem", "waiting", "info"):
-            own, fallback = re.fullmatch(r"var\((--ia-rail-[\w-]+), var\((--ia-[\w-]+)\)\)", rail._tone(tone)).groups()
-            name = own if own in tokens else fallback
-            for ground in ("--ia-rail", "--ia-rail-active"):
+        for name in ("--ia-ink", "--ia-muted", *loud):
+            for ground in ("--ia-list", "--ia-list-active"):
                 assert (name, ground) in pairs, (look_id, name, ground)
                 [text] = solid(look_id, name)
                 worst = min(contrast(text, under) for under in solid(look_id, ground))
                 if worst < 4.5:
                     failed.append((look_id, name, ground, round(worst, 2)))
     assert failed == []
-    grootboek = looks.LOOK_TOKENS["grootboek"]
-    assert (grootboek["--ia-rail-done"], grootboek["--ia-rail-attention"], grootboek["--ia-rail-problem"],
-            grootboek["--ia-rail-waiting"]) == ("#9FE0B6", "#F6D584", "#FFB9AE", "#D0CFDF")
 
 
-def test_the_state_words_hold_4_5_on_the_chosen_rail_item_laid_straight_on_the_wallpaper():
-    """The design measures text on glass with its contrast.js, which lays a translucent fill straight on the lightest and the
-    darkest colour of the wallpaper. The gate of Task 8 measured the chosen rail item so: "Staat stil" stood at 3.92 to 4.44:1 in
-    "glas-donker" and at 4.43:1 in "glas", although the model of the rail laid on the wallpaper first passed. So each state word,
-    and the rail's ink and muted text, hold 4.5:1 on the chosen rail item (--ia-rail-active) laid on each colour of the wallpaper
-    with no rail under it, as well as on the rail (the test above)."""
-    from aid.review import rail
-    failed = []
-    for look_id in looks.LOOKS:
-        tokens = looks.look_tokens(look_id)
-        chosen = channels(tokens["--ia-rail-active"])
-        grounds = [over(chosen, wall) if chosen[3] < 1 else chosen for wall in solid(look_id, "--ia-wall")]
-        names = {"--ia-rail-ink", "--ia-rail-muted"}
-        for tone in ("done", "attention", "problem", "waiting", "info"):
-            own, fallback = re.fullmatch(r"var\((--ia-rail-[\w-]+), var\((--ia-[\w-]+)\)\)", rail._tone(tone)).groups()
-            names.add(own if own in tokens else fallback)
-        for name in sorted(names):
-            [text] = solid(look_id, name)
-            worst = min(contrast(text, ground) for ground in grounds)
-            if worst < 4.5:
-                failed.append((look_id, name, round(worst, 2)))
-    assert failed == []
-
-
-def test_in_a_glass_look_the_bar_is_one_layer_of_glass_that_ends_at_its_hairline():
-    """Since the frame of Task 2 the page tabs stand in the line of the head (RAIL_CSS of aid/review/look.py), and below 1280 px in
-    a row of their own on the page's ground, as in today's look. So in a glass look the glass of the head ends at the head's own
-    hairline, and the list of the page tabs draws no glass of its own: its image, reaching 100vmax to each side, lay over the name
-    of the tool and the language switch as a second layer and greyed them (found when the two lanes were merged). The hairline is
-    the last pixel of the head's own image, not the shadows of today's look, whose copies of the head beside it showed through the
-    glass as lighter bands."""
+def test_in_a_glass_look_the_bar_and_the_list_are_panes_of_glass():
+    """Design section 11: in a glass look the bar and the list of a tab are panes of glass that float 12 px off the window's edge and
+    off each other, over the wallpaper; the work is a solid panel, so that what is read stands on a plain ground. In the two other
+    looks nothing floats and no corner is round: the bar and the list run to the window's edge."""
     for look_id in ("glas", "glas-donker"):
-        rules_of_look = effective(look_id)
-        assert rules_of_look["#page-head"]["border-image"] == ("linear-gradient(var(--ia-glass) calc(100% - 1px), var(--ia-line) "
-                                                               "calc(100% - 1px)) fill 0 // 100vmax 100vmax 0"), look_id
-        assert rules_of_look["#page-head"]["box-shadow"] == "none", look_id
-        assert rules_of_look[".page-tabs > .tab-wrapper"]["border-image"] == "none", look_id
-        assert rules_of_look[".page-tabs > .tab-wrapper"]["box-shadow"] == "none", look_id
+        found, tokens = effective(look_id), looks.LOOK_TOKENS[look_id]
+        assert found[BAR]["background"] == "var(--ia-bar)" and found[".ia-list"]["background"] == "var(--ia-list)", look_id
+        for pane in (BAR, ".ia-list"):
+            assert found[pane]["backdrop-filter"] == "var(--ia-glass-blur, none)", (look_id, pane)
+        assert channels(tokens["--ia-bar"])[3] < 1 and channels(tokens["--ia-list"])[3] < 1, look_id
+        assert found[".ia-work"]["background"] == "var(--ia-surface)" and channels(tokens["--ia-surface"])[3] == 1, look_id
+        assert (tokens["--ia-float"], tokens["--ia-pane-r"]) == ("12px", "16px"), look_id
+    for look_id in ("standaard", "grootboek"):
+        assert (looks.look_tokens(look_id)["--ia-float"], looks.look_tokens(look_id)["--ia-pane-r"]) == ("0px", "0px"), look_id
 
 
 CARD_EDGE = f"border: 1px solid {look.LINE}"
 
 
 def test_grootboek_is_flat_and_ruled_with_no_card_box_and_no_tile():
-    """Grootboek is flat and ruled (design section 6, DESIGN.grootboek.md): the content stands on one white pane, so each box of
-    today's rules (a ground with a hairline edge all round, a card, the fold of all cases, the answer and the idle card) has no
-    edge, no ground, no corner and no shadow in it; a radio choice has no tile; a heading of a group has a rule under it. Only
-    what must be a box stays one (the pages of the two documents, at 6 px). The glass looks keep today's cards as panels."""
-    today = [(head, body) for head, body in rules(look.PAGE_CSS[:look.PAGE_CSS.index(look.IA_TOKENS_CSS)])
-             if not head.startswith("@") and CARD_EDGE in body and "background:" in body]
-    boxes = {" ".join(selector.split()) for head, _ in today for selector in head.split(",")}
-    assert {"#review-case", "#settings-sections > .tabitem", "#review-all", "#review-pick-row", "#review-answer-row:has(.prose p)"} <= boxes
-    shadowed = {selector for selector, values in effective(looks.DEFAULT).items()       # a box's other states that lift it
-                if values.get("box-shadow", "none") != "none" and selector.split(":")[0] in {box.split(":")[0] for box in boxes}}
-    assert "#review-answer-row:has(#review-next:not(.hidden))" in shadowed
-    grootboek, glas = effective("grootboek"), effective("glas")
-    for selector in boxes:
-        values = grootboek[selector]
-        assert (values.get("border"), values.get("background"), values.get("border-radius")) == ("0", "none", "0"), selector
-        assert values.get("box-shadow") == "none", selector
-        assert values.get("padding-inline") == (None if selector == "#settings-sections > .tabitem" else "0"), selector
-    for selector in shadowed:
-        assert grootboek.get(selector, {}).get("box-shadow") == "none", selector
-    assert glas["#review-case"]["border"] == "1px solid var(--ia-line)"
-    page = root_declarations("grootboek")
+    """Grootboek is flat and ruled (design section 6, DESIGN.grootboek.md): the content stands on one white pane, a radio choice has
+    no tile and a heading of a group has a rule under it. Only what must be a box stays one (the pages of the two documents, at
+    6 px). Since round 3 no rule of today draws a card (a ground with a hairline edge all round) in any look, so Grootboek has none
+    to take away; a card that comes back fails here."""
+    today = look.PAGE_CSS[:look.PAGE_CSS.index(look.IA_TOKENS_CSS)]
+    assert [head for head, body in rules(today) if not head.startswith("@") and CARD_EDGE in body and "background:" in body] == []
+    grootboek, page = effective("grootboek"), root_declarations("grootboek")
     assert page["--body-background-fill"] == "var(--ia-surface)"
     for part in ("background-fill", "background-fill-hover", "background-fill-selected", "border-color", "border-color-hover",
                  "border-color-selected"):
         assert page[f"--checkbox-label-{part}"] == "transparent", part
     assert page["--checkbox-label-shadow"] == "none"
     assert grootboek[".prose h2"]["border-bottom"] == "1px solid var(--ia-line-strong)"
-    assert grootboek["#hand-actions"]["background"] == "var(--ia-surface)"
     assert grootboek[".block.doc-view .grid-wrap"]["border-radius"] == "var(--ia-radius-l)"
+    for selector in ("button.primary:not(:disabled)", "button.secondary:not(:disabled)", 'input[type="text"]', "textarea"):
+        assert grootboek[selector]["box-shadow"] == "none", selector
 
 
 def test_the_head_gives_each_new_look_its_ground_before_the_style_rules_arrive():
@@ -482,7 +461,7 @@ def choice_of(page):
 
 def test_the_look_choice_has_no_server_handler(tmp_path, madeup_out):
     """The control stands in "Uw regels", in a column of its own (at the top until round 2; since Task 4 of round 2, Instellingen
-    compact, the last row of the rules under "Dagoverzicht, taal en uiterlijk"), with the four looks in the page's
+    compact, the last row of the rules under "Dagoverzicht en uiterlijk"), with the four looks in the page's
     language and standaard chosen. It saves nothing: no handler of the server reads it, its change runs in the browser only (fn
     None, its script), and the page's load gives it the look stored in the browser by a script as well. The only handler of the
     server that writes it is the relabel of the language switch."""
@@ -571,7 +550,8 @@ def test_head_style_has_each_fallback():
     [(glass, opaque)] = found[HEAD_MEDIA[0]]
     assert [one.strip() for one in glass.split(",")] == [f'html:root[data-look="{look_id}"]{tail}' for look_id in ("glas", "glas-donker")
                                                          for tail in ("", " body")]
-    assert opaque == {"--ia-glass": "var(--ia-surface)", "--ia-rail": "var(--ia-surface)", "--ia-glass-blur": "none",
+    assert opaque == {"--ia-bar": "var(--ia-surface)", "--ia-list": "var(--ia-surface)", "--ia-glass": "var(--ia-surface)",
+                      "--ia-rail": "var(--ia-surface)", "--ia-glass-blur": "none",
                       "--ia-glass-rim": "linear-gradient(var(--ia-line-strong), var(--ia-line-strong))"}
     assert {name: f"var({token})" for name, token in looks.OPAQUE.items()} == {name: opaque[name] for name in looks.OPAQUE}
     forced = dict(found[HEAD_MEDIA[1]])
@@ -579,7 +559,6 @@ def test_head_style_has_each_fallback():
     assert forced["html:root[data-look] body::before"] == {"display": "none"}
     edges = [declared for selector, declared in forced.items() if selector.endswith("#settings-sections#settings-sections > .tab-wrapper")]
     assert edges == [{"border-color": "CanvasText", "background": "Canvas"}]
-    assert any(".ia-savebar" in selector for selector in forced if "#settings-sections#settings-sections" in selector)
     [chosen] = [declared for selector, declared in forced.items() if '[aria-selected="true"]' in selector]
     assert chosen == {"border-color": "Highlight"}
     [words] = [declared for selector, declared in forced.items() if selector.endswith('[role="tab"]::after')]
@@ -627,10 +606,10 @@ def test_the_opaque_glass_holds_its_contrast():
 
         def colour(name: str) -> tuple:
             value = channels(tokens[name])
-            return value if value[3] == 1 else over(value, colour("--ia-rail"))       # only the chosen rail item stays a tint
+            return value if value[3] == 1 else over(value, colour(looks.LIES_ON[name]))      # only a chosen item stays a tint, on its pane
         failed = []
         for foreground, ground, minimum in looks.look_contrast_pairs(look_id):
-            if ground not in ("--ia-glass", "--ia-rail", "--ia-rail-active"):
+            if ground not in ("--ia-glass", "--ia-rail", "--ia-rail-active", "--ia-bar", "--ia-bar-active", "--ia-list", "--ia-list-active"):
                 continue
             worst = contrast(colour(foreground), colour(ground))
             if worst < minimum:
@@ -643,156 +622,118 @@ def test_the_opaque_glass_holds_its_contrast():
 
 
 def test_the_narrow_window_rules_stand_where_the_page_library_keeps_them():
-    """The rules of a narrow window (below 1280 px the page tabs take a row of their own; below 1100 px, and so at 200 percent zoom
-    of a window of 1366 px, the rail is a row of tabs above the content) name no root and no look, so that the page library's own
-    copy of a rule inside @media, with its prefix, matches in every look: they stay in RAIL_CSS (Task 2), and the head holds only
-    what names the root."""
-    assert "@media (max-width: 1279.98px)" in look.RAIL_CSS and "@media (max-width: 1099.98px)" in look.RAIL_CSS
-    for head, body in rules(look.RAIL_CSS):
+    """The rules of a small window (below 1320 px a narrower list, below 1100 px the list above the work, below 560 px the bar at the
+    top, and in a low window, so at 200 percent zoom, a lower bar) name no root and no look, so that the page library's own copy of a
+    rule inside @media, with its prefix, matches in every look: they stay in the skeleton (aid/review/layout.py) and in RAIL_CSS, and
+    the head holds only what names the root."""
+    from aid.review import layout
+    for wanted in ("(max-width: 1319.98px)", "(max-height: 679.98px)", "(max-width: 1099.98px)", "(max-width: 559.98px)"):
+        assert f"@media {wanted}" in layout.SKELETON_CSS, wanted
+    assert "@media (max-width: 1099.98px)" in look.RAIL_CSS
+    for head, body in rules(look.RAIL_CSS + layout.LAYOUT_CSS):
         if head.startswith("@media"):
             assert ":root" not in body and "data-look" not in body, head
     assert "max-width" not in looks.LOOK_HEAD_STYLE
 
 
-# --- Grootboek's navy bar (round 2, Task 7: the owner's request of 4 December 2026) ---
+# --- the bar at the left in each look (round 3, design of 22 December 2026, sections 5 and 11) ---
 
-NAVY_BAND = "linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // 100vmax 100vmax 0"
-TABS_BAND = "linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // var(--layout-gap) 100vmax 0"
-PAGE_TAB = '.page-tabs > .tab-wrapper > .tab-container [role="tab"]'
+PAGE_TAB = '.page-tabs > .tab-wrapper > .tab-container > [role="tab"]'
 SWITCH = ".block.language-switch"
-# Each text of the bar in Grootboek: (its selector, the variable of its words, the variable of its ground).
-BAR_TEXTS = (("#page-head .prose h1", "--ia-rail-ink", "--ia-rail"),
-             (PAGE_TAB, "--ia-rail-muted", "--ia-rail"),
-             (f'{PAGE_TAB}:hover:not([aria-selected="true"])', "--ia-rail-ink", "--ia-rail-active"),
-             (f'{PAGE_TAB}[aria-selected="true"]', "--ia-rail-ink", "--ia-rail-active"),
-             (f"#page-head {SWITCH} label", "--ia-rail-muted", "--ia-rail"),
-             (f"#page-head {SWITCH} label:hover", "--ia-rail-ink", "--ia-rail-active"),
-             (f"#page-head {SWITCH} label.selected", "--ia-ink", "--ia-surface"),
-             ("#page-head .ia-chip.tone-attention", "--ia-rail-attention", "--ia-rail-active"))
-# Each edge or mark of the bar: (the variable of the mark, the variable of its ground).
-BAR_MARKS = (("--ia-rail-mark", "--ia-rail-active"), ("--ia-rail-mark", "--ia-rail"),       # the orange bar under the chosen tab
-             ("--ia-rail-ink", "--ia-rail"), ("--ia-rail-ink", "--ia-rail-active"),       # the focus ring on the bar
-             ("--ia-rail-muted", "--ia-rail"),                                            # the edge of the language switch
-             ("--ia-surface", "--ia-rail"),                                               # the chosen language
-             ("--ia-rail-attention", "--ia-rail"), ("--ia-rail-attention", "--ia-rail-active"))     # the chip's edge and icon
+# Each text of the bar: (its selector, the variable of its words, the variable of its ground).
+BAR_TEXTS = (("#page-head .prose h1", "--ia-bar-brand", "--ia-bar"),
+             (PAGE_TAB, "--ia-bar-muted", "--ia-bar"),
+             (f'{PAGE_TAB}:hover:not([aria-selected="true"])', "--ia-bar-ink", "--ia-bar"),
+             (f'{PAGE_TAB}[aria-selected="true"]', "--ia-bar-ink", "--ia-bar-active"),
+             (f"{PAGE_TAB}::after", "--ia-bar-badge-ink", "--ia-bar-badge"),
+             (".ia-sig", "--ia-bar-muted", "--ia-bar"), (".ia-sig.tone-done", "--ia-bar-done", "--ia-bar"),
+             (".ia-sig.tone-attention", "--ia-bar-attention", "--ia-bar"), (".ia-sig.tone-problem", "--ia-bar-problem", "--ia-bar"),
+             (f"{SWITCH} label", "--ia-bar-muted", "--ia-bar"), (f"{SWITCH} label:hover", "--ia-bar-ink", "--ia-bar"),
+             (f"{SWITCH} label.selected", "--ia-bar-badge-ink", "--ia-bar-badge"))
 
 
-def ground_of(value: str) -> str | None:
-    """The variable of the solid ground of a background: the last layer of it, if that is one variable."""
-    last = value.rsplit(", ", 1)[-1] if value.startswith("linear-gradient") else value
-    named = re.fullmatch(r"var\((--ia-[\w-]+)\)", last.strip())
-    return named.group(1) if named else None
+def test_each_look_has_a_bar_of_its_own():
+    """The bar shows the look on every tab, not only in the settings: white with blue in today's look, the navy of the owner's company
+    in Grootboek with the orange mark at the chosen tab, glass in the two glass looks. Its rules are written once, on the variables of
+    the bar, and each look sets those."""
+    assert (looks.look_tokens("standaard")["--ia-bar"], looks.look_tokens("standaard")["--ia-bar-ink"]) == (look.SURFACE, look.ACCENT)
+    grootboek = looks.LOOK_TOKENS["grootboek"]
+    assert (grootboek["--ia-bar"], grootboek["--ia-bar-ink"], grootboek["--ia-bar-mark"]) == ("#29235C", "#FFFFFF", "#F7941D")
+    for look_id in NEW:
+        found = effective(look_id)
+        assert found[BAR]["background"] == "var(--ia-bar)", look_id
+        for selector, words, _ in BAR_TEXTS:
+            assert found[selector]["color"] == f"var({words})", (look_id, selector)
+    written = " ".join(body for head, body in rules(looks.LOOK_CSS) if "page-tabs" in body or "page-head" in body)
+    assert "100vmax" not in written                              # no band drawn past the window, as the bar on top had
 
 
-def test_grootboek_bar_is_navy_on_every_tab(tmp_path, madeup_out):
-    """In Grootboek the bar is the navy of the settings rail (--ia-rail, #29235C) on every tab, so that the look shows on every tab
-    and not only in the rail: the head (#page-head), which stands above the page's tabs and not in one of them, draws one navy
-    band from the top of the window and from side to side, with no hairline under it; the list of the page tabs draws the same
-    band, which at 1280 px and wider lies on the head's in its line and below 1280 px, where the tabs take a row of their own
-    under the head, makes that row and the gap above it navy too. The name, the chip and the language switch stand above the
-    tabs' band in the head's line."""
-    gr = import_gradio()
-    assert looks.LOOK_TOKENS["grootboek"]["--ia-rail"] == "#29235C"
-    grootboek = effective("grootboek")
-    assert grootboek["#page-head"]["border-image"] == NAVY_BAND and grootboek["#page-head"]["box-shadow"] == "none"
-    assert grootboek[".page-tabs > .tab-wrapper"]["border-image"] == TABS_BAND
-    for selector in ("#page-head .prose h1", "#page-head > #test-mode-chip", "#page-head > .form"):
-        assert (grootboek[selector]["position"], grootboek[selector]["z-index"]) == ("relative", "3"), selector
-    assert grootboek["#page-head .prose h1"]["width"] == "max-content"          # the name's box ends with it, the tabs take the clicks
-    assert "z-index" not in grootboek["#page-head > .block.page-title"]            # its block grows to the tabs: it stays under them
-    page = build_app(deps(tmp_path, madeup_out))
-    [head] = [block for block in page.blocks.values() if isinstance(block, gr.Row) and block.elem_id == "page-head"]
-    [tabs] = [block for block in page.blocks.values() if isinstance(block, gr.Tabs) and "page-tabs" in (block.elem_classes or [])]
-    assert head.parent is tabs.parent and len([child for child in tabs.children if isinstance(child, gr.Tab)]) == 6
-    parent = head.parent
-    while parent is not None:
-        assert not isinstance(parent, gr.Tab)
-        parent = parent.parent
-
-
-def test_grootboek_bar_texts_pass_4_5_on_navy():
-    """Every text of Grootboek's bar has its words and its ground in the variables of the rail: the name and the chosen tab in the
-    rail's ink (white), an unchosen tab and language in the rail's muted ink, a tab or a language under the pointer and the chosen
-    tab on the rail's active fill, the chosen language a white segment in the ink, the chip "Proefstand aan" in the rail's tone of
-    attention on the active fill (its icon and its word kept). look_contrast_pairs("grootboek") names each pair, text at 4.5:1,
-    each edge or mark at 3:1, and each passes."""
-    grootboek = effective("grootboek")
-    pairs = set(looks.look_contrast_pairs("grootboek"))
-    for selector, words, ground in BAR_TEXTS:
-        values = grootboek[selector]
-        assert values["color"] == f"var({words})", selector
-        if ground != "--ia-rail":
-            assert ground_of(values.get("background", "")) == ground, selector
-        assert (words, ground, 4.5) in pairs, (words, ground)
-    for mark, ground in BAR_MARKS:
-        assert (mark, ground, 3) in pairs, (mark, ground)
-    assert grootboek[f"#page-head {SWITCH} .wrap"]["box-shadow"] == "inset 0 0 0 1px var(--ia-rail-muted)"
-    assert grootboek["#page-head .ia-chip.tone-attention"]["box-shadow"] == "inset 0 0 0 1px var(--ia-rail-attention)"
-    assert grootboek[f'{PAGE_TAB}:focus-visible']["outline-color"] == "var(--ia-rail-ink)"
-    assert grootboek[f"#page-head {SWITCH} label:has(input:focus-visible)"]["outline"] == "2px solid var(--ia-rail-ink)"
-    failed = []
-    for one, two, minimum in pairs:
-        [text] = solid("grootboek", one)
-        worst = min(contrast(text, under) for under in solid("grootboek", two))
-        if worst < minimum:
-            failed.append((one, two, round(worst, 2)))
-    assert failed == []
-    assert ("--ia-rail-ink", "--ia-rail", 4.5) in pairs and ("--ia-rail-muted", "--ia-rail", 4.5) in pairs
-
-
-def test_grootboek_chosen_tab_has_the_orange_mark_without_text_on_it():
-    """The chosen page tab in Grootboek is the rail's active fill with the orange of the rail's mark (#F7941D) as a bar of 3 px at
-    its foot, under its words, as the chosen rail item carries it at its left: the words are white on the active fill and never on
-    the orange, and no text of the bar has the orange as its ground."""
-    grootboek = effective("grootboek")
-    chosen = grootboek[f'{PAGE_TAB}[aria-selected="true"]']
-    assert chosen["background"] == ("linear-gradient(var(--ia-rail-mark), var(--ia-rail-mark)) 0 100% / 100% 3px no-repeat, "
-                                    "var(--ia-rail-active)")
-    assert chosen["color"] == "var(--ia-rail-ink)" and chosen["font-weight"] == "600"
-    assert looks.LOOK_TOKENS["grootboek"]["--ia-rail-mark"] == "#F7941D"
-    for selector, values in grootboek.items():
-        if "color" in values and ("#page-head" in selector or ".page-tabs" in selector):
-            assert ground_of(values.get("background", values.get("background-color", ""))) != "--ia-rail-mark", selector
-    orange = looks.LOOK_TOKENS["grootboek"]["--ia-rail-mark"]
+def test_every_text_of_the_bar_and_the_list_passes_in_every_look():
+    """Each text of the bar on its ground, and the words of a list on the list and on its chosen row, are among the pairs of
+    look_contrast_pairs, which hold 4.5:1 in every look; the ring of the focus and the mark of the chosen tab hold 3:1."""
+    for look_id in looks.LOOKS:
+        pairs = set(looks.look_contrast_pairs(look_id))
+        for _, words, ground in BAR_TEXTS:
+            assert (words, ground, 4.5) in pairs, (look_id, words, ground)
+        for words in ("--ia-ink", "--ia-muted", "--ia-attention", "--ia-problem"):
+            assert (words, "--ia-list", 4.5) in pairs and (words, "--ia-list-active", 4.5) in pairs, (look_id, words)
+        assert ("--ia-bar-ring", "--ia-bar", 3) in pairs and ("--ia-list-mark", "--ia-list-active", 3) in pairs, look_id
+    orange = looks.LOOK_TOKENS["grootboek"]["--ia-bar-mark"]
+    assert ("--ia-bar-mark", "--ia-bar-active", 3) in looks.look_contrast_pairs("grootboek")
     assert [pair for pair in looks.look_contrast_pairs("grootboek") if looks.LOOK_TOKENS["grootboek"][pair[1]] == orange] == []
 
 
-def test_other_looks_keep_their_bar():
-    """The navy bar is Grootboek's alone: its rules stand in one block nested under Grootboek's root only, today's look keeps its
-    bar (no rule of LOOK_CSS names standaard, and PAGE_CSS draws the head on the surface), the two glass looks keep their bar of
-    glass and their tabs in the page's colours, and look_contrast_pairs of the other looks names no pair of the navy bar."""
-    navy = [head for head, body in rules(looks.LOOK_CSS) for inner, values in re.findall(r"([^{}]+)\{([^{}]*)\}", body)
-            if ("#page-head" in inner or ".page-tabs" in inner) and "var(--ia-rail)" in values]
-    assert navy and set(navy) == {':root[data-look="grootboek"] .gradio-container .contain'}
-    assert "--ia-rail" not in effective(looks.DEFAULT).get("#page-head", {}).get("border-image", "")
-    assert "var(--ia-surface)" in [declarations(body) for head, body in rules(look.RAIL_CSS) if head == "#page-head"][0]["border-image"]
-    for look_id in ("glas", "glas-donker"):
-        values = effective(look_id)
-        assert values["#page-head"]["border-image"].startswith("linear-gradient(var(--ia-glass) calc(100% - 1px)"), look_id
-        assert values[".page-tabs > .tab-wrapper"]["border-image"] == "none", look_id
-        assert values[PAGE_TAB]["color"] == "var(--ia-muted)", look_id
-        assert values[f'{PAGE_TAB}[aria-selected="true"]']["color"] == "var(--ia-ring)", look_id
-        assert values[f'{PAGE_TAB}[aria-selected="true"]']["background"] == "var(--ia-accent-tint)", look_id
-        assert "#page-head .prose h1" not in values and f"#page-head {SWITCH} label" not in values, look_id
-        pairs = {(one, two, minimum) for one, two, minimum in looks.look_contrast_pairs(look_id)}
-        assert ("--ia-rail-attention", "--ia-rail", 3) not in pairs and ("--ia-surface", "--ia-rail", 3) not in pairs, look_id
+def test_the_bar_says_what_is_chosen_in_forced_colours():
+    """In forced colours (a contrast theme of Windows) the browser drops a ground and leaves the text in the theme's colour. The bar
+    and the list keep an edge towards the work, the icons of the tabs take the colour of the text (they are masks over it, which the
+    browser would drop), and the chosen tab and the chosen language stand in the theme's colours of what is chosen."""
+    from aid.review import layout
+    from aid.tests.css_rules import rule
+    forced = "(forced-colors: active)"
+    css = layout.SKELETON_CSS
+    assert rule(css, BAR, forced)["border-right"] == rule(css, ".ia-list", forced)["border-right"] == "1px solid CanvasText"
+    assert rule(css, PAGE_TAB, forced)["forced-color-adjust"] == "none"
+    for chosen in (f'{PAGE_TAB}[aria-selected="true"]', f"{SWITCH} label.selected"):
+        assert (rule(css, chosen, forced)["color"], rule(css, chosen, forced)["background"]) == ("HighlightText", "Highlight"), chosen
 
 
-def test_grootboek_bar_drops_its_navy_in_forced_colours():
-    """In forced colours (a contrast theme of Windows) the browser sets the colour of every text of the bar but leaves an image, so
-    the navy band of Grootboek's bar would stay under the theme's text, which then stood on navy on a plate of its own (found in
-    the browser with forced colours on). The fallbacks cover the new parts (design section 9): in forced colours the head and the
-    list of the page tabs draw no band in Grootboek, each by a rule in the head that weighs more than the look's own rule (an id
-    named twice, or a :not() of an id no element has)."""
-    forced = dict(head_rules()[HEAD_MEDIA[1]])
-    selectors = ('html:root[data-look="grootboek"] body #page-head#page-head',
-                 'html:root[data-look="grootboek"] body .page-tabs > .tab-wrapper:not(#ia-still)')
-    assert forced[", ".join(selectors)] == {"border-image": "none"}
+def test_the_rules_for_forced_colours_win_from_the_colours_of_each_look():
+    """The colours of round 3's rules stand once more for each new look, last and nested in its root (restated), where they weigh more
+    than a rule inside @media, of which the page library keeps only its own copy. Without more, a chosen tab or row kept the colours of
+    the look (forced-color-adjust: none is no colour, so it stayed) on a ground that Windows had changed: light names on white. So
+    each rule of the skeleton, the parts and the views for forced colours stands in the head as well, under a root that weighs more."""
+    from aid.tests.css_rules import blocks, rule, selectors
+    forced = "(forced-colors: active)"
+    [style] = re.findall(r'<style id="look-forced">(.*?)</style>', looks.LOOK_HEAD, re.S)
+    root = "html:root[data-look] body .gradio-container .contain"
+    assert ':root[data-look="grootboek"] .gradio-container .contain,' in looks.LOOK_CSS      # what it has to outweigh: the same without html and body
+    asked = [(", ".join(f"{root} {one}" for one in selectors(head)), body) for head, body in blocks(look.ROUND3_CSS)[forced]]
+    assert blocks(style) == {forced: asked}
+    for chosen in (f'{PAGE_TAB}[aria-selected="true"]', f"{SWITCH} label.selected", '.ia-item[aria-current="true"]', ".ia-seg > .wrap > label.selected"):
+        assert rule(style, f"{root} {chosen}", forced)["background"] == "Highlight", chosen
 
 
 def test_the_chosen_order_of_the_field_that_places_a_document_never_runs_under_the_arrow():
-    """Found in the browser look of P31 (Task 11): the field "Bij welke inkooporder hoort dit?" holds the order and its reason in one long text, which
+    """Found in the browser look of P31 (Task 11): the field that places a document ("Andere inkooporder") holds the order and its reason in one long text, which
     the closed field clipped at its edge under the arrow of the dropdown ("... in het d" with the arrow on the last letters). The text of the field
     leaves room for the arrow and ends in an ellipsis where it is cut; the opened list wraps the whole reason, as it did."""
-    [body] = [text for selector, text in rules(look.REVIEW_CSS) if selector == "#review-place-choice input"]
+    from aid.review import view_case
+    [body] = [text for selector, text in rules(view_case.CSS) if selector == "#review-panel .wrap-inner input"]
     assert "text-overflow: ellipsis" in body and re.search(r"padding-right: (3[2-9]|[4-9]\d)px", body)
+
+
+def test_a_screen_reader_hears_the_word_of_the_page_once_a_press_is_done():
+    """The page library ends each press with a word that it lacks in every language, so that a screen reader said "common.complete":
+    the script of the page puts the page's own word in its place, in the language of the page."""
+    script = look.PAGE_JS[look.PAGE_JS.index("const doneWords = "):][:600]
+    assert json.dumps({"nl": "klaar", "en": "done"}) in script
+    assert "'common.complete'" in script and "doneWords[document.documentElement.lang]" in script and "characterData: true" in script
+
+
+def test_a_screen_reader_does_not_hear_the_clock_of_a_press():
+    """While a press runs the page library counts its seconds ("processing | 0.4s", "queue: 1/1") in a layer that it only draws
+    transparent, or over an answer line, which a screen reader reads as it changes: a layer that shows nothing says nothing, and the
+    clock of an answer line is only seen."""
+    assert '[data-testid="status-tracker"].hide { visibility: hidden; }' in look.PAGE_CSS
+    answers = look.PAGE_JS[look.PAGE_JS.index("const answers = "):look.PAGE_JS.index("const keys = ")]
+    assert "'.block.answer .progress-text, .block.row-note .progress-text'" in answers and "clock.setAttribute('aria-hidden', 'true')" in answers

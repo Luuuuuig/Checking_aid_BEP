@@ -23,7 +23,7 @@ from aid.pipeline import BASIS_DOUBT, ReviewItem, run_case
 from aid.readers import ocr_text
 from aid.readers.ocr_text import MIN_CONFIDENCE, OcrLine, ocr_record, searchable_copy
 from aid.readers.pdf_text import line_boxes, render_page
-from aid.review import look, row_notes
+from aid.review import row_notes, view_case
 from aid.review.app import DPI, FlagRow, LineBasis, _bases, _doubted_lines, _marks, build_app, load_case_view, page_rows
 from aid.review.i18n import STRINGS
 from aid.review.page import PointGroup, _group_html, _point_html
@@ -54,9 +54,10 @@ def paragraphs(html: str, name: str) -> list[str]:
 
 
 def blocks(d, case, language: str = "nl") -> dict[str, str]:
-    """The HTML of each point's block as the review page of the dependencies `d` renders the case in the language, by item id."""
+    """The HTML of each point as the review page of the dependencies `d` renders the case in the language, by item id: its block and its
+    notes under the choices."""
     page = build_app(d)
-    return {item_id: found.what.value for item_id, found in decision_rows(page, shown_state(page, case, language), language).items()}
+    return {item_id: found.text for item_id, found in decision_rows(page, shown_state(page, case, language), language).items()}
 
 
 def ocr_box(copy: Path, page: int, line: int) -> tuple[float, float, float, float]:
@@ -76,7 +77,7 @@ def test_a_value_read_from_a_scan_says_so(tmp_path, madeup_out, ocr):
     """MU07 as a sharp scan: the price of its one line is 14,00 against the order's 12,50, a difference that the buyer decides. The price was read
     from a scan, whose document is a searchable copy (ocr_record), so the row of the difference says so: the view holds a note of the value, and the
     decision panel and the column Reden of the list of the differences say that the supplier's value is "gelezen uit een scan" ("read from a scan"), as a paragraph of its own
-    under the reason of the point in the panel. The same confirmation as a PDF with text says nothing of the kind."""
+    under the choices of the point in the panel. The same confirmation as a PDF with text says nothing of the kind."""
     scan = run(tmp_path / "scan", madeup_out, scanned(madeup_out / "MU07_conf.pdf", tmp_path / "scans" / "MU07_scan.pdf"), answer_from_spec("MU07"))
     view = load_case_view(scan.case, scan.deps.store)
     [flag] = view.flags
@@ -89,7 +90,7 @@ def test_a_value_read_from_a_scan_says_so(tmp_path, madeup_out, ocr):
     for language in ("nl", "en"):
         html = blocks(scan.deps, scan.case, language)["RI1"]
         assert paragraphs(html, "scan") == [READ[language]]
-        assert html.index('class="ia-point-reason"') < html.index('class="ia-point-scan"') < html.index('class="ia-point-source"')
+        assert html.index('class="ia-point-reason"') < html.index('class="ia-point-values"') < html.index('class="ia-point-scan"')
     text = run(tmp_path / "text", madeup_out, madeup_out / "MU07_conf.pdf", answer_from_spec("MU07"))
     [plain] = load_case_view(text.case, text.deps.store).flags
     assert plain.scans == [] and page_rows([plain], "nl")[0][5] == NL["reason:price above threshold"]
@@ -299,7 +300,7 @@ def test_the_words_of_a_scan_are_shown_as_text_and_never_as_markup():
 def test_a_converted_line_shows_its_conversion_in_both_languages(tmp_path, madeup_out):
     """p09 of the practice set: 4 boxes at 52,50 with "1 BOX = 25 PCS" on the row of the line (text line 8), against the order's 100 pieces at 2,00.
     The price per piece is 2,10, a difference the buyer decides. The row of that difference says how the line was read in pieces, as the design has it,
-    "4 box × 25 = 100 st, omgerekend met de verpakking op regel 8 (1 BOX = 25 PCS)": in the point's block as a paragraph of its own under the reason,
+    "4 box × 25 = 100 st, omgerekend met de verpakking op regel 8 (1 BOX = 25 PCS)": in the point's block as a paragraph of its own under the choices,
     and in the column Reden of the list, in Dutch and in English. What the line printed (4, box) and the pack size (25, its text, its line) come
     from step 05_pack_size.json, the pieces from the converted line. The quantity and the unit of that line, which matched in pieces, say it too."""
     c, result, _ = run_practice(tmp_path, madeup_out, "p09_differs")
@@ -313,7 +314,7 @@ def test_a_converted_line_shows_its_conversion_in_both_languages(tmp_path, madeu
         assert page_rows([flag], language)[0][5].endswith(f" · {SENTENCE[language]}")
         html = blocks(page, c, language)["RI1"]
         assert paragraphs(html, "pack") == [SENTENCE[language]]
-        assert html.index('class="ia-point-reason"') < html.index('class="ia-point-pack"') < html.index('class="ia-point-source"')
+        assert html.index('class="ia-point-reason"') < html.index('class="ia-point-values"') < html.index('class="ia-point-pack"')
     assert [(row.field, row.packs) for row in view.matches] == [("quantity", [note]), ("unit", [note]), ("delivery_date", []), ("line_presence", []),
                                                                 ("required_info", [])]
     assert [page_rows([row], "nl")[0][5] for row in view.matches[:2]] == [SENTENCE["nl"]] * 2
@@ -605,15 +606,14 @@ def test_the_view_of_a_case_that_holds_no_scan_is_what_it_was(tmp_path, madeup_o
     assert load_case_view(c, d.store).doc_marks == [mark]
 
 
-def test_at_200_percent_the_open_fold_keeps_the_height_of_its_lists():
-    """The sentences of a match (the pack size of a line, a price a line total proved) stand only in the fold "Vergelijking", whose lists the buyer opens
-    to read them. At 200 percent zoom (a window of 683 x 384, which the page lays out in one column) the open fold had a height of 8 px: the rule that
-    makes it fill the column in a wide window (flex 1 1 0) gives it a height of nothing where the column is as high as its content, so the lists
-    were cut off from the first row. In one column the open fold is as high as its lists up to three quarters of the window, as the frames of the
-    documents are, and scrolls inside itself; in a wide window it fills the column as before."""
-    fold = "#review-docs #review-comparison:has(> button.open)"
-    wide = _rule(look.REVIEW_CSS, fold)
-    assert (wide["flex"], wide["max-height"], wide["min-height"]) == ("1 1 0", "none", "0")
-    one_column = _rule(look.REVIEW_CSS, fold, ONE_COLUMN)
-    assert (one_column["flex"], one_column["max-height"]) == ("none", "75vh")
-    assert _rule(look.REVIEW_CSS, "#review-docs #review-comparison")["overflow"] == "auto"              # the lists scroll inside the fold
+def test_at_200_percent_the_comparison_keeps_the_height_of_its_table():
+    """The sentences of a match (the pack size of a line, a price a line total proved) stand only in the comparison, which the buyer opens to read
+    them. At 200 percent zoom (a window of 683 x 384, which the page lays out in one column) the column is as high as its content, so a part that
+    fills it in a wide window (flex 1 1 0) has a height of nothing there: the lists were once 8 px high and cut off from the first row. In one
+    column every part round the table is as high as its content, and the table as high as its rows up to three quarters of the window, as the
+    frames of the documents are, and scrolls inside itself; in a wide window it fills the column."""
+    wide = _rule(view_case.CSS, ".case-scroll")
+    assert (wide["flex"], wide["min-height"], wide["overflow"]) == ("1 1 0", "0", "auto")
+    for part in ("#review-compare", "#review-compare > .html-container", "#review-compare > .html-container > div", ".case-compare", ".case-scroll"):
+        assert _rule(view_case.CSS, part, ONE_COLUMN)["flex"] == "none", part
+    assert _rule(view_case.CSS, ".case-scroll", ONE_COLUMN)["max-height"] == "75vh"

@@ -1,13 +1,13 @@
 """The lines of a point that has no values of its own, and the sum that can be made of them (point 2 of the facts round).
 
 A point of "total only", "unit conversion unknown", "merged line" and the other reasons that leave a value uncompared shows a label and nothing
-else. This module gives the buyer the order's line and the supplier's line (marked on the documents by aid/review/app.py, which asks
-marked_lines which lines), and, where a sum can be made, the sum: a line that prints only a total (quantity times the order's price against
-the printed total), a merged line (the supplier's quantity times its price against the order lines added up), and a unit that differs (the
-two units as printed). The arithmetic is Decimal and exact, without a tolerance: equal says equal, and anything else says the difference. A
-line that cannot be found gives nothing, and so does a total on the line that cannot be told from the other amounts on it. Nothing is asked
-of a model, and no sentence changes a route or a button. A match that is uncertain is not handled here: the point of an unpaired line draws
-its candidate lines itself (aid/review/page.py)."""
+else; what the two documents say of it stands in aid/review/pairs.py. This module gives the buyer the order's line and the supplier's line
+(marked on the documents by aid/review/app.py, which asks marked_lines which lines), and, where a sum can be made, the sum, as a whole
+sentence and in the few words of the point: a line that prints only a total (quantity times the order's price against the printed total), and
+a merged line (the supplier's quantity times its price against the order lines added up). The arithmetic is Decimal and exact, without a
+tolerance: equal says equal, and anything else says the difference. A line that cannot be found gives nothing, and so does a total on the
+line that cannot be told from the other amounts on it. Nothing is asked of a model, and no sentence changes a route or a button. A match
+that is uncertain is not handled here: the point of an unpaired line draws its candidate lines itself (aid/review/page.py)."""
 import re
 from decimal import Decimal
 from html import escape
@@ -20,9 +20,18 @@ from aid.schema import DocLine, DocValue, normalize_number
 _AMOUNT = re.compile(r"(?<![\d.,])\d+(?:[.,']\d{3})*[.,]\d{2}(?![\d.,])")     # an amount with two decimals, as the comparison finds it
 
 
-class Lines(NamedTuple):
-    """What a point says of its lines: the sentence of the sum (""  when there is none) and the HTML of the two lines for the fold."""
+class Sum(NamedTuple):
+    """The sum of a point: the whole sentence, its few words, whether the two differ, and of a line that prints only a total the sum of the
+    order, which stands beside those words."""
     sentence: str
+    short: str
+    differs: bool
+    order: str = ""
+
+
+class Lines(NamedTuple):
+    """What a point says of its lines: the sum (None when none can be made) and the HTML of the two lines for the fold."""
+    total: Sum | None
     html: str
 
 
@@ -60,10 +69,10 @@ def lines_of(data: CaseData, item_id: str, strings: dict[str, str], language: st
                    for line in lines)
     html = f'<dl class="ia-p25-lines">{rows}</dl>' if rows else ""
     try:
-        sentence = _sentence(finding, po, doc, strings, language)
+        total = _sum(finding, po, doc, strings, language)
     except (ArithmeticError, ValueError):
-        sentence = ""
-    return Lines(sentence, html) if html or sentence else None
+        total = None
+    return Lines(total, html) if html or total else None
 
 
 def line_html(line: DocLine, strings: dict[str, str]) -> str:
@@ -78,20 +87,13 @@ def line_html(line: DocLine, strings: dict[str, str]) -> str:
     return escape(head) + ("<br>" if text(line.description) and values else " " if values else "") + values
 
 
-def _sentence(finding: Flag | Uncompared, po: list[DocLine], doc: list[DocLine], strings: dict[str, str], language: str) -> str:
+def _sum(finding: Flag | Uncompared, po: list[DocLine], doc: list[DocLine], strings: dict[str, str], language: str) -> Sum | None:
     reason = finding.reason if isinstance(finding, Uncompared) else ""
     if reason == "total only" and len(po) == 1 and len(doc) == 1:
         return _total_only(po[0], doc[0], strings, language)
     if reason == "merged line" and len(doc) == 1 and len(po) >= 2:
         return _merged(po, doc[0], strings, language)
-    if reason == "unknown unit conversion" and len(po) == 1 and len(doc) == 1:
-        return strings["lines_units"].format(po=_unit_text(po[0], strings), doc=_unit_text(doc[0], strings))
-    return ""
-
-
-def _unit_text(line: DocLine, strings: dict[str, str]) -> str:
-    """The unit of a line as printed, else by its normal form; "-" for none."""
-    return (line.unit.text or line.unit.value or strings["lines_none"]).strip()
+    return None
 
 
 def printed_amounts(line: DocLine) -> set[Decimal]:
@@ -116,32 +118,35 @@ def _total(line: DocLine, quantity: Decimal | None = None) -> Decimal | None:
     return None if net is None or quantity is None else net * quantity / basis
 
 
-def _total_only(po: DocLine, doc: DocLine, strings: dict[str, str], language: str) -> str:
+def _total_only(po: DocLine, doc: DocLine, strings: dict[str, str], language: str) -> Sum | None:
     """The order's price times the supplier's quantity against the total the supplier's line prints."""
     quantity, net = decimal(doc.quantity.value) or decimal(po.quantity.value), _net(po)
     basis = decimal(po.price_basis.value) or Decimal(1)
     if quantity is None or net is None:
-        return ""
+        return None
     expected = net * quantity / basis
     sum_text = f"{whole(quantity, language)} x {shown(net, language, None)} = {shown(expected, language)}"
     amounts = printed_amounts(doc)
     if expected in {amount.quantize(Decimal("0.01")) for amount in amounts}:
-        return strings["lines_total_equal"].format(sum=sum_text)
+        return Sum(strings["lines_total_equal"].format(sum=sum_text), strings["sum_same"], False, sum_text)
     if len(amounts) == 1:
         printed = next(iter(amounts))
-        return strings["lines_total_differs"].format(sum=sum_text, printed=shown(printed, language), diff=shown(abs(expected - printed), language))
-    return ""
+        said = {"printed": shown(printed, language), "diff": shown(abs(expected - printed), language)}
+        return Sum(strings["lines_total_differs"].format(sum=sum_text, **said), strings["sum_differs"].format(**said), True, sum_text)
+    return None
 
 
-def _merged(po: list[DocLine], doc: DocLine, strings: dict[str, str], language: str) -> str:
+def _merged(po: list[DocLine], doc: DocLine, strings: dict[str, str], language: str) -> Sum | None:
     """The supplier's quantity times its price against the order lines it covers, each quantity times its price, added up."""
     mine, parts = _total(doc), [(one, _total(one)) for one in po]
     quantity, net = decimal(doc.quantity.value), _net(doc)
     if mine is None or quantity is None or net is None or any(total is None for _, total in parts):
-        return ""
+        return None
     basis = decimal(doc.price_basis.value) or Decimal(1)
     theirs = sum(total for _, total in parts)
     left = f"{whole(quantity, language)} x {shown(net, language, None)}" + (f" / {whole(basis, language)}" if basis != 1 else "") + f" = {shown(mine, language)}"
     right = " + ".join(f"{whole(decimal(one.quantity.value), language)} x {shown(_net(one), language, None)}" for one, _ in parts) + f" = {shown(theirs, language)}"
     verdict = strings["lines_equal"] if mine == theirs else strings["lines_diff"].format(diff=shown(abs(mine - theirs), language))
-    return strings["lines_merged"].format(doc=left, po=right, verdict=verdict)
+    short = (strings["sum_lines_same"].format(total=shown(mine, language)) if mine == theirs else
+             strings["sum_lines_differs"].format(diff=shown(abs(mine - theirs), language), doc=shown(mine, language), po=shown(theirs, language)))
+    return Sum(strings["lines_merged"].format(doc=left, po=right, verdict=verdict), short, mine != theirs)

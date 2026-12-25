@@ -312,14 +312,15 @@ def test_the_settings_tab_shows_the_tick_box_in_both_languages_and_saves_it(tmp_
 
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
-    [box] = [block for block in inside(section(page, "koppelingen")) if isinstance(block, gr.Checkbox)
+    [box] = [block for block in inside(section(page, "lezen")) if isinstance(block, gr.Checkbox)
              and block.label == TEXTS["nl"][0]]
-    assert box.info == TEXTS["nl"][1] and box.value is False
+    # the box has one short line; the whole help stands behind the "?" of the step
+    assert box.info == STRINGS["nl"]["stair:first_say"] and box.value is False
     assert handler(page, "template_first_opened")("nl") is False
     relabel = next(f for f in page.fns.values() if getattr(f.fn, "__name__", "") == "ai_relabel")
     assert relabel.outputs[-1] is box                                    # the language switch relabels the box last
     for language, (label, help_text) in TEXTS.items():
-        assert relabel.fn(language, None)[-1] == {"__type__": "update", "label": label, "info": help_text}
+        assert relabel.fn(language, None)[-1] == {"__type__": "update", "label": label, "info": STRINGS[language]["stair:first_say"]}
     saved = handler(page, "save_template_first")
     assert saved(True, "nl") == (True, STRINGS["nl"]["settings_buyer_saved"])
     assert load_settings(path).template_first is True and json.loads(path.read_text(encoding="utf-8"))["template_first"] is True

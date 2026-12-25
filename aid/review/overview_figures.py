@@ -1,19 +1,20 @@
-"""The figures on the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it, under the suggestions), each in a fold that
-is closed at first: "Wat de assistent deed" (aid/review/activity.py) and "Cijfers per leverancier" (aid/review/supplier_figures.py). It
-takes `gr` as a parameter, as the other tabs of the page do, and imports no page library itself. It only reads, but for the file for Excel
-that a press writes.
+"""The figures on the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it), each a view of the tab: "Wat de assistent
+deed" (aid/review/activity.py) and "Cijfers per leverancier" (aid/review/supplier_figures.py). It takes `gr` as a parameter, as the other
+tabs of the page do, and imports no page library itself. It only reads, but for the file for Excel that a press writes.
 
-What is read, and when. A fold is read when it is opened, and again after "Lijst vernieuwen" or a choice in it while it is open; never
-when the page is built or loaded, and never by the timer. Until the first read is done it holds a waiting line; a read that fails is one
-line in its place.
+What is read, and when. What stands under the title of a view is a fold of the page library, closed at first and with its label out of
+sight; the script of the tab opens it the first time the view is shown, and it stays open (aid/review/overview_page.py). A fold is read when
+it is opened, and again after "Lijst vernieuwen" or a choice in it while it is open; never when the page is built or loaded, and never by
+the timer. Until the first read is done it holds a waiting line; a read that fails is one line in its place.
 
-"Wat de assistent deed" is counted by week (at first) or by month; at most SHOWN periods are drawn, "Toon alles" draws the others too.
+"Wat de assistent deed" is counted by week (at first) or by month; at most SHOWN periods are drawn, "Toon alle 20 weken" draws the others
+too.
 
 "Cijfers per leverancier" counts the orders sent from a first to a last day, both included, typed as the date of the old orders is: at
 first from 1 January of this year to today (an empty field is that day again). One supplier can be chosen among those of the period (at
 first all of them). A day that cannot be read, or a first day after the last, is said, and nothing is read.
 
-The file for Excel. "Bewaar als bestand (voor Excel)" writes the table into the folder "overzichten" of the cases folder (the module of the
+The file for Excel. "Bewaren voor Excel" writes the table into the folder "overzichten" of the cases folder (the module of the
 figures; the activity's file holds all periods, the suppliers' file what is shown), says in words where the file stands and offers a copy
 of it to download, which `serve` makes in the page library's own temporary folder (aid/review/page.py, _served). A file that cannot be
 written, as when Excel holds it open, is one sentence. A new read takes the offer of the file before away.
@@ -26,10 +27,10 @@ from html import escape
 from pathlib import Path
 
 from aid.po_store import PoStore
-from aid.review import activity, overview, supplier_figures
+from aid.review import activity, overview, overview_page, supplier_figures
 from aid.review.i18n import STRINGS
 
-SHOWN = 12                                       # the periods drawn before "Toon alles"
+SHOWN = 12                                       # the periods drawn before "Toon alle 20 weken"
 BY = ("week", "month")                           # the ways to count
 EVERY = "all"                                    # the value of "alle leveranciers" in the choice of a supplier
 UNNAMED = "-"                                    # the value of the orders whose supplier the store does not name
@@ -51,7 +52,12 @@ def said_html(language: str, said: list | None) -> str:
 
 
 def waiting(language: str) -> str:
-    return f'<p class="ia-ov-count">{escape(STRINGS[language]["overview_figures_loading"])}</p>'
+    return f'<p class="ia-state"><span>{escape(STRINGS[language]["overview_figures_loading"])}</span></p>'
+
+
+def _view_html(gr, value: str, name: str):
+    """HTML of the page itself whose pieces take places of their own in the grid of their view (aid/review/overview_css.py)."""
+    return gr.HTML(value, elem_id=name, elem_classes=["ia-ov-through"], apply_default_css=False, container=False, padding=False, js_on_load=None)
 
 
 def value_of(supplier: str | None) -> str:
@@ -107,14 +113,15 @@ def build_activity(gr, language, live, cases_root: Path, refresh, serve: Callabl
         return [(strings[f"figures_by:{by}"], by) for by in BY]
 
     def drawn(language_now: str, st: dict, by: str | None) -> tuple:
-        """(The table as the files are now, "Toon alles" shown while there are more periods than drawn, the state)."""
+        """(The table as the files are now, "Toon alle 20 weken" shown while there are more periods than drawn, the state)."""
         try:
             deps = live.now()
             found = activity.periods(cases, deps.clock(), by if by in BY else "week")
             markup = activity.html(found if st["all"] else found[:SHOWN], STRINGS[language_now])
         except Exception as error:
             return overview.failed_line(language_now, type(error).__name__), gr.update(visible=False), {**st, "read": True}
-        return markup, gr.update(visible=not st["all"] and len(found) > SHOWN), {**st, "read": True}
+        words = STRINGS[language_now][f"overview_figures_more:{by if by in BY else 'week'}"].format(n=len(found))
+        return markup, gr.update(visible=not st["all"] and len(found) > SHOWN, value=words), {**st, "read": True}
 
     def again(language_now: str, st: dict, by: str | None) -> tuple:
         """The table read again, the offer of the file before taken away."""
@@ -141,7 +148,7 @@ def build_activity(gr, language, live, cases_root: Path, refresh, serve: Callabl
         return overview_activity_refreshed(language_now, {**unread(), **(st or {}), "all": False}, by)
 
     def overview_activity_all(language_now: str, st: dict | None, by: str | None) -> tuple:
-        """"Toon alles": the older periods too."""
+        """"Toon alle 20 weken": the older periods too."""
         st = {**unread(), **(st or {}), "all": True}
         if not st["open"]:
             return unchanged(st)
@@ -149,7 +156,7 @@ def build_activity(gr, language, live, cases_root: Path, refresh, serve: Callabl
         return table, more, gr.update(), gr.update(), st
 
     def overview_activity_saved(language_now: str, st: dict | None, by: str | None) -> tuple:
-        """"Bewaar als bestand (voor Excel)": the table of all periods written and offered: (the answer, the download, the state)."""
+        """"Bewaren voor Excel": the table of all periods written and offered: (the answer, the download, the state)."""
         strings = STRINGS[language_now]
         st = {**unread(), **(st or {})}
 
@@ -167,19 +174,20 @@ def build_activity(gr, language, live, cases_root: Path, refresh, serve: Callabl
         table, more, st = drawn(language_now, st, by) if st["read"] else (gr.update(), gr.update(), st)
         download = gr.update(label=strings["overview_figures_download"].format(name=Path(st["file"]).name)) if st["file"] else gr.update()
         return (gr.update(label=strings["figures_title"]), gr.update(choices=ways(strings), label=strings["overview_figures_by"]),
-                gr.update(value=strings["overview_figures_save"]), said_html(language_now, st["said"]), download, table,
-                {**more, "value": strings["overview_figures_more"]}, st)
+                gr.update(value=strings["overview_figures_save"]), said_html(language_now, st["said"]), download, table, more, st)
 
-    with gr.Accordion(first["figures_title"], open=False, elem_id="overview-activity-fold") as fold:
-        with gr.Row(elem_id="overview-activity-row", elem_classes=["ia-fig-row"]):
-            by = gr.Radio(ways(first), value="week", label=first["overview_figures_by"], show_label=False, container=False, scale=0,
-                          elem_id="overview-activity-by")
-            save = gr.Button(first["overview_figures_save"], elem_id="overview-activity-save", size="sm", scale=0, min_width=0)
-        note = gr.Markdown("", elem_id="overview-activity-note", elem_classes=["answer"])
-        download = gr.DownloadButton("", elem_id="overview-activity-download", size="sm", scale=0, min_width=0, visible=False)
-        table = gr.HTML(waiting("nl"), elem_id="overview-activity-table", apply_default_css=False, container=False, padding=False,
-                        js_on_load=None)
-        more = gr.Button(first["overview_figures_more"], elem_id="overview-activity-more", size="sm", scale=0, min_width=0, visible=False)
+    with gr.Accordion(first["figures_title"], open=False, elem_id="overview-activity-fold") as fold, \
+            gr.Column(elem_classes=["ia-ov-view"]):
+        _view_html(gr, overview_page.activity_head(), "overview-activity-head")
+        save = gr.Button(first["overview_figures_save"], elem_id="overview-activity-save", elem_classes=["ia-ov-save"], scale=0, min_width=0)
+        with gr.Row(elem_classes=["ia-ov-kept"]):
+            note = gr.Markdown("", elem_id="overview-activity-note", elem_classes=["answer", "ia-ov-note"])
+            download = gr.DownloadButton("", elem_id="overview-activity-download", scale=0, min_width=0, visible=False,
+                                         elem_classes=["ia-ov-word"])
+        with gr.Row(elem_classes=["ia-ov-bar"]):
+            by = gr.Radio(ways(first), value="week", label=first["overview_figures_by"], elem_id="overview-activity-by", elem_classes=["ia-seg"])
+            more = gr.Button("", elem_id="overview-activity-more", scale=0, min_width=0, visible=False, elem_classes=["ia-ov-word"])
+        table = _view_html(gr, waiting("nl"), "overview-activity-table")
     state = gr.State(unread())
     read = {"inputs": [language, state, by], "outputs": [table, more, note, download, state], "show_progress_on": [table]}
     fold.expand(overview_activity_opened, **read)
@@ -238,7 +246,7 @@ def build_suppliers(gr, language, live, cases_root: Path, refresh, serve: Callab
         return drawn(language_now, st, from_text, to_text, chosen) if st["open"] else unchanged(st)
 
     def overview_suppliers_saved(language_now: str, st: dict | None, from_text: str, to_text: str, chosen: str) -> tuple:
-        """"Bewaar als bestand (voor Excel)": the table of the period and the supplier written and offered: (answer, download, state)."""
+        """"Bewaren voor Excel": the table of the period and the supplier written and offered: (answer, download, state)."""
         strings = STRINGS[language_now]
         st = {**unread(), **(st or {})}
         chosen = chosen if isinstance(chosen, str) and chosen else EVERY
@@ -276,20 +284,23 @@ def build_suppliers(gr, language, live, cases_root: Path, refresh, serve: Callab
                 gr.update(label=strings["overview_figures_to"]), supplier_now, gr.update(value=strings["overview_figures_show"]),
                 gr.update(value=strings["overview_figures_save"]), said_html(language_now, st["said"]), download, table)
 
-    with gr.Accordion(first["figures_sup_title"], open=False, elem_id="overview-suppliers-fold") as fold:
-        with gr.Row(elem_id="overview-suppliers-row", elem_classes=["ia-fig-row"]):
-            from_day = gr.Textbox("", label=first["overview_figures_from"], lines=1, max_lines=1, scale=0, min_width=140,
-                                  elem_id="overview-suppliers-from")
-            to_day = gr.Textbox("", label=first["overview_figures_to"], lines=1, max_lines=1, scale=0, min_width=140,
-                                elem_id="overview-suppliers-to")
+    with gr.Accordion(first["figures_sup_title"], open=False, elem_id="overview-suppliers-fold") as fold, \
+            gr.Column(elem_classes=["ia-ov-view"]):
+        _view_html(gr, overview_page.suppliers_head(), "overview-suppliers-head")
+        save = gr.Button(first["overview_figures_save"], elem_id="overview-suppliers-save", elem_classes=["ia-ov-save"], scale=0, min_width=0)
+        with gr.Row(elem_classes=["ia-ov-kept"]):
+            note = gr.Markdown("", elem_id="overview-suppliers-note", elem_classes=["answer", "ia-ov-note"])
+            download = gr.DownloadButton("", elem_id="overview-suppliers-download", scale=0, min_width=0, visible=False,
+                                         elem_classes=["ia-ov-word"])
+        with gr.Row(elem_id="overview-suppliers-row", elem_classes=["ia-ov-bar"]):
+            from_day = gr.Textbox("", label=first["overview_figures_from"], lines=1, max_lines=1, scale=0, min_width=0,
+                                  elem_id="overview-suppliers-from", elem_classes=["ia-inline"])
+            to_day = gr.Textbox("", label=first["overview_figures_to"], lines=1, max_lines=1, scale=0, min_width=0,
+                                elem_id="overview-suppliers-to", elem_classes=["ia-inline"])
             supplier = gr.Dropdown([(first["overview_figures_all"], EVERY)], value=EVERY, label=first["overview_figures_supplier"], scale=0,
-                                   min_width=260, elem_id="overview-suppliers-supplier")
-            show = gr.Button(first["overview_figures_show"], elem_id="overview-suppliers-show", size="sm", scale=0, min_width=0)
-            save = gr.Button(first["overview_figures_save"], elem_id="overview-suppliers-save", size="sm", scale=0, min_width=0)
-        note = gr.Markdown("", elem_id="overview-suppliers-note", elem_classes=["answer"])
-        download = gr.DownloadButton("", elem_id="overview-suppliers-download", size="sm", scale=0, min_width=0, visible=False)
-        table = gr.HTML(waiting("nl"), elem_id="overview-suppliers-table", apply_default_css=False, container=False, padding=False,
-                        js_on_load=None)
+                                   min_width=0, elem_id="overview-suppliers-supplier", elem_classes=["ia-inline"])
+            show = gr.Button(first["overview_figures_show"], elem_id="overview-suppliers-show", scale=0, min_width=0)
+        table = _view_html(gr, waiting("nl"), "overview-suppliers-table")
     state = gr.State(unread())
     asked = [language, state, from_day, to_day, supplier]
     read = {"inputs": asked, "outputs": [from_day, to_day, supplier, note, download, table, state], "show_progress_on": [table]}

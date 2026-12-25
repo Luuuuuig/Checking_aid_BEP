@@ -52,6 +52,7 @@ from aid.messaging.working_days import WaitDays, wait_days
 from aid.order_reads import latest_sent, notes, stored_orders
 from aid.review import history
 from aid.review.excel_file import folder_of, write_table
+from aid.review.rows import ICONS
 from aid.settings import Settings
 from aid.unconfirmed import working_days_since
 
@@ -230,7 +231,7 @@ def html(found: list[SupplierFigures], strings: dict[str, str], first: date | No
     if not found:
         return f'<p class="ia-fig-none">{escape(strings["figures_sup_none"])}</p>'
     sentence = history.skipped_sentence(found[0].skipped, strings)
-    skipped = f'<p class="ia-fig-note">{escape(sentence)}</p>' if sentence else ""
+    skipped = f'<p class="ia-fig-note tone-attention">{ICONS["attention"]}<span>{escape(sentence)}</span></p>' if sentence else ""
     head = "".join(f'<th scope="col">{escape(strings[f"figures_sup:{name}"])}</th>' for name in COLUMNS)
     rows = []
     for one in found:
@@ -239,10 +240,11 @@ def html(found: list[SupplierFigures], strings: dict[str, str], first: date | No
         rows.append(f'<tr><th scope="row">{escape(name)}</th>{cells}</tr>')
     period = ""
     if first is not None and last is not None:
-        period = f'<p class="ia-fig-period">{escape(strings["figures_period"].format(first=f"{first:%d-%m-%Y}", last=f"{last:%d-%m-%Y}"))}</p>'
-    return (f'<div class="ia-fig ia-fig-suppliers">{period}<div class="ia-fig-scroll"><table class="ia-fig-table ia-fig-sup">'
-            f'<thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{skipped}{_key(found, strings)}'
-            f'<p class="ia-fig-note">{escape(note(strings))}</p></div>')
+        days = {name: f'<span class="ia-fig-nowrap">{day:%d-%m-%Y}</span>' for name, day in (("first", first), ("last", last))}
+        period = f'<p class="ia-state ia-fig-period"><span>{escape(strings["figures_period"]).format(**days)}</span></p>'
+    return (f'<div class="ia-fig">{period}<div class="ia-fig-scroll" tabindex="0"><table class="ia-table ia-fig-table ia-fig-sup">'
+            f'<thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div><div class="ia-ov-foot">{skipped}{_key(found, strings)}'
+            f'<p class="ia-fig-note">{escape(note(strings))}</p></div></div>')
 
 
 def _key(found: list[SupplierFigures], strings: dict[str, str]) -> str:

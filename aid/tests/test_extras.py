@@ -2,7 +2,9 @@
 Settings, what each row needs and whether that is there, what a tick refuses, the Dutch public holidays, and the texts of every row in
 both languages."""
 import json
+import re
 from datetime import date
+from html import escape as html_text
 
 import pytest
 
@@ -100,6 +102,18 @@ def test_the_labels_are_those_of_the_task():
     assert nl["extra:scan_reading:label"] == "Gescande documenten lezen"
 
 
+@pytest.mark.parametrize("language", ["nl", "en"])
+def test_a_text_that_sends_the_buyer_to_a_press_names_it_as_it_stands_on_the_page(language):
+    """The presses of a handled change, the message of a case with the press of the AI service under it, and a function in the list of
+    "Extra functies" have other words or another place than they had before the page was laid out anew."""
+    strings = STRINGS[language]
+    for key, names in {"effect_listed_entered": ("hand_tab", "enter_view:done", "enter_reopen", "enter_put_back"),
+                       "extra:ai_messages:help": ("short:ask", "closing_message"),
+                       "pricelist_scan_refused:off": ("settings_tab", "settings_section:extras", "extra:scan_reading:short")}.items():
+        for name in names:
+            assert strings[name] in strings[key], (key, name)
+
+
 def test_the_sentences_are_short_and_the_texts_hold_no_dash_and_name_no_ai_tool():
     for language in ("nl", "en"):
         for key, text in STRINGS[language].items():
@@ -152,11 +166,30 @@ def test_the_rows_that_need_nothing_say_so():
 
 def test_the_need_is_told_in_a_line_with_its_state_in_words_and_escaped():
     need = extras.need(row("scan_reading"), settings(), FOUND)
-    html = extras.need_html(need, row("scan_reading"), STRINGS["nl"])
-    assert "Nodig: tekstherkenning op deze pc, gevonden" in html and "tone-done" in html
-    html = extras.need_html(extras.need(row("scan_reading"), settings(), NO_OCR), row("scan_reading"), STRINGS["nl"])
-    assert "niet gevonden" in html and "tone-attention" in html
-    assert "tone-info" in extras.need_html(extras.need(row("combined_lines"), settings(), FOUND), row("combined_lines"), STRINGS["nl"])
+    html = extras.need_html(need, row("scan_reading"))
+    assert "Nodig:" in html and "tekstherkenning op deze pc, gevonden" in html and "Needed:" in html and "tone-done" in html
+    html = extras.need_html(extras.need(row("scan_reading"), settings(), NO_OCR), row("scan_reading"))
+    assert "niet gevonden" in html and "tone-attention" in html and "is-refusing" in html          # it cannot be turned on: always in the tone
+    held = extras.need_html(extras.need(row("reread_missing_lines"), settings(reader="parser"), FOUND), row("reread_missing_lines"))
+    assert "tone-attention" in held and "is-refusing" not in held                                   # grey while it is off (view_extras.py)
+    assert extras.need_html(extras.need(row("combined_lines"), settings(), FOUND), row("combined_lines")) == ""      # it needs nothing: no line
+
+
+def test_a_need_that_the_buyer_can_meet_leads_to_the_section_where_it_is_set():
+    """Every need that is not met and is set on this tab holds a link to its section, and says so in no other words."""
+    ways = {}
+    for extra in extras.EXTRAS:
+        for state in extras.need_states(extra):
+            html = extras.need_html(extras.Need(state, {"n": 3}, False), extra)
+            assert "zie Postvak" not in html and "see Mailbox" not in html
+            found = re.findall(r'data-ia-go="(\w+)"', html)
+            assert len(found) <= 1
+            if found:
+                ways[extra.setting, state] = found[0]
+    assert set(ways.values()) == {"koppelingen", "lezen"}
+    assert ways["body_as_confirmation", "partly"] == ways["follow_up_messages", "partly"] == "koppelingen"
+    assert ways["reread_missing_lines", "partly"] == ways["ai_messages", "noreader"] == "lezen"
+    assert all(state != "ok" for _, state in ways) and ("scan_reading", "missing") not in ways        # that one is for the administrator
 
 
 def test_the_values_to_write_are_the_setting_alone_and_a_refused_value_says_why():
@@ -202,14 +235,44 @@ def test_the_button_adds_the_holidays_of_this_year_and_the_next_and_keeps_what_s
     assert extras.with_holidays("", date(2027, 1, 7)).splitlines()[0] == "01-01-2027"
 
 
-def test_the_row_html_keeps_the_help_folded_in_both_languages_and_escapes():
-    html = extras.help_fold_html("scan_reading")
-    assert html.count("<details") == 1 and 'lang="nl"' in html and 'lang="en"' in html and "ia-question" in html
+def test_the_explanation_of_a_function_stands_in_both_languages_and_escapes():
+    """The full name and the sentence, and the longer help under it, which is open: nothing is folded in the pane."""
+    extra = row("scan_reading")
+    about, helps = extras.about_html(extra), extras.help_html(extra)
+    for language in ("nl", "en"):
+        strings = STRINGS[language]
+        assert html_text(strings["extra:scan_reading:label"]) in about and html_text(strings["extra:scan_reading:sentence"]) in about
+        assert html_text(strings["extra:scan_reading:help"]) in helps
+    assert "<details" not in about + helps
     contact.use("Helpdesk <b>x</b>")
     try:
-        assert "<b>" not in extras.help_fold_html("scan_reading")
+        assert "<b>" not in extras.help_html(extra)
     finally:
         contact.use(None)
+
+
+def test_the_name_of_a_row_is_a_press_of_its_own_with_its_signs_in_words():
+    """The name is a button that names its function, no label of the switch, so that a press on it reads and switches nothing. Beside a
+    switch it is no stop of the Tab key; without one it is. The star and the sign of a missing need have words for a screen reader."""
+    html = extras.name_html(row("review_shortcuts"), True)
+    assert html.count("<button") == 1 and 'type="button"' in html and 'data-extra="review_shortcuts"' in html and 'tabindex="-1"' in html
+    assert "aanbevolen voor de start" in html and "advised for the start" in html and "er ontbreekt nog iets" not in html
+    html = extras.name_html(row("safety_mode"), False)
+    assert "aanbevolen voor de start" not in html and "er ontbreekt nog iets" in html and "something is still missing" in html
+    html = extras.name_html(row("parallel_readings"), False)
+    assert "tabindex" not in html and [f"is-{n}" in html for n in range(0, 6)] == [False, True, True, True, True, False]
+    html = extras.name_html(row("non_working_days"), False)
+    assert "tabindex" not in html and "geen" in html and "ingevuld" in html
+    assert "niet opgeslagen" in html and "niet opgeslagen" in extras.name_html(row("standard_charges"), True)          # a row with a field
+    assert "niet opgeslagen" not in extras.name_html(row("review_shortcuts"), True)
+
+
+def test_the_line_of_the_advised_functions_counts_them_or_names_the_last_ones():
+    assert "alle 11 staan aan." in extras.advised_words([], 11) and "all 11 are on." in extras.advised_words([], 11)
+    assert "Scans lezen staat nog uit." in extras.advised_words(["scan_reading"], 11)
+    few = extras.advised_words(["scan_reading", "review_shortcuts", "safety_mode"], 11)
+    assert "Scans lezen, Sneller beslissen en Veilige stand staan nog uit." in few and "Read scans, Decide faster and Safety mode are still off." in few
+    assert "nog 4 uit." in extras.advised_words(["scan_reading"] * 4, 11)
 
 
 def test_the_example_file_and_a_dump_stay_as_they_were_while_everything_is_off():
@@ -229,7 +292,7 @@ def test_the_facts_count_the_example_layouts_of_confirmations_and_look_for_the_t
 # Settings that are a switch and have no row, each with the reason.
 NO_ROW = {"always_take_delivery_date": "it stands in the section Uw regels",
           "sender_as_supplier_address": "it stands in the section Uw regels",
-          "template_first": "it stands in the section Postvak en AI, with the reader"}
+          "template_first": "it stands in the section Documenten lezen, with the reader"}
 
 
 def switches() -> list[str]:
@@ -254,10 +317,10 @@ def test_the_advised_functions_are_those_of_the_task_and_scans_only_with_text_re
 
 
 @pytest.mark.parametrize("language", ["nl", "en"])
-def test_every_advised_function_has_a_short_name_and_the_block_promises_only_what_is_true(language):
+def test_every_function_has_a_short_name_and_the_head_promises_only_what_is_true(language):
     strings = STRINGS[language]
-    for name in ADVISED:
-        assert 3 < len(strings[f"extra:{name}:short"]) <= 45, name
+    names = [strings[f"extra:{extra.setting}:short"] for extra in extras.EXTRAS]
+    assert all(3 < len(name) <= 32 for name in names) and len(set(names)) == len(names)
     kept = strings["advised_unchanged"]
     assert "Exact" in kept and ("grens" not in kept and "limit" not in kept)          # settings take a difference beyond a limit over
     assert ("meer punten" in strings["advised_safety"]) or ("more points" in strings["advised_safety"])
@@ -274,5 +337,5 @@ def test_the_ai_service_writes_messages_only_with_plain_sentences_and_a_reader_t
     assert (none.state, none.refuses, extras.refusal_key(extra, none)) == ("noreader", True, "extra_refuse:ai_messages:noreader")
     for language in ("nl", "en"):
         for found in (ready_to, off, none):
-            assert extras.need_html(found, extra, STRINGS[language])
+            assert extras.need_html(found, extra)
         assert STRINGS[language]["extra_idle:ai_messages"]

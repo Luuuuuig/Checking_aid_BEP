@@ -18,9 +18,10 @@ def test_a_price_difference_says_money_percent_line_and_limit(tmp_path, madeup_o
     c, _ = run(d, madeup_out, "MU07", "250107")
     data = load_data(load_case(d.settings.cases_root, c.case_id))
     size = size_of(data, "RI1", STRINGS["nl"], "nl")
-    assert size.line == "1,50 hoger per st (12,0 %), 4,50 op de regel; uw grens is 2 %."
-    assert size_of(data, "RI1", STRINGS["en"], "en").line == "1.50 higher per pc (12.0 %), 4.50 on the line; your limit is 2 %."
-    assert size.doc_value is None and "overschreden" in size.fold[0]
+    assert size.line == "1,50 hoger per st (12,0 %), 4,50 op de regel" and size.over == "Boven uw grens van 2 %"
+    english = size_of(data, "RI1", STRINGS["en"], "en")
+    assert english.line == "1.50 higher per pc (12.0 %), 4.50 on the line" and english.over == "Above your limit of 2 %"
+    assert size.doc_value is None and size.printed == "" and size.fold == ["Grens 2 %: overschreden. Grens 25,00 per regel: niet overschreden."]
 
 
 def test_the_limits_are_those_of_the_run_not_of_today(tmp_path, madeup_out):
@@ -29,15 +30,16 @@ def test_the_limits_are_those_of_the_run_not_of_today(tmp_path, madeup_out):
     audit = c.root / "audit.json"
     audit.write_text(audit.read_text(encoding="utf-8").replace('"price_pct": "2.0"', '"price_pct": "20.0"'), encoding="utf-8")
     data = load_data(load_case(d.settings.cases_root, c.case_id))
-    assert "binnen uw grenzen (20 % en 25,00 per regel)" in size_of(data, "RI1", STRINGS["nl"], "nl").line
+    size = size_of(data, "RI1", STRINGS["nl"], "nl")
+    assert size.over == "" and size.fold == ["Grens 20 %: niet overschreden. Grens 25,00 per regel: niet overschreden."]
 
 
 def test_a_price_per_100_says_what_is_printed_and_the_exact_price(tmp_path, madeup_out):
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU09", "250109")
     size = size_of(load_data(load_case(d.settings.cases_root, c.case_id)), "RI1", STRINGS["nl"], "nl")
-    assert size.line.startswith("Op het document: 12,50 per 100 st. Per st: 0,125 (in de tabel Vergelijking afgerond op 0,13).")
-    assert size.doc_value == "0,125"                     # what the point shows; the table under the documents shows the finding
+    assert size.printed == "op het document 12,50 per 100 st"          # beside the value that the point shows, which is not the rounded one
+    assert size.doc_value == "0,125"
     assert [flag.doc_value.value for flag in load_data(load_case(d.settings.cases_root, c.case_id)).result.findings.flags] == ["0.13"]
 
 
@@ -45,7 +47,7 @@ def test_a_discount_says_what_is_printed(tmp_path, madeup_out):
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU10", "250110")
     size = size_of(load_data(load_case(d.settings.cases_root, c.case_id)), "RI1", STRINGS["nl"], "nl")
-    assert size.line.startswith("Op het document: 20,00 min 5 %.") and size.doc_value is None
+    assert size.printed == "op het document 20,00 min 5 %" and size.doc_value is None
 
 
 def test_a_date_says_days_late_and_days_over_the_last_day_taken(tmp_path, madeup_out):
@@ -53,9 +55,10 @@ def test_a_date_says_days_late_and_days_over_the_last_day_taken(tmp_path, madeup
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU15", "250115")
     data = load_data(load_case(d.settings.cases_root, c.case_id))
-    line = size_of(data, "RI1", STRINGS["nl"], "nl").line
-    assert line == "18 dagen later dan besteld; 1 dag na de laatste datum die de assistent zelf overneemt (03-12-2026)."
-    assert size_of(data, "RI1", STRINGS["en"], "en").line.startswith("18 days later than ordered; 1 day after")
+    size, english = (size_of(data, "RI1", STRINGS[language], language) for language in ("nl", "en"))
+    assert (size.line, size.over) == ("18 dagen later dan besteld", "Na uw laatste dag, 03-12-2026")
+    assert size.fold == ["1 dag na de laatste datum die de assistent zelf overneemt (03-12-2026)."]
+    assert (english.line, english.over) == ("18 days later than ordered", "After your last day, 03-12-2026")
 
 
 def test_a_quantity_says_the_difference(tmp_path, madeup_out):
@@ -89,12 +92,26 @@ def test_the_exact_price_per_the_order_basis():
 
 
 def test_the_point_shows_the_facts_line_and_the_exact_price(tmp_path, madeup_out):
-    """The block of a point holds one line of facts, and for MU09 the price the supplier states (0,125), not the rounded 0,13; a range
-    of days is written with t/m on the point."""
+    """The block of a point says why it is here with the limit that was passed, whose reason is the title of that line, and the size of the
+    difference in one line, and for MU09 the price the supplier states (0,125), not the rounded 0,13, with what the document prints behind
+    it; a range of days is written with t/m on the point."""
     from aid.tests.test_row_notes import blocks
     d = deps(tmp_path, madeup_out)
     c9, _ = run(d, madeup_out, "MU09", "250109")
     html = blocks(d, c9)["RI1"]
-    assert 'class="ia-point-facts"' in html and "<strong>0,125</strong>" in html and "0,13<" not in html
+    assert html.count('class="ia-point-facts"') == 1 and "0,13<" not in html and html.count("Prijsverschil boven de drempel") == 1
+    assert "<strong>0,125 <em>op het document 12,50 per 100 st</em></strong>" in html
+    assert '<p class="ia-point-reason" title="Prijsverschil boven de drempel">Boven uw grenzen: 2 % en 25,00 per regel</p>' in html
+    assert html.index("ia-point-reason") < html.index("ia-point-values") < html.index("ia-point-facts") < html.index("ia-point-fold")
     c15, _ = run(d, madeup_out, "MU15", "250115")
     assert "30-11-2026 t/m 04-12-2026" in blocks(d, c15)["RI1"] and "04-12-2026/" not in blocks(d, c15)["RI1"]
+
+
+def test_the_comparison_shows_the_price_the_supplier_states_as_the_point_does(tmp_path, madeup_out):
+    """MU09 states 12,50 per 100: the point says 0,125 and the table beside it said 0,13, rounded to the cents of the order."""
+    from aid.review import case_view
+    from aid.tests.conftest import deps
+    from aid.tests.test_review import run
+    c, _ = run(deps(tmp_path, madeup_out), madeup_out, "MU09", "250109")
+    html = case_view.comparison_html(case_view.comparison_of(c, case_view.rows_of(c)))
+    assert "0,125" in html and "0,13<" not in html

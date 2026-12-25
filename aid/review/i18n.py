@@ -45,19 +45,19 @@ service that reads has no key in the store; while Copilot or the parser reads, t
 the button beside the answer of a close that opens the oldest waiting case with "review_next_preview" naming that case, and "review_gone"
 the line of a case on screen that left the list ("review_gone_handled" for a failed case noted as handled meanwhile). A failed case
 reads "case_failed_look" in the case list ("case_failed_handled" once it is noted as handled while it is on screen),
-"failed_notice" above its documents, with its "fail:<reason>" and, in the place of its {step}, when the audit record of the case names
-the step it failed at, the sentence "failed_step" with the step in words, "fail_step:<step>" (STEPS of aid/review/status.py), and
-"handled_go" on its
-button, whose press says "handled_done". A document the intake left to
+"failed_notice" above its points, two short lines: why it failed, its "fail:<reason>" as a sentence, or, for "fail:other" when the audit
+record of the case names the step it failed at, "failed_step" with the step in words, "fail_step:<step>" (STEPS of aid/review/status.py);
+and what to do. "handled_go" stands on its button, whose press says "handled_done". A document the intake left to
 the buyer reads "item_label" in the case list ("item_label_handled" once it is noted as handled while it is on screen) and
 "item_name" in the fold, where "todo:look" says what the buyer does, and "chip:look" counts the documents that wait for him on the
 strip; chosen, it shows "item_notice", with its "look:<reason>" and "item_missing" behind it when its file is no longer on this PC,
 and the press of "handled_go" says "item_handled_done"; "item_gone" is the line of such a document on screen that left the list. Beside
-it stands the field "place_choice" (with its hint "place_info"), whose choices read "place_option" ("place_option_bare" for an order
-without a supplier), short, and under which the reason of each order stands in a block of its own ("place_reasons_title" and a line "place_reason_line" for
-each order) with the reason of the order, "place_why:<why>" (WHY of aid/review/placing.py; "place_why:number_codes" when item
+it stand, under "place_reasons_title", the orders it may belong to, each a press that reads "place_option" ("place_option_bare" for an
+order without a supplier) with the reason of the order, "place_why:<why>" (WHY of aid/review/placing.py; "place_why:number_codes" when item
 codes of the order stand on the document as well, "place_why:sender_one" and "place_why:sender_two" when one or both figures of the
-page agree with the order), the warnings "place_warn:<kind>" of the doubts of that module, the button "place_go", and its answers:
+page agree with the order; "place_reason_line" is the two in one line), the field "place_choice" for any other order (with its hint
+"place_info"), the warnings "place_warn:<kind>" of the doubts of that module, the button "place_go" ("place_go_order" once the field names
+an order the assistant holds), and its answers:
 "place_done", "place_none" for no choice, "place_unknown" for an order the assistant does not hold and "place_scan_failed" for a scan whose text
 recognition failed (package P31, Task 8: with scan_reading on a scan is opened with its searchable copy).
 A case chosen on that tab has the headings "documents" and "record" above its documents and its lists, "undo_title" above the part
@@ -81,21 +81,31 @@ would not go, when the close would have no way to send it ("row_asks_unrouted:<c
 guard of the test mode would keep back, and after that "sign_in" for the work mailbox with nobody signed in and "store" for a refused
 store of the sign-in), and for "Onopgelost laten" "row_open", and last what is left to decide ("row_left_one", "row_left_many" or
 "row_all_decided").
+The screen of a case (aid/review/case_view.py) shows its documents or its comparison ("view_label" with "documents" and "record"); its
+script opens the page of a document in view in a tab of its own ("open_page"), and names a page, which a press opens in the same way
+("press_page"). The comparison reads "compare_*": what it counts, its columns, a line that one side lacks, what it says in the place of a table, and the fold of the notes of its values. A point names its two
+values "point_po" and "doc_value"; of a value that could not be compared (aid/review/pairs.py) it says why with "cause:<cause>", "side_none:<field>"
+stands for a value that a document does not give ("side_none:price_pc" for a price of what is counted in pieces), "side_unsure" for one that was not read
+with certainty, and "side_discount" is a price with its discount. "points_same" is the one reason that all points without values share, and "effect_*" says under the
+choices what the chosen one does; "closing_*" says what a press on "Zaak afsluiten" does with the choices made (in few words, "closing_short_*",
+while a point is left to decide), and "ended_*" what the close did and where to go from there, "ended_filed_*" for questions that lie as files, which the buyer sends himself ("_request" with a request to the approver beside them; under the title
+"start_unsent" of the start page, or "ended_unsent_many" for more than one).
 The keys that begin with "settings" are the
 strings of the settings tab, "settings_via:<value>" labelling a value of the setting send_via and "settings_reader:<value>" a value of
-the setting reader; "mail_step:<step>" heads a numbered step of its part "Postvak en AI" (MAIL_STEPS of aid/review/page.py), and
+the setting reader; "mail_step:<step>" heads a line of the steps that "Postvak" and "Documenten lezen" no longer show and the page
+still fills out of sight (MAIL_STEPS of aid/review/page.py), and
 "settings_store_refused_git" and "settings_store_refused_kind" say why no sign-in can be made, with the folders of a store of the
 sign-in that the PC refuses and what to do, "settings_store_refused" any other failure to make the account, and
 "settings_store_refused_see" points the buttons of the other steps to the line under the sign-in buttons that says so;
-"settings_order_*" are the strings of the folder for purchase orders of step 3 (the field, its sentence, its empty choice, the two
+"settings_order_*" are the strings of the folder for purchase orders of "Postvak" (the field, its sentence, its empty choice, the two
 refusals of a save, the lines of "Verbinding testen" and the sentences of its state), whose purchase orders the tab "Bestanden" marks
 with "files_from_orders";
 "reader_state:<state>" says what reads the documents now, "copilot_cause:<cause>" why Copilot fails (a status code, a sign-in, a
 Copilot not reached or no usable answer, never its own words), "copilot_hint:<code>" what the buyer can do about a choice of Copilot
 that "Copilot testen" refused, by its status code, and "settings_ai_switched" and "settings_ai_switch_refused" answer that choice,
 the latter with the reader that reads on: "settings_ai_kept:parser" for the parser, else "settings_ai_kept" with its label.
-The two exploration services of that step, Azure OpenAI and Foundry for the made-up documents, are labelled by "settings_reader:<value>"
-in the choice and above their blocks, with "settings_ai_service_help" under it, "settings_ai_field:<setting>" labelling a field of a
+The two exploration services, Azure OpenAI and Foundry for the made-up documents, are two of the four ways of "Documenten lezen":
+"settings_reader:<value>" names them in a sentence, "settings_ai_service_help" is the whole help behind their "?", "settings_ai_field:<setting>" labels a field of a
 block ("settings_ai_field:key" its key box), "settings_ai_save:<value>" its named save and "settings_ai_key:<state>" the line that says
 whether the key is stored; "settings_ai_service_switched" answers a choice of a service, "settings_service_refused" a refusal with the
 sentence "service_why:<kind>" that names the field of the tab, and "settings_service_failed" a service that did not answer the test,
@@ -103,13 +113,13 @@ with "service_hint:<kind>"; "settings_key_refused", "settings_key_refused_git" a
 keys is refused, as the three of the sign-in do; "settings_ai_key_removed" and "settings_ai_key_removed_reader" answer "Sleutel
 verwijderen", "settings_ai_key_kept" a removal that removed nothing, as the parser could not be written in the place of the
 service that reads, and "settings_ai_key_still_stored" stands before the failure of a removal after the parser was written.
-"settings_template_first" labels the tick box of the setting template_first under the choice of the reader, with
-"settings_template_first_help" under it; its save answers "settings_buyer_saved" on the line of the choice.
+"settings_template_first" labels the tick box of the setting template_first in the last step of a way, with
+"settings_template_first_help" behind its "?"; its save answers "settings_buyer_saved" on the line of the choice.
 "settings_ai_named:<control>" is the name for a screen reader of a control that both blocks show with the same text (PAGE_JS of
 aid/review/look.py).
 "settings_section:<section>"
-labels a section of that tab ("Uw regels", "Leveranciers", "Stand van de assistent"; "Postvak en AI" is "settings_connections" and
-"Koppeling met Exact" "exact_title"), and the keys that begin with "assistant" are the strings of its section "Stand van de assistent":
+labels a section of that tab ("Uw regels", "Leveranciers", "Documenten lezen", "Stand van de assistent"; "Postvak" is
+"settings_connections" and "Koppeling met Exact" "exact_title"), and the keys that begin with "assistant" are the strings of its section "Stand van de assistent":
 the lines of the runner's last pass, the launcher, a STOP file, the sign-in of the mailbox, the purchase orders that wait for Copilot
 and a refused store, and the box of the last lines of runner.log. Of the buyer's part of
 that tab, "settings_field:<setting>" is the label of a field and "settings_help:<setting>"
@@ -118,7 +128,7 @@ its help, which says what the rule does and no more, in the words the review tab
 that cannot be read, with "settings_file_fields" for the fields it names, and "settings_file_write_route" the line of a settings
 file in which exact_base_url is set, which no command uses. The help of the suppliers says what the tick for no
 questions does and does not do: the aid's own questions come to the buyer, and a question the buyer chooses on the review tab is
-still sent; a review item that comes from that tick has the tick's own words as its reason ("De assistent stuurt deze leverancier
+still sent; a review item that comes from that tick says so as its reason ("De assistent stuurt deze leverancier
 uit zichzelf geen vragen"). A save on the settings tab that the runner takes over at its next pass says so in one note,
 "settings_buyer_saved", whichever part of the tab saved, but for the blocks of Azure OpenAI and Foundry, whose own notes say whether
 the service was tested ("settings_ai_saved_tested", while it reads, and "settings_ai_saved_tested_later" when a new key can only
@@ -127,7 +137,7 @@ and for the layout of the block "Koppeling met Exact", whose own note
 "exact_saved" says the same and what becomes of the purchase orders that wait in the watched folder; the number recognition of that
 block says "settings_buyer_saved", "settings_buyer_unchanged" and "settings_buyer_refused" as the buyer's part does, and its own
 "exact_number_changed" when the pattern was changed elsewhere. "settings_extension_code", with its help, labels the code the browser
-extension sends, which the connections show. "waiting_hint:po" and "waiting_hint:version" are the hint of the review tab on a case
+extension sends, which "Postvak" shows. "waiting_hint:po" and "waiting_hint:version" are the hint of the review tab on a case
 that waits for its purchase order, {number}, or for the version {version} of it that the confirmation quotes; it sends the buyer to the
 tab "Bestanden" when that order stays away. "entered_values" is the line above the lists of the review tab on a case that was
 compared with values entered in Exact, {changes} being those values, each as "entered:<field>" names it by its line and its value;
@@ -152,14 +162,15 @@ run that was cut off, "reason:run cut off after writes: check the write log", ha
 that begin with "files" are the strings of the tab "Bestanden"
 (aid/review/intake.py): "files_refused:<reason>" the note of a file it refuses ("type_export" the one of a type while the export's
 columns are set, and "type_pictures" and "type_export_pictures" those while scan_reading is on, which names the picture kinds the scan
-then reads, as "files_intro_pictures", "files_intro_export_pictures" and "other_drop_types_pictures" with
-"other_drop_types_export_pictures" do for the intro and the words of the drop zone), "files_column:<column>" a column of its table, "files_empty" the sentence in the place of that table while it has
+then reads, as "other_drop_types_pictures" and "other_drop_types_export_pictures" do for the words of the drop zone, while the intro,
+"files_intro_pictures" and "files_intro_export_pictures", says that a scan or photo is taken too), "files_column:<column>" a column of its table, "files_empty" the sentence in the place of that table while it has
 no line, "files_outcome:<outcome>" the label of an outcome of the intake file
 ("export_one" for an export of one purchase order, "case_unknown" for a case without one, "set_aside" with the {n} days a file stayed,
 "unread" for a case opened from a scan that failed at reading, by which the digest names that case too), "files_from_orders" the
 mark behind the label of a purchase order that the folder for orders of the work mailbox gave, "files_now" what the case
 of a line that opened one is now, behind its label, with "files_now:<state>" for its state (STATES of aid/review/status.py; a case in
-review has none, and keeps its label alone), "files_skipped:<key>" the label of a reason of a skip (intake.SKIPPED; "other" for a
+review has "files_points", the points left to decide), "files_page" the tab's title and "files_open_case" the link to the case,
+"files_skipped:<key>" the label of a reason of a skip (intake.SKIPPED; "other" for a
 reason it does not know; "scan_number" and "scan_supplier" for the two reasons of a scan read with OCR that the buyer looks at;
 "class" for a document skipped by its class, "class_ocr" and "class_decider" when OCR or the decider gave the class, each with the
 {kind} that "files_class:<class>" names),
@@ -169,7 +180,7 @@ store holds from another file ("version"), each by intake.ERRORS. The keys that 
 tab "In Exact invoeren" (aid/review/hand_list.py), "hand_row:<kind>" the row of a change of that kind and "hand_row:article_price_back"
 the row of the undo of an article price whose price before it the aid never read, "hand_row:po_line_add" the row of a standard charge to add as a new
 line (aid/charges.py) and "hand_row:po_line_add_back" the row that removes it again, "hand_copy:description" the button of its description; "hand_tab_unread" is the tab's label while the list
-cannot be read, "hand_new_rows_one" and "hand_new_rows_many" the line under its intro of the changes that came in since the list was
+cannot be read, "hand_new_rows_one" and "hand_new_rows_many" the line under its table of the changes that came in since the list was
 read, and "hand_nothing_noted" the note of a press that noted nothing. Under the list: "hand_put_back_row" is a row that puts
 a change back in Exact and "hand_exact_shows" the note of an open row whose order Exact printed with a third value;
 "hand_copy" is the words on a copy button behind a row ("Kopieer 250108": the words are the text it copies), "hand_copy:<part>" the
@@ -214,8 +225,15 @@ aid/readers/po_export.py), "unreadable_row" the one with the row of a cell that 
 the sentence for a count of one, in the singular, beside the key without it for any other count ("exact_export_unread_one",
 "exact_export_unread"), or, for the parts of the count line, beside the key that ends in "_many" ("exact_export_lines_one",
 "exact_export_lines_many"); the count line "exact_export_read" is put together from those parts: the orders, the lines, the rows passed
-over and the order or orders shown below it. The keys that begin with "tryout" are the strings of the part "Proefdraaien" at the end of
-that block and of the switch of the test mode (aid/tryout.py), "tryout_switch_help" the line under that switch, which says that
+over and the order or orders shown below it. The keys that begin with "exactview:" are what the pages of the block say around its form
+(aid/review/exact_view.py): "exactview:row:<part>" the name of a part in the overview and "exactview:about:<part>" what stands beside
+it, "exactview:left:<n>" how much is still to set up, "exactview:known" how many purchase orders the assistant knows with
+"exactview:known_last" for the last of them, "exactview:count:<count>" what is left over in the connection, with "_one" for a count of
+one, "exactview:sample_first" what a set-up asks in place of its second step while it has no sample, "exactview:mode_*" the words
+beside the switch of the test mode and its question, "exactview:step:<n>" the name of a step of a set-up, "exactview:lead:<part>:<n>" the line under the title of a set-up on that step, "exactview:drop:<part>" the words over the drop
+zone of its sample, and "exactview:help:<subject>" a help behind a "?" that no field of the form has. The keys that begin with
+"tryout" are the strings of the part "Proefdraaien" at the end of
+that block and of the switch of the test mode (aid/tryout.py), "tryout_switch_help" the text behind the "?" of that switch, which says that
 switching the test mode off lifts its guard on the mail, "tryout_change:<change>" the label of a change of a try-out and
 "tryout_reason:<reason>" why a purchase order gives none, and "tryout_nothing_sent" the answer of the review tab to "Leverancier vragen"
 on a case made from a try-out (aid/tryout_mark.py); "tryout_cart_change:<change>" is the label of a change of a try-out cart, under a
@@ -230,9 +248,17 @@ its own, "pricelist_refused:sheets", which names the field where its sheet is ch
 column of the price list, "pricelist_header:<column>" a column of its table and "pricelist_outcome:<outcome>" what became of a row of the list, by
 its label and never by the import's own reason; a count line is put together from parts, each with a form for a count of one
 ("pricelist_articles_one", "pricelist_articles_many"); "pricelist_remove_ask" and "pricelist_remove_ask_one" are the question
-that the press "pricelist_remove" asks under the supplier's field, with its two answers "pricelist_remove_yes" and
-"pricelist_remove_no". The keys that begin with "pricelist_record" are the block above the supplier that says which price lists
-still have prices to enter, which suppliers sent no price list this year and which comparisons were saved last, and
+that the press "pricelist_remove" asks under the head of the supplier chosen, with its two answers "pricelist_remove_yes" and
+"pricelist_remove_no". "pricelist_find" to "pricelist_types:list" are what the tab draws itself (aid/review/lists_view.py): the search
+and the groups of the list of suppliers ("pricelist_group:<group>"), the three steps ("pricelist_step:<step>") with what each asks for
+("_ask") and the press that opens it again ("_again"), and the words of the drop zones of the export and of the list
+("pricelist_drop:<field>", "pricelist_types:<field>"); "pricelist_show:<group>" are the presses above the comparison that leave one
+group of its rows, "pricelist_tick_all" to "pricelist_listed" the names of its tick boxes and what stands in the place of one,
+"pricelist_no_column" the choice of a column field for a list without such a column, "pricelist_filed_at" when the prices of step 1 came
+in, and "pricelist_chosen:*" the count beside
+the press that puts what is ticked on the list; "pricelist_table_empty" is the sentence of the third step, which stands in the
+place of the table while there is none. The keys that begin with "pricelist_record" are the block under the steps that says which
+price lists still have prices to enter, which suppliers sent no price list this year and which comparisons were saved last, and
 "pricelist_record_lost" the note of a press whose comparison could not be saved; "pricelist_tier" and "pricelist_tier_none" the line
 under the column fields that names the price column kept for the supplier. The keys that begin with "exact_articles" are part 3 of the block
 "Koppeling met Exact", the columns of the export of articles ("exact_part_articles" its title): "exact_articles_field:<field>" a field,
@@ -296,7 +322,7 @@ _FIGURES = {
         # --- the figures per supplier, for the yearly talk (aid/review/supplier_figures.py) ---
         "figures_sup_title": "Cijfers per leverancier",
         "figures_sup_none": "In deze periode is geen order naar een leverancier gegaan.",
-        "figures_period": "Orders verstuurd van {first} tot en met {last}",
+        "figures_period": "Orders verstuurd van {first} tot en met {last}.",
         "figures_sup:supplier": "Leverancier",
         "figures_sup:orders": "Orders",
         "figures_sup:confirmed": "Bevestigd",
@@ -415,7 +441,7 @@ _FIGURES = {
         # --- the figures per supplier, for the yearly talk (aid/review/supplier_figures.py) ---
         "figures_sup_title": "Figures per supplier",
         "figures_sup_none": "No order was sent to a supplier in this period.",
-        "figures_period": "Orders sent from {first} to {last}",
+        "figures_period": "Orders sent from {first} to {last}.",
         "figures_sup:supplier": "Supplier",
         "figures_sup:orders": "Orders",
         "figures_sup:confirmed": "Confirmed",
@@ -503,6 +529,19 @@ STRINGS: dict[str, dict[str, str]] = {
         **_FIGURES["nl"],
         "title": "Inkoopassistent",
         "language": "Taal",
+        "bar_name": "Hoofdmenu",
+        "bar_state:running": "Loopt",
+        "bar_state:stopped": "Staat stil",
+        "bar_state:sign_in": "Aanmelden lukt niet",
+        "bar_state:reading": "Lezen lukt niet",
+        "bar_state:refused": "Copilot weigert",
+        "bar_state:disk": "Schijf bijna vol",
+        "bar_state:mailbox": "Postvak niet gelezen",
+        "bar_state:orders": "Orders niet gelezen",
+        "bar_state:settings": "Fout in instellingen",
+        "bar_state:damaged": "Zaak onleesbaar",
+        "bar_state:unknown": "Stand onbekend",
+        "bar_test": "Proefstand",
         "case": "Zaak",
         "refresh": "Lijst vernieuwen",
         "no_case": "Kies eerst een zaak.",
@@ -541,20 +580,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "not_undone": "Niets ongedaan gemaakt: deze schrijfactie is al ongedaan gemaakt of kan niet ongedaan worden gemaakt.",
         "undo_failed": "Ongedaan maken is mislukt.",
         "write_refused": "De schrijfactie is geweigerd",
-        "message_not_sent": "Een bericht is niet verzonden; de zaak blijft ter beoordeling.",
+        "message_not_sent": "Niet afgesloten: een bericht is niet verzonden.",
         "message_filed": ("Het bericht is niet verstuurd maar als bestand klaargezet ({folder}): de instellingen laten berichten als "
                           "bestand schrijven."),
-        "not_sent:sign_in": ("De aanmelding bij Microsoft is verlopen: meld u opnieuw aan onder Instellingen, Postvak en AI, en sluit de "
-                             "zaak opnieuw af."),
+        "not_sent:sign_in": ("De aanmelding bij Microsoft is verlopen: meld u opnieuw aan onder Instellingen, Postvak, en sluit de zaak "
+                             "opnieuw af."),
         "not_sent:unreachable": "Het postvak of de mailserver was niet bereikbaar: sluit de zaak later opnieuw af.",
         "not_sent:refused": "Het postvak of de mailserver weigerde het bericht: geef dit door aan de onderzoeker.",
-        "not_sent:no_mailbox": ("Er is geen postvak verbonden: verbind een postvak onder Instellingen, Postvak en AI, en sluit de zaak "
+        "not_sent:no_mailbox": ("Er is geen postvak verbonden: verbind een postvak onder Instellingen, Postvak, en sluit de zaak "
                                 "opnieuw af."),
         "not_sent:no_password": "Het wachtwoord van de mailserver is niet ingesteld: geef dit door aan de onderzoeker.",
         "not_sent:settings": "De instellingen kunnen nu niet worden gelezen: er is niets verstuurd. Geef dit door aan de onderzoeker.",
         "not_sent:document": "Het document van de zaak kan nu niet worden gelezen: er is niets verstuurd.",
         "not_sent:no_address": ("Er is geen e-mailadres van de leverancier: vul het in onder Instellingen, Leveranciers, en sluit de zaak "
                                 "opnieuw af."),
+        "close_no_address": "Niet afgesloten: geen e-mailadres van de leverancier. Vul het in bij het punt of bij Leveranciers.",
         "not_sent:test_mode": ("Proefstand: een adres van het bericht staat niet bij uw eigen adressen, dus is er niets verzonden. Is het uw "
                                "eigen adres, vul het dan in bij \"Uw eigen adressen in de proefstand\" onder Instellingen, Uw regels, en "
                                "sluit de zaak opnieuw af."),
@@ -586,16 +626,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "outgoing_summary": "Bericht dat bij afsluiten naar {supplier} gaat",
         "outgoing_subject": "Onderwerp",
         "overtaken": "Zaak {case}, een nieuwere bevestiging, noemt voor deze regel {value}.",
-        "message_changed": "Het bericht is veranderd sinds u het zag. Lees het bericht nog eens en sluit de zaak dan af.",
-        "ai_write": "Laat de AI-dienst dit bericht schrijven",
+        "message_changed": "Niet afgesloten: lees het bericht en sluit dan af.",
+        "message_new": "Het bericht is veranderd.",
+        "message_back": "Terug naar de punten",
+        "message_to": "Aan",
+        "ai_write": "Laat de AI-dienst dit schrijven",
         "ai_writing": "De AI-dienst schrijft het bericht...",
-        "ai_standard": "Toch de standaardtekst",
-        "ai_note": "De vragen en de getallen schrijft de assistent zelf. De AI-dienst schreef de gemarkeerde zinnen: lees die.",
+        "ai_standard": "Standaardtekst",
+        "ai_note": "Gemarkeerd: door de AI-dienst. Lees dat na.",
         "ai_part_start": "Door de AI-dienst:",
         "ai_part_end": "(einde)",
-        "ai_refused": "De AI-dienst gaf geen tekst die klopt; dit is de standaardtekst.",
-        "ai_stale": "De punten zijn veranderd nadat de AI-dienst dit bericht schreef; er gaat de standaardtekst mee. U kunt het bericht opnieuw laten schrijven.",
-        "ai_declined": "U koos de standaardtekst; die gaat mee.",
+        "ai_refused": "De AI-dienst gaf geen tekst die klopt. Dit is de standaardtekst.",
+        "ai_stale": "De punten zijn veranderd. Dit is nu de standaardtekst.",
+        "ai_declined": "U koos de standaardtekst.",
         "replies_from_unknown": "Van een onbekende afzender",
         "replies_attachments": "Bijlagen",
         "replies_no_text": "Dit antwoord bevat geen tekst.",
@@ -637,10 +680,10 @@ STRINGS: dict[str, dict[str, str]] = {
                                     "status op Bevestigd."),
         "hand_nothing_attach_many": ("Er zijn geen wijzigingen om in te voeren. Wel wachten er {n} bevestigingen: voeg ze in Exact bij en zet "
                                      "de status op Bevestigd."),
-        "todo:closed_attach": "Voeg de bevestiging in Exact bij en zet de status op Bevestigd: tabblad In Exact invoeren.",
-        "todo:closed_changes_attach": "Voer de wijzigingen in Exact in en voeg de bevestiging bij: tabblad In Exact invoeren.",
-        "todo:closed_status": "Zet de status in Exact op Bevestigd: tabblad In Exact invoeren.",
-        "todo:closed_changes_status": "Voer de wijzigingen in Exact in en zet de status op Bevestigd: tabblad In Exact invoeren.",
+        "todo:closed_attach": "Voeg de bevestiging in Exact bij en zet de status op Bevestigd.",
+        "todo:closed_changes_attach": "Voer de wijzigingen in Exact in en voeg de bevestiging bij.",
+        "todo:closed_status": "Zet de status in Exact op Bevestigd.",
+        "todo:closed_changes_status": "Voer de wijzigingen in Exact in en zet de status op Bevestigd.",
         "hand_left": "In Exact nog te doen voor deze order: {todo}.",
         "hand_left_changes_one": "1 wijziging invoeren",
         "hand_left_changes_many": "{n} wijzigingen invoeren",
@@ -655,38 +698,27 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_unchecked_many": ("{n} wijzigingen door u ingevoerd en nog niet gecontroleerd: de assistent controleert ze zodra hij een nieuwe "
                                 "afdruk van de inkooporder of een export uit Exact krijgt."),
         # --- end of the work of 22 December 2026 ---
-        # --- the blocks of the switch hand_helpers (aid/review/order_blocks.py) ---
+        # --- the rows per order of the switch hand_helpers (aid/review/order_blocks.py, orders_table and find of enter.py) ---
         "hand_intro_helpers": ("Voer de wijzigingen zelf in Exact in. Per inkooporder staat hier alles bij elkaar: vink af wat klaar is en klik op "
                                "Klaar in Exact."),
         "hand_entered_helpers": "Klaar in Exact",
         "hand_entered_helpers_count": "Klaar in Exact ({n})",
-        "blk_order": "Inkooporder",
-        "blk_line": "Regel {n}",
-        "blk_article": "Artikelprijs",
         "blk_attach": "Bevestiging bijvoegen:",
         "blk_status": "Status op Bevestigd zetten",
-        "blk_then": "Daarna in Exact: Verrichten.",
+        "blk_then": "Daarna in Exact: Verrichten",
         "blk_confirmed_on": "bevestigd op {date}",
         "blk_pricelist": "Prijslijst {label}",
         "blk_all_of": "Alles van {title} aanvinken",
-        "blk_cleared_hidden": "Ook {n} vinkje(s) gewist in regels die u niet zag.",
+        "blk_cleared_hidden": "Ook {n} gewist die u niet zag",
         "blk_total_orders_one": "1 inkooporder",
         "blk_total_orders_many": "{n} inkooporders",
         "blk_total_lists_one": "1 prijslijst",
         "blk_total_lists_many": "{n} prijslijsten",
-        "blk_total_steps_one": "1 stap",
-        "blk_total_steps_many": "{n} stappen",
-        "blk_more_below": "nog {what} hieronder",
-        "blk_more_some": "meer hieronder",
-        "blk_more_and": " en ",
-        "blk_list_name": "Lijst met inkooporders",
-        "blk_search": "Zoek op inkoopordernummer",
-        "blk_hidden_ticked": "en {n} aangevinkt maar niet zichtbaar",
+        "blk_search": "Zoek order of leverancier",
+        "blk_hidden_ticked": "{n} aangevinkt die u nu niet ziet",
         "blk_none_found": "Geen order gevonden met deze zoekterm.",
+        "blk_search_clear": "Zoeken wissen",
         "blk_empty": "Er is niets in te voeren of bij te voegen.",
-        "blk_folder": "Map met de bevestigingen om bij te voegen:",
-        "blk_copy_path": "Kopieer pad",
-        "blk_copy_path_of": "Kopieer pad van {file}",
         "blk_open_folder": "Map openen",
         "blk_folder_opened": "De map is geopend.",
         "blk_folder_not_opened": "De map is niet geopend. Pad: {path}",
@@ -694,6 +726,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "blk_folder_held_many": "{n} afgevinkte bevestigingen staan nog in de map, want de bestanden zijn open. Sluit ze, dan haalt de assistent ze weg.",
         "blk_folder_failed_one": "1 bevestiging kon niet in de map worden gezet: zoek die zelf in de map van de zaak.",
         "blk_folder_failed_many": "{n} bevestigingen konden niet in de map worden gezet: zoek die zelf in de map van de zaak.",
+        "blk_not_in_folder": "Staat niet in de map: zoek dit bestand zelf in de map van de zaak.",
         "blk_expired_one": "1 bevestiging is na 45 dagen van de lijst gegaan zonder te zijn afgevinkt.",
         "blk_expired_many": "{n} bevestigingen zijn na 45 dagen van de lijst gegaan zonder te zijn afgevinkt.",
         "blk_chip_first": "Kopieer {date}, eerste dag",
@@ -709,12 +742,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "blk_done_both_days": "(bijgevoegd door u op {attach}, status gezet op {status})",
         "blk_done_attach": "(bijgevoegd door u op {date})",
         "blk_done_status": "(status gezet door u op {date})",
-        "blk_step_not_put_back": "Dit is een bevestiging of een status: er is geen oude waarde om terug te zetten. Gebruik Weer op de lijst zetten.",
+        "blk_done_field": "Bevestiging",
+        "blk_done_how:both": "bijgevoegd en status gezet door u",
+        "blk_done_how:both_days": "{attach} bijgevoegd, {status} status gezet door u",
+        "blk_done_how:attach": "bijgevoegd door u",
+        "blk_done_how:status": "status gezet door u",
+        "blk_step_not_put_back": "Dit is een bevestiging of een status: er is geen oude waarde om terug te zetten. Gebruik Weer op de lijst.",
         "blk_undo_last": "Laatste keer terugnemen",
+        "blk_undo": "Terugnemen",
         "blk_undone_one": "1 regel staat weer op de lijst.",
         "blk_undone_many": "{n} regels staan weer op de lijst.",
         "blk_undo_none": "Er is niets om terug te nemen.",
-        # --- end of the blocks ---
+        # --- end of the rows per order ---
         "hand_block_po": "Inkooporder {number} ({supplier})",
         "hand_block_po_alone": "Inkooporder {number}",
         "hand_block_articles": "Artikelprijzen",
@@ -787,7 +826,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_reopen": "Weer op de lijst zetten",
         "hand_put_back": "Oude waarde op de lijst zetten",
         "hand_reopened": "De regel staat weer op de lijst.",
-        "hand_reopen_seen": ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst zetten als de oude waarde "
+        "hand_reopen_seen": ("Deze wijziging heeft de assistent zelf in Exact gezien. Kies Oude waarde op de lijst als de oude waarde "
                              "terug moet."),
         "hand_reopen_not": ("De wijziging komt niet terug op de lijst: er is intussen een andere wijziging voor dezelfde regel of hetzelfde "
                             "artikel."),
@@ -856,7 +895,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_exact_handed_over_row": ("Aan Exact doorgegeven en nog niet verwerkt: kijk later in Exact en vink de regel af als het er "
                                        "staat."),
         "hand_done_written": "(door de assistent in Exact gezet op {date})",
-        "hand_reopen_written": ("Deze wijziging heeft de assistent zelf in Exact gezet. Kies Oude waarde op de lijst zetten als de oude "
+        "hand_reopen_written": ("Deze wijziging heeft de assistent zelf in Exact gezet. Kies Oude waarde op de lijst als de oude "
                                 "waarde terug moet."),
         "hand_exact_stop:error": ("Er ging iets onverwachts mis: de assistent zet nu niets meer in Exact. Geef dit door aan de "
                                   "onderzoeker."),
@@ -884,18 +923,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_title": "Bestand toevoegen",
         "files_intro": "Kies een inkooporder of orderbevestiging en geef het bestand aan de assistent.",
         "files_intro_export": "Kies een inkooporder, orderbevestiging of export uit Exact en geef het bestand aan de assistent.",
-        "files_intro_pictures": ("Geef hier een inkooporder uit Exact (pdf) of een orderbevestiging (pdf, e-mail, of een scan of foto als png, "
-                                 "jpeg of tiff); de assistent verwerkt het binnen een minuut."),
-        "files_intro_export_pictures": ("Geef hier een inkooporder uit Exact (pdf), een orderbevestiging (pdf, e-mail, of een scan of foto als "
-                                        "png, jpeg of tiff) of een export uit Exact (Excel of csv); de assistent verwerkt het binnen een "
-                                        "minuut."),
+        "files_intro_pictures": "Kies een inkooporder of orderbevestiging (ook een scan of foto) en geef het bestand aan de assistent.",
+        "files_intro_export_pictures": "Kies een inkooporder, orderbevestiging (ook een scan of foto) of export uit Exact en geef het bestand aan de assistent.",
         "files_choose": "Kies een bestand",
         "files_give": "Aan de assistent geven",
         "files_recheck": "Opnieuw controleren",
-        "files_duplicate_found": ("Deze bevestiging (inkooporder {number}) is al eerder gecontroleerd. Druk op Opnieuw controleren om een "
-                                  "nieuwe zaak te openen zonder andere zaken of besluiten te wissen."),
-        "files_duplicate_found_unknown": ("Deze bevestiging is al eerder gecontroleerd (inkoopordernummer onbekend). Druk op Opnieuw "
-                                          "controleren om een nieuwe zaak te openen zonder andere zaken of besluiten te wissen."),
+        "files_duplicate_found": "Inkooporder {number} is al gecontroleerd. Opnieuw controleren opent een nieuwe zaak. Uw besluiten blijven bewaard.",
+        "files_duplicate_found_unknown": "Deze bevestiging is al gecontroleerd. Opnieuw controleren opent een nieuwe zaak. Uw besluiten blijven bewaard.",
         "files_recheck_started": ("Inkooporder {number} wordt opnieuw gecontroleerd. De assistent verwerkt de nieuwe zaak bij de volgende "
                                   "ronde, binnen een minuut; andere zaken en besluiten blijven bewaard."),
         "files_recheck_started_unknown": ("Deze bevestiging wordt opnieuw gecontroleerd. De assistent verwerkt de nieuwe zaak bij de "
@@ -942,11 +976,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem:copilot_down_one": "Copilot werkt niet sinds {since}: 1 zaak wacht",
         "problem:copilot_down_many": "Copilot werkt niet sinds {since}: {n} zaken wachten",
         "problem:service_wait_one": ("1 document wacht op {service}: het lezen lukt nu niet. Controleer de sleutel en de velden bij "
-                                     "{service} onder Postvak en AI en druk daar op {save}: de pagina test de dienst dan opnieuw en "
+                                     "{service} onder Documenten lezen en druk daar op {save}: de pagina test de dienst dan opnieuw en "
                                      "zegt wat er niet klopt. Lukt het daarna nog niet, geef dit dan door aan de onderzoeker."),
         "problem:service_wait_many": ("{n} documenten wachten op {service}: het lezen lukt nu niet. Controleer de sleutel en de velden "
-                                      "bij {service} onder Postvak en AI en druk daar op {save}: de pagina test de dienst dan opnieuw "
-                                      "en zegt wat er niet klopt. Lukt het daarna nog niet, geef dit dan door aan de onderzoeker."),
+                                      "bij {service} onder Documenten lezen en druk daar op {save}: de pagina test de dienst dan "
+                                      "opnieuw en zegt wat er niet klopt. Lukt het daarna nog niet, geef dit dan door aan de "
+                                      "onderzoeker."),
         "problem:damaged_one": ("Zaak {ids} is onleesbaar: geef het document nog eens aan de assistent (het staat in inbox/processed). "
                                 "De assistent controleert het dan vanaf het begin, ook als de zaak al was afgehandeld."),
         "problem:damaged_many": ("{n} zaken zijn onleesbaar ({ids}): geef de documenten nog eens aan de assistent (ze staan in "
@@ -963,15 +998,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "alert:lapsed": ("De assistent kan de postbus niet meer lezen: de aanmelding bij Microsoft is verlopen. Meld u opnieuw aan op het "
                          "tabblad Instellingen van de beoordelingspagina."),
         "alert:copilot_down": ("De AI-dienst werkt niet: documenten blijven liggen. Open de beoordelingspagina en kijk onder "
-                               "Instellingen, Postvak en AI."),
+                               "Instellingen, Documenten lezen."),
         "alert:service_wait": ("De AI-dienst werkt niet: documenten blijven liggen. Open de beoordelingspagina en kijk onder "
-                               "Instellingen, Postvak en AI."),
+                               "Instellingen, Documenten lezen."),
         "alert:store": ("Aanmelden kan niet: de beveiligde opslag van de aanmelding is geweigerd. Open de beoordelingspagina en kijk onder "
-                        "Instellingen, Postvak en AI."),
+                        "Instellingen, Postvak."),
         "problem:copilot_refused_one": "Copilot weigerde het document van 1 zaak",
         "problem:copilot_refused_many": "Copilot weigerde de documenten van {n} zaken",
         "act:assistant": "Stand van de assistent openen",
-        "act:connections": "Postvak en AI openen",
+        "act:connections": "Postvak openen",
         "review_all": "Alle zaken van de laatste 7 dagen ({n})",
         "review_all_none": "De laatste 7 dagen is er geen zaak binnengekomen.",
         "all_column:time": "Binnengekomen",
@@ -982,11 +1017,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "todo:waiting_po": "Niets te doen: de assistent kijkt opnieuw zodra de inkooporder uit Exact binnen is.",
         "todo:failed": "Kies de zaak in de lijst en handel de bevestiging zelf af in Exact.",
         "todo:copilot_wait": "Niets te doen: de assistent probeert het bij de volgende ronde opnieuw.",
-        "todo:service_wait": ("Controleer de sleutel en de velden bij {service} onder Postvak en AI; de assistent probeert het bij de "
-                              "volgende ronde opnieuw."),
+        "todo:service_wait": ("Controleer de sleutel en de velden bij {service} onder Documenten lezen; de assistent probeert het bij "
+                              "de volgende ronde opnieuw."),
         "todo:reading": "Niets te doen: de assistent leest het document nu.",
         "todo:waiting": "Niets te doen: de zaak komt terug als de leverancier antwoordt of als de wachttijd om is.",
-        "todo:closed_changes": "Voer de wijzigingen in Exact in: tabblad In Exact invoeren.",
+        "todo:closed_changes": "Voer de wijzigingen in Exact in.",
         "todo:nothing": "Niets te doen.",
         "review_pick": "Kies een zaak in de lijst, of open de oudste.",
         "review_pick_none": "Er wachten geen zaken op uw besluit. Een nieuwe zaak verschijnt hier vanzelf.",
@@ -1006,8 +1041,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                 "andere zaak."),
         "case_failed_look": "mislukt, zelf bekijken",
         "case_failed_handled": "mislukt, door u afgehandeld",
-        "failed_notice": ("**De assistent kon deze zaak niet afmaken:** {reason}.{step} Bekijk het document van de leverancier en handel de "
-                          "bevestiging zelf af in Exact. Druk daarna op Als afgehandeld noteren; de zaak gaat dan van de lijst."),
+        "failed_notice": "**{reason}**  \nVerwerk de bevestiging zelf in Exact.",
         "failed_step": "Het ging mis tijdens {step}.",
         "handled_go": "Als afgehandeld noteren",
         "handled_done": "Inkooporder {po} staat als door u afgehandeld genoteerd en staat niet meer op de lijst.",
@@ -1016,19 +1050,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "item_name": "Document {file}",
         "item_label": "Document {file}: zelf bekijken, {time}",
         "item_label_handled": "Document {file}: door u afgehandeld, {time}",
-        "item_notice": ("**De assistent kon dit document niet plaatsen:** {reason}. Bekijk het document en handel het zelf af in Exact. "
-                        "Druk daarna op Als afgehandeld noteren; het document gaat dan van de lijst."),
+        "item_notice": "**{reason}**  \nVerwerk het document zelf in Exact.",
         "item_missing": "Het document staat niet meer op deze pc: zoek het in uw postvak, in de e-mail van {time}.",
         "item_handled_done": "Het document {file} staat als door u afgehandeld genoteerd en staat niet meer op de lijst.",
         "item_gone": "Het document {file} staat niet meer op de lijst: het is intussen als afgehandeld genoteerd. Kies een andere zaak.",
-        "place_choice": "Bij welke inkooporder hoort dit?",
-        "place_info": ("De assistent zet de meest waarschijnlijke inkooporders bovenaan. U kunt ook het nummer typen van een "
-                       "inkooporder die de assistent kent."),
+        "place_choice": "Andere inkooporder",
+        "place_info": "Typ het nummer van een inkooporder die de assistent kent.",
         "place_go": "Als bevestiging bij deze inkooporder openen",
         "place_option": "Inkooporder {po} ({supplier})",
         "place_option_bare": "Inkooporder {po}",
         "place_reason_line": "{option}: {why}",
-        "place_reasons_title": "Waarom de assistent deze inkooporders noemt:",
+        "place_reasons_title": "Bij welke inkooporder hoort dit?",
         "place_why:number": "het nummer van deze inkooporder staat in het document of de e-mail",
         "place_why:number_codes": ("het nummer van deze inkooporder staat in het document of de e-mail, en {count} van haar "
                                    "artikelcodes staan op het document"),
@@ -1065,7 +1097,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "empty:matches": "Geen overeenkomsten in deze zaak.",
         "source_po": "Gelezen op de inkooporder",
         "source_doc": "Gelezen bij de leverancier",
-        "source_place": "pagina {page}, tekstregel {line}",
+        "source_place": "pagina {page}, regel {line}",
         "basis:title": "Prijseenheid per {basis}{converted}, gelezen in een kolomtitel of de tekst van het document",
         "basis:amount": "Prijseenheid per {basis}{converted}, afgeleid uit het regelbedrag",
         "basis:assumed": "Prijseenheid aangenomen: per {basis}{converted}; de assistent vond er geen op de regel, in de kolomtitel of in het regelbedrag",
@@ -1073,11 +1105,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "basis:doubt_title": "De kolomtitel noemt prijseenheid per {other}, maar de lezing gaf per {basis}",
         "basis:converted": ", omgerekend naar per {po} zoals de inkooporder",
         "basis:elsewhere_one": ("1 prijs buiten de punten hierboven is vergeleken met een prijseenheid die niet op de regel stond (uit een "
-                                "kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder \"Vergelijking\" "
-                                "zegt welke en hoe."),
+                                "kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). Onder \"Vergelijking\" staat "
+                                "welke en hoe."),
         "basis:elsewhere_many": ("{n} prijzen buiten de punten hierboven zijn vergeleken met een prijseenheid die niet op hun regel stond "
-                                 "(uit een kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). De kolom Reden onder "
-                                 "\"Vergelijking\" zegt welke en hoe."),
+                                 "(uit een kolomtitel of de tekst, uit het regelbedrag of aangenomen per 1). Onder "
+                                 "\"Vergelijking\" staat welke en hoe."),
         "scan:read": "De waarde van de leverancier is gelezen uit een scan",
         "scan:refused": "De waarde van de leverancier is gelezen uit een scan, maar niet bevestigd door tekstherkenning (OCR)",
         "scan:unproven": "De waarde van de leverancier is gelezen uit een scan, maar kon niet worden gecontroleerd",
@@ -1130,26 +1162,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "row_left_one": "Nog 1 punt te besluiten.",
         "row_left_many": "Nog {n} punten te besluiten.",
         "row_all_decided": "Alles is besloten: u kunt de zaak afsluiten.",
-        "row_address_left": "Een vraag is nog niet verstuurd: sla het e-mailadres van de leverancier op, of kies iets anders bij het punt.",
+        "row_address_left": "Vraag niet verstuurd: vul het adres in bij het punt.",
         "row_open": "Dit punt blijft open: bij afsluiten blijft de zaak ter beoordeling.",
         "row_asks": "Bij afsluiten gaat er een vraag naar {supplier}.",
         "row_asks_sender": "Bij afsluiten gaat er een vraag naar {supplier}, aan de afzender van de e-mail met de bevestiging.",
         "row_asks_no_address": ("Van {supplier} is geen e-mailadres bekend: vul het in onder Instellingen, Leveranciers, anders gaat de "
                                 "vraag niet weg."),
-        "row_asks_as_file": "Verzenden staat op Bestanden: de vraag wordt als bestand bewaard en niet verzonden.",
+        "row_asks_as_file": "Verzenden staat op \"Niets verzenden\": de vraag wordt als bestand bewaard en niet verzonden.",
         "row_asks_writes:de": "Deze leverancier schrijft Duits: kies onder Instellingen, Leveranciers, de taal van de berichten.",
         "row_asks_writes:en": "Deze leverancier schrijft Engels: kies onder Instellingen, Leveranciers, de taal van de berichten.",
         "row_write_yourself": "Hierover kan de assistent geen vraag opstellen: mail de leverancier zelf, of kies Onopgelost.",
-        "row_asks_unrouted:no_mailbox": ("Er is geen postvak verbonden: verbind een postvak onder Instellingen, Postvak en AI, anders gaat "
-                                         "de vraag bij afsluiten niet weg."),
+        "row_asks_unrouted:no_mailbox": ("Er is geen postvak verbonden: verbind een postvak onder Instellingen, Postvak, anders gaat de "
+                                         "vraag bij afsluiten niet weg."),
         "row_asks_unrouted:no_password": ("Het wachtwoord van de mailserver is niet ingesteld: de vraag gaat bij afsluiten niet weg. Geef "
                                           "dit door aan de onderzoeker."),
         "row_asks_unrouted:settings": ("De instellingen kunnen nu niet worden gelezen: de vraag gaat bij afsluiten niet weg. Geef dit door "
                                        "aan de onderzoeker."),
-        "row_asks_unrouted:sign_in": ("U bent niet aangemeld bij Microsoft: meld u aan onder Instellingen, Postvak en AI, anders gaat de "
+        "row_asks_unrouted:sign_in": ("U bent niet aangemeld bij Microsoft: meld u aan onder Instellingen, Postvak, anders gaat de "
                                       "vraag bij afsluiten niet weg."),
-        "row_asks_unrouted:store": ("De beveiligde opslag van de aanmelding op deze pc is geweigerd: de vraag gaat bij afsluiten niet weg. "
-                                    "Onder Instellingen, Postvak en AI, staat waarom en wat u kunt doen."),
+        "row_asks_unrouted:store": ("De beveiligde opslag van de aanmelding op deze pc is geweigerd: de vraag gaat bij afsluiten niet "
+                                    "weg. Onder Instellingen, Postvak, staat waarom en wat u kunt doen."),
         "row_asks_unrouted:test_mode": ("Proefstand: een adres van deze vraag, van de leverancier of van de kopie aan u, staat niet bij uw "
                                         "eigen adressen: de vraag gaat bij afsluiten niet weg. Is het uw eigen adres, vul het dan in onder "
                                         "Instellingen, Uw regels."),
@@ -1166,18 +1198,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_outcome:own": "Uw eigen bericht bij de zaak gelegd; dit telt niet als antwoord van de leverancier",
         "files_outcome:set_aside": "Na {n} dagen nog niet gelezen: de assistent probeert dit bestand niet meer",
         "files_outcome:recheck": "Inkooporder {number} is binnen: de wachtende zaak is opnieuw gecontroleerd",
-        "files_outcome:reply_case": "Bijlage van een antwoord gelezen als nieuwe bevestiging: zaak geopend voor inkooporder {number}",
-        "files_outcome:reply_guess": ("Bijlage van een antwoord gelezen als nieuwe bevestiging: zaak geopend op de inkooporder van de vraag "
-                                      "({number}); kijk na of dat klopt"),
-        "files_outcome:replaced": ("Nieuwere bevestiging voor inkooporder {number} is binnen: deze zaak is vervangen en afgesloten, "
-                                   "u hoeft er niets mee"),
-        "files_outcome:older": "Een nieuwere bevestiging was al verwerkt (zaak {case}). U hoeft met deze niets te doen.",
-        "files_outcome:withdrawn": ("Inkooporder {number}: {n} voorbereide wijziging(en) is van de lijst In Exact invoeren gehaald, want deze "
-                                    "bevestiging noemt de oude waarde weer"),
-        "files_outcome:withdrawn_other": ("Inkooporder {number}: {n} voorbereide wijziging(en) is van de lijst In Exact invoeren gehaald, want "
-                                          "een nieuwere bevestiging noemt een andere waarde"),
-        "files_outcome:withdrawn_charge": ("Inkooporder {number}: {n} voorbereide wijziging(en) is van de lijst In Exact invoeren gehaald, want "
-                                           "een nieuwere bevestiging noemt deze kosten niet, of een ander bedrag"),
+        "files_outcome:reply_case": "Nieuwe bevestiging uit een antwoord: zaak geopend voor inkooporder {number}",
+        "files_outcome:reply_guess": "Nieuwe bevestiging uit een antwoord: zaak geopend voor inkooporder {number}",
+        "files_why:reply_guess": "Dat nummer komt uit uw vraag, niet uit de bijlage: kijk na of het klopt",
+        "files_outcome:replaced": "Zaak van inkooporder {number} vervangen door een nieuwere bevestiging",
+        "files_why:replaced": "U hoeft er niets mee",
+        "files_outcome:older": "Niet gebruikt: een nieuwere bevestiging was al verwerkt",
+        "files_why:older": "U hoeft er niets mee",
+        "files_outcome:withdrawn_one": "Inkooporder {number}: 1 wijziging van de lijst In Exact invoeren gehaald",
+        "files_outcome:withdrawn": "Inkooporder {number}: {n} wijzigingen van de lijst In Exact invoeren gehaald",
+        "files_why:withdrawn": "Deze bevestiging noemt de oude waarde weer",
+        "files_why:withdrawn_other": "Een nieuwere bevestiging noemt een andere waarde",
+        "files_why:withdrawn_charge": "Een nieuwere bevestiging noemt deze kosten niet, of een ander bedrag",
         "files_outcome:recheck_manual": "Opnieuw ter controle aangeboden voor inkooporder {number}",
         "files_outcome:recheck_manual_unknown": "Opnieuw ter controle aangeboden (inkoopordernummer onbekend)",
         "files_outcome:unread": "Scan zonder leesbare tekst: de assistent kon dit document niet lezen; bekijk het zelf",
@@ -1222,14 +1254,13 @@ STRINGS: dict[str, dict[str, str]] = {
                             "er geen verbinding met Exact is, verandert de assistent daar zelf niets."),
         "pricelist_supplier": "Leverancier",
         "pricelist_supplier_help": "Kies de leverancier, of typ de naam bij een nieuwe leverancier.",
-        "pricelist_state": "Inkoopprijzen van {supplier} opgenomen op {time} uit {file}: {articles}.",
-        "pricelist_state_none": ("Van {supplier} zijn nog geen inkoopprijzen opgenomen. Geef eerst de export van de artikelen van deze "
-                                 "leverancier uit Exact."),
-        "pricelist_choose_supplier": "Kies eerst een leverancier.",
+        "pricelist_state": "Inkoopprijzen opgenomen op {time}: {articles}.",
+        "pricelist_state_none": "Er zijn nog geen inkoopprijzen van {supplier} opgenomen.",
+        "pricelist_choose_supplier": "Kies een leverancier in de lijst, of typ daar de naam van een nieuwe.",
         "pricelist_stored_unreadable": "De opgenomen inkoopprijzen kunnen niet worden gelezen. Geef de export van de artikelen opnieuw.",
         "pricelist_export": "Export van de artikelen uit Exact (Excel of csv)",
         "pricelist_file_prices": "Inkoopprijzen opnemen",
-        "pricelist_remove": "Inkoopprijzen van deze leverancier weghalen",
+        "pricelist_remove": "Inkoopprijzen weghalen",
         "pricelist_removed": ("De opgenomen inkoopprijzen van {supplier} zijn weggehaald. Wat al op de lijst In Exact invoeren staat, blijft "
                               "staan."),
         "pricelist_filed": "Inkoopprijzen van {supplier} opgenomen: {articles}; {passed}.",
@@ -1247,19 +1278,17 @@ STRINGS: dict[str, dict[str, str]] = {
                                        "in een naam horen. Er is niets opgenomen."),
         "pricelist_refused:no_article": ("Deze export gaf geen artikel: geen rij heeft een artikelcode en een prijs die te lezen is. Er is "
                                          "niets opgenomen."),
-        "pricelist_refused:heading": ("De kolomtitels moeten in de eerste rij van het bestand staan: haal de regels erboven weg en geef het "
-                                      "bestand opnieuw."),
+        "pricelist_refused:heading": "**De assistent vindt de rij met de kolomtitels niet.** Vul bij *Titels in rij* het nummer van die rij in, zoals Excel het telt.",
         "pricelist_list": "Prijslijst (Excel, csv, pdf of scan)",
         "pricelist_column:item_code": "Kolom met de artikelcode",
         "pricelist_column:price": "Kolom met de prijs",
-        "pricelist_column:basis": "Kolom met de prijs per (mag leeg)",
+        "pricelist_column:basis": "Prijs per (mag leeg)",
         "pricelist_column:valid_from": "Geldig vanaf (mag leeg)",
         "pricelist_column:valid_to": "Geldig tot (mag leeg)",
-        "pricelist_columns_hint": ("Heeft de lijst een kolom voor waar de prijs per geldt (per 100, per doos), wijs die dan aan: anders "
-                                   "leest de assistent elke prijs als een prijs per stuk."),
+        "pricelist_columns_hint": "Zonder kolom bij Prijs per leest de assistent elke prijs als een prijs per stuk.",
         "pricelist_problem:price": "Kies de kolom met de prijs.",
         "pricelist_view": "Bekijken",
-        "pricelist_table_empty": "Nog geen prijslijst bekeken. Kies een prijslijst, wijs de kolommen aan en druk op Bekijken.",
+        "pricelist_table_empty": "U kiest welke prijzen op de lijst In Exact invoeren komen. In Exact verandert daarmee nog niets.",
         "pricelist_carry_out": "Op de lijst In Exact invoeren zetten",
         "pricelist_header:article": "Artikel",
         "pricelist_header:current": "Inkoopprijs in Exact",
@@ -1317,13 +1346,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_record_last": "{supplier} (laatste op {day})",
         "pricelist_record_never": "{supplier} (nog geen prijslijst)",
         "pricelist_record_all": "**Prijslijsten in {year}.** Van elke leverancier met inkoopprijzen is dit jaar een prijslijst op de lijst gezet.",
-        "pricelist_record_saved": "**Bewaarde vergelijkingen.** {comparisons}.",
+        "pricelist_record_saved": "**Bewaarde vergelijkingen.**  \n{comparisons}",
         "pricelist_record_saved_one": "{time} {supplier}, {file}, prijskolom \"{column}\": {prices} op de lijst, bewaard als {table}",
-        "pricelist_tier": ("Prijskolom van {supplier}: \"{column}\", gekozen bij de laatste prijslijst die op de lijst In Exact invoeren is "
-                           "gezet. Heeft een lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent boven de tabel welke voor u "
-                           "geldt. Bij deze kolom staat dan vorige keer."),
-        "pricelist_tier_none": ("Heeft de lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent boven de tabel welke voor u "
-                                "geldt. De assistent onthoudt uw antwoord voor deze leverancier zodra u de lijst op de lijst In Exact invoeren zet."),
+        "pricelist_tier": "Vorige keer was de prijskolom van {supplier} \"{column}\".",
+        "pricelist_tier_none": "Heeft de lijst meer prijskolommen, zoals per klantniveau, dan vraagt de assistent welke voor u geldt.",
         "settings_tab": "Instellingen",
         "settings_share": "Niet beschikbaar op een openbare link",
         "settings_no_file": "Niet beschikbaar: de pagina is gestart zonder instellingenbestand",
@@ -1370,15 +1396,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_store_refused_kind": ("Aanmelden kan niet: de beveiligde opslag van de aanmelding ({store}) is gemaakt door een andere "
                                         "Windows-gebruiker of in een ander soort sessie. Start de pagina en de assistent als dezelfde "
                                         "gebruiker, of geef dit door aan de onderzoeker."),
-        "settings_store_refused_see": "Aanmelden kan niet: onder stap 2, Aanmelden bij Microsoft, staat waarom.",
+        "settings_store_refused_see": "Aanmelden kan niet: bij stap 2 staat waarom.",
         "not_sent:store": ("De beveiligde opslag van de aanmelding op deze pc is geweigerd: er is niets verzonden. Onder Instellingen, "
-                           "Postvak en AI, staat waarom en wat u kunt doen; sluit de zaak daarna opnieuw af."),
+                           "Postvak, staat waarom en wat u kunt doen; sluit de zaak daarna opnieuw af."),
         "reader_state:parser": "De assistent leest documenten nu zonder AI.",
         "reader_state:llm": "De assistent leest documenten nu met Copilot.",
         "reader_state:azure_openai": "De assistent leest documenten nu met Azure OpenAI (verzonnen documenten).",
         "reader_state:foundry": "De assistent leest documenten nu met Foundry (verzonnen documenten).",
         "reader_state:no_key": ("Er is geen sleutel van {service} opgeslagen, en zonder sleutel kan de assistent er niet mee lezen. Typ "
-                                "de sleutel in het veld \"{field}\" en druk op {save}, of kies \"{parser}\" onder {choice}."),
+                                "de sleutel in het veld \"{field}\" en druk op {save}, of kies Lezen zonder AI."),
         "reader_state:down": ("De assistent leest documenten nu met Copilot, maar Copilot werkt niet sinds {since} ({cause}); wachtende "
                               "zaken: {n}."),
         "reader_state:refused": ("De assistent leest documenten nu met Copilot, maar Copilot weigert documenten. Mislukt in de laatste 7 "
@@ -1395,9 +1421,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_kept": "De assistent blijft lezen met {reader}.",
         "copilot_hint:400": ("Een 400 komt meestal doordat het account geen licentie voor Microsoft 365 Copilot heeft, of doordat het een "
                              "persoonlijk Microsoft-account is. Copilot werkt alleen met een werkaccount met die licentie."),
-        "copilot_hint:401": "Druk eerst op Aanmelden voor Copilot en kies daarna opnieuw Copilot.",
-        "copilot_hint:403": ("De app-registratie mist een machtiging of de toestemming van een beheerder: zie wat Copilot nodig heeft, bij "
-                             "deze stap."),
+        "copilot_hint:401": "Meld u eerst aan bij stap 2, Aanmelden voor Copilot, en kies daarna opnieuw Lezen met Copilot.",
+        "copilot_hint:403": ("De app-registratie mist een machtiging of de toestemming van een beheerder: zie Welke machtigingen? bij "
+                             "stap 1."),
         "copilot_hint:other": "Probeer het later opnieuw.",
         "settings_section:rules": "Uw regels",
         "settings_section:suppliers": "Leveranciers",
@@ -1413,14 +1439,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_stop": "Er staat een STOP-bestand: de assistent begint geen nieuwe ronde tot het weg is.",
         "assistant_given_up": ("De starter start de assistent niet meer: hij stopte na herhaalde fouten. Zie de laatste meldingen hieronder, "
                                "of geef dit door aan de onderzoeker."),
-        "assistant_lapsed": "De aanmelding van het postvak is verlopen sinds {since}: meld u opnieuw aan onder Postvak en AI.",
+        "assistant_lapsed": "De aanmelding van het postvak is verlopen sinds {since}: meld u opnieuw aan onder Postvak.",
         "assistant_waiting_copilot": "Wachten op Copilot: inkooporder {orders}.",
         "assistant_waiting_service": "Wachten op {service}: inkooporder {orders}.",
-        "assistant_store": "Aanmelden kan niet: de beveiligde opslag is geweigerd. Onder Postvak en AI staat waarom.",
+        "assistant_store": "Aanmelden kan niet: de beveiligde opslag is geweigerd. Onder Postvak staat waarom.",
         "assistant_damaged": ("Onleesbare zaken: {ids}. Geef het document nog eens aan de assistent: het staat in inbox/processed. De "
                               "assistent controleert het dan vanaf het begin, ook als de zaak al was afgehandeld. De oude map van de "
                               "zaak mag daarna weg."),
-        "assistant_refresh": "Stand van de assistent vernieuwen",
+        "assistant_refresh": "Vernieuwen",
         "assistant_refreshed": "Stand bijgewerkt om {time}.",
         "assistant_log": "Laatste meldingen van de assistent (runner.log), de nieuwste bovenaan",
         "assistant_log_none": "Er staan nog geen meldingen in runner.log.",
@@ -1429,20 +1455,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_signed_out": "Afgemeld.",
         "settings_sign_in_failed": "Aanmelden is niet gelukt ({code}).",
         "settings_ids_needed": "Vul eerst een geldige map-id (tenant) en toepassings-id (client) in.",
+        "settings_ids_first": "Vul eerst beide nummers in.",
         "settings_mailbox": "Postvak (leeg: uw eigen postvak)",
-        "settings_folder": "Map",
+        "settings_folder": "Map met bevestigingen",
         "settings_folders": "Mappen ophalen",
         "settings_folders_loaded": "Mappen opgehaald: {count}.",
         "settings_folder_needed": "Kies eerst een map.",
-        "settings_folders_first": "Druk eerst op Mappen ophalen voor dit postvak en kies een map.",
+        "settings_folders_first": "Haal eerst de mappen van dit postvak op en kies een map.",
         "settings_order_folder": "Map voor inkooporders",
         "settings_order_folder_help": "Kies Verzonden items als Exact de inkooporders via uw Outlook verstuurt: de assistent neemt uit deze map "
                                       "alleen inkooporders.",
         "settings_order_folder_none": "Geen map voor inkooporders",
-        "settings_order_same": "Niet opgeslagen: bij Map voor inkooporders staat dezelfde map als bij Map. Kies een andere map, of Geen map voor "
-                               "inkooporders.",
-        "settings_order_alone": "Niet opgeslagen: Map voor inkooporders is een tweede map van het postvak. Kies eerst bij Map de map die de "
-                                "assistent leest, of kies Geen map voor inkooporders.",
+        "settings_order_same": ("Niet opgeslagen: bij Map voor inkooporders staat dezelfde map als bij Map met bevestigingen. Kies een "
+                                "andere map, of Geen map voor inkooporders."),
+        "settings_order_alone": ("Niet opgeslagen: Map voor inkooporders is een tweede map van het postvak. Kies eerst bij Map met "
+                                 "bevestigingen de map die de assistent leest, of kies Geen map voor inkooporders."),
         "settings_test": "Verbinding testen",
         "settings_tested": "Berichten in de map: {count}; nieuwste ontvangen: {newest}.",
         "settings_tested_empty": "De map is leeg.",
@@ -1452,11 +1479,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_graph_failed": "Microsoft gaf geen bruikbaar antwoord ({code}).",
         "settings_failed": "Dit is niet gelukt ({code}).",
         "settings_send_via": "Verzenden via",
-        "settings_via:auto": ("Automatisch: het postvak als u bent aangemeld en een map is gekozen (is de aanmelding verlopen, dan "
-                              "wordt niets verzonden), anders de SMTP-server als die is ingesteld; anders wordt niets verzonden"),
-        "settings_via:file": "Bestanden: niets verzenden",
-        "settings_via:smtp": "De SMTP-server van de instellingen",
-        "settings_via:microsoft": "Het postvak van de aanmelding",
+        "settings_via:auto": ("Via het postvak als u bent aangemeld en een map is gekozen, anders via de SMTP-server als die is "
+                              "ingesteld, en anders wordt niets verzonden. Is de aanmelding verlopen, dan wordt ook niets verzonden."),
+        "settings_via:file": "Er wordt niets verzonden: berichten blijven als bestand op deze pc.",
+        "settings_via:smtp": "Berichten gaan weg via de SMTP-server van de instellingen.",
+        "settings_via:microsoft": "Berichten gaan weg vanuit het postvak van uw aanmelding.",
         "settings_save": "Postvak opslaan",
         "settings_not_saved": "Niet opgeslagen: controleer {fields}.",
         "settings_trigger": "Stand van het postvak",
@@ -1499,11 +1526,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_field:azure_openai_endpoint": "Endpoint van de resource",
         "settings_ai_field:azure_openai_deployment": "Deployment",
         "settings_ai_field:foundry_resource": "Naam van de resource",
-        "settings_ai_field:foundry_base_url": "Volledig adres, in plaats van de naam",
+        "settings_ai_field:foundry_base_url": "Volledig adres",
         "settings_ai_field:foundry_deployment": "Deployment",
         "settings_ai_field:key": "Sleutel",
-        "settings_ai_save:azure_openai": "Azure OpenAI opslaan",
-        "settings_ai_save:foundry": "Foundry opslaan",
+        "settings_ai_save:azure_openai": "Verbinding opslaan",
+        "settings_ai_save:foundry": "Verbinding opslaan",
         "settings_ai_service_help": ("Alleen voor verzonnen documenten, in de proefstand (wat er wordt verstuurd: Engelstalige "
                                      "handleiding, paragraaf 3.15, \"The guard\"); de sleutel staat in de beveiligde opslag, nooit op "
                                      "deze pagina."),
@@ -1525,9 +1552,8 @@ STRINGS: dict[str, dict[str, str]] = {
                                        "nu de getypte sleutel."),
         "settings_ai_saved_tested": "Opgeslagen en getest. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut.",
         "settings_ai_saved_tested_later": ("Opgeslagen en getest. De assistent gebruikt de nieuwe sleutel pas na de volgende start van "
-                                           "de assistent, of nadat u onder {choice} eerst \"{parser}\" en daarna deze dienst weer hebt "
-                                           "gekozen."),
-        "settings_ai_saved_untested": "Opgeslagen. De dienst wordt getest zodra u hem kiest onder {choice}.",
+                                           "de assistent, of nadat u eerst Lezen zonder AI en daarna deze dienst weer hebt gekozen."),
+        "settings_ai_saved_untested": "Opgeslagen. De dienst wordt getest zodra u erop overschakelt.",
         "service_why:key_form": ("de sleutel in het veld \"{field}\" bij {service} mag geen spatie, regeleinde of ander teken bevatten "
                                  "dan letters, cijfers en leestekens zonder accent: typ hem opnieuw en druk op {save}."),
         "settings_ai_key_removed_reader": "Sleutel verwijderd. De assistent las met deze dienst en leest vanaf de volgende ronde zonder AI.",
@@ -1538,6 +1564,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_service_switched": ("Opgeslagen. {service} antwoordde op de test; de assistent leest documenten vanaf de volgende "
                                          "ronde met {service}, binnen een minuut."),
         "settings_service_refused": "Niet opgeslagen: {why}",
+        "settings_service_first:azure_openai": "Vul eerst het endpoint, de deployment en de sleutel in.",
+        "settings_service_first:foundry": "Vul eerst de resource, de deployment en de sleutel in.",
         "service_why:test_mode": ("{service} werkt alleen in de proefstand: zet onder Koppeling met Exact \"{switch}\" aan en kies "
                                   "daarna opnieuw."),
         "service_why:missing": "vul bij {service} het veld \"{field}\" in en druk op {save}.",
@@ -1571,16 +1599,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_key_refused_kind": ("De beveiligde opslag van de sleutels ({store}) is gemaakt door een andere Windows-gebruiker of in een "
                                       "ander soort sessie. Start de pagina en de assistent als dezelfde gebruiker, of geef dit door aan "
                                       "de onderzoeker."),
-        "settings_connections": "Postvak en AI",
+        "settings_connections": "Postvak",
         "settings_extension_code": "Code voor de uitbreiding in de browser",
         "settings_extension_code_help": "Plak deze code in de opties van de uitbreiding Inkoopassistent in Edge of Chrome.",
-        "settings_file_unreadable": ("Het instellingenbestand kan niet worden gelezen{fields}. Hieronder staan de instellingen die de "
-                                     "assistent nu gebruikt. Opslaan kan pas weer als het bestand is hersteld."),
+        "settings_file_unreadable": ("Het instellingenbestand kan niet worden gelezen{fields}. De assistent werkt door met de oude "
+                                     "instellingen. Opslaan kan pas weer na herstel."),
         "settings_file_fields": ": controleer {fields}",
         "settings_file_write_route": ('exact_base_url staat ingesteld, maar deze versie van de assistent schrijft niets in Exact: elke '
                                       'wijziging wordt klaargezet op het tabblad "In Exact invoeren". Haal exact_base_url uit het '
-                                      'instellingenbestand. Hieronder staan de instellingen die de assistent nu gebruikt. Opslaan kan pas '
-                                      'weer als het bestand is hersteld.'),
+                                      'instellingenbestand. De assistent werkt door met de oude instellingen. Opslaan kan pas weer na '
+                                      'herstel.'),
         "settings_group:handled": "Wat de assistent zelf mag afhandelen",
         "settings_group:questions": "Vragen aan leveranciers",
         "settings_group:digest": "Dagoverzicht en taal",
@@ -1593,7 +1621,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:several_orders_to_buyer": ("Noemt een bevestiging ook een andere order die de assistent kent, dan komt de hele zaak "
                                                   "naar u, voordat er iets wordt gevraagd of voorbereid."),
         "settings_field:price_pct": "Prijsverschil: hoogstens dit percentage",
-        "settings_help:price_pct": ("Drempel voor de prijs: blijft een verschil binnen dit percentage en het bedrag hieronder, dan past de "
+        "settings_help:price_pct": ("Drempel voor de prijs: blijft een verschil binnen dit percentage en het bedrag ernaast, dan past de "
                                     "assistent de orderprijs en de prijs van het artikel aan, bijvoorbeeld 2."),
         "settings_field:price_abs": "Prijsverschil: hoogstens dit bedrag per regel (euro)",
         "settings_help:price_abs": ("Het bedrag van de drempel: het verschil per stuk maal het aantal van de regel; is dat meer dan "
@@ -1621,8 +1649,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:buyer_name": ("Uw naam onder \"Inkoop\" in vragen en fiatteringsverzoeken, bijvoorbeeld J. Jansen (leeg: alleen "
                                      "\"Inkoop\")."),
         "settings_field:digest": "Dagoverzicht",
-        "settings_help:digest": "Eén overzicht per dag vanaf de tijd hieronder, of een overzicht na elke zaak.",
-        "settings_digest:daily": "Elke dag op een vaste tijd",
+        "settings_help:digest": "Eén overzicht per dag vanaf de tijd ernaast, of een overzicht na elke zaak.",
+        "settings_digest:daily": "Elke dag",
         "settings_digest:per_case": "Na elke zaak",
         "settings_field:digest_time": "Tijd van het dagoverzicht (UU:MM)",
         "settings_help:digest_time": "Het dagoverzicht komt bij de eerste ronde van de assistent vanaf deze tijd.",
@@ -1632,7 +1660,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_field:own_addresses": "Uw eigen adressen in de proefstand",
         "settings_help:own_addresses": ("Uw eigen e-mailadressen met een komma ertussen, bijvoorbeeld inkoper@example.com, test@example.com; "
                                         "in de proefstand stuurt de assistent berichten alleen hierheen."),
-        "settings_field:language": "Taal van de assistent",
+        "settings_field:language": "Taal van de berichten",
         "settings_help:language": ("De taal van het dagoverzicht, van de berichten aan leveranciers en aan de fiatteur, en van de balk in "
                                    "de webshop."),
         "settings_language:nl": "Nederlands",
@@ -1640,13 +1668,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_field:approver_email": "E-mailadres van de fiatteur",
         "settings_help:approver_email": ("Verandert de assistent een inkooporder boven de fiatteringsgrens, dan vraagt de assistent deze "
                                          "persoon de order opnieuw te fiatteren."),
-        "settings_limit": "De fiatteringsgrens zelf is bij de installatie ingesteld en staat niet op deze pagina.",
-        "settings_buyer_save": "Regels opslaan",
+        "settings_buyer_save": "Wijzigingen opslaan",
         "settings_buyer_saved": "Opgeslagen. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut.",
         "settings_buyer_unchanged": "Er is niets gewijzigd; er is niets opgeslagen.",
         "settings_buyer_refilled": ("Niet opgeslagen: de pagina heeft het formulier opnieuw gevuld met de instellingen van nu. Vul uw "
                                     "wijziging opnieuw in en sla dan op."),
         "settings_buyer_refused": "Niet opgeslagen: {fields}.",
+        "settings_refused": "Niet opgeslagen.",
         "settings_suppliers": "Leveranciers",
         "settings_suppliers_help": ("Stel per leverancier (naam zoals op de inkooporder, bijvoorbeeld S01) het e-mailadres, de levertijd en "
                                     "de beoordelingskeuzes in."),
@@ -1663,10 +1691,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_supplier_name": "Naam (zoals op de inkooporder)",
         "settings_supplier_email": "E-mailadres voor vragen",
         "settings_supplier_lead_time": "Levertijd in dagen",
-        "settings_supplier_review": "Elke zaak van deze leverancier komt naar u",
-        "settings_supplier_messages_off": "De assistent stuurt deze leverancier uit zichzelf geen vragen",
+        "settings_supplier_review": "Altijd naar u",
+        "settings_supplier_messages_off": "Geen vragen",
         "settings_supplier_save": "Leverancier opslaan",
-        "settings_supplier_remove": "Leverancier verwijderen",
+        "settings_supplier_remove": "Verwijderen",
         "settings_supplier_choose": "Kies eerst een leverancier.",
         "settings_supplier_listed": ("Niet opgeslagen: er staat al een leverancier met deze naam in de lijst. Kies die leverancier in de "
                                      "tabel om hem te wijzigen."),
@@ -1692,10 +1720,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_title": "Koppeling met Exact",
         "exact_intro": ("De assistent leest wat Exact zelf levert en verandert, zolang er geen verbinding is, zelf niets in Exact. Hier stelt u in hoe de documenten uit "
                         "Exact eruitzien. Uw voorbeeldbestanden blijven op deze pc."),
-        "exact_part_po": "1. Inkooporders die Exact per e-mail stuurt (pdf)",
+        "exact_part_po": "Inkooporders per e-mail instellen",
         "exact_layout": "Opmaak van de inkooporder",
         "exact_state_title": "Stand van de koppeling",
-        "exact_refresh": "Stand vernieuwen",
+        "exact_refresh": "Vernieuwen",
         "exact_state_set": "Opmaak van de inkooporder: ingesteld.",
         "exact_state_unset": ("Opmaak van de inkooporder: nog niet ingesteld. Tot dan leest de assistent alleen de verzonnen "
                               "voorbeeldinkooporders."),
@@ -1707,22 +1735,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_page": "De eerste pagina van het voorbeeld, regel voor regel",
         "exact_page_line": "Regel",
         "exact_page_text": "Tekst",
-        "exact_page_more": "De tabel toont de eerste {n} regels van de eerste pagina.",
-        "exact_field:po_label": "Tekst voor het inkoopordernummer",
-        "exact_help:po_label": ("Het woord dat op de pdf direct voor het nummer staat. Neem het over uit de regels hierboven. Het mogen ook "
-                                "meer woorden zijn, zoals \"Inkooporder nr.\": die zoekt de assistent samen, als één geheel."),
-        "exact_help:label": ("De tekst die op de pdf direct voor de waarde staat; neem hem over uit de regels hierboven. Het mogen ook meer "
+        "exact_page_more": "De assistent toont de eerste {n} regels van de eerste pagina.",
+        "exact_field:po_label": "Inkoopordernummer",
+        "exact_help:po_label": ("Het woord dat op de pdf direct voor het nummer staat. Neem het over uit het voorbeeld. Het mogen ook meer "
+                                "woorden zijn, zoals \"Inkooporder nr.\": die zoekt de assistent samen, als één geheel."),
+        "exact_help:label": ("De tekst die op de pdf direct voor de waarde staat; neem hem over uit het voorbeeld. Het mogen ook meer "
                              "woorden zijn, zoals \"Inkooporder nr.\": die zoekt de assistent samen, als één geheel."),
-        "exact_field:date_label": "Tekst voor de datum (mag leeg)",
-        "exact_field:supplier_label": "Tekst voor de leverancier",
-        "exact_field:supplier_line": "Of: het nummer van de regel waarop alleen de leverancier staat",
-        "exact_field:version_label": ("Tekst voor het versienummer (leeg: de pdf noemt geen versie; de assistent nummert dan in de volgorde "
-                                      "van binnenkomst)"),
-        "exact_field:currency_label": "Tekst voor de valuta (mag leeg)",
-        "exact_field:incoterm_label": "Tekst voor de leveringsconditie (mag leeg)",
-        "exact_field:title_word": "Een woord uit de kopregel boven de orderregels, bijvoorbeeld Artikel",
+        "exact_field:date_label": "Datum",
+        "exact_field:supplier_label": "Leverancier",
+        "exact_field:supplier_line": "of op regel",
+        "exact_field:version_label": "Versienummer",
+        "exact_field:currency_label": "Valuta",
+        "exact_field:incoterm_label": "Leveringsconditie",
+        "exact_field:title_word": "Woord uit de kopregel",
         "exact_find": "Kopregel zoeken",
-        "exact_title_found": "Kopregel gevonden. Kies bij elk woord wat er in die kolom staat.",
+        "exact_title_found": "{n} kolommen gevonden. Kies bij elk woord wat er in die kolom staat.",
         "exact_title_missing": "Op de eerste pagina staat geen regel met dit woord.",
         "exact_title_long": "De kopregel heeft meer dan 20 woorden; dat kan dit formulier niet aan.",
         "exact_title_saved_long": ("De opgeslagen kopregel heeft meer dan 20 woorden; dat kan dit formulier niet tonen. De opmaak blijft "
@@ -1739,23 +1766,23 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_meaning:delivery_date": "Leverdatum",
         "exact_meaning:same": "Hoort bij de kolom links ervan",
         "exact_meaning:skip": "Niet nodig",
-        "exact_field:table_end": "De tabel houdt op bij de regel met deze tekst (leeg: tot het eind)",
+        "exact_field:table_end": "Tabel eindigt bij de regel",
         "exact_help:table_end": ("Neem de hele tekst over van de regel direct onder de laatste orderregel, bijvoorbeeld de totaalregel. Een "
                                  "subtotaal per pagina met dezelfde tekst beëindigt de tabel op die pagina."),
-        "exact_field:numbers": "Getallen op de pdf",
-        "exact_numbers:comma": "1.234,50 (komma voor de decimalen)",
-        "exact_numbers:point": "1,234.50 (punt voor de decimalen)",
-        "exact_field:per_piece": "De pdf heeft geen kolom prijs per: elke prijs is per 1 stuk",
+        "exact_field:numbers": "Getallen",
+        "exact_numbers:comma": "1.234,50",
+        "exact_numbers:point": "1,234.50",
+        "exact_field:per_piece": "Elke prijs is per 1 stuk",
         "exact_field:senders": "Afzender van de e-mails met inkooporders uit Exact",
         "exact_help:senders": ("Afzenders waarvan Exact inkooporders stuurt, met een komma ertussen, bijvoorbeeld "
                                "exact@example.com, example.com; andere afzenders gelden als orderbevestiging."),
-        "exact_test": "Testen",
+        "exact_test": "Opnieuw testen",
         "exact_save": "Opmaak opslaan",
         "exact_export_save": "Exportkolommen opslaan",
         "exact_articles_save": "Artikelkolommen opslaan",
         "exact_reading": "Zo leest de assistent het voorbeeld",
-        "exact_read": ("Het voorbeeld is gelezen: {n} orderregels; het totaal is te berekenen: {answer}. Vergelijk de tabel met de "
-                       "inkooporder in Exact. Klopt alles, druk dan op Opmaak opslaan."),
+        "exact_read": ("Het voorbeeld is gelezen: {n} orderregels. Klopt alles met de inkooporder in Exact? Sla dan de opmaak op. Het "
+                       "totaal is te berekenen: {answer}."),
         "exact_yes": "ja",
         "exact_no": "nee",
         "exact_read_what": "Wat",
@@ -1799,10 +1826,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_problem:no_lines": "Geen orderregels gevonden: controleer de kopregel en de kolommen.",
         "exact_problem:no_item_code": "Regel {line}: geen artikelcode gelezen.",
         "exact_problem:no_quantity": "Regel {line}: geen aantal gelezen.",
-        "exact_problem:convention_comma": ("In de kolom {column} staan getallen met een komma voor de decimalen (zoals 12,50): kies "
-                                           "\"1.234,50 (komma voor de decimalen)\"."),
-        "exact_problem:convention_point": ("In de kolom {column} staan getallen met een punt voor de decimalen (zoals 12.50): kies "
-                                           "\"1,234.50 (punt voor de decimalen)\"."),
+        "exact_problem:convention_comma": ("In de kolom {column} staan getallen met een komma voor de decimalen (zoals 12,50): kies bij "
+                                           "Getallen \"1.234,50\"."),
+        "exact_problem:convention_point": ("In de kolom {column} staan getallen met een punt voor de decimalen (zoals 12.50): kies bij "
+                                           "Getallen \"1,234.50\"."),
         "exact_problem:refused": "De assistent kan dit voorbeeld met deze opmaak niet opnemen.",
         "exact_problem:sender": "Dit is geen e-mailadres en geen domein: {text}.",
         "exact_warning:passed": ("Regel {line} van de eerste pagina: na de tekst voor het inkoopordernummer staat geen woord met een cijfer; "
@@ -1817,19 +1844,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_not_saved": "Niet opgeslagen: {problems}",
         "exact_changed": ("Niet opgeslagen: de koppeling is intussen op een andere plek gewijzigd. Open het tabblad Instellingen opnieuw "
                           "en kijk de opmaak na."),
-        "exact_field:po_words": "Woorden waar leveranciers uw inkoopordernummer achter zetten",
+        "exact_field:po_words": "Woorden voor het nummer",
         "exact_help:po_words": "Met een komma ertussen, bijvoorbeeld: Inkooporder, Uw referentie, Uw ordernummer.",
-        "exact_field:po_digits_least": "Een inkoopordernummer heeft minstens zoveel cijfers",
-        "exact_field:po_digits_most": "en hoogstens zoveel cijfers",
+        "exact_field:po_digits_least": "Aantal cijfers, van",
+        "exact_field:po_digits_most": "tot en met",
         "exact_po_number_save": "Nummerherkenning opslaan",
         "exact_problem:po_words": "vul minstens een woord in",
         "exact_problem:po_digits": "een heel getal van 1 tot 20, en het kleinste niet groter dan het grootste",
         "exact_po_number_own": "eigen patroon (in het instellingenbestand)",
-        "exact_numbers_title": "Hoe de assistent het inkoopordernummer op een orderbevestiging vindt",
+        "exact_numbers_title": "Nummerherkenning",
         "exact_number_changed": ("Niet opgeslagen: de nummerherkenning is intussen op een andere plek gewijzigd. Open het tabblad Instellingen "
                                  "opnieuw en kijk de woorden en de cijfers na."),
         "exact_state_waiting": "Zaken die op hun inkooporder wachten: {n}.",
-        "exact_part_export": "2. Inkooporders als export uit Exact (voor de controle voor het bestellen)",
+        "exact_part_export": "Export van orderregels instellen",
         "exact_export_intro": ("Voor het bestellen bestaat de pdf van de inkooporder nog niet. Geef de assistent dan een export van de "
                                "orderregels uit Exact (Excel of csv). Hier stelt u een keer in welke kolom wat bevat."),
         "exact_export_columns": "Kolommen van de export",
@@ -1844,7 +1871,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_export_field:po_number": "Inkoopordernummer (verplicht)",
         "exact_export_field:item_code": "Artikelcode (verplicht)",
         "exact_export_no_column": "(staat niet in het bestand)",
-        "exact_export_help:line_id": "Zonder kolom telt de assistent de regels van elke inkooporder in de volgorde van het bestand.",
+        "exact_export_help:line_id": ("Zonder kolom voor het regelnummer telt de assistent de regels van elke inkooporder in de volgorde "
+                                      "van het bestand."),
         "exact_export_field:numbers": "Getallen die als tekst in het bestand staan",
         "exact_export_field:fill_down": "Het inkoopordernummer staat alleen op de eerste regel van elke inkooporder",
         "exact_export_read": "Gelezen: {orders}; {passed}. {below}",
@@ -1921,7 +1949,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_export_saved": "Opgeslagen.",
         "exact_export_changed": ("Niet opgeslagen: de koppeling is intussen op een andere plek gewijzigd. Open het tabblad Instellingen "
                                  "opnieuw en kijk de kolommen na."),
-        "exact_part_articles": "3. Inkoopprijzen van artikelen als export uit Exact (voor de prijslijst)",
+        "exact_part_articles": "Export van artikelen instellen",
         "exact_articles_intro": ("Kies een voorbeeld van de artikelexport uit Exact en wijs de kolommen aan; ontbreekt een leverancierskolom, "
                                  "dan kiest u die op het tabblad Prijslijst."),
         "exact_articles_sample": "Voorbeeld: een export van artikelen uit Exact",
@@ -1942,10 +1970,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_state_to_enter": "Nog in te voeren in Exact: {n}.",
         "hand_test_mode": "Proefstand: voer deze wijzigingen alleen in het test-Exact in.",
         "hand_tryout": "(proefdocument)",
-        "tryout_title": "Proefdraaien met een inkooporder uit Exact",
+        "tryout_title": "Proefdraaien",
         "tryout_intro": ("Maak hier voor een bekende inkooporder een verzonnen bevestiging of winkelwagen met een gekozen afwijking; "
                          "het proefdocument blijft op deze pc."),
-        "tryout_switch": "Proefstand: de assistent werkt met het test-Exact",
+        "tryout_switch": "Proefstand",
         "tryout_switch_help": ("In de proefstand verstuurt de assistent alleen berichten aan uw eigen adressen (Instellingen, Uw regels). "
                                "Zet u de proefstand uit, dan vervalt dat: elk bericht gaat dan naar het adres dat de instellingen geven."),
         "tryout_saved": "Opgeslagen.",
@@ -2018,21 +2046,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "fail_step:read_document": "het lezen van het document",
         "fail_step:version": "het kiezen van de versie van de inkooporder",
         "fail_step:entered": "het meenemen van wat u in Exact invoerde",
-        "fail_step:match": "het koppelen van de regels van het document aan die van de inkooporder",
-        "fail_step:compare": "het vergelijken van het document met de inkooporder",
+        "fail_step:match": "het koppelen van de regels aan die van de inkooporder",
+        "fail_step:compare": "het vergelijken met de inkooporder",
         "fail_step:route": "het bepalen wat er met de verschillen gebeurt",
-        "fail_step:execute": "het klaarzetten van wijzigingen en het versturen van berichten",
+        "fail_step:execute": "het klaarzetten van wijzigingen en berichten",
         "fail_step:result": "het opslaan van het resultaat",
-        "look:scan": "het is een scan zonder leesbare tekst, en de assistent kon niet zien wat voor document het is",
-        "look:many": "het noemt meer dan één inkooporder, en de assistent kon niet kiezen bij welke het hoort",
-        "look:unsure": "het is een scan, en het nummer van de inkooporder dat de assistent las staat er zonder een artikelcode van die order",
-        "look:supplier": ("het is een scan, en de inkooporder die de assistent las is van een andere leverancier dan de leverancier van het "
-                          "adres waarvandaan het is verstuurd"),
-        "look:unfirm": ("het is een scan, en het nummer van de inkooporder dat de assistent las is niet zeker: de regel is slecht gelezen, of een andere "
-                        "order waarvan het nummer één cijfer afwijkt heeft ook een artikelcode van deze pagina"),
-        "look:pages": "te veel gescande pagina's om te lezen",
-        "look:stuck": "het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van de assistent",
-        "look:other": "de assistent kon het niet plaatsen",
+        "look:scan": "dit is een scan zonder leesbare tekst",
+        "look:many": "dit document noemt meer dan één inkooporder",
+        "look:unsure": "op deze scan staat geen artikelcode van de inkooporder die de assistent las",
+        "look:supplier": "de inkooporder op deze scan is van een andere leverancier dan de afzender",
+        "look:unfirm": "het nummer van de inkooporder op deze scan is niet zeker gelezen",
+        "look:pages": "deze scan heeft te veel pagina's om te lezen",
+        "look:stuck": "de assistent kan dit bestand niet lezen; het staat nog in zijn map",
+        "look:other": "de assistent kon dit document niet plaatsen",
         "field:price": "Prijs",
         "field:quantity": "Aantal",
         "field:unit": "Eenheid",
@@ -2139,13 +2165,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:safety_mode": ("Aan: de assistent sluit een zaak alleen zelf af als hij elke waarde die hij gebruikt terugvindt op de regel van "
                                       "de bevestiging zelf. Lukt dat niet, dan komt de zaak naar u, met de reden per regel. Uit: zoals hierboven."),
         "note_header": "Let op: dit staat ook op de bevestiging, buiten de regels:",
-        "note_kind:instruction": "Tekst gericht aan een programma dat het document leest", "note_kind:bank": "Bankgegevens op de bevestiging",
+        "note_kind:instruction": "Zin voor een programma",
+        "note_do:bank_other": "Bel de leverancier op een bekend nummer voor u betaalt.",
+        "note_do:freight": "Voeg ze zelf toe in Exact als ze voor deze order gelden.",
+        "note_more": "Nog {n} op de bevestiging", "note_kind:bank": "Bankgegevens op de bevestiging",
         "note_kind:surcharge": "Toeslag of kosten buiten de regels", "note_kind:minimum": "Minimale orderwaarde of afname",
         "note_kind:price_not_binding": "Prijzen onder voorbehoud", "note_kind:payment": "Vooruitbetaling op de bevestiging",
         "note_kind:address": "Leveradres op de bevestiging", "note_kind:partial": "Levering onder voorbehoud",
-        "note_kind:freight": "Buiten de regels staan vracht- of verpakkingskosten. Voeg ze zelf toe in Exact als ze voor deze order gelden.",
-        "note_kind:bank_other": ("Een ander rekeningnummer dan op eerdere bevestigingen van deze leverancier. "
-                                 "Bel de leverancier op een bekend nummer voor u betaalt."),
+        "note_kind:freight": "Vracht of verpakking buiten de regels",
+        "note_kind:bank_other": "Ander rekeningnummer dan eerder",
         "settings_field:confirmation_notes": "Zinnen buiten de regels tonen (toeslag, voorbehoud, ander rekeningnummer)",
         "settings_help:confirmation_notes": ("Aan: de assistent toont zinnen van de bevestiging die buiten de regels staan en nieuw zijn voor deze "
                                              "leverancier. Ze sluiten en openen geen zaak. Uit: de assistent leest ze niet."),
@@ -2247,15 +2275,12 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: rail
-        "rail_state:connected": "Verbonden",
-        "rail_state:not_connected": "Niet verbonden",
+        "rail_state:connected": "Gekoppeld",
+        "rail_state:not_connected": "Nog niet verbonden",
         "rail_state:lapsed": "Aanmelding verlopen",
         "rail_state:watched_folder": "Bewaakte map",
         "rail_state:set": "Ingesteld",
-        "rail_state:partly": "{set} van {total} ingesteld",
         "rail_state:not_set": "Nog niet ingesteld",
-        "rail_state:running": "Loopt",
-        "rail_state:stopped": "Staat stil",
         "rail_state:unknown": "Onbekend",
         "rail_group:daily": "Dagelijks",
         "rail_group:setup": "Inrichting",
@@ -2267,7 +2292,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: rules
-        "settings_short:price_pct": "De assistent wijzigt de prijs binnen dit percentage en het bedrag hieronder.",
+        "settings_short:price_pct": "De assistent wijzigt de prijs binnen dit percentage en het bedrag ernaast.",
         "settings_short:price_abs": "Het verschil per stuk maal het aantal. Daarboven komt het naar u.",
         "settings_short:lead_time_tolerance_days": "Een latere leverdatum binnen deze marge neemt de assistent over.",
         "settings_short:first_cases_review": "Tot zoveel zaken zijn afgesloten, komt elke zaak naar u (0: uit).",
@@ -2293,18 +2318,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_field:sender_as_supplier_address": "Geen e-mailadres bij de leverancier? Vraag de afzender van de e-mail",
         "settings_help:sender_as_supplier_address": "Aan: heeft een leverancier geen e-mailadres onder Leveranciers, dan gaat een vraag naar het adres waar de e-mail met de bevestiging vandaan kwam (het antwoordadres van die e-mail, anders de afzender). Een adres onder Leveranciers gaat altijd voor. Een e-mail die u zelf hebt doorgestuurd telt niet, en een bevestiging die niet per e-mail kwam heeft geen afzender: dan komt de zaak naar u, zoals nu. Het adres geldt alleen voor die ene zaak.",
         "settings_short:sender_as_supplier_address": "Aan: zonder adres gaat de vraag naar de afzender van de e-mail.",
-        "settings_supplier_incoterm": "Leveringsconditie (Incoterm) mag ontbreken: geen vraag",
-        "settings_supplier_price": "Prijsverschil altijd overnemen (bijvoorbeeld een dienstverlener)",
+        "settings_supplier_incoterm": "Zonder Incoterm",
+        "settings_supplier_price": "Prijs altijd overnemen",
         "settings_supplier_column:rules": "Niet naar u",
         "suppliers_rule:incoterm": "Incoterm",
         "suppliers_rule:price": "Prijs",
         "rules_on": "aan",
         "rules_off": "uit",
-        "rules_unit:percent": "%",
-        "rules_unit:euro": "euro",
-        "rules_unit:days": "dagen",
-        "rules_unit:cases": "zaken",
-        "rules_unit:working-days": "werkdagen",
 
 
 
@@ -2323,6 +2343,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "suppliers_day": "dag",
         "suppliers_days": "dagen",
         "suppliers_column:lead_time": "Levertijd",
+        "suppliers_column:language": "Taal",
         "suppliers_new_title": "Nieuwe leverancier",
         "suppliers_remove_question": "{name} verwijderen? Alles wat voor deze leverancier is ingesteld, vervalt. Dit kan niet ongedaan worden gemaakt.",
         "suppliers_remove_yes": "Verwijderen",
@@ -2340,7 +2361,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "mailbox_send:auto": "Automatisch",
         "mailbox_send:file": "Niets verzenden",
         "mailbox_send:smtp": "Via de SMTP-server",
-        "mailbox_send:microsoft": "Via het postvak van de aanmelding",
+        "mailbox_send:microsoft": "Via het postvak",
         "mailbox_read:parser": "Zonder AI",
         "mailbox_read:llm": "Met Copilot",
         "mailbox_read:azure_openai": "Met Azure OpenAI",
@@ -2371,79 +2392,79 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: exact
-        "exactview:setup": "Inrichting",
-        "exactview:row:po": "1. Inkooporders per e-mail (pdf)",
+        "exactview:row:po": "Inkooporders per e-mail (pdf)",
         "exactview:row:numbers": "Nummerherkenning",
-        "exactview:row:export": "2. Export van orderregels",
-        "exactview:row:articles": "3. Export van artikelen",
-        "exactview:row:tryout": "Proefstand",
+        "exactview:row:export": "Export van orderregels",
+        "exactview:row:articles": "Export van artikelen",
         "exactview:open:set": "Instellen",
         "exactview:open:change": "Wijzigen",
         "exactview:open:tryout": "Proefdraaien",
-        "exactview:mode:on": "Aan",
-        "exactview:mode:off": "Uit",
         "exactview:steps": "Stappen van dit deel",
         "exactview:step:1": "Voorbeeld kiezen",
         "exactview:step:2": "Kolommen aanwijzen",
         "exactview:step:3": "Testen en opslaan",
-        "exactview:next": "Volgende stap",
-        "exactview:previous": "Vorige stap",
-        "exactview:short:label": "De tekst die op de pdf direct voor de waarde staat.",
-        "exactview:short:table_end": "De hele tekst van de regel direct onder de laatste orderregel.",
-        "exactview:short:senders": "Adressen of domeinen met een komma ertussen; andere afzenders gelden als orderbevestiging.",
+        "exactview:next": "Volgende: {step}",
+        "exactview:previous": "Vorige",
 
 
 
 
 
         # settings redesign: state
-        "assistant_lead": "Wat de assistent nu doet en of alles nog werkt. Hier stelt u niets in.",
+        "assistant_lead": "Of alles nog werkt, en wie u helpt.",
         "assistant_row:pass": "Laatste ronde",
         "assistant_row:launcher": "De starter",
-        "assistant_row:stop": "STOP-bestand",
         "assistant_row:waiting": "Wachten op {service}",
         "assistant_row:store": "Beveiligde opslag",
         "assistant_word:no_pass": "Nog geen ronde",
         "assistant_word:launcher_on": "Draait",
         "assistant_word:launcher_off": "Draait niet",
         "assistant_word:given_up": "Gestopt na fouten",
-        "assistant_word:stop": "Aanwezig",
         "assistant_word:orders_one": "1 inkooporder",
         "assistant_word:orders_many": "{n} inkooporders",
         "assistant_word:store": "Geweigerd",
-        "assistant_detail:launcher_one": "sinds {since} · de assistent is 1 keer gestart",
-        "assistant_detail:launcher_many": "sinds {since} · de assistent is {n} keer gestart",
+        "assistant_detail:launcher_one": "Sinds {since}. De assistent is 1 keer gestart.",
+        "assistant_detail:launcher_many": "Sinds {since}. De assistent is {n} keer gestart.",
         "assistant_detail:launcher_off": "De assistent is met de hand gestart, of staat stil.",
-        "assistant_detail:orders": "inkooporder {orders}",
+        "assistant_detail:orders": "Inkooporder {orders}.",
 
 
 
 
 
-        # the tab Overzicht (aid/review/overview.py, aid/review/overview_tab.py): "overview_tab" is its label, "overview_open_*" and
+        # the tab Overzicht (aid/review/overview.py, overview_page.py and overview_tab.py): "overview_tab" is its label, "overview_group:*",
+        # "overview_row:*" and "overview_about:*" the groups, the rows and the second lines of the list at its left, "overview_open_*" and
         # "overview_changed_*" the title, the sentence that counts and the quiet line of each of its two lists, "overview_column:<column>"
-        # a head of their tables, "overview_out_*" the parts of the sentence under a list (what it leaves out or does not judge yet),
-        # "overview_delivery_*" the words beside a first delivery that has passed or is near, and "overview_copy*" the words of the copy
+        # a head of their tables, "overview_out_*" the lines under a list (what it does not judge yet, what could not be read),
+        # "overview_delivery_*" the words under a first delivery that has passed or is near, and "overview_copy*" the words of the copy
         # button of an order number.
         "overview_tab": "Overzicht",
         "overview_tab_count": "Overzicht ({n})",
+        "overview_group:orders": "Inkooporders",
+        "overview_group:figures": "Cijfers",
+        "overview_row:habits": "Voorstellen",
+        "overview_about:habits": "Vaste regels",
+        "overview_row:activity": "Per week of maand",
+        "overview_row:suppliers": "Per leverancier",
         "overview_intro": "De assistent en de knoppen hier versturen niets: u verstuurt elk bericht zelf.",
         "overview_loading": "Even geduld, de lijst wordt gelezen.",
         "overview_failed": "Dit deel kon niet worden gelezen ({code}). De rest van het overzicht staat er gewoon.",
         "overview_workdays_one": "{n} werkdag",
         "overview_workdays_many": "{n} werkdagen",
-        "overview_open_title": "Orders zonder bevestiging",
-        "overview_open_count_one": "1 order wacht al langer dan {days} op een bevestiging.",
-        "overview_open_count_many": "{n} orders wachten al langer dan {days} op een bevestiging.",
+        "overview_open_title": "Zonder bevestiging",
+        "overview_about:open": "Langer dan {days}",
+        "overview_open_count_one": "1 order wacht langer dan {days}.",
+        "overview_open_count_many": "{n} orders wachten langer dan {days}.",
         "overview_open_none": "Geen order wacht langer dan {days} op een bevestiging.",
-        "overview_open_unknown_one": "Van 1 order zonder bevestiging is niet bekend wanneer hij is verstuurd.",
-        "overview_open_unknown_many": "Van {n} orders zonder bevestiging is niet bekend wanneer ze zijn verstuurd.",
+        "overview_open_unknown_one": "Van 1 order is niet bekend wanneer hij is verstuurd.",
+        "overview_open_unknown_many": "Van {n} orders is niet bekend wanneer ze zijn verstuurd.",
         "overview_day_unknown": "onbekend (ingelezen op {day})",
-        "overview_changed_title": "Orders die na hun bevestiging veranderden",
+        "overview_changed_title": "Veranderd na bevestiging",
+        "overview_about:changed": "Nog niet gezien",
         "overview_changed_count_one": "1 order is veranderd nadat de leverancier hem bevestigde.",
         "overview_changed_count_many": "{n} orders zijn veranderd nadat de leverancier ze bevestigde.",
         "overview_changed_none": "Geen bevestigde order is daarna veranderd.",
-        "overview_column:order": "Order",
+        "overview_column:order": "Inkooporder",
         "overview_column:supplier": "Leverancier",
         "overview_column:sent": "Verstuurd op",
         "overview_column:waits": "Wacht",
@@ -2460,33 +2481,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_asked": "herinnerd op {day}",
         # an order that a document names which is no case of it (OpenOrder.named): where it stands, and why there is no reminder
         "overview_named:case": "staat op het document van zaak {case}",
-        "overview_named:waiting": "het document wacht onder Zelf bekijken",
+        "overview_named:waiting": "het document wacht bij Beoordelen",
         "overview_named:looked": "stond op een document dat u zelf hebt bekeken",
         "overview_named_why:case": ("Er is geen herinnering: het document van zaak {case} noemt deze order. Bevestigt dat document de order, "
                                     "druk dan op Geen bevestiging nodig."),
-        "overview_named_why:waiting": ("Er is geen herinnering: een document dat onder Zelf bekijken wacht, noemt deze order. Bevestigt het de "
-                                       "order, druk dan op Geen bevestiging nodig."),
+        "overview_named_why:waiting": ("Er is geen herinnering: een document dat bij Beoordelen onder Zonder inkooporder wacht, noemt deze order. "
+                                       "Bevestigt het de order, druk dan op Geen bevestiging nodig."),
         "overview_named_why:looked": ("Er is geen herinnering: een document dat u zelf hebt bekeken, noemt deze order. Bevestigt het de order, "
                                       "druk dan op Geen bevestiging nodig."),
-        "overview_out": "Niet in de lijst: {what}.",
-        "overview_and": "en",
-        "overview_out_left_one": "1 order die u hebt weggelaten",
-        "overview_out_left_many": "{n} orders die u hebt weggelaten",
-        "overview_out_not_yet_one": "1 order die nog niet lang genoeg wacht",
-        "overview_out_not_yet_many": "{n} orders die nog niet lang genoeg wachten",
-        "overview_out_seen_one": "1 order waarvan u de wijziging hebt gezien",
-        "overview_out_seen_many": "{n} orders waarvan u de wijziging hebt gezien",
-        "overview_out_skipped_one": "1 map of bestand dat niet kon worden gelezen",
-        "overview_out_skipped_many": "{n} mappen of bestanden die niet konden worden gelezen",
-        "overview_cut": "De eerste {shown} van {n} orders staan hier. Laat oude orders weg met de datum hieronder.",
+        "overview_out_not_yet_one": "1 order wacht nog niet lang genoeg.",
+        "overview_out_not_yet_many": "{n} orders wachten nog niet lang genoeg.",
+        "overview_out_skipped_one": "1 map of bestand kon niet worden gelezen en telt niet mee.",
+        "overview_out_skipped_many": "{n} mappen of bestanden konden niet worden gelezen en tellen niet mee.",
+        "overview_cut": "De eerste {shown} van {n} orders staan hier. Druk op Oude orders weglaten om de lijst korter te maken.",
         "overview_copy": "Kopieer {text}, inkoopordernummer",
         "overview_copied": "Gekopieerd: {text}",
         "overview_copy_failed": "Kopiëren is niet gelukt. Selecteer de tekst en kopieer hem zelf.",
-        "overview_copy_done": "Gekopieerd",
-        "overview_copy_not_done": "Niet gekopieerd",
-        # an open line: "overview_row_*" name the button that opens or closes it, "overview_lang*" the choice of the language of the message,
-        # "overview_no_*" and "overview_bad_address" say why a message has no link to Outlook, "overview_said_*" answer a press
-        "overview_column:open": "Openen",
+        # an open line and its panel: "overview_row_*" name the button that opens or closes it, "overview_lang*" the choice of the language of
+        # the message, "overview_no_*" and "overview_bad_address" say why a message has no link to Outlook, "overview_card_*" are the title
+        # and the first line of the panel, "overview_said_*" answer a press; "overview_show:*", "overview_left_*" and "overview_seen_*" are the
+        # switch above a list and what stands on its other side
         "overview_row_open": "Openen: inkooporder {po}",
         "overview_row_close": "Sluiten: inkooporder {po}",
         "overview_lang_title": "Taal van het bericht",
@@ -2499,35 +2513,53 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_label_subject": "het onderwerp",
         "overview_label_text": "de tekst",
         "overview_outlook": "Openen in Outlook",
-        "overview_no_address": "Het e-mailadres van deze leverancier is niet bekend. U stelt het in bij Instellingen, onder Leveranciers.",
-        "overview_bad_address": "Het e-mailadres van deze leverancier ({address}) is niet bruikbaar. U verbetert het bij Instellingen, onder Leveranciers.",
+        "overview_no_address": "Het e-mailadres van deze leverancier is niet bekend.",
+        "overview_bad_address": "Het e-mailadres van deze leverancier ({address}) is niet bruikbaar.",
         "overview_no_supplier": "De leverancier van deze order is niet bekend, dus ook zijn e-mailadres niet. U kopieert de tekst en verstuurt hem zelf.",
-        "overview_too_long": "De tekst is te lang voor de koppeling. Kopieer hem hieronder en plak hem in de e-mail.",
+        "overview_too_long": "De tekst is te lang voor de koppeling. Kopieer hem en plak hem in de e-mail.",
+        "overview_go_suppliers": "Leveranciers openen",
+        "overview_you_send": "U verstuurt het bericht zelf.",
+        "overview_message": "Bericht aan de leverancier",
+        "overview_text": "Tekst bekijken",
+        "overview_card_mail": "Herinnering voor {po}",
+        "overview_card_no_mail": "Inkooporder {po}",
+        "overview_card_changes": "Wijzigingen in {po}",
+        "overview_card_sent": "{supplier}, verstuurd op {day}",
+        "overview_card_read": "{supplier}, dag van versturen onbekend, ingelezen op {day}",
+        "overview_card_changed": "{supplier}, bevestigd op {compared}, veranderd op {day} ({print})",
+        "overview_card_older": "{supplier}, bevestigd op {compared} voor versie {version}, veranderd op {day} ({print})",
         "overview_sent": "Ik heb deze verstuurd",
         "overview_not_needed": "Geen bevestiging nodig",
         "overview_back": "Weer tonen",
-        "overview_left_title": "Door u weggelaten ({n})",
+        "overview_shows": "Welke orders",
+        "overview_show:list": "In de lijst",
+        "overview_show:left": "Weggelaten",
+        "overview_show:new": "Nieuw",
+        "overview_left_link": "Oude orders weglaten",
+        "overview_left_state": "Deze orders staan niet meer in de lijst, omdat u dat koos.",
+        "overview_left_none": "U hebt geen orders weggelaten.",
+        "overview_left_by_day_one": "1 order van vóór de datum staat hier niet apart.",
+        "overview_left_by_day_many": "{n} orders van vóór de datum staan hier niet apart.",
         "overview_said_asked": "Genoteerd: u hebt de leverancier van inkooporder {po} op {day} herinnerd.",
-        "overview_said_not_needed": "Inkooporder {po} staat niet meer in de lijst. U vindt hem terug onder Door u weggelaten.",
+        "overview_said_not_needed": "Inkooporder {po} staat niet meer in de lijst. U vindt hem terug onder Weggelaten.",
         "overview_said_back": "Inkooporder {po} staat weer in de lijst.",
         "overview_said_gone": "Deze order staat niet meer in de lijst. De lijst is opnieuw gelezen.",
-        "overview_changed_lead": "Sinds uw bevestiging is veranderd (versie {version} van {day}):",
-        "overview_changed_lead_export": "Sinds uw bevestiging is veranderd (export van {day}):",
-        "overview_older_lead": "De bevestiging was voor versie {compared}; nu geldt versie {version} van {day}:",
-        "overview_older_lead_export": "De bevestiging was voor versie {compared}; de export van {day} wijkt daarvan af:",
         "overview_export": "export",
         "overview_changed_no_mail": "Voor de leverancier is er geen bericht. Kijk of de regel geleverd of vervallen is.",
         "overview_seen": "Gezien",
-        "overview_seen_title": "Gezien ({n})",
+        "overview_seen_state": "U hebt gezien wat er in deze orders veranderde. Bij een nieuwe versie komen ze terug in de lijst.",
+        "overview_seen_none": "U hebt nog bij geen order Gezien gedrukt.",
         "overview_said_seen": "Genoteerd: u hebt de wijziging van inkooporder {po} gezien. De order blijft uit de lijst tot er een nieuwe versie komt.",
         "overview_said_changed_again": "Inkooporder {po} is intussen opnieuw veranderd. Bekijk de nieuwe wijzigingen en druk dan op Gezien.",
-        # the fold that leaves out every order sent before a day ("overview_all_*")
+        # the line that leaves out every order sent before a day ("overview_all_*")
         "overview_all_title": "Oude orders in één keer weglaten",
         "overview_all_help": ("Kies de eerste dag die u nog wilt zien. Orders die voor die dag zijn verstuurd, worden niet meer getoond. "
                               "U kunt dit terugdraaien."),
-        "overview_all_day": "Datum",
+        "overview_all_day": "Alles van vóór deze datum niet meer tonen",
         "overview_all_placeholder": "dd-mm-jjjj",
-        "overview_all_go": "Alles van vóór deze datum niet meer tonen",
+        "overview_all_go": "Weglaten",
+        "overview_all_before": "Alles van vóór",
+        "overview_all_after": "niet meer tonen",
         "overview_all_now": "Nu weggelaten: alles van vóór {day}.",
         "overview_all_back": "Alles weer tonen",
         "overview_all_done": "Gedaan.",
@@ -2536,33 +2568,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_all_empty": "Vul eerst een datum in, bijvoorbeeld {example}.",
         "overview_all_unreadable": "Deze datum kan ik niet lezen. Typ hem zo: {example}.",
         "overview_all_future": "Kies een datum van vandaag of eerder.",
-        # "overview_find_*": the finder of a case above the two lists and its case file (aid/review/overview_find.py)
-        "overview_find_title": "Een zaak terugvinden",
-        "overview_find_placeholder": "Order, leverancier, artikel of bestandsnaam",
+        # "overview_find_*": the finder of a case at the top of the list and its case file (aid/review/overview_find.py)
+        "overview_find_field": "Zoeken op inkooporder, leverancier, artikel of bestandsnaam",
+        "overview_find_placeholder": "Zaak terugvinden",
         "overview_find_period": "Periode",
-        "overview_find_month": "laatste 30 dagen",
-        "overview_find_year": "laatste 12 maanden",
-        "overview_find_all": "alles",
+        "overview_find_month": "30 dagen",
+        "overview_find_year": "12 maanden",
+        "overview_find_all": "Alles",
         "overview_find_go": "Zoeken",
         "overview_find_searching": "Bezig met zoeken...",
         "overview_find_reading": "Even geduld, het dossier wordt gelezen.",
-        "overview_find_close": "Sluiten",
-        "overview_find_close_results": "Resultaten sluiten",
-        "overview_find_review": "Openen op het tabblad {tab}",
-        "overview_find_gone": "Deze zaak staat niet meer op het tabblad {tab}.",
+        "overview_find_review": "Openen bij {tab}",
+        "overview_find_gone": "Deze zaak staat niet meer bij {tab}.",
         "overview_find_documents": "Documenten bekijken",
         "overview_find_drawing": "Even geduld, de pagina's worden getekend.",
         "overview_find_unshown": "{name} kon niet worden getoond ({code}).",
         "overview_habits_gone": "Dit voorstel is er niet meer.",               # the suggestions (aid/review/overview_habits.py)
-        # "overview_figures_*": the words of the folds of the figures (aid/review/overview_figures.py)
+        "overview_habits_state": "U koos hier steeds hetzelfde. De assistent kan het voortaan zelf doen.",
+        # "overview_figures_*": the words of the two views of the figures (aid/review/overview_figures.py)
         "overview_figures_by": "Per week of per maand",
         "overview_figures_loading": "Even geduld, de cijfers worden gelezen.",
-        "overview_figures_more": "Toon alles",
-        "overview_figures_save": "Bewaar als bestand (voor Excel)",
+        "overview_figures_more:week": "Toon alle {n} weken",
+        "overview_figures_more:month": "Toon alle {n} maanden",
+        "overview_figures_state:week": "Zaken naar de week waarin ze binnenkwamen, en hoe ze er nu voor staan.",
+        "overview_figures_state:month": "Zaken naar de maand waarin ze binnenkwamen, en hoe ze er nu voor staan.",
+        "overview_figures_save": "Bewaren voor Excel",
         "overview_figures_saved": "Opgeslagen in de map {folder}.",
         "overview_figures_download": "Download {name}",
         "overview_figures_from": "Van",
-        "overview_figures_to": "Tot en met",
+        "overview_figures_to": "tot en met",
         "overview_figures_supplier": "Leverancier",
         "overview_figures_all": "alle leveranciers",
         "overview_figures_show": "Tonen",
@@ -2601,8 +2635,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                        "niets verstuurd en niets bevestigd."),
         "effect_doubt_resend": ("Bij afsluiten verstuurt de assistent het bericht aan {to} ({subject}) nu één keer. Er wordt niets "
                                 "bevestigd."),
-        "review_source": "Bron",
-        "review_evidence": "Toon op documenten",
+        "review_evidence": "Toon",
         "review_evidence_point": "Toon op documenten voor punt {n}",
         "review_return_point": "Terug naar punt {n}",
         "review_next_point": "Volgend open punt",
@@ -2637,7 +2670,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "help_address_conflict": "Er is intussen een ander adres van {supplier} opgeslagen: {address}; niets gewijzigd.",
         "help_unavailable": "Dit kan hier niet worden opgeslagen.",
         "review_case_line": "{items} · binnengekomen {time}",
-        "review_list_line": "{items} · {time}",
+        "review_case_came": "Binnengekomen {time}",
         "review_list_gone": "Niet meer op de lijst",
 
 
@@ -2656,17 +2689,22 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # Find a case again (aid/review/finder.py and aid/review/dossier.py), one block of their own. The finder: "find_column:<column>" heads
-        # a column of the list of the cases a search found ("day", "order", "file", "state"), "find_in" says where it found a case and
-        # "find_in:<kind>" names each of the four things it looks in (KINDS of the finder), "find_state:replaced" is the one state of a case
-        # that the page's own list has no word for, "find_mark:<mark>" the mark of a try-out and of a cart, "find_open" the words of a case
-        # that the page has open (its {tab} the name of the tab "Beoordelen"), "find_order" and "find_order_supplier" the name of a case,
-        # "find_more_*" and "find_unread_*" the lines under the list, and "find_none" the sentence in the place of a list without a case.
+        # a column of the list of the cases a search found ("order", "supplier", "day", "file", "state"), "find_in" says where it found a case
+        # and "find_in:<kind>" names each of the four things it looks in (KINDS of the finder), "find_state:replaced" is the one state of a
+        # case that the page's own list has no word for, "find_mark:<mark>" the mark of a try-out and of a cart, "find_order" the name of a
+        # case, "find_count_*" and "find_with" the line above the list, "find_looked", "find_more_*" and "find_unread_*" the lines under it,
+        # and "find_none" the sentence in the place of a list without a case.
         "find_aria": "Gevonden zaken",
-        "find_column:day": "Dag",
+        "find_column:day": "Datum",
         "find_column:order": "Inkooporder",
+        "find_column:supplier": "Leverancier",
         "find_column:file": "Bestand",
         "find_column:state": "Stand",
         "find_none": "Er is geen zaak gevonden.",
+        "find_count_one": "1 zaak",
+        "find_count_many": "{n} zaken",
+        "find_with": "met {text}",
+        "find_looked": "Gezocht op inkooporder, leverancier, artikel en bestandsnaam.",
         "find_more_one": "Er is nog 1 zaak die ook past. Zoek preciezer om haar te zien.",
         "find_more_many": "Er zijn nog {n} zaken die ook passen. Zoek preciezer om ze te zien.",
         "find_unread_one": "1 map kon niet worden gelezen en staat niet in deze lijst.",
@@ -2679,28 +2717,24 @@ STRINGS: dict[str, dict[str, str]] = {
         "find_state:replaced": "Vervangen door een nieuwe zaak",
         "find_mark:tryout": "(proefdocument)",
         "find_mark:cart": "(voorcontrole)",
-        "find_open": "Open op het tabblad {tab}",
         "find_order": "Inkooporder {po}",
-        "find_order_supplier": "Inkooporder {po} ({supplier})",
         "find_unknown_po": "onbekend",
-        # The case file (aid/review/dossier.py): "dossier_came" says when a case came and "dossier_how:<how>" how, "dossier_now" how it stands
-        # (with the page's own words of the state), "dossier_tryout" and "dossier_replaced*" what the case is when it is a try-out or was
-        # replaced; "dossier_part:<part>" is the heading of a part, "dossier_all_within" and "dossier_auto:<kind>" say why the aid closed a case
-        # itself, "dossier_values:<which>", "dossier_line" and "dossier_at_line" tell the values and the lines of a reason, "dossier_failed*"
-        # why a case failed, and "dossier_unreadable*" the one line of a part, or of a whole case, that cannot be read.
+        # The case file (aid/review/dossier.py): "dossier_when" says when a case came and "dossier_how:<how>" how, "dossier_tryout" and
+        # "dossier_replaced*" what the case is when it is a try-out or was replaced; "dossier_part:<part>" is the heading of a part,
+        # "dossier_all_within" and "dossier_auto:<kind>" say why the aid closed a case itself, "dossier_values:<which>", "dossier_line" and
+        # "dossier_at_line" tell the values and the lines of a reason, "dossier_failed*" why a case failed, and "dossier_unreadable*" the one
+        # line of a part, or of a whole case, that cannot be read.
         # "dossier_cart:<key>" takes the place of <key> in the case file of a cart, which no supplier confirmed.
-        "dossier_came": "Binnengekomen op {day} om {time}.",
+        "dossier_when": "{day} om {time}",
         "dossier_how:mailbox": "Het kwam binnen via het postvak.",
         "dossier_how:folder": "Het kwam binnen via de map die de assistent bewaakt.",
         "dossier_how:hand": "U hebt het document zelf bij deze inkooporder gezet.",
         "dossier_how:again": "U hebt de zaak zelf opnieuw laten controleren.",
         "dossier_how:recheck": "De assistent controleerde de zaak opnieuw, omdat de inkooporder inmiddels binnen was.",
         "dossier_how:capture": "Het kwam binnen via de voorcontrole in de browser.",
-        "dossier_now": "Stand nu: {state}.",
         "dossier_compared": "Vergeleken met versie {version} van de inkooporder.",
         "dossier_tryout": "Dit is een proefdocument.",
         "dossier_replaced": "Op {day} om {time} is deze zaak vervangen door een nieuwe zaak.",
-        "dossier_replaced_undated": "Deze zaak is vervangen door een nieuwe zaak.",
         "dossier_replaced_by": "De nieuwe zaak kwam binnen op {day} om {time}.",
         "dossier_part:why_review": "Waarom het naar u kwam",
         "dossier_part:why_auto": "Waarom de assistent het zelf afsloot",
@@ -2886,34 +2920,23 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # round 2: compact
-        "compact_group:handle": "Wat de assistent zelf mag afhandelen",
-        "compact_group:messages": "Vragen, berichten en fiattering",
-        "compact_group:digest": "Dagoverzicht, taal en uiterlijk",
-        "compact_from": "vanaf",
+        "compact_group:handle": "Zelf afhandelen",
+        "compact_group:messages": "Vragen en fiattering",
+        "compact_group:digest": "Dagoverzicht en uiterlijk",
         "compact_close": "Sluiten",
-        "compact_open": "Openen",
-        "compact_state:done": "Klaar",
-        "compact_state:attention": "Nog te doen",
-        "compact_state:problem": "Probleem",
-        "compact_state:info": "Niet nodig",
-        "compact_mail_intro": "Met een Microsoft-aanmelding leest de assistent zelf een map van het postvak.",
-        "compact_exact_intro": "De assistent leest wat Exact levert; zonder verbinding verandert hij niets.",
-        "compact_look": "Alleen in deze browser.",
-        "compact_time": "Komt met de eerste ronde van de assistent daarna.",
 
 
 
 
 
         # round 2: other
-        # Task 5 of round 2, the other tabs: "other_column:<column>" a head of the table of "In Exact invoeren" (aid/review/hand_list.py,
-        # table_rows), "other_field:<kind>" the field a change of that kind changes, "other_article" the order cell of an article price,
+        # Task 5 of round 2, the other tabs: "other_column:<column>" a head of a table of "In Exact invoeren" (aid/review/enter.py),
+        # "other_field:<kind>" the field a change of that kind changes, "other_article" the order cell of an article price,
         # "other_back" the mark of a put-back, "other_back_before" the new value of an article price put back to the price before it,
         # "other_remove_line" the new value of a new line that is taken off the order again,
-        # "other_ticked" and "other_tick_all" the words of the tick-all, "other_drop" and "other_drop_types" (with
+        # "other_tick_all" the name of the box that ticks all, "other_drop" and "other_drop_types" (with
         # "other_drop_types_export" while the export's columns are set) the words of the drop zone of "Bestanden", "other_setup" the
         # button beside the notice of "Prijslijst" that opens part 3 of Koppeling met Exact.
-        "other_column:tick": "Aanvinken",
         "other_column:order": "Inkooporder",
         "other_column:supplier": "Leverancier",
         "other_column:line": "Regel",
@@ -2930,7 +2953,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_article": "Artikelprijs",
         "other_back": "Terugzetten",
         "other_back_before": "prijs van daarvoor",
-        "other_ticked": "{n} van {m} aangevinkt",
         "other_tick_all": "Alles aanvinken",
         "other_drop": "Sleep een bestand hierheen of klik om te kiezen",
         "other_drop_types": "pdf, png of e-mail (.eml), één bestand",
@@ -2941,11 +2963,673 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_column:date": "Datum",
         "other_column:file": "Bestand",
         "other_column:note": "Opmerking",
+
+
+
+
+
+        # round 3: settings
+        # the seven sections of the settings and the list that opens them (aid/review/rail.py)
+        "settings_section:reading": "Documenten lezen",
+        "act:reading": "Documenten lezen openen",
+        "rail_state:signed_out": "Niet aangemeld",
+        "rail_state:not_read": "Niet gelezen",
+        "rail_state:orders_not_read": "Map niet gelezen",
+        "rail_state:reading_down": "{service} werkt niet",
+        "rail_state:no_key": "Sleutel ontbreekt",
+        "rail_state:unsent_one": "1 vraag niet verstuurd",
+        "rail_state:unsent": "{n} vragen niet verstuurd",
+        "rail_state:to_set": "Nog {n} in te stellen",
+        "rail_state:unsaved": "{n} niet opgeslagen",
+        # "Postvak": how mail comes in and goes out, and the page "Koppelen" (aid/review/mail_ai.py)
+        "mailview:in": "Binnenkomen",
+        "mailview:watched_say": "Ook wat u op Bestanden geeft, komt hier binnen.",
+        "mailview:microsoft": "Microsoft-postvak",
+        "mailview:reads": "De assistent leest de map {folder} van {mailbox}.",
+        "mailview:reads_own": "De assistent leest de map {folder}.",
+        "mailview:reads_not": "De assistent leest dan zelf een map van het postvak.",
+        "mailview:orders": "Inkooporders komen uit de map {folder}.",
+        "mailview:unlinked": "Niet gekoppeld",
+        "mailview:link": "Koppelen",
+        "mailview:again": "Opnieuw aanmelden",
+        "mailview:connect": "Microsoft-postvak koppelen",
+        "mailview:connect_lead": "Daarna leest de assistent zelf een map van het postvak.",
+        "mailview:state:signed_out": "De assistent kan de map niet lezen: er is niemand aangemeld.",
+        "mailview:state:store": ("Aanmelden bij Microsoft kan niet: de beveiligde opslag op deze pc is geweigerd. Bij het "
+                                 "Microsoft-postvak, stap 2, staat waarom."),
+        "mailview:out:microsoft": "Berichten gaan weg via het postvak.",
+        "mailview:out:smtp": "Berichten gaan weg via de SMTP-server.",
+        "mailview:out:file": "Berichten blijven als bestand op deze pc.",
+        "mailview:out:none_auto": "Er gaan nu geen berichten weg: er is geen postvak gekoppeld en geen SMTP-server ingesteld.",
+        "mailview:out:none_microsoft": "Er gaan nu geen berichten weg: er is niemand aangemeld bij Microsoft.",
+        "mailview:out:none_smtp": "Er gaan nu geen berichten weg: er is geen SMTP-server ingesteld.",
+        "mailview:out:none_password": ("Er gaan nu geen berichten weg: het wachtwoord van de mailserver is niet ingesteld. Geef dit "
+                                       "door aan de onderzoeker."),
+        "mailview:filed_one": "1 vraag staat als bestand klaar en is niet verstuurd.",
+        "mailview:filed_many": "{n} vragen staan als bestand klaar en zijn niet verstuurd.",
+        "mailview:filed_do_one": "Verstuur de vraag zelf uit {folder}. Kies hieronder hoe nieuwe vragen weggaan.",
+        "mailview:filed_do_many": "Verstuur ze zelf uit {folder}. Kies hieronder hoe nieuwe vragen weggaan.",
+        "mailview:failed_one": "1 vraag kon niet worden verstuurd.",
+        "mailview:failed_many": "{n} vragen konden niet worden verstuurd.",
+        "mailview:send_save": "Verzenden opslaan",
+        "mailview:code": "Uitbreiding in de browser",
+        "mailview:code_copy": "Code kopiëren",
+        "mailview:code_copied": "Gekopieerd",
+        "mailview:code_not_copied": "Kopiëren is niet gelukt. Selecteer de code en kopieer die zelf.",
+        "mailview:code_none": "Er is nog geen code ingesteld.",
+        # the steps of "Koppelen" and of a way of reading: the name of each, its result, and what it holds
+        "stair:change": "Wijzigen",
+        "stair:cancel": "Annuleren",
+        "stair:app": "App-registratie van IT",
+        "stair:app_say": "IT vindt deze twee nummers in het beheercentrum van Microsoft Entra.",
+        "stair:app_copilot": "Voor Copilot heeft de registratie zeven Graph-machtigingen nodig, vier met toestemming van een beheerder.",
+        "stair:which": "Welke machtigingen?",
+        "stair:own_consent": "Uw eigen toestemming is genoeg",
+        "stair:admin": "Toestemming van een beheerder nodig",
+        "stair:ids_save": "Nummers opslaan",
+        "stair:signed": "Aanmelden",
+        "stair:signed_copilot": "Aanmelden voor Copilot",
+        "stair:mail_only": "{account} is aangemeld voor het postvak, nog niet voor Copilot.",
+        "stair:window": "Er opent een venster van Microsoft op deze pc. Opent er geen venster?",
+        "stair:box": "Map kiezen",
+        "stair:box_done": "De assistent leest de map {folder}",
+        "stair:folders_none": "Haal de mappen van dit postvak op om een andere map te kiezen.",
+        "stair:folders_first": "Haal de mappen van dit postvak op.",
+        "stair:folders_loaded": "De mappen van dit postvak zijn opgehaald.",
+        "stair:folders_again": "Mappen opnieuw ophalen",
+        "stair:order_short": "Kies Verzonden items als Exact de inkooporders via uw Outlook verstuurt.",
+        "stair:unlink": "Loskoppelen",
+        "stair:unlinked": "Losgekoppeld. De assistent leest vanaf de volgende ronde alleen de bewaakte map.",
+        "stair:connection": "Verbinding",
+        "stair:connection_done": "Verbinding en sleutel opgeslagen",
+        "stair:resource_say": "Of vul hieronder het volledige adres in.",
+        "stair:key_say": "De sleutel staat in de beveiligde opslag van deze pc, nooit op deze pagina.",
+        "stair:key_yes": "Er is een sleutel opgeslagen",
+        "stair:key_no": "Er is geen sleutel opgeslagen",
+        "stair:still": "Nog in te vullen: {fields}.",
+        "stair:swap": "Overschakelen op {service}",
+        "stair:swap_done": "De assistent leest met {service}",
+        "stair:swap_note": "De pagina stuurt eerst één testbericht. Komt er geen antwoord, dan verandert er niets.",
+        "stair:testing": "Bezig met het testbericht. Dit duurt een paar seconden.",
+        "stair:first_say": "De AI-dienst leest dan alleen als er geen vast voorbeeld past of als er iets ontbreekt.",
+        # "Documenten lezen": what reads now, and the four ways side by side
+        "readview:ways": "Manier van lezen",
+        "readview:use": "Lezen met {service}",
+        "readview:use_none": "Lezen zonder AI",
+        "readview:name:parser": "Zonder AI",
+        "readview:name:llm": "Copilot",
+        "readview:name:azure_openai": "Azure OpenAI",
+        "readview:name:foundry": "Foundry",
+        "readview:sub:parser": "Vaste voorbeelden, op deze pc",
+        "readview:sub:llm": "Met uw Microsoft-werkaccount",
+        "readview:sub:azure_openai": "Alleen verzonnen documenten",
+        "readview:sub:foundry": "Alleen verzonnen documenten",
+        "readview:in_use": "In gebruik",
+        "readview:broken": "Werkt niet",
+        "readview:ready": "Klaar voor gebruik",
+        "readview:not_set": "Niet ingesteld",
+        "readview:sign_in": "Nog aanmelden",
+        "readview:test_mode": "Alleen in de proefstand",
+        "readview:now:parser": "De assistent leest documenten nu zonder AI.",
+        "readview:now": "De assistent leest documenten nu met {service}.",
+        "readview:down": "{service} werkt niet sinds {since}: {cause}.",
+        "readview:cause:sign_in": "de aanmelding is verlopen",
+        "readview:cause:unreachable": "Copilot is niet bereikbaar",
+        "readview:cause:code": "Copilot gaf een fout terug (code {code})",
+        "readview:cause:other": "Copilot gaf geen bruikbaar antwoord",
+        "readview:wait_one": "1 zaak wacht en gaat vanzelf verder.",
+        "readview:wait_many": "{n} zaken wachten en gaan vanzelf verder.",
+        "readview:service_wait_one": "Lezen met {service} lukt nu niet: 1 zaak wacht. Controleer de verbinding en de sleutel.",
+        "readview:service_wait_many": "Lezen met {service} lukt nu niet: {n} zaken wachten. Controleer de verbinding en de sleutel.",
+        "readview:not_signed": "Copilot kan niet lezen: er is niemand aangemeld voor Copilot.",
+        "readview:no_key": "{service} kan niet lezen: er is geen sleutel opgeslagen.",
+        "readview:signed_again": "U bent weer aangemeld. De assistent probeert de wachtende zaken bij de volgende ronde.",
+        "readview:parser_now": "De assistent leest nu zo. Er valt niets in te stellen.",
+        "readview:parser_not": "De assistent leest nu met {service}.",
+        "readview:parser:1": "Er gaat geen document naar een AI-dienst.",
+        "readview:parser:2": "De assistent leest een bevestiging als er voor de opmaak een vast voorbeeld is.",
+        "readview:parser:3": "Elke andere opmaak komt op Beoordelen onder Mislukt. Die zaak bekijkt u zelf.",
+        "readview:about:llm": ("Microsoft 365 Copilot leest de documenten met uw werkaccount. Uw account heeft daarvoor een licentie "
+                               "nodig: IT kan dat nakijken."),
+        "readview:about:service": "Voor de proef: alleen verzonnen documenten, en alleen in de proefstand.",
+        "mailview:folder": "Map {folder} van {mailbox}.",
+        "mailview:folder_own": "Map {folder}.",
+        "stair:ok": "klaar",
+        "stair:choose": "Kies een map",
+        "readview:signed_out": "Afgemeld, ook voor het postvak.",
+
+
+
+
+
+        # round 3: rules
+        # "Uw regels": each rule is a row with its name (rule_name:<row>) and a sentence that holds its fields (RULE_ROWS of
+        # aid/review/rules_view.py): rule_say:<field> the words before a field, rule_end:<row> those after the last one,
+        # rule_tick:<field> those beside a tick, rule_ticked:<field> those beside a tick that is set, where they differ, and
+        # rule_placeholder:<field> what an empty field shows. "Leveranciers": the four words of a supplier's exceptions
+        # (settings_supplier_review and the three with it) name the ticks in the form and the columns of the table, where suppliers_marked
+        # is what a check mark says to a screen reader; suppliers_tick_help:<part> says what a tick does.
+        # rules_busy and rules_failed stand in the place of the answer, in both, while a handler works and when it gave no answer.
+        "section_line:rules": "Wat de assistent zelf mag doen, en wanneer een zaak naar u komt.",
+        "rules_busy": "Een ogenblik, dit wordt bijgewerkt.",
+        "rules_failed": "Geen antwoord van de assistent. Probeer het opnieuw.",
+        "rule_name:price": "Prijs",
+        "rule_say:price_pct": "Een verschil overnemen tot",
+        "rule_say:price_abs": "% en hoogstens",
+        "rule_end:price": "euro per regel",
+        "rule_name:date": "Leverdatum",
+        "rule_say:lead_time_tolerance_days": "Een latere datum overnemen tot",
+        "rule_say:always_take_delivery_date": "dagen na de levertijd",
+        "rule_tick:always_take_delivery_date": "altijd overnemen",
+        "rule_ticked:always_take_delivery_date": "elke latere datum overnemen",
+        "rule_name:new": "Nieuwe leverancier",
+        "rule_say:first_cases_review": "De eerste",
+        "rule_end:new": "zaken komen altijd naar u",
+        "rule_name:answer": "Antwoord",
+        "rule_say:ask_wait_working_days": "Na",
+        "rule_end:answer": "werkdagen zonder antwoord komt de zaak naar u",
+        "rule_name:no_address": "Geen adres bekend",
+        "rule_tick:sender_as_supplier_address": "De afzender van de e-mail vragen",
+        "rule_name:you": "Uw naam en e-mail",
+        "rule_placeholder:buyer_name": "Naam onder de berichten",
+        "rule_name:approver": "Fiatteur",
+        "rule_end:approver": "bij een wijziging boven de fiatteringsgrens",
+        "rule_name:test_mode": "Proefstand",
+        "rule_end:test_mode": "alleen hierheen gaan berichten",
+        "rule_name:digest": "Dagoverzicht",
+        "rule_say:digest_time": "vanaf",
+        "rule_end:digest": "uur",
+        "rule_name:language": "Taal van de berichten",
+        "section_line:suppliers": "Klik op een leverancier om die te wijzigen.",
+        "suppliers_unsaved": "{name} is nog niet opgeslagen. Sla op, of druk op Sluiten.",
+        "suppliers_unsaved_new": "De nieuwe leverancier",
+        "suppliers_exceptions": "Uitzonderingen",
+        "suppliers_marked": "ja",
+        "suppliers_removed": "{name} is verwijderd.",
+        "suppliers_tick_help:review": "De assistent sluit geen zaak van deze leverancier zelf af.",
+        "suppliers_tick_help:off": "De assistent stuurt uit zichzelf geen vragen; die komen naar u. Een vraag die u zelf kiest, gaat wel weg.",
+        "suppliers_tick_help:incoterm": "Zonder leveringsconditie (Incoterm) komt er geen vraag; bij een afwijkende wel.",
+        "suppliers_tick_help:price": "Ook boven de drempel, bijvoorbeeld van een dienstverlener. Het artikel houdt zijn prijs.",
+
+
+
+
+
+        # round 3: exact
+        "assistant_verdict:running": "De assistent werkt",
+        "assistant_verdict:running_text": "De laatste ronde was om {time}.",
+        "assistant_verdict:nothing": "U hoeft niets te doen.",
+        "assistant_verdict:no_pass": "De assistent staat stil sinds {since}",
+        "assistant_verdict:no_pass_text": ("Zolang hij stilstaat, komt er niets binnen. Start de Inkoopassistent opnieuw, of geef dit door "
+                                           "aan de onderzoeker. Is de schijf vol? Maak dan ruimte vrij."),
+        "assistant_verdict:no_pass_ever": "De assistent staat stil",
+        "assistant_verdict:no_pass_ever_text": ("Er is nog geen ronde gemaakt. Start de Inkoopassistent, of geef dit door aan de onderzoeker. "
+                                                "Is de schijf vol? Maak dan ruimte vrij."),
+        "assistant_verdict:stopped": "De assistent is stopgezet",
+        "assistant_verdict:stopped_text": ("Er staat een STOP-bestand. De assistent begint geen nieuwe ronde tot het weg is. Start de "
+                                           "Inkoopassistent: dan gaat het bestand weg."),
+        "assistant_verdict:given_up": "De assistent is gestopt na herhaalde fouten",
+        "assistant_verdict:given_up_text": "De starter start hem niet meer. Zie de meldingen onderaan, of geef dit door aan de onderzoeker.",
+        "assistant_verdict:store": "Aanmelden kan niet",
+        "assistant_verdict:store_text": "De beveiligde opslag is geweigerd. Onder Postvak staat waarom.",
+        "assistant_verdict:lapsed": "De assistent leest uw postvak niet",
+        "assistant_verdict:lapsed_text": "De aanmelding is verlopen sinds {since}. Meld u opnieuw aan onder Postvak.",
+        "assistant_verdict:copilot_down": "Copilot werkt niet sinds {since}",
+        "assistant_verdict:copilot_down_none": "Oorzaak: {cause}.",
+        "assistant_verdict:copilot_down_one": "1 zaak wacht en gaat vanzelf verder als Copilot weer werkt. Oorzaak: {cause}.",
+        "assistant_verdict:copilot_down_many": "{n} zaken wachten en gaan vanzelf verder als Copilot weer werkt. Oorzaak: {cause}.",
+        "assistant_verdict:copilot_refused": "Copilot weigert documenten",
+        "assistant_verdict:service_wait": "{service} leest nu niet",
+        "assistant_verdict:disk_low": "De schijf is bijna vol",
+        "assistant_verdict:disk_low_text": ("Nog {gb} GB vrij. Is hij vol, dan staat de assistent stil. Maak ruimte vrij, bijvoorbeeld door "
+                                            "downloads te verwijderen."),
+        "assistant_verdict:mailbox_error": "De assistent leest uw postvak niet",
+        "assistant_verdict:mailbox_error_text": ("Sinds {since}: {cause} Nieuwe bevestigingen komen pas weer binnen als dit is opgelost. "
+                                                 "Geef dit door aan uw beheerder."),
+        "assistant_verdict:orders_error": "De assistent leest de map met inkooporders niet",
+        "assistant_verdict:orders_error_text": ("Map {folder}, sinds {since}: {cause} Nieuwe inkooporders komen pas weer binnen als dit is "
+                                                "opgelost. Geef dit door aan uw beheerder."),
+        "assistant_verdict:settings_unreadable": "Het instellingenbestand kan niet worden gelezen",
+        "assistant_verdict:settings_unreadable_text": "De assistent werkt met de oude waarden.",
+        "assistant_verdict:settings_slip": "Het instellingenbestand heeft een fout",
+        "assistant_verdict:settings_restore": "Zet hierboven de laatste werkende versie terug.",
+        "assistant_verdict:settings_ask": "Geef dit door aan uw beheerder.",
+        "assistant_verdict:damaged_one": "1 zaak is onleesbaar",
+        "assistant_verdict:damaged_many": "{n} zaken zijn onleesbaar",
+        "assistant_about:pass": "Normaal elke minuut.",
+        "assistant_open": "Openen",
+        "assistant_log_fold": "Meldingen van de assistent (runner.log)",
+        "exactview:left:0": "Alles is ingesteld.",
+        "exactview:left:1": "Nog 1 onderdeel in te stellen.",
+        "exactview:left:many": "Nog {n} onderdelen in te stellen.",
+        "exactview:reads": "Wat de assistent uit Exact leest",
+        "exactview:reads_never": "en nooit verandert",
+        "exactview:about:po": "De assistent leest de inkooporders die Exact u mailt.",
+        "exactview:about:po_unset": "Tot dan leest de assistent alleen de verzonnen voorbeeldinkooporders.",
+        "exactview:about:export": "Voor de controle voor het bestellen. Laatste export: {time}.",
+        "exactview:about:export_none": "Voor de controle voor het bestellen. Nog geen export opgenomen.",
+        "exactview:about:articles": "Voor de prijslijst.",
+        "exactview:known": "{n} inkooporders bekend",
+        "exactview:known_one": "{n} inkooporder bekend",
+        "exactview:known_last": ", de laatste {number} op {time}",
+        "exactview:count:waiting": "{n} zaken wachten op hun order",
+        "exactview:count:waiting_one": "{n} zaak wacht op haar order",
+        "exactview:count:unread": "{n} bestanden niet gelezen",
+        "exactview:count:unread_one": "{n} bestand niet gelezen",
+        "exactview:sample_first": "Kies eerst een voorbeeld.",
+        "exactview:no_supplier": "Geen kolom? Dan kiest u de leverancier op Prijslijst.",
+        "exactview:mode_on": "De proefstand staat aan",
+        "exactview:mode_on_text": "De assistent werkt met het test-Exact en stuurt berichten alleen naar uw eigen adressen.",
+        "exactview:mode_off": "De proefstand staat uit",
+        "exactview:mode_off_text": "De assistent werkt met het echte Exact. Berichten gaan naar het adres dat de instellingen geven.",
+        "exactview:mode_ask": "Proefstand uitzetten?",
+        "exactview:mode_ask_text": "Elk bericht gaat dan naar het adres dat de instellingen geven, en niet meer alleen naar uw eigen adressen.",
+        "exactview:mode_ask_yes": "Proefstand uitzetten",
+        "exactview:mode_ask_no": "Aan laten",
+        "exactview:lead:po:1": "Kies een inkooporder zoals Exact die mailt.",
+        "exactview:lead:po:2": "Wijs aan waar alles op de pdf staat.",
+        "exactview:lead:po:3": "Zo leest de assistent het voorbeeld.",
+        "exactview:lead:export:1": "Kies een export van orderregels uit Exact.",
+        "exactview:lead:export:2": "Wijs aan welke kolom wat bevat.",
+        "exactview:lead:export:3": "Zo leest de assistent het voorbeeld.",
+        "exactview:lead:articles:1": "Kies een export van artikelen uit Exact.",
+        "exactview:lead:articles:2": "Wijs aan welke kolom wat bevat.",
+        "exactview:lead:articles:3": "Zo leest de assistent het voorbeeld.",
+        "exactview:already": "Dit is al ingesteld. In stap 2 staat wat er is opgeslagen. Kies weer een voorbeeld als u iets wilt wijzigen.",
+        "exactview:drop:po": "Sleep een inkooporder uit Exact hierheen of klik om te kiezen",
+        "exactview:drop:export": "Sleep een export van orderregels uit Exact hierheen of klik om te kiezen",
+        "exactview:drop:articles": "Sleep een export van artikelen uit Exact hierheen of klik om te kiezen",
+        "exactview:drop:pdf": "pdf, één bestand",
+        "exactview:drop:sheet": "Excel of csv, één bestand",
+        "exactview:senders_example": "exact@example.com",
+        "exactview:above": "Boven de tabel",
+        "exactview:above_sub": "het woord op de pdf direct voor de waarde",
+        "exactview:help:version": ("Versienummer leeg: de pdf noemt geen versie. De assistent nummert dan in de volgorde van binnenkomst. "
+                                   "Datum, valuta en leveringsconditie mogen ook leeg blijven."),
+        "exactview:help:supplier_line": ("Staat de leverancier alleen op een regel, zonder woord ervoor? Laat het woord dan leeg en vul "
+                                         "bij \"of op regel\" het nummer van die regel in."),
+        "exactview:sample": "Het voorbeeld, regel voor regel",
+        "exactview:sample_none": "Kies in stap 1 een voorbeeld om het hier te zien.",
+        "exactview:table": "De tabel",
+        "exactview:table_sub": "wat er in elke kolom staat",
+        "exactview:help:title_word": "De kopregel staat boven de orderregels. Vul er een woord uit in, bijvoorbeeld Artikel.",
+        "exactview:help:per_piece": "Zet \"Elke prijs is per 1 stuk\" aan als de pdf geen kolom heeft voor de prijs per aantal.",
+        "exactview:found_one": "1 kolom gevonden. Kies bij elk woord wat er in die kolom staat.",
+        "exactview:empty_end": "leeg: tot het eind",
+        "exactview:busy": "Het voorbeeld wordt gelezen.",
+        "exactview:read_one": ("Het voorbeeld is gelezen: 1 orderregel. Klopt alles met de inkooporder in Exact? Sla dan de opmaak op. Het "
+                               "totaal is te berekenen: {answer}."),
+        "exactview:untested": "Het voorbeeld is nog niet getest",
+        "exactview:untested_text": "Druk op Opnieuw testen. Daarna staat hier wat de assistent leest.",
+        "exactview:not_right": "Het voorbeeld is nog niet goed gelezen",
+        "exactview:not_right_text": "Ga terug naar de vorige stap en pas dit aan.",
+        "exactview:not_ready": "Dit kan nog niet worden opgeslagen",
+        "exactview:not_ready_text": "Ga terug naar stap 1 en pas de afzender aan.",
+        "exactview:saved": "Opgeslagen",
+        "exactview:not_saved": "Niet opgeslagen",
+        "exactview:remarks": "Let op",
+        "exactview:columns": "De kolommen uit het bestand",
+        "exactview:lead:numbers": "Zo vindt de assistent uw inkoopordernummer op een orderbevestiging.",
+        "exactview:digits": "Aantal cijfers",
+
+
+
+
+
+        # round 3: start
+        # the case list of the tab "Beoordelen" and its start page (aid/review/start_page.py): what is open in a case, at the right of its
+        # row: the field of its points, or what their reason is about
+        "start_open:price": "prijs",
+        "start_open:quantity": "aantal",
+        "start_open:unit": "eenheid",
+        "start_open:delivery_date": "leverdatum",
+        "start_open:line_presence": "regel",
+        "start_open:required_info": "leveringsconditie",
+        "start_open:answer": "antwoord",
+        "start_open:no_answer": "geen antwoord",
+        "start_open:message": "niet verstuurd",
+        "start_open:reading": "lezing",
+        "start_open:order": "inkooporder",
+        "start_open:charge": "kosten",
+        "start_open:older": "ouder",
+        "start_open:sentence": "zin",
+        "start_open:waiting": "wacht nog",
+        "start_open:closed": "afgesloten",
+        "start_open:failed": "zelf bekijken",
+        "start_open:look": "zelf plaatsen",
+        "start_open:handled": "afgehandeld",
+        # why the intake left a document to the buyer, in a few words under its name in the list
+        "start_look:scan": "scan",
+        "start_look:many": "meer inkooporders",
+        "start_look:unsure": "nummer onzeker",
+        "start_look:unfirm": "nummer onzeker",
+        "start_look:supplier": "andere leverancier",
+        "start_look:pages": "te veel pagina's",
+        "start_look:stuck": "onleesbaar bestand",
+        "start_look:other": "niet te plaatsen",
+        "start_group:look": "Zonder inkooporder",
+        "start_group:undo": "Ongedaan te maken",
+        # the head of the start page
+        "start_title_one": "1 zaak wacht op uw besluit",
+        "start_title_many": "{n} zaken wachten op uw besluit",
+        "start_both": "{n} zaken wachten op u",
+        "start_both_failed": "{review} om te besluiten, {look} mislukt.",
+        "start_both_look": "{review} om te besluiten, {look} om zelf te bekijken.",
+        "start_look_one": "1 zaak om zelf te bekijken",
+        "start_look_many": "{n} zaken om zelf te bekijken",
+        "start_none": "Er wacht niets op uw besluit.",
+        "start_none_more": "Een nieuwe zaak verschijnt hier vanzelf.",
+        "start_oldest:supplier": "De oudste is inkooporder {order} van {supplier}.",
+        "start_oldest:order": "De oudste is inkooporder {order}.",
+        "start_oldest:item": "Het oudste is document {file}.",
+        # its notices
+        "start_stopped": "De assistent staat stil.",
+        "start_stopped_more": "Er komen geen nieuwe zaken binnen.",
+        "start_unsent_one": "1 vraag is niet verstuurd.",
+        "start_unsent_many": "{n} vragen zijn niet verstuurd.",
+        "start_unsent_more_one": "Stel de vraag zelf of koppel een postvak.",
+        "start_unsent_more_many": "Stel ze zelf of koppel een postvak.",
+        "start_go:assistent": "Stand openen",
+        "start_go:koppelingen": "Postvak openen",
+        "start_go:lezen": "Documenten lezen openen",
+        "start_go:leveranciers": "Leveranciers openen",
+        "start_go:regels": "Uw regels openen",
+        # the cause of a question of a run that had no mailer, as that of the made-up set
+        "not_sent:no_mailer": "Er was geen postvak om mee te versturen.",
+        # the way back to the start page, at the top of the list; and the table of the last 7 days with its views
+        "start_overview": "Startpagina",
+        "start_week": "Laatste 7 dagen",
+        "start_view:closed": "Vanzelf afgesloten",
+        "start_view:supplier": "Wacht op leverancier",
+        "start_view:busy": "Nog bezig",
+        "start_view:all": "Alle zaken",
+        "start_empty:closed": "De assistent heeft de laatste 7 dagen geen zaak zelf afgesloten.",
+        "start_empty:supplier": "Er wacht geen zaak op een leverancier.",
+        "start_column:order": "Inkooporder",
+        "start_column:supplier": "Leverancier",
+        "start_column:date": "Datum",
+        "start_column:did": "Wat de assistent deed",
+        "start_unsent": "Vraag niet verstuurd",
+        "start_unsent_tag": "niet verstuurd",
+        "start_unsent_file": "in {folder}",
+        "start_note:bank_other": "ander rekeningnummer",
+        "start_note:bank": "let op: bankgegevens",
+        "start_note:instruction": "let op: zin voor een programma",
+        "start_note:payment": "let op: vooruitbetaling",
+        "start_note:address": "let op: leveradres",
+        "start_note:price_not_binding": "prijs onder voorbehoud",
+        "start_note:partial": "levering onder voorbehoud",
+        "start_note:minimum": "minimale order",
+        "start_note:surcharge": "toeslag of kosten",
+        "start_note:freight": "vrachtkosten",
+        "start_note:linked": "andere bevestiging",
+        "start_sent": "verstuurd op {day}",
+        # what the buyer does for a case, in the last column
+        "start_do:review": "Besluiten",
+        "start_do:failed": "Bekijken",
+        "start_do:look": "Plaatsen",
+        "start_do:service": "Sleutel controleren",
+        "start_do:send": "Zelf versturen",
+        "start_do:send_long": "De vraag is niet verstuurd. Verstuur het bestand uit {folder} zelf aan de leverancier.",
+        "start_do:ask": "Zelf vragen",
+        "start_do:ask_long": "De vraag is niet verstuurd. Stel de vraag zelf aan de leverancier.",
+        "start_do:nothing": "Niets te doen",
+        # what the assistant did with a case
+        "start_did:equal": "Alles gelijk aan de inkooporder",
+        "start_did:cart_equal": "Controle voor het bestellen: alles gelijk",
+        "start_did:within": "Verschillen binnen uw regels, niets te wijzigen",
+        "start_did:yours": "Door u besloten, niets te wijzigen",
+        "start_did:review": "Vergeleken, komt naar u",
+        "start_did:parser": "Opmaak niet herkend",
+        "start_did:copilot_wait": "Wacht tot {service} het document leest",
+        "start_did:reading": "Leest het document nu",
+        "start_did:waiting_po": "Wacht op de inkooporder uit Exact",
+        "start_did:look": "Kon het document niet plaatsen",
+        "start_did:stuck": "Kon het bestand niet lezen",
+        "start_did:change": "{what}: {old} wordt {new}",
+        "start_did:set": "{what}: {new}",
+        "start_did:added": "{what} {new} toegevoegd",
+        "start_did:more": "en nog {n}",
+        "start_did:ask": "Vraag aan de leverancier",
+        "start_did:ask_values": "Vraag over {what}: {old} of {new}",
+        "start_did:ask_gone": "Vraag over {what}: ontbreekt",
+        "start_did:ask_missing": "Vraag over regel {line}, {code}: ontbreekt",
+        "start_did:ask_extra": "Vraag over {code}: staat niet op de order",
+        "start_did:ask_terms": "de leveringsconditie",
+        # the check of a case once more, from its row
+        "start_again": "Inkooporder {order} opnieuw controleren",
+        "start_again_ask": "Inkooporder {order} opnieuw controleren?",
+        "start_again_more": "Dat opent een tweede zaak. De eerste blijft staan.",
+        "start_cancel": "Annuleren",
+
+
+
+
+
+        # round 3: case
+        "point_po": "Order",
+        "points_same": "{reason}: de assistent kan {n} waarden niet vergelijken.",
+        "cause:unit": "De eenheid verschilt: {order} op de order, {supplier} bij de leverancier.",
+        "cause:no_unit": "De leverancier noemt geen eenheid.",
+        "cause:merged": "De leverancier zet regel {lines} op één regel.",
+        "side_none:price": "geen prijs per eenheid",
+        "side_none:price_pc": "geen prijs per stuk",
+        "side_none:quantity": "geen aantal",
+        "side_none:unit": "geen eenheid",
+        "side_none:delivery_date": "geen leverdatum",
+        "side_none:required_info": "geen incoterm",
+        "side_unsure": "niet zeker gelezen",
+        "side_discount": "{price} min {discount}%",
+        "view_label": "Weergave",
+        "open_page": "{name} in een nieuw tabblad openen",
+        "press_page": "{name}, pagina {n}: openen in een nieuw tabblad",
+        "compare_cart": "Winkelwagen naast uw bestelling",
+        "compare_equal_one": "1 waarde gelijk",
+        "compare_equal_many": "{n} waarden gelijk",
+        "compare_item": "Artikel",
+        "compare_incoterm": "Incoterm",
+        "compare_nothing": "niet vergeleken",
+        "compare_gone": "Staat niet op het document van de leverancier",
+        "compare_gone_cart": "Staat niet in de winkelwagen",
+        "compare_extra": "Regel {line} van de leverancier staat niet op uw inkooporder",
+        "compare_extra_cart": "Regel {line} van de winkelwagen staat niet op uw bestelling",
+        "compare_unpaired": "Niet gekoppeld aan een regel van de leverancier",
+        "compare_no_date": "Er is geen leverdatum vergeleken.",
+        "compare_no_date_cart": "De winkelwagen noemt geen leverdatum: die is niet vergeleken.",
+        "compare_none": "Deze zaak is niet vergeleken.",
+        "compare_notes": "Hoe waarden zijn gevonden",
+        "effect_look_confirm": "De wijziging blijft staan.",
+        "effect_look_keep": "De oude waarde wordt teruggezet.",
+        "effect_unresolved": "De zaak blijft ter beoordeling.",
+        "closing_does": "Bij afsluiten: {what}.",
+        "closing_nothing": "geen nieuwe wijzigingen in Exact",
+        "closing_writes_one": "1 wijziging naar In Exact invoeren",
+        "closing_writes_many": "{n} wijzigingen naar In Exact invoeren",
+        "closing_asks_one": "1 vraag aan {supplier}",
+        "closing_asks_many": "{n} vragen aan {supplier}",
+        "closing_short_writes_one": "1 wijziging",
+        "closing_short_writes_many": "{n} wijzigingen",
+        "closing_short_asks_one": "1 vraag",
+        "closing_short_asks_many": "{n} vragen",
+        "closing_open_one": "1 punt blijft open",
+        "closing_open_many": "{n} punten blijven open",
+        "closing_approval": "verzoek aan {approver} om opnieuw te fiatteren",
+        "closing_short_approval": "opnieuw fiatteren",
+        "closing_standard": "{asks} (standaardtekst)",
+        "closing_message": "Bericht bekijken",
+        "ended_closed": "Zaak afgesloten",
+        "ended_waiting": "Zaak wacht op de leverancier",
+        "ended_writes_one": "1 wijziging",
+        "ended_writes_many": "{n} wijzigingen",
+        "ended_done_one": "1 wijziging is in Exact gemaakt.",
+        "ended_done_many": "{n} wijzigingen zijn in Exact gemaakt.",
+        "ended_attach": "bevestiging bijvoegen",
+        "ended_status": "status Bevestigd",
+        "ended_exact": "In Exact nog: {todo}.",
+        "ended_asked": "De vraag is naar {supplier}.",
+        "ended_filed_one": "De vraag aan {supplier} staat als bestand in {folder}. Stuur hem zelf.",
+        "ended_filed_many": "De {n} vragen aan {supplier} staan als bestand in {folder}. Stuur ze zelf.",
+        "ended_filed_one_request": "De vraag aan {supplier} en het verzoek om te fiatteren staan als bestand in {folder}. Stuur ze zelf.",
+        "ended_filed_many_request": "De {n} vragen aan {supplier} en het verzoek om te fiatteren staan als bestand in {folder}. Stuur ze zelf.",
+        "ended_unsent_many": "Vragen niet verstuurd",
+        "ended_nothing": "Er is niets veranderd in Exact.",
+        "ended_list": "In Exact invoeren",
+        "ended_overview": "Naar de startpagina",
+        "place_go_order": "Als bevestiging bij {po} openen",
+
+
+
+
+
+        # round 3: enter
+        # The tab "In Exact invoeren" (aid/review/enter.py): "enter_view:<view>" a view in the list at the left and, but for the
+        # confirmations ("hand_confirmations") and the tasks ("enter_tasks_title"), its title; "enter_about:<view>" the line under
+        # it in the list; "enter_open", "enter_attach_*", "enter_done_state" and "enter_tasks_state" the one line under the title of
+        # each view, and "enter_route" that of the changes on a page with a route into Exact, in which {exact} is "enter_exact", or
+        # "enter_exact_test" in the test mode, so that the line says itself that the work is for the test Exact; "enter_group" the
+        # tick box of an order or a price list; "hand_copy:file" the copy button of the name of a file; "enter_line" the line of an
+        # order, "enter_how" the name of what happened to a handled change, for a screen reader, with "enter_done:<what>" its words,
+        # "enter_actions" the name of its buttons, for a screen reader too, "enter_reopen" the button that puts it on the list again
+        # and "enter_put_back" the one that asks for its old value; "enter_unchecked_*" how many of them no print has shown yet;
+        # "enter_nothing" with "enter_wait_*" the sentence when only confirmations wait; "enter_folder" the link to the folder of the
+        # confirmations, "enter_article" and "enter_added" what stands in the place of the line of an order, "enter_to" what stands between
+        # the two days of a range, and "enter_file_failed" what a press on "Prijzen downloaden" says when there is no file;
+        # "enter_tasks_*" the tasks of the price lists.
+        "enter_view:open": "Nog invoeren",
+        "enter_view:attach": "Bijvoegen",
+        "enter_view:done": "Afgehandeld",
+        "enter_view:tasks": "Ontbreekt",
+        "enter_about:open": "Wijzigingen voor Exact",
+        "enter_about:attach": "Bevestigingen van 7 dagen",
+        "enter_about:done": "Laatste 14 dagen",
+        "enter_about:tasks": "Artikelen en prijzen",
+        "enter_exact": "Exact",
+        "enter_exact_test": "het test-Exact",
+        "enter_open": "Voer ze in {exact} in en vink ze hier af.",
+        "enter_folder": "Map met bevestigingen openen",
+        "enter_route": "Vink aan wat de assistent in {exact} mag zetten, of voer het zelf in en vink het hier af.",
+        "enter_attach_one": "Voeg haar in {exact} bij en zet de status op Bevestigd.",
+        "enter_attach_many": "Voeg ze in {exact} bij en zet de status op Bevestigd.",
+        "enter_attach_none": "Er zijn geen bevestigingen om bij te voegen.",
+        "enter_nothing": "Er is niets in te voeren.",
+        "enter_wait_one": "Er wacht 1 bevestiging",
+        "enter_wait_many": "Er wachten {n} bevestigingen",
+        "enter_group": "Alle wijzigingen van {group} selecteren",
+        "hand_copy:file": "Kopieer {text}, bestandsnaam",
+        "hand_copy:path": "Kopieer pad van {file}",
+        "enter_done_state": "U kunt een wijziging weer op de lijst zetten.",
+        "enter_unchecked_one": "1 nog niet gecontroleerd: dat gebeurt bij de volgende afdruk of export uit Exact.",
+        "enter_unchecked_many": "{n} nog niet gecontroleerd: dat gebeurt bij de volgende afdruk of export uit Exact.",
+        "enter_how": "Wat er gebeurde",
+        "enter_done:entered": "door u ingevoerd",
+        "enter_done:unchecked": "door u ingevoerd, nog niet gecontroleerd",
+        "enter_done:dropped": "niet ingevoerd",
+        "enter_done:written": "door de assistent in Exact gezet",
+        "enter_done:seen": "gezien in versie {n} van de inkooporder",
+        "enter_done:export": "gezien in een export uit Exact",
+        "enter_actions": "Acties",
+        "enter_reopen": "Weer op de lijst",
+        "enter_put_back": "Oude waarde op de lijst",
+        "enter_line": "regel {line}",
+        "enter_article": "artikelprijs",
+        "enter_added": "nieuwe regel",
+        "enter_to": "t/m",
+        "enter_file_failed": "Het bestand met de prijzen is niet gemaakt.",
+        "enter_tasks_title": "Ontbrekende artikelen en prijzen",
+        "enter_tasks_state": "Vul ze in {exact} aan en rond de taak hier af.",
+        "enter_tasks_all": "Alle taken selecteren",
+        "enter_tasks_one": "Taak {code} selecteren",
+        "enter_tasks_missing": "Wat er ontbreekt",
+        "enter_tasks_price": "Prijs op de lijst",
+        "enter_tasks_place": "Plaats",
+
+
+
+
+
+        # round 3: lists
+        "pricelist_find": "Leverancier zoeken of toevoegen",
+        "pricelist_find_placeholder": "Zoeken of toevoegen",
+        "pricelist_group:with": "Met inkoopprijzen",
+        "pricelist_group:without": "Nog zonder inkoopprijzen",
+        "pricelist_no_list": "geen lijst in {year}",
+        "pricelist_add": "{name} toevoegen",
+        "pricelist_suppliers_none": "Nog geen leveranciers. Typ hierboven een naam.",
+        "pricelist_title_none": "Prijslijst vergelijken",
+        "pricelist_step:export": "Inkoopprijzen uit Exact",
+        "pricelist_step:list": "Prijslijst van de leverancier",
+        "pricelist_step:compare": "Vergelijken en op de lijst zetten",
+        "pricelist_export_ask": "Geef de export van de artikelen van deze leverancier uit Exact.",
+        "pricelist_export_ask_named": "Geef de export van de artikelen uit Exact. De export noemt zelf de leverancier van elk artikel.",
+        "pricelist_export_again": "Nieuwe export opnemen",
+        "pricelist_list_ask": "Daarna wijst u de kolommen aan.",
+        "pricelist_list_again": "Andere lijst of kolommen",
+        "pricelist_cancel": "Annuleren",
+        "pricelist_busy:export": "De export wordt gelezen.",
+        "pricelist_busy:list": "De prijslijst wordt gelezen.",
+        "pricelist_busy:scan": "De scan wordt twee keer gelezen. Dat duurt tot een minuut per pagina.",
+        "pricelist_busy:view": "De prijzen worden vergeleken.",
+        "pricelist_busy:compare": "De wijzigingen worden op de lijst gezet.",
+        "pricelist_drop:export": "Sleep de export hierheen of klik om te kiezen",
+        "pricelist_drop:list": "Sleep de prijslijst hierheen of klik om te kiezen",
+        "pricelist_types:export": "Excel of csv, één bestand",
+        "pricelist_types:list": "Excel, csv, pdf, scan of foto, één bestand",
+        "pricelist_no_column": "(geen)",
+        "pricelist_filed_at": "op {time}",
+        "pricelist_show": "Toon uit de vergelijking",
+        "pricelist_show:all": "Alles",
+        "pricelist_show:price": "Prijsverschil",
+        "pricelist_show:new": "Niet in Exact",
+        "pricelist_show:absent": "Niet op de prijslijst",
+        "pricelist_show:review": "Te controleren",
+        "pricelist_show:same": "Gelijk",
+        "pricelist_place": "Plaats",
+        "pricelist_tick_all": "Alles wat u ziet kiezen",
+        "pricelist_tick_one": "{article} kiezen: {outcome}",
+        "pricelist_advisory": "adviesprijs",
+        "pricelist_listed": "Staat al op de lijst",
+        "pricelist_chosen:none": "Vink aan wat op de lijst moet komen.",
+        "pricelist_chosen:prices_one": "1 prijs gekozen",
+        "pricelist_chosen:prices_many": "{n} prijzen gekozen",
+        "pricelist_chosen:tasks_one": "1 taak gekozen",
+        "pricelist_chosen:tasks_many": "{n} taken gekozen",
+        "pricelist_foot:day": "Deze prijzen kunnen vanaf {day} op de lijst.",
+        "pricelist_foot:discount": "Kies eerst wat met de korting gebeurt.",
+        "pricelist_foot:none": "Hier is niets om op de lijst In Exact invoeren te zetten.",
+        "pricelist_not_all": "**{k} van de {n} prijsverschillen** kunt u aanvinken; bij de andere staat waarom niet.",
+        "pricelist_notices_one": "Nog 1 opmerking",
+        "pricelist_notices_many": "Nog {n} opmerkingen",
+        "pricelist_notices_less": "Minder tonen",
+        "pricelist_column_read": "kolom {title}",
+        "pricelist_do:list": "Andere lijst kiezen",
+        "pricelist_do:price": "Andere prijskolom kiezen",
+        "pricelist_do:basis": "Kolom bij Prijs per kiezen",
+        "pricelist_do:quantity": "Kolom met het aantal kiezen",
+        "pricelist_do:discount": "Kolom met de korting kiezen",
+        "pricelist_do:day": "Dag wijzigen",
+        "pricelist_do:per_piece": "Omrekenen naar een prijs per stuk",
+        "files_page": "Bestanden",
+        "files_points_one": "1 punt te besluiten",
+        "files_points": "{n} punten te besluiten",
+        "files_open_case": "Zaak openen",
     },
     "en": {
         **_FIGURES["en"],
         "title": "Inkoopassistent",
         "language": "Language",
+        "bar_name": "Main menu",
+        "bar_state:running": "Running",
+        "bar_state:stopped": "Stopped",
+        "bar_state:sign_in": "Sign-in fails",
+        "bar_state:reading": "Reading fails",
+        "bar_state:refused": "Copilot refuses",
+        "bar_state:disk": "Disk almost full",
+        "bar_state:mailbox": "Mailbox not read",
+        "bar_state:orders": "Orders not read",
+        "bar_state:settings": "Fault in settings",
+        "bar_state:damaged": "Case unreadable",
+        "bar_state:unknown": "State unknown",
+        "bar_test": "Test mode",
         "case": "Case",
         "refresh": "Refresh the list",
         "no_case": "Choose a case first.",
@@ -2965,7 +3649,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "close": "Close the case",
         "undo": "Undo",
         "undo_choice": "Write",
-        "item": "Item",
+        "item": "Point",
         "field": "Field",
         "line": "Line",
         "po_value": "Purchase order",
@@ -2984,16 +3668,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "not_undone": "Nothing undone: this write was undone already or cannot be undone.",
         "undo_failed": "The undo failed.",
         "write_refused": "The write was refused",
-        "message_not_sent": "A message was not sent; the case stays for review.",
+        "message_not_sent": "Not closed: a message was not sent.",
         "message_filed": "The message was not sent but written as a file ({folder}): the settings have messages written as files.",
-        "not_sent:sign_in": "The Microsoft sign-in has lapsed: sign in again under Settings, Mailbox and AI, and close the case again.",
+        "not_sent:sign_in": "The Microsoft sign-in has lapsed: sign in again under Settings, Mailbox, and close the case again.",
         "not_sent:unreachable": "The mailbox or the mail server could not be reached: close the case again later.",
         "not_sent:refused": "The mailbox or the mail server refused the message: pass this on to the researcher.",
-        "not_sent:no_mailbox": "No mailbox is connected: connect a mailbox under Settings, Mailbox and AI, and close the case again.",
+        "not_sent:no_mailbox": "No mailbox is connected: connect a mailbox under Settings, Mailbox, and close the case again.",
         "not_sent:no_password": "The mail server's password is not set: pass this on to the researcher.",
         "not_sent:settings": "The settings cannot be read now: nothing was sent. Pass this on to the researcher.",
         "not_sent:document": "The case's document cannot be read now: nothing was sent.",
         "not_sent:no_address": "There is no e-mail address for the supplier: fill it in under Settings, Suppliers, and close the case again.",
+        "close_no_address": "Not closed: no e-mail address for the supplier. Fill it in at the point or under Suppliers.",
         "not_sent:test_mode": ("Test mode: an address of the message is not among your own addresses, so nothing was sent. If it is your "
                                "own address, add it under \"Your own addresses in the test mode\" in Settings, Your rules, and close the "
                                "case again."),
@@ -3025,16 +3710,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "outgoing_summary": "Message that goes to {supplier} on closing",
         "outgoing_subject": "Subject",
         "overtaken": "Case {case}, a newer confirmation, names {value} for this line.",
-        "message_changed": "The message changed since you saw it. Read the message once more and then close the case.",
-        "ai_write": "Have the AI service write this message",
+        "message_changed": "Not closed: read the message, then close.",
+        "message_new": "The message changed.",
+        "message_back": "Back to the points",
+        "message_to": "To",
+        "ai_write": "Have the AI service write this",
         "ai_writing": "The AI service is writing the message...",
-        "ai_standard": "Use the standard text after all",
-        "ai_note": "The assistant writes the questions and the numbers itself. The AI service wrote the marked sentences: read those.",
+        "ai_standard": "Standard text",
+        "ai_note": "Marked: by the AI service. Check that.",
         "ai_part_start": "By the AI service:",
         "ai_part_end": "(end)",
-        "ai_refused": "The AI service did not give a text that is right; this is the standard text.",
-        "ai_stale": "The points changed after the AI service wrote this message; the standard text goes. You can have the message written again.",
-        "ai_declined": "You chose the standard text; it goes.",
+        "ai_refused": "The AI service gave no text that is right. This is the standard text.",
+        "ai_stale": "The points changed. This is now the standard text.",
+        "ai_declined": "You chose the standard text.",
         "replies_from_unknown": "From an unknown sender",
         "replies_attachments": "Attachments",
         "replies_no_text": "This reply holds no text.",
@@ -3076,10 +3764,10 @@ STRINGS: dict[str, dict[str, str]] = {
                                     "Bevestigd."),
         "hand_nothing_attach_many": ("There are no changes to enter. {n} confirmations are waiting: attach them in Exact and set the status "
                                      "to Bevestigd."),
-        "todo:closed_attach": "Attach the confirmation in Exact and set the status to Bevestigd: tab Enter in Exact.",
-        "todo:closed_changes_attach": "Enter the changes in Exact and attach the confirmation: tab Enter in Exact.",
-        "todo:closed_status": "Set the status to Bevestigd in Exact: tab Enter in Exact.",
-        "todo:closed_changes_status": "Enter the changes in Exact and set the status to Bevestigd: tab Enter in Exact.",
+        "todo:closed_attach": "Attach the confirmation in Exact and set the status to Bevestigd.",
+        "todo:closed_changes_attach": "Enter the changes in Exact and attach the confirmation.",
+        "todo:closed_status": "Set the status to Bevestigd in Exact.",
+        "todo:closed_changes_status": "Enter the changes in Exact and set the status to Bevestigd.",
         "hand_left": "Still to do in Exact for this order: {todo}.",
         "hand_left_changes_one": "enter 1 change",
         "hand_left_changes_many": "enter {n} changes",
@@ -3094,38 +3782,27 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_unchecked_many": ("{n} changes entered by you and not checked yet: the assistant checks them as soon as it receives a new "
                                 "print of the purchase order or an export from Exact."),
         # --- end of the work of 22 December 2026 ---
-        # --- the blocks of the switch hand_helpers (aid/review/order_blocks.py) ---
+        # --- the rows per order of the switch hand_helpers (aid/review/order_blocks.py, orders_table and find of enter.py) ---
         "hand_intro_helpers": ("Enter the changes in Exact yourself. Everything of one purchase order stands together here: tick what is done "
                                "and click Done in Exact."),
         "hand_entered_helpers": "Done in Exact",
         "hand_entered_helpers_count": "Done in Exact ({n})",
-        "blk_order": "Purchase order",
-        "blk_line": "Line {n}",
-        "blk_article": "Article price",
         "blk_attach": "Attach confirmation:",
         "blk_status": "Set the status to Bevestigd",
-        "blk_then": "Then in Exact: Verrichten.",
+        "blk_then": "Then in Exact: Verrichten",
         "blk_confirmed_on": "confirmed on {date}",
         "blk_pricelist": "Price list {label}",
         "blk_all_of": "Tick everything of {title}",
-        "blk_cleared_hidden": "Also cleared {n} tick(s) in rows that were hidden.",
+        "blk_cleared_hidden": "Also cleared {n} that you did not see",
         "blk_total_orders_one": "1 purchase order",
         "blk_total_orders_many": "{n} purchase orders",
         "blk_total_lists_one": "1 price list",
         "blk_total_lists_many": "{n} price lists",
-        "blk_total_steps_one": "1 step",
-        "blk_total_steps_many": "{n} steps",
-        "blk_more_below": "{what} more below",
-        "blk_more_some": "more below",
-        "blk_more_and": " and ",
-        "blk_list_name": "List of purchase orders",
-        "blk_search": "Search by purchase order number",
-        "blk_hidden_ticked": "and {n} ticked but not shown",
+        "blk_search": "Find order or supplier",
+        "blk_hidden_ticked": "{n} ticked that you do not see now",
         "blk_none_found": "No order found for this search.",
+        "blk_search_clear": "Clear the search",
         "blk_empty": "There is nothing to enter or to attach.",
-        "blk_folder": "Folder with the confirmations to attach:",
-        "blk_copy_path": "Copy path",
-        "blk_copy_path_of": "Copy path of {file}",
         "blk_open_folder": "Open folder",
         "blk_folder_opened": "The folder is open.",
         "blk_folder_not_opened": "The folder was not opened. Path: {path}",
@@ -3133,6 +3810,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "blk_folder_held_many": "{n} ticked confirmations are still in the folder, because the files are open. Close them and the assistant takes them away.",
         "blk_folder_failed_one": "1 confirmation could not be put in the folder: find it yourself in the folder of the case.",
         "blk_folder_failed_many": "{n} confirmations could not be put in the folder: find them yourself in the folders of the cases.",
+        "blk_not_in_folder": "Not in the folder: look for this file in the folder of the case yourself.",
         "blk_expired_one": "1 confirmation left the list after 45 days without being ticked.",
         "blk_expired_many": "{n} confirmations left the list after 45 days without being ticked.",
         "blk_chip_first": "Copy {date}, first day",
@@ -3148,12 +3826,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "blk_done_both_days": "(attached by you on {attach}, status set on {status})",
         "blk_done_attach": "(attached by you on {date})",
         "blk_done_status": "(status set by you on {date})",
-        "blk_step_not_put_back": "This is a confirmation or a status: there is no old value to put back. Use Put on the list again.",
+        "blk_done_field": "Confirmation",
+        "blk_done_how:both": "attached and status set by you",
+        "blk_done_how:both_days": "attached {attach}, status set {status} by you",
+        "blk_done_how:attach": "attached by you",
+        "blk_done_how:status": "status set by you",
+        "blk_step_not_put_back": "This is a confirmation or a status: there is no old value to put back. Use Back on the list.",
         "blk_undo_last": "Take back the last press",
+        "blk_undo": "Take back",
         "blk_undone_one": "1 row is back on the list.",
         "blk_undone_many": "{n} rows are back on the list.",
         "blk_undo_none": "There is nothing to take back.",
-        # --- end of the blocks ---
+        # --- end of the rows per order ---
         "hand_block_po": "Purchase order {number} ({supplier})",
         "hand_block_po_alone": "Purchase order {number}",
         "hand_block_articles": "Article prices",
@@ -3226,7 +3910,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_reopen": "Put on the list again",
         "hand_put_back": "Put old value on the list",
         "hand_reopened": "The row is on the list again.",
-        "hand_reopen_seen": "The assistant saw this change in Exact itself. Choose Put old value on the list if the old value must return.",
+        "hand_reopen_seen": "The assistant saw this change in Exact itself. Choose Old value on the list if the old value must return.",
         "hand_reopen_not": "The change does not return to the list: there is another change for the same line or article by now.",
         "hand_put_back_listed": "Not put back in Exact yet. The list now holds: {row}. Enter the old value in Exact and tick the row.",
         "hand_put_back_other": ("Note: {old} is the value of the purchase order as the assistant read it; {source} showed {value}. "
@@ -3291,7 +3975,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "hand_exact_handed_over_row": ("Handed over to Exact but not applied yet: check Exact later and tick the row off once it is "
                                        "there."),
         "hand_done_written": "(put into Exact by the assistant on {date})",
-        "hand_reopen_written": "The assistant put this change into Exact itself. Choose Put old value on the list if the old value must return.",
+        "hand_reopen_written": "The assistant put this change into Exact itself. Choose Old value on the list if the old value must return.",
         "hand_exact_stop:error": ("Something unexpected went wrong: the assistant has stopped putting changes into Exact. Pass this on to "
                                   "the researcher."),
         "hand_exact_replaced_one": ("1 change was put into Exact, but by now a newer change for the same line or article is on the list, "
@@ -3319,18 +4003,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_title": "Add a file",
         "files_intro": "Choose a purchase order or order confirmation, then give the file to the assistant.",
         "files_intro_export": "Choose a purchase order, order confirmation or Exact export, then give the file to the assistant.",
-        "files_intro_pictures": ("Give a purchase order from Exact (PDF) or an order confirmation (PDF, e-mail, or a scan or photo as PNG, "
-                                 "JPEG or TIFF) here; the assistant handles it within a minute."),
-        "files_intro_export_pictures": ("Give a purchase order from Exact (PDF), an order confirmation (PDF, e-mail, or a scan or photo as "
-                                        "PNG, JPEG or TIFF) or an export from Exact (Excel or CSV) here; the assistant handles it within a "
-                                        "minute."),
+        "files_intro_pictures": "Choose a purchase order or order confirmation (a scan or photo too), then give the file to the assistant.",
+        "files_intro_export_pictures": "Choose a purchase order, order confirmation (a scan or photo too) or Exact export, then give the file to the assistant.",
         "files_choose": "Choose a file",
         "files_give": "Give to the assistant",
         "files_recheck": "Check again",
-        "files_duplicate_found": ("This confirmation (purchase order {number}) was already checked before. Press Check again to open a new "
-                                  "case without deleting other cases or decisions."),
-        "files_duplicate_found_unknown": ("This confirmation was already checked before (purchase order number unknown). Press Check again to "
-                                          "open a new case without deleting other cases or decisions."),
+        "files_duplicate_found": "Purchase order {number} was already checked. Check again opens a new case. Your decisions are kept.",
+        "files_duplicate_found_unknown": "This confirmation was already checked. Check again opens a new case. Your decisions are kept.",
         "files_recheck_started": ("Purchase order {number} will be checked again. The assistant handles the new case at its next pass, within "
                                   "a minute; other cases and decisions stay as they were."),
         "files_recheck_started_unknown": ("This confirmation will be checked again. The assistant handles the new case at its next pass, within "
@@ -3376,10 +4055,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem:copilot_down_one": "Copilot is not working since {since}: 1 case waits",
         "problem:copilot_down_many": "Copilot is not working since {since}: {n} cases wait",
         "problem:service_wait_one": ("1 document waits for {service}: reading does not work now. Check the key and the fields of "
-                                     "{service} under Mailbox and AI and press {save} there: the page then tests the service again "
+                                     "{service} under Reading documents and press {save} there: the page then tests the service again "
                                      "and says what is wrong. If it still does not work, pass this on to the researcher."),
         "problem:service_wait_many": ("{n} documents wait for {service}: reading does not work now. Check the key and the fields of "
-                                      "{service} under Mailbox and AI and press {save} there: the page then tests the service again "
+                                      "{service} under Reading documents and press {save} there: the page then tests the service again "
                                       "and says what is wrong. If it still does not work, pass this on to the researcher."),
         "problem:damaged_one": ("Case {ids} cannot be read: give its document to the assistant again (it is in inbox/processed). The "
                                 "assistant then checks it from the start, also when the case was already closed."),
@@ -3396,15 +4075,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "alert:lapsed": ("The assistant can no longer read the mailbox: the Microsoft sign-in has lapsed. Sign in again on the Settings "
                          "tab of the review page."),
         "alert:copilot_down": ("The AI service does not work: documents are left waiting. Open the review page and look under Settings, "
-                               "Mailbox and AI."),
+                               "Reading documents."),
         "alert:service_wait": ("The AI service does not work: documents are left waiting. Open the review page and look under Settings, "
-                               "Mailbox and AI."),
+                               "Reading documents."),
         "alert:store": ("Signing in is not possible: the protected store of the sign-in was refused. Open the review page and look under "
-                        "Settings, Mailbox and AI."),
+                        "Settings, Mailbox."),
         "problem:copilot_refused_one": "Copilot refused the document of 1 case",
         "problem:copilot_refused_many": "Copilot refused the documents of {n} cases",
         "act:assistant": "Open the assistant's state",
-        "act:connections": "Open Mailbox and AI",
+        "act:connections": "Open Mailbox",
         "review_all": "All cases of the last 7 days ({n})",
         "review_all_none": "No case came in during the last 7 days.",
         "all_column:time": "Came in",
@@ -3415,10 +4094,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "todo:waiting_po": "Nothing to do: the assistant looks again once the purchase order from Exact is in.",
         "todo:failed": "Choose the case in the list and handle the confirmation yourself in Exact.",
         "todo:copilot_wait": "Nothing to do: the assistant tries again at its next pass.",
-        "todo:service_wait": "Check the key and the fields of {service} under Mailbox and AI; the assistant tries again at its next pass.",
+        "todo:service_wait": ("Check the key and the fields of {service} under Reading documents; the assistant tries again at its next "
+                              "pass."),
         "todo:reading": "Nothing to do: the assistant is reading the document now.",
         "todo:waiting": "Nothing to do: the case comes back when the supplier answers or when the wait is over.",
-        "todo:closed_changes": "Enter the changes in Exact: tab Enter in Exact.",
+        "todo:closed_changes": "Enter the changes in Exact.",
         "todo:nothing": "Nothing to do.",
         "review_pick": "Choose a case in the list, or open the oldest.",
         "review_pick_none": "No cases wait for your decision. A new case appears here by itself.",
@@ -3437,8 +4117,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_gone_handled": "Purchase order {po} is no longer on the list: it was noted as handled meanwhile. Choose another case.",
         "case_failed_look": "failed, look yourself",
         "case_failed_handled": "failed, handled by you",
-        "failed_notice": ("**The assistant could not finish this case:** {reason}.{step} Look at the supplier's document and handle the confirmation "
-                          "yourself in Exact. Then press Mark as handled; the case then leaves the list."),
+        "failed_notice": "**{reason}**  \nHandle the confirmation yourself in Exact.",
         "failed_step": "It went wrong while {step}.",
         "handled_go": "Mark as handled",
         "handled_done": "Purchase order {po} is noted as handled by you and is no longer on the list.",
@@ -3447,19 +4126,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "item_name": "Document {file}",
         "item_label": "Document {file}: look yourself, {time}",
         "item_label_handled": "Document {file}: handled by you, {time}",
-        "item_notice": ("**The assistant could not place this document:** {reason}. Look at the document and handle it yourself in Exact. "
-                        "Then press Mark as handled; the document then leaves the list."),
+        "item_notice": "**{reason}**  \nHandle the document yourself in Exact.",
         "item_missing": "The document is no longer on this PC: look for it in your mailbox, in the e-mail of {time}.",
         "item_handled_done": "The document {file} is noted as handled by you and is no longer on the list.",
         "item_gone": "The document {file} is no longer on the list: it was noted as handled meanwhile. Choose another case.",
-        "place_choice": "Which purchase order does this belong to?",
-        "place_info": ("The assistant puts the most likely purchase orders first. You can also type the number of a purchase order "
-                       "the assistant knows."),
+        "place_choice": "Another purchase order",
+        "place_info": "Type the number of a purchase order the assistant knows.",
         "place_go": "Open as a confirmation of this purchase order",
         "place_option": "Purchase order {po} ({supplier})",
         "place_option_bare": "Purchase order {po}",
         "place_reason_line": "{option}: {why}",
-        "place_reasons_title": "Why the assistant names these purchase orders:",
+        "place_reasons_title": "Which purchase order does this belong to?",
         "place_why:number": "the number of this purchase order is in the document or the e-mail",
         "place_why:number_codes": ("the number of this purchase order is in the document or the e-mail, and {count} of its item "
                                    "codes are on the document"),
@@ -3496,7 +4173,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "empty:matches": "No matches in this case.",
         "source_po": "Read on the purchase order",
         "source_doc": "Read in the supplier's document",
-        "source_place": "page {page}, text line {line}",
+        "source_place": "page {page}, line {line}",
         "basis:title": "Price basis per {basis}{converted}, read in a column title or the text of the document",
         "basis:amount": "Price basis per {basis}{converted}, worked out from the line amount",
         "basis:assumed": "Price basis assumed: per {basis}{converted}; the assistant found none on the line, in the column title or in the line amount",
@@ -3504,11 +4181,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "basis:doubt_title": "The column title states a price basis of per {other}, but the reading gave per {basis}",
         "basis:converted": ", converted to per {po} as on the purchase order",
         "basis:elsewhere_one": ("1 price outside the points above was compared under a price basis that was not on its line (from a "
-                                "column title or the text, from the line amount, or assumed per 1). The column Reason under "
-                                "\"Comparison\" says which and how."),
+                                "column title or the text, from the line amount, or assumed per 1). Under "
+                                "\"Comparison\" you see which and how."),
         "basis:elsewhere_many": ("{n} prices outside the points above were compared under a price basis that was not on their line (from "
-                                 "a column title or the text, from the line amount, or assumed per 1). The column Reason under "
-                                 "\"Comparison\" says which and how."),
+                                 "a column title or the text, from the line amount, or assumed per 1). Under "
+                                 "\"Comparison\" you see which and how."),
         "scan:read": "The supplier's value was read from a scan",
         "scan:refused": "The supplier's value was read from a scan, but not confirmed by text recognition (OCR)",
         "scan:unproven": "The supplier's value was read from a scan, but could not be checked",
@@ -3558,28 +4235,28 @@ STRINGS: dict[str, dict[str, str]] = {
                               "or the price may not be per {pack}"),
         "total:proven": "proven by the line total {amount}",
         "row_saved": "Saved.",
-        "row_left_one": "1 item left to decide.",
-        "row_left_many": "{n} items left to decide.",
+        "row_left_one": "1 point left to decide.",
+        "row_left_many": "{n} points left to decide.",
         "row_all_decided": "Everything is decided: you can close the case.",
-        "row_address_left": "A question has not been sent yet: save the e-mail address of the supplier, or choose something else at the item.",
-        "row_open": "This item stays open: when you close, the case stays for review.",
+        "row_address_left": "Question not sent: fill in the address at the point.",
+        "row_open": "This point stays open: when you close, the case stays for review.",
         "row_asks": "When you close, a question goes to {supplier}.",
         "row_asks_sender": "When you close, a question goes to {supplier}, to the sender of the e-mail with the confirmation.",
         "row_asks_no_address": "There is no e-mail address for {supplier}: fill it in under Settings, Suppliers, or the question will not go.",
-        "row_asks_as_file": "Sending is set to Files: the question is kept as a file and not sent.",
+        "row_asks_as_file": "Sending is set to \"Send nothing\": the question is kept as a file and not sent.",
         "row_asks_writes:de": "This supplier writes German: choose the message language under Settings, Suppliers.",
         "row_asks_writes:en": "This supplier writes English: choose the message language under Settings, Suppliers.",
         "row_write_yourself": "The assistant cannot word a question about this: e-mail the supplier yourself, or choose Unresolved.",
-        "row_asks_unrouted:no_mailbox": ("No mailbox is connected: connect a mailbox under Settings, Mailbox and AI, or the question will "
-                                         "not go when you close."),
+        "row_asks_unrouted:no_mailbox": ("No mailbox is connected: connect a mailbox under Settings, Mailbox, or the question will not "
+                                         "go when you close."),
         "row_asks_unrouted:no_password": ("The mail server's password is not set: the question will not go when you close. Pass this on to "
                                           "the researcher."),
         "row_asks_unrouted:settings": ("The settings cannot be read now: the question will not go when you close. Pass this on to the "
                                        "researcher."),
-        "row_asks_unrouted:sign_in": ("You are not signed in to Microsoft: sign in under Settings, Mailbox and AI, or the question will not "
-                                      "go when you close."),
-        "row_asks_unrouted:store": ("The protected store of the sign-in on this PC was refused: the question will not go when you close. "
-                                    "Settings, Mailbox and AI, says why and what you can do."),
+        "row_asks_unrouted:sign_in": ("You are not signed in to Microsoft: sign in under Settings, Mailbox, or the question will not go "
+                                      "when you close."),
+        "row_asks_unrouted:store": ("The protected store of the sign-in on this PC was refused: the question will not go when you "
+                                    "close. Settings, Mailbox, says why and what you can do."),
         "row_asks_unrouted:test_mode": ("Test mode: an address of this question, the supplier's or that of the copy to you, is not among "
                                         "your own addresses: the question will not go when you close. If it is your own address, fill it "
                                         "in under Settings, Your rules."),
@@ -3596,18 +4273,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_outcome:own": "Your own message filed with the case; this does not count as the supplier's answer",
         "files_outcome:set_aside": "Not read after {n} days: the assistant no longer tries this file",
         "files_outcome:recheck": "Purchase order {number} is in: the waiting case was checked again",
-        "files_outcome:reply_case": "Attachment of an answer read as a new confirmation: case opened for purchase order {number}",
-        "files_outcome:reply_guess": ("Attachment of an answer read as a new confirmation: case opened on the purchase order of the question "
-                                      "({number}); check that this is right"),
-        "files_outcome:replaced": ("A newer confirmation for purchase order {number} is in: this case was replaced and closed, you need not "
-                                   "do anything with it"),
-        "files_outcome:older": "A newer confirmation was handled already (case {case}). You need not do anything with this one.",
-        "files_outcome:withdrawn": ("Purchase order {number}: {n} prepared change(s) taken off the list In Exact invoeren, because this "
-                                    "confirmation names the old value again"),
-        "files_outcome:withdrawn_other": ("Purchase order {number}: {n} prepared change(s) taken off the list In Exact invoeren, because a "
-                                          "newer confirmation names another value"),
-        "files_outcome:withdrawn_charge": ("Purchase order {number}: {n} prepared change(s) taken off the list In Exact invoeren, because a "
-                                           "newer confirmation does not name these costs, or names another amount"),
+        "files_outcome:reply_case": "New confirmation from an answer: case opened for purchase order {number}",
+        "files_outcome:reply_guess": "New confirmation from an answer: case opened for purchase order {number}",
+        "files_why:reply_guess": "That number comes from your question, not from the attachment: check that it is right",
+        "files_outcome:replaced": "Case of purchase order {number} replaced by a newer confirmation",
+        "files_why:replaced": "Nothing for you to do",
+        "files_outcome:older": "Not used: a newer confirmation was handled already",
+        "files_why:older": "Nothing for you to do",
+        "files_outcome:withdrawn_one": "Purchase order {number}: 1 change taken off the list Enter in Exact",
+        "files_outcome:withdrawn": "Purchase order {number}: {n} changes taken off the list Enter in Exact",
+        "files_why:withdrawn": "This confirmation names the old value again",
+        "files_why:withdrawn_other": "A newer confirmation names another value",
+        "files_why:withdrawn_charge": "A newer confirmation does not name these costs, or names another amount",
         "files_outcome:recheck_manual": "Submitted again for purchase order {number}",
         "files_outcome:recheck_manual_unknown": "Submitted again (purchase order number unknown)",
         "files_outcome:unread": "A scan without readable text: the assistant could not read this document; look at it yourself",
@@ -3651,14 +4328,13 @@ STRINGS: dict[str, dict[str, str]] = {
                             "there is a connection to Exact, the assistant changes nothing there itself."),
         "pricelist_supplier": "Supplier",
         "pricelist_supplier_help": "Choose the supplier, or type the name for a new supplier.",
-        "pricelist_state": "Purchase prices of {supplier} filed on {time} from {file}: {articles}.",
-        "pricelist_state_none": ("No purchase prices of {supplier} are filed yet. First give the export of this supplier's articles from "
-                                 "Exact."),
-        "pricelist_choose_supplier": "Choose a supplier first.",
+        "pricelist_state": "Purchase prices filed on {time}: {articles}.",
+        "pricelist_state_none": "No purchase prices of {supplier} are filed yet.",
+        "pricelist_choose_supplier": "Choose a supplier in the list, or type the name of a new one there.",
         "pricelist_stored_unreadable": "The filed purchase prices cannot be read. Give the export of the articles again.",
         "pricelist_export": "Export of the articles from Exact (Excel or CSV)",
         "pricelist_file_prices": "File purchase prices",
-        "pricelist_remove": "Remove this supplier's purchase prices",
+        "pricelist_remove": "Remove purchase prices",
         "pricelist_removed": "The stored purchase prices of {supplier} were removed. What already stands on the list Enter in Exact stays.",
         "pricelist_filed": "Purchase prices of {supplier} filed: {articles}; {passed}.",
         "pricelist_filed_suppliers": "Purchase prices filed of {m} suppliers: {articles}; {passed}.",
@@ -3674,19 +4350,17 @@ STRINGS: dict[str, dict[str, str]] = {
                                        "belong in a name. Nothing was filed."),
         "pricelist_refused:no_article": ("This export gave no article: no row has an item code and a price that can be read. Nothing was "
                                          "filed."),
-        "pricelist_refused:heading": ("The column titles must stand in the first row of the file: remove the lines above them and give the "
-                                      "file again."),
+        "pricelist_refused:heading": "**The assistant does not find the row with the column titles.** Enter the number of that row in *Titles in row*, as Excel counts it.",
         "pricelist_list": "Price list (Excel, CSV, PDF or scan)",
         "pricelist_column:item_code": "Column with the item code",
         "pricelist_column:price": "Column with the price",
-        "pricelist_column:basis": "Column with the price per (may be empty)",
+        "pricelist_column:basis": "Price per (may be empty)",
         "pricelist_column:valid_from": "Valid from (may be empty)",
         "pricelist_column:valid_to": "Valid to (may be empty)",
-        "pricelist_columns_hint": ("If the list has a column for what a price is per (per 100, per box), point it out: otherwise the "
-                                   "assistant reads every price as a price per piece."),
+        "pricelist_columns_hint": "Without a column under Price per, the assistant reads every price as a price per piece.",
         "pricelist_problem:price": "Choose the column with the price.",
         "pricelist_view": "View",
-        "pricelist_table_empty": "No price list viewed yet. Choose a price list, map the columns and press View.",
+        "pricelist_table_empty": "You choose which prices go on the list Enter in Exact. That changes nothing in Exact yet.",
         "pricelist_carry_out": "Put on the list Enter in Exact",
         "pricelist_header:article": "Article",
         "pricelist_header:current": "Purchase price in Exact",
@@ -3743,14 +4417,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "pricelist_record_last": "{supplier} (last on {day})",
         "pricelist_record_never": "{supplier} (no price list yet)",
         "pricelist_record_all": "**Price lists in {year}.** A price list of every supplier with purchase prices was put on the list this year.",
-        "pricelist_record_saved": "**Saved comparisons.** {comparisons}.",
+        "pricelist_record_saved": "**Saved comparisons.**  \n{comparisons}",
         "pricelist_record_saved_one": "{time} {supplier}, {file}, price column \"{column}\": {prices} on the list, saved as {table}",
-        "pricelist_tier": ("Price column of {supplier}: \"{column}\", chosen at the last price list put on the list Enter in Exact. When a list "
-                           "has several price columns, such as one per customer tier, the assistant asks above the table which one applies to you. "
-                           "This column then says last time."),
-        "pricelist_tier_none": ("When the list has several price columns, such as one per customer tier, the assistant asks above the table which "
-                                "one applies to you. The assistant keeps your answer for this supplier once you put the list on the list "
-                                "Enter in Exact."),
+        "pricelist_tier": "Last time the price column of {supplier} was \"{column}\".",
+        "pricelist_tier_none": "When the list has several price columns, such as one per customer tier, the assistant asks which one applies to you.",
         "settings_tab": "Settings",
         "settings_share": "Not available on a public link",
         "settings_no_file": "Not available: the page was started without a settings file",
@@ -3794,15 +4464,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_store_refused_kind": ("Signing in is not possible: the protected store of the sign-in ({store}) was made by another "
                                         "Windows user or in another kind of session. Start the page and the assistant as the same user, "
                                         "or pass this on to the researcher."),
-        "settings_store_refused_see": "Signing in is not possible: step 2, Sign in with Microsoft, says why.",
-        "not_sent:store": ("The protected store of the sign-in on this PC was refused: nothing was sent. Settings, Mailbox and AI, says "
-                           "why and what you can do; then close the case again."),
+        "settings_store_refused_see": "Signing in is not possible: step 2 says why.",
+        "not_sent:store": ("The protected store of the sign-in on this PC was refused: nothing was sent. Settings, Mailbox, says why "
+                           "and what you can do; then close the case again."),
         "reader_state:parser": "The assistant now reads documents without AI.",
         "reader_state:llm": "The assistant now reads documents with Copilot.",
         "reader_state:azure_openai": "The assistant now reads documents with Azure OpenAI (made-up documents).",
         "reader_state:foundry": "The assistant now reads documents with Foundry (made-up documents).",
         "reader_state:no_key": ("No key of {service} is stored, and without a key the assistant cannot read with it. Type the key into "
-                                "the field \"{field}\" and press {save}, or choose \"{parser}\" under {choice}."),
+                                "the field \"{field}\" and press {save}, or choose Read without AI."),
         "reader_state:down": ("The assistant now reads documents with Copilot, but Copilot is not working since {since} ({cause}); cases "
                               "waiting: {n}."),
         "reader_state:refused": ("The assistant now reads documents with Copilot, but Copilot refuses documents. Failed in the last 7 "
@@ -3819,9 +4489,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_kept": "The assistant keeps reading with {reader}.",
         "copilot_hint:400": ("A 400 usually means that the account has no Microsoft 365 Copilot licence, or that it is a personal "
                              "Microsoft account. Copilot works only with a work account that has that licence."),
-        "copilot_hint:401": "Press Sign in for Copilot first, then choose Copilot again.",
-        "copilot_hint:403": ("The app registration lacks a permission or an administrator's consent: see what Copilot needs, at this "
-                             "step."),
+        "copilot_hint:401": "Sign in first at step 2, Sign in for Copilot, and then choose Read with Copilot again.",
+        "copilot_hint:403": "The app registration lacks a permission or an administrator's consent: see Which permissions? at step 1.",
         "copilot_hint:other": "Try again later.",
         "settings_section:rules": "Your rules",
         "settings_section:suppliers": "Suppliers",
@@ -3837,14 +4506,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "assistant_stop": "A STOP file is there: the assistant starts no new pass until it is gone.",
         "assistant_given_up": ("The launcher no longer starts the assistant: it stopped after repeated errors. See the latest messages below, "
                                "or pass this on to the researcher."),
-        "assistant_lapsed": "The mailbox sign-in has lapsed since {since}: sign in again under Mailbox and AI.",
+        "assistant_lapsed": "The mailbox sign-in has lapsed since {since}: sign in again under Mailbox.",
         "assistant_waiting_copilot": "Waiting for Copilot: purchase order {orders}.",
         "assistant_waiting_service": "Waiting for {service}: purchase order {orders}.",
-        "assistant_store": "Signing in is not possible: the protected store is refused. Mailbox and AI says why.",
+        "assistant_store": "Signing in is not possible: the protected store is refused. Mailbox says why.",
         "assistant_damaged": ("Unreadable cases: {ids}. Give the document to the assistant again: it is in inbox/processed. The "
                               "assistant then checks it from the start, also when the case was already closed. The old folder of the "
                               "case may be moved away after that."),
-        "assistant_refresh": "Refresh the assistant's state",
+        "assistant_refresh": "Refresh",
         "assistant_refreshed": "Status refreshed at {time}.",
         "assistant_log": "Latest messages of the assistant (runner.log), the newest first",
         "assistant_log_none": "There are no messages in runner.log yet.",
@@ -3853,20 +4522,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_signed_out": "Signed out.",
         "settings_sign_in_failed": "The sign-in did not succeed ({code}).",
         "settings_ids_needed": "Fill in a valid tenant ID and client ID first.",
+        "settings_ids_first": "Fill in both numbers first.",
         "settings_mailbox": "Mailbox (empty: your own)",
-        "settings_folder": "Folder",
+        "settings_folder": "Folder with confirmations",
         "settings_folders": "Load the folders",
         "settings_folders_loaded": "Folders loaded: {count}.",
         "settings_folder_needed": "Choose a folder first.",
-        "settings_folders_first": "Press Load the folders for this mailbox first and choose a folder.",
+        "settings_folders_first": "Fetch the folders of this mailbox first and choose a folder.",
         "settings_order_folder": "Folder for purchase orders",
         "settings_order_folder_help": "Choose Sent Items when Exact sends the purchase orders through your Outlook: the assistant takes only "
                                       "purchase orders from this folder.",
         "settings_order_folder_none": "No folder for purchase orders",
-        "settings_order_same": "Not saved: Folder for purchase orders holds the same folder as Folder. Choose another folder, or No folder for "
-                               "purchase orders.",
-        "settings_order_alone": "Not saved: Folder for purchase orders is a second folder of the mailbox. First choose the folder the assistant "
-                                "reads under Folder, or choose No folder for purchase orders.",
+        "settings_order_same": ("Not saved: Folder for purchase orders holds the same folder as Folder with confirmations. Choose "
+                                "another folder, or No folder for purchase orders."),
+        "settings_order_alone": ("Not saved: Folder for purchase orders is a second folder of the mailbox. First choose the folder the "
+                                 "assistant reads under Folder with confirmations, or choose No folder for purchase orders."),
         "settings_test": "Test the connection",
         "settings_tested": "Messages in the folder: {count}; newest received: {newest}.",
         "settings_tested_empty": "The folder is empty.",
@@ -3876,11 +4546,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_graph_failed": "Microsoft gave no usable answer ({code}).",
         "settings_failed": "This did not work ({code}).",
         "settings_send_via": "Send through",
-        "settings_via:auto": ("Automatic: the mailbox when you are signed in and a folder is chosen (while the sign-in has lapsed, "
-                              "nothing is sent), else the SMTP server when it is set up; else nothing is sent"),
-        "settings_via:file": "Files: send nothing",
-        "settings_via:smtp": "The SMTP server of the settings",
-        "settings_via:microsoft": "The mailbox of the sign-in",
+        "settings_via:auto": ("Through the mailbox when you are signed in and a folder is chosen, else through the SMTP server when it "
+                              "is set up, and else nothing is sent. While the sign-in has lapsed, nothing is sent either."),
+        "settings_via:file": "Nothing is sent: messages stay on this PC as files.",
+        "settings_via:smtp": "Messages leave through the SMTP server of the settings.",
+        "settings_via:microsoft": "Messages leave from the mailbox of your sign-in.",
         "settings_save": "Save the mailbox",
         "settings_not_saved": "Not saved: check {fields}.",
         "settings_trigger": "State of the mailbox",
@@ -3923,11 +4593,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_field:azure_openai_endpoint": "Endpoint of the resource",
         "settings_ai_field:azure_openai_deployment": "Deployment",
         "settings_ai_field:foundry_resource": "Name of the resource",
-        "settings_ai_field:foundry_base_url": "Full address, instead of the name",
+        "settings_ai_field:foundry_base_url": "Full address",
         "settings_ai_field:foundry_deployment": "Deployment",
         "settings_ai_field:key": "Key",
-        "settings_ai_save:azure_openai": "Save Azure OpenAI",
-        "settings_ai_save:foundry": "Save Foundry",
+        "settings_ai_save:azure_openai": "Save the connection",
+        "settings_ai_save:foundry": "Save the connection",
         "settings_ai_service_help": ("For made-up documents only, in the test mode (what exactly goes out: the manual, section 3.15, under \"The guard\"); the "
                                      "key stays in the protected store of this PC and never stands on this page."),
         "settings_ai_key:stored": "A key is stored in the protected store of this PC.",
@@ -3947,8 +4617,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_key_not_undone": "Keeping the key could not be undone: the protected store of this PC now holds the key typed.",
         "settings_ai_saved_tested": "Saved and tested. The assistant uses this from its next pass, within a minute.",
         "settings_ai_saved_tested_later": ("Saved and tested. The assistant uses the new key only after its next start, or after you "
-                                           "have chosen \"{parser}\" and then this service again under {choice}."),
-        "settings_ai_saved_untested": "Saved. The service is tested when you choose it under {choice}.",
+                                           "have chosen Read without AI and then this service again."),
+        "settings_ai_saved_untested": "Saved. The service is tested when you switch to it.",
         "service_why:key_form": ("the key in the field \"{field}\" under {service} may hold no space, line end or character other than "
                                  "letters, digits and punctuation without accents: type it again and press {save}."),
         "settings_ai_key_removed_reader": "Key removed. The assistant read with this service; from its next pass it reads without AI.",
@@ -3958,6 +4628,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_ai_service_switched": ("Saved. {service} answered the test; from its next pass, within a minute, the assistant reads "
                                          "documents with {service}."),
         "settings_service_refused": "Not saved: {why}",
+        "settings_service_first:azure_openai": "Fill in the endpoint, the deployment and the key first.",
+        "settings_service_first:foundry": "Fill in the resource, the deployment and the key first.",
         "service_why:test_mode": "{service} works in the test mode only: tick \"{switch}\" under Connection to Exact, then choose again.",
         "service_why:missing": "fill in the field \"{field}\" under {service} and press {save}.",
         "service_why:missing_place": "fill in the field \"{field}\" or the field \"{other}\" under {service} and press {save}.",
@@ -3988,16 +4660,16 @@ STRINGS: dict[str, dict[str, str]] = {
                                      "If you need that .git folder, pass this on to the researcher."),
         "settings_key_refused_kind": ("The protected store of the keys ({store}) was made by another Windows user or in another kind of "
                                       "session. Start the page and the assistant as the same user, or pass this on to the researcher."),
-        "settings_connections": "Mailbox and AI",
+        "settings_connections": "Mailbox",
         "settings_extension_code": "Code for the browser extension",
         "settings_extension_code_help": "Paste this code into the options of the Inkoopassistent extension in Edge or Chrome.",
-        "settings_file_unreadable": ("The settings file cannot be read{fields}. Below are the settings the aid uses now. Saving works "
+        "settings_file_unreadable": ("The settings file cannot be read{fields}. The assistant goes on with the old settings. Saving works "
                                      "again once the file is repaired."),
         "settings_file_fields": ": check {fields}",
         "settings_file_write_route": ('exact_base_url is set, but this version of the aid writes nothing in Exact: every change is '
-                                      'prepared for the tab "In Exact invoeren". Remove exact_base_url from the settings file. Below are '
-                                      'the settings the aid uses now. Saving works again once the file is repaired.'),
-        "settings_group:handled": "What the aid may settle by itself",
+                                      'prepared for the tab "In Exact invoeren". Remove exact_base_url from the settings file. The aid '
+                                      'goes on with the old settings. Saving works again once the file is repaired.'),
+        "settings_group:handled": "What the assistant may settle by itself",
         "settings_group:questions": "Questions to suppliers",
         "settings_group:digest": "Digest and language",
         "settings_group:approval": "Approval",
@@ -4009,7 +4681,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:several_orders_to_buyer": ("When a confirmation also names another order that the assistant knows, the whole case "
                                                   "comes to you, before anything is asked or prepared."),
         "settings_field:price_pct": "Price difference: at most this percentage",
-        "settings_help:price_pct": ("Threshold for the price: within this percentage and the amount below, the assistant updates the order "
+        "settings_help:price_pct": ("Threshold for the price: within this percentage and the amount beside it, the assistant updates the order "
                                     "price and the article's price, for example 2."),
         "settings_field:price_abs": "Price difference: at most this amount per line (euro)",
         "settings_help:price_abs": ("The amount of the threshold: the difference per piece times the quantity of the line; if that is "
@@ -4021,7 +4693,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:first_cases_review": ("Until this many cases of a supplier are closed, every case of that supplier comes to you, "
                                              "whatever it holds; 0 turns this off. On the tab \"Review\" the reason reads \"New supplier\"."),
         "settings_field:ask_wait_working_days": "Wait for an answer (working days)",
-        "settings_help:ask_wait_working_days": ("This many working days the aid waits for a supplier's answer to a question; without "
+        "settings_help:ask_wait_working_days": ("This many working days the assistant waits for a supplier's answer to a question; without "
                                                 "an answer the case comes to you."),
         "settings_field:parallel_readings": "Number of documents the assistant reads at the same time",
         "settings_help:parallel_readings": ("A number from 1 to 4. With 1 the assistant reads the documents one by one. A higher number "
@@ -4036,32 +4708,32 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:buyer_name": ("Your name under \"Purchasing\" in questions and approval requests, for example J. Jansen (empty: "
                                      "\"Purchasing\" alone)."),
         "settings_field:digest": "Digest",
-        "settings_help:digest": "One digest a day from the time below, or a digest after every case.",
-        "settings_digest:daily": "Every day at a set time",
+        "settings_help:digest": "One digest a day from the time beside it, or a digest after every case.",
+        "settings_digest:daily": "Every day",
         "settings_digest:per_case": "After every case",
         "settings_field:digest_time": "Time of the digest (HH:MM)",
-        "settings_help:digest_time": "The digest comes at the aid's first pass from this time.",
+        "settings_help:digest_time": "The digest comes at the assistant's first pass from this time.",
         "settings_field:buyer_email": "Your e-mail address",
         "settings_help:buyer_email": ("The digest goes here, and you are in copy of every question to a supplier and of the request to "
                                       "the approver."),
         "settings_field:own_addresses": "Your own addresses in the test mode",
         "settings_help:own_addresses": ("Your own e-mail addresses separated by commas, for example buyer@example.com, test@example.com; in "
                                         "the test mode the assistant sends messages here only."),
-        "settings_field:language": "Language of the aid",
+        "settings_field:language": "Message language",
         "settings_help:language": ("The language of the digest, of the messages to suppliers and to the approver, and of the banner in the "
                                    "webshop."),
         "settings_language:nl": "Nederlands",
         "settings_language:en": "English",
         "settings_field:approver_email": "The approver's e-mail address",
-        "settings_help:approver_email": ("When the aid changes a purchase order above the authorization limit, it asks this person to "
+        "settings_help:approver_email": ("When the assistant changes a purchase order above the authorization limit, it asks this person to "
                                          "approve the order again."),
-        "settings_limit": "The authorization limit itself is set at the installation and is not shown on this page.",
-        "settings_buyer_save": "Save the rules",
-        "settings_buyer_saved": "Saved. The aid uses this from its next pass, within a minute.",
+        "settings_buyer_save": "Save the changes",
+        "settings_buyer_saved": "Saved. The assistant uses this from its next pass, within a minute.",
         "settings_buyer_unchanged": "Nothing was changed; nothing was saved.",
         "settings_buyer_refilled": ("Not saved: the page has filled the form again with the settings as they are now. Enter your change "
                                     "again and then save."),
         "settings_buyer_refused": "Not saved: {fields}.",
+        "settings_refused": "Not saved.",
         "settings_suppliers": "Suppliers",
         "settings_suppliers_help": ("Set per supplier (name as on the purchase order, for example S01) the e-mail address, lead time and "
                                     "review choices."),
@@ -4077,10 +4749,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_supplier_name": "Name (as on the purchase order)",
         "settings_supplier_email": "E-mail address for questions",
         "settings_supplier_lead_time": "Lead time in days",
-        "settings_supplier_review": "Every case of this supplier comes to you",
-        "settings_supplier_messages_off": "The aid sends this supplier no questions by itself",
+        "settings_supplier_review": "Always to you",
+        "settings_supplier_messages_off": "No questions",
         "settings_supplier_save": "Save the supplier",
-        "settings_supplier_remove": "Remove the supplier",
+        "settings_supplier_remove": "Remove",
         "settings_supplier_choose": "Choose a supplier first.",
         "settings_supplier_listed": ("Not saved: a supplier with this name is already listed. Choose that supplier in the table to "
                                      "change it."),
@@ -4106,10 +4778,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_title": "Connection to Exact",
         "exact_intro": ("The assistant reads what Exact itself delivers and, until there is a connection, changes nothing in Exact. Here you set what the documents from "
                         "Exact look like. Your sample files stay on this PC."),
-        "exact_part_po": "1. Purchase orders that Exact sends by e-mail (PDF)",
+        "exact_part_po": "Set up purchase orders by e-mail",
         "exact_layout": "Layout of the purchase order",
         "exact_state_title": "State of the connection",
-        "exact_refresh": "Refresh the state",
+        "exact_refresh": "Refresh",
         "exact_state_set": "Layout of the purchase order: set.",
         "exact_state_unset": "Layout of the purchase order: not set yet. Until then the assistant reads the made-up sample purchase orders only.",
         "exact_state_known": "Purchase orders the assistant knows: {count}. Filed last: purchase order {number}, version {version}, {time}.",
@@ -4120,22 +4792,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_page": "The first page of the sample, line by line",
         "exact_page_line": "Line",
         "exact_page_text": "Text",
-        "exact_page_more": "The table shows the first {n} lines of the first page.",
-        "exact_field:po_label": "Text before the purchase order number",
-        "exact_help:po_label": ("The word that stands right before the number on the PDF. Copy it from the lines above. It may also be several "
+        "exact_page_more": "The assistant shows the first {n} lines of the first page.",
+        "exact_field:po_label": "Purchase order number",
+        "exact_help:po_label": ("The word that stands right before the number on the PDF. Copy it from the sample. It may also be several "
                                 "words, such as \"Inkooporder nr.\": the assistant looks for them together, as a whole."),
-        "exact_help:label": ("The text that stands right before the value on the PDF; copy it from the lines above. It may also be several "
+        "exact_help:label": ("The text that stands right before the value on the PDF; copy it from the sample. It may also be several "
                              "words, such as \"Inkooporder nr.\": the assistant looks for them together, as a whole."),
-        "exact_field:date_label": "Text before the date (may be empty)",
-        "exact_field:supplier_label": "Text before the supplier",
-        "exact_field:supplier_line": "Or: the number of the line that holds the supplier alone",
-        "exact_field:version_label": ("Text before the version number (empty: the PDF names no version; the assistant then numbers in the order "
-                                      "of arrival)"),
-        "exact_field:currency_label": "Text before the currency (may be empty)",
-        "exact_field:incoterm_label": "Text before the delivery terms (may be empty)",
-        "exact_field:title_word": "A word from the title row above the order lines, for example Artikel",
+        "exact_field:date_label": "Date",
+        "exact_field:supplier_label": "Supplier",
+        "exact_field:supplier_line": "or on line",
+        "exact_field:version_label": "Version number",
+        "exact_field:currency_label": "Currency",
+        "exact_field:incoterm_label": "Delivery terms",
+        "exact_field:title_word": "Word from the title row",
         "exact_find": "Find title row",
-        "exact_title_found": "Title row found. Choose for each word what its column holds.",
+        "exact_title_found": "{n} columns found. Choose for each word what its column holds.",
         "exact_title_missing": "No line of the first page holds this word.",
         "exact_title_long": "The title row has more than 20 words, which this form cannot take.",
         "exact_title_saved_long": ("The saved title row has more than 20 words, which this form cannot show. The layout stays in force "
@@ -4152,23 +4823,23 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_meaning:delivery_date": "Delivery date",
         "exact_meaning:same": "Belongs to the column on its left",
         "exact_meaning:skip": "Not needed",
-        "exact_field:table_end": "The table ends at the row with this text (empty: to the end)",
+        "exact_field:table_end": "Table ends at the row",
         "exact_help:table_end": ("Copy the whole text of the row right under the last order line, for example the total row. A subtotal per "
                                  "page with the same text ends the table on that page."),
-        "exact_field:numbers": "Numbers on the PDF",
-        "exact_numbers:comma": "1.234,50 (decimal comma)",
-        "exact_numbers:point": "1,234.50 (decimal point)",
-        "exact_field:per_piece": "The PDF has no price-per column: every price is per one unit",
+        "exact_field:numbers": "Numbers",
+        "exact_numbers:comma": "1.234,50",
+        "exact_numbers:point": "1,234.50",
+        "exact_field:per_piece": "Every price is per 1 unit",
         "exact_field:senders": "Sender of the e-mails with purchase orders from Exact",
         "exact_help:senders": ("Senders from which Exact mails purchase orders, separated by commas, for example "
                                "exact@example.com, example.com; other senders are handled as order confirmations."),
-        "exact_test": "Test",
+        "exact_test": "Test again",
         "exact_save": "Save the layout",
         "exact_export_save": "Save the export columns",
         "exact_articles_save": "Save the article columns",
         "exact_reading": "This is how the assistant reads the sample",
-        "exact_read": ("The sample was read: {n} order lines; the total can be worked out: {answer}. Compare the table with the purchase "
-                       "order in Exact. If all is right, press Save the layout."),
+        "exact_read": ("The sample was read: {n} order lines. Does everything match the purchase order in Exact? Then save the layout. The "
+                       "total can be worked out: {answer}."),
         "exact_yes": "yes",
         "exact_no": "no",
         "exact_read_what": "What",
@@ -4212,10 +4883,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_problem:no_lines": "No order lines found: check the title row and the columns.",
         "exact_problem:no_item_code": "Line {line}: no item code read.",
         "exact_problem:no_quantity": "Line {line}: no quantity read.",
-        "exact_problem:convention_comma": ("The column {column} holds numbers with a decimal comma (such as 12,50): choose "
-                                           "\"1.234,50 (decimal comma)\"."),
-        "exact_problem:convention_point": ("The column {column} holds numbers with a decimal point (such as 12.50): choose "
-                                           "\"1,234.50 (decimal point)\"."),
+        "exact_problem:convention_comma": "The column {column} holds numbers with a decimal comma (such as 12,50): choose \"1.234,50\" at Numbers.",
+        "exact_problem:convention_point": "The column {column} holds numbers with a decimal point (such as 12.50): choose \"1,234.50\" at Numbers.",
         "exact_problem:refused": "The assistant cannot file this sample with this layout.",
         "exact_problem:sender": "This is neither an e-mail address nor a domain: {text}.",
         "exact_warning:passed": ("Line {line} of the first page: the text before the purchase order number is followed by no word with a "
@@ -4228,19 +4897,19 @@ STRINGS: dict[str, dict[str, str]] = {
                         "that still lie in the watched folder because it could not read them are then filed; give any others again."),
         "exact_not_saved": "Not saved: {problems}",
         "exact_changed": "Not saved: the connection was changed elsewhere meanwhile. Open the tab Settings again and check the layout.",
-        "exact_field:po_words": "Words after which suppliers print your purchase order number",
+        "exact_field:po_words": "Words before the number",
         "exact_help:po_words": "With a comma between them, for example: Inkooporder, Uw referentie, Uw ordernummer.",
-        "exact_field:po_digits_least": "A purchase order number has at least this many digits",
-        "exact_field:po_digits_most": "and at most this many digits",
+        "exact_field:po_digits_least": "Number of digits, from",
+        "exact_field:po_digits_most": "up to",
         "exact_po_number_save": "Save number recognition",
         "exact_problem:po_words": "fill in at least one word",
         "exact_problem:po_digits": "a whole number from 1 to 20, the smallest not above the largest",
         "exact_po_number_own": "own pattern (in the settings file)",
-        "exact_numbers_title": "How the assistant finds the purchase order number on an order confirmation",
+        "exact_numbers_title": "Number recognition",
         "exact_number_changed": ("Not saved: the number recognition was changed elsewhere meanwhile. Open the tab Settings again and check "
                                  "the words and the digits."),
         "exact_state_waiting": "Cases that wait for their purchase order: {n}.",
-        "exact_part_export": "2. Purchase orders as an export from Exact (for the check before ordering)",
+        "exact_part_export": "Set up the export of order lines",
         "exact_export_intro": ("Before ordering the PDF of the purchase order does not exist yet. Then give the assistant an export of the "
                                "order lines from Exact (Excel or CSV). Here you set once which column holds what."),
         "exact_export_columns": "Columns of the export",
@@ -4255,7 +4924,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_export_field:po_number": "Purchase order number (required)",
         "exact_export_field:item_code": "Item code (required)",
         "exact_export_no_column": "(not in the file)",
-        "exact_export_help:line_id": "Without a column the assistant counts the lines of each purchase order in the order of the file.",
+        "exact_export_help:line_id": ("Without a column for the line number the assistant counts the lines of each purchase order in the "
+                                      "order of the file."),
         "exact_export_field:numbers": "Numbers that stand in the file as text",
         "exact_export_field:fill_down": "The purchase order number stands on the first line of each purchase order only",
         "exact_export_read": "Read: {orders}; {passed}. {below}",
@@ -4328,7 +4998,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                                 "save the sheet you mean as a file of its own and give that."),
         "exact_export_saved": "Saved.",
         "exact_export_changed": "Not saved: the connection was changed elsewhere meanwhile. Open the tab Settings again and check the columns.",
-        "exact_part_articles": "3. Purchase prices of articles as an export from Exact (for the price list)",
+        "exact_part_articles": "Set up the export of articles",
         "exact_articles_intro": ("Choose a sample of the Exact article export and map the columns; without a supplier column, you choose the "
                                  "supplier on the tab Price list."),
         "exact_articles_sample": "Sample: an export of articles from Exact",
@@ -4349,10 +5019,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "exact_state_to_enter": "Still to enter in Exact: {n}.",
         "hand_test_mode": "Test mode: enter these changes in the test Exact only.",
         "hand_tryout": "(try-out document)",
-        "tryout_title": "Trying out with a purchase order from Exact",
+        "tryout_title": "Try out",
         "tryout_intro": ("Make a made-up confirmation or cart with a chosen difference for a known purchase order here; the try-out "
                          "document stays on this PC."),
-        "tryout_switch": "Test mode: the assistant works with the test Exact",
+        "tryout_switch": "Test mode",
         "tryout_switch_help": ("In the test mode the assistant sends messages to your own addresses only (Settings, Your rules). Switching "
                                "the test mode off ends that: every message then goes to the address the settings give."),
         "tryout_saved": "Saved.",
@@ -4393,8 +5063,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "tryout_reason:version": "the assistant would not know which version of the purchase order to compare with",
         "tryout_nothing_sent": "This is a try-out document: the assistant sends nothing about it to a supplier.",
         "s03_nothing_asked": "This line stands nowhere on the confirmation, so there is nothing to ask the supplier about it.",
-        "item_one": "1 item",
-        "items_many": "{n} items",
+        "item_one": "1 point",
+        "items_many": "{n} points",
         "unknown_po": "unknown",
         "line_word": "line",
         "article_word": "article",
@@ -4423,21 +5093,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "fail_step:read_document": "reading the document",
         "fail_step:version": "choosing the version of the purchase order",
         "fail_step:entered": "taking over what you entered in Exact",
-        "fail_step:match": "pairing the lines of the document with those of the purchase order",
-        "fail_step:compare": "comparing the document with the purchase order",
+        "fail_step:match": "pairing the lines with those of the purchase order",
+        "fail_step:compare": "comparing with the purchase order",
         "fail_step:route": "deciding what happens with the differences",
-        "fail_step:execute": "preparing the changes and sending the messages",
+        "fail_step:execute": "preparing the changes and the messages",
         "fail_step:result": "saving the result",
-        "look:scan": "it is a scan without readable text, and the assistant could not tell what kind of document it is",
-        "look:many": "it names more than one purchase order, and the assistant could not choose which one it belongs to",
-        "look:unsure": "it is a scan, and the purchase order number the assistant read stands there without an item code of that order",
-        "look:supplier": ("it is a scan, and the purchase order the assistant read is of another supplier than the supplier of the address "
-                          "it was sent from"),
-        "look:unfirm": ("it is a scan, and the purchase order number the assistant read is not certain: its line was read badly, or another order whose "
-                        "number differs by one digit has an item code of this page too"),
-        "look:pages": "too many scanned pages to read",
-        "look:stuck": "the file could not be read in three passes in a row and is still in the folder of the assistant",
-        "look:other": "the assistant could not place it",
+        "look:scan": "this is a scan without readable text",
+        "look:many": "this document names more than one purchase order",
+        "look:unsure": "this scan shows no item code of the purchase order that the assistant read",
+        "look:supplier": "the purchase order on this scan is of another supplier than the sender",
+        "look:unfirm": "the purchase order number on this scan was not read with certainty",
+        "look:pages": "this scan has too many pages to read",
+        "look:stuck": "the assistant cannot read this file; it is still in its folder",
+        "look:other": "the assistant could not place this document",
         "field:price": "Price",
         "field:quantity": "Quantity",
         "field:unit": "Unit",
@@ -4544,13 +5212,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings_help:safety_mode": ("On: the assistant closes a case by itself only when it finds every value it relies on on the confirmation's "
                                       "own line. When it cannot, the case comes to you, with the reason for each line. Off: as above."),
         "note_header": "Note: the confirmation also says, outside the lines:",
-        "note_kind:instruction": "Text addressed to a program that reads the document", "note_kind:bank": "Bank details on the confirmation",
+        "note_kind:instruction": "Sentence to a program",
+        "note_do:bank_other": "Call the supplier on a number you know before you pay.",
+        "note_do:freight": "Add them in Exact yourself if they apply to this order.",
+        "note_more": "{n} more on the confirmation", "note_kind:bank": "Bank details on the confirmation",
         "note_kind:surcharge": "Surcharge or costs outside the lines", "note_kind:minimum": "Minimum order value or quantity",
         "note_kind:price_not_binding": "Prices not binding", "note_kind:payment": "Prepayment on the confirmation",
         "note_kind:address": "Delivery address on the confirmation", "note_kind:partial": "Delivery with reservations",
-        "note_kind:freight": "Freight or packing costs stand outside the lines. Add them in Exact yourself if they apply to this order.",
-        "note_kind:bank_other": ("Another bank account number than on earlier confirmations of this supplier. "
-                                 "Call the supplier on a number you know before you pay."),
+        "note_kind:freight": "Freight or packing outside the lines",
+        "note_kind:bank_other": "Another account number than before",
         "settings_field:confirmation_notes": "Show sentences outside the lines (surcharge, reservation, another bank account)",
         "settings_help:confirmation_notes": ("On: the assistant shows sentences of the confirmation that stand outside the lines and are new for this "
                                              "supplier. They close and open no case. Off: the assistant does not read them."),
@@ -4651,15 +5321,12 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: rail
-        "rail_state:connected": "Connected",
-        "rail_state:not_connected": "Not connected",
+        "rail_state:connected": "Linked",
+        "rail_state:not_connected": "Not connected yet",
         "rail_state:lapsed": "Sign-in lapsed",
         "rail_state:watched_folder": "Watched folder",
         "rail_state:set": "Set",
-        "rail_state:partly": "{set} of {total} set",
         "rail_state:not_set": "Not set yet",
-        "rail_state:running": "Running",
-        "rail_state:stopped": "Stopped",
         "rail_state:unknown": "Unknown",
         "rail_group:daily": "Daily",
         "rail_group:setup": "Set-up",
@@ -4671,7 +5338,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: rules
-        "settings_short:price_pct": "The assistant changes the price within this percentage and the amount below.",
+        "settings_short:price_pct": "The assistant changes prices within this percentage and the amount beside it.",
         "settings_short:price_abs": "Difference per piece times quantity; above this amount it comes to you.",
         "settings_short:lead_time_tolerance_days": "The assistant takes over a later delivery date within this margin.",
         "settings_short:first_cases_review": "Until this many are closed, each case comes to you (0: off).",
@@ -4692,23 +5359,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "rules_one_change": "{field}: {old} \u2192 {new}",
         "rules_empty": "empty",
         "settings_field:always_take_delivery_date": "Always take over the supplier's delivery date",
-        "settings_help:always_take_delivery_date": "On: the aid always takes over a later delivery date, also beyond the lead time plus the margin and also of a supplier without a known lead time. A confirmation without a delivery date and a line delivered in parts still come to you, and an order above the authorization limit still goes to the approver. Off: as above.",
+        "settings_help:always_take_delivery_date": "On: the assistant always takes over a later delivery date, also beyond the lead time plus the margin and also of a supplier without a known lead time. A confirmation without a delivery date and a line delivered in parts still come to you, and an order above the authorization limit still goes to the approver. Off: as above.",
         "settings_short:always_take_delivery_date": "On: the assistant also takes over a later date beyond the margin.",
         "settings_field:sender_as_supplier_address": "No address for the supplier? Ask the sender of the e-mail",
         "settings_help:sender_as_supplier_address": "On: when a supplier has no e-mail address under Suppliers, a question goes to the address the e-mail with the confirmation came from (the reply address of that e-mail, else its sender). An address under Suppliers always comes first. An e-mail you forwarded yourself does not count, and a confirmation that did not come by e-mail has no sender: then the case comes to you, as now. The address counts for that one case only.",
         "settings_short:sender_as_supplier_address": "On: without an address, the question goes to the e-mail's sender.",
-        "settings_supplier_incoterm": "The Incoterm may be missing: no question",
-        "settings_supplier_price": "Always take over a price difference (a service supplier, for example)",
+        "settings_supplier_incoterm": "No Incoterm",
+        "settings_supplier_price": "Always take the price",
         "settings_supplier_column:rules": "Not to you",
         "suppliers_rule:incoterm": "Incoterm",
         "suppliers_rule:price": "Price",
         "rules_on": "on",
         "rules_off": "off",
-        "rules_unit:percent": "%",
-        "rules_unit:euro": "euro",
-        "rules_unit:days": "days",
-        "rules_unit:cases": "cases",
-        "rules_unit:working-days": "working days",
 
 
 
@@ -4727,6 +5389,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "suppliers_day": "day",
         "suppliers_days": "days",
         "suppliers_column:lead_time": "Lead time",
+        "suppliers_column:language": "Language",
         "suppliers_new_title": "New supplier",
         "suppliers_remove_question": "Remove {name}? Everything set for this supplier is removed. This cannot be undone.",
         "suppliers_remove_yes": "Remove",
@@ -4744,7 +5407,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "mailbox_send:auto": "Automatic",
         "mailbox_send:file": "Send nothing",
         "mailbox_send:smtp": "Through the SMTP server",
-        "mailbox_send:microsoft": "Through the mailbox of the sign-in",
+        "mailbox_send:microsoft": "Through the mailbox",
         "mailbox_read:parser": "Without AI",
         "mailbox_read:llm": "With Copilot",
         "mailbox_read:azure_openai": "With Azure OpenAI",
@@ -4775,50 +5438,41 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # settings redesign: exact
-        "exactview:setup": "Set-up",
-        "exactview:row:po": "1. Purchase orders by e-mail (PDF)",
+        "exactview:row:po": "Purchase orders by e-mail (PDF)",
         "exactview:row:numbers": "Number recognition",
-        "exactview:row:export": "2. Export of order lines",
-        "exactview:row:articles": "3. Export of articles",
-        "exactview:row:tryout": "Test mode",
+        "exactview:row:export": "Export of order lines",
+        "exactview:row:articles": "Export of articles",
         "exactview:open:set": "Set up",
         "exactview:open:change": "Change",
         "exactview:open:tryout": "Try out",
-        "exactview:mode:on": "On",
-        "exactview:mode:off": "Off",
         "exactview:steps": "Steps of this part",
         "exactview:step:1": "Choose a sample",
         "exactview:step:2": "Point out the columns",
         "exactview:step:3": "Test and save",
-        "exactview:next": "Next step",
-        "exactview:previous": "Previous step",
-        "exactview:short:label": "The text that stands right before the value on the PDF.",
-        "exactview:short:table_end": "The whole text of the row right under the last order line.",
-        "exactview:short:senders": "Addresses or domains separated by commas; other senders count as order confirmations.",
+        "exactview:next": "Next: {step}",
+        "exactview:previous": "Previous",
 
 
 
 
 
         # settings redesign: state
-        "assistant_lead": "What the assistant is doing now and whether everything still works. Nothing is set here.",
+        "assistant_lead": "Whether everything still works, and who helps you.",
         "assistant_row:pass": "Last pass",
         "assistant_row:launcher": "The launcher",
-        "assistant_row:stop": "STOP file",
         "assistant_row:waiting": "Waiting for {service}",
         "assistant_row:store": "Protected store",
         "assistant_word:no_pass": "No pass yet",
         "assistant_word:launcher_on": "Running",
         "assistant_word:launcher_off": "Not running",
         "assistant_word:given_up": "Stopped after errors",
-        "assistant_word:stop": "Present",
         "assistant_word:orders_one": "1 purchase order",
         "assistant_word:orders_many": "{n} purchase orders",
         "assistant_word:store": "Refused",
-        "assistant_detail:launcher_one": "since {since} · the assistant was started once",
-        "assistant_detail:launcher_many": "since {since} · the assistant was started {n} times",
+        "assistant_detail:launcher_one": "Since {since}. The assistant was started once.",
+        "assistant_detail:launcher_many": "Since {since}. The assistant was started {n} times.",
         "assistant_detail:launcher_off": "The assistant was started by hand, or is stopped.",
-        "assistant_detail:orders": "purchase order {orders}",
+        "assistant_detail:orders": "Purchase order {orders}.",
 
 
 
@@ -4827,23 +5481,31 @@ STRINGS: dict[str, dict[str, str]] = {
         # the tab Overview (aid/review/overview.py, aid/review/overview_tab.py), as in the Dutch block above
         "overview_tab": "Overview",
         "overview_tab_count": "Overview ({n})",
+        "overview_group:orders": "Purchase orders",
+        "overview_group:figures": "Figures",
+        "overview_row:habits": "Suggestions",
+        "overview_about:habits": "Fixed rules",
+        "overview_row:activity": "Per week or month",
+        "overview_row:suppliers": "Per supplier",
         "overview_intro": "The assistant and the buttons here send nothing: you send each message yourself.",
         "overview_loading": "One moment, the list is being read.",
         "overview_failed": "This part could not be read ({code}). The rest of the overview is as it was.",
         "overview_workdays_one": "{n} working day",
         "overview_workdays_many": "{n} working days",
-        "overview_open_title": "Orders without a confirmation",
-        "overview_open_count_one": "1 order has been waiting for a confirmation for more than {days}.",
-        "overview_open_count_many": "{n} orders have been waiting for a confirmation for more than {days}.",
+        "overview_open_title": "Without a confirmation",
+        "overview_about:open": "More than {days}",
+        "overview_open_count_one": "1 order has been waiting for more than {days}.",
+        "overview_open_count_many": "{n} orders have been waiting for more than {days}.",
         "overview_open_none": "No order has been waiting for a confirmation for more than {days}.",
-        "overview_open_unknown_one": "1 order without a confirmation has no known day of sending.",
-        "overview_open_unknown_many": "{n} orders without a confirmation have no known day of sending.",
+        "overview_open_unknown_one": "It is not known when 1 order was sent.",
+        "overview_open_unknown_many": "It is not known when {n} orders were sent.",
         "overview_day_unknown": "unknown (read on {day})",
-        "overview_changed_title": "Orders that changed after their confirmation",
+        "overview_changed_title": "Changed after confirmation",
+        "overview_about:changed": "Not seen yet",
         "overview_changed_count_one": "1 order changed after the supplier confirmed it.",
         "overview_changed_count_many": "{n} orders changed after the supplier confirmed them.",
         "overview_changed_none": "No confirmed order has changed since.",
-        "overview_column:order": "Order",
+        "overview_column:order": "Purchase order",
         "overview_column:supplier": "Supplier",
         "overview_column:sent": "Sent on",
         "overview_column:waits": "Waiting",
@@ -4859,31 +5521,22 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_changes_many": "{n} changes",
         "overview_asked": "reminded on {day}",
         "overview_named:case": "named on the document of case {case}",
-        "overview_named:waiting": "the document waits under To look at",
+        "overview_named:waiting": "the document waits at Review",
         "overview_named:looked": "was on a document you looked at yourself",
         "overview_named_why:case": ("There is no reminder: the document of case {case} names this order. If that document confirms it, press "
                                     "No confirmation needed."),
-        "overview_named_why:waiting": ("There is no reminder: a document that waits under To look at names this order. If it confirms the order, "
-                                       "press No confirmation needed."),
+        "overview_named_why:waiting": ("There is no reminder: a document that waits at Review under Without a purchase order names this order. If "
+                                       "it confirms the order, press No confirmation needed."),
         "overview_named_why:looked": ("There is no reminder: a document you looked at yourself names this order. If it confirms the order, press "
                                       "No confirmation needed."),
-        "overview_out": "Not in the list: {what}.",
-        "overview_and": "and",
-        "overview_out_left_one": "1 order that you left out",
-        "overview_out_left_many": "{n} orders that you left out",
-        "overview_out_not_yet_one": "1 order that has not waited long enough",
-        "overview_out_not_yet_many": "{n} orders that have not waited long enough",
-        "overview_out_seen_one": "1 order whose change you have seen",
-        "overview_out_seen_many": "{n} orders whose change you have seen",
-        "overview_out_skipped_one": "1 folder or file that could not be read",
-        "overview_out_skipped_many": "{n} folders or files that could not be read",
-        "overview_cut": "The first {shown} of {n} orders are shown here. Leave out old orders with the date below.",
+        "overview_out_not_yet_one": "1 order has not waited long enough yet.",
+        "overview_out_not_yet_many": "{n} orders have not waited long enough yet.",
+        "overview_out_skipped_one": "1 folder or file could not be read and is not counted.",
+        "overview_out_skipped_many": "{n} folders or files could not be read and are not counted.",
+        "overview_cut": "The first {shown} of {n} orders are shown here. Press Leave out old orders to make the list shorter.",
         "overview_copy": "Copy {text}, purchase order number",
         "overview_copied": "Copied: {text}",
         "overview_copy_failed": "Copying did not work. Select the text and copy it yourself.",
-        "overview_copy_done": "Copied",
-        "overview_copy_not_done": "Not copied",
-        "overview_column:open": "Open",
         "overview_row_open": "Open: purchase order {po}",
         "overview_row_close": "Close: purchase order {po}",
         "overview_lang_title": "Language of the message",
@@ -4896,34 +5549,52 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_label_subject": "the subject",
         "overview_label_text": "the text",
         "overview_outlook": "Open in Outlook",
-        "overview_no_address": "The e-mail address of this supplier is not known. Set it under Settings, Suppliers.",
-        "overview_bad_address": "The e-mail address of this supplier ({address}) cannot be used. Correct it under Settings, Suppliers.",
+        "overview_no_address": "The e-mail address of this supplier is not known.",
+        "overview_bad_address": "The e-mail address of this supplier ({address}) cannot be used.",
         "overview_no_supplier": "The supplier of this order is not known, so neither is its e-mail address. Copy the text and send it yourself.",
-        "overview_too_long": "The text is too long for the link. Copy it below and paste it into the e-mail.",
+        "overview_too_long": "The text is too long for the link. Copy it and paste it into the e-mail.",
+        "overview_go_suppliers": "Open Suppliers",
+        "overview_you_send": "You send the message yourself.",
+        "overview_message": "Message to the supplier",
+        "overview_text": "View the text",
+        "overview_card_mail": "Reminder for {po}",
+        "overview_card_no_mail": "Purchase order {po}",
+        "overview_card_changes": "Changes in {po}",
+        "overview_card_sent": "{supplier}, sent on {day}",
+        "overview_card_read": "{supplier}, day of sending unknown, read on {day}",
+        "overview_card_changed": "{supplier}, confirmed on {compared}, changed on {day} ({print})",
+        "overview_card_older": "{supplier}, confirmed on {compared} for version {version}, changed on {day} ({print})",
         "overview_sent": "I have sent this",
         "overview_not_needed": "No confirmation needed",
         "overview_back": "Show again",
-        "overview_left_title": "Left out by you ({n})",
+        "overview_shows": "Which orders",
+        "overview_show:list": "In the list",
+        "overview_show:left": "Left out",
+        "overview_show:new": "New",
+        "overview_left_link": "Leave out old orders",
+        "overview_left_state": "These orders are no longer in the list, because you chose so.",
+        "overview_left_none": "You have not left out any orders.",
+        "overview_left_by_day_one": "1 order from before the date is not listed here.",
+        "overview_left_by_day_many": "{n} orders from before the date are not listed here.",
         "overview_said_asked": "Noted: on {day} you reminded the supplier of purchase order {po}.",
-        "overview_said_not_needed": "Purchase order {po} is no longer in the list. You can find it again under Left out by you.",
+        "overview_said_not_needed": "Purchase order {po} is no longer in the list. You can find it again under Left out.",
         "overview_said_back": "Purchase order {po} is back in the list.",
         "overview_said_gone": "This order is no longer in the list. The list has been read again.",
-        "overview_changed_lead": "Changed since that confirmation (version {version} of {day}):",
-        "overview_changed_lead_export": "Changed since that confirmation (export of {day}):",
-        "overview_older_lead": "The confirmation was for version {compared}; version {version} of {day} holds now:",
-        "overview_older_lead_export": "The confirmation was for version {compared}; the export of {day} differs from it:",
         "overview_export": "export",
         "overview_changed_no_mail": "There is no message for the supplier. Check whether the line was delivered or cancelled.",
         "overview_seen": "Seen",
-        "overview_seen_title": "Seen ({n})",
+        "overview_seen_state": "You have seen what changed in these orders. With a new version they come back in the list.",
+        "overview_seen_none": "You have not pressed Seen for any order yet.",
         "overview_said_seen": "Noted: you have seen the change of purchase order {po}. It stays out of the list until a new version comes in.",
         "overview_said_changed_again": "Purchase order {po} has changed again meanwhile. Look at the new changes, then press Seen.",
         "overview_all_title": "Leave out old orders in one go",
         "overview_all_help": ("Choose the first day that you still want to see. Orders that were sent before that day are no longer shown. "
                               "You can take this back."),
-        "overview_all_day": "Date",
+        "overview_all_day": "Stop showing everything from before this date",
         "overview_all_placeholder": "dd-mm-yyyy",
-        "overview_all_go": "Stop showing everything from before this date",
+        "overview_all_go": "Leave out",
+        "overview_all_before": "Take everything from before",
+        "overview_all_after": "off the list",
         "overview_all_now": "Left out now: everything from before {day}.",
         "overview_all_back": "Show everything again",
         "overview_all_done": "Done.",
@@ -4932,33 +5603,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "overview_all_empty": "Fill in a date first, for example {example}.",
         "overview_all_unreadable": "I cannot read this date. Type it like this: {example}.",
         "overview_all_future": "Choose today's date or an earlier one.",
-        # "overview_find_*": the finder of a case above the two lists and its case file (aid/review/overview_find.py)
-        "overview_find_title": "Find a case again",
-        "overview_find_placeholder": "Order, supplier, article or file name",
+        # "overview_find_*": the finder of a case at the top of the list and its case file (aid/review/overview_find.py)
+        "overview_find_field": "Search by purchase order, supplier, article or file name",
+        "overview_find_placeholder": "Find a case",
         "overview_find_period": "Period",
-        "overview_find_month": "last 30 days",
-        "overview_find_year": "last 12 months",
-        "overview_find_all": "any time",
+        "overview_find_month": "30 days",
+        "overview_find_year": "12 months",
+        "overview_find_all": "Any time",
         "overview_find_go": "Search",
         "overview_find_searching": "Searching...",
         "overview_find_reading": "One moment, the case file is being read.",
-        "overview_find_close": "Close",
-        "overview_find_close_results": "Close the results",
-        "overview_find_review": "Open on the tab {tab}",
-        "overview_find_gone": "This case is no longer on the tab {tab}.",
+        "overview_find_review": "Open in {tab}",
+        "overview_find_gone": "This case is no longer in {tab}.",
         "overview_find_documents": "View documents",
         "overview_find_drawing": "One moment, the pages are being drawn.",
         "overview_find_unshown": "{name} could not be shown ({code}).",
         "overview_habits_gone": "This suggestion is no longer there.",               # the suggestions (aid/review/overview_habits.py)
-        # "overview_figures_*": the words of the folds of the figures (aid/review/overview_figures.py)
+        "overview_habits_state": "You made the same choice each time. The assistant can do it itself from now on.",
+        # "overview_figures_*": the words of the two views of the figures (aid/review/overview_figures.py)
         "overview_figures_by": "Per week or per month",
         "overview_figures_loading": "One moment, the figures are being read.",
-        "overview_figures_more": "Show all",
-        "overview_figures_save": "Save as a file (for Excel)",
+        "overview_figures_more:week": "Show all {n} weeks",
+        "overview_figures_more:month": "Show all {n} months",
+        "overview_figures_state:week": "Cases by the week in which they came in, and how they stand now.",
+        "overview_figures_state:month": "Cases by the month in which they came in, and how they stand now.",
+        "overview_figures_save": "Save for Excel",
         "overview_figures_saved": "Saved in the folder {folder}.",
         "overview_figures_download": "Download {name}",
         "overview_figures_from": "From",
-        "overview_figures_to": "To",
+        "overview_figures_to": "to",
         "overview_figures_supplier": "Supplier",
         "overview_figures_all": "all suppliers",
         "overview_figures_show": "Show",
@@ -4994,8 +5667,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "effect_doubt_sent": "At closing, the assistant notes the message to {to} ({subject}) as sent and waits for the reply. Nothing is sent or confirmed.",
         "effect_doubt_sent_approval": "At closing, the assistant notes the approval request to {to} ({subject}) as sent. Nothing is sent or confirmed.",
         "effect_doubt_resend": "At closing, the assistant sends the message to {to} ({subject}) once now. Nothing is confirmed.",
-        "review_source": "Source",
-        "review_evidence": "Show in documents",
+        "review_evidence": "Show",
         "review_evidence_point": "Show in documents for point {n}",
         "review_return_point": "Back to point {n}",
         "review_next_point": "Next open point",
@@ -5024,12 +5696,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "help_address_save": "Save address",
         "help_address_empty": "Fill in an e-mail address first.",
         "help_address_saved": "Saved. The address of {supplier} is {address}. A question to {supplier} now goes to this address.",
-        "help_address_then_ask": "Now choose Ask at this item and close the case: the question is sent then.",
+        "help_address_then_ask": "Now choose Ask at this point and close the case: the question is sent then.",
         "help_lead_conflict": "Another lead time of {supplier} was saved in the meantime: {days} days; nothing was changed.",
         "help_address_conflict": "Another address of {supplier} was saved in the meantime: {address}; nothing was changed.",
         "help_unavailable": "This cannot be saved here.",
         "review_case_line": "{items} · came in {time}",
-        "review_list_line": "{items} · {time}",
+        "review_case_came": "Came in {time}",
         "review_list_gone": "No longer on the list",
 
 
@@ -5041,7 +5713,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "p25_unpaired:unsure": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code could not be read with certainty, so nothing of this line was compared.",
         "p25_unpaired:missing": "Line {n} of the supplier could not be paired with a line of the purchase order: its item code is missing, so nothing of this line was compared.",
         "p25_unpaired:other": "Line {n} of the supplier could not be paired with certainty with a line of the purchase order, so nothing of this line was compared.",
-        "p25_unpaired:apart": "The items of this point were each decided on their own.",
+        "p25_unpaired:apart": "The parts of this point were each decided on their own.",
 
 
 
@@ -5049,11 +5721,16 @@ STRINGS: dict[str, dict[str, str]] = {
 
         # Find a case again (aid/review/finder.py and aid/review/dossier.py), one block of their own; the keys are those of the Dutch block.
         "find_aria": "Cases found",
-        "find_column:day": "Day",
+        "find_column:day": "Date",
         "find_column:order": "Purchase order",
+        "find_column:supplier": "Supplier",
         "find_column:file": "File",
         "find_column:state": "Status",
         "find_none": "No case was found.",
+        "find_count_one": "1 case",
+        "find_count_many": "{n} cases",
+        "find_with": "with {text}",
+        "find_looked": "Searched by purchase order, supplier, article and file name.",
         "find_more_one": "1 more case matches. Search more closely to see it.",
         "find_more_many": "{n} more cases match. Search more closely to see them.",
         "find_unread_one": "1 folder could not be read and is not in this list.",
@@ -5066,22 +5743,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "find_state:replaced": "Replaced by a new case",
         "find_mark:tryout": "(try-out document)",
         "find_mark:cart": "(pre-check)",
-        "find_open": "Open on the {tab} tab",
         "find_order": "Purchase order {po}",
-        "find_order_supplier": "Purchase order {po} ({supplier})",
         "find_unknown_po": "unknown",
-        "dossier_came": "Came in on {day} at {time}.",
+        "dossier_when": "{day} at {time}",
         "dossier_how:mailbox": "It came in through the mailbox.",
         "dossier_how:folder": "It came in through the folder the assistant watches.",
         "dossier_how:hand": "You placed the document on this purchase order yourself.",
         "dossier_how:again": "You had the case checked again yourself.",
         "dossier_how:recheck": "The assistant checked the case again, because the purchase order had come in by then.",
         "dossier_how:capture": "It came in through the pre-check in the browser.",
-        "dossier_now": "Now: {state}.",
         "dossier_compared": "Compared with version {version} of the purchase order.",
         "dossier_tryout": "This is a try-out document.",
         "dossier_replaced": "On {day} at {time} this case was replaced by a new case.",
-        "dossier_replaced_undated": "This case was replaced by a new case.",
         "dossier_replaced_by": "The new case came in on {day} at {time}.",
         "dossier_part:why_review": "Why it came to you",
         "dossier_part:why_auto": "Why the assistant closed it itself",
@@ -5263,31 +5936,20 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
         # round 2: compact
-        "compact_group:handle": "What the assistant may handle itself",
-        "compact_group:messages": "Questions, messages and approval",
-        "compact_group:digest": "Digest, language and look",
-        "compact_from": "from",
+        "compact_group:handle": "Handle by itself",
+        "compact_group:messages": "Questions and approval",
+        "compact_group:digest": "Digest and look",
         "compact_close": "Close",
-        "compact_open": "Open",
-        "compact_state:done": "Done",
-        "compact_state:attention": "To do",
-        "compact_state:problem": "Problem",
-        "compact_state:info": "Not needed",
-        "compact_mail_intro": "With a Microsoft sign-in the assistant reads a mailbox folder itself.",
-        "compact_exact_intro": "The assistant reads what Exact delivers; without a connection it changes nothing.",
-        "compact_look": "In this browser only.",
-        "compact_time": "Comes with the assistant's first round after it.",
 
 
 
 
 
         # round 2: other
-        "other_column:tick": "Tick",
         "other_column:order": "Purchase order",
         "other_column:supplier": "Supplier",
         "other_column:line": "Line",
-        "other_column:item": "Item",
+        "other_column:item": "Article",
         "other_column:field": "Field",
         "other_column:old": "Old",
         "other_column:new": "New",
@@ -5300,7 +5962,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_article": "Article price",
         "other_back": "Put back",
         "other_back_before": "the price before it",
-        "other_ticked": "{n} of {m} ticked",
         "other_tick_all": "Tick all",
         "other_drop": "Drop a file here or click to choose",
         "other_drop_types": "pdf, png or e-mail (.eml), one file",
@@ -5311,30 +5972,651 @@ STRINGS: dict[str, dict[str, str]] = {
         "other_column:date": "Date",
         "other_column:file": "File",
         "other_column:note": "Note",
+
+
+
+
+
+        # round 3: settings
+        # the seven sections of the settings and the list that opens them (aid/review/rail.py)
+        "settings_section:reading": "Reading documents",
+        "act:reading": "Open Reading documents",
+        "rail_state:signed_out": "Not signed in",
+        "rail_state:not_read": "Not read",
+        "rail_state:orders_not_read": "Folder not read",
+        "rail_state:reading_down": "{service} does not work",
+        "rail_state:no_key": "Key missing",
+        "rail_state:unsent_one": "1 question not sent",
+        "rail_state:unsent": "{n} questions not sent",
+        "rail_state:to_set": "{n} still to set up",
+        "rail_state:unsaved": "{n} not saved",
+        # "Postvak": how mail comes in and goes out, and the page "Koppelen" (aid/review/mail_ai.py)
+        "mailview:in": "Coming in",
+        "mailview:watched_say": "What you give on Files comes in here too.",
+        "mailview:microsoft": "Microsoft mailbox",
+        "mailview:reads": "The assistant reads the folder {folder} of {mailbox}.",
+        "mailview:reads_own": "The assistant reads the folder {folder}.",
+        "mailview:reads_not": "The assistant then reads a mailbox folder itself.",
+        "mailview:orders": "Purchase orders come from the folder {folder}.",
+        "mailview:unlinked": "Not linked",
+        "mailview:link": "Link",
+        "mailview:again": "Sign in again",
+        "mailview:connect": "Link a Microsoft mailbox",
+        "mailview:connect_lead": "After that the assistant reads a mailbox folder itself.",
+        "mailview:state:signed_out": "The assistant cannot read the folder: nobody is signed in.",
+        "mailview:state:store": ("Signing in with Microsoft is not possible: the protected store on this PC is refused. Microsoft "
+                                 "mailbox, step 2, says why."),
+        "mailview:out:microsoft": "Messages go out through the mailbox.",
+        "mailview:out:smtp": "Messages go out through the SMTP server.",
+        "mailview:out:file": "Messages stay on this PC as files.",
+        "mailview:out:none_auto": "No messages go out now: no mailbox is linked and no SMTP server is set up.",
+        "mailview:out:none_microsoft": "No messages go out now: nobody is signed in to Microsoft.",
+        "mailview:out:none_smtp": "No messages go out now: no SMTP server is set up.",
+        "mailview:out:none_password": "No messages go out now: the mail server's password is not set. Pass this on to the researcher.",
+        "mailview:filed_one": "1 question is ready as a file and was not sent.",
+        "mailview:filed_many": "{n} questions are ready as files and were not sent.",
+        "mailview:filed_do_one": "Send the question yourself from {folder}. Choose below how new questions go out.",
+        "mailview:filed_do_many": "Send them yourself from {folder}. Choose below how new questions go out.",
+        "mailview:failed_one": "1 question could not be sent.",
+        "mailview:failed_many": "{n} questions could not be sent.",
+        "mailview:send_save": "Save sending",
+        "mailview:code": "Browser extension",
+        "mailview:code_copy": "Copy the code",
+        "mailview:code_copied": "Copied",
+        "mailview:code_not_copied": "Copying did not work. Select the code and copy it yourself.",
+        "mailview:code_none": "No code is set yet.",
+        # the steps of "Koppelen" and of a way of reading: the name of each, its result, and what it holds
+        "stair:change": "Change",
+        "stair:cancel": "Cancel",
+        "stair:app": "App registration from IT",
+        "stair:app_say": "IT finds these two numbers in the Microsoft Entra admin centre.",
+        "stair:app_copilot": "For Copilot the registration needs seven Graph permissions, four with an administrator's consent.",
+        "stair:which": "Which permissions?",
+        "stair:own_consent": "Your own consent is enough",
+        "stair:admin": "An administrator's consent is needed",
+        "stair:ids_save": "Save the numbers",
+        "stair:signed": "Sign in",
+        "stair:signed_copilot": "Sign in for Copilot",
+        "stair:mail_only": "{account} is signed in for the mailbox, not for Copilot yet.",
+        "stair:window": "A Microsoft window opens on this PC. No window?",
+        "stair:box": "Choose a folder",
+        "stair:box_done": "The assistant reads the folder {folder}",
+        "stair:folders_none": "Load the folders of this mailbox to choose another folder.",
+        "stair:folders_first": "Load the folders of this mailbox.",
+        "stair:folders_loaded": "The folders of this mailbox are loaded.",
+        "stair:folders_again": "Load the folders again",
+        "stair:order_short": "Choose Sent Items when Exact sends the purchase orders through your Outlook.",
+        "stair:unlink": "Unlink",
+        "stair:unlinked": "Unlinked. From its next pass the assistant reads the watched folder only.",
+        "stair:connection": "Connection",
+        "stair:connection_done": "Connection and key saved",
+        "stair:resource_say": "Or fill in the full address below.",
+        "stair:key_say": "The key stays in the protected store of this PC, never on this page.",
+        "stair:key_yes": "A key is stored",
+        "stair:key_no": "No key is stored",
+        "stair:still": "Still to fill in: {fields}.",
+        "stair:swap": "Switch to {service}",
+        "stair:swap_done": "The assistant reads with {service}",
+        "stair:swap_note": "The page first sends one test message. If no answer comes, nothing changes.",
+        "stair:testing": "Sending the test message. This takes a few seconds.",
+        "stair:first_say": "The AI service then reads only when no fixed example fits or something is missing.",
+        # "Documenten lezen": what reads now, and the four ways side by side
+        "readview:ways": "Way of reading",
+        "readview:use": "Read with {service}",
+        "readview:use_none": "Read without AI",
+        "readview:name:parser": "Without AI",
+        "readview:name:llm": "Copilot",
+        "readview:name:azure_openai": "Azure OpenAI",
+        "readview:name:foundry": "Foundry",
+        "readview:sub:parser": "Fixed examples, on this PC",
+        "readview:sub:llm": "With your work account",
+        "readview:sub:azure_openai": "Made-up documents only",
+        "readview:sub:foundry": "Made-up documents only",
+        "readview:in_use": "In use",
+        "readview:broken": "Not working",
+        "readview:ready": "Ready to use",
+        "readview:not_set": "Not set up",
+        "readview:sign_in": "Sign in first",
+        "readview:test_mode": "Test mode only",
+        "readview:now:parser": "The assistant now reads documents without AI.",
+        "readview:now": "The assistant now reads documents with {service}.",
+        "readview:down": "{service} is not working since {since}: {cause}.",
+        "readview:cause:sign_in": "the sign-in has lapsed",
+        "readview:cause:unreachable": "Copilot cannot be reached",
+        "readview:cause:code": "Copilot returned an error (code {code})",
+        "readview:cause:other": "Copilot gave no usable answer",
+        "readview:wait_one": "1 case waits and goes on by itself.",
+        "readview:wait_many": "{n} cases wait and go on by themselves.",
+        "readview:service_wait_one": "Reading with {service} does not work now: 1 case waits. Check the connection and the key.",
+        "readview:service_wait_many": "Reading with {service} does not work now: {n} cases wait. Check the connection and the key.",
+        "readview:not_signed": "Copilot cannot read: nobody is signed in for Copilot.",
+        "readview:no_key": "{service} cannot read: no key is stored.",
+        "readview:signed_again": "You are signed in again. The assistant tries the waiting cases at its next pass.",
+        "readview:parser_now": "The assistant reads this way now. There is nothing to set up.",
+        "readview:parser_not": "The assistant now reads with {service}.",
+        "readview:parser:1": "No document goes to an AI service.",
+        "readview:parser:2": "The assistant reads a confirmation when there is a fixed example for its layout.",
+        "readview:parser:3": "Every other layout comes to Review under Failed. You look at that case yourself.",
+        "readview:about:llm": ("Microsoft 365 Copilot reads the documents with your work account. Your account needs a licence for "
+                               "that: IT can check it."),
+        "readview:about:service": "For the trial: made-up documents only, and only in the test mode.",
+        "mailview:folder": "Folder {folder} of {mailbox}.",
+        "mailview:folder_own": "Folder {folder}.",
+        "stair:ok": "done",
+        "stair:choose": "Choose a folder",
+        "readview:signed_out": "Signed out, for the mailbox too.",
+
+
+
+
+
+        # round 3: rules
+        "section_line:rules": "What the assistant may do by itself, and when a case comes to you.",
+        "rules_busy": "One moment, this is being updated.",
+        "rules_failed": "No answer from the assistant. Try again.",
+        "rule_name:price": "Price",
+        "rule_say:price_pct": "Take over a difference of up to",
+        "rule_say:price_abs": "% and at most",
+        "rule_end:price": "euro per line",
+        "rule_name:date": "Delivery date",
+        "rule_say:lead_time_tolerance_days": "Take over a later date up to",
+        "rule_say:always_take_delivery_date": "days after the lead time",
+        "rule_tick:always_take_delivery_date": "always take over",
+        "rule_ticked:always_take_delivery_date": "take over every later date",
+        "rule_name:new": "New supplier",
+        "rule_say:first_cases_review": "The first",
+        "rule_end:new": "cases always come to you",
+        "rule_name:answer": "Answer",
+        "rule_say:ask_wait_working_days": "After",
+        "rule_end:answer": "working days without an answer the case comes to you",
+        "rule_name:no_address": "No address known",
+        "rule_tick:sender_as_supplier_address": "Ask the sender of the e-mail",
+        "rule_name:you": "Your name and e-mail",
+        "rule_placeholder:buyer_name": "Name under the messages",
+        "rule_name:approver": "Approver",
+        "rule_end:approver": "for a change above the authorization limit",
+        "rule_name:test_mode": "Test mode",
+        "rule_end:test_mode": "messages go here only",
+        "rule_name:digest": "Digest",
+        "rule_say:digest_time": "from",
+        "rule_end:digest": "hours",
+        "rule_name:language": "Message language",
+        "section_line:suppliers": "Click a supplier to change it.",
+        "suppliers_unsaved": "{name} is not saved yet. Save it, or press Close.",
+        "suppliers_unsaved_new": "The new supplier",
+        "suppliers_exceptions": "Exceptions",
+        "suppliers_marked": "yes",
+        "suppliers_removed": "{name} is removed.",
+        "suppliers_tick_help:review": "The assistant closes no case of this supplier by itself.",
+        "suppliers_tick_help:off": "The assistant sends no questions by itself; they come to you. A question you choose yourself does go out.",
+        "suppliers_tick_help:incoterm": "A missing delivery term (Incoterm) gives no question; one that differs does.",
+        "suppliers_tick_help:price": "Also above the threshold, of a service supplier for example. The article keeps its price.",
+
+
+
+
+
+        # round 3: exact
+        "assistant_verdict:running": "The assistant is running",
+        "assistant_verdict:running_text": "The last pass was at {time}.",
+        "assistant_verdict:nothing": "You need to do nothing.",
+        "assistant_verdict:no_pass": "The assistant has been stopped since {since}",
+        "assistant_verdict:no_pass_text": ("While it is stopped, nothing comes in. Start the Inkoopassistent again, or pass this on to "
+                                           "the researcher. Is the disk full? Then free some space."),
+        "assistant_verdict:no_pass_ever": "The assistant is stopped",
+        "assistant_verdict:no_pass_ever_text": ("No pass has been made yet. Start the Inkoopassistent, or pass this on to the researcher. "
+                                                "Is the disk full? Then free some space."),
+        "assistant_verdict:stopped": "The assistant has been stopped",
+        "assistant_verdict:stopped_text": ("A STOP file is there. The assistant starts no new pass until it is gone. Start the "
+                                           "Inkoopassistent: that takes the file away."),
+        "assistant_verdict:given_up": "The assistant stopped after repeated errors",
+        "assistant_verdict:given_up_text": "The launcher no longer starts it. See the messages below, or pass this on to the researcher.",
+        "assistant_verdict:store": "Signing in is not possible",
+        "assistant_verdict:store_text": "The protected store is refused. Mailbox says why.",
+        "assistant_verdict:lapsed": "The assistant does not read your mailbox",
+        "assistant_verdict:lapsed_text": "The sign-in has lapsed since {since}. Sign in again under Mailbox.",
+        "assistant_verdict:copilot_down": "Copilot has not worked since {since}",
+        "assistant_verdict:copilot_down_none": "Cause: {cause}.",
+        "assistant_verdict:copilot_down_one": "1 case waits and goes on by itself once Copilot works again. Cause: {cause}.",
+        "assistant_verdict:copilot_down_many": "{n} cases wait and go on by themselves once Copilot works again. Cause: {cause}.",
+        "assistant_verdict:copilot_refused": "Copilot refuses documents",
+        "assistant_verdict:service_wait": "{service} does not read now",
+        "assistant_verdict:disk_low": "The disk is almost full",
+        "assistant_verdict:disk_low_text": ("{gb} GB free. When it is full the assistant stands still. Free some space, for example by deleting "
+                                            "downloads."),
+        "assistant_verdict:mailbox_error": "The assistant does not read your mailbox",
+        "assistant_verdict:mailbox_error_text": ("Since {since}: {cause} New confirmations come in again only when this is solved. Pass this "
+                                                 "on to your administrator."),
+        "assistant_verdict:orders_error": "The assistant does not read the folder with purchase orders",
+        "assistant_verdict:orders_error_text": ("Folder {folder}, since {since}: {cause} New purchase orders come in again only when this is "
+                                                "solved. Pass this on to your administrator."),
+        "assistant_verdict:settings_unreadable": "The settings file cannot be read",
+        "assistant_verdict:settings_unreadable_text": "The assistant works with the old values.",
+        "assistant_verdict:settings_slip": "The settings file has a fault",
+        "assistant_verdict:settings_restore": "Put the last working version back above.",
+        "assistant_verdict:settings_ask": "Pass this on to your administrator.",
+        "assistant_verdict:damaged_one": "1 case cannot be read",
+        "assistant_verdict:damaged_many": "{n} cases cannot be read",
+        "assistant_about:pass": "Normally every minute.",
+        "assistant_open": "Open",
+        "assistant_log_fold": "Messages of the assistant (runner.log)",
+        "exactview:left:0": "Everything is set.",
+        "exactview:left:1": "1 part still to set up.",
+        "exactview:left:many": "{n} parts still to set up.",
+        "exactview:reads": "What the assistant reads from Exact",
+        "exactview:reads_never": "and never changes",
+        "exactview:about:po": "The assistant reads the purchase orders that Exact mails to you.",
+        "exactview:about:po_unset": "Until then the assistant reads the made-up sample purchase orders only.",
+        "exactview:about:export": "For the check before ordering. Last export: {time}.",
+        "exactview:about:export_none": "For the check before ordering. No export filed yet.",
+        "exactview:about:articles": "For the price list.",
+        "exactview:known": "{n} purchase orders known",
+        "exactview:known_one": "{n} purchase order known",
+        "exactview:known_last": ", the last {number} on {time}",
+        "exactview:count:waiting": "{n} cases wait for their order",
+        "exactview:count:waiting_one": "{n} case waits for its order",
+        "exactview:count:unread": "{n} files not read",
+        "exactview:count:unread_one": "{n} file not read",
+        "exactview:sample_first": "Choose a sample first.",
+        "exactview:no_supplier": "No column? Then you choose the supplier on Price list.",
+        "exactview:mode_on": "The test mode is on",
+        "exactview:mode_on_text": "The assistant works with the test Exact and sends messages to your own addresses only.",
+        "exactview:mode_off": "The test mode is off",
+        "exactview:mode_off_text": "The assistant works with the real Exact. Messages go to the address the settings give.",
+        "exactview:mode_ask": "Turn the test mode off?",
+        "exactview:mode_ask_text": "Every message then goes to the address the settings give, and no longer to your own addresses only.",
+        "exactview:mode_ask_yes": "Turn the test mode off",
+        "exactview:mode_ask_no": "Leave it on",
+        "exactview:lead:po:1": "Choose a purchase order as Exact mails it.",
+        "exactview:lead:po:2": "Point out where everything stands on the PDF.",
+        "exactview:lead:po:3": "This is how the assistant reads the sample.",
+        "exactview:lead:export:1": "Choose an export of order lines from Exact.",
+        "exactview:lead:export:2": "Point out which column holds what.",
+        "exactview:lead:export:3": "This is how the assistant reads the sample.",
+        "exactview:lead:articles:1": "Choose an export of articles from Exact.",
+        "exactview:lead:articles:2": "Point out which column holds what.",
+        "exactview:lead:articles:3": "This is how the assistant reads the sample.",
+        "exactview:already": "This is set up already. Step 2 shows what is saved. Choose a sample again if you want to change something.",
+        "exactview:drop:po": "Drop a purchase order from Exact here or click to choose",
+        "exactview:drop:export": "Drop an export of order lines from Exact here or click to choose",
+        "exactview:drop:articles": "Drop an export of articles from Exact here or click to choose",
+        "exactview:drop:pdf": "PDF, one file",
+        "exactview:drop:sheet": "Excel or CSV, one file",
+        "exactview:senders_example": "exact@example.com",
+        "exactview:above": "Above the table",
+        "exactview:above_sub": "the word right before the value on the PDF",
+        "exactview:help:version": ("Version number empty: the PDF names no version. The assistant then numbers in the order of arrival. "
+                                   "Date, currency and delivery terms may stay empty too."),
+        "exactview:help:supplier_line": ("Does the supplier stand on a line alone, with no word before it? Then leave the word empty and "
+                                         "fill in the number of that line at \"or on line\"."),
+        "exactview:sample": "The sample, line by line",
+        "exactview:sample_none": "Choose a sample in step 1 to see it here.",
+        "exactview:table": "The table",
+        "exactview:table_sub": "what each column holds",
+        "exactview:help:title_word": "The title row stands above the order lines. Fill in one word from it, for example Artikel.",
+        "exactview:help:per_piece": "Turn \"Every price is per 1 unit\" on when the PDF has no column for the price per quantity.",
+        "exactview:found_one": "1 column found. Choose for each word what its column holds.",
+        "exactview:empty_end": "empty: to the end",
+        "exactview:busy": "The sample is being read.",
+        "exactview:read_one": ("The sample was read: 1 order line. Does everything match the purchase order in Exact? Then save the layout. "
+                               "The total can be worked out: {answer}."),
+        "exactview:untested": "The sample has not been tested yet",
+        "exactview:untested_text": "Press Test again. Then this shows what the assistant reads.",
+        "exactview:not_right": "The sample is not read right yet",
+        "exactview:not_right_text": "Go back to the previous step and change this.",
+        "exactview:not_ready": "This cannot be saved yet",
+        "exactview:not_ready_text": "Go back to step 1 and change the sender.",
+        "exactview:saved": "Saved",
+        "exactview:not_saved": "Not saved",
+        "exactview:remarks": "Please note",
+        "exactview:columns": "The columns of the file",
+        "exactview:lead:numbers": "This is how the assistant finds your purchase order number on an order confirmation.",
+        "exactview:digits": "Number of digits",
+
+
+
+
+
+        # round 3: start
+        # the case list of the tab "Beoordelen" and its start page (aid/review/start_page.py): what is open in a case, at the right of its
+        # row: the field of its points, or what their reason is about
+        "start_open:price": "price",
+        "start_open:quantity": "quantity",
+        "start_open:unit": "unit",
+        "start_open:delivery_date": "delivery date",
+        "start_open:line_presence": "line",
+        "start_open:required_info": "delivery terms",
+        "start_open:answer": "answer",
+        "start_open:no_answer": "no answer",
+        "start_open:message": "not sent",
+        "start_open:reading": "reading",
+        "start_open:order": "purchase order",
+        "start_open:charge": "costs",
+        "start_open:older": "older",
+        "start_open:sentence": "sentence",
+        "start_open:waiting": "still waits",
+        "start_open:closed": "closed",
+        "start_open:failed": "look yourself",
+        "start_open:look": "place yourself",
+        "start_open:handled": "handled",
+        # why the intake left a document to the buyer, in a few words under its name in the list
+        "start_look:scan": "scan",
+        "start_look:many": "several orders",
+        "start_look:unsure": "number not sure",
+        "start_look:unfirm": "number not sure",
+        "start_look:supplier": "other supplier",
+        "start_look:pages": "too many pages",
+        "start_look:stuck": "unreadable file",
+        "start_look:other": "not placed",
+        "start_group:look": "Without a purchase order",
+        "start_group:undo": "Can be undone",
+        # the head of the start page
+        "start_title_one": "1 case waits for your decision",
+        "start_title_many": "{n} cases wait for your decision",
+        "start_both": "{n} cases wait for you",
+        "start_both_failed": "{review} to decide, {look} failed.",
+        "start_both_look": "{review} to decide, {look} to look at yourself.",
+        "start_look_one": "1 case to look at yourself",
+        "start_look_many": "{n} cases to look at yourself",
+        "start_none": "Nothing waits for your decision.",
+        "start_none_more": "A new case appears here by itself.",
+        "start_oldest:supplier": "The oldest is purchase order {order} of {supplier}.",
+        "start_oldest:order": "The oldest is purchase order {order}.",
+        "start_oldest:item": "The oldest is document {file}.",
+        # its notices
+        "start_stopped": "The assistant is stopped.",
+        "start_stopped_more": "No new cases come in.",
+        "start_unsent_one": "1 question was not sent.",
+        "start_unsent_many": "{n} questions were not sent.",
+        "start_unsent_more_one": "Ask it yourself or connect a mailbox.",
+        "start_unsent_more_many": "Ask them yourself or connect a mailbox.",
+        "start_go:assistent": "Open the state",
+        "start_go:koppelingen": "Open Mailbox",
+        "start_go:lezen": "Open Reading documents",
+        "start_go:leveranciers": "Open Suppliers",
+        "start_go:regels": "Open Your rules",
+        "not_sent:no_mailer": "There was no mailbox to send with.",
+        # the views of the last 7 days, and the table of the one that is chosen
+        "start_overview": "Start page",
+        "start_week": "Last 7 days",
+        "start_view:closed": "Closed by itself",
+        "start_view:supplier": "Waits for supplier",
+        "start_view:busy": "In progress",
+        "start_view:all": "All cases",
+        "start_empty:closed": "The assistant closed no case by itself in the last 7 days.",
+        "start_empty:supplier": "No case waits for a supplier.",
+        "start_column:order": "Purchase order",
+        "start_column:supplier": "Supplier",
+        "start_column:date": "Date",
+        "start_column:did": "What the assistant did",
+        "start_unsent": "Question not sent",
+        "start_unsent_tag": "not sent",
+        "start_unsent_file": "in {folder}",
+        "start_note:bank_other": "other account number",
+        "start_note:bank": "note: bank details",
+        "start_note:instruction": "note: sentence to a program",
+        "start_note:payment": "note: prepayment",
+        "start_note:address": "note: delivery address",
+        "start_note:price_not_binding": "price not binding",
+        "start_note:partial": "delivery with reservations",
+        "start_note:minimum": "minimum order",
+        "start_note:surcharge": "surcharge or costs",
+        "start_note:freight": "freight costs",
+        "start_note:linked": "other confirmation",
+        "start_sent": "sent on {day}",
+        # what the buyer does for a case, in the last column
+        "start_do:review": "Decide",
+        "start_do:failed": "Look",
+        "start_do:look": "Place",
+        "start_do:service": "Check the key",
+        "start_do:send": "Send it yourself",
+        "start_do:send_long": "The question was not sent. Send the file in {folder} to the supplier yourself.",
+        "start_do:ask": "Ask it yourself",
+        "start_do:ask_long": "The question was not sent. Ask the supplier yourself.",
+        "start_do:nothing": "Nothing to do",
+        # what the assistant did with a case
+        "start_did:equal": "Everything equal to the purchase order",
+        "start_did:cart_equal": "Check before ordering: everything equal",
+        "start_did:within": "Differences within your rules, nothing to change",
+        "start_did:yours": "Decided by you, nothing to change",
+        "start_did:review": "Compared, comes to you",
+        "start_did:parser": "Layout not recognised",
+        "start_did:copilot_wait": "Waits until {service} reads the document",
+        "start_did:reading": "Is reading the document now",
+        "start_did:waiting_po": "Waits for the purchase order from Exact",
+        "start_did:look": "Could not place the document",
+        "start_did:stuck": "Could not read the file",
+        "start_did:change": "{what}: {old} becomes {new}",
+        "start_did:set": "{what}: {new}",
+        "start_did:added": "{what} {new} added",
+        "start_did:more": "and {n} more",
+        "start_did:ask": "Question to the supplier",
+        "start_did:ask_values": "Question about {what}: {old} or {new}",
+        "start_did:ask_gone": "Question about {what}: missing",
+        "start_did:ask_missing": "Question about line {line}, {code}: missing",
+        "start_did:ask_extra": "Question about {code}: not on the order",
+        "start_did:ask_terms": "the delivery terms",
+        # the check of a case once more, from its row
+        "start_again": "Check purchase order {order} again",
+        "start_again_ask": "Check purchase order {order} again?",
+        "start_again_more": "That opens a second case. The first one stays.",
+        "start_cancel": "Cancel",
+
+
+
+
+
+        # round 3: case
+        "point_po": "Order",
+        "points_same": "{reason}: the assistant cannot compare {n} values.",
+        "cause:unit": "The unit differs: {order} on the order, {supplier} at the supplier.",
+        "cause:no_unit": "The supplier names no unit.",
+        "cause:merged": "The supplier puts lines {lines} on one line.",
+        "side_none:price": "no unit price",
+        "side_none:price_pc": "no unit price",
+        "side_none:quantity": "no quantity",
+        "side_none:unit": "no unit",
+        "side_none:delivery_date": "no delivery date",
+        "side_none:required_info": "no incoterm",
+        "side_unsure": "not read with certainty",
+        "side_discount": "{price} less {discount}%",
+        "view_label": "View",
+        "open_page": "Open {name} in a new tab",
+        "press_page": "{name}, page {n}: open in a new tab",
+        "compare_cart": "Cart beside your order",
+        "compare_equal_one": "1 value the same",
+        "compare_equal_many": "{n} values the same",
+        "compare_item": "Article",
+        "compare_incoterm": "Incoterm",
+        "compare_nothing": "not compared",
+        "compare_gone": "Not on the supplier's document",
+        "compare_gone_cart": "Not in the cart",
+        "compare_extra": "Line {line} of the supplier is not on your purchase order",
+        "compare_extra_cart": "Line {line} of the cart is not on your order",
+        "compare_unpaired": "Not paired with a line of the supplier",
+        "compare_no_date": "No delivery date was compared.",
+        "compare_no_date_cart": "The cart gives no delivery date: it was not compared.",
+        "compare_none": "This case was not compared.",
+        "compare_notes": "How values were found",
+        "effect_look_confirm": "The change stays.",
+        "effect_look_keep": "The old value is put back.",
+        "effect_unresolved": "The case stays for review.",
+        "closing_does": "When you close: {what}.",
+        "closing_nothing": "no new changes in Exact",
+        "closing_writes_one": "1 change to Enter in Exact",
+        "closing_writes_many": "{n} changes to Enter in Exact",
+        "closing_asks_one": "1 question to {supplier}",
+        "closing_asks_many": "{n} questions to {supplier}",
+        "closing_short_writes_one": "1 change",
+        "closing_short_writes_many": "{n} changes",
+        "closing_short_asks_one": "1 question",
+        "closing_short_asks_many": "{n} questions",
+        "closing_open_one": "1 point stays open",
+        "closing_open_many": "{n} points stay open",
+        "closing_approval": "a request to {approver} to approve again",
+        "closing_short_approval": "approval again",
+        "closing_standard": "{asks} (standard text)",
+        "closing_message": "Read the message",
+        "ended_closed": "Case closed",
+        "ended_waiting": "Case waits for the supplier",
+        "ended_writes_one": "1 change",
+        "ended_writes_many": "{n} changes",
+        "ended_done_one": "1 change was made in Exact.",
+        "ended_done_many": "{n} changes were made in Exact.",
+        "ended_attach": "attach the confirmation",
+        "ended_status": "status Bevestigd",
+        "ended_exact": "Still in Exact: {todo}.",
+        "ended_asked": "The question went to {supplier}.",
+        "ended_filed_one": "The question to {supplier} is a file in {folder}. Send it yourself.",
+        "ended_filed_many": "The {n} questions to {supplier} are files in {folder}. Send them yourself.",
+        "ended_filed_one_request": "The question to {supplier} and the request to approve are files in {folder}. Send them yourself.",
+        "ended_filed_many_request": "The {n} questions to {supplier} and the request to approve are files in {folder}. Send them yourself.",
+        "ended_unsent_many": "Questions not sent",
+        "ended_nothing": "Nothing was changed in Exact.",
+        "ended_list": "Enter in Exact",
+        "ended_overview": "To the start page",
+        "place_go_order": "Open as a confirmation of {po}",
+
+
+
+
+
+        # round 3: enter
+        "enter_view:open": "To enter",
+        "enter_view:attach": "To attach",
+        "enter_view:done": "Handled",
+        "enter_view:tasks": "Missing",
+        "enter_about:open": "Changes for Exact",
+        "enter_about:attach": "Confirmations of 7 days",
+        "enter_about:done": "Last 14 days",
+        "enter_about:tasks": "Articles and prices",
+        "enter_exact": "Exact",
+        "enter_exact_test": "the test Exact",
+        "enter_open": "Enter them in {exact} and tick them off here.",
+        "enter_folder": "Open the folder of confirmations",
+        "enter_route": "Tick what the assistant may put into {exact}, or enter it yourself and tick it off here.",
+        "enter_attach_one": "Attach it in {exact} and set the status to Bevestigd.",
+        "enter_attach_many": "Attach them in {exact} and set the status to Bevestigd.",
+        "enter_attach_none": "There are no confirmations to attach.",
+        "enter_nothing": "There is nothing to enter.",
+        "enter_wait_one": "1 confirmation is waiting",
+        "enter_wait_many": "{n} confirmations are waiting",
+        "enter_group": "Select all changes of {group}",
+        "hand_copy:file": "Copy {text}, file name",
+        "hand_copy:path": "Copy path of {file}",
+        "enter_done_state": "You can put a change back on the list.",
+        "enter_unchecked_one": "1 not checked yet: that happens at the next print or export from Exact.",
+        "enter_unchecked_many": "{n} not checked yet: that happens at the next print or export from Exact.",
+        "enter_how": "What happened",
+        "enter_done:entered": "entered by you",
+        "enter_done:unchecked": "entered by you, not checked yet",
+        "enter_done:dropped": "not entered",
+        "enter_done:written": "put into Exact by the assistant",
+        "enter_done:seen": "seen in version {n} of the purchase order",
+        "enter_done:export": "seen in an export from Exact",
+        "enter_actions": "Actions",
+        "enter_reopen": "Back on the list",
+        "enter_put_back": "Old value on the list",
+        "enter_line": "line {line}",
+        "enter_article": "article price",
+        "enter_added": "new line",
+        "enter_to": "to",
+        "enter_file_failed": "The file with the prices was not made.",
+        "enter_tasks_title": "Missing articles and prices",
+        "enter_tasks_state": "Add them in {exact} and complete the task here.",
+        "enter_tasks_all": "Select all tasks",
+        "enter_tasks_one": "Select task {code}",
+        "enter_tasks_missing": "What is missing",
+        "enter_tasks_price": "Price on the list",
+        "enter_tasks_place": "Place",
+
+
+
+
+
+        # round 3: lists
+        "pricelist_find": "Find or add a supplier",
+        "pricelist_find_placeholder": "Find or add",
+        "pricelist_group:with": "With purchase prices",
+        "pricelist_group:without": "No purchase prices yet",
+        "pricelist_no_list": "no list in {year}",
+        "pricelist_add": "Add {name}",
+        "pricelist_suppliers_none": "No suppliers yet. Type a name above.",
+        "pricelist_title_none": "Compare a price list",
+        "pricelist_step:export": "Purchase prices from Exact",
+        "pricelist_step:list": "Price list of the supplier",
+        "pricelist_step:compare": "Compare and put on the list",
+        "pricelist_export_ask": "Give the export of this supplier's articles from Exact.",
+        "pricelist_export_ask_named": "Give the export of the articles from Exact. The export itself names the supplier of each article.",
+        "pricelist_export_again": "File a new export",
+        "pricelist_list_ask": "Then you point out the columns.",
+        "pricelist_list_again": "Another list or other columns",
+        "pricelist_cancel": "Cancel",
+        "pricelist_busy:export": "The export is being read.",
+        "pricelist_busy:list": "The price list is being read.",
+        "pricelist_busy:scan": "The scan is being read twice. That takes up to a minute per page.",
+        "pricelist_busy:view": "The prices are being compared.",
+        "pricelist_busy:compare": "The changes are being put on the list.",
+        "pricelist_drop:export": "Drop the export here or click to choose",
+        "pricelist_drop:list": "Drop the price list here or click to choose",
+        "pricelist_types:export": "Excel or CSV, one file",
+        "pricelist_types:list": "Excel, CSV, PDF, scan or photo, one file",
+        "pricelist_no_column": "(none)",
+        "pricelist_filed_at": "on {time}",
+        "pricelist_show": "Show from the comparison",
+        "pricelist_show:all": "All",
+        "pricelist_show:price": "Price difference",
+        "pricelist_show:new": "Not in Exact",
+        "pricelist_show:absent": "Not on the price list",
+        "pricelist_show:review": "To check",
+        "pricelist_show:same": "Equal",
+        "pricelist_place": "Place",
+        "pricelist_tick_all": "Choose all that you see",
+        "pricelist_tick_one": "Choose {article}: {outcome}",
+        "pricelist_advisory": "advisory price",
+        "pricelist_listed": "Already on the list",
+        "pricelist_chosen:none": "Tick what must go on the list.",
+        "pricelist_chosen:prices_one": "1 price chosen",
+        "pricelist_chosen:prices_many": "{n} prices chosen",
+        "pricelist_chosen:tasks_one": "1 task chosen",
+        "pricelist_chosen:tasks_many": "{n} tasks chosen",
+        "pricelist_foot:day": "These prices can go on the list from {day}.",
+        "pricelist_foot:discount": "First choose what happens to the discount.",
+        "pricelist_foot:none": "Nothing here can go on the list Enter in Exact.",
+        "pricelist_not_all": "**{k} of the {n} price differences** can be ticked; the others say why not.",
+        "pricelist_notices_one": "1 more remark",
+        "pricelist_notices_many": "{n} more remarks",
+        "pricelist_notices_less": "Show fewer",
+        "pricelist_column_read": "column {title}",
+        "pricelist_do:list": "Choose another list",
+        "pricelist_do:price": "Choose another price column",
+        "pricelist_do:basis": "Choose the column at Price per",
+        "pricelist_do:quantity": "Choose the column with the quantity",
+        "pricelist_do:discount": "Choose the column with the discount",
+        "pricelist_do:day": "Change the day",
+        "pricelist_do:per_piece": "Convert to a price per piece",
+        "files_page": "Files",
+        "files_points_one": "1 point to decide",
+        "files_points": "{n} points to decide",
+        "files_open_case": "Open the case",
     },
 }
 
 
 # --- the tab "Prijslijst" for real supplier files (price lists of real suppliers; its texts together, in both languages) ---
 PRICES_NL: dict[str, str] = {
-    "pricelist_title_row_hint": " U kunt ook bij Kolomtitels staan in rij het rijnummer van de titels invullen, zoals Excel het telt.",
-    "pricelist_refused:title_row": ("De kolomtitels staan niet in de eerste rij. Ik denk dat ze in rij {row} staan en heb dat nummer ingevuld bij "
-                                    "Kolomtitels staan in rij. Controleer het en klik op Bekijken, of vul een ander rijnummer in."),
-    "pricelist_refused:title_row_none": ("Rij {row} bevat geen kolomtitels. Vul bij Kolomtitels staan in rij het rijnummer in van de rij met de "
-                                         "titels, zoals Excel het telt."),
-    'pricelist_refused:password': '{name} heeft een wachtwoord (of is een oud .xls-bestand met een andere naam). Sla het in Excel zonder wachtwoord op als .xlsx en geef het opnieuw.',
-    "pricelist_refused:old_excel": ("{name} is een oud Excel-formaat (.xls of .xlsb) en wordt niet gelezen. Open het bestand in Excel, kies "
-                                    "Opslaan als, kies Excel-werkmap (*.xlsx) en geef dat bestand."),
+    "pricelist_refused:title_row": "**De titels staan niet in rij 1.** De assistent denkt rij {row}. Klopt dat, klik dan op Bekijken. Vul anders bij *Titels in rij* het goede nummer in.",
+    "pricelist_refused:title_row_none": "**In rij {row} staan geen kolomtitels.** Vul bij *Titels in rij* het nummer van de rij met de titels in, zoals Excel het telt.",
+    'pricelist_refused:password': '**{name} heeft een wachtwoord** (of is een oud .xls-bestand met een andere naam). Sla het in Excel zonder wachtwoord op als .xlsx en geef het opnieuw.',
+    "pricelist_refused:old_excel": ("**{name} is een oud Excel-formaat (.xls of .xlsb) en wordt niet gelezen.** Open het bestand in Excel, kies "
+                                    "Opslaan als, kies Excel-werkmap (.xlsx) en geef dat bestand."),
 }
 PRICES_EN: dict[str, str] = {
-    "pricelist_title_row_hint": " You can also enter the row number of the titles in Column titles are in row, as Excel counts it.",
-    "pricelist_refused:title_row": ("The column titles are not in the first row. I think they are in row {row} and have entered that number in "
-                                    "Column titles are in row. Check it and click View, or enter another row number."),
-    "pricelist_refused:title_row_none": ("Row {row} holds no column titles. Enter the row number of the row with the titles in Column titles "
-                                         "are in row, as Excel counts it."),
-    'pricelist_refused:password': '{name} has a password (or is an old .xls file under another name). Save it in Excel without the password as .xlsx and give it again.',
-    "pricelist_refused:old_excel": ("{name} is an old Excel format (.xls or .xlsb) and is not read. Open the file in Excel, choose Save as, "
-                                    "choose Excel Workbook (*.xlsx) and give that file."),
+    "pricelist_refused:title_row": "**The titles are not in row 1.** The assistant thinks row {row}. If that is right, click View. Otherwise enter the right number in *Titles in row*.",
+    "pricelist_refused:title_row_none": "**Row {row} holds no column titles.** Enter the number of the row with the titles in *Titles in row*, as Excel counts it.",
+    'pricelist_refused:password': '**{name} has a password** (or is an old .xls file under another name). Save it in Excel without the password as .xlsx and give it again.',
+    "pricelist_refused:old_excel": ("**{name} is an old Excel format (.xls or .xlsb) and is not read.** Open the file in Excel, choose Save as, "
+                                    "choose Excel Workbook (.xlsx) and give that file."),
 }
 PRICES_NL.update({
     "pricelist_export_kind:vendor": "code van de leverancier",
@@ -5354,40 +6636,38 @@ PRICES_EN.update({
 })
 PRICES_NL.update({
     "pricelist_discount_column_missing": "De kolom met de korting staat niet (precies één keer) in de titels. Kies een kolom van de lijst of maak het veld leeg.",
-    "pricelist_discount_wrong": ("Een korting is een getal van 0 tot 100, in procenten. Controleer Vaste korting op deze lijst (%) en de kolom "
+    "pricelist_discount_wrong": ("Een korting is een getal van 0 tot 100, in procenten. Controleer Vaste korting (%) en de kolom "
                                  "met de korting (%), of maak het veld leeg."),
-    "pricelist_day_wrong": "Vergelijken per: vul een datum in zoals 01-01-2027, of maak het veld leeg voor vandaag.",
-    "pricelist_from_one": "**{n} prijs geldt pas vanaf {days}.** Kies Vergelijken per die dag om het verschil nu te zien, of Onthoud deze lijst.",
-    "pricelist_from_many": "**{n} prijzen gelden pas vanaf {days}.** Kies Vergelijken per die dag om de verschillen nu te zien, of Onthoud deze lijst.",
+    "pricelist_compare_wrong": "**Vergelijken per is geen datum.** Vul een dag in zoals 01-01-2027, of maak het veld leeg voor vandaag.",
+    "pricelist_from_one": "**{n} prijs geldt pas vanaf {days}.** Pas dan kan die op de lijst.",
+    "pricelist_from_many": "**{n} prijzen gelden pas vanaf {days}.** Pas dan kunnen ze op de lijst.",
     "pricelist_expired_one": "**{n} rij is verlopen: tot {days}.** Vraag de leverancier om een actuele lijst.",
     "pricelist_expired_many": "**{n} rijen zijn verlopen: tot {days}.** Vraag de leverancier om een actuele lijst.",
-    "pricelist_compared_on": ("**Vergeleken per {day}.** Wat vandaag nog niet geldt kan pas op die dag op de lijst worden gezet; kom die dag "
-                              "terug met Onthoud deze lijst."),
+    "pricelist_compared_on": "**Vergeleken per {day}.** Wat vandaag nog niet geldt, kan pas op die dag op de lijst.",
 })
 PRICES_EN.update({
     "pricelist_discount_column_missing": "The column with the discount is not (exactly once) among the titles. Choose a column of the list or empty the field.",
-    "pricelist_discount_wrong": ("A discount is a number from 0 to 100, in per cent. Check Fixed discount on this list (%) and the column with the "
+    "pricelist_discount_wrong": ("A discount is a number from 0 to 100, in per cent. Check Fixed discount (%) and the column with the "
                                  "discount (%), or empty the field."),
-    "pricelist_day_wrong": "Compare on: enter a date such as 01-01-2027, or empty the field for today.",
-    "pricelist_from_one": "**{n} price only applies from {days}.** Choose Compare on that day to see the difference now, or Remember this list.",
-    "pricelist_from_many": "**{n} prices only apply from {days}.** Choose Compare on that day to see the differences now, or Remember this list.",
+    "pricelist_compare_wrong": "**Compare on is not a date.** Enter a day such as 01-01-2027, or empty the field for today.",
+    "pricelist_from_one": "**{n} price only applies from {days}.** It can go on the list from then on.",
+    "pricelist_from_many": "**{n} prices only apply from {days}.** They can go on the list from then on.",
     "pricelist_expired_one": "**{n} row has expired: until {days}.** Ask the supplier for a current list.",
     "pricelist_expired_many": "**{n} rows have expired: until {days}.** Ask the supplier for a current list.",
-    "pricelist_compared_on": ("**Compared on {day}.** What does not hold today can only be put on the list on that day; come back then "
-                              "with Remember this list."),
+    "pricelist_compared_on": "**Compared on {day}.** What does not hold today can only go on the list on that day.",
 })
 PRICES_NL.update({
-    "pricelist_check_supplier": ("**Controleer de leverancier.** Van de {a} artikelen van deze leverancier staan er {k} op deze lijst ({p}%), en "
-                                 "{k} van de {r} regels van de lijst kent Exact bij deze leverancier ({q}%). Is dit de prijslijst van deze leverancier?"),
+    "pricelist_check_supplier": ("**Is dit de prijslijst van deze leverancier?** Van de {a} artikelen in Exact staan er {k} op de lijst ({p}%), en van de {r} "
+                                 "regels van de lijst kent Exact er {k} ({q}%)."),
     "pricelist_check_range": "**Dit lijkt het hele assortiment van de leverancier.** {k} artikelen van de lijst staan niet in Exact.",
     "pricelist_check_changes_only": "**Dit lijkt een lijst met alleen wijzigingen.** Artikelen die er niet op staan zijn niet gewijzigd.",
-    "pricelist_check_same_file": "**Dit bestand is al op de lijst gezet** op {when} ({n} prijswijzigingen).",
+    "pricelist_check_same_file": "**Dit bestand is al op de lijst gezet** op {when} (prijswijzigingen: {n}).",
     "pricelist_check_older": ("**Mogelijk een oudere lijst.** Voor {k} van de {m} prijswijzigingen vraagt deze lijst de prijs terug die de "
                               "prijslijst van {day} verving."),
-    "pricelist_check_shift_up": ("**Alle prijzen liggen hoger.** {k} van de {m} prijswijzigingen gaan omhoog, de middelste wijziging is {x}%. "
-                                 "Bruto- of lijstprijzen, of een andere eenheid? Controleer de kolom."),
-    "pricelist_check_shift_down": ("**Alle prijzen liggen lager.** {k} van de {m} prijswijzigingen gaan omlaag, de middelste wijziging is {x}%. "
-                                   "Bruto- of lijstprijzen, of een andere eenheid? Controleer de kolom."),
+    "pricelist_check_shift_up": ("**Alle prijzen liggen hoger.** {k} van de {m} prijswijzigingen gaan omhoog, de middelste met {x}%. "
+                                 "Zijn het brutoprijzen, of is het een andere eenheid?"),
+    "pricelist_check_shift_down": ("**Alle prijzen liggen lager.** {k} van de {m} prijswijzigingen gaan omlaag, de middelste met {x}%. "
+                                   "Is het een andere kolom, of een andere eenheid?"),
     "pricelist_check_column": "Vergeleken kolom: **{title}**.",
     "pricelist_check_quantity": "De prijs bij een afname van **{n}**.",
     "pricelist_check_kept": "(zoals bij uw vorige lijst van deze leverancier)",
@@ -5396,29 +6676,28 @@ PRICES_NL.update({
     'pricelist_discount_fixed_done': 'De vaste korting van {p} % is afgetrokken.',
     'pricelist_discount_net_done': 'U koos: de prijs is al netto.',
     'pricelist_twice_one': '**1 artikel staat meer dan eens op de lijst, met andere prijzen of voorwaarden,** en wordt niet aangeboden. Zijn het '
-        'staffelprijzen, kies dan onder Meer keuzes de kolom met het aantal.',
+        'staffelprijzen, kies dan de kolom met het aantal.',
     'pricelist_twice_many': '**{n} artikelen staan meer dan eens op de lijst, met andere prijzen of voorwaarden,** en worden niet aangeboden. Zijn '
-        'het staffelprijzen, kies dan onder Meer keuzes de kolom met het aantal.',
+        'het staffelprijzen, kies dan de kolom met het aantal.',
     "pricelist_check_others": "Andere kolommen met een prijs of korting: {titles}. Geldt de gekozen prijs vóór of na korting?",
-    "pricelist_check_later_year": ("**Let op: de kolom {title} lijkt van een later jaar** dan de gekozen kolom {chosen}. Kies de kolom van het "
-                                  "jaar dat u wilt vergelijken."),
-    "pricelist_check_discount": ("**Er staat een kolom met korting op de lijst: {title}.** Het aan de ene kant genoemde prijsverschil is voor "
-                                 "korting, tenzij u de kolom met de korting kiest. De assistent past een korting nooit zelf toe."),
+    "pricelist_check_later_year": "**De kolom {title} lijkt van een later jaar** dan de gekozen kolom {chosen}.",
+    "pricelist_check_discount": ("**De lijst heeft een kolom met korting: {title}.** De verschillen zijn voor korting, tenzij u die kolom kiest bij Kolom met de "
+                                 "korting (%)."),
     "pricelist_check_count_one": " Let op: 1 waarschuwing boven de tabel.",
     "pricelist_check_count_many": " Let op: {n} waarschuwingen boven de tabel.",
 })
 PRICES_EN.update({
-    "pricelist_check_supplier": ("**Check the supplier.** Of this supplier's {a} articles, {k} are on this list ({p}%), and Exact knows {k} of the "
-                                 "list's {r} rows for this supplier ({q}%). Is this the price list of this supplier?"),
+    "pricelist_check_supplier": ("**Is this the price list of this supplier?** Of the {a} articles in Exact, {k} are on the list ({p}%), and of the {r} rows of "
+                                 "the list Exact knows {k} ({q}%)."),
     "pricelist_check_range": "**This looks like the supplier's whole range.** {k} articles of the list are not in Exact.",
     "pricelist_check_changes_only": "**This looks like a list of changes only.** Articles that are not on it have not changed.",
-    "pricelist_check_same_file": "**This file was put on the list before** on {when} ({n} price changes).",
+    "pricelist_check_same_file": "**This file was put on the list before** on {when} (price changes: {n}).",
     "pricelist_check_older": ("**Possibly an older list.** For {k} of the {m} price changes this list asks for the price that the list of {day} "
                               "replaced."),
-    "pricelist_check_shift_up": ("**All prices are higher.** {k} of the {m} price changes go up, the middle change is {x}%. Gross or list prices, "
-                                 "or another unit? Check the column."),
-    "pricelist_check_shift_down": ("**All prices are lower.** {k} of the {m} price changes go down, the middle change is {x}%. Gross or list prices, "
-                                   "or another unit? Check the column."),
+    "pricelist_check_shift_up": ("**All prices are higher.** {k} of the {m} price changes go up, the middle one by {x}%. Are these gross prices, "
+                                 "or is it another unit?"),
+    "pricelist_check_shift_down": ("**All prices are lower.** {k} of the {m} price changes go down, the middle one by {x}%. Is it another column, "
+                                   "or another unit?"),
     "pricelist_check_column": "Compared column: **{title}**.",
     "pricelist_check_quantity": "The price at a quantity of **{n}**.",
     "pricelist_check_kept": "(as with your previous list of this supplier)",
@@ -5427,14 +6706,13 @@ PRICES_EN.update({
     'pricelist_discount_fixed_done': 'The fixed discount of {p} % is taken off.',
     'pricelist_discount_net_done': 'You chose: the price is already net.',
     'pricelist_twice_one': '**1 article stands more than once on the list, with other prices or terms,** and is not offered. If these are price '
-        'breaks, choose the column with the quantity under More choices.',
+        'breaks, choose the column with the quantity.',
     'pricelist_twice_many': '**{n} articles stand more than once on the list, with other prices or terms,** and are not offered. If these are price '
-        'breaks, choose the column with the quantity under More choices.',
+        'breaks, choose the column with the quantity.',
     "pricelist_check_others": "Other columns with a price or discount: {titles}. Does the chosen price apply before or after discount?",
-    "pricelist_check_later_year": ("**Note: the column {title} seems to be of a later year** than the column chosen, {chosen}. Choose the column "
-                                   "of the year you want to compare."),
-    "pricelist_check_discount": ("**The list has a column with a discount: {title}.** The differences shown are before discount unless you choose "
-                                 "the column with the discount. The assistant never applies a discount by itself."),
+    "pricelist_check_later_year": "**The column {title} seems to be of a later year** than the column chosen, {chosen}.",
+    "pricelist_check_discount": ("**The list has a column with a discount: {title}.** The differences are before discount, unless you choose that column at Column "
+                                 "with the discount (%)."),
     "pricelist_check_count_one": " Note: 1 warning above the table.",
     "pricelist_check_count_many": " Note: {n} warnings above the table.",
 })
@@ -5444,11 +6722,19 @@ PRICES_EN["pricelist_pdf_limit"] = "This PDF has more than 150 pages or is large
 PRICES_NL["hand_per"] = " · per {day}"
 PRICES_EN["hand_per"] = " · from {day}"
 PRICES_NL.update({"pricelist_chosen": "Gekozen", "pricelist_chosen_yes": "ja", "pricelist_chosen_no": "nee",
-                  "pricelist_waiting": ("**{supplier}: een prijslijst die vanaf {day} geldt staat klaar** ({file}). Klik op Open de lijst die "
-                                        "klaarstaat en daarna op Bekijken.")})
+                  "pricelist_ready": "{supplier}: de lijst die vanaf {day} geldt, staat klaar.",
+                  "pricelist_ready_own": "De lijst die vanaf {day} geldt, staat klaar.",
+                  "pricelist_ready_open": "Openen",
+                  "pricelist_list_ready": "lijst staat klaar",
+                  "pricelist_row_read": "titels in rij",
+                  "pricelist_rate": "Koers van de ECB op {day}: 1 {unit} is {rate} {target}."})
 PRICES_EN.update({"pricelist_chosen": "Chosen", "pricelist_chosen_yes": "yes", "pricelist_chosen_no": "no",
-                  "pricelist_waiting": ("**{supplier}: a price list that applies from {day} is waiting** ({file}). Click Open the list that is "
-                                        "waiting and then View.")})
+                  "pricelist_ready": "{supplier}: the list that applies from {day} is ready.",
+                  "pricelist_ready_own": "The list that applies from {day} is ready.",
+                  "pricelist_ready_open": "Open",
+                  "pricelist_list_ready": "list is ready",
+                  "pricelist_row_read": "titles in row",
+                  "pricelist_rate": "ECB rate on {day}: 1 {unit} is {rate} {target}."})
 PRICES_NL.update({
     "pricelist_not_entered": "Prijslijst niet invoeren",
     "pricelist_dropped_note": "De {n} prijzen van deze lijst zijn van de lijst gehaald. De assistent vraagt er niet meer om.",
@@ -5462,39 +6748,41 @@ PRICES_EN.update({
     "pricelist_download_note": "The file is also in {folder}. Type the prices from it, or give it to whoever can load it into Exact.",
 })
 PRICES_NL.update({
-    "pricelist_more": "Meer keuzes (titels in een andere rij, werkblad, staffel, korting, datum)",
-    "pricelist_o:header": "Kolomtitels staan in rij",
+    "pricelist_more": "Meer keuzes",
+    "pricelist_filled_one": "Meer keuzes (1 ingevuld)",
+    "pricelist_filled_many": "Meer keuzes ({n} ingevuld)",
+    "pricelist_o:header": "Titels in rij",
     "pricelist_o:sheet": "Werkblad",
-    "pricelist_o:quantity": "Kolom met het aantal (staffel)",
-    "pricelist_o:at_quantity": "Prijs bij een afname van",
+    "pricelist_o:quantity": "Kolom met het aantal",
+    "pricelist_o:at_quantity": "Prijs bij afname van",
     "pricelist_o:discount": "Kolom met de korting (%)",
-    "pricelist_o:fixed": "Vaste korting op deze lijst (%)",
+    "pricelist_o:fixed": "Vaste korting (%)",
     "pricelist_o:compare_on": "Vergelijken per",
-    "pricelist_header_wrong": "Kolomtitels staan in rij: vul een rijnummer in zoals Excel het telt (1, 2, 3 ...), of maak het veld leeg.",
-    "pricelist_quantity_wrong": "Vul bij Prijs bij een afname van een aantal in, zoals 100.",
+    "pricelist_header_wrong": "**Dit is geen rijnummer.** Vul bij Titels in rij een nummer in zoals Excel het telt (1, 2, 3 ...), of maak het veld leeg.",
+    "pricelist_quantity_wrong": "**Het aantal is geen getal.** Vul bij Prijs bij afname van een aantal in, zoals 100.",
     "pricelist_view_late": "De lijst, de leverancier of een keuze veranderde tijdens het vergelijken. Klik opnieuw op Bekijken.",
     "pricelist_compare_day": "Vergelijk per {day}",
     "pricelist_remember": "Onthoud deze lijst",
-    "pricelist_remembered": ("De lijst is bewaard in de map van de assistent. Vanaf {day} staat boven het veld van de leverancier dat de lijst klaarstaat; "
-                             "met één klik opent u de lijst weer."),
+    "pricelist_remembered": "**De lijst is bewaard.** Vanaf {day} staat bij {supplier} dat de lijst klaarstaat. Met één klik opent u hem weer.",
     "pricelist_open_waiting": "Open de lijst die klaarstaat",
 })
 PRICES_EN.update({
-    "pricelist_more": "More choices (titles in another row, sheet, price breaks, discount, date)",
-    "pricelist_o:header": "Column titles are in row",
+    "pricelist_more": "More choices",
+    "pricelist_filled_one": "More choices (1 filled in)",
+    "pricelist_filled_many": "More choices ({n} filled in)",
+    "pricelist_o:header": "Titles in row",
     "pricelist_o:sheet": "Sheet",
-    "pricelist_o:quantity": "Column with the quantity (price breaks)",
+    "pricelist_o:quantity": "Column with the quantity",
     "pricelist_o:at_quantity": "Price at a quantity of",
     "pricelist_o:discount": "Column with the discount (%)",
-    "pricelist_o:fixed": "Fixed discount on this list (%)",
+    "pricelist_o:fixed": "Fixed discount (%)",
     "pricelist_o:compare_on": "Compare on",
-    "pricelist_header_wrong": "Column titles are in row: enter a row number as Excel counts it (1, 2, 3 ...), or empty the field.",
-    "pricelist_quantity_wrong": "Enter a quantity under Price at a quantity of, such as 100.",
+    "pricelist_header_wrong": "**This is not a row number.** Enter a number in Titles in row as Excel counts it (1, 2, 3 ...), or empty the field.",
+    "pricelist_quantity_wrong": "**The quantity is not a number.** Enter a quantity in Price at a quantity of, such as 100.",
     "pricelist_view_late": "The list, the supplier or a choice changed during the comparison. Click View again.",
     "pricelist_compare_day": "Compare on {day}",
     "pricelist_remember": "Remember this list",
-    "pricelist_remembered": ("The list was kept in the assistant's folder. From {day} the block above the supplier says that it is waiting, "
-                             "and one click opens it again."),
+    "pricelist_remembered": "**The list is kept.** From {day} {supplier} is marked as having a list that is ready. One click opens it again.",
     "pricelist_open_waiting": "Open the list that is waiting",
 })
 PRICES_NL.update({                               # the question of a list with more than one price (aid/review/price_tiers.py)
@@ -5516,19 +6804,19 @@ PRICES_NL.update({                               # the question of a list with m
     "pricelist_tier:untitled_one": "Let op: 1 kolom met getallen heeft geen titel en staat niet bij de keuzes.",
     "pricelist_tier:untitled_many": "Let op: {n} kolommen met getallen hebben geen titel en staan niet bij de keuzes.",
     "pricelist_tier:help_quantity": "Het percentage is het verschil van het middelste artikel. Kies het aantal dat u per bestelling afneemt.",
-    "pricelist_tier:first": ("**Kies eerst welke prijskolom voor u geldt.** De vraag staat boven de tabel. Tot dan biedt de assistent geen prijs "
+    "pricelist_tier:first": ("**Kies eerst welke prijskolom voor u geldt.** De vraag staat bij stap 3. Tot dan biedt de assistent geen prijs "
                              "aan."),
-    "pricelist_tier:first_quantity": ("**Kies eerst welke afname voor u geldt.** De vraag staat boven de tabel. Tot dan biedt de assistent geen "
+    "pricelist_tier:first_quantity": ("**Kies eerst welke afname voor u geldt.** De vraag staat bij stap 3. Tot dan biedt de assistent geen "
                                       "prijs aan."),
     "pricelist_tier:help": ("Het percentage is het verschil van het middelste artikel. Kijk in uw afspraak met de leverancier als u twijfelt: de "
                             "kolom die het dichtst bij ligt hoeft niet de uwe te zijn."),
     # A price list on paper (aid/review/list_scan.py): before the view, why a row is not offered, and why a scan is not read.
     "pricelist_refused:list_type": ("{name} is niet aangenomen: de assistent leest hier Excel (.xlsx), csv, pdf en foto's of scans (.jpg, .png, "
                                     ".tif)."),
-    "pricelist_scan:ahead_part_one": "1 van de {all} pagina's is een afbeelding. Klik op Bekijken: het lezen duurt tot een minuut.",
-    "pricelist_scan:ahead_part_many": "{n} van de {all} pagina's zijn een afbeelding. Klik op Bekijken: het lezen duurt tot een minuut per afbeelding.",
-    "pricelist_scan:ahead_one": "Dit is een scan. Klik op Bekijken: het lezen duurt tot een minuut.",
-    "pricelist_scan:ahead_many": "Dit is een scan van {n} pagina's. Klik op Bekijken: het lezen duurt tot een minuut per pagina.",
+    "pricelist_scan:ahead_part_one": "*1 van de {all} pagina's is een afbeelding.* Het lezen duurt tot een minuut.",
+    "pricelist_scan:ahead_part_many": "*{n} van de {all} pagina's zijn een afbeelding.* Het lezen duurt tot een minuut per afbeelding.",
+    "pricelist_scan:ahead_one": "*Dit is een scan.* Het lezen duurt tot een minuut.",
+    "pricelist_scan:ahead_many": "*Dit is een scan van {n} pagina's.* Het lezen duurt tot een minuut per pagina.",
     "pricelist_scan:two": "Twee keer gelezen, niet gelijk: {numbers}",
     "pricelist_scan:differs": "Twee keer gelezen, niet gelijk",
     "pricelist_scan:unsure": "Onduidelijk op de scan",
@@ -5549,13 +6837,13 @@ PRICES_NL.update({                               # the question of a list with m
     "pricelist_scan_many": "**{n} regels van de scan zijn niet zeker gelezen.** De assistent biedt ze niet aan: neem ze over van het papier.",
     "pricelist_scan_beside_one": "**1 regel met een bedrag op de scan is niet als artikel gelezen.** Kijk op het papier.",
     "pricelist_scan_beside_many": "**{n} regels met een bedrag op de scan zijn niet als artikel gelezen.** Kijk op het papier.",
-    "pricelist_scan_refused:off": ("Deze prijslijst is een scan. Zet bij Instellingen, Extra functies de functie Gescande documenten lezen aan, of vraag de "
+    "pricelist_scan_refused:off": ("**Deze prijslijst is een scan.** Zet bij Instellingen, Extra functies de functie Scans lezen aan, of vraag de "
                                    "leverancier om Excel, csv of een pdf met selecteerbare tekst."),
-    "pricelist_scan_refused:missing": ("Deze prijslijst is een scan, en op deze pc ontbreekt de tekstherkenning. Vraag de leverancier om Excel, csv of een "
+    "pricelist_scan_refused:missing": ("**Deze prijslijst is een scan, en op deze pc ontbreekt de tekstherkenning.** Vraag de leverancier om Excel, csv of een "
                                        "pdf met selecteerbare tekst. Of laat de assistent opnieuw installeren door uw beheerder."),
-    "pricelist_scan_refused:pages": ("Deze prijslijst is een scan van {n} pagina's. De assistent leest er hoogstens {most}: splits het bestand, of vraag de "
+    "pricelist_scan_refused:pages": ("**Deze prijslijst is een scan van {n} pagina's.** De assistent leest er hoogstens {most}: splits het bestand, of vraag de "
                                      "leverancier om Excel, csv of een pdf met selecteerbare tekst."),
-    "pricelist_scan_refused:failed": ("De scan kon niet worden gelezen. Scan de lijst opnieuw, recht en scherp, of vraag de leverancier om Excel, csv of een "
+    "pricelist_scan_refused:failed": ("**De scan kon niet worden gelezen.** Scan de lijst opnieuw, recht en scherp, of vraag de leverancier om Excel, csv of een "
                                       "pdf met selecteerbare tekst."),
 })
 PRICES_EN.update({
@@ -5577,17 +6865,17 @@ PRICES_EN.update({
     "pricelist_tier:untitled_one": "Note: 1 column of numbers has no title and is not among the choices.",
     "pricelist_tier:untitled_many": "Note: {n} columns of numbers have no title and are not among the choices.",
     "pricelist_tier:help_quantity": "The percentage is the difference of the middle article. Choose the quantity you take per order.",
-    "pricelist_tier:first": ("**First choose the price column that applies to you.** The question is above the table. Until then the assistant offers "
+    "pricelist_tier:first": ("**First choose the price column that applies to you.** The question is at step 3. Until then the assistant offers "
                              "no price."),
-    "pricelist_tier:first_quantity": ("**First choose the quantity that applies to you.** The question is above the table. Until then the assistant "
+    "pricelist_tier:first_quantity": ("**First choose the quantity that applies to you.** The question is at step 3. Until then the assistant "
                                       "offers no price."),
     "pricelist_tier:help": ("The percentage is the difference of the middle article. Check your agreement with the supplier when in doubt: the nearest "
                             "column need not be yours."),
     "pricelist_refused:list_type": "{name} was not accepted: the assistant reads Excel (.xlsx), CSV, PDF and photos or scans (.jpg, .png, .tif) here.",
-    "pricelist_scan:ahead_part_one": "1 of the {all} pages is a picture. Click View: reading it takes up to a minute.",
-    "pricelist_scan:ahead_part_many": "{n} of the {all} pages are pictures. Click View: reading them takes up to a minute per picture.",
-    "pricelist_scan:ahead_one": "This is a scan. Click View: reading it takes up to a minute.",
-    "pricelist_scan:ahead_many": "This is a scan of {n} pages. Click View: reading it takes up to a minute per page.",
+    "pricelist_scan:ahead_part_one": "*1 of the {all} pages is a picture.* Reading it takes up to a minute.",
+    "pricelist_scan:ahead_part_many": "*{n} of the {all} pages are pictures.* Reading them takes up to a minute per picture.",
+    "pricelist_scan:ahead_one": "*This is a scan.* Reading it takes up to a minute.",
+    "pricelist_scan:ahead_many": "*This is a scan of {n} pages.* Reading it takes up to a minute per page.",
     "pricelist_scan:two": "Read twice, not the same: {numbers}",
     "pricelist_scan:differs": "Read twice, not the same",
     "pricelist_scan:unsure": "Unclear on the scan",
@@ -5608,13 +6896,13 @@ PRICES_EN.update({
     "pricelist_scan_many": "**{n} rows of the scan were not read for certain.** The assistant does not offer them: take them from the paper.",
     "pricelist_scan_beside_one": "**1 line with an amount on the scan was not read as an article.** Look at the paper.",
     "pricelist_scan_beside_many": "**{n} lines with an amount on the scan were not read as an article.** Look at the paper.",
-    "pricelist_scan_refused:off": ("This price list is a scan. Turn on Read scanned documents under Settings, Extra functions, or ask the supplier for Excel, "
+    "pricelist_scan_refused:off": ("**This price list is a scan.** Turn on Read scans under Settings, Extra functions, or ask the supplier for Excel, "
                                    "CSV or a PDF with selectable text."),
-    "pricelist_scan_refused:missing": ("This price list is a scan, and text recognition is missing on this PC. Ask the supplier for Excel, CSV or a PDF "
+    "pricelist_scan_refused:missing": ("**This price list is a scan, and text recognition is missing on this PC.** Ask the supplier for Excel, CSV or a PDF "
                                        "with selectable text. Or have the assistant installed again by your administrator."),
-    "pricelist_scan_refused:pages": ("This price list is a scan of {n} pages. The assistant reads at most {most}: split the file, or ask the supplier for Excel, "
+    "pricelist_scan_refused:pages": ("**This price list is a scan of {n} pages.** The assistant reads at most {most}: split the file, or ask the supplier for Excel, "
                                      "CSV or a PDF with selectable text."),
-    "pricelist_scan_refused:failed": ("The scan could not be read. Scan the list again, straight and sharp, or ask the supplier for Excel, CSV or a PDF with "
+    "pricelist_scan_refused:failed": ("**The scan could not be read.** Scan the list again, straight and sharp, or ask the supplier for Excel, CSV or a PDF with "
                                       "selectable text."),
 })
 PRICES_NL.update({
@@ -5625,25 +6913,24 @@ PRICES_EN.update({
     "pricelist_tasks_capped": " (the first {shown} are below; finish them and the next follow)",
     "pricelist_tasks_more": "Show {n} more tasks",
 })
-PRICES_NL["pricelist_refused:sheets"] = ("Dit Excel-bestand heeft meer dan één werkblad met gegevens ({names}). Kies bij Werkblad het werkblad "
-                                         "met de prijzen en klik op Bekijken.")
-PRICES_EN["pricelist_refused:sheets"] = ("This Excel file has more than one sheet with data ({names}). Choose the sheet with the prices in "
-                                         "Sheet and click View.")
+PRICES_NL["pricelist_refused:sheets"] = "**Dit bestand heeft meer dan één werkblad met gegevens.** Kies bij *Werkblad* dat met de prijzen: {names}."
+PRICES_EN["pricelist_refused:sheets"] = "**This file has more than one sheet with data.** Choose the one with the prices in *Sheet*: {names}."
 PRICES_NL.update({
     "pricelist_o:per_piece": "Prijzen per ander aantal (bijvoorbeeld per 100) omrekenen naar een prijs per stuk",
     "pricelist_per_row": "omgerekend van {price} per {basis}",
     "pricelist_per_unexact": "Prijs per stuk komt niet uit (meer dan vijf decimalen)",
-    "pricelist_per_other_one": ("**{n} rij met een prijs per ander aantal is niet vergeleken.** Zet \"{tick}\" aan (onder Meer keuzes) om deze rij "
+    "pricelist_per_other_one": ("**{n} rij met een prijs per ander aantal is niet vergeleken.** Zet bij Meer keuzes \"{tick}\" aan om deze rij "
                                 "mee te nemen."),
-    "pricelist_per_other_many": ("**{n} rijen met een prijs per ander aantal zijn niet vergeleken.** Zet \"{tick}\" aan (onder Meer keuzes) om deze "
+    "pricelist_per_other_many": ("**{n} rijen met een prijs per ander aantal zijn niet vergeleken.** Zet bij Meer keuzes \"{tick}\" aan om deze "
                                  "rijen mee te nemen."),
     'pricelist_discount_ask': '**Deze lijst noemt een korting ({where}) die niet is afgetrokken.** Kies boven de tabel: de prijs is al netto, of trek de korting af. Tot dan wordt geen prijs aangeboden.',
     'pricelist_discount_column': 'kolom {title}',
     'pricelist_discount_line': '{p} % in een tekstregel',
     'pricelist_discount_first': 'Kies eerst wat met de korting gebeurt',
-    'pricelist_o:discount_choice': 'Korting op deze lijst',
-    'pricelist_o:discount_net': 'De prijs is al netto',
-    'pricelist_o:discount_apply': 'Trek de korting af',
+    'pricelist_o:discount_choice': 'Deze lijst noemt een korting. Is die al van de prijs af?',
+    'pricelist_discount_question': 'Deze lijst noemt een korting ({where}). Is die al van de prijs af?',
+    'pricelist_o:discount_net': 'Ja, de prijs is al netto',
+    'pricelist_o:discount_apply': 'Nee, trek de korting af',
     'pricelist_discount_fraction': 'Korting staat als {value}: dat is {value} % of {hundred} %. Zet de kolom in Excel als percentage en geef de lijst opnieuw.',
     'pricelist_discount_several': ('De lijst heeft meer dan één kolom met een korting: {titles}. Kies de kolom die voor u geldt bij Kolom met de korting (%).'),
     'pricelist_taxed': ('**Prijzen met btw.** Exact houdt prijzen zonder btw, dus de assistent biedt ze niet aan. Kies een kolom zonder btw als de lijst die heeft, '
@@ -5653,6 +6940,7 @@ PRICES_NL.update({
     'pricelist_more_one': '**Onder 1 artikel staat een prijs zonder artikelcode.** Het wordt niet aangeboden: die prijs kan bij hetzelfde artikel horen. Kijk op de lijst.',
     'pricelist_more_many': ('**Onder {n} artikelen staat een prijs zonder artikelcode.** Ze worden niet aangeboden: die prijzen kunnen bij hetzelfde artikel horen. '
                             'Kijk op de lijst.'),
+    'pricelist_two_currencies_unnamed': '**De lijst noemt meer dan één valuta.** Een regel zonder eigen valuta wordt niet aangeboden. Vraag de leverancier om een lijst in één valuta.',
     'pricelist_two_currencies': '**De lijst noemt meer dan één valuta ({a}).** Een regel zonder eigen valuta wordt niet aangeboden. Vraag de leverancier om een lijst in één valuta.',
     'pricelist_half_currency': ('**Halverwege de lijst staat een andere valuta ({a}).** Het is niet zeker voor welke regels die geldt. Een regel zonder eigen valuta wordt '
                                 'niet aangeboden. Vraag de leverancier om een lijst in één valuta.'),
@@ -5666,15 +6954,17 @@ PRICES_NL.update({
     'pricelist_shown_differs': 'Formule geeft een andere prijs dan de cel toont',
     'pricelist_pack': 'Prijs per verpakking? Kolom {column} noemt {n} stuks',
     'pricelist_pair': 'Prijs per paar? Kolom {column} zegt paar',
-    'pricelist_pack_line': '**Niet aangeboden: {n}.** De kolom {column} noemt meer dan één stuk, en de nieuwe prijs is ongeveer '
-                           'zo veel keer de oude. Is het de prijs per verpakking, kies dan bij Kolom met de prijs per de kolom {column} en zet "{tick}" aan.',
+    'pricelist_pack_line': '**Niet aangeboden: {n}.** De kolom {column} noemt meer dan één stuk en de prijs is ongeveer zo veel '
+                           'keer hoger. Is dit de prijs per verpakking? Kies dan {column} bij Prijs per.',
     'pricelist_pair_line': '**Niet aangeboden: {n}.** De kolom {column} zegt paar, en de nieuwe prijs is ongeveer twee keer de '
                            'oude. Vraag de leverancier om een prijs per stuk.',
     'pricelist_o:list_from': 'Eerste dag van de lijst',
     'pricelist_o:list_to': 'Laatste dag van de lijst',
-    'pricelist_day_wrong': 'Vul de eerste of laatste dag van de lijst in als 01-01-2027.',
-    'pricelist_list_from': '**Geldig vanaf {day}** ({place}). Dit geldt voor elke regel zonder eigen dag. Klopt het niet? Vul onder Meer keuzes de eerste dag van de lijst in.',
-    'pricelist_list_to': '**Geldig tot en met {day}** ({place}). Dit geldt voor elke regel zonder eigen dag. Klopt het niet? Vul onder Meer keuzes de laatste dag van de lijst in.',
+    'pricelist_day_wrong': '**De eerste of laatste dag van de lijst is geen datum.** Vul een dag in zoals 01-01-2027, of maak het veld leeg.',
+    'pricelist_list_from': '**Geldig vanaf {day}** ({place}), voor elke regel zonder eigen dag.',
+    'pricelist_list_from_wrong': 'Klopt het niet? Vul bij Meer keuzes de eerste dag van de lijst in.',
+    'pricelist_list_to': '**Geldig tot en met {day}** ({place}), voor elke regel zonder eigen dag.',
+    'pricelist_list_to_wrong': 'Klopt het niet? Vul bij Meer keuzes de laatste dag van de lijst in.',
     'pricelist_at_row': 'rij {row} van het bestand',
     'pricelist_at_pdf': 'boven de tabel',
     'pricelist_at_pdf_under': 'onder of tussen de rijen van de tabel',
@@ -5689,16 +6979,17 @@ PRICES_EN.update({
     "pricelist_o:per_piece": "Convert prices per another quantity (for example per 100) to a price per piece",
     "pricelist_per_row": "converted from {price} per {basis}",
     "pricelist_per_unexact": "Price per piece does not come out (more than five decimals)",
-    "pricelist_per_other_one": "**{n} row with a price per another quantity was not compared.** Tick \"{tick}\" (under More choices) to include it.",
-    "pricelist_per_other_many": ("**{n} rows with a price per another quantity were not compared.** Tick \"{tick}\" (under More choices) to include "
+    "pricelist_per_other_one": "**{n} row with a price per another quantity was not compared.** Tick \"{tick}\" at More choices to include it.",
+    "pricelist_per_other_many": ("**{n} rows with a price per another quantity were not compared.** Tick \"{tick}\" at More choices to include "
                                  "them."),
     'pricelist_discount_ask': '**This list names a discount ({where}) that is not taken off.** Choose above the table: the price is already net, or take the discount off. No price is offered until then.',
     'pricelist_discount_column': 'column {title}',
     'pricelist_discount_line': '{p} % in a line of text',
     'pricelist_discount_first': 'Choose first what happens to the discount',
-    'pricelist_o:discount_choice': 'Discount on this list',
-    'pricelist_o:discount_net': 'The price is already net',
-    'pricelist_o:discount_apply': 'Take the discount off',
+    'pricelist_o:discount_choice': 'This list names a discount. Is it already taken off the price?',
+    'pricelist_discount_question': 'This list names a discount ({where}). Is it already taken off the price?',
+    'pricelist_o:discount_net': 'Yes, the price is already net',
+    'pricelist_o:discount_apply': 'No, take the discount off',
     'pricelist_discount_fraction': 'The discount stands as {value}: that is {value} % or {hundred} %. Format the column as a percentage in Excel and give the list again.',
     'pricelist_discount_several': ('The list has more than one column with a discount: {titles}. Choose the one that applies to you at Column with the discount (%).'),
     'pricelist_taxed': ('**Prices with tax.** Exact holds prices without tax, so the assistant does not offer them. Choose a column without tax when the list has one, '
@@ -5708,6 +6999,7 @@ PRICES_EN.update({
     'pricelist_more_one': '**A price without an item code stands under 1 article.** It is not offered: that price can belong to the same article. Look at the list.',
     'pricelist_more_many': ('**A price without an item code stands under {n} articles.** They are not offered: those prices can belong to the same articles. '
                             'Look at the list.'),
+    'pricelist_two_currencies_unnamed': '**The list names more than one currency.** A row without a currency of its own is not offered. Ask the supplier for a list in one currency.',
     'pricelist_two_currencies': '**The list names more than one currency ({a}).** A row without a currency of its own is not offered. Ask the supplier for a list in one currency.',
     'pricelist_half_currency': ('**Another currency stands halfway the list ({a}).** It is not certain for which rows it holds. A row without a currency of its own is '
                                 'not offered. Ask the supplier for a list in one currency.'),
@@ -5721,15 +7013,17 @@ PRICES_EN.update({
     'pricelist_shown_differs': 'The formula gives another price than the cell shows',
     'pricelist_pack': 'Price per pack? Column {column} names {n} pieces',
     'pricelist_pair': 'Price per pair? Column {column} says pair',
-    'pricelist_pack_line': '**Not offered: {n}.** The column {column} names more than one piece, and the new price is about '
-                           'that many times the old one. If it is the price of a pack, choose {column} as the column with the price per and tick "{tick}".',
+    'pricelist_pack_line': '**Not offered: {n}.** The column {column} names more than one piece and the price is about that '
+                           'many times higher. Is this the price of a pack? Then choose {column} at Price per.',
     'pricelist_pair_line': '**Not offered: {n}.** The column {column} says pair, and the new price is about twice the old one. '
                            'Ask the supplier for a price per piece.',
     'pricelist_o:list_from': 'First day of the list',
     'pricelist_o:list_to': 'Last day of the list',
-    'pricelist_day_wrong': 'Enter the first or last day of the list as 01-01-2027.',
-    'pricelist_list_from': '**Valid from {day}** ({place}). This holds for every row without a day of its own. Not right? Enter the first day of the list under More choices.',
-    'pricelist_list_to': '**Valid up to and including {day}** ({place}). This holds for every row without a day of its own. Not right? Enter the last day of the list under More choices.',
+    'pricelist_day_wrong': '**The first or last day of the list is not a date.** Enter a day such as 01-01-2027, or empty the field.',
+    'pricelist_list_from': '**Valid from {day}** ({place}), for every row without a day of its own.',
+    'pricelist_list_from_wrong': 'Not right? Enter the first day of the list at More choices.',
+    'pricelist_list_to': '**Valid up to and including {day}** ({place}), for every row without a day of its own.',
+    'pricelist_list_to_wrong': 'Not right? Enter the last day of the list at More choices.',
     'pricelist_at_row': 'row {row} of the file',
     'pricelist_at_pdf': 'above the table',
     'pricelist_at_pdf_under': 'under or between the rows of the table',
@@ -5745,16 +7039,17 @@ STRINGS["nl"].update(PRICES_NL)
 STRINGS["en"].update(PRICES_EN)
 
 
-def reason_label(reason: str, strings: dict[str, str]) -> str | None:
-    """The label of a reason among the strings of a language (STRINGS["nl"] or STRINGS["en"]): that of "reason:<reason>", else that
+def reason_label(reason: str, strings: dict[str, str], kind: str = "reason") -> str | None:
+    """The label of a reason among the strings of a language (STRINGS["nl"] or STRINGS["en"]): that of "reason:<reason>", or of another
+    `kind` of text about a reason ("point_title", the name of its point in a few words), else that
     of the first key ending in " *" whose text the reason begins with, its "{count}" the first number of the rest of the reason; None
     for a reason without a label. The rest of a reason of the safe mode (aid/safe_mode.py) is parted at "|" into {1}, {2}, ...; a part that
     names a field has its word of "safe_field:<part>"."""
-    if (label := strings.get(f"reason:{reason}")) is not None:
+    if (label := strings.get(f"{kind}:{reason}")) is not None:
         return label
     for key, label in strings.items():
-        prefix = key[len("reason:"):-1]
-        if key.startswith("reason:") and key.endswith(" *") and reason.startswith(prefix):
+        prefix = key[len(kind) + 1:-1]
+        if key.startswith(f"{kind}:") and key.endswith(" *") and reason.startswith(prefix):
             rest = reason[len(prefix):]
             number, amount = re.search(r"\d+", rest), re.search(r"\d+(?:\.\d+)?", rest)
             days = [f"{d[8:]}-{d[5:7]}-{d[:4]}" for d in re.findall(r"\d{4}-\d{2}-\d{2}", rest)] + ["?", "?"]
@@ -5777,71 +7072,170 @@ def reason_label(reason: str, strings: dict[str, str]) -> str | None:
 # The texts of the facts on a point (package of the facts round: aid/review/size_facts.py and the modules beside it), kept together here.
 _FACTS: dict[str, dict[str, str]] = {
     "nl": {
-        "fold_title": "Uitleg", "size_unit": "st", "size_higher": "hoger", "size_lower": "lager", "day_one": "1 dag", "day_many": "{n} dagen",
+        "fold_title": "Uitleg",
+        "case_other": "Die zaak openen",
+        "text_more": "Meer",
+        "overtaken_short": "Nieuwere bevestiging: {value}.",
+        "overtaken_held": "Niet afgesloten: een nieuwere bevestiging noemt {what}. Druk nog eens om toch af te sluiten.",
+        "overtaken_line": "{value} voor regel {line}",
+        "point_title:reading incomplete: *": "Lezing niet volledig",
+        "point_title:scan cut off: lines below the edge are not on it": "Scan afgesneden",
+        "point_title:scan read badly: most lines of a page are below the confidence threshold": "Scan slecht leesbaar",
+        "point_title:scan lines do not add up to the printed total": "Totaal klopt niet",
+        "point_title:scan cannot be turned upright": "Foto staat scheef",
+        "point_title:scan read once: no AI service saw the picture": "Scan één keer gelezen",
+        "point_title:lines do not add up to the printed total: *": "Totaal klopt niet",
+        "point_title:document has no text to check": "Document zonder tekst",
+        "point_title:document names another order: *": "Ander ordernummer",
+        "point_title:document names more than one order: *": "Meer dan één order",
+        "point_title:older than a confirmation handled already: *": "Oudere bevestiging",
+        "point_title:line of the answer not on the confirmation: *": "Regel niet op de bevestiging",
+        "point_title:sentence addressed to a program": "Zin voor een programma",
+        "point_title:sentence addressed to a program: *": "Zin voor een programma",
+        "point_title:row of the confirmation not read: *": "Regel niet gelezen",
+        "point_title:the AI service asks for a check: *": "AI-dienst vraagt controle",
+        "point_title:the document says the line changed: *": "Regel anders dan besteld",
+        "point_title:a sentence on the line the aid cannot judge: *": "Zin bij een regel",
+        "point_title:the values could not be checked": "Waarden niet nagekeken",
+        "point_title:value not on the row of the confirmation: *": "Waarde niet op de regel",
+        "point_title:row not found on the confirmation: *": "Regel niet gevonden",
+        "point_title:value read other than printed: *": "Waarde anders gelezen",
+        "point_title:value disagrees with the print: *": "Waarde anders gelezen",
+        "point_title:discount or price per not named: *": "Korting of prijs per",
+        "point_title:value not on the row of the confirmation (document): *": "Waarde niet gevonden",
+        "point_title:value read other than printed (document): *": "Waarde anders gelezen",
+        "point_title:value disagrees with the print (document): *": "Waarde anders gelezen",
+        "point_title:printed value the aid cannot read: *": "Waarde niet te lezen",
+        "point_title:quantity in another unit than the order: *": "Andere eenheid",
+        "point_title:more than one value on the row: *": "Meer dan één waarde",
+        "point_title:PO found otherwise than by the number recognition": "Juiste inkooporder?",
+        "point_title:PO chosen by the items in the cart": "Juiste inkooporder?",
+        "point_title:the list of changes to enter in Exact could not be read": "Lijst niet gelezen",
+        "point_title:write made, not verified: check in Exact": "Kijk in Exact",
+        "point_title:write outcome not known: check in Exact": "Kijk in Exact",
+        "point_title:try-out document: nothing is sent": "Proefdocument",
+        "point_title:supplier answered: read the reply": "De leverancier heeft geantwoord",
+        "point_title:no answer in *": "Geen antwoord",
+        "point_title:no address for the supplier": "Geen e-mailadres",
+        "point_title:parts of one line with case *": "Deel van een regel",
+        "point_title:order lines nobody has confirmed yet: *": "Regel nog niet bevestigd",
+        "point_title:entered charge not confirmed: *": "Kosten niet meer bevestigd",
+        "point_title:already asked in case *": "Al gevraagd",
+        "point_title:asked and answered in case *": "Al beantwoord",
+        "point_title:standard charge already on the order: *": "Kosten al op de order",
+        "point_title:no question is open": "Geen vraag meer open",
+        "point_title:run cut off after writes: check the write log": "Zaak afgebroken",
+        "point_title:message may have left: look in Sent items": "Bericht mogelijk verzonden",
+        "point_title:message sent but not recorded: look in Sent items": "Bericht niet genoteerd",
+        "point_line:sentence addressed to a program: *": "Op de bevestiging staat: “{1}”",
+        "point_line:no address for the supplier": "De vraag is niet verstuurd.",
+        "point_line:supplier answered: read the reply": "Lees het antwoord en besluit daarna.",
+        "point_line:older than a confirmation handled already: *": "Deze is van {day}. Die van {other} is al verwerkt. De assistent vroeg en bereidde niets voor.",
+        "point_line:document names more than one order: *": "Het document noemt ook {rest}. De assistent vroeg en bereidde niets voor.",
+        "point_line:message may have left: look in Sent items": "De assistent stopte tijdens het versturen. Kijk in Verzonden items van de postbus.",
+        "point_line:message sent but not recorded: look in Sent items": "Het bericht ging weg, maar staat niet in de zaak. Kijk in Verzonden items van de postbus.", "size_unit": "st", "size_higher": "hoger", "size_lower": "lager", "day_one": "1 dag", "day_many": "{n} dagen",
         "size_price": "{diff} {dir} per {per} ({pct})", "size_line": ", {n} op de regel",
         "size_limit_pct": "{n} %", "size_limit_abs": "{n} per regel",
-        "size_limit_one": "uw grens is {a}", "size_limit_two": "uw grenzen zijn {a} en {b}", "size_limit_none": "binnen uw grenzen ({a} en {b})",
+        "size_over_one": "Boven uw grens van {a}",
+        "size_over_two": "Boven uw grenzen: {a} en {b}",
         "size_limits_fold": "Grens {a}: {ra}. Grens {b}: {rb}.", "size_over": "overschreden", "size_not_over": "niet overschreden",
-        "size_printed": "Op het document: {printed}.", "size_printed_basis": " per {n} {unit}", "size_printed_disc": " min {n} %",
-        "size_exact": "Per {per}: {exact}{rounded}.", "size_exact_rounded": " (in de tabel Vergelijking afgerond op {n})",
+        "size_printed": "op het document {printed}", "size_printed_basis": " per {n} {unit}", "size_printed_disc": " min {n} %",
         "size_date_later": "{n} later dan besteld", "size_date_earlier": "{n} eerder dan besteld",
-        "size_date_over": "{n} na de laatste datum die de assistent zelf overneemt ({limit})",
-        "size_date_within": "binnen de laatste datum die de assistent zelf overneemt ({limit})",
-        "lines_none": "geen", "lines_units": "Eenheid: inkooporder {po}, leverancier {doc}.",
+        "size_date_over": "{n} na de laatste datum die de assistent zelf overneemt ({limit}).",
+        "size_date_within": "Binnen de laatste datum die de assistent zelf overneemt ({limit}).",
+        "size_date_last": "Na uw laatste dag, {limit}",
+        
         "lines_total_equal": "{sum}, gelijk aan het totaal op het document.",
         "lines_total_differs": "{sum}; het document noemt {printed}, een verschil van {diff}.",
         "lines_equal": "Gelijk.", "lines_diff": "Verschil {diff}.",
         "lines_merged": "Leverancier: {doc}. Inkooporder: {po}. {verdict}",
+        "sum_same": "document gelijk",
+        "sum_differs": "document {printed}, verschil {diff}",
+        "sum_lines_same": "Samen gelijk: {total}.",
+        "sum_lines_differs": "Samen een verschil van {diff}: {doc} tegen {po}.",
         "model_note_title": "Notitie van de AI-dienst bij regel {line} (zoals geschreven, Engels, niet gecontroleerd)",
+        "model_note_short": "AI-dienst:",
+        "model_free_short": "Wat de AI-dienst schreef",
         "model_free_title": "Wat de AI-dienst in eigen woorden schreef ({n} woorden, zoals geschreven, Engels, niet gecontroleerd)",
         "model_mismatch": "De AI-dienst noemt {values}; dat bedrag staat niet in deze vergelijking.",
         "model_mismatch_many": "De AI-dienst noemt {values}; die bedragen staan niet in deze vergelijking.",
         "effect_line_left": "Voor deze regel wordt niets op de lijst gezet: moet de regel anders, wijzig hem dan zelf in Exact. Bij afsluiten komt wel de status Bevestigd op de lijst.",
+        "effect_line_left_short": "De assistent zet deze regel niet klaar. Wijzig hem zo nodig zelf in Exact.",
         "closed_line_left": "Voor regel {lines} is niets op de lijst gezet: moet de regel anders, wijzig hem dan zelf in Exact.",
         "closed_row_left": "Voor de niet gelezen regel “{row}” is niets op de lijst gezet: hoort die bij de order, voer hem dan zelf in Exact in.",
         "effect_other_order": "Er wordt niets geschreven: op de bevestiging staat een ander ordernummer.",
+        "effect_other_order_short": "Ander ordernummer op de bevestiging: er wordt niets geschreven.",
         "effect_same": "Overnemen en Houden betekenen hier hetzelfde: gezien, akkoord. Er wordt niets gewijzigd of verstuurd.",
+        "effect_same_short": "Gezien, akkoord. Er verandert niets.",
         "effect_keep": "Er wordt niets gewijzigd en niets verstuurd. De inkooporder blijft zoals hij is; de leverancier hoort niet dat zijn bevestiging afwijkt.",
+        "effect_keep_short": "De order blijft zoals hij is. De leverancier hoort niets.",
         "effect_keep_old": "Er wordt niets gewijzigd en niets verstuurd. De inkooporder houdt {old}; de leverancier hoort niet dat zijn bevestiging afwijkt.",
+        "effect_keep_old_short": "De order houdt {old}. De leverancier hoort niets.",
         "effect_confirm_nothing": "Let op: hiervoor zet de assistent niets klaar. Wilt u de waarde van de leverancier, voer die dan zelf in Exact in; de zaak sluit wel af.",
+        "effect_confirm_nothing_short": "Let op: de assistent zet hiervoor niets klaar. Pas het zelf aan in Exact.",
         "effect_confirm_row": "Bij afsluiten komt op het tabblad In Exact invoeren te staan: {kind} regel {line}, van {old} naar {new}. U voert dit zelf in Exact in.",
+        "effect_confirm_row_short": "Naar In Exact invoeren: {old} wordt {new}.",
         "effect_article": "Ook de artikelprijs komt daar te staan.",
         "effect_confirm_line": "Bij afsluiten komt op het tabblad In Exact invoeren te staan: nieuwe regel {description}, {amount}. U voegt die zelf toe in Exact.",
-        "effect_reapproval": " {approver} krijgt een verzoek om de inkooporder opnieuw te fiatteren.", "effect_approver": "De fiatteur",
-        "done_title": "De assistent deed in deze zaak al:", "done_supplier": "De leverancier",
-        "done_change": "voorbereid op In Exact invoeren: {kind} {where}, van {old} naar {new}",
-        "done_asked": "{supplier} gemaild op {day} ({address}) over {what}{wait}",
+        "effect_confirm_line_short": "Naar In Exact invoeren: nieuwe regel {description}, {amount}.",
+        "effect_reapproval": "{approver} krijgt een verzoek om de inkooporder opnieuw te fiatteren.",
+        "effect_doubt_sent_short": "Bij afsluiten noteert de assistent het als verstuurd.",
+        "effect_doubt_resend_short": "Bij afsluiten verstuurt de assistent het nu één keer.",
+        "row_asks_as_file_short": "De vraag wordt als bestand bewaard, niet verzonden.",
+        "row_asks_sender_short": "Bij afsluiten gaat er een vraag naar {supplier}.",
+        "row_asks_no_address_short": "Geen e-mailadres van {supplier}: vul het in bij Leveranciers.",
+        "row_asks_writes_short:de": "Deze leverancier schrijft Duits: kies de taal",
+        "row_asks_writes_short:en": "Deze leverancier schrijft Engels: kies de taal", "effect_approver": "De fiatteur",
+        "done_supplier": "De leverancier",
+        "done_change": "Voorbereid: {kind} {where}, {old} wordt {new}.",
+        "done_added": "Voorbereid: {description} {amount}.",
+        "done_asked": "Gevraagd op {day} aan {address}: {what}{wait}.",
         "done_wait": "; antwoord verwacht binnen {n} werkdagen",
-        "done_bounced": "Teruggekomen: {address} werd geweigerd ({cause}). Verbeter het adres onder Instellingen, Leveranciers en kies Vragen.",
-        "done_no_cause": "reden onbekend", "done_silent": "Gevraagd op {day} aan {address}: {what}. Er kwam geen antwoord.",
-        "done_answers": "Het antwoord hieronder hoort bij de vraag van {day} over {what}.",
-        "done_not_sent": "niet verstuurd: {cause}",
+        "done_bounced": "{address} weigerde het bericht: {cause}. Verbeter het adres bij Leveranciers en kies Vragen.",
+        "done_no_cause": "reden onbekend", "done_silent": "Gevraagd op {day} aan {address}: {what}.",
+        "done_not_sent": "Niet verstuurd: {cause}.",
         "done_q:quantity_unit": "het aantal of de eenheid", "done_q:line_missing_extra": "een regel die mist of er extra staat",
         "done_q:missing_info": "ontbrekende informatie", "done_q:point_other": "een prijs, een leverdatum of een ander punt", "done_q:other": "een vraag",
-        "done_and": " en ", "done_reminded": "herinnering gestuurd op {day} ({address})",
-        "done_reapproval": "{address} gevraagd op {day} om de inkooporder opnieuw te fiatteren",
+        "done_and": " en ", "done_reminded": "Herinnerd op {day} ({address}).",
+        "done_reapproval": "Verzoek op {day} aan {address} om de inkooporder opnieuw te fiatteren.",
+        "done_all": "Alles wat de assistent deed ({n})",
         "done_open_since": "Er staat al een vraag over deze regel open sinds {day}.",
+        "done_open_since_short": "Er staat al een vraag uit sinds {day}.",
         "effect_asked_out": "Er gaat geen tweede bericht: uw vraag over dit punt staat sinds {day} uit.",
+        "effect_asked_out_short": "Al gevraagd op {day}. Er gaat geen tweede bericht.",
         "effect_covered": "De assistent vroeg dit al op {day}. Het antwoord komt op deze zaak.",
-        "close_already_asked": "Er is niets nieuws verstuurd: de assistent vroeg dit al en het antwoord komt op deze zaak.",
+        "effect_covered_short": "Al gevraagd op {day}. Het antwoord komt op deze zaak.",
+        "close_already_asked": "Al gevraagd: er ging geen nieuw bericht weg.",
         "effect_question_out": "Uw vraag over deze regel staat nog uit sinds {day}; de zaak wacht op het antwoord.",
+        "effect_question_out_short": "Uw vraag van {day} staat nog uit.",
         "effect_keep_out": "Er wordt niets gewijzigd en niets verstuurd. De inkooporder houdt {old}.",
+        "effect_keep_out_short": "De order houdt {old}.",
         "effect_keep_out_plain": "Er wordt niets gewijzigd en niets verstuurd. De inkooporder blijft zoals hij is.",
+        "effect_keep_out_plain_short": "De order blijft zoals hij is.",
         "effect_confirm_nothing_out": "Let op: hiervoor zet de assistent niets klaar. Wilt u de waarde van de leverancier, voer die dan zelf in Exact in.",
+        "effect_confirm_nothing_out_short": "Let op: de assistent zet hiervoor niets klaar. Pas het zelf aan in Exact.",
         "effect_listed_open": "Deze wijziging staat al op het tabblad In Exact invoeren. Kies daar Niet invoeren als u haar niet wilt.",
-        "effect_listed_entered": ("Deze wijziging is op het tabblad In Exact invoeren al afgevinkt als ingevoerd. Daar kunt u dat met Weer op de lijst "
-                                  "zetten of Oude waarde op de lijst zetten terugdraaien."),
+        "effect_listed_open_short": "Staat al op In Exact invoeren.",
+        "effect_listed_entered": ("Deze wijziging is op het tabblad In Exact invoeren al afgevinkt als ingevoerd. Daar kunt u dat bij Afgehandeld "
+                                  "terugdraaien met Weer op de lijst of Oude waarde op de lijst."),
+        "effect_listed_entered_short": "In Exact invoeren: al afgevinkt.",
         "effect_resend_approval": ("Het verzoek om opnieuw te fiatteren is nog niet verstuurd. Bij afsluiten probeert de assistent het opnieuw, "
                                    "welke keuze u hier ook maakt."),
+        "effect_resend_approval_short": "Het vorige bericht ging niet weg. Bij afsluiten nog een keer.",
         "effect_resend_question": ("De vraag aan de leverancier is nog niet verstuurd. Bij afsluiten probeert de assistent het opnieuw, zolang bij "
                                    "een punt nog Vragen staat."),
+        "effect_resend_question_short": "Het vorige bericht ging niet weg. Bij afsluiten nog een keer.",
         "verdict_price": "Zonder deze regel had de assistent de nieuwe prijs zelf overgenomen: het verschil blijft binnen {pct} % en {abs} per regel.",
+        "verdict_price_short": "{why}. Anders had de assistent dit zelf overgenomen.",
         "verdict_date": "Zonder deze regel had de assistent de nieuwe leverdatum zelf overgenomen: binnen levertijd en marge.",
+        "verdict_date_short": "{why}. Anders had de assistent dit zelf overgenomen.",
         "verdict_ask": "Zonder deze regel had de assistent {supplier} hierover gemaild.",
+        "verdict_ask_short": "{why}. Anders had de assistent dit gevraagd.",
         "verdict_review": "Ook zonder deze regel was dit bij u gekomen: {reason}.",
+        "verdict_review_short": "{why}. Ook anders kwam dit bij u: {reason}.",
         "verdict_none": "De assistent vond geen verschillen ({n} overeenkomsten). Dit punt staat er alleen omdat {why}.",
+        "verdict_none_short": "Geen verschillen gevonden ({n} gelijk).",
         "verdict_new": "de leverancier nieuw is", "verdict_marked": "u deze leverancier heeft gemarkeerd",
-        "verdict_own": "Het verschil zelf: {reason}.",
         "reason_help:new supplier": "Zolang er van deze leverancier minder zaken zijn afgesloten dan bij Eerste zaken van een leverancier staat, komt elke zaak van deze leverancier bij u, wat er ook in staat.",
         "reason_help:supplier marked for review": "U heeft gevraagd elke zaak van deze leverancier te zien.",
         "reason_help:PO found otherwise than by the number recognition": "De assistent koppelde de bevestiging aan deze order op een ander nummer of op de artikelcodes, niet op het nummer achter een van de woorden van de nummerherkenning. Dat is een gok: de assistent schreef en vroeg niets. Kijk na of dit de goede order is.",
@@ -5874,10 +7268,10 @@ _FACTS: dict[str, dict[str, str]] = {
         "reason_help:not applied: an earlier write failed *": "De assistent stopte met schrijven op deze order na een mislukte wijziging.",
         "reason_help:not applied: an earlier change waits for a look in Exact *": "De assistent stopte met schrijven op deze order na een wijziging die niet te controleren was. Besluit eerst over die wijziging.",
         "reason_help:no address for the supplier": "De vraag is niet verstuurd: er staat geen e-mailadres van deze leverancier in de instellingen. Sla het op onder het punt of bij Leveranciers, kies Vragen als bij het punt nog niets gekozen is, en sluit de zaak af.",
-        "reason_help:message not sent": "Een bericht van de assistent is niet verstuurd: de mailserver of de werkmailbox nam het niet aan. Kies na herstel Leverancier vragen op het punt en sluit de zaak af.",
+        "reason_help:message not sent": "Een bericht van de assistent is niet verstuurd: de mailserver of de werkmailbox nam het niet aan. Kies na herstel Vragen bij het punt en sluit de zaak af.",
         "reason_help:try-out document: nothing is sent": "Dit is een proefdocument: de assistent stuurt hierover niets naar een leverancier.",
         "reason_help:message bounced": "Het adres van de leverancier nam de vraag niet aan. Verbeter het adres en vraag opnieuw.",
-        "reason_help:no answer in *": "De leverancier antwoordde niet op tijd. Kies Leverancier vragen om nog eens te vragen.",
+        "reason_help:no answer in *": "De leverancier antwoordde niet op tijd. Kies Vragen om het nog eens te vragen.",
         "reason_help:supplier answered: read the reply": "De leverancier heeft op een vraag geantwoord. Lees het antwoord, besluit en sluit de zaak.",
         "reason_help:no question is open": "De zaak wachtte op een antwoord terwijl er geen vraag openstond. Besluit over deze zaak.",
         "reason_help:run cut off after writes: check the write log": "De assistent stopte halverwege, nadat al een wijziging of een bericht was gedaan. Er is niets opnieuw gedaan. Laat het logboek van de zaak nakijken door de onderzoeker.",
@@ -5938,8 +7332,7 @@ _FACTS: dict[str, dict[str, str]] = {
                                                                    "daarna de zaak af. Geen van beide bevestigt iets; zolang een vraag openstaat blijft de zaak open."),
         "reason_help:message sent but not recorded: look in Sent items": "De e-mail is weg, maar een ander programma hield het bestand vast waarin de assistent dat noteert. Een antwoord van de leverancier hoort bij deze zaak.",
         "case_left_one": "De zaak blijft ter beoordeling: nog 1 punt te besluiten.", "case_left_many": "De zaak blijft ter beoordeling: nog {n} punten te besluiten.",
-        "bulk_title": "Alle {n} open punten:", "after_closed": "Zojuist afgesloten: inkooporder {po}. Hieronder staat de volgende zaak.",
-        "after_closed_item": "Zojuist afgesloten: inkooporder {po}. Hieronder staat een document om zelf te bekijken.", "bulk_and": "en",
+        "bulk_title": "Alle {n}:", "after_closed": "Zojuist afgesloten: {po}.", "bulk_and": "en",
         "bulk_not_asked_one": "Niet gevraagd bij punt {points}: daar is geen vraag aan de leverancier te stellen.",
         "bulk_not_asked_many": "Niet gevraagd bij punten {points}: daar is geen vraag aan de leverancier te stellen.",
         "bulk_tryout_one": "Niet gevraagd bij punt {points}: van een try-out document verstuurt de assistent niets.",
@@ -5947,71 +7340,170 @@ _FACTS: dict[str, dict[str, str]] = {
         "size_qty_more": "{n}{unit} meer dan besteld", "size_qty_less": "{n}{unit} minder dan besteld",
     },
     "en": {
-        "fold_title": "Explanation", "size_unit": "pc", "size_higher": "higher", "size_lower": "lower", "day_one": "1 day", "day_many": "{n} days",
+        "fold_title": "Explain",
+        "case_other": "Open that case",
+        "text_more": "More",
+        "overtaken_short": "Newer confirmation: {value}.",
+        "overtaken_held": "Not closed: a newer confirmation names {what}. Press once more to close all the same.",
+        "overtaken_line": "{value} for line {line}",
+        "point_title:reading incomplete: *": "Reading incomplete",
+        "point_title:scan cut off: lines below the edge are not on it": "Scan cut off",
+        "point_title:scan read badly: most lines of a page are below the confidence threshold": "Scan hard to read",
+        "point_title:scan lines do not add up to the printed total": "Total does not add up",
+        "point_title:scan cannot be turned upright": "Photo not upright",
+        "point_title:scan read once: no AI service saw the picture": "Scan read once",
+        "point_title:lines do not add up to the printed total: *": "Total does not add up",
+        "point_title:document has no text to check": "Document without text",
+        "point_title:document names another order: *": "Another order number",
+        "point_title:document names more than one order: *": "More than one order",
+        "point_title:older than a confirmation handled already: *": "Older confirmation",
+        "point_title:line of the answer not on the confirmation: *": "Line not on the confirmation",
+        "point_title:sentence addressed to a program": "Sentence to a program",
+        "point_title:sentence addressed to a program: *": "Sentence to a program",
+        "point_title:row of the confirmation not read: *": "Line not read",
+        "point_title:the AI service asks for a check: *": "AI service asks for a check",
+        "point_title:the document says the line changed: *": "Line not as ordered",
+        "point_title:a sentence on the line the aid cannot judge: *": "Sentence at a line",
+        "point_title:the values could not be checked": "Values not checked",
+        "point_title:value not on the row of the confirmation: *": "Value not on the line",
+        "point_title:row not found on the confirmation: *": "Line not found",
+        "point_title:value read other than printed: *": "Value read otherwise",
+        "point_title:value disagrees with the print: *": "Value read otherwise",
+        "point_title:discount or price per not named: *": "Discount or price per",
+        "point_title:value not on the row of the confirmation (document): *": "Value not found",
+        "point_title:value read other than printed (document): *": "Value read otherwise",
+        "point_title:value disagrees with the print (document): *": "Value read otherwise",
+        "point_title:printed value the aid cannot read: *": "Value cannot be read",
+        "point_title:quantity in another unit than the order: *": "Another unit",
+        "point_title:more than one value on the row: *": "More than one value",
+        "point_title:PO found otherwise than by the number recognition": "Right purchase order?",
+        "point_title:PO chosen by the items in the cart": "Right purchase order?",
+        "point_title:the list of changes to enter in Exact could not be read": "List not read",
+        "point_title:write made, not verified: check in Exact": "Look in Exact",
+        "point_title:write outcome not known: check in Exact": "Look in Exact",
+        "point_title:try-out document: nothing is sent": "Try-out document",
+        "point_title:supplier answered: read the reply": "The supplier answered",
+        "point_title:no answer in *": "No answer",
+        "point_title:no address for the supplier": "No e-mail address",
+        "point_title:parts of one line with case *": "Part of a line",
+        "point_title:order lines nobody has confirmed yet: *": "Line not confirmed yet",
+        "point_title:entered charge not confirmed: *": "Costs no longer confirmed",
+        "point_title:already asked in case *": "Asked already",
+        "point_title:asked and answered in case *": "Answered already",
+        "point_title:standard charge already on the order: *": "Costs already on the order",
+        "point_title:no question is open": "No question open",
+        "point_title:run cut off after writes: check the write log": "Case cut off",
+        "point_title:message may have left: look in Sent items": "Message may have been sent",
+        "point_title:message sent but not recorded: look in Sent items": "Message not recorded",
+        "point_line:sentence addressed to a program: *": "The confirmation says: “{1}”",
+        "point_line:no address for the supplier": "The question was not sent.",
+        "point_line:supplier answered: read the reply": "Read the reply and then decide.",
+        "point_line:older than a confirmation handled already: *": "This one is of {day}. The one of {other} was handled already. The assistant asked and prepared nothing.",
+        "point_line:document names more than one order: *": "The document also names {rest}. The assistant asked and prepared nothing.",
+        "point_line:message may have left: look in Sent items": "The assistant stopped while sending. Look in Sent items of the mailbox.",
+        "point_line:message sent but not recorded: look in Sent items": "The message left, but is not in the case. Look in Sent items of the mailbox.", "size_unit": "pc", "size_higher": "higher", "size_lower": "lower", "day_one": "1 day", "day_many": "{n} days",
         "size_price": "{diff} {dir} per {per} ({pct})", "size_line": ", {n} on the line",
         "size_limit_pct": "{n} %", "size_limit_abs": "{n} per line",
-        "size_limit_one": "your limit is {a}", "size_limit_two": "your limits are {a} and {b}", "size_limit_none": "within your limits ({a} and {b})",
+        "size_over_one": "Above your limit of {a}",
+        "size_over_two": "Above your limits: {a} and {b}",
         "size_limits_fold": "Limit {a}: {ra}. Limit {b}: {rb}.", "size_over": "exceeded", "size_not_over": "not exceeded",
-        "size_printed": "On the document: {printed}.", "size_printed_basis": " per {n} {unit}", "size_printed_disc": " less {n} %",
-        "size_exact": "Per {per}: {exact}{rounded}.", "size_exact_rounded": " (rounded to {n} in the table Comparison)",
+        "size_printed": "on the document {printed}", "size_printed_basis": " per {n} {unit}", "size_printed_disc": " less {n} %",
         "size_date_later": "{n} later than ordered", "size_date_earlier": "{n} earlier than ordered",
-        "size_date_over": "{n} after the last date the assistant takes over by itself ({limit})",
-        "size_date_within": "within the last date the assistant takes over by itself ({limit})",
-        "lines_none": "none", "lines_units": "Unit: order {po}, supplier {doc}.",
+        "size_date_over": "{n} after the last date the assistant takes over by itself ({limit}).",
+        "size_date_within": "Within the last date the assistant takes over by itself ({limit}).",
+        "size_date_last": "After your last day, {limit}",
+        
         "lines_total_equal": "{sum}, equal to the total on the document.",
         "lines_total_differs": "{sum}; the document says {printed}, a difference of {diff}.",
         "lines_equal": "Equal.", "lines_diff": "Difference {diff}.",
         "lines_merged": "Supplier: {doc}. Order: {po}. {verdict}",
+        "sum_same": "document the same",
+        "sum_differs": "document {printed}, difference {diff}",
+        "sum_lines_same": "Together the same: {total}.",
+        "sum_lines_differs": "Together a difference of {diff}: {doc} against {po}.",
         "model_note_title": "The AI service's note on line {line} (as written, not checked)",
+        "model_note_short": "AI service:",
+        "model_free_short": "What the AI service wrote",
         "model_free_title": "What the AI service wrote in its own words ({n} words, as written, not checked)",
         "model_mismatch": "The AI service names {values}; that amount is not in this comparison.",
         "model_mismatch_many": "The AI service names {values}; those amounts are not in this comparison.",
         "effect_line_left": "Nothing is put on the list for this line: if the line must change, change it in Exact yourself. Closing does put the status Bevestigd on the list.",
+        "effect_line_left_short": "The assistant does not prepare this line. If needed, change it in Exact yourself.",
         "closed_line_left": "Nothing was put on the list for line {lines}: if the line must change, change it in Exact yourself.",
         "closed_row_left": "Nothing was put on the list for the row that was not read, “{row}”: if it belongs to the order, enter it in Exact yourself.",
         "effect_other_order": "Nothing is written: the confirmation names another order number.",
+        "effect_other_order_short": "Another order number on the confirmation: nothing is written.",
         "effect_same": "Take over and Keep mean the same here: seen, fine. Nothing is changed or sent.",
+        "effect_same_short": "Seen, fine. Nothing changes.",
         "effect_keep": "Nothing is changed or sent. The order stays as it is; the supplier is not told that its confirmation differs.",
+        "effect_keep_short": "The order stays as it is. The supplier is not told.",
         "effect_keep_old": "Nothing is changed or sent. The order keeps {old}; the supplier is not told that its confirmation differs.",
+        "effect_keep_old_short": "The order keeps {old}. The supplier is not told.",
         "effect_confirm_nothing": "Note: the assistant prepares nothing for this. If you want the supplier's value, enter it in Exact yourself; the case does close.",
+        "effect_confirm_nothing_short": "Note: the assistant prepares nothing for this. Change it in Exact yourself.",
         "effect_confirm_row": "On closing, the tab Enter in Exact will list: {kind} line {line}, from {old} to {new}. You enter this in Exact yourself.",
+        "effect_confirm_row_short": "To Enter in Exact: {old} becomes {new}.",
         "effect_article": "The article price is listed there too.",
         "effect_confirm_line": "On closing, the tab Enter in Exact will list: new line {description}, {amount}. You add it in Exact yourself.",
-        "effect_reapproval": " {approver} will be asked to approve the purchase order again.", "effect_approver": "The approver",
-        "done_title": "The assistant already did in this case:", "done_supplier": "The supplier",
-        "done_change": "prepared on Enter in Exact: {kind} {where}, from {old} to {new}",
-        "done_asked": "{supplier} e-mailed on {day} ({address}) about {what}{wait}",
+        "effect_confirm_line_short": "To Enter in Exact: new line {description}, {amount}.",
+        "effect_reapproval": "{approver} will be asked to approve the purchase order again.",
+        "effect_doubt_sent_short": "On closing, the assistant notes it as sent.",
+        "effect_doubt_resend_short": "On closing, the assistant now sends it once.",
+        "row_asks_as_file_short": "The question is kept as a file, not sent.",
+        "row_asks_sender_short": "When you close, a question goes to {supplier}.",
+        "row_asks_no_address_short": "No e-mail address for {supplier}: fill it in under Suppliers.",
+        "row_asks_writes_short:de": "This supplier writes German: choose the language",
+        "row_asks_writes_short:en": "This supplier writes English: choose the language", "effect_approver": "The approver",
+        "done_supplier": "The supplier",
+        "done_change": "Prepared: {kind} {where}, {old} becomes {new}.",
+        "done_added": "Prepared: {description} {amount}.",
+        "done_asked": "Asked on {day} to {address}: {what}{wait}.",
         "done_wait": "; answer expected within {n} working days",
-        "done_bounced": "Bounced: {address} was refused ({cause}). Correct the address under Settings, Suppliers and choose Ask.",
-        "done_no_cause": "cause unknown", "done_silent": "Asked on {day} to {address}: {what}. No answer came.",
-        "done_answers": "The reply below answers the question of {day} about {what}.",
-        "done_not_sent": "not sent: {cause}",
+        "done_bounced": "{address} refused the message: {cause}. Correct the address at Suppliers and choose Ask.",
+        "done_no_cause": "cause unknown", "done_silent": "Asked on {day} to {address}: {what}.",
+        "done_not_sent": "Not sent: {cause}.",
         "done_q:quantity_unit": "the quantity or unit", "done_q:line_missing_extra": "a line that is missing or extra",
         "done_q:missing_info": "missing information", "done_q:point_other": "a price, a delivery date or another point", "done_q:other": "a question",
-        "done_and": " and ", "done_reminded": "reminder sent on {day} ({address})",
-        "done_reapproval": "asked {address} on {day} to approve the purchase order again",
+        "done_and": " and ", "done_reminded": "Reminded on {day} ({address}).",
+        "done_reapproval": "Request on {day} to {address} to approve the purchase order again.",
+        "done_all": "Everything the assistant did ({n})",
         "done_open_since": "A question about this line has been open since {day}.",
-        "effect_asked_out": "No second message goes: your question about this item has been out since {day}.",
+        "done_open_since_short": "A question has been out since {day}.",
+        "effect_asked_out": "No second message goes: your question about this point has been out since {day}.",
+        "effect_asked_out_short": "Asked already on {day}. No second message goes.",
         "effect_covered": "The assistant already asked this on {day}. The reply comes to this case.",
-        "close_already_asked": "Nothing new was sent: the assistant already asked this and the reply comes to this case.",
+        "effect_covered_short": "Asked already on {day}. The reply comes to this case.",
+        "close_already_asked": "Asked already: no new message went out.",
         "effect_question_out": "Your question about this line is still out since {day}; the case waits for the answer.",
+        "effect_question_out_short": "Your question of {day} is still out.",
         "effect_keep_out": "Nothing is changed or sent. The order keeps {old}.",
+        "effect_keep_out_short": "The order keeps {old}.",
         "effect_keep_out_plain": "Nothing is changed or sent. The order stays as it is.",
+        "effect_keep_out_plain_short": "The order stays as it is.",
         "effect_confirm_nothing_out": "Note: the assistant prepares nothing for this. If you want the supplier's value, enter it in Exact yourself.",
+        "effect_confirm_nothing_out_short": "Note: the assistant prepares nothing for this. Change it in Exact yourself.",
         "effect_listed_open": "This change is already on the tab Enter in Exact. Choose Do not enter there if you do not want it.",
-        "effect_listed_entered": ("This change is already ticked as entered on the tab Enter in Exact. There you can undo that with Put back on the list "
-                                  "or Put the old value on the list."),
+        "effect_listed_open_short": "Already on Enter in Exact.",
+        "effect_listed_entered": ("This change is already ticked as entered on the tab Enter in Exact. There you can undo that under Handled with Back on "
+                                  "the list or Old value on the list."),
+        "effect_listed_entered_short": "Enter in Exact: ticked already.",
         "effect_resend_approval": ("The request to approve the order again has not been sent yet. On closing, the assistant tries again, whatever you "
                                    "choose here."),
-        "effect_resend_question": ("The question to the supplier has not been sent yet. On closing, the assistant tries again, as long as an item "
+        "effect_resend_approval_short": "The last message did not go. On closing, once more.",
+        "effect_resend_question": ("The question to the supplier has not been sent yet. On closing, the assistant tries again, as long as one point "
                                    "still says Ask."),
+        "effect_resend_question_short": "The last message did not go. On closing, once more.",
         "verdict_price": "Without this rule the assistant would have taken the new price over itself: the difference stays within {pct} % and {abs} per line.",
+        "verdict_price_short": "{why}. Otherwise the assistant would have taken this over itself.",
         "verdict_date": "Without this rule the assistant would have taken the new delivery date over itself: within the lead time and the margin.",
+        "verdict_date_short": "{why}. Otherwise the assistant would have taken this over itself.",
         "verdict_ask": "Without this rule the assistant would have e-mailed {supplier} about this.",
+        "verdict_ask_short": "{why}. Otherwise the assistant would have asked this.",
         "verdict_review": "Even without this rule this would have come to you: {reason}.",
+        "verdict_review_short": "{why}. This would have come to you anyway: {reason}.",
         "verdict_none": "The assistant found no differences ({n} matches). This point is here only because {why}.",
+        "verdict_none_short": "No differences found ({n} the same).",
         "verdict_new": "the supplier is new", "verdict_marked": "you marked this supplier",
-        "verdict_own": "The difference itself: {reason}.",
         "reason_help:new supplier": "Until as many cases of this supplier are closed as First cases of a supplier says, every case of this supplier comes to you, whatever it holds.",
         "reason_help:supplier marked for review": "You asked to see every case of this supplier.",
         "reason_help:PO found otherwise than by the number recognition": "The assistant linked the confirmation to this order by another number or by the item codes, not by the number after a word of the number recognition. That is a guess, so it wrote and asked nothing. Check that this is the right order.",
@@ -6022,7 +7514,7 @@ _FACTS: dict[str, dict[str, str]] = {
         "reason_help:scan lines do not add up to the printed total": "The amounts of the lines added up are not the total on the scan. A line may be missing or misread. The assistant asked and prepared nothing: check the confirmation yourself.",
         "reason_help:scan read once: no AI service saw the picture": "The assistant reads a scan twice: the AI service looks at the picture, and text recognition on this PC reads the text. Here only text recognition read it, because no AI service is chosen or the chosen service is sent text alone (Microsoft 365 Copilot). Compare each value with the scan.",
         "reason_help:scan cannot be turned upright": "The photo could not be turned upright, so its rows cannot be read. The assistant asked and prepared nothing: check the confirmation yourself or ask for an upright scan.",
-        "reason_help:PO chosen by the items in the cart": "The assistant chose this order by the items in the cart. That is a guess: check that this is the order you are filling the cart for.",
+        "reason_help:PO chosen by the items in the cart": "The assistant chose this order by the articles in the cart. That is a guess: check that this is the order you are filling the cart for.",
         "reason_help:no version selected": "The assistant could not tell which version of the order the document answers, or does not know the order. Decide it yourself.",
         "reason_help:split line: parts differ": "The supplier split one order line into parts with different values.",
         "reason_help:no delivery date on the document": "The supplier names no date for this line. The assistant does not ask by itself here; you can use Ask.",
@@ -6044,10 +7536,10 @@ _FACTS: dict[str, dict[str, str]] = {
         "reason_help:not applied: an earlier write failed *": "The assistant stopped writing on this order after a failed change.",
         "reason_help:not applied: an earlier change waits for a look in Exact *": "The assistant stopped writing on this order after a change it could not verify. Decide on that change first.",
         "reason_help:no address for the supplier": "The question was not sent: the settings hold no address for this supplier. Save it under the point or under Suppliers, choose Ask if nothing is chosen at the point yet, and close the case.",
-        "reason_help:message not sent": "A message of the assistant was not sent: the mail server or the work mailbox did not take it. Once that is put right, choose Ask the supplier on the point and close the case.",
+        "reason_help:message not sent": "A message of the assistant was not sent: the mail server or the work mailbox did not take it. After the repair, choose Ask at the point and close the case.",
         "reason_help:try-out document: nothing is sent": "This is a try-out document: the assistant sends nothing about it to a supplier.",
         "reason_help:message bounced": "The supplier's address did not accept the question. Correct the address and ask again.",
-        "reason_help:no answer in *": "The supplier did not answer in time. Choose Ask the supplier to ask once more.",
+        "reason_help:no answer in *": "The supplier did not answer in time. Choose Ask to ask once more.",
         "reason_help:supplier answered: read the reply": "The supplier replied to a question. Read the reply, decide and close the case.",
         "reason_help:no question is open": "The case waited for an answer while no question was open. Decide on this case.",
         "reason_help:run cut off after writes: check the write log": "The assistant stopped half way, after a change or a message was done. Nothing was done again. Have the case's log checked by the researcher.",
@@ -6108,8 +7600,7 @@ _FACTS: dict[str, dict[str, str]] = {
                                                                    "confirms anything; while a question is open the case stays open."),
         "reason_help:message sent but not recorded: look in Sent items": "The e-mail left, but another program held the file in which the assistant notes it. A reply from the supplier belongs to this case.",
         "case_left_one": "The case stays in review: 1 point still to decide.", "case_left_many": "The case stays in review: {n} points still to decide.",
-        "bulk_title": "All {n} open points:", "after_closed": "Just closed: purchase order {po}. The next case is below.",
-        "after_closed_item": "Just closed: purchase order {po}. A document to look at yourself is below.", "bulk_and": "and",
+        "bulk_title": "All {n}:", "after_closed": "Just closed: {po}.", "bulk_and": "and",
         "bulk_not_asked_one": "Not asked for point {points}: there is no question to put to the supplier there.",
         "bulk_not_asked_many": "Not asked for points {points}: there is no question to put to the supplier there.",
         "bulk_tryout_one": "Not asked for point {points}: the assistant sends nothing about a try-out document.",

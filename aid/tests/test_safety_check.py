@@ -101,6 +101,12 @@ def test_a_supplier_name_or_a_reason_that_starts_a_formula_stands_as_text_in_the
     assert read[1]["po_number"] == "'+250102" and read[1]["supplier"] == "Bakker & Zoon B.V." and read[1]["judged"] == "1"
 
 
+def test_one_folder_that_could_not_be_read_is_told_as_one():
+    said = {n: [safety_check._unreadable_words(safety_check.Report(days=30, rows=[], unreadable=n), language) for language in ("nl", "en")] for n in (0, 1, 2)}
+    assert said == {0: ["", ""], 1: [" 1 map kon niet worden gelezen.", " 1 folder could not be read."],
+                    2: [" 2 mappen konden niet worden gelezen.", " 2 folders could not be read."]}
+
+
 def test_a_failure_of_the_page_sentence_says_so_and_never_raises(tmp_path):
     settings = SETTINGS.model_copy(update={"cases_root": tmp_path / "none", "po_store_root": tmp_path / "none2"})
     assert "0" in safety_check.page_sentence(settings, "nl")

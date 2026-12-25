@@ -4,6 +4,7 @@ gives it a persistence of its own."""
 import os
 import stat
 import sys
+import threading
 from pathlib import Path
 
 import msal
@@ -138,6 +139,35 @@ def test_the_token_cache_is_shared_by_the_stores_of_one_folder(tmp_path):
     if os.name == "posix":
         holding = [path for path in (tmp_path / "secrets").iterdir() if path.is_file() and b"made-up-refresh" in path.read_bytes()]
         assert holding and {stat.S_IMODE(path.stat().st_mode) for path in holding} == {0o600}
+
+
+def test_a_look_at_the_sign_in_while_it_is_being_written_leaves_the_cache_whole(tmp_path):
+    """msal writes a sign-in in parts (the access token, the account, the refresh token), each to the file. The page's timer asks who is
+    signed in from a thread of its own: were it to read the file between two parts, this process would go on with that half of the
+    sign-in, and the page would say that nobody is signed in."""
+    kinds = msal.TokenCache.CredentialType
+    store = SecretStore(tmp_path / "store")
+    cache, looks, half_read = store.token_cache(), [], threading.Event()
+    save, load = store._cached.save, store._cached.load
+
+    def save_and_be_looked_at(content: str) -> None:
+        save(content)
+        if not looks:                                     # after the first part
+            looks.append(threading.Thread(target=lambda: list(cache.search(kinds.ACCOUNT))))
+            looks[0].start()
+            half_read.wait(0.5)
+
+    def load_and_tell() -> str:
+        content = load()
+        if looks:
+            half_read.set()
+        return content
+
+    store._cached.save, store._cached.load = save_and_be_looked_at, load_and_tell
+    cache.add(sign_in_event("buyer@example.com"))
+    looks[0].join(10)
+    assert [account["username"] for account in cache.search(kinds.ACCOUNT)] == ["buyer@example.com"]
+    assert len(list(cache.search(kinds.REFRESH_TOKEN))) == 1
 
 
 class FakePersistence:

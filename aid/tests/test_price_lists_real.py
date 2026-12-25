@@ -360,6 +360,7 @@ def test_a_list_valid_from_a_later_day_says_from_which_day(lists):
     assert "nog niet geldig: vanaf 01-01-2027" in row[4]
     assert "**10 prijzen gelden pas vanaf 01-01-2027.**" in note
     assert state["start"] == "2027-01-01" and not state["eligible"]
+    assert [line.key for line in state["notices"]] == ["pricelist_from_many"]                 # the notice that has the presses about that day
 
 
 def test_comparing_on_the_start_day_shows_the_differences_of_that_day_but_cannot_put_them_on_the_list(lists):
@@ -367,14 +368,19 @@ def test_comparing_on_the_start_day_shows_the_differences_of_that_day_but_cannot
     row = rows_of(table)["E0001 / KM-0001"]
     assert "Hoger" in row[4] and "pas vanaf 01-01-2027" in row[4]
     assert state["eligible"] == {} and state["start"] == "2027-01-01"
-    assert "Vergeleken per 01-01-2027" in note
+    assert "Vergeleken per 01-01-2027" in note and "gelden pas vanaf" not in note             # once, and not that it can be compared on that day
+    assert [line.key for line in state["notices"]] == ["pricelist_compared_on"]
     en = answer(lists, "valid_from", "en", compare_on="2027-01-01")[1]
     assert "Compared on 01-01-2027" in en
 
 
-def test_a_wrong_day_is_told(lists):
-    with pytest.raises(LookupError, match="01-01-2027"):
-        answer(lists, "valid_from", compare_on="morgen")
+@pytest.mark.parametrize("field, words", (("compare_on", "Vergelijken per is geen datum."), ("list_from", "De eerste of laatste dag van de lijst is geen datum."),
+                                          ("list_to", "De eerste of laatste dag van de lijst is geen datum.")))
+def test_a_wrong_day_is_told_with_its_own_field(lists, field, words):
+    """The sentence names the field that the buyer filled in, and how a day is written."""
+    with pytest.raises(LookupError) as told:
+        answer(lists, "valid_from", **{field: "morgen"})
+    assert words in str(told.value) and "01-01-2027" in str(told.value)
 
 
 def test_expired_rows_say_until_when(tmp_path):
@@ -389,7 +395,7 @@ def test_expired_rows_say_until_when(tmp_path):
 
 def warnings_of(note: str) -> list[str]:
     """The bold warning lines of a note (the information lines carry no 'Controleer' or 'Let op')."""
-    return [line for line in note.split("\n\n") if line.startswith(("**Controleer de leverancier", "**Dit bestand is al", "**Mogelijk een oudere",
+    return [line for line in note.split("\n\n") if line.startswith(("**Is dit de prijslijst van deze", "**Dit bestand is al", "**Mogelijk een oudere",
                                                                     "**Alle prijzen", "**Let op", "**Er staat een kolom met korting"))]
 
 
@@ -426,16 +432,16 @@ def test_a_list_of_changes_only_a_full_range_and_five_articles_warn_of_nothing(t
 
 def test_the_list_of_another_supplier_is_told(lists):
     table, note, state = answer(lists, "other_supplier")
-    assert "**Controleer de leverancier.**" in note and state["warnings"] == 1
+    assert "**Is dit de prijslijst van deze leverancier?**" in note and state["warnings"] == 1
     en = answer(lists, "other_supplier", "en")[1]
-    assert "**Check the supplier.**" in en
+    assert "**Is this the price list of this supplier?**" in en
 
 
 def test_all_prices_moved_the_same_way_is_told(tmp_path):
     held, text = stock(tmp_path, rate=1.4)
     table, note, state = view(tmp_path, held, text)
     # the factor of three still lets +40% through; the warning says so
-    assert any(line.startswith("**Alle prijzen liggen hoger.**") for line in note.split("\n\n")) and state["warnings"] == 1
+    assert any(line.startswith("**Alle prijzen liggen hoger.**") and "40,0%" in line for line in note.split("\n\n")) and state["warnings"] == 1
     assert "(+40" in table["data"][0][3] or "40" in table["data"][0][3]
 
 
@@ -463,7 +469,7 @@ def test_a_column_of_a_later_year_and_a_discount_column_are_told(tmp_path):
     text = "SKU;Prijs 2026;Prijs 2027;Korting %\n" + "".join(f"KM-{i:04d};{10 + i},00;{(10 + i) * 1.05:.2f};10\n".replace(".", ",", 1) for i in range(1, 12))
     columns = {"item_code": "SKU", "price": "Prijs 2026"}
     table, note, state = view(tmp_path, held, text, columns=columns)
-    assert any(line.startswith("**Let op: de kolom Prijs 2027") for line in note.split("\n\n"))
+    assert "**De kolom Prijs 2027 lijkt van een later jaar** dan de gekozen kolom Prijs 2026." in note.split("\n\n")
     assert "Deze lijst noemt een korting (kolom Korting %)" in note and "Geldt de gekozen prijs" not in note          # one sentence about it
     columns = {"item_code": "SKU", "price": "Prijs 2027"}
     note2 = view(tmp_path, held, text, columns=columns, name="b.csv")[1]
@@ -598,7 +604,7 @@ def test_the_sheet_to_type_from(tmp_path):
 
 def test_a_list_that_waits_is_remembered_and_named_from_its_start_day(tmp_path):
     from datetime import date
-    from aid.review import list_files
+    from aid.review import list_files, lists_view
     held = world(tmp_path, ["E1;KM-1;1,24;EUR;ST"])
     path = tmp_path / "list.csv"
     path.write_text("SKU;Price\nKM-1;1,30\n", encoding="utf-8")
@@ -608,7 +614,7 @@ def test_a_list_that_waits_is_remembered_and_named_from_its_start_day(tmp_path):
     assert list_files.waiting(tmp_path, date(2026, 12, 31)) == []
     entries = list_files.waiting(tmp_path, date(2027, 1, 1))
     assert len(entries) == 1 and entries[0].file == "list.csv"
-    assert "**Kmart: een prijslijst die vanaf 01-01-2027 geldt staat klaar**" in list_files.waiting_line(entries, "nl")
+    assert "Kmart: de lijst die vanaf 01-01-2027 geldt, staat klaar." in lists_view.title_html("", entries)      # where the page says so
     # once the same file is put on the list it no longer waits
     table, note, state = r.inspect_list(path, "Kmart", held, {"item_code": "SKU", "price": "Price"}, tmp_path, NOW, "nl")
     r.prepare(path, tmp_path, state, ["E1"], [], True, NOW, "nl")
@@ -937,6 +943,27 @@ def test_a_sheet_whose_titles_stand_in_a_later_row_fills_them_too_and_a_typed_ro
     form.take(Form.OFFERED, form.run("pricelist_options_offered", form.path, "S01", "nl", True, *form.more()))
     assert (form.values["header"], form.values["code"], form.values["price"]) == ("2", "", "") and "rij" in form.note
     assert form.view()["viewed"] is None
+    form.values["header"] = "3"                      # the right row: the columns are filled, and the sentence that asked for the row is over
+    form.take(Form.OFFERED, form.run("pricelist_options_offered", form.path, "S01", "nl", True, *form.more()))
+    assert (form.values["code"], form.values["price"], form.note) == ("Artikelnummer", "Nettoprijs", "")
+
+
+def test_a_list_whose_titles_are_not_found_keeps_no_column_of_the_list_before(tmp_path, madeup_out):
+    """The link "Meer keuzes" says how many of its fields are filled: a column that the list before had is none of them."""
+    form, _ = browser_form(tmp_path, madeup_out, "title_block")
+    form.path = str(shapes._book(tmp_path / "lists" / "letter.xlsx", {"Blad1": [["Prijzen van Kmart"], [], ["Nummer", "Naam", "Bedrag"], ["KM-0001", "Lager", 4.2]]}))
+    form.values.update(qty="Vanaf aantal", disc="Korting %")
+    form.choose_file()
+    assert "**" in form.note and (form.values["qty"], form.values["disc"]) == ("", "")
+
+
+def test_the_two_presses_about_a_later_day_go_with_the_view(tmp_path, madeup_out):
+    """To compare on the first day and to keep the list are about the comparison that is shown: once a field was changed there is none, and a
+    press that would do nothing is not offered (the wiring is in test_pricelist_page.py)."""
+    form, _ = browser_form(tmp_path, madeup_out, "title_block")
+    gone = form.run("pricelist_buttons_gone", None)
+    assert [one["visible"] for one in gone] == [False, False]
+    assert all("visible" not in one for one in form.run("pricelist_buttons_gone", {"start": "2027-01-01"}))
 
 
 def test_another_supplier_keeps_the_columns_of_a_list_with_its_titles_in_a_later_row(tmp_path, madeup_out):
@@ -1178,6 +1205,12 @@ def test_two_currencies_in_one_file_offer_nothing(tmp_path):
     path = book(tmp_path / "t.xlsx", [["All prices in USD"], [], PLAIN, *ARTICLE_ROWS], {f"C{n}": "£#,##0.00" for n in range(4, 14)})
     _, note, state = ten(tmp_path, path, options=pp.ListOptions(header_row=3))
     assert not state["eligible"] and "meer dan één valuta" in note
+
+
+def test_a_line_that_names_two_currencies_at_once_is_told_without_empty_brackets(tmp_path):
+    path = book(tmp_path / "t.xlsx", [["Alle prijzen in EUR of USD"], [], PLAIN, *ARTICLE_ROWS])
+    _, note, state = ten(tmp_path, path, options=pp.ListOptions(header_row=3))
+    assert not state["eligible"] and "**De lijst noemt meer dan één valuta.**" in note and "()" not in note
 
 
 def test_hidden_columns_are_not_chosen_and_hidden_rows_not_offered(tmp_path, madeup_out):

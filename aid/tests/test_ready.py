@@ -1,11 +1,14 @@
-"""Tests of the block "Klaar voor gebruik?" (aid/review/ready.py): what is done and what is not for whoever sets the assistant up, each
-line with its state and the place where it is done, open while something needed is missing and one closed line when all is done."""
+"""Tests of "Klaar voor gebruik" (aid/review/ready.py): what is done and what is not for whoever sets the assistant up, each line with its
+state and the place where it is done: one row of "Stand van de assistent" with the number of things still to do, and the page it opens."""
+import html
+import re
 from datetime import datetime, timedelta
 
 import pytest
 
 from aid.review import ready
 from aid.review.i18n import STRINGS
+from aid.review.rail import SECTIONS
 from aid.review.status import Mailbox, MailboxError
 from aid.settings import Settings
 from aid.tests.conftest import SETTINGS
@@ -28,7 +31,27 @@ def by_key(found: list[ready.Line]) -> dict[str, ready.Line]:
     return {line.key: line for line in found}
 
 
-def test_a_fresh_installation_has_each_thing_to_do_and_the_block_opens_itself():
+def drawn(values: Settings, facts: ready.Facts, state: ready.Assistant | None = None, language: str = "nl") -> tuple[str, str]:
+    """The row and the page as they are drawn, with the texts of one language, as the style rules show them."""
+    text = ready.html({code: ready.lines(values, state, facts, strings) for code, strings in STRINGS.items()})
+    [other] = set(STRINGS) - {language}
+    assert f'<span lang="{other}">' in text                                        # both stand in it: the language switch asks nothing
+    row, page = re.sub(rf'<span lang="{other}">[^<]*</span>', "", text).split('<div class="ia-ready-page">')
+    return row, page
+
+
+def words(text: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
+
+
+def rows(text: str) -> list[tuple[str, str, str, str, str]]:
+    """The rows of a part: (name, tone, what about it, how it stands, what its link opens)."""
+    return [(words(name), tone, words(about), words(how), "".join(re.findall(r'data-(?:ia-go|act)="([\w-]+)"', do)))
+            for tone, name, about, how, do in re.findall(r'<div class="ia-fact tone-(\w+)"><svg.*?</svg><div class="ia-fact-what"><b>(.*?)</b>'
+                                                         r'(.*?)</div><div class="ia-fact-how">(.*?)</div><div class="ia-fact-do">(.*?)</div></div>', text)]
+
+
+def test_a_fresh_installation_has_each_thing_to_do():
     found = ready.lines(settings(**FRESH), None, BARE, STRINGS["nl"])
     lines = by_key(found)
     assert [line.key for line in found] == ["addresses", "limit", "mailbox", "send", "read", "orders", "export", "autostart", "advised", "help"]
@@ -37,7 +60,7 @@ def test_a_fresh_installation_has_each_thing_to_do_and_the_block_opens_itself():
     assert ready.is_open(found) and ready.missing(found) >= 6
 
 
-def test_a_finished_installation_is_one_closed_line():
+def test_a_finished_installation_says_that_all_is_done():
     state = ready.Facts(last_po=NOW - timedelta(days=1), autostart=True, now=NOW)
     found = ready.lines(settings(**DONE), None, state, STRINGS["nl"])
     assert all(line.tone in ("done", "info") for line in found) and not ready.is_open(found) and ready.missing(found) == 0
@@ -61,7 +84,7 @@ def test_the_limit_is_told_by_its_state_and_never_by_its_amount():
     set_line = by_key(ready.lines(settings(**DONE), None, GOOD, STRINGS["nl"]))["limit"]
     assert set_line.tone == "done" and "5000" not in set_line.detail and "5000" not in set_line.word
     unset = by_key(ready.lines(settings(**(DONE | {"authorization_limit": None})), None, GOOD, STRINGS["nl"]))["limit"]
-    assert unset.tone == "attention" and unset.detail == STRINGS["nl"]["settings_limit_unset"]
+    assert unset.tone == "attention" and unset.detail == STRINGS["nl"]["ready_detail:limit"] and "nooit" in unset.detail
     assert ready.limit_text(settings(**DONE), STRINGS["nl"]) == STRINGS["nl"]["settings_limit_set"]
     assert ready.limit_text(settings(authorization_limit=None), STRINGS["en"]) == STRINGS["en"]["settings_limit_unset"]
 
@@ -73,7 +96,9 @@ def test_the_mailbox_line_follows_the_connection_and_what_the_runner_found():
     broken = Mailbox("read", NOW, NOW, 0, None, MailboxError(NOW, "missing", "404"))
     assert by_key(ready.lines(base, ready.Assistant(lapsed), GOOD, STRINGS["nl"]))["mailbox"].tone == "problem"
     line = by_key(ready.lines(base, ready.Assistant(broken), GOOD, STRINGS["nl"]))["mailbox"]
-    assert line.tone == "problem" and "de map bestaat niet meer" in line.detail
+    assert line.tone == "problem" and line.detail == "Sinds 10:00: de map bestaat niet meer. Is hij in Outlook verplaatst of verwijderd?"
+    # it counts as a thing to do, as it did before: what the block decides did not change with its place
+    assert line.needed and ready.missing(ready.lines(base, ready.Assistant(broken), GOOD, STRINGS["nl"])) == 1
     none = by_key(ready.lines(settings(**(DONE | {"mail_folder": None, "send_via": "file"})), None, GOOD, STRINGS["nl"]))
     assert none["mailbox"].tone == "attention" and none["send"].tone == "attention" and "bestand" in none["send"].detail
 
@@ -113,23 +138,60 @@ def test_the_export_the_autostart_and_the_test_mode():
     assert unknown.tone == "info" and not unknown.needed
     assert "test" not in by_key(ready.lines(settings(**DONE), None, GOOD, nl))
     on = by_key(ready.lines(settings(**(DONE | {"test_mode": True})), None, GOOD, nl))["test"]
-    assert on.tone == "attention" and on.needed and on.place == "exact"
+    assert on.tone == "attention" and on.needed and on.place == "proefstand"             # the switch itself, as the sign of the bar opens it
     assert ready.is_open(ready.lines(settings(**(DONE | {"test_mode": True})), None, GOOD, nl))
 
 
 def test_a_line_names_its_place_and_the_places_are_sections_of_the_tab():
     found = ready.lines(settings(**(FRESH | {"test_mode": True})), None, BARE, STRINGS["nl"])
-    assert {line.place for line in found} <= {"regels", "koppelingen", "exact", "assistent", "extras", ""}   # "": no button
-    for language in ("nl", "en"):
-        for place in ("regels", "koppelingen", "exact", "assistent", "extras"):
-            assert STRINGS[language][f"ready_go:{place}"].strip()
+    assert {line.place for line in found} - {""} == set(ready.PLACES)                    # "": nothing on the page does it
+    assert set(ready.PLACES) - {"proefstand"} <= set(SECTIONS) and by_key(found)["read"].place == "lezen"
+    # a link says the name of the place, as the list at the left has it
+    assert [STRINGS["nl"][ready.PLACES[place]] for place in ("regels", "koppelingen", "lezen", "exact", "extras")] == [
+        "Uw regels", "Postvak", "Documenten lezen", "Koppeling met Exact", "Extra functies"]
 
 
-def test_the_html_has_a_button_for_each_line_and_escapes_what_it_shows():
-    found = ready.lines(settings(**FRESH), None, BARE, STRINGS["nl"])
-    html = ready.html(found, STRINGS["nl"])
-    assert html.count("data-ready-place=") == sum(1 for line in found if line.place) and 'data-ready-place="regels"' in html and "tone-attention" in html
-    assert ready.html([ready.Line("addresses", "info", "<b>", "<i>detail</i>", "regels", False)], STRINGS["nl"]).count("<i>") == 0
+@pytest.mark.parametrize("language, title, todo, look", [("nl", "Klaar voor gebruik", "Nog 6 te doen", "Bekijken"),
+                                                         ("en", "Ready for use", "6 still to do", "View")])
+def test_the_row_counts_and_names_what_is_still_to_do_and_opens_the_page(language, title, todo, look):
+    """In "Stand van de assistent" one row stands for all: how many things are still to do and which, or that all is done. It asks for
+    attention and never says that something is wrong: a mailbox that fails is told by the verdict above it."""
+    strings = STRINGS[language]
+    row, _ = drawn(settings(**(FRESH | {"reader": "parser"})), BARE, language=language)
+    names = [strings[f"ready_row:{key}"] for key in ("addresses", "limit", "mailbox", "send", "orders", "autostart")]
+    assert rows(row) == [(title, "attention", ", ".join(names) + ".", todo, "ready-open")]
+    assert words(re.search(r'<button type="button" class="ia-go" data-act="ready-open">(.*?)</button>', row)[1]) == look
+    row, _ = drawn(settings(**DONE), GOOD, language=language)
+    assert rows(row) == [(title, "done", strings["ready_all"], strings["ready_all_word"], "ready-open")]
+    broken = ready.Assistant(Mailbox("read", NOW, NOW, 0, None, MailboxError(NOW, "missing", "404")))
+    assert rows(drawn(settings(**DONE), GOOD, broken)[0])[0][1:4] == ("attention", "Postvak.", "Nog 1 te doen")
+
+
+def test_the_page_has_what_is_to_do_then_what_may_wait_and_names_what_is_done_in_one_line():
+    """The page has a way back, a heading over what is still to do with its number, one over what may wait, and what is done as one line of
+    names, with the day of the last purchase order. A row links to the place where the thing is done."""
+    _, page = drawn(settings(**(FRESH | {"reader": "parser"})), BARE._replace(last_po=GOOD.last_po))
+    assert page.startswith('<button type="button" class="ia-back" data-act="ready-close">') and words(page).startswith("Stand van de assistentKlaar voor gebruik")
+    first, second = page.split('<h3 class="ia-sub">')[1:]
+    assert words(first).startswith("Nog te doen (5)") and words(second).startswith("Mag ook later")
+    assert [(name, tone, place) for name, tone, _, _, place in rows(first)] == [
+        ("Adressen van inkoper en fiatteur", "attention", "regels"), ("Fiatteringsgrens", "attention", "regels"), ("Postvak", "attention", "koppelingen"),
+        ("Berichten versturen", "attention", "koppelingen"), ("Starten met Windows", "attention", "")]
+    assert [(name, tone, place) for name, tone, _, _, place in rows(second)] == [
+        ("Documenten lezen", "info", "lezen"), ("Export voor de prijslijst", "info", "exact"), ("Aanbevolen functies", "info", "extras"),
+        ("Wie helpt u", "info", "ready-help")]
+    assert all(about and how for _, _, about, how, _ in rows(first) + rows(second))
+    assert words(second.split('<div class="ia-ready-done">')[1]) == "Klaar: Inkooporders (de laatste kwam binnen op 20-12-2026)."
+    _, page = drawn(settings(**DONE), GOOD)
+    assert "Nog te doen" not in words(page) and "Alles wat de assistent nodig heeft, is ingesteld." in words(page)
+    assert "Fiatteringsgrens" in words(page.split('<div class="ia-ready-done">')[1]) and "5000" not in page
+    # what a copilot needs is said though it is done, as before
+    assert words(page).endswith(STRINGS["nl"]["ready_detail:copilot"])
+
+
+def test_what_the_page_shows_is_escaped():
+    line = ready.Line("addresses", "info", "<b>", "<i>detail</i>", "regels", False)
+    assert "<i>" not in ready.html({language: [line] for language in STRINGS}) and "&lt;b&gt;" in ready.html({language: [line] for language in STRINGS})
 
 
 def test_it_never_makes_a_web_call(monkeypatch):

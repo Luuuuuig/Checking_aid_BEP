@@ -65,18 +65,21 @@ def test_a_whole_case_point_means_the_same_for_both(tmp_path, madeup_out):
 
 
 def test_the_banner_shows_only_when_a_chosen_overnemen_would_cause_it(tmp_path, madeup_out):
+    """The banner is out of sight (ia-hidden-carrier): the foot says the same in the same cases, so that no block pushes the points down."""
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")             # above the authorization limit, a price point
     page = build_app(d)
     shown = handler_of(page, "show").fn(c.case_id, "nl")
     assert shown[0] == {"__type__": "update", "visible": False}
     decision_rows(page, shown[7])                           # renders the points, which binds the handler of the banner
-    [banner] = [f.fn for f in page.default_config.fns.values() if getattr(f.fn, "__name__", "") == "banner_changed"]
-    assert banner(c.case_id) == {"__type__": "update", "visible": False}
+    [drawn] = [f for f in page.default_config.fns.values() if getattr(f.fn, "__name__", "") == "banner_changed"]
+    banner, foot = drawn.fn, next(f.fn for f in page.fns.values() if getattr(f.fn, "__name__", "") == "closing_told")
+    assert "ia-hidden-carrier" in drawn.outputs[0].elem_classes
+    assert banner(c.case_id) == {"__type__": "update", "visible": False} and "fiatteren" not in foot(c.case_id, shown[7])
     decide(c, "RI1", "confirm", False)
-    assert banner(c.case_id)["visible"] is True
+    assert banner(c.case_id)["visible"] is True and "verzoek aan approver@example.com om opnieuw te fiatteren" in foot(c.case_id, shown[7])
     decide(c, "RI1", "keep", False)
-    assert banner(c.case_id)["visible"] is False
+    assert banner(c.case_id)["visible"] is False and "fiatteren" not in foot(c.case_id, shown[7])
     c6, _ = run(d, madeup_out, "MU06", "250106", now=NOW + timedelta(minutes=1))
     decide(c6, "RI1", "confirm", False)                       # writes nothing: no approval
     assert approval_needed(load_data(c6), {"RI1": {"decision": "confirm"}}, True) is False

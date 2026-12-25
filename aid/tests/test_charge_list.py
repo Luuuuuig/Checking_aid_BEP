@@ -86,28 +86,27 @@ def test_a_ticked_row_is_put_back_as_a_row_that_removes_the_line(tmp_path):
     assert len(open_changes(prepared)) == 1
 
 
-def test_in_the_block_of_its_order_a_new_line_shows_what_to_type_and_put_back_what_to_remove(tmp_path):
+def test_under_its_order_a_new_line_shows_what_to_type_and_put_back_what_to_remove(tmp_path):
     """With hand_helpers the row of a new line has the article, the description and the amount to copy, no line number and no old value; the row
     that removes it again names the amount and says that the line goes."""
-    from aid.review import order_blocks
+    from aid.review import enter, order_blocks
+    from aid.tests.test_view_enter import copies_in, seen_words, tree
     d, prepared, case = ran(tmp_path)
     root = Path(d.settings.cases_root)
 
-    def drawn(language: str) -> str:
-        built = order_blocks.build(open_changes(prepared), changes(prepared)[0], d.store, root, prepared, language, LATER)
-        html = order_blocks.blocks_html(built, [], language)
-        [row] = [part for part in html.split('<div class="ia-step ') if "Transportkosten" in part]
+    def drawn():
+        built = {language: order_blocks.build(open_changes(prepared), changes(prepared)[0], d.store, root, prepared, language, LATER) for language in STRINGS}
+        [row] = [row for row in tree(enter.orders_table(built, [])).all("tr", kind="ia-enter-row") if "Transportkosten" in seen_words(row)]
         return row
 
-    row = drawn("nl")
-    assert '<span class="ia-line">Nieuwe regel</span>' in row and "Regel <" not in row and "→" not in row
-    assert all(f'data-copy="{text}"' in row for text in ("INK", "Transportkosten", "45,00"))
-    assert '<span class="ia-line">New line</span>' in drawn("en") and 'data-copy="45.00"' in drawn("en")
+    row = drawn()
+    assert (seen_words(row), seen_words(row, "en")) == ("nieuwe regel INK Transportkosten 45,00", "new line INK Transportkosten 45.00")
+    assert not row.all("td", kind="ia-enter-arrow") and [text for text, _ in copies_in(row)] == ["INK", "Transportkosten", "45,00"]
+    assert [text for text, _ in copies_in(row, "en")] == ["INK", "Transportkosten", "45.00"]
     [change] = open_changes(prepared)
     mark(prepared, change.ids, "entered", NOW)
     take_back(d, changes(prepared)[0][0], LATER, "nl")
-    row = drawn("nl")
-    assert "Terugzetten" in row and '<span class="ia-old">45,00</span>' in row and "regel verwijderen" in row and "onbekend" not in row
+    assert seen_words(drawn()) == "nieuwe regel INK Terugzetten Transportkosten 45,00 regel verwijderen"
 
 
 def test_the_button_into_exact_never_sends_a_new_line(tmp_path):
@@ -203,11 +202,11 @@ def test_a_confirm_on_a_charge_the_pipeline_sent_to_the_buyer_adds_the_line(tmp_
 
 
 def test_the_table_shows_the_description_to_copy_and_no_value_before_a_new_line(tmp_path):
-    from aid.review.page import _hand_table
+    from aid.review.enter import changes_table
     d, prepared, case = ran(tmp_path)
     root = Path(d.settings.cases_root)
     open_ = open_changes(prepared)
-    rows = table_rows(blocks(open_, d.store, root, "nl"), open_, d.store, root, "nl")
-    assert rows[0]["old"] == ""
-    html = _hand_table(rows, [], STRINGS["nl"])
-    assert 'data-copy="Transportkosten"' in html and "Nieuwe regel: <button" in html and 'data-copy="45,00"' in html and "onbekend" not in html
+    rows = {code: table_rows(blocks(open_, d.store, root, code), open_, d.store, root, code) for code in STRINGS}
+    assert rows["nl"][0]["old"] == rows["en"][0]["old"] == ""
+    html = changes_table(rows, [])
+    assert '<span lang="nl">Nieuwe regel</span>' in html and 'data-copy="Transportkosten"' in html and 'data-copy="45,00"' in html and "onbekend" not in html

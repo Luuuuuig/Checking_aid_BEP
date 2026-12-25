@@ -1,7 +1,8 @@
-"""The review page's part of the message written by the AI service (aid/messaging/ai_text.py): under the points decided "Vragen", where the
-preview of the message stands, the button that asks for the text, the text with its one line, and the button for the standard text.
+"""The messages that closing a case sends, as the review page shows them before the close: in the place of the points (view_html), where the
+foot of the case opens them. And its part of the message written by the AI service (aid/messaging/ai_text.py): under the message the button
+that asks for the text, the text with its one line, and the button for the standard text.
 
-Rules. Nothing is asked of the service before the press on "Laat de AI-dienst dit bericht schrijven". A press asks once, checks, and keeps
+Rules. Nothing is asked of the service before the press on "Laat de AI-dienst dit schrijven". A press asks once, checks, and keeps
 the answer in the case's folder; what the preview shows is read from there, with the fixed message (ai_text.shown), so that the preview and
 the close choose by the same code. The page says before the close when the text it showed no longer goes (the points changed). No text of
 the service's errors is shown: the reason is in the record. Every text from the case or the service is escaped. A fault shows nothing extra:
@@ -12,12 +13,13 @@ from datetime import datetime
 from html import escape
 
 from aid.case import Case
-from aid.messaging import ai_text
+from aid.messaging import Message, ai_text
 from aid.pipeline import Deps
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import LlmRequest, LlmResponse, ReaderError
 from aid.review.close import Outgoing, outgoing_messages
 from aid.review.i18n import STRINGS
+from aid.review.layout import back, notice
 from aid.settings import Settings
 
 _STATES = {"ai": "ai_note", "refused": "ai_refused", "stale": "ai_stale", "declined": "ai_declined"}
@@ -93,21 +95,44 @@ def chosen(case: Case, deps: Deps, outgoing: list[Outgoing]) -> list[tuple[Outgo
     return [(one, _shown(case, one, deps)) for one in outgoing]
 
 
-def preview(case: Case, deps: Deps, language: str, outgoing: list[Outgoing] | None = None, opened: bool = False,
+def message_html(one: Outgoing, message: Message, body: str, language: str, note: str = "") -> str:
+    """A message that closing the case sends: to whom, its subject and its text as the supplier gets them (`body`, HTML), and a line on that
+    text. Its name for a screen reader is "Bericht dat bij afsluiten naar <supplier> gaat"."""
+    strings = STRINGS[language]
+    return (f'<article class="ia-outgoing" aria-label="{escape(strings["outgoing_summary"].format(supplier=one.supplier), quote=True)}">'
+            f'<p class="ia-outgoing-to">{escape(strings["message_to"])} {escape(", ".join(message.to))}</p><p class="ia-outgoing-subject">'
+            f'<span class="ia-sr">{escape(strings["outgoing_subject"])}: </span>{escape(message.subject)}</p>'
+            f'<div class="ia-reply-text">{body}</div>{note}</article>')
+
+
+def view_html(messages: list[str], language: str, opened: int = 0) -> str:
+    """The messages of a case in the place of its points, with the way back above them. `opened` is a number of its own for each close that was
+    held because the buyer had not seen the text as it goes: the script of the page then opens this view by itself, once for each number, and
+    a notice says why. "" for no message."""
+    if not messages:
+        return ""
+    strings = STRINGS[language]
+    return (f'<div class="ia-messages"{f" data-open={chr(34)}{int(opened)}{chr(34)}" if opened else ""}>{back(escape(strings["message_back"]), act="case-points")}'
+            f'{notice("attention", escape(strings["message_new"])) if opened else ""}{"".join(messages)}</div>')
+
+
+def not_the_text(picked: list[tuple[Outgoing, ai_text.Shown]]) -> bool:
+    """Whether the standard text goes where the buyer had the AI service write one: it was refused, or the points changed since."""
+    return any(shown.state in ("refused", "stale") for _, shown in picked)
+
+
+def preview(case: Case, deps: Deps, language: str, outgoing: list[Outgoing] | None = None, opened: int = 0,
             picked: list[tuple[Outgoing, ai_text.Shown]] | None = None) -> str:
-    """The preview of the messages that closing sends, as outgoing_html draws it, with the text of the service where it goes and the one line
-    that says which text it is; the folds open when `opened` or when there is such a line."""
+    """The view of the messages that closing sends, as outgoing_html draws it, with the text of the service where it goes and the one line
+    that says which text it is."""
     strings = STRINGS[language]
     if picked is None:
         picked = chosen(case, deps, outgoing_messages(case, deps) if outgoing is None else outgoing)
     parts = []
     for one, shown in picked:
         note = f'<p class="ia-ai-note">{escape(strings[_STATES[shown.state]])}</p>' if shown.state in _STATES else ""
-        parts.append(f'<details class="ia-outgoing"{" open" if note or opened else ""}><summary>'
-                     f'{escape(strings["outgoing_summary"].format(supplier=one.supplier))}</summary><p class="ia-outgoing-subject">'
-                     f'<strong>{escape(strings["outgoing_subject"])}:</strong> {escape(shown.message.subject)}</p>'
-                     f'<div class="ia-reply-text">{_body(shown, strings)}</div>{note}</details>')
-    return "".join(parts)
+        parts.append(message_html(one, shown.message, _body(shown, strings), language, note))
+    return view_html(parts, language, opened)
 
 
 def buttons(case: Case, deps: Deps, outgoing: list[Outgoing]) -> tuple[bool, bool]:
@@ -131,5 +156,5 @@ def write(case: Case, deps: Deps, now: datetime) -> None:
 
 
 def standard(case: Case) -> None:
-    """The press on "Toch de standaardtekst"."""
+    """The press on "Standaardtekst"."""
     ai_text.decline(case)

@@ -116,9 +116,10 @@ def test_the_beoordelen_table_says_what_is_left_in_exact_for_a_closed_case():
     assert _todo(closed, set(), {"c1"}) == "closed_attach" and _todo(closed, {"c1"}, {"c1"}) == "closed_changes_attach"
     assert _todo(closed._replace(state="closed_by_you"), set(), {"c1"}) == "closed_attach"
     assert _todo(closed._replace(state="review"), {"c1"}, {"c1"}) == "review"
-    assert NL["todo:closed_attach"] == "Voeg de bevestiging in Exact bij en zet de status op Bevestigd: tabblad In Exact invoeren."
-    assert EN["todo:closed_changes_attach"] == "Enter the changes in Exact and attach the confirmation: tab Enter in Exact."
-    assert NL["todo:closed_changes"] == "Voer de wijzigingen in Exact in: tabblad In Exact invoeren."          # as it was
+    # the titles of the link "In Exact invoeren", which names the tab itself
+    assert NL["todo:closed_attach"] == "Voeg de bevestiging in Exact bij en zet de status op Bevestigd."
+    assert EN["todo:closed_changes_attach"] == "Enter the changes in Exact and attach the confirmation."
+    assert NL["todo:closed_changes"] == "Voer de wijzigingen in Exact in."
 
 
 def test_the_answer_after_a_close_ends_with_what_is_left_in_exact(tmp_path, madeup_out):

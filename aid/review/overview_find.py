@@ -1,19 +1,19 @@
-"""A case found again: the part "Een zaak terugvinden" of the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it, above
-the two lists): a search (aid/review/finder.py), the cases it finds, the case file of one that is pressed (aid/review/dossier.py) with its
-documents, and the way to the tab "Beoordelen" for a case that the page has open. It takes `gr` as a parameter, as the other tabs of the
-page do, and imports no page library itself. All of it only reads.
+"""A case found again, on the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it): the field at the top of its list
+(field), a search (aid/review/finder.py), the cases it finds and the case file of one that is pressed (aid/review/dossier.py) with its
+documents, each a view of the tab of its own, and the way to the tab "Beoordelen" for a case that the page has open (build). It takes `gr` as
+a parameter, as the other tabs of the page do, and imports no page library itself. All of it only reads.
 
-What is read, and when. Nothing when the page is built or loaded or when the tab is opened: the cases are searched on "Zoeken" (and on
-Enter in the field) only, a case file when a result is pressed, its pages when "Documenten bekijken" is pressed. Each of the three shows
-its waiting line first. A search closes the case file that was open. A search, or a case file, that cannot be read is one line in its
-place.
+What is read, and when. Nothing when the page is built or loaded or when the tab is opened: the cases are searched on Enter in the field
+(and on the sign in it, which presses "Zoeken") and when another period is chosen, a case file when a result is pressed, its pages when
+"Documenten bekijken" is pressed. Each of the three shows its waiting line first. A search closes the case file that was open. A search, or
+a case file, that cannot be read is one line in its place.
 
 The presses. A press on a result sends the id of its case, which is checked against the results that were last shown (the state holds
-them): any other value opens nothing. The case file stands under the results, with "Sluiten"; a case that the page has open ("Beoordelen"
-offers it) has "Openen op het tabblad Beoordelen" as well, which chooses it there as the page opens a case itself (the value of "Zaak"),
-after a look at whether the case is still offered, and the page's case list follows (Review.follow). "Documenten bekijken" draws the
-pages of each document with _pages of aid/review/app.py, each document by itself, so that one that cannot be drawn is named in a line
-and the others are shown.
+them): any other value opens nothing. The case file takes the place of the results, with the way back to them above its title; a case that
+the page has open ("Beoordelen" offers it) has "Openen bij Beoordelen" as well, which chooses it there as the page opens a case itself (the
+value of "Zaak"), after a look at whether the case is still offered, and the page's case list follows (Review.follow). "Documenten
+bekijken", in the place of the pages, draws the pages of each document with _pages of aid/review/app.py, each document by itself, so that
+one that cannot be drawn is named in a line and the others are shown.
 
 The language switch draws what is shown again in the other language (the results, the case file, the line of a document that could not be
 drawn) and closes nothing that is open; the pages that were drawn stay as they are (their captions are the names of the files).
@@ -26,48 +26,21 @@ from typing import NamedTuple
 
 from aid.readers.ocr_text import PICTURE_SUFFIXES
 from aid.review import app as review_app          # the pages of a document as the page draws them (_pages)
-from aid.review import dossier, finder, overview
+from aid.review import dossier, finder, layout, overview, overview_page
 from aid.review.i18n import STRINGS
 
 PERIODS = {"month": 30, "year": 365, "all": None}           # the periods of the search, by their value: the days before now (None: any)
 PICTURES = (".pdf", ".png", *PICTURE_SUFFIXES)              # the files that pages are drawn of (_pages of aid/review/app.py)
 
-# A press on a row of the results sends the id of its case (data-case) and marks the row. The mark stays on that case when the list is
-# drawn again (a switch of the language), and goes with a new search and with "Sluiten" of the case file.
+# A press on a row of the results sends the id of its case (data-case); its case file then takes the place of the results.
 FOUND_SCRIPT = """
-let pressed = '';
-const mark = () => element.querySelectorAll('tr[data-case]').forEach((row) => row.classList.toggle('ia-open', row.dataset.case === pressed));
 element.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   const row = target ? target.closest('tr[data-case]') : null;
   if (!row || !element.contains(row)) return;
   event.preventDefault();
-  pressed = row.dataset.case;
-  mark();
   trigger('click', { case: row.dataset.case });
 });
-document.addEventListener('click', (event) => {
-  if (event.target instanceof Element && event.target.closest('#overview-case-close')) { pressed = ''; mark(); }
-});
-watch('value', () => { if (!element.querySelector('tr[data-case]')) pressed = ''; mark(); });
-"""
-
-# A case file that opens (another case than the one before) is scrolled into view when hardly any of it would show.
-CASE_SCRIPT = """
-let shown = '';
-const show = () => {
-  const file = element.querySelector('[data-case]');
-  const id = file ? file.dataset.case : '';
-  if (id && id !== shown) {
-    const panel = element.closest('#overview-case') || element;
-    setTimeout(() => {
-      if (panel.getBoundingClientRect().top > window.innerHeight - 240) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }, 60);
-  }
-  shown = id;
-};
-show();
-watch('value', show);
 """
 
 
@@ -81,9 +54,9 @@ class Review(NamedTuple):
 
 
 def unsearched() -> dict:
-    """The state before a search: nothing found, no case open or about to be read, no document that could not be drawn, no search that
-    failed."""
-    return {"found": None, "case": None, "pending": False, "unshown": [], "failed": None}
+    """The state before a search: nothing found and no text that found it, no case open or about to be read, no document that could not be
+    drawn, no search that failed."""
+    return {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None}
 
 
 def unshown_note(language: str, unshown: list) -> str:
@@ -92,11 +65,13 @@ def unshown_note(language: str, unshown: list) -> str:
 
 
 def _title(language: str) -> str:
-    return f'<div class="ia-ov"><h2 class="ia-ov-title">{escape(STRINGS[language]["overview_find_title"])}</h2></div>'
+    """The title of the view of the cases that a search found."""
+    return f'<div class="ia-ov">{layout.head(escape(STRINGS[language]["find_aria"]))}</div>'
 
 
 def _line(text: str) -> str:
-    return f'<p class="ia-ov-count">{escape(text)}</p>'
+    """A line that says that something is being read, in the place of the line under the title."""
+    return f'<p class="ia-state"><span>{escape(text)}</span></p>'
 
 
 def _pages_of(paths: list[Path]) -> tuple[list, list]:
@@ -119,9 +94,18 @@ def _pages_of(paths: list[Path]) -> tuple[list, list]:
     return pages, unshown
 
 
-def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> None:
-    """The finder, the list it shows and the case file under it, with their events. `live` gives the Deps as they are now (the settings and
-    the clock), `cases_root` is the folder of the cases, and `review` what a press needs to open a case on the tab "Beoordelen"."""
+def field(gr) -> tuple:
+    """The field at the top of the list of the tab, and "Zoeken", which stays out of sight: the sign in the field presses it."""
+    first = STRINGS["nl"]
+    return (gr.Textbox(show_label=False, label=first["overview_find_field"], placeholder=first["overview_find_placeholder"], lines=1, max_lines=1,
+                       container=False, elem_id="overview-find-text"),
+            gr.Button(first["overview_find_go"], elem_id="overview-find-go", elem_classes=["ia-hidden-carrier"]))
+
+
+def build(gr, app, language, live, tab, cases_root: Path, review: Review, field, go) -> None:
+    """The cases that a search with `field` and `go` (see field) finds and the case file of one of them, each a view of the tab, with their
+    events. `live` gives the Deps as they are now (the settings and the clock), `cases_root` is the folder of the cases, and `review` what a
+    press needs to open a case on the tab "Beoordelen"."""
     first = STRINGS["nl"]
     cases = Path(cases_root)
 
@@ -129,12 +113,12 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> Non
         return [(strings[f"overview_find_{value}"], value) for value in PERIODS]
 
     def case_file_html(case_id: str, language_now: str) -> str:
-        """The case file of the case, inside an element with its id (which the script scrolls into view)."""
+        """The case file of the case, inside an element with its id."""
         try:
             markup = dossier.dossier(cases, case_id, live.now().settings, language_now)
         except Exception as error:
             markup = overview.failed_line(language_now, type(error).__name__)
-        return f'<div class="ia-case" data-case="{escape(case_id, quote=True)}">{markup}</div>'
+        return f'<div class="ia-ov-case" data-of-case="{escape(case_id, quote=True)}">{markup}</div>'
 
     def overview_find_waiting(language_now: str) -> tuple:
         """"Zoeken" or Enter: the waiting line in the place of the results, the case file closed (the search itself follows)."""
@@ -145,15 +129,15 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> Non
         st = {**unsearched(), **(st or {}), "case": None, "pending": False, "unshown": []}
         try:
             found = finder.find(cases, text or "", PERIODS.get(period_now), live.now().clock())
-            markup, failed = finder.html(found, STRINGS[language_now]), None
+            markup, failed = finder.html(found, STRINGS[language_now], text or ""), None
         except Exception as error:
             found, failed = None, type(error).__name__
             markup = overview.failed_line(language_now, failed)
-        return gr.update(visible=True), markup, gr.update(visible=False), {**st, "found": found, "failed": failed}
+        return gr.update(visible=True), markup, gr.update(visible=False), {**st, "found": found, "text": text or "", "failed": failed}
 
     def overview_find_press(language_now: str, st: dict | None, evt: gr.EventData) -> tuple:
-        """A press on a result (see "The presses" in the module docstring): the case panel with its waiting line, and "Openen op het
-        tabblad Beoordelen" for a case that the page has open; the case file follows (overview_find_case). An id that is not among the
+        """A press on a result (see "The presses" in the module docstring): the case panel with its waiting line, and "Openen
+        bij Beoordelen" for a case that the page has open; the case file follows (overview_find_case). An id that is not among the
         results changes nothing."""
         st = {**unsearched(), **(st or {})}
         data = getattr(evt, "_data", None)
@@ -192,7 +176,7 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> Non
         return gr.update(visible=False), unshown_note(language_now, unshown), gr.update(value=pages, visible=bool(pages)), {**st, "unshown": unshown}
 
     def overview_find_open_review(language_now: str, st: dict | None) -> tuple:
-        """"Openen op het tabblad Beoordelen": the tab, and the case chosen in its case list as the page chooses one; a case that left the
+        """"Openen bij Beoordelen": the tab, and the case chosen in its case list as the page chooses one; a case that left the
         list meanwhile (closed, or noted as handled) stays here, and the buyer is told."""
         strings = STRINGS[language_now]
         case_id = (st or {}).get("case")
@@ -207,11 +191,11 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> Non
         return gr.update(selected=review.tab_id), gr.update(choices=offered, value=case_id), gr.update(), ""
 
     def overview_find_close(st: dict | None) -> tuple:
-        """"Resultaten sluiten" under the results: the results and the case file taken away; the words typed stay."""
+        """Another view chosen, or the field emptied: the results and the case file taken away; the words typed stay."""
         return gr.update(visible=False), gr.update(visible=False), unsearched()
 
     def overview_find_case_close(st: dict | None) -> tuple:
-        """"Sluiten" of the case file: the case file and its pages taken away; the results stay."""
+        """The way back above the case file: the case file and its pages taken away; the results stay."""
         st = {**unsearched(), **(st or {}), "case": None, "pending": False, "unshown": []}
         return gr.update(visible=False), "", gr.update(value=None, visible=False), "", "", st
 
@@ -223,39 +207,39 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review) -> Non
         results_now = gr.update()
         if st["found"] is not None:
             try:
-                results_now = finder.html(st["found"], strings)
+                results_now = finder.html(st["found"], strings, st["text"])
             except Exception as error:
                 results_now = overview.failed_line(language_now, type(error).__name__)
         elif st["failed"]:
             results_now = overview.failed_line(language_now, st["failed"])
-        return (_title(language_now), gr.update(placeholder=strings["overview_find_placeholder"]),
+        return (_title(language_now), gr.update(placeholder=strings["overview_find_placeholder"], label=strings["overview_find_field"]),
                 gr.update(choices=periods(strings), label=strings["overview_find_period"]), gr.update(value=strings["overview_find_go"]),
-                results_now, gr.update(value=strings["overview_find_close_results"]),
-                gr.update(value=strings["overview_find_review"].format(tab=strings["review_tab"])), gr.update(value=strings["overview_find_close"]),
+                results_now, gr.update(value=strings["compact_close"]),
+                gr.update(value=strings["overview_find_review"].format(tab=strings["review_tab"])), gr.update(value=strings["compact_close"]),
                 "", case_file_html(st["case"], language_now) if st["case"] else gr.update(),
                 gr.update(value=strings["overview_find_documents"]), unshown_note(language_now, st["unshown"]))
 
-    title = gr.HTML(_title("nl"), elem_id="overview-find-title", apply_default_css=False, container=False, padding=False, js_on_load=None)
-    with gr.Row(elem_id="overview-find-row"):
-        field = gr.Textbox(show_label=False, placeholder=first["overview_find_placeholder"], lines=1, max_lines=1, container=False, scale=0,
-                           min_width=320, elem_id="overview-find-text")
-        period = gr.Radio(periods(first), value="all", label=first["overview_find_period"], show_label=False, container=False, scale=0,
-                          elem_id="overview-find-period")
-        go = gr.Button(first["overview_find_go"], elem_id="overview-find-go", size="sm", scale=0, min_width=0)
-    with gr.Column(visible=False, elem_id="overview-found") as found_part:
-        results = gr.HTML("", elem_id="overview-found-list", apply_default_css=False, container=False, padding=False, js_on_load=FOUND_SCRIPT)
-        found_close = gr.Button(first["overview_find_close_results"], elem_id="overview-found-close", size="sm", scale=0, min_width=0)
-    with gr.Column(visible=False, elem_id="overview-case") as case_part:
-        with gr.Row(elem_id="overview-case-head"):
-            open_review = gr.Button(first["overview_find_review"].format(tab=first["review_tab"]), elem_id="overview-case-open", size="sm",
-                                    scale=0, min_width=0, visible=False)
-            case_close = gr.Button(first["overview_find_close"], elem_id="overview-case-close", size="sm", scale=0, min_width=0)
-        case_note = gr.Markdown("", elem_id="overview-case-note", elem_classes=["answer"])
-        case_file = gr.HTML("", elem_id="overview-case-file", apply_default_css=False, container=False, padding=False, js_on_load=CASE_SCRIPT)
-        docs = gr.Button(first["overview_find_documents"], elem_id="overview-case-docs", size="sm", scale=0, min_width=0, visible=False)
-        pages_note = gr.Markdown("", elem_id="overview-case-unshown", elem_classes=["answer"])
-        pages = gr.Gallery(show_label=False, columns=1, height=720, object_fit="contain", elem_id="overview-case-pages",
-                           elem_classes=["doc-view"], visible=False)
+    def through(value: str, name: str, js: str | None):
+        """HTML of the page itself whose pieces take places of their own in the grid of their view (aid/review/overview_css.py)."""
+        return gr.HTML(value, elem_id=name, elem_classes=["ia-ov-through"], apply_default_css=False, container=False, padding=False, js_on_load=js)
+
+    with gr.Column(visible=False, elem_id="overview-found", elem_classes=["ia-ov-view"]) as found_part:
+        title = through(_title("nl"), "overview-find-title", None)
+        period = gr.Radio(periods(first), value="all", label=first["overview_find_period"], elem_id="overview-find-period", elem_classes=["ia-seg"])
+        results = through("", "overview-found-list", FOUND_SCRIPT)
+        found_close = gr.Button(first["compact_close"], elem_id="overview-found-close", elem_classes=["ia-hidden-carrier"])
+    with gr.Column(visible=False, elem_id="overview-case", elem_classes=["ia-ov-view"]) as case_part:
+        gr.HTML(overview_page.back(), elem_id="overview-case-back", apply_default_css=False, container=False, padding=False, js_on_load=None)
+        open_review = gr.Button(first["overview_find_review"].format(tab=first["review_tab"]), variant="primary", elem_id="overview-case-open",
+                                scale=0, min_width=0, visible=False)
+        case_close = gr.Button(first["compact_close"], elem_id="overview-case-close", elem_classes=["ia-hidden-carrier"])
+        case_note = gr.Markdown("", elem_id="overview-case-note", elem_classes=["answer", "ia-ov-note"])
+        case_file = through("", "overview-case-file", None)
+        with gr.Column(elem_id="overview-case-papers"):
+            docs = gr.Button(first["overview_find_documents"], elem_id="overview-case-docs", scale=0, min_width=0, visible=False)
+            pages_note = gr.Markdown("", elem_id="overview-case-unshown", elem_classes=["answer", "ia-ov-told"])
+            pages = gr.Gallery(show_label=False, columns=1, height="100%", object_fit="contain", elem_id="overview-case-pages",
+                               elem_classes=["doc-view"], visible=False, allow_preview=False, buttons=[])    # as at an open case
     state = gr.State(unsearched())
 
     searching = gr.on(triggers=[go.click, field.submit], fn=overview_find_waiting, inputs=language,

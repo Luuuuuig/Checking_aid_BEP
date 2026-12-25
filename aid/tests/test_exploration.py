@@ -945,8 +945,8 @@ def test_the_runner_logs_a_refused_reader_of_the_settings_tab_by_its_kind_and_se
     assert loop.deps is not deps and loop.deps.reader.__name__ == "read_with_parser"
     last = (tmp_path / "cases" / LOG_FILE).read_text(encoding="utf-8").splitlines()[-1]
     assert last.endswith(" settings: SettingsRefused (test_mode): the test mode is off, so the runner reads without AI from this pass; "
-                         "tick the test mode on the settings tab again and the service reads from the next pass, or choose "
-                         "\"without AI (parser)\" there")
+                         "tick the test mode on the settings tab again and the service reads from the next pass, or press "
+                         "\"Read without AI\" there")
     changed(path, test_mode=True)                          # the tick on the tab, as the log says: the service reads again
     loop.reload()
     assert loop.deps.reader.__name__ != "read_with_parser" and loop.deps.settings.reader == "azure_openai"

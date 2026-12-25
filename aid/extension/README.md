@@ -69,7 +69,7 @@ webshops: a browser keeps the extension's script as it was loaded until then.
 ## The try-out cart
 
 In the test mode, and while no authorization limit is set, the settings tab of the review page makes a try-out cart
-of a purchase order the aid knows ("Proefwinkelwagen maken" in the part "Proefdraaien met een inkooporder uit
+of a purchase order the aid knows ("Proefwinkelwagen maken" in the part "Proefdraaien" of "Koppeling met
 Exact"), and the capture server serves it under `/tryout/`, for example
 `http://127.0.0.1:7870/tryout/250201_price_small.html`. The extension is always on for that address. The page says
 "Proefwinkel (verzonnen pagina)" in its heading; the case it opens is a try-out, about which the aid sends nothing

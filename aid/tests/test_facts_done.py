@@ -1,11 +1,11 @@
-"""Tests of what the aid already did in a case (aid/review/done_notes.py): the questions it sent, a bounce with its address and cause, a
-silence, the question a reply answers, the changes it prepared, and the question that is open on a line."""
+"""Tests of what the aid already did in a case (aid/review/done_notes.py): the questions it sent, a bounce with its address and cause and a
+silence, which their points say, a reply, the changes it prepared, and the question that is open on a line."""
 from datetime import datetime, timedelta
 
 from aid.messaging import SentRecord, record_sent
 from aid.pipeline import escalate_pending
 from aid.review.app import decide
-from aid.review.done_notes import done_lines, open_since
+from aid.review.done_notes import done_lines, open_since, point_reason
 from aid.review.facts_data import load_data
 from aid.review.i18n import STRINGS
 from aid.review.point_facts import build
@@ -19,9 +19,9 @@ def lines(c, language="nl"):
 def test_a_question_the_run_asked_says_when_to_whom_and_what(tmp_path, madeup_out):
     d, _ = world(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU17", "250117")
-    assert lines(c) == ["S17 gemaild op 12-11-2026 (sales@s17.example.com) over een regel die mist of er extra staat, regel 3; "
-                        "antwoord verwacht binnen 3 werkdagen"]
-    assert lines(c, "en")[0].startswith("S17 e-mailed on 12-11-2026 (sales@s17.example.com) about a line that is missing or extra, line 3; answer expected within 3 working days")
+    assert lines(c) == ["Gevraagd op 12-11-2026 aan sales@s17.example.com: een regel die mist of er extra staat, regel 3; "
+                        "antwoord verwacht binnen 3 werkdagen."]
+    assert lines(c, "en") == ["Asked on 12-11-2026 to sales@s17.example.com: a line that is missing or extra, line 3; answer expected within 3 working days."]
 
 
 def test_a_bounce_says_the_address_and_the_cause(tmp_path, madeup_out):
@@ -30,22 +30,29 @@ def test_a_bounce_says_the_address_and_the_cause(tmp_path, madeup_out):
     [first] = questions(c)
     bounce(d, tmp_path, first, NOW + timedelta(minutes=5))
     escalate_pending(d.settings.cases_root, NOW + timedelta(minutes=6), d.settings)
-    assert lines(c) == ["Teruggekomen: sales@s17.example.com werd geweigerd (No such user.). Verbeter het adres onder Instellingen, Leveranciers en kies Vragen."]
+    assert point_reason(load_data(c), "RI1", STRINGS["nl"]) == (
+        "sales@s17.example.com weigerde het bericht: No such user. Verbeter het adres bij Leveranciers en kies Vragen.")
+    assert lines(c) == []                                # the point of that name says it, so no line above it does
+    shown = build(c).points["nl"]["RI1"]
+    assert shown.head == "Bericht kwam terug" and shown.reason.startswith("sales@s17.example.com weigerde")
 
 
 def test_a_silence_says_what_was_asked(tmp_path, madeup_out):
     d, _ = world(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU17", "250117")
     escalate_pending(d.settings.cases_root, datetime(2026, 11, 17, 9, 1), d.settings)
-    assert lines(c) == ["Gevraagd op 12-11-2026 aan sales@s17.example.com: een regel die mist of er extra staat, regel 3. Er kwam geen antwoord."]
+    assert point_reason(load_data(c), "RI1", STRINGS["nl"]) == (
+        "Gevraagd op 12-11-2026 aan sales@s17.example.com: een regel die mist of er extra staat, regel 3.")
+    assert lines(c) == [] and build(c).points["nl"]["RI1"].head == "Geen antwoord"
 
 
-def test_a_reply_says_the_question_it_answers(tmp_path, madeup_out):
+def test_a_question_that_was_answered_is_no_longer_waited_for(tmp_path, madeup_out):
+    """The question that a reply answers stands with the reply; above the points stays that it was asked, and no answer is expected any more."""
     d, _ = world(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU17", "250117")
     [first] = questions(c)
     answer(d, tmp_path, first)
-    assert any(line.startswith("Het antwoord hieronder hoort bij de vraag van 12-11-2026 over een regel die mist") for line in lines(c))
+    assert lines(c) == ["Gevraagd op 12-11-2026 aan sales@s17.example.com: een regel die mist of er extra staat, regel 3."]
 
 
 def test_an_open_question_is_named_on_the_line_it_is_about(tmp_path, madeup_out):
@@ -64,14 +71,31 @@ def test_an_open_question_is_named_on_the_line_it_is_about(tmp_path, madeup_out)
 def test_a_case_without_anything_done_has_no_block(tmp_path, madeup_out):
     d, _ = world(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
-    assert lines(c) == [] and build(c).above["nl"] == ""
+    assert lines(c) == [] and build(c).done["nl"] == ""
 
 
-def test_the_block_is_above_the_points_and_escaped(tmp_path, madeup_out):
+def test_the_lines_are_quiet_and_escaped_and_of_many_the_last_stands_open(tmp_path, madeup_out, monkeypatch):
+    """One or two lines stand open; of three or more the last one, and the others behind a press that counts them all."""
+    from aid.review import point_facts
     d, _ = world(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU17", "250117")
-    html = build(c).above["nl"]
-    assert html.startswith('<div class="ia-done"><p><strong>De assistent deed in deze zaak al:</strong></p><ul><li>S17 gemaild')
+    assert build(c).done["nl"].startswith("<p>Gevraagd op 12-11-2026 aan sales@s17.example.com")
+    monkeypatch.setattr(point_facts.done_notes, "done_lines", lambda *_: ["een <b>", "twee", "drie"])
+    assert build(c).done["nl"] == ('<p>drie</p><details class="ia-done-all"><summary>Alles wat de assistent deed (3)</summary>'
+                                   "<p>een &lt;b&gt;</p><p>twee</p></details>")
+
+
+def test_a_freight_line_that_the_run_prepared_is_named(tmp_path, madeup_out):
+    """A standard charge that the run took over by itself (the setting standard_charges) is a change it prepared, as any other."""
+    from types import SimpleNamespace
+    d, _ = world(tmp_path, madeup_out)
+    c, _ = run(d, madeup_out, "MU07", "250107")
+    data = load_data(c)
+    op = SimpleNamespace(kind="po_line_add", description="Transportkosten", line_id=None, article_code=None)
+    entry = SimpleNamespace(op=op, status="prepared", entry_id="W9", rule_id="X01", previous=None, new="45.00")
+    data = data._replace(result=data.result.model_copy(update={"write_entries": [entry]}))
+    assert done_lines(data, STRINGS["nl"], "nl") == ["Voorbereid: Transportkosten 45,00."]
+    assert done_lines(data, STRINGS["en"], "en") == ["Prepared: Transportkosten 45.00."]
 
 
 # --- the record of what was sent, read line by line ---
@@ -95,8 +119,8 @@ def test_a_message_about_points_of_several_kinds_names_each_kind_once(tmp_path, 
     result["messages"][0]["items"] = [{"kind": "quantity_different", "po_line_ids": "1"}, {"kind": "line_missing", "po_line_ids": "3"},
                                       {"kind": "unit_missing", "po_line_ids": "1"}, {"kind": "delivery", "po_line_ids": "2"}]
     path.write_text(json.dumps(result), encoding="utf-8")
-    assert "over het aantal of de eenheid en een regel die mist of er extra staat en een prijs, een leverdatum of een ander punt, regel 1, 3, 2;" in lines(c)[0]
-    assert "about the quantity or unit and a line that is missing or extra and a price, a delivery date or another point, line 1, 3, 2;" in lines(c, "en")[0]
+    assert ": het aantal of de eenheid en een regel die mist of er extra staat en een prijs, een leverdatum of een ander punt, regel 1, 3, 2;" in lines(c)[0]
+    assert ": the quantity or unit and a line that is missing or extra and a price, a delivery date or another point, line 1, 3, 2;" in lines(c, "en")[0]
 
 
 def test_a_reminder_and_the_request_to_the_approver_are_no_questions(tmp_path, madeup_out):
@@ -106,12 +130,13 @@ def test_a_reminder_and_the_request_to_the_approver_are_no_questions(tmp_path, m
     [first] = questions(c)
     record_sent(c, SentRecord(message_id="feed" * 8, to=["approver@example.com"], subject="s", sent_at="2026-11-12T09:00:00", template="reapproval"))
     record_sent(c, SentRecord(message_id="beef" * 8, to=["sales@s17.example.com"], subject="s", sent_at="2026-11-13T09:00:00", template="reminder", reminds=[first]))
-    assert lines(c)[1:] == ["approver@example.com gevraagd op 12-11-2026 om de inkooporder opnieuw te fiatteren",
-                            "herinnering gestuurd op 13-11-2026 (sales@s17.example.com)"]
-    assert lines(c, "en")[1:] == ["asked approver@example.com on 12-11-2026 to approve the purchase order again",
-                                  "reminder sent on 13-11-2026 (sales@s17.example.com)"]
+    assert lines(c)[1:] == ["Verzoek op 12-11-2026 aan approver@example.com om de inkooporder opnieuw te fiatteren.",
+                            "Herinnerd op 13-11-2026 (sales@s17.example.com)."]
+    assert lines(c, "en")[1:] == ["Request on 12-11-2026 to approver@example.com to approve the purchase order again.",
+                                  "Reminded on 13-11-2026 (sales@s17.example.com)."]
+    assert "antwoord verwacht" in lines(c)[0]
     answer(d, tmp_path, "beef" * 8)
-    assert lines(c)[-1] == "Het antwoord hieronder hoort bij de vraag van 12-11-2026 over een regel die mist of er extra staat, regel 3."
+    assert "antwoord verwacht" not in lines(c)[0]
 
 
 def test_a_message_not_sent_names_its_cause_in_words_or_not_at_all(tmp_path, madeup_out):
@@ -121,4 +146,4 @@ def test_a_message_not_sent_names_its_cause_in_words_or_not_at_all(tmp_path, mad
     assert lines(c) == [] and "not sent" in c.read_step("result")["messages"][0]["status"]
     data = load_data(c)
     data.result.messages[0]["status"], data.result.messages[0]["cause"] = "not sent (no mailbox connected)", "no_mailbox"
-    assert done_lines(data, STRINGS["nl"], "nl")[0].startswith("niet verstuurd: ")
+    assert done_lines(data, STRINGS["nl"], "nl")[0].startswith("Niet verstuurd: ")

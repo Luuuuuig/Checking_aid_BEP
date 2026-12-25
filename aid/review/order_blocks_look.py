@@ -1,209 +1,223 @@
-"""The style rules and the script of the blocks of the tab "In Exact invoeren" (aid/review/order_blocks.py), which aid/review/look.py adds
-to the page's own (PAGE_CSS, PAGE_JS). The rules show the blocks only while they stand on the page (a block carries .ia-blocks), so that
-the tab is the one of before while the switch hand_helpers is off. The script rides on the one of the table (aid/review/look.py, _OTHER_JS):
-the ticks of the steps are the ticks of that script and reach the hidden group of the page; this adds the tick of an order, the search
-field (it hides the orders that do not match, as one types, and the tick-all and the count then work on what shows) and the proxy
-of the button "Map openen". It asks the server nothing itself.
+"""The style rules and the script of what "In Exact invoeren" has more with the switch hand_helpers ("Alles per inkooporder", data of
+aid/review/order_blocks.py, HTML of aid/review/enter.py), which aid/review/look.py adds to the page's own (PAGE_CSS, PAGE_JS) after those of
+aid/review/view_enter.py: the rows of an order, the field that searches them, the line of the ticks that a search hides, the link to the folder
+of the confirmations, and the ways to take the last press back. The heads of the views carry .is-orders while the switch is on; without it
+nothing of this shows. The script rides on the one of the view: the ticks are its ticks, and the search only hides whole orders, after which
+the tick box of the head works on what shows. It asks the server nothing itself, but presses the page's own buttons out of sight.
 """
+import json
+
+from aid.review.view_enter import pieces
+
+# The answers of a press by what they say of "Laatste keer terugnemen" (last_undone of aid/review/page.py): after the first there is a press
+# to take back, after the second there is none left. "folder" are those of the link to the folder, whose press may give the same one again.
+_SAYS = {"took": ("hand_entered_one", "hand_entered_many", "hand_dropped_one", "hand_dropped_many", "blk_steps_done_", "pricelist_dropped_note"),
+         "back": ("blk_undone_", "blk_undo_none", "hand_reopen_not"), "folder": ("blk_folder_opened", "blk_folder_not_opened")}
+SAYS = {what: pieces(starts) for what, starts in _SAYS.items()}
 
 CSS = """
-/* the switch hand_helpers: blocks of the orders in place of the table, the choices of a group and the section of the confirmations.
-   The page's own rules carry the page library's prefix, so a rule here that changes what they lay out names its id twice */
-#hand-undo-last, #hand-open-folder { display: none; }
-#hand-undo-last#hand-undo-last { font-size: 0 !important; }
-#hand-undo-last::after { content: attr(data-label); font-size: 15px; line-height: 20px; }
-.tabitem:has(.ia-blocks) #hand-undo-last { display: inline-flex; width: auto; min-width: 0; min-height: 38px; margin: 0; padding: 6px 14px; }
-/* the pair for one block goes, as each block has its own tick; of the row of a price list its file stays, with the choice of the list: its two
-   presses for the whole list are the tick at the head of the list */
-.tabitem:has(.ia-blocks) #hand-pairs#hand-pairs > .row:not(#hand-pricelists), .tabitem:has(.ia-blocks) #hand-confirm-part#hand-confirm-part { display: none; }
-.tabitem:has(.ia-blocks) #hand-pricelists#hand-pricelists > button:not(#hand-pricelist-download), .tabitem:has(.ia-blocks) #hand-pricelists#hand-pricelists:not(:has(#hand-pricelist-download)) { display: none; }
-.tabitem:has(.ia-blocks) #hand-lower#hand-lower { flex: 0 0 auto; }
-.tabitem:has(.ia-blocks) #hand-done-part#hand-done-part { flex: 1 1 100%; grid-template-rows: auto auto auto auto; }
-.tabitem:has(.ia-blocks) .form:has(> #hand-done-list), .tabitem:has(.ia-blocks) #hand-done-list { max-height: 240px; overflow: auto; }
-.tabitem:has(.ia-blocks) #hand-table#hand-table { flex: 1000 1 0; min-height: 185px; }
-/* nothing handled: the lower part is one line, without the two buttons that would do nothing */
-.tabitem:has(.ia-blocks):not(:has(#hand-done-list input)) #hand-done-row#hand-done-row { display: none; }
-.tabitem:has(.ia-blocks):not(:has(#hand-done-list input)) #hand-done-part#hand-done-part { display: block; }
-.tabitem:has(.ia-blocks):not(:has(#hand-done-list input)) #hand-done p { display: inline; margin: 0 10px 0 0; }
-.tabitem:has(.ia-blocks) #hand-actions#hand-actions { flex: 0 0 auto; }
-.tabitem:has(.ia-blocks) #hand-actions#hand-actions > .row { flex: 1 1 760px; }
-.ia-blocks .ia-hand-scroll { padding: 2px; background: none; }
-.ia-hand-total { margin: 0; padding: 0 2px 4px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
-#hand-table#hand-table .ia-blocks .ia-scroll-wrap { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
-.ia-scroll-wrap.ia-runs-on > .ia-hand-scroll { -webkit-mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, var(--ia-ink) calc(100% - 44px), transparent); }
-.ia-more-below { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); margin: 0; padding: 2px 12px; white-space: nowrap; pointer-events: none; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-ink); background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-radius: 999px; }
-.ia-more-below[hidden] { display: none; }
-.ia-blocks .ia-hand-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
-#hand-actions > .ia-hand-tools { gap: 4px 14px; padding-left: 10px; }
-#hand-actions > .ia-hand-tools .ia-tick-all { margin-right: 6px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.ia-hand-search { appearance: auto; width: 310px; max-width: 100%; min-height: 34px; padding: 4px 10px; font-size: 15px; color: var(--ia-ink); background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-radius: 6px; }
-#hand-ticked-hidden:not(:empty) { font-size: 13px; margin-right: 8px; }
-.ia-folder { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 4px 2px 8px; font-size: 14px; line-height: 20px; color: var(--ia-muted); }
-.ia-folder code { max-width: 100%; overflow-wrap: break-word; color: var(--ia-ink); font-size: 13px; }
-.ia-folder-note { margin: 0 0 6px; font-size: 13px; line-height: 18px; color: var(--ia-attention); }
-.ia-open-folder { min-height: 30px; padding: 3px 12px; font-size: 14px; color: var(--ia-ink); background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-radius: 6px; cursor: pointer; }
-.ia-order { margin: 0 0 8px; background: var(--ia-surface); border: 1px solid var(--ia-line-strong); border-left: 4px solid var(--ia-accent); border-radius: 8px; }
-.ia-order.ia-filtered, .ia-blocks-none[hidden] { display: none; }
-.ia-order-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 15px; line-height: 22px; background: var(--ia-tint); border-radius: 8px 8px 0 0; }
-.ia-order-title { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--ia-ink); }
-.ia-order-title .ia-supplier { margin-left: 8px; font-weight: 400; color: var(--ia-muted); }
-.ia-confirmed { flex: 0 0 auto; font-size: 13px; color: var(--ia-muted); }
-.ia-order-head input[type="checkbox"], .ia-step input[type="checkbox"] { appearance: auto; width: 17px; height: 17px; margin: 0; flex: 0 0 auto; accent-color: var(--ia-accent); cursor: pointer; }
-.ia-order-hint { margin: 0; padding: 3px 10px 3px 37px; font-size: 13px; line-height: 18px; color: var(--ia-attention); }
-.ia-steps { padding: 2px 0 4px; }
-.ia-step { display: grid; grid-template-columns: 17px 96px minmax(110px, 150px) 124px 168px 16px minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 3px 10px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.ia-step:hover { background: var(--ia-tint); }
-.ia-step.ia-ticked, .ia-step.ia-ticked:hover { background: var(--ia-accent-tint); }
-.ia-step .ia-what { grid-column: 2 / -1; min-width: 0; overflow-wrap: break-word; }
-.ia-step .ia-wide { grid-column: 4 / 7; min-width: 0; overflow-wrap: break-word; }
-.ia-step .ia-old { min-width: 0; text-align: right; color: var(--ia-muted); overflow-wrap: break-word; }
-.ia-step .ia-date { white-space: nowrap; }
-.ia-step .ia-arrow { color: var(--ia-muted); text-align: center; }
-.ia-step .ia-file { font-weight: 600; }
-.ia-step .ia-step-note { grid-column: 2 / -1; font-size: 13px; line-height: 18px; color: var(--ia-attention); }
-.ia-step .ia-hand-back { font-weight: 600; color: var(--ia-attention); }
-.ia-tryout-head { font-weight: 600; color: var(--ia-attention); }
-.ia-then { margin: 0; padding: 2px 10px 4px 37px; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
-#hand-table#hand-table .ia-blocks .ia-new .ia-daychip { margin: 0 0 0 10px; font-size: 13px; }
-.ia-step .ia-what .ia-copy { margin-left: 6px; }
-.ia-blocks .ia-copy, .ia-folder .ia-copy { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font: inherit; color: var(--ia-ink); background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
-.ia-blocks .ia-copy:hover { background: var(--ia-surface); border-color: var(--ia-line-strong); }
-.ia-blocks .ia-copy.copied { color: var(--ia-ink); background: var(--ia-accent-tint); border-color: var(--ia-accent); }
-.ia-blocks .ia-copy .ia-icon { flex: 0 0 auto; width: 13px; height: 13px; opacity: .55; }
-.ia-blocks-empty, .ia-blocks-none { margin: 8px 4px; color: var(--ia-muted); }
-.ia-blocks :focus-visible { outline: 2px solid var(--ia-ring, var(--ia-accent)); outline-offset: 1px; }
+/* the switch hand_helpers. The rows of an order: the line of the order they change stands in the first column, the steps of its confirmation
+   take the whole width, and so does the description of a new line, which has no value before it */
+.is-orders td.ia-enter-order { font-weight: 400; color: var(--ia-muted); }
+.is-orders td.ia-enter-new { padding-right: 4px; }
+.is-orders td.ia-enter-wide { grid-column: 2 / -1; }
+.is-orders td.ia-enter-wide > b { font-weight: 600; }
+.is-orders td.ia-enter-text { grid-column: 4 / 7; padding-right: 4px; }
+.is-orders td.ia-enter-gone { grid-area: 1 / 4 / auto / 6; }                /* a new line to take away again: its description may go on under the old value */
+.is-orders td.ia-enter-gone + td.ia-enter-old { grid-area: 1 / 5; }
+.is-orders .ia-enter-note td:last-child { grid-column: 2 / -1; }
+.ia-enter-days { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.is-orders tbody.ia-filtered, .ia-enter-none[hidden] { display: none; }
+.ia-enter-none { padding: 14px 10px; }
+.ia-enter-none > .ia-go { padding: 2px 0; font-size: 13px; }
+
+/* the folder with the confirmations to attach: behind the line, and while an answer stands in the place of that line at the right end of it,
+   under the buttons, as the next thing to do after an answer is often to attach one; beside the buttons where those stand under the line, and
+   not while the line of the ticks that the search hides stands in that place */
+#hand-work { --ia-enter-down: 0px; }
+#hand-work:has(#hand-actions > .row > button:nth-of-type(5)) { --ia-enter-down: 8px; }
+.ia-enter-folder { display: inline-flex; align-items: center; height: 20px; vertical-align: top; }
+.ia-enter-folder > .ia-go { padding: 2px 0; font-size: 13px; line-height: 20px; }
+#hand-work:has(:is(#hand-note, #hand-pricelist-download-note)[data-said="new"]) .ia-enter-head[data-view="open"] .ia-state:has(.ia-enter-folder) { position: relative; z-index: 1; display: flex; grid-area: said; justify-self: end; margin: var(--ia-enter-down) 0 0; }
+#hand-work:has(:is(#hand-note, #hand-pricelist-download-note)[data-said="new"]) .ia-enter-head[data-view="open"] .ia-state:has(.ia-enter-folder) > .ia-icon, #hand-work:has(:is(#hand-note, #hand-pricelist-download-note)[data-said="new"]) .ia-enter-head[data-view="open"] .ia-state :has(> .ia-enter-folder) > :not(.ia-enter-folder) { display: none; }
+#hand-work:has(:is(#hand-note, #hand-pricelist-download-note)[data-said="new"]):has(.ia-enter-hidden > :not([hidden])) .ia-enter-head[data-view="open"] .ia-state:has(.ia-enter-folder) { display: none; }
+
+/* what went wrong with the folder, above the table, which then takes the height that is left */
+:has(> .ia-enter-told) { display: flex; flex-direction: column; height: 100%; }
+.ia-enter-told { flex: none; margin: 0 10px 12px; }
+.ia-enter-told + .ia-enter-frame { flex: 0 1 auto; height: auto; min-height: 0; }
+
+/* the search in the head of the work, and under the buttons the ticks that it hides, above what was copied */
+#hand-find, #hand-find > .html-container, #hand-find > .html-container > div, .ia-enter-find { display: contents; }
+#hand-work:not(:has(.is-orders)) #hand-find, #hand-work:has(.ia-enter-nothing) #hand-find, #hand-page[data-view]:not([data-view="open"]) #hand-find { display: none; }
+#hand-work:has(.ia-enter-heads.is-orders) { --ia-enter-first: 36px; }              /* the height of the field, so that the line stands clear of it */
+#hand-work:has(.ia-enter-heads.is-orders) #hand-actions > .row > button { min-width: 148px; }
+.ia-enter-search { position: relative; grid-area: find; justify-self: end; align-self: start; box-sizing: border-box; width: 100%; max-width: 250px; min-width: 0; height: 36px; }
+.ia-enter-search > .ia-icon { position: absolute; top: 10px; left: 10px; width: 16px; height: 16px; color: var(--ia-muted); pointer-events: none; }
+.ia-enter-search > input { appearance: auto; box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 7px 8px 7px 33px; font-family: inherit; font-size: 14px; line-height: 20px; color: var(--ia-ink); background: var(--ia-surface); border: 1px solid var(--ia-control); border-radius: var(--ia-radius-m); }
+.ia-enter-search > input:hover { border-color: var(--ia-muted); }
+.ia-enter-search > input:focus-visible { border-color: var(--ia-ring); outline: 2px solid transparent; box-shadow: 0 0 0 3px var(--ia-accent-tint); }
+.ia-enter-search > span { position: absolute; top: 8px; left: 35px; right: 8px; overflow: clip; font-size: 14px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; color: var(--ia-muted); pointer-events: none; }
+.ia-enter-search > input:not(:placeholder-shown) + span { opacity: 0; }
+.ia-enter-hidden { grid-area: said; align-self: start; width: 0; min-width: 100%; margin: 5px 0 0; font-size: 13px; line-height: 18px; text-align: right; color: var(--ia-attention); }
+.ia-enter-hidden > [hidden] { display: none; }
+.ia-enter-hidden .ia-go { margin: -3px 0 -3px 6px; padding: 3px 0; font-size: 13px; line-height: 18px; }
+#hand-work:has(.ia-enter-hidden > :not([hidden])) #hand-copy { margin-top: 23px; }
+
+/* the way back of the last press: behind its answer, and as a button at the handled changes while there is a press to take back, where its
+   answer then stands too (data-here, which the script writes) */
+#hand-note > .ia-enter-undo { flex: none; font-size: 13px; line-height: 20px; }
+#hand-note:has(> .ia-enter-undo) { display: flex; align-items: flex-start; gap: 14px; }
+#hand-note[data-said="attention"]:has(> .ia-enter-undo) { justify-content: space-between; }
+#hand-note > .ia-enter-undo > .ia-go { position: sticky; top: 0; margin: -2px 0; padding: 2px 0; font-size: 13px; line-height: 20px; }
+#hand-page:not([data-back]) .ia-acts:has(> [data-enter-act="undo"]) { display: none; }
+#hand-page[data-view="done"] #hand-note#hand-note[data-here="done"] { display: flex; }
+#hand-work:has(#hand-note[data-here="done"][data-said="new"]) .ia-enter-head[data-view="done"] .ia-state { display: none; }
+@media (max-width: 799.98px) {
+  #hand-work { --ia-enter-down: 8px; }
+  .ia-enter-hidden { text-align: left; }
+}
+@media (max-width: 559.98px) {
+  .is-orders .ia-enter-row:not(.is-alone) > td.ia-enter-order { display: block; }
+  .is-orders tr > td.ia-enter-text { grid-column: 3 / 6; }
+  .is-orders tr > td.ia-enter-wide { grid-column: 2 / -1; }
+  .is-orders tr > td.ia-enter-gone { grid-area: auto / 3; }
+  .is-orders tr > td.ia-enter-gone + td.ia-enter-old { grid-area: auto / 4; }
+}
 """
 
 JS = """
-  // the switch hand_helpers: the tick of an order, the search field and the proxy of "Map openen" (aid/review/order_blocks_look.py)
-  const blockSearch = { term: window.iaHandSearch || new URLSearchParams(window.location.search).get('order') || '' };
-  const blockFilter = () => {
-    const frame = document.querySelector('#hand-table .ia-blocks');
-    if (!frame) return;
-    const box = document.getElementById('hand-search');
-    if (box && box.value !== blockSearch.term) box.value = blockSearch.term;
-    const words = blockSearch.term.trim().toLowerCase().split(/\\s+/).filter(Boolean);
-    let shown = 0;
-    frame.querySelectorAll('.ia-order').forEach((order) => {
-      const wanted = words.every((word) => (order.dataset.search || '').includes(word));
-      if (order.classList.contains('ia-filtered') === wanted) order.classList.toggle('ia-filtered', !wanted);
-      if (wanted) shown += 1;
-    });
-    const none = frame.querySelector('.ia-blocks-none');
-    if (none) none.hidden = shown > 0 || frame.querySelectorAll('.ia-order').length === 0;
+  // the switch hand_helpers ("Alles per inkooporder", aid/review/order_blocks_look.py): the search over the orders, the folder of the
+  // confirmations, and the last press taken back
+  const orderSays = __ORDER_SAYS__;
+  const orderSaid = (what, text) => orderSays[what].some((words) => text.includes(words));
+  // the field keeps what was typed, as no handler draws it again; the address of the page and a link to this tab can fill it
+  const orderFind = { begun: false, asked: null, term: '', shown: 0, read: '' };
+  const orderFound = () => {
+    const field = document.getElementById('hand-search');
+    if (!field) return;
+    if (!orderFind.begun) {
+      orderFind.begun = true;
+      field.value = orderFind.asked ?? (new URLSearchParams(window.location.search).get('order') || '');
+    }
+    const orders = Array.from(document.querySelectorAll('#hand-table tbody[data-search]')), read = enterRead('#hand-table');
+    const found = () => {
+      const words = field.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+      return orders.filter((order) => words.every((word) => order.dataset.search.includes(word)));
+    };
+    let shown = found();
+    // the last order that was found is done: the search goes, or the list would say that nothing is found while the rest still waits
+    if (orders.length && !shown.length && read !== orderFind.read && orderFind.shown && orderFind.term === field.value) {
+      field.value = '';
+      shown = found();
+    }
+    Object.assign(orderFind, { term: field.value, shown: shown.length, read });
+    orders.forEach((order) => { if (order.classList.contains('ia-filtered') === shown.includes(order)) order.classList.toggle('ia-filtered'); });
+    const none = document.querySelector('#hand-table .ia-enter-none');
+    if (none && none.hidden !== (shown.length > 0)) none.hidden = shown.length > 0;
   };
-  const blockMarks = () => {
-    const frame = document.querySelector('#hand-table .ia-blocks');
-    if (!frame) return;
-    let hidden = 0;
-    frame.querySelectorAll('.ia-order').forEach((order) => {
-      const ticks = Array.from(order.querySelectorAll('input.ia-hand-tick'));
-      const on = ticks.filter((tick) => tick.checked).length;
-      if (order.classList.contains('ia-filtered')) hidden += on;
-      const head = order.querySelector('input.ia-order-tick');
-      if (head) {
-        const all = ticks.length > 0 && on === ticks.length;
-        if (head.checked !== all) head.checked = all;
-        const some = on > 0 && on < ticks.length;
-        if (head.indeterminate !== some) head.indeterminate = some;
+  const orderAsked = (text, view = 'open') => {                  // those words in the search, in the view that holds them
+    const field = document.getElementById('hand-search');
+    orderFind.asked = text;
+    if (field) field.value = text;
+    orderFind.begun = Boolean(field);            // a tab that was never open has no field yet: it takes the words when it comes
+    enterSeen(view);
+    orderSync();
+  };
+  // A press on another tab leads to what it names: this tab, with those words in the search. A price list stands under the orders of its
+  // supplier: it comes to the top of the table, also once the opened tab has read the list again.
+  const orderSought = (text, listed = false, view = 'open') => {
+    const ends = Date.now() + 5000;
+    orderAsked(text, view);
+    placeOpened('invoeren');
+    let read = null;
+    const go = () => {
+      const tick = document.querySelector('#hand-table tbody:not(.ia-filtered) input[data-group^="list:"]'), table = tick && tick.closest('.ia-enter-frame');
+      if (shownNow(tick) && enterRead('#hand-table') !== read) {
+        read = enterRead('#hand-table');
+        table.scrollTop += tick.closest('tbody').getBoundingClientRect().top - table.querySelector('thead').getBoundingClientRect().bottom;
       }
+      if (Date.now() < ends) setTimeout(go, 100);
+    };
+    if (listed) go();
+  };
+  const orderHidden = () => {                                    // the ticks that the search hides, or how many of them "Selectie wissen" cleared
+    const line = document.getElementById('hand-hidden');
+    if (!line) return;
+    const hidden = enterTicks(enterTables[0]).filter((tick) => tick.checked && tick.closest('.ia-filtered')).length;
+    const counts = { hidden, cleared: hidden ? 0 : enterHand.cleared };
+    line.querySelectorAll('[data-said]').forEach((said) => {
+      const count = counts[said.dataset.said];
+      said.querySelectorAll('[data-enter-n]').forEach((place) => { if (place.textContent !== String(count)) place.textContent = String(count); });
+      if (said.hidden !== !count) said.hidden = !count;
     });
-    const line = document.getElementById('hand-ticked-hidden');
-    const words = (frame.dataset.hidden || '').split('{n}').join(String(hidden));
-    const gone = hand.cleared ? (frame.dataset.cleared || '').split('{n}').join(String(hand.cleared)) : '';
-    const said = hidden ? words : gone;
-    if (line && line.textContent !== said) line.textContent = said;
   };
-  const blockLabels = () => {
-    const frame = document.querySelector('#hand-table .ia-blocks');
-    const undo = document.getElementById('hand-undo-last');
-    if (frame && undo && frame.dataset.undo && undo.getAttribute('data-label') !== frame.dataset.undo) {
-      undo.setAttribute('data-label', frame.dataset.undo);          // drawn by the style rule (::after), so that the page library's own text stays as it is
-      undo.setAttribute('aria-label', frame.dataset.undo);
+  const orderBack = { can: false, text: '', read: '' };
+  const orderTaken = () => {                                     // whether there is a press to take back, and the link to do so behind its answer
+    const page = document.getElementById('hand-page'), note = document.getElementById('hand-note'), prose = note && note.querySelector('.prose');
+    if (!prose) return;
+    const text = prose.textContent.trim(), read = enterRead('#hand-table');
+    if (text && (text !== orderBack.text || read !== orderBack.read)) {
+      if (orderSaid('took', text)) orderBack.can = true;
+      else if (orderSaid('back', text)) orderBack.can = false;
     }
-    const row = document.querySelector('#hand-actions > .row');
-    if (frame && undo && row && undo.parentElement !== row) row.appendChild(undo);     // after "Niet invoeren", where the buyer looks
-  };
-  // how many orders and price lists (of those the search shows) stand above the list, and at its foot how many follow below
-  const blockWords = (frame, orders) => {
-    const words = (key, n) => (frame.dataset[n === 1 ? key + 'One' : key + 'Many'] || '').split('{n}').join(String(n));
-    const lists = orders.filter((order) => (order.dataset.block || '').startsWith('list:')).length;
-    const parts = [];
-    if (orders.length - lists || !lists) parts.push(words('orders', orders.length - lists));
-    if (lists) parts.push(words('lists', lists));
-    return parts;
-  };
-  const blockBelow = () => {
-    const frame = document.querySelector('#hand-table .ia-blocks');
-    const area = frame && frame.querySelector('.ia-hand-scroll');
-    if (!area) return;
-    const shownNow = Array.from(area.querySelectorAll('.ia-order:not(.ia-filtered)'));
-    const steps = shownNow.reduce((n, order) => n + order.querySelectorAll('input.ia-hand-tick').length, 0);
-    const total = frame.querySelector('.ia-hand-total');
-    const said = [...blockWords(frame, shownNow), (frame.dataset[steps === 1 ? 'stepsOne' : 'stepsMany'] || '').split('{n}').join(String(steps))].join(', ');
-    if (total && total.textContent !== said) total.textContent = said;
-    const more = area.scrollHeight - area.scrollTop - area.clientHeight > 4;
-    const foot = area.getBoundingClientRect().bottom + 1;
-    const below = more ? shownNow.filter((order) => order.getBoundingClientRect().bottom > foot) : [];
-    const what = below.length ? blockWords(frame, below).join(frame.dataset.and || ', ') : '';
-    const line = frame.querySelector('.ia-more-below');
-    const words = !more ? '' : what ? (frame.dataset.more || '').split('{what}').join(what) : frame.dataset.moreSome || '';
-    if (line) {
-      if (line.textContent !== words) line.textContent = words;
-      if (line.hidden === Boolean(words)) line.hidden = !words;
-      line.parentElement.classList.toggle('ia-runs-on', more);
+    Object.assign(orderBack, { text, read });
+    const on = orderBack.can && Boolean(document.querySelector('.ia-enter-heads.is-orders')), link = note.querySelector(':scope > .ia-enter-undo');
+    if (page.hasAttribute('data-back') !== on) page.toggleAttribute('data-back', on);
+    const made = document.getElementById('hand-undo-link');
+    if (link && !(on && orderSaid('took', text))) link.remove();
+    else if (!link && made && on && orderSaid('took', text)) {
+      const behind = made.cloneNode(true);
+      behind.removeAttribute('id');
+      behind.hidden = false;
+      behind.className = 'ia-enter-undo ia-both';
+      note.appendChild(behind);
     }
   };
-  let blockBelowDue = false;
-  const blockBelowSoon = () => {
-    if (blockBelowDue) return;
-    blockBelowDue = true;
-    requestAnimationFrame(() => { blockBelowDue = false; blockBelow(); });
+  const orderSync = () => {
+    if (!document.querySelector('.ia-enter-heads.is-orders, #hand-page[data-back]')) return;      // the switch is off
+    orderFound();
+    enterTables.slice(0, 1).forEach(enterTicked);
+    orderHidden();
+    orderTaken();
   };
-  document.addEventListener('scroll', (event) => {
-    if (event.target instanceof Element && event.target.matches('#hand-table .ia-hand-scroll')) blockBelowSoon();
-  }, true);
-  window.addEventListener('resize', blockBelowSoon);
-  const blockSettle = () => { blockFilter(); handSync(); blockMarks(); blockLabels(); blockBelowSoon(); };
-  blockSettle();
-  new MutationObserver(blockSettle).observe(document.body, { childList: true, subtree: true });
+  Object.assign(enterActs, {
+    folder: () => {
+      const note = enterNotes[0];
+      carrierPressed('#hand-open-folder');
+      if (orderSaid('folder', note.text)) { note.old = false; enterNoted(note); }      // the same answer again, which the page does not write twice
+    },
+    undo: () => {
+      const note = document.getElementById('hand-note'), here = enterView;
+      carrierPressed('#hand-undo-last');
+      if (note) note.dataset.here = here;
+      if (here !== 'open') enterFocused('#hand-views .ia-item[data-value="' + here + '"]');
+    },
+    wipe: () => { carrierPressed('#hand-tick-none'); enterFocused('#hand-search'); setTimeout(orderSync, 60); },
+    unfind: () => {
+      const field = document.getElementById('hand-search');
+      field.value = '';
+      field.focus({ preventScroll: true });
+      orderSync();
+    },
+  });
+  orderSync();
+  new MutationObserver(orderSync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-read'] });
   document.addEventListener('input', (event) => {
-    if (event.target instanceof Element && event.target.matches('#hand-search')) {
-      blockSearch.term = event.target.value;
-      window.iaHandSearch = blockSearch.term;
-      blockSettle();
-    }
-  }, true);
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target instanceof Element && event.target.matches('#hand-search')) event.preventDefault();
+    if (event.target instanceof Element && event.target.matches('#hand-search')) orderSync();
   }, true);
   document.addEventListener('change', (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
-    if (target.matches('#hand-table input.ia-order-tick')) {
-      const ticks = Array.from(target.closest('.ia-order').querySelectorAll('input.ia-hand-tick'));
-      ticks.forEach((tick) => { tick.checked = target.checked; });
-      handMany(ticks, target.checked);
-      setTimeout(blockSettle, 0);
-    } else if (target.matches('#hand-table input.ia-hand-tick, #hand-tick-all-box, #hand-rows input')) {
-      setTimeout(blockSettle, 0);
-    }
-  }, false);
-  document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const go = target ? target.closest('a[href*="tab=invoeren"]') : null;
-    if (go) {                                    // "Naar In Exact invoeren" under the answer of a close: the tab opens, the order is searched
-      event.preventDefault();
-      blockSearch.term = new URL(go.getAttribute('href'), window.location.href).searchParams.get('order') || '';
-      window.iaHandSearch = blockSearch.term;
-      const names = ['In Exact invoeren', 'Enter in Exact'];
-      const tab = Array.from(document.querySelectorAll('[role="tab"]')).find((one) => names.some((name) => one.textContent.trim().startsWith(name)));
-      if (tab) tab.click();
-      return;
-    }
-    if (target && target.closest('#hand-table .ia-open-folder')) {
-      const proxy = document.querySelector('#hand-open-folder');
-      if (proxy) proxy.click();
-    }
+    if (event.target instanceof Element && event.target.matches('#hand-table input, #hand-rows input')) setTimeout(orderSync, 0);
   });
-"""
+  document.addEventListener('click', (event) => {
+    const go = event.target instanceof Element ? event.target.closest('a[href*="tab=invoeren"]') : null;
+    if (!go) return;                             // "Naar In Exact invoeren" under the answer of a close: this tab, with that order found
+    event.preventDefault();
+    orderSought(new URL(go.getAttribute('href'), window.location.href).searchParams.get('order') || '', false, go.dataset.enterView || 'open');
+  });
+  document.addEventListener('click', (event) => {               // a case of the start page: the page opens the tab, here its list and its order
+    const go = event.target instanceof Element ? event.target.closest('[data-enter-view] [data-ia-go]') : null;
+    const work = go && go.closest('[data-enter-view]');
+    if (work) orderAsked(work.dataset.order, work.dataset.enterView);
+  });
+""".replace("__ORDER_SAYS__", json.dumps(SAYS, ensure_ascii=False))

@@ -1,18 +1,23 @@
-"""The section "Extra functies" of the settings tab as page components (see aid/review/extras.py for the table, the needs and the values).
+"""The section "Extra functies" of the settings tab as page components (see aid/review/extras.py for the table, the needs, the values and
+the HTML of a row).
 
 It does not import the page library: build is given `gr`, the page's own handle on it, as the other sections of aid/review/page.py are.
-Every row is made from the table: a tick (gr.Checkbox) that saves at once, the number of documents read together (gr.Radio, 1 to 4) that
-saves at once, the days that do not count (gr.Textbox, one entry to a line, saved when the field is left, with the button that adds the
-Dutch public holidays), and under the tick of standard_charges its list of words and its largest amount, shown while it is on. Under each
-row stands what it needs with its live state, and a closed "?" holds the longer help. A tick saves only its own key through the page's
-write (update_settings_file keeps every other character of the file) and answers in one line under the heading; a tick whose need is
-missing is refused with the reason and what to do, and is never switched on without working. The answer of the section is one line, the
-one that the other switches of the page give.
+The functions stand in two columns under their group names. A row is made from the table: a switch (gr.Checkbox) that saves at once, and its
+short name, a press on which shows what the function does and switches nothing. The explanation of the function that is chosen stands in one
+pane beside the columns, or under its row in a narrow window: its full name and sentence, what it needs with its live state, the longer
+help, and the fields that belong to it: the number of documents read together (gr.Radio, 1 to 4), which saves at once, the days that do
+not count (gr.Textbox, one entry to a line, saved when the field is left, with the button that adds the Dutch public holidays), and for
+standard_charges its list of words and its largest amount, while it is on. All explanations are in the page; aid/review/view_extras.py
+lays them out and its script keeps which one is chosen, so that the server is asked nothing.
 
-At the top stands the block "Aanbevolen voor de start": the advised functions (extras.ADVISED) that are off, and one button that turns
-them on in one save, with what did not go on and why, and beside its answer the button that turns exactly those off again while the page
-stays open. Each advised row carries the chip "Aanbevolen" (the class ia-advised). Under the safe mode stands the button that says what
-it would have changed (aid/safety_check.py), which runs only on its press, in the page's queue.
+A switch saves only its own key through the page's write (update_settings_file keeps every other character of the file) and answers in one
+line at the foot of the pane, which carries the setting it is about (ia-of-<setting>) and shows with that function alone; a switch whose
+need is missing is refused with the reason and what to do, and is never turned on without working.
+
+The head says how the advised functions stand (extras.ADVISED, a star in the list) and holds one button that turns on, in one save, those
+that are off. What did not go on and why, and what still lacks something, comes in the pane; then the button that turns exactly
+those off again takes its place while the page stays open. With the safe mode stands the button that says what it would have changed
+(aid/safety_check.py), which runs only on its press, in the page's queue.
 
 The rows come from extras.present(): a row whose setting the class Settings does not have is not made. build returns the section's tab and
 the events whose saves change the state word of the rail (the page reads the rail again after them).
@@ -23,7 +28,10 @@ from html import escape
 
 from aid.review import extras
 from aid.review.i18n import STRINGS
+from aid.review.layout import both
 from aid.settings import Settings
+
+COLUMNS = (("read", "compare"), ("decide", "messages", "exact", "warn"))        # the groups of the two columns
 
 
 def build(gr, app, language, settings_tab, read: Callable, write: Callable, ticker=None) -> tuple:
@@ -51,68 +59,92 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             return str(value)
         return extras.shown_lines(settings)
 
-    def need_html(extra: extras.Extra, settings: Settings, language_now: str, facts: extras.Facts) -> str:
-        return extras.need_html(extras.need(extra, settings, facts), extra, STRINGS[language_now])
+    def need_html(extra: extras.Extra, settings: Settings, facts: extras.Facts) -> str:
+        return extras.need_html(extras.need(extra, settings, facts), extra)
 
-    def toned(text: str, ok: bool):
-        classes = ["answer", "ia-answer", f"tone-{'done' if ok else 'problem'}"]
-        return gr.update(value=text, elem_classes=classes)
+    def toned(text: str, ok: bool | None, about: str = "", more: tuple = ()):
+        """An answer with its tone, that of information for ok None; about a function, by its setting, the answer shows with that one alone.
+        `more` holds the classes of an answer whose parts have a tone of their own (ia-went, ia-lacks: aid/review/view_extras.py)."""
+        tone = "info" if ok is None else "done" if ok else "problem"
+        return gr.update(value=text, elem_classes=["answer", "ia-answer", f"tone-{tone}", *([f"ia-of-{about}"] if about else []), *more])
+
+    def drawn(value: str, **more):
+        """A part of the page that is the section's own HTML, without the frame of the page library."""
+        return gr.HTML(value, apply_default_css=False, container=False, padding=False, js_on_load=None, **more)
+
+    def two(key: str) -> str:
+        """A fixed text in both languages, of which the page shows its own."""
+        return f'<span class="ia-both">{both(key)}</span>'
+
+    def row(extra: extras.Extra) -> None:
+        """One function: its row in the list, and its explanation with what belongs to it."""
+        nonlocal holiday_button, trial_button, trial_answer
+        name = extra.setting
+        label, sentence = first[f"extra:{name}:label"], first[f"extra:{name}:sentence"]
+        with gr.Column(elem_classes=["ia-extra"], min_width=0):
+            with gr.Row(elem_classes=["ia-extra-row"]):
+                if extra.kind == "tick":             # its own label and sentence are for a screen reader
+                    controls[name] = gr.Checkbox(value=False, label=label, info=sentence, elem_classes=["ia-tick", "ia-switch"], min_width=0,
+                                                 elem_id=f"extra-{name}")
+                drawn(extras.name_html(extra, name in starred), elem_classes=["ia-extra-named"])
+            with gr.Column(elem_classes=["ia-extra-about", "ia-fields"], elem_id=f"extra-about-{name}", min_width=0):
+                drawn(extras.about_html(extra))
+                needs[name] = drawn("", elem_id=f"extra-need-{name}")
+                drawn(extras.help_html(extra))
+                if extra.kind == "number":
+                    controls[name] = gr.Radio(choices=[str(n) for n in range(extras.PARALLEL[0], extras.PARALLEL[1] + 1)], value=str(extras.PARALLEL[0]),
+                                              label=label, info=sentence, elem_classes=["ia-seg"], min_width=0, elem_id=f"extra-{name}")
+                elif extra.kind == "lines":
+                    controls[name] = gr.Textbox(label=label, info=first["extra_days_info"], placeholder="25-12-2026", lines=4, max_lines=8,
+                                                min_width=0, elem_id=f"extra-{name}")
+                    holiday_button = gr.Button(first["extra_holidays_button"], elem_id="extra-holidays")
+                if name == "safety_mode":
+                    trial_button = gr.Button(first["safety_trial_button"], elem_id="safety-trial")
+                    trial_answer = gr.Markdown("", elem_id="safety-trial-answer", elem_classes=["answer"])
+                if sub := extras.under_present(extra):
+                    with gr.Column(visible=False, elem_classes=["ia-extra-under"], elem_id=f"extra-under-{name}", min_width=0) as column:
+                        parts = {}
+                        for part in sub:
+                            words = part.endswith("_words")
+                            parts[part] = gr.Textbox(label=first["extra_words_label" if words else "extra_max_label"], lines=5 if words else 1,
+                                                     max_lines=8 if words else 1, min_width=0, elem_id=f"extra-{part}")
+                        unders[name] = (column, parts)
 
     with gr.Tab(first["settings_section:extras"], id="extras") as tab:
-        intro = gr.Markdown(first["extra_intro"], elem_id="extras-intro", elem_classes=["ia-extras-intro"])
-        with gr.Column(elem_id="advised-block", elem_classes=["ia-advised-block"]):
-            advised_title = gr.Markdown(f"### {first['advised_title']}", elem_classes=["ia-compact-head", "ia-extra-head"])
-            advised_list = gr.Markdown("", elem_id="advised-list", elem_classes=["ia-advised-list"])
-            advised_safety = gr.Markdown(first["advised_safety"], elem_classes=["ia-advised-line"], visible=False)
-            with gr.Row():
-                advised_button = gr.Button(first["advised_button_one"], elem_id="advised-button", scale=0, visible=False)
-                back_button = gr.Button(first["advised_put_back"], elem_id="advised-back", scale=0, visible=False)
-            advised_answer = gr.Markdown("", elem_id="advised-answer", elem_classes=["answer"])
-            advised_unchanged = gr.Markdown(first["advised_unchanged"], elem_classes=["ia-advised-line"], visible=False)
-            put_on = gr.State([])
-        note = gr.Markdown("", elem_id="extras-note", elem_classes=["answer"])
-        chipped = {extra.setting for extra in extras.advised(facts_now())}
-        with gr.Column(elem_id="extras-rows"):
-            for group in extras.GROUPS:
-                members = [extra for extra in rows if extra.group == group]
-                if not members:
-                    continue
-                heads[group] = gr.Markdown(f"### {first[f'extra_group:{group}']}", elem_classes=["ia-compact-head", "ia-extra-head"])
-                for extra in members:
-                    label, sentence = first[f"extra:{extra.setting}:label"], first[f"extra:{extra.setting}:sentence"]
-                    classes = ["ia-row", "ia-check-row", "ia-extra-row", *(["ia-advised"] if extra.setting in chipped else [])]
-                    if extra.kind == "tick":
-                        controls[extra.setting] = gr.Checkbox(value=False, label=label, info=sentence, elem_classes=classes,
-                                                              elem_id=f"extra-{extra.setting}")
-                    elif extra.kind == "number":
-                        controls[extra.setting] = gr.Radio(choices=[str(n) for n in range(extras.PARALLEL[0], extras.PARALLEL[1] + 1)],
-                                                           value=str(extras.PARALLEL[0]), label=label, info=sentence,
-                                                           elem_classes=["ia-row", "ia-extra-row"], elem_id=f"extra-{extra.setting}")
-                    else:
-                        controls[extra.setting] = gr.Textbox(label=label, info=f"{sentence} {first['extra_days_info']}", lines=4, max_lines=8,
-                                                             elem_classes=["ia-row", "ia-extra-row"], elem_id=f"extra-{extra.setting}")
-                        holiday_button = gr.Button(first["extra_holidays_button"], size="sm", elem_id="extra-holidays", elem_classes=["ia-extra-button"])
-                    needs[extra.setting] = gr.HTML("", elem_classes=["ia-need-block"], apply_default_css=False, container=False, padding=False,
-                                                   js_on_load=None, elem_id=f"extra-need-{extra.setting}")
-                    gr.HTML(extras.help_fold_html(extra.setting), elem_classes=["ia-more-block"], apply_default_css=False, container=False,
-                            padding=False, js_on_load=None)
-                    if extra.setting == "safety_mode":
-                        trial_button = gr.Button(first["safety_trial_button"], size="sm", elem_id="safety-trial", elem_classes=["ia-extra-button"])
-                        trial_answer = gr.Markdown("", elem_id="safety-trial-answer", elem_classes=["answer"])
-                    if sub := extras.under_present(extra):
-                        with gr.Column(visible=False, elem_classes=["ia-extra-under"], elem_id=f"extra-under-{extra.setting}") as column:
-                            parts = {}
-                            for name in sub:
-                                kind_words = name.endswith("_words")
-                                parts[name] = gr.Textbox(label=first["extra_words_label" if kind_words else "extra_max_label"],
-                                                         lines=3 if kind_words else 1, max_lines=8 if kind_words else 1,
-                                                         elem_classes=["ia-row", "ia-extra-row"], elem_id=f"extra-{name}")
-                            unders[extra.setting] = (column, parts)
+        with gr.Row(elem_id="extras-head", elem_classes=["ia-head"]):
+            with gr.Column(scale=1, min_width=0, elem_classes=["ia-head-text"]):
+                drawn(f'<h2 class="ia-both">{both("settings_section:extras")}</h2>')
+                with gr.Row(elem_classes=["ia-extras-line"]):
+                    intro = gr.Markdown(two("extra_intro"), elem_id="extras-intro")
+                    advised_unchanged = gr.Markdown(two("advised_unchanged"))
+                with gr.Row(elem_id="extras-advised", elem_classes=["ia-extras-line"]):
+                    drawn(f'<span class="ia-extra-star">{extras.STAR}</span>')
+                    advised_title = gr.Markdown(two("advised_title"))
+                    advised_list = gr.Markdown("", elem_id="advised-list")
+                    advised_safety = gr.Markdown(two("advised_safety"), visible=False)
+            with gr.Row(elem_classes=["ia-acts"]):
+                advised_button = gr.Button(first["advised_button_one"], elem_id="advised-button", visible=False)
+                back_button = gr.Button(first["advised_put_back"], elem_id="advised-back", visible=False)
+        put_on = gr.State([])
+        starred = {extra.setting for extra in extras.advised(facts_now())}
+        with gr.Column(elem_id="extras-rows", min_width=0):
+            for groups in COLUMNS:
+                with gr.Column(elem_classes=["ia-extra-side"], min_width=0):
+                    for group in groups:
+                        members = [extra for extra in rows if extra.group == group]
+                        if members:
+                            heads[group] = gr.Markdown(f"### {two(f'extra_group:{group}')}", elem_classes=["ia-extra-head"])
+                        for extra in members:
+                            row(extra)
+            with gr.Column(elem_id="extras-pane", min_width=0):          # the hint while nothing is chosen, and the answers
+                advised_answer = gr.Markdown("", elem_id="advised-answer", elem_classes=["answer"])
+                drawn(extras.hint_html(), elem_id="extras-hint")
+                note = gr.Markdown("", elem_id="extras-note", elem_classes=["answer"])
 
     # --- reading what the file holds ---
 
-    def sub_value(settings: Settings, name: str) -> str:
-        return extras.words_text(settings, name) if name.endswith("_words") else extras.amount_text(settings, name)
+    def sub_value(settings: Settings, name: str, language_now: str) -> str:
+        return extras.words_text(settings, name) if name.endswith("_words") else extras.amount_text(settings, name, language_now)
 
     def extras_opened(language_now: str) -> tuple:
         """The section chosen, or the page loaded: every control as the file holds it (the settings in use while the file cannot be read),
@@ -124,8 +156,8 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
         for extra in rows:
             if extra.setting in unders:
                 out += [gr.update(visible=bool(getattr(settings, extra.setting)))]
-                out += [sub_value(settings, name) for name in unders[extra.setting][1]]
-        return (*out, *[need_html(extra, settings, language_now, facts) for extra in rows])
+                out += [sub_value(settings, name, language_now) for name in unders[extra.setting][1]]
+        return (*out, *[need_html(extra, settings, facts) for extra in rows])
 
     watched = [controls[extra.setting] for extra in rows]
     under_outputs = []
@@ -138,12 +170,12 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
         """What each row needs, with its live state, read again from the file and this PC (the timer, the language switch)."""
         settings, _ = read(STRINGS[language_now])
         facts = facts_now()
-        return tuple(need_html(extra, settings, language_now, facts) for extra in rows)
+        return tuple(need_html(extra, settings, facts) for extra in rows)
 
     # --- saving ---
 
-    def refused_note(strings: dict, refused: str | None):
-        return toned(refused or strings["extra_refused_unreadable"], False)
+    def refused_note(strings: dict, refused: str | None, about: str = ""):
+        return toned(refused or strings["extra_refused_unreadable"], False, about)
 
     def make_tick(extra: extras.Extra):
         under = extra.setting in unders
@@ -156,20 +188,20 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             current = shown_value(extra, before)
             facts = facts_now()
             if line is not None:
-                out = (current, toned(line, False), need_html(extra, before, language_now, facts), gr.update())
+                out = (current, toned(line, False, extra.setting), need_html(extra, before, facts), gr.update())
             elif value and extras.need(extra, before, facts).refuses:
                 why = strings[extras.refusal_key(extra, extras.need(extra, before, facts))]
-                out = (False, toned(why, False), need_html(extra, before, language_now, facts), gr.update())
+                out = (False, toned(why, False, extra.setting), need_html(extra, before, facts), gr.update())
             else:
                 saved, refused, _ = write(lambda held: extras.tick_values(extra, value), strings)
                 if saved is None:
-                    out = (current, refused_note(strings, refused), need_html(extra, before, language_now, facts), gr.update())
+                    out = (current, refused_note(strings, refused, extra.setting), need_html(extra, before, facts), gr.update())
                 else:
                     words = strings["extra_saved"]
                     idle = extras.IDLE_WITHOUT.get(extra.setting)
                     if idle and not value and getattr(saved, idle, False):
                         words = f"{words} {strings[f'extra_idle:{idle}']}"
-                    out = (bool(getattr(saved, extra.setting)), toned(words, True), need_html(extra, saved, language_now, facts),
+                    out = (bool(getattr(saved, extra.setting)), toned(words, True, extra.setting), need_html(extra, saved, facts),
                            gr.update(visible=bool(getattr(saved, extra.setting))))
             return out if under else out[:3]
         return extra_tick_saved
@@ -182,14 +214,14 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             current = shown_value(extra, before)
             facts = facts_now()
             if line is not None:
-                return current, toned(line, False), need_html(extra, before, language_now, facts)
+                return current, toned(line, False, extra.setting), need_html(extra, before, facts)
             values, why = extras.number_values(extra, value)
             if why:
-                return current, toned(strings[why], False), need_html(extra, before, language_now, facts)
+                return current, toned(strings[why], False, extra.setting), need_html(extra, before, facts)
             saved, refused, _ = write(lambda held: values, strings)
             if saved is None:
-                return current, refused_note(strings, refused), need_html(extra, before, language_now, facts)
-            return shown_value(extra, saved), toned(strings["extra_saved"], True), need_html(extra, saved, language_now, facts)
+                return current, refused_note(strings, refused, extra.setting), need_html(extra, before, facts)
+            return shown_value(extra, saved), toned(strings["extra_saved"], True, extra.setting), need_html(extra, saved, facts)
         return extra_number_saved
 
     def make_lines(extra: extras.Extra):
@@ -199,14 +231,14 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             strings = STRINGS[language_now]
             before, line = read(strings)
             if line is not None:
-                return text, toned(line, False)
+                return text, toned(line, False, extra.setting)
             held = extras.lines_values(extra.setting, text)
             if held[extra.setting] == list(getattr(before, extra.setting) or []):
                 return gr.update(), gr.update()
             saved, refused, _ = write(lambda state: held, strings)
             if saved is None:
-                return text, refused_note(strings, refused)
-            return shown_value(extra, saved), toned(strings["extra_saved"], True)
+                return text, refused_note(strings, refused, extra.setting)
+            return shown_value(extra, saved), toned(strings["extra_saved"], True, extra.setting)
         return extra_lines_saved
 
     def make_sub(extra: extras.Extra, name: str):
@@ -215,7 +247,7 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             strings = STRINGS[language_now]
             before, line = read(strings)
             if line is not None:
-                return text, toned(line, False)
+                return text, toned(line, False, extra.setting)
             if name.endswith("_words"):
                 values, why = extras.lines_values(name, text), None
                 if values[name] == list(getattr(before, name) or []):
@@ -223,29 +255,31 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             else:
                 values, why = extras.amount_values(name, text)
                 if why:
-                    return text, toned(strings[why], False)
+                    return text, toned(strings[why], False, extra.setting)
                 if values[name] == (None if getattr(before, name) in (None, "") else str(getattr(before, name))):
                     return gr.update(), gr.update()
             saved, refused, _ = write(lambda held: values, strings)
             if saved is None:
-                return text, refused_note(strings, refused)
-            return sub_value(saved, name), toned(strings["extra_saved"], True)
+                return text, refused_note(strings, refused, extra.setting)
+            return sub_value(saved, name, language_now), toned(strings["extra_saved"], True, extra.setting)
         return extra_sub_saved
 
-    # --- the block of the advised functions ---
+    # --- the advised functions, in the head ---
 
     def short(strings: dict, names: list) -> str:
         return ", ".join(strings[f"extra:{name}:short"] for name in names)
 
     def advised_shown(language_now: str) -> tuple:
-        """The block as the file stands: the advised functions that are off, the button with their number, or the one line that all are on."""
+        """The line of the advised functions as the file stands: how many are off, or which when it is a few, and the button that turns them on,
+        filled while most of them are off; or that all are on. What the assistant never does stands there always."""
         strings = STRINGS[language_now]
         settings, _ = read(strings)
-        off = [extra.setting for extra in extras.advised_off(settings, facts_now())]
-        shown = strings["advised_off"].format(names=short(strings, off)) if off else strings["advised_all_on"]
+        facts = facts_now()
+        off = [extra.setting for extra in extras.advised_off(settings, facts)]
         words = strings["advised_button_one"] if len(off) == 1 else strings["advised_button_many"].format(n=len(off))
-        return (shown, gr.update(value=words, visible=bool(off)), gr.update(value=strings["advised_safety"], visible="safety_mode" in off),
-                gr.update(value=strings["advised_unchanged"], visible=bool(off)), gr.update(value=f"### {strings['advised_title']}", visible=bool(off)))
+        return (extras.advised_words(off, len(extras.advised(facts))),
+                gr.update(value=words, visible=bool(off), variant="primary" if len(off) > extras.NAMED else "secondary"),
+                gr.update(value=two("advised_safety"), visible="safety_mode" in off), two("advised_unchanged"), two("advised_title"))
 
     def advised_pressed(held_on: list, language_now: str) -> tuple:
         """The one press: every advised function that is off, and whose need does not refuse it, in one save of those keys alone."""
@@ -270,11 +304,16 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
         saved, refused, _ = write(values, strings)
         if saved is None:
             return refused_note(strings, refused), held_on or []
-        words = [strings["advised_on"].format(names=short(strings, went))] if went else []
+        words = []
+        if went:
+            many = len(went) > extras.NAMED
+            words.append(strings["advised_on_many"].format(n=len(went)) if many else strings["advised_on"].format(names=short(strings, went)))
         words += [strings["advised_not"].format(name=strings[f"extra:{name}:short"], why=why) for name, why in refused_rows]
-        if any(extras.need(extra, saved, facts).state == "partly" for extra in extras.present() if extra.setting in went):
-            words.append(strings["advised_partly"])
-        return toned(" ".join(words), not refused_rows), list(dict.fromkeys([*(held_on or []), *went]))
+        lacking = [extra.setting for extra in extras.present() if extra.setting in went and extras.need(extra, saved, facts).state == "partly"]
+        if lacking:
+            words.append(strings["advised_partly"].format(names=short(strings, lacking)))
+        parts = (*(("ia-went",) if went else ()), *(("ia-lacks",) if lacking else ()))
+        return toned("\n\n".join(words), not refused_rows, more=parts), list(dict.fromkeys([*(held_on or []), *went]))
 
     def advised_put_back(held_on: list, language_now: str) -> tuple:
         """"Zet ze weer uit": the functions that the press turned on and that are on still, in one save, each counted once."""
@@ -327,12 +366,12 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             strings = STRINGS[language_now]
             before, line = read(strings)
             if line is not None:
-                return text, toned(line, False)
+                return text, toned(line, False, "non_working_days")
             added = extras.with_holidays(text, date.today())
             saved, refused, _ = write(lambda held: extras.lines_values("non_working_days", added), strings)
             if saved is None:
-                return added, refused_note(strings, refused)
-            return extras.shown_lines(saved), toned(f"{strings['extra_holidays_added']} {strings['extra_holidays_note']}", True)
+                return added, refused_note(strings, refused, "non_working_days")
+            return extras.shown_lines(saved), toned(f"{strings['extra_holidays_added']} {strings['extra_holidays_note']}", True, "non_working_days")
 
         saves.append(holiday_button.click(extras_holidays_saved, inputs=[days, language], outputs=[days, note], show_progress="hidden"))
 
@@ -348,9 +387,9 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             """The button under the safe mode: first the line to wait, then the one sentence of the trial (it changes nothing)."""
             from aid import safety_check
             strings = STRINGS[language_now]
-            yield toned(strings["safety_trial_wait"], True)
+            yield toned(strings["safety_trial_wait"], None)
             settings, line = read(strings)
-            yield toned(line, False) if line is not None else toned(escape(safety_check.page_sentence(settings, language_now)), True)
+            yield toned(line, False) if line is not None else toned(escape(safety_check.page_sentence(settings, language_now)), None)
 
         trial_button.click(safety_trial, inputs=language, outputs=trial_answer, show_progress="hidden", trigger_mode="once")
 
@@ -367,13 +406,11 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
     def extras_relabelled(language_now: str) -> tuple:
         """The language switch: the texts of the section in the language, the answer emptied."""
         strings = STRINGS[language_now]
-        out = [strings["extra_intro"], ""]
-        out += [f"### {strings[f'extra_group:{group}']}" for group in heads]
+        out = [two("extra_intro"), ""]
+        out += [f"### {two(f'extra_group:{group}')}" for group in heads]
         for extra in rows:
-            label, sentence = strings[f"extra:{extra.setting}:label"], strings[f"extra:{extra.setting}:sentence"]
-            if extra.kind == "lines":
-                sentence = f"{sentence} {strings['extra_days_info']}"
-            out.append(gr.update(label=label, info=sentence))
+            info = strings["extra_days_info" if extra.kind == "lines" else f"extra:{extra.setting}:sentence"]
+            out.append(gr.update(label=strings[f"extra:{extra.setting}:label"], info=info))
         for extra in rows:
             for name in unders.get(extra.setting, (None, {}))[1]:
                 out.append(gr.update(label=strings["extra_words_label" if name.endswith("_words") else "extra_max_label"]))
@@ -393,6 +430,7 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
     if trial_button is not None:
         relabel_outputs += [trial_button, trial_answer]
     language.change(extras_relabelled, inputs=language, outputs=relabel_outputs, show_progress="hidden", queue=False)
+
     def extras_tab_labelled(language_now: str) -> dict:
         """The language switch: the label of the section."""
         return gr.update(label=STRINGS[language_now]["settings_section:extras"])

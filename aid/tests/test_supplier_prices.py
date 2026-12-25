@@ -599,3 +599,25 @@ def test_a_converted_amount_of_the_last_row_never_lands_in_a_task(tmp_path, monk
     checks = demo(tmp_path)(f, "en")[2]["checks"]
     got = {v["code"]: (v["amount"], v["currency"], v["basis"]) for v in checks.values() if v["kind"] == "new"}
     assert got == {"AX-98": ("28.50", "EUR", "10"), "AX-99": ("7.25", "GBP", "100")}
+
+
+def test_the_view_says_of_each_row_what_can_be_ticked(tmp_path):
+    """The view keeps beside its table, row by row and in the same order, what the page needs to draw a tick box in it: the group of the
+    row, the article or the task that the box chooses, and its place in the list. Each price to be changed and each task stands in one
+    row only, and a task that is on the list already stands in none."""
+    show = demo(tmp_path)
+    f = tmp_path / "list.csv"
+    f.write_text("SKU;Price\nAX-12;104\nAX-99;7\n;8\n", encoding="utf-8")
+    table, note, view = show(f, "nl")
+    rows = {row[0].split(" / ")[0]: about for row, about in zip(table["data"], view["rows"], strict=True)}
+    assert rows["E11"] == {"group": "up", "pick": "E11", "task": "", "place": rows["E11"]["place"], "advisory": False, "paired": False,
+                           "price": "", "how": []}                               # a price that stands on the list as it is compared
+    assert table["data"][0][-1].endswith(" · " + rows["E11"]["place"]) and rows["E11"]["place"]
+    assert (rows["AX-99"]["group"], rows["AX-99"]["pick"]) == ("new", "") and rows["E12"]["pick"] == ""
+    assert [row["pick"] for row in view["rows"] if row["pick"]] == list(view["eligible"])
+    assert sorted(row["task"] for row in view["rows"] if row["task"]) == sorted(view["checks"]) and view["checks"]
+    said = " ".join([*view["notices"], *view["facts"]])
+    assert all(line in note for line in (*view["notices"], *view["facts"])) and said
+    r.prepare(f, tmp_path, view, [], list(view["checks"]), False, now, "nl")
+    again = show(f, "nl")[2]
+    assert [row["group"] for row in again["rows"]] == [row["group"] for row in view["rows"]] and not any(row["task"] for row in again["rows"])

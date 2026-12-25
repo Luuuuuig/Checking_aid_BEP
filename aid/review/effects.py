@@ -8,10 +8,11 @@ cannot differ; a test holds them equal on every point of the made-up set. The on
 (freight, packing; the setting standard_charges, aid/charges.py): "confirm" on it adds a new line, and only the close can say which (its
 charges_now), so its answer is given to the functions here as `added`: the id of the flag -> (its description, its amount).
 
-sentences gives, for each review item, the line of each choice in both languages: which row comes on the list "In Exact invoeren" (with
-the exact price when the comparison rounded it, and the article price when the tick is on), that nothing is prepared and the buyer enters
-it himself, that "Houden" changes nothing and the supplier is not told, that a point of the whole case means the same for both, and that
-an order above the limit asks the approver again. approval_needed says whether the banner about it shows: only when a choice that is
+parts decides, for each review item, what each choice does, sentences says it in whole sentences and short in the few words that the page
+shows under the choice: which row comes on the list "In Exact invoeren" (with the exact price when the comparison rounded it, and the
+article price when the tick is on), that nothing is prepared and the buyer enters it himself, that "Houden" changes nothing and the
+supplier is not told, that a point of the whole case means the same for both, and that an order above the limit asks the approver again.
+approval_needed says whether the banner about it shows: only when a choice that is
 made would cause it. Display only; nothing here writes or sends."""
 from typing import NamedTuple
 
@@ -74,74 +75,92 @@ def _value(value: str, kind: str, language: str) -> str:
     return value.replace(".", "," if language == "nl" else ".")
 
 
+Part = tuple[str, dict[str, str]]                # a text of aid/review/i18n.py by its key, and its values
+
+
 def sentences(data: CaseData, item_id: str, strings: dict[str, str], language: str, approver: str | None, above: bool,
               added: dict[str, tuple[str, str]] | None = None, situation: Situation = Situation()) -> dict[str, str]:
     """The line of each choice on an item, by "confirm", "confirm+article", "keep", "unresolved" and "ask" (the last only what to say
     before the page's own words on where the question goes; with its own question out, instead of them); empty for an item the data
     does not hold. `added` are the new lines of the standard charges, `situation` what holds of the point besides its finding."""
+    found = parts(data, item_id, strings, language, approver, above, added, situation)
+    return {choice: " ".join(strings[key].format(**values).strip() for key, values in said) for choice, said in found.items()}
+
+
+def short(data: CaseData, item_id: str, strings: dict[str, str], language: str, approver: str | None, above: bool,
+          added: dict[str, tuple[str, str]] | None = None, situation: Situation = Situation()) -> dict[str, str]:
+    """The same in the few words that stand under the choice (short_text), of which the sentences are the title. That the approver is
+    asked again is no part of them: the foot of the panel says it, once for the case. Nor is the price of the article: the tick that asks
+    for it stands right under them."""
+    found = parts(data, item_id, strings, language, approver, above, added, situation)
+    return {choice: " ".join(short_text(strings, key, **values) for key, values in said if key not in ("effect_reapproval", "effect_article")) for choice, said in found.items()}
+
+
+def short_text(strings: dict[str, str], key: str, **values: str) -> str:
+    """A sentence in few words: the text of its key with "_short" behind it, or its own where that is short enough."""
+    return strings.get(f"{key}_short", strings[key]).format(**values).strip()
+
+
+def parts(data: CaseData, item_id: str, strings: dict[str, str], language: str, approver: str | None, above: bool,
+          added: dict[str, tuple[str, str]] | None = None, situation: Situation = Situation()) -> dict[str, list[Part]]:
+    """What each choice on an item does, the texts that say it with their values, from which sentences and short make their words."""
     found = data.items.get(item_id)
     if found is None:
         return {}
     finding = found[1]
     kind = confirm_kind(finding)
-    out = {}
+    out: dict[str, list[Part]] = {}
     out_since = situation.line_out
-    waits = strings["effect_question_out"].format(day=out_since) if out_since else ""
+    waits = [("effect_question_out", {"day": out_since})] if out_since else []
     if situation.own_out:
-        out["ask"] = strings["effect_covered" if situation.covered else "effect_asked_out"].format(day=situation.own_out)
+        out["ask"] = [("effect_covered" if situation.covered else "effect_asked_out", {"day": situation.own_out})]
     elif out_since:
-        out["ask"] = strings["done_open_since"].format(day=out_since)
+        out["ask"] = [("done_open_since", {"day": out_since})]
     left = found[0].reason.startswith((ROW_NOT_READ, LINE_CHANGED, LINE_UNJUDGED))       # the safe mode: a row or a sentence, no value
     if left and confirm_kind(finding) is None and _added(finding, added) is None and not names_another_order(data.result.actions):
-        out["confirm"] = out["confirm+article"] = out["keep"] = strings["effect_line_left"]
-        out["unresolved"] = ""
+        out["confirm"] = out["confirm+article"] = out["keep"] = [("effect_line_left", {})]
+        out["unresolved"] = []
         return out
     if finding is None:
-        same = strings[f"effect_resend_{situation.resend}"] if situation.resend else strings["effect_same"]
+        same = [(f"effect_resend_{situation.resend}" if situation.resend else "effect_same", {})]
         out["confirm"] = out["confirm+article"] = out["keep"] = same
-        out["unresolved"] = same if situation.resend else ""
+        out["unresolved"] = same if situation.resend else []
         return out
     po_value = getattr(finding, "po_value", None)
     old = _value(po_value.value, WRITES.get(finding.field, ""), language) if po_value is not None and po_value.value else ""
-    if waits:
-        out["keep"] = " ".join([strings["effect_keep_out"].format(old=old) if old else strings["effect_keep_out_plain"], waits])
-    else:
-        out["keep"] = strings["effect_keep_old"].format(old=old) if old else strings["effect_keep"]
-    ask = strings["effect_reapproval"].format(approver=approver or strings["effect_approver"]) if above else ""
+    keep = ("effect_keep_out" if old else "effect_keep_out_plain") if waits else "effect_keep_old" if old else "effect_keep"
+    out["keep"] = [(keep, {"old": old} if old else {}), *waits]
+    ask = [("effect_reapproval", {"approver": approver or strings["effect_approver"]})] if above else []
     line = _added(finding, added)
     if names_another_order(data.result.actions):
-        out["confirm"] = out["confirm+article"] = strings["effect_other_order"]
+        out["confirm"] = out["confirm+article"] = [("effect_other_order", {})]
     elif line is not None:
-        out["confirm"] = out["confirm+article"] = (strings["effect_confirm_line"].format(
-            description=line[0], amount=_value(line[1], "po_line_add", language)) + ask).strip()
+        out["confirm"] = out["confirm+article"] = [
+            ("effect_confirm_line", {"description": line[0], "amount": _value(line[1], "po_line_add", language)}), *ask]
     elif kind is None:
-        nothing = " ".join([strings["effect_confirm_nothing_out"], waits]) if waits else strings["effect_confirm_nothing"]
-        out["confirm"] = out["confirm+article"] = nothing
+        out["confirm"] = out["confirm+article"] = [("effect_confirm_nothing_out" if waits else "effect_confirm_nothing", {}), *waits]
     else:
         new = finding.doc_value.value
         if kind == "po_line_price":
             new = size_facts.exact_price_of(data, finding) or new
-        row = strings["effect_confirm_row"].format(kind=strings[f"other_field:{kind}"].lower(), line=finding.po_line_ids[0],
-                                                   old=_value(finding.po_value.value, kind, language) if finding.po_value and finding.po_value.value else "-",
-                                                   new=_value(new, kind, language))
-        article = strings["effect_article"] if kind == "po_line_price" else ""
-        out["confirm"] = " ".join(part for part in (f"{row}{ask}".strip(), waits) if part)
-        out["confirm+article"] = " ".join(part for part in (f"{row} {article}{ask}".replace("  ", " ").strip(), waits) if part) if article else out["confirm"]
-    out["unresolved"] = ""
-    return _listed(out, finding, kind, strings, situation)
+        row = ("effect_confirm_row", {"kind": strings[f"other_field:{kind}"].lower(), "line": finding.po_line_ids[0], "new": _value(new, kind, language),
+                                      "old": _value(finding.po_value.value, kind, language) if finding.po_value and finding.po_value.value else "-"})
+        out["confirm"] = [row, *ask, *waits]
+        out["confirm+article"] = [row, ("effect_article", {}), *ask, *waits] if kind == "po_line_price" else out["confirm"]
+    out["unresolved"] = []
+    return _listed(out, kind, situation)
 
 
-def _listed(out: dict[str, str], finding, kind: str | None, strings: dict[str, str], situation: Situation) -> dict[str, str]:
+def _listed(out: dict[str, list[Part]], kind: str | None, situation: Situation) -> dict[str, list[Part]]:
     """With a row of the point on the list already, each choice says so: the close does not put it there again, and the page takes
     nothing off by itself."""
     kinds = situation.open or situation.entered
     if not kinds:
         return out
-    said = strings["effect_listed_open" if situation.open else "effect_listed_entered"]
+    said = [("effect_listed_open" if situation.open else "effect_listed_entered", {})]
     out["keep"] = out["unresolved"] = said
-    out["ask"] = " ".join(part for part in (said, out.get("ask", "")) if part)
+    out["ask"] = [*said, *out.get("ask", [])]
     if kind is not None and kind in kinds:
         out["confirm"] = said
-        article = strings["effect_article"] if kind == "po_line_price" and "article_price" not in kinds else ""
-        out["confirm+article"] = f"{said} {article}".strip()
+        out["confirm+article"] = [*said, *([("effect_article", {})] if kind == "po_line_price" and "article_price" not in kinds else [])]
     return out

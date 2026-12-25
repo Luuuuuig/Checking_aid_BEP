@@ -1,6 +1,6 @@
-"""The block "Klaar voor gebruik?" at the top of "Stand van de assistent", without the page library, so that it is tested on its own
-(aid/tests/test_ready.py). It tells whoever sets the assistant up what is done and what is not, in lines, each with a state and the place
-of the settings tab where it is done: the addresses of the buyer and of the approver (an address on example.com or example.org is not done),
+""""Klaar voor gebruik" of "Stand van de assistent", without the page library, so that it is tested on its own
+(aid/tests/test_ready.py): one row with the number of things that are still to do, and the page that it opens. It tells whoever sets the
+assistant up what is done and what is not, in lines, each with a state and the place of the settings tab where it is done: the addresses of the buyer and of the approver (an address on example.com or example.org is not done),
 the authorization limit (by its state, never its amount), the mailbox, how messages leave, how documents are read (in words what still stops
 it), the purchase orders (when the last one came in), the export for the price list, the program that starts with Windows, the test mode
 (only while it is on), how many of the advised functions are on (never a thing that is not done) and who helps (which is no
@@ -8,20 +8,26 @@ condition).
 
 lines gives the Lines from the settings, what the runner found (Assistant: the mailbox as aid/review/status.py reads it, and whether
 reading documents has a problem) and a few Facts of this PC. A line is `needed` when the assistant cannot do its work as meant without it;
-the block is open while a needed line is not done (is_open) and is one closed line when all is done (label). Nothing here writes a file or
-makes a web call: the facts are looked up on this PC (facts).
+the row asks for attention while a needed line is not done (is_open) and says that all is done when none is (label, the words of the fold of
+before). Nothing here writes a file or makes a web call: the facts are looked up on this PC (facts).
 """
 import html as _html
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from aid.review import attention, extras
-from aid.review.rows import status_row
+from aid.review import extras, layout
+from aid.review.i18n import STRINGS
+from aid.review.layout import back, both, fact, head, link, state_line, time_of
 from aid.settings import Settings
 
 EXAMPLE_DOMAINS = ("example.com", "example.org", "example.net")
-PLACES = ("regels", "koppelingen", "exact", "assistent", "extras")      # the ids of the sections of the settings tab
+# The places where a line is done, by the text that names each: a section of the settings tab, or the switch of the test mode. The field of
+# who helps stands in "Stand van de assistent" itself.
+PLACES = {"regels": "settings_section:rules", "koppelingen": "settings_connections", "lezen": "settings_section:reading", "exact": "exact_title",
+          "extras": "settings_section:extras", "proefstand": "bar_test", "assistent": "ready_row:help"}
+ASIDE = ("orders",)                              # the lines whose detail stands in brackets behind the name once they are done
 SEARCH_LIMIT = 5000                                                       # the files looked at in the store of the orders
 
 
@@ -110,17 +116,17 @@ def lines(settings: Settings, state: Assistant | None, found: Facts, strings: di
     else:
         add("addresses", "done", "set", "", "regels", True)
     if settings.authorization_limit is None:
-        add("limit", "attention", "not_set", strings["settings_limit_unset"], "regels", True)
+        add("limit", "attention", "not_set", strings["ready_detail:limit"], "regels", True)
     else:
-        add("limit", "done", "set", strings["settings_limit_set"], "regels", True)
+        add("limit", "done", "set", "", "regels", True)
     mailbox, error, lapsed = state.mailbox, getattr(state.mailbox, "error", None), getattr(state.mailbox, "lapsed", None)
     if not (settings.mail_folder and settings.ms_tenant_id and settings.ms_client_id):
         add("mailbox", "attention", "not_connected", strings["ready_detail:mailbox"], "koppelingen", True)
     elif lapsed is not None:
         add("mailbox", "problem", "lapsed", strings["ready_detail:lapsed"], "koppelingen", True)
     elif error is not None:
-        add("mailbox", "problem", "not_read", strings["assistant_mailbox_error"].format(
-            since=attention.when(error.since.isoformat()), reason=strings[f"mailbox_cause:{error.cause}"]), "koppelingen", True)
+        add("mailbox", "problem", "not_read", strings["assistant_detail:mailbox_error"].format(
+            since=time_of(error.since, found.now), cause=strings[f"assistant_cause:{error.cause}"]), "koppelingen", True)
     elif getattr(mailbox, "state", None) == "pending":
         add("mailbox", "attention", "not_connected", strings["settings_trigger_pending"], "koppelingen", True)
     else:
@@ -133,13 +139,13 @@ def lines(settings: Settings, state: Assistant | None, found: Facts, strings: di
             f"ready_detail:send_{gap}"], "koppelingen", True)
     if settings.reader == "llm":
         if state.reading_problem:
-            add("read", "problem", "copilot", strings["ready_detail:read_problem"], "koppelingen", True)
+            add("read", "problem", "copilot", strings["ready_detail:read_problem"], "lezen", True)
         else:
-            add("read", "done", "copilot", strings["ready_detail:copilot"], "koppelingen", True)
+            add("read", "done", "copilot", strings["ready_detail:copilot"], "lezen", True)
     elif settings.reader == "parser":
-        add("read", "info", "parser", strings["ready_detail:parser"], "koppelingen", False)
+        add("read", "info", "parser", strings["ready_detail:parser"], "lezen", False)
     else:
-        add("read", "attention", "service", strings["ready_detail:service"], "koppelingen", True)
+        add("read", "attention", "service", strings["ready_detail:service"], "lezen", True)
     if found.last_po is None:
         add("orders", "attention", "none_yet", strings["ready_detail:orders_none"], "exact", True)
     else:
@@ -155,7 +161,7 @@ def lines(settings: Settings, state: Assistant | None, found: Facts, strings: di
     else:
         add("autostart", "attention", "not_set", strings["ready_detail:autostart"], "", True)
     if settings.test_mode:
-        add("test", "attention", "on", strings["ready_detail:test"], "exact", True)
+        add("test", "attention", "on", strings["ready_detail:test"], "proefstand", True)
     advised = extras.advised(extras.Facts(found.ocr, 0, True))
     on = sum(1 for extra in advised if extras.is_on(extra, settings))
     out.append(Line("advised", "done" if on == len(advised) else "info", strings["ready_word:advised"].format(on=on, total=len(advised)),
@@ -173,22 +179,60 @@ def missing(found: list[Line]) -> int:
 
 
 def is_open(found: list[Line]) -> bool:
-    """Whether the block opens by itself: a needed line is not done."""
+    """Whether something needed is not done."""
     return missing(found) > 0
 
 
 def label(found: list[Line], strings: dict[str, str]) -> str:
-    """The label of the fold: one line, "Klaar voor gebruik? Alles is gedaan" or how many things are still to do."""
+    """The label of the fold of before, which the page keeps hidden: one line, "Klaar voor gebruik? Alles is gedaan" or how many things are still to do."""
     count = missing(found)
     return strings["ready_label_done"] if not count else strings["ready_label_todo"].format(n=count)
 
 
-def html(found: list[Line], strings: dict[str, str]) -> str:
-    """The lines as status rows (aid/review/rows.py), each with a button that opens its place (data-ready-place, which the page's script
-    handles); every text escaped."""
-    rows = []
-    for line in found:
-        go = (f'<button type="button" class="ia-ready-go" data-ready-place="{_html.escape(line.place)}">'
-              f'{_html.escape(strings[f"ready_go:{line.place}"])}</button>') if line.place else ""     # nothing on the page to fill in
-        rows.append(status_row(strings[f"ready_row:{line.key}"], line.tone, line.word, line.detail, go))
-    return f'<div class="ia-ready-rows">{"".join(rows)}</div>'
+def html(found: Mapping[str, Sequence[Line]]) -> str:
+    """"Klaar voor gebruik" in both languages, from its lines in each: the row of "Stand van de assistent", which says how many things are
+    still to do and names them, and the page that it opens (the script of aid/review/view_exact.py), with the way back, what is still to
+    do, what may wait, and one line that names what is done. A row links to the place where it is done, by the name of that place; the
+    line about starting with Windows has no link, since nothing on the page does it. Every text is escaped."""
+    each = [dict(zip(STRINGS, lines)) for lines in zip(*(found[language] for language in STRINGS))]
+    one = [lines["nl"] for lines in each]
+    todo = [lines for lines, line in zip(each, one) if line.needed and line.tone != "done"]
+    later = [lines for lines, line in zip(each, one) if not line.needed and line.tone != "done"]
+    done = [lines for lines, line in zip(each, one) if line.tone == "done"]
+    row = fact("attention" if todo else "done", both("ready_title"), _names(todo, ".") if todo else both("ready_all"),
+               both("ready_todo_word", n=len(todo)) if todo else both("ready_all_word"), link(both("ready_open"), act="ready-open"))
+    lead = f'<p class="ia-state"><span>{both("ready_lead")}</span></p>' if todo else state_line("done", both("ready_all"))
+    parts = [back(both("settings_section:assistant"), act="ready-close"), head(both("ready_title"), lead)]
+    for title, lines in ((both("ready_todo", n=len(todo)), todo), (both("ready_later"), later)):
+        if lines:
+            parts.append(f'<h3 class="ia-sub">{title}</h3>{layout.facts([_row(line) for line in lines])}')
+    if done:
+        notes = "".join(" " + _spoken({language: line.detail for language, line in lines.items()})
+                        for lines in done if lines["nl"].detail and lines["nl"].key not in ASIDE)
+        parts.append(f'<div class="ia-ready-done">{state_line("done", both("ready_done", names=_plain_names(done)) + notes)}</div>')
+    return f'<div class="ia-both"><div class="ia-ready-row">{layout.facts([row])}</div><div class="ia-ready-page">{"".join(parts)}</div></div>'
+
+
+def _spoken(texts: Mapping[str, str]) -> str:
+    """A text that was made for each language, in both, escaped: as both() draws one of aid/review/i18n.py."""
+    return "".join(f'<span lang="{language}">{_html.escape(texts[language])}</span>' for language in STRINGS)
+
+
+def _plain_names(rows: Sequence[Mapping[str, Line]]) -> dict[str, str]:
+    """The names of lines in one sentence, by language, with the detail of a line of ASIDE behind its name."""
+    def name(line: Line, strings: Mapping[str, str]) -> str:
+        return strings[f"ready_row:{line.key}"] + (f" ({line.detail})" if line.tone == "done" and line.key in ASIDE and line.detail else "")
+    return {language: ", ".join(name(lines[language], strings) for lines in rows) for language, strings in STRINGS.items()}
+
+
+def _names(rows: Sequence[Mapping[str, Line]], end: str = "") -> str:
+    return _spoken({language: names + end for language, names in _plain_names(rows).items()})
+
+
+def _row(lines: Mapping[str, Line]) -> str:
+    """The row of a line that is not done, with the link that opens its place."""
+    line = lines["nl"]
+    go = "" if not line.place else (link(both("ready_fill"), act="ready-help") if line.place == "assistent"
+                                    else link(both(PLACES[line.place]), go=line.place))
+    return fact(line.tone, both(f"ready_row:{line.key}"), _spoken({language: found.detail for language, found in lines.items()}) if line.detail else "",
+                _spoken({language: found.word for language, found in lines.items()}), go)

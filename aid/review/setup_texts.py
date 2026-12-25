@@ -11,8 +11,8 @@ def add(key: str, nl: str, en: str) -> None:
 
 
 add("help_chip", "Hulp: {contact}", "Help: {contact}")
-add("help_chip_word", "Hulp", "Help")
-add("help_chip_where", "Hulpbestand maken: Instellingen, Stand van de assistent", "Make a help file: Settings, The assistant's state")
+add("help_sign", "Hulp", "Help")
+add("help_sign_text", "helpt u als er iets misgaat.", "helps you when something goes wrong.")
 
 
 # --- the section "Extra functies" (aid/review/extras.py) ---
@@ -20,26 +20,26 @@ add("help_chip_where", "Hulpbestand maken: Instellingen, Stand van de assistent"
 add("settings_section:extras", "Extra functies", "Extra functions")
 add("rail_state:extras_on", "{n} aan", "{n} on")
 add("rail_state:extras_off", "Alles uit", "All off")
-add("extra_intro",
-    "Deze functies staan standaard uit, behalve Gescande documenten lezen. Zet er een aan als u wilt dat de assistent meer zelf doet. Een vinkje werkt vanaf de volgende ronde "
-    "en u kunt het altijd weer uitzetten.",
-    "These functions are off by default, except Read scanned documents. Tick one when you want the assistant to do more by itself. A tick works from the next pass and "
-    "you can always untick it.")
+add("extra_intro", "Wat u aanzet, werkt vanaf de volgende ronde.", "What you turn on works from the next pass.")
+add("extra_pick", "Kies een functie om te lezen wat hij doet.", "Choose a function to read what it does.")
+add("extra_star", "aanbevolen voor de start", "advised for the start")
+add("extra_lacks", "er ontbreekt nog iets", "something is still missing")
+add("extra_days:none", "geen", "none")
+add("extra_days:set", "ingevuld", "filled in")
+add("extra_and", "en", "and")
+add("extra_refused_word", "niet opgeslagen", "not saved")
 add("extra_needs", "Nodig:", "Needed:")
-add("extra_saved", "Opgeslagen. De assistent gebruikt dit vanaf de volgende ronde, binnen een minuut.",
-    "Saved. The assistant uses this from the next pass, within a minute.")
+add("extra_saved", "Opgeslagen. Dit werkt vanaf de volgende ronde, binnen een minuut.", "Saved. This works from the next pass, within a minute.")
 add("extra_refused_unreadable", "Niet opgeslagen: het instellingenbestand kan nu niet worden gelezen.",
     "Not saved: the settings file cannot be read now.")
 add("extra_refused_number", "Vul een heel getal in van 1 tot 4.", "Enter a whole number from 1 to 4.")
 add("extra_refused_amount", "Vul een bedrag in van 0 of meer, bijvoorbeeld 50 of 50,00.", "Enter an amount of 0 or more, for example 50 or 50.00.")
 add("extra_refused_decimals", "Hoogstens twee decimalen: schrijf duizend als 1000, zonder punt of komma.",
     "At most two decimals: write a thousand as 1000, without a point or a comma.")
-add("extra_not_saved", "Niet opgeslagen: {fields} is niet geldig.", "Not saved: {fields} is not valid.")
 add("extra_words_label", "Woorden die zo'n regel herkennen (één per regel)", "Words that make such a line (one per line)")
 add("extra_max_label", "Hoogste bedrag dat de assistent zonder vraag overneemt (leeg: geen grens)",
     "Highest amount the assistant takes over without asking (empty: no limit)")
-add("extra_days_info", "Eén dag of periode per regel, bijvoorbeeld 25-12-2026 of 28-12-2026 t/m 01-01-2027.",
-    "One day or period per line, for example 25-12-2026 or 28-12-2026 to 01-01-2027.")
+add("extra_days_info", "Eén dag of periode per regel, zoals 28-12-2026 t/m 01-01-2027.", "One day or period per line, such as 28-12-2026 to 01-01-2027.")
 add("extra_holidays_button", "Voeg de Nederlandse feestdagen toe", "Add the Dutch public holidays")
 add("extra_holidays_added", "De feestdagen van dit jaar en het volgende zijn toegevoegd en opgeslagen. Controleer de lijst.",
     "The public holidays of this year and the next are added and saved. Check the list.")
@@ -77,15 +77,14 @@ add("extra_refuse:scan_reading", "Tekstherkenning ontbreekt op deze pc. De assis
 _row("body_as_confirmation",
      ("E-mail zonder bijlage lezen",
       "Een e-mail zonder bijlage geldt als orderbevestiging als de tekst een bekende inkooporder noemt en een artikelcode van die order.",
-      "Zonder dit vinkje slaat de assistent een e-mail zonder bijlage over. Met het vinkje maakt hij van de tekst een document en opent hij "
-      "een zaak, alleen als de tekst één bekende order noemt met een artikelcode van die order."),
+      "Staat dit uit, dan slaat de assistent een e-mail zonder bijlage over. Staat het aan, dan maakt hij van de tekst een document en opent "
+      "hij een zaak, alleen als de tekst één bekende order noemt."),
      ("Read e-mails without attachment",
       "An e-mail without attachment counts as a confirmation when its text names a known purchase order and an item code of that order.",
-      "Without this tick the assistant skips an e-mail without attachment. With it, the assistant makes a document of the text and opens a "
-      "case, only when the text names one known order with an item code of that order."))
+      "Off, the assistant skips an e-mail without attachment. On, it makes a document of the text and opens a case, only when the text "
+      "names one known order."))
 _need("body_as_confirmation", "ok", "een postvak dat de assistent leest, map gekozen", "a mailbox the assistant reads, folder chosen")
-_need("body_as_confirmation", "partly", "een postvak dat de assistent leest: nog niet gekozen, zie Postvak en AI",
-      "a mailbox the assistant reads: not chosen yet, see Mailbox and AI")
+_need("body_as_confirmation", "partly", "een postvak dat de assistent leest: nog niet gekozen", "a mailbox the assistant reads: not chosen yet")
 
 _row("reread_missing_lines",
      ("Ontbrekende regels opnieuw opvragen",
@@ -96,8 +95,7 @@ _row("reread_missing_lines",
       "When lines on the document were not read, the assistant asks the AI once for them, with their item codes. What it returns is "
       "checked like the rest. It costs one extra request to the AI service for such a document."))
 _need("reread_missing_lines", "ok", "Copilot als lezer, ingesteld", "Copilot as the reader, set")
-_need("reread_missing_lines", "partly", "Copilot als lezer: nu is dat niet gekozen, zie Postvak en AI",
-      "Copilot as the reader: it is not chosen now, see Mailbox and AI")
+_need("reread_missing_lines", "partly", "Copilot als lezer: nu is dat niet gekozen", "Copilot as the reader: it is not chosen now")
 
 _row("templates_after_service_failure",
      ("Bekende indelingen als de AI uitvalt",
@@ -121,18 +119,14 @@ _row("several_orders_to_buyer",
       "When a confirmation names more than one known order, the assistant does not decide by itself but puts the case to you.",
       "The assistant searches the whole text for other order numbers. If a known order stands there with an item code of that order, the "
       "whole case comes to you, with the numbers. An old order number without an item code does not count."))
-_need("several_orders_to_buyer", "none", "niets extra", "nothing extra")
 
 _row("stuck_files_to_review",
      ("Vastgelopen bestanden aan u geven",
-      "Een bestand dat drie rondes achter elkaar niet te lezen is, komt onder Zelf bekijken te staan in plaats van 30 dagen te blijven liggen.",
-      "Zonder dit vinkje blijft zo'n bestand liggen en gaat het na 30 dagen opzij, zonder dat u het ziet. Met het vinkje staat het onder "
-      "Zelf bekijken, één keer."),
+      "Een bestand dat drie rondes achter elkaar niet te lezen is, komt op Beoordelen bij Zonder inkooporder te staan in plaats van 30 dagen te blijven liggen.",
+      "Staat dit uit, dan gaat zo'n bestand na 30 dagen opzij zonder dat u het ziet. Staat het aan, dan ziet u het één keer."),
      ("Give stuck files to you",
-      "A file that cannot be read three passes in a row is listed under Look yourself instead of lying there for 30 days.",
-      "Without this tick such a file stays where it is and is set aside after 30 days without you seeing it. With the tick it is listed "
-      "under Look yourself, once."))
-_need("stuck_files_to_review", "none", "niets extra", "nothing extra")
+      "A file that cannot be read three passes in a row is listed on Review at Without a purchase order instead of lying there for 30 days.",
+      "Off, such a file is set aside after 30 days without you seeing it. On, you see it once."))
 
 _row("parallel_readings",
      ("Aantal documenten dat de assistent tegelijk leest",
@@ -158,7 +152,6 @@ _row("pack_size_conversion",
       "comes to you.",
       "Only when the document prints the pack contents itself and the conversion comes out exactly does the assistant compare in the "
       "order's unit. When in doubt, you decide."))
-_need("pack_size_conversion", "none", "niets extra", "nothing extra")
 
 _row("combined_lines",
      ("Samengevoegde regels splitsen",
@@ -169,29 +162,26 @@ _row("combined_lines",
       "When a supplier confirms two order lines of the same article on one line, the assistant compares them separately with each order line.",
       "This happens only when the article, the unit and the price of those order lines are the same and the article stands nowhere else on "
       "the document. A difference then counts for that one order line."))
-_need("combined_lines", "none", "niets extra", "nothing extra")
 
 _row("proven_by_amounts",
      ("Totaalbedragen narekenen",
       "Een regel met alleen een totaalbedrag, of transportkosten zonder aantal, wordt vergeleken als het bedrag precies klopt met de order.",
       "De assistent neemt nooit een prijs uit een totaal dat niet exact aantal keer prijs is, en nooit een prijs die afwijkt van de order. "
-      "Zonder dit vinkje komen zulke regels naar u."),
+      "Staat dit uit, dan komen zulke regels naar u."),
      ("Check line totals",
       "A line that prints only a total, or a transport charge without a quantity, is compared when the amount matches the order exactly.",
       "The assistant never takes a price from a total that is not exactly quantity times price, and never a price that differs from the "
-      "order. Without this tick such lines come to you."))
-_need("proven_by_amounts", "none", "niets extra", "nothing extra")
+      "order. Off, such lines come to you."))
 
 _row("standard_charges",
      ("Vracht- en verpakkingskosten zonder vraag overnemen",
       "Een regel met alleen vracht of verpakking die niet op de order staat, neemt de assistent over in plaats van de leverancier te vragen.",
       "Het moet een regel zijn met alleen woorden van de lijst, zonder aantal of met aantal 1, met één duidelijk bedrag. "
-      "Is er twijfel, dan gaat het zoals nu. U kunt de lijst met woorden en een hoogste bedrag hieronder aanpassen."),
+      "Is er twijfel, dan gaat het zoals nu. Staat dit aan, dan kiest u hieronder de woorden en een hoogste bedrag."),
      ("Take over freight and packing costs without asking",
       "A line with only freight or packing that is not on the order is taken over by the assistant instead of asking the supplier.",
       "It must be a line with only words of the list, with no quantity or quantity 1, and one clear amount. When in doubt it goes as it "
-      "does now. You can change the list of words and a highest amount below."))
-_need("standard_charges", "none", "niets extra", "nothing extra")
+      "does now. While it is on, you choose the words and a highest amount below."))
 
 _row("linked_confirmations",
      ("Een nieuwere bevestiging bij dezelfde order volgen",
@@ -203,8 +193,7 @@ _row("linked_confirmations",
       "The assistant also reads the documents in a supplier's reply. A newer confirmation that holds every line of the older one and was "
       "read whole replaces the older case. The same question does not go twice."))
 _need("linked_confirmations", "ok", "een postvak dat de assistent leest, map gekozen", "a mailbox the assistant reads, folder chosen")
-_need("linked_confirmations", "partly", "een postvak dat de assistent leest: nog niet gekozen, zie Postvak en AI",
-      "a mailbox the assistant reads: not chosen yet, see Mailbox and AI")
+_need("linked_confirmations", "partly", "een postvak dat de assistent leest: nog niet gekozen", "a mailbox the assistant reads: not chosen yet")
 
 _row("review_shortcuts",
      ("Sneller beslissen: één keuze voor alle punten, sneltoetsen, en de volgende zaak vanzelf openen",
@@ -215,7 +204,6 @@ _row("review_shortcuts",
       "Above the points of a case there is one choice for all of them, the keys 1 to 4 work, and after closing the next case opens.",
       "The keys work only when no text field is active, and the digits show small on the buttons. The keys are never the only way: every "
       "button stays."))
-_need("review_shortcuts", "none", "niets extra", "nothing extra")
 
 _row("safety_mode",
      ("Veilige stand: sluit een zaak alleen als elke waarde op de bevestiging is teruggevonden",
@@ -243,8 +231,8 @@ _row("plain_messages",
       "the message. You judge whether the answer covers everything. The reminder and the request to the approver are also shorter and "
       "clearer."))
 _need("plain_messages", "ok", "een manier om te versturen, ingesteld", "a way to send, set")
-_need("plain_messages", "partly", "een manier om te versturen: nu worden berichten alleen als bestand bewaard, zie Postvak en AI",
-      "a way to send: messages are only kept as files now, see Mailbox and AI")
+_need("plain_messages", "partly", "een manier om te versturen: nu worden berichten alleen als bestand bewaard",
+      "a way to send: messages are only kept as files now")
 
 _row("follow_up_messages",
      ("Berichten opvolgen",
@@ -256,40 +244,36 @@ _row("follow_up_messages",
       "reminder goes to the supplier halfway through the wait.",
       "Only when all of that fails does the case come to you, with the reason. What the test mode holds back, it holds back now too."))
 _need("follow_up_messages", "ok", "een manier om te versturen, ingesteld", "a way to send, set")
-_need("follow_up_messages", "partly", "een manier om te versturen: nu worden berichten alleen als bestand bewaard, zie Postvak en AI",
-      "a way to send: messages are only kept as files now, see Mailbox and AI")
+_need("follow_up_messages", "partly", "een manier om te versturen: nu worden berichten alleen als bestand bewaard",
+      "a way to send: messages are only kept as files now")
 
 _row("non_working_days",
      ("Dagen die niet meetellen als werkdag",
       "Op deze dagen telt de wachttijd op een antwoord van een leverancier niet mee, naast zaterdag en zondag.",
-      "Zonder lijst telt alleen het weekend niet mee, en komt een vraag van 22 december op eerste kerstdag terug als 'geen antwoord'. "
-      "Schrijf één dag (25-12-2026) of een periode (28-12-2026 t/m 01-01-2027) per regel."),
+      "Zonder lijst telt alleen het weekend niet mee, en komt een vraag van 22 december op eerste kerstdag terug als 'geen antwoord'."),
      ("Days that do not count as working days",
       "On these days the wait for a supplier's answer does not count, besides Saturday and Sunday.",
-      "Without a list only the weekend does not count, and a question of 22 December comes back on Christmas Day as 'no answer'. Write one "
-      "day (25-12-2026) or one period (28-12-2026 to 01-01-2027) per line."))
-_need("non_working_days", "none", "niets extra", "nothing extra")
+      "Without a list only the weekend does not count, and a question of 22 December comes back on Christmas Day as 'no answer'."))
 
 _row("hand_helpers",
      ("Hulp bij het invoeren in Exact: alles van één order bij elkaar",
       "Op het tabblad In Exact invoeren staat alles van één order bij elkaar, met één vinkje voor de hele order.",
-      "Per order staan de wijzigingen, de bevestiging die u bijvoegt en de status die u zet in één blok. Een vinkje bij de order vinkt alle "
+      "Per order staan de wijzigingen, de bevestiging die u bijvoegt en de status die u zet bij elkaar. Een vinkje bij de order vinkt alle "
       "stappen eronder aan. De assistent zet zelf niets in Exact."),
      ("Help entering in Exact: everything of one order together",
       "On the tab Enter in Exact everything of one order stands together, with one tick for the whole order.",
-      "For each order the changes, the confirmation you attach and the status you set stand in one block. A tick at the order ticks every "
+      "For each order the changes, the confirmation you attach and the status you set stand together. A tick at the order ticks every "
       "step under it. The assistant puts nothing into Exact itself."))
-_need("hand_helpers", "none", "niets extra", "nothing extra")
 
 _row("desktop_alerts",
      ("Melding op het scherm als de assistent stilvalt",
       "Valt de assistent stil, dan verschijnt er een melding van Windows op uw scherm, hoogstens één per dag per soort.",
-      "Er staat geen documenttekst en geen adres in de melding. De starter kijkt elke tien minuten, zoals de pagina. Zonder dit vinkje ziet "
-      "u het alleen als u de pagina opent."),
+      "Er staat geen documenttekst en geen adres in de melding. De starter kijkt elke tien minuten, zoals de pagina. Staat dit uit, dan "
+      "ziet u het alleen als u de pagina opent."),
      ("Message on the screen when the assistant stands still",
       "When the assistant stands still, a Windows message appears on your screen, at most one a day for each kind.",
-      "The message holds no document text and no address. The launcher looks every ten minutes, as the page does. Without this tick you "
-      "see it only when you open the page."))
+      "The message holds no document text and no address. The launcher looks every ten minutes, as the page does. Off, you see it "
+      "only when you open the page."))
 _need("desktop_alerts", "ok", "Windows, gevonden", "Windows, found")
 _need("desktop_alerts", "partly", "Windows: dit is geen Windows-pc, de melding komt dan alleen in het logboek",
       "Windows: this is not a Windows PC, the message then goes to the log only")
@@ -304,7 +288,6 @@ _row("confirmation_notes",
       "When a surcharge, a reservation or another bank account stands beside the order lines, you see that sentence with the case.",
       "The assistant searches the text of the PDF outside the order lines with a fixed list of words. You see at most three sentences, "
       "and only new ones: not what this supplier wrote before. They change no decision and no message. It can miss a sentence."))
-_need("confirmation_notes", "none", "niets extra", "nothing extra")
 
 _row("keep_pricelist_copy",
      ("Een kopie van elke prijslijst bewaren",
@@ -315,34 +298,32 @@ _row("keep_pricelist_copy",
       "When you put a price list on the list Enter in Exact, the assistant keeps a copy of the file.",
       "The copy stays on this PC in the folder of the cases, under pricelists, by day. So you can check later which file you used. "
       "The assistant does not remove the copies."))
-_need("keep_pricelist_copy", "none", "niets extra", "nothing extra")
 
 _row("ai_messages",
      ("Berichten door de AI-dienst laten schrijven (u ziet ze eerst)",
       "Bij een zaak kunt u de AI-dienst een aanhef en een slot laten schrijven bij de vragen aan de leverancier. Hij gaat pas weg met Zaak afsluiten.",
-      "De knop staat onder de punten waarbij u Vragen kiest. Pas na uw druk gaan de punten en de bevestiging naar de AI-dienst. De vragen en de "
-      "getallen schrijft de assistent zelf. De AI-dienst schrijft de aanhef en het slot en mag bij een vraag een zin letterlijk uit de "
-      "bevestiging aanhalen; die stukken zijn gemarkeerd. Wat de controle niet doorstaat, valt weg. Berichten die vanzelf weggaan, houden de "
-      "vaste zinnen."),
+      "Kies bij een punt Vragen en druk onderaan op Bericht bekijken: onder het bericht staat de knop. Pas na uw druk daarop gaan de punten en de "
+      "bevestiging naar de AI-dienst. De vragen en de getallen schrijft de assistent zelf. De AI-dienst schrijft de aanhef en het slot en mag "
+      "bij een vraag een zin letterlijk uit de bevestiging aanhalen; die stukken zijn gemarkeerd. Wat de controle niet doorstaat, valt weg. "
+      "Berichten die vanzelf weggaan, houden de vaste zinnen."),
      ("Have the AI service write messages (you see them first)",
       "At a case you can have the AI service write an opening and a closing around the questions to the supplier. It leaves only with Close case.",
-      "The button stands under the points where you choose Ask. Only after your press do the points and the confirmation go to the AI "
-      "service. The assistant writes the questions and the numbers itself. The AI service writes the opening and the closing and may quote a "
-      "sentence word for word from the confirmation behind a question; those parts are marked. What fails the check is left out. Messages "
-      "that leave by themselves keep the fixed sentences."))
+      "Choose Ask at a point and press Read the message at the foot: the button stands under the message. Only after you press it do the points "
+      "and the confirmation go to the AI service. The assistant writes the questions and the numbers itself. The AI service writes the opening "
+      "and the closing and may quote a sentence word for word from the confirmation behind a question; those parts are marked. What fails the "
+      "check is left out. Messages that leave by themselves keep the fixed sentences."))
 _need("ai_messages", "ok", "berichten in gewone zinnen en een AI-lezer, ingesteld", "messages in plain sentences and an AI reader, set")
 _need("ai_messages", "missing", "eerst Berichten in gewone zinnen aanzetten", "first turn on Messages in plain sentences")
-_need("ai_messages", "noreader", "een AI-lezer: nu leest de assistent zonder AI, zie Postvak en AI",
-      "an AI reader: the assistant reads without AI now, see Mailbox and AI")
+_need("ai_messages", "noreader", "een AI-lezer: nu leest de assistent zonder AI", "an AI reader: the assistant reads without AI now")
 add("extra_refuse:ai_messages", "Zet eerst Berichten in gewone zinnen aan: die tekst geldt als de AI-tekst niet klopt.",
     "First turn on Messages in plain sentences: that text is used when the AI text is not right.")
-add("extra_refuse:ai_messages:noreader", "Kies eerst onder Postvak en AI een lezer die een AI-dienst gebruikt.",
-    "First choose a reader that uses an AI service, under Mailbox and AI.")
+add("extra_refuse:ai_messages:noreader", "Kies eerst onder Documenten lezen een lezer die een AI-dienst gebruikt.",
+    "First choose a reader that uses an AI service, under Reading documents.")
 add("extra_idle:ai_messages", "Berichten door de AI-dienst laten schrijven staat nog aan, maar doet nu niets.",
     "Have the AI service write messages is still on, but does nothing now.")
 
 
-# --- the block "Aanbevolen voor de start" and the trial of the safe mode ---
+# --- the short names in the list, the line of the advised functions and the trial of the safe mode ---
 
 for _setting, _nl, _en in (
         ("scan_reading", "Scans lezen", "Read scans"), ("several_orders_to_buyer", "Meer dan één order aan u", "More than one order to you"),
@@ -352,20 +333,28 @@ for _setting, _nl, _en in (
         ("linked_confirmations", "Nieuwere bevestiging volgen", "Follow a newer confirmation"),
         ("review_shortcuts", "Sneller beslissen", "Decide faster"), ("safety_mode", "Veilige stand", "Safety mode"),
         ("plain_messages", "Berichten in gewone zinnen", "Messages in plain sentences"),
-        ("hand_helpers", "Hulp bij invoeren in Exact", "Help entering in Exact"), ("desktop_alerts", "Melding op het scherm", "Message on the screen")):
+        ("hand_helpers", "Hulp bij invoeren in Exact", "Help entering in Exact"), ("desktop_alerts", "Melding op het scherm", "Message on the screen"),
+        ("body_as_confirmation", "E-mail zonder bijlage lezen", "Read e-mail without attachment"),
+        ("reread_missing_lines", "Gemiste regels opnieuw lezen", "Read missed lines again"),
+        ("templates_after_service_failure", "Bekende indelingen als reserve", "Known layouts as a fallback"),
+        ("parallel_readings", "Tegelijk lezen", "Read together"), ("pack_size_conversion", "Verpakkingen omrekenen", "Convert pack sizes"),
+        ("combined_lines", "Samengevoegde regels splitsen", "Split combined lines"), ("proven_by_amounts", "Totaalbedragen narekenen", "Check line totals"),
+        ("follow_up_messages", "Berichten opvolgen", "Follow messages up"), ("ai_messages", "Berichten door de AI-dienst", "Messages by the AI service"),
+        ("non_working_days", "Vrije dagen", "Days off"), ("keep_pricelist_copy", "Prijslijsten bewaren", "Keep price lists")):
     add(f"extra:{_setting}:short", _nl, _en)
-add("advised_chip", "Aanbevolen", "Advised")
-add("advised_title", "Aanbevolen voor de start", "Advised for the start")
-add("advised_off", "Nog uit: {names}.", "Still off: {names}.")
-add("advised_all_on", "Alle aanbevolen functies staan aan.", "All advised functions are on.")
-add("advised_safety", "Met de veilige stand komen er meer zaken en meer punten bij u.", "With the safety mode more cases and more points come to you.")
+add("advised_title", "Aanbevolen voor de start:", "Advised for the start:")
+add("advised_off_one", "{names} staat nog uit.", "{names} is still off.")
+add("advised_off_few", "{names} staan nog uit.", "{names} are still off.")
+add("advised_off_many", "nog {n} uit.", "{n} still off.")
+add("advised_all_on", "alle {n} staan aan.", "all {n} are on.")
+add("advised_safety", "Met de veilige stand komen meer zaken en meer punten bij u.", "With the safety mode more cases and more points come to you.")
 add("advised_button_one", "Zet deze functie aan", "Turn this function on")
 add("advised_button_many", "Zet deze {n} functies aan", "Turn these {n} functions on")
-add("advised_unchanged", "Dit blijft zo: de assistent zet nooit uit zichzelf iets in Exact.",
-    "This stays: the assistant never puts anything into Exact by itself.")
+add("advised_unchanged", "De assistent zet nooit uit zichzelf iets in Exact.", "The assistant never puts anything into Exact by itself.")
 add("advised_on", "Aangezet: {names}.", "Turned on: {names}.")
+add("advised_on_many", "{n} functies aangezet.", "{n} functions turned on.")
 add("advised_not", "Niet aangezet: {name}. {why}", "Not turned on: {name}. {why}")
-add("advised_partly", "Bij sommige ontbreekt nog iets; zie de regel Nodig eronder.", "Some still lack something; see the line Needed under them.")
+add("advised_partly", "Er ontbreekt nog iets bij: {names}.", "Something is still missing for: {names}.")
 add("advised_put_back", "Zet ze weer uit", "Turn them off again")
 add("advised_put_back_done_one", "1 functie weer uitgezet.", "1 function turned off again.")
 add("advised_put_back_done", "{n} functies weer uitgezet.", "{n} functions turned off again.")
@@ -373,8 +362,7 @@ add("safety_trial_button", "Wat had dit veranderd?", "What would this have chang
 add("safety_trial_wait", "Even geduld, dit kan een paar minuten duren.", "Please wait, this can take a few minutes.")
 add("ready_row:advised", "Aanbevolen functies", "Advised functions")
 add("ready_word:advised", "{on} van {total} aan", "{on} of {total} on")
-add("ready_detail:advised", "Ze maken het werk lichter. U kiest zelf; dit hoeft niet om te beginnen.",
-    "They make the work lighter. You choose; this is not needed to start.")
+add("ready_detail:advised", "Ze maken het werk lichter. U kiest zelf.", "They make the work lighter. You choose.")
 
 
 # --- who helps, and the help file (aid/review/contact.py, aid/support.py) ---
@@ -384,6 +372,7 @@ add("help_contact_label", "Wie helpt u als er iets misgaat?", "Who helps you whe
 add("help_contact_hint", "Een naam en een telefoonnummer of e-mailadres, bijvoorbeeld: IT-helpdesk, 088 123 45 67.",
     "A name and a phone number or e-mail address, for example: IT helpdesk, 088 123 45 67.")
 add("help_contact_saved", "Opgeslagen. Deze naam staat nu in de teksten van de pagina.", "Saved. This name now stands in the texts of the page.")
+add("help_contact_cleared", "Opgeslagen. Er staat geen naam meer in de teksten van de pagina.", "Saved. No name stands in the texts of the page any more.")
 add("help_contact_refused", "Niet opgeslagen: een regel van hoogstens 200 tekens, zonder accolades.",
     "Not saved: one line of at most 200 characters, without braces.")
 add("support_button", "Hulpbestand maken", "Make a help file")
@@ -398,6 +387,11 @@ add("support_done",
     "The help file is in {folder}. It holds no documents; addresses, file names, the names of suppliers that the assistant knows, "
     "passwords and keys are taken out. Open it and read along. Send it to {contact}.")
 add("support_failed", "Het hulpbestand kon niet worden gemaakt ({code}).", "The help file could not be made ({code}).")
+add("support_name", "Hulpbestand", "Help file")
+add("support_line", "Een tekstbestand voor wie u helpt, zonder documenten, adressen en sleutels.",
+    "A text file for whoever helps you, without documents, addresses and keys.")
+add("help_contact_line", "Een naam met telefoonnummer of e-mailadres. Staat in de teksten van de pagina.",
+    "A name with a phone number or e-mail address. It stands in the texts of the page.")
 add("support_contact_default", "uw beheerder", "your administrator")
 
 
@@ -439,21 +433,46 @@ add("assistant_disk_low",
     "The disk that holds the assistant's files is almost full: {gb} GB free. When it is full the assistant can save nothing and stands "
     "still. Free some space, for example by deleting downloads.")
 add("assistant_row:disk", "Schijf", "Disk")
-add("assistant_row:digest", "Dagoverzicht", "Daily digest")
 add("assistant_row:settings_file", "Instellingenbestand", "Settings file")
 add("assistant_word:disk_low", "Bijna vol", "Almost full")
 add("assistant_word:slip", "Fout in het bestand", "Fault in the file")
 add("assistant_word:mailbox_error", "Niet gelezen", "Not read")
+add("assistant_row:damaged", "Zaken", "Cases")
+add("assistant_word:damaged", "{n} onleesbaar", "{n} unreadable")
+# why the mailbox or the folder of the orders cannot be read, as a sentence of the page; mailbox_cause:* are the words of the digest
+add("assistant_cause:denied", "geen toegang meer tot het postvak.", "no access to the mailbox any more.")
+add("assistant_cause:missing", "de map bestaat niet meer. Is hij in Outlook verplaatst of verwijderd?",
+    "the folder does not exist any more. Was it moved or deleted in Outlook?")
+add("assistant_cause:busy", "Microsoft is druk. De assistent probeert het zelf opnieuw.", "Microsoft is busy. The assistant tries again by itself.")
+add("assistant_cause:unreachable", "deze pc kan Microsoft niet bereiken. Controleer de internetverbinding.",
+    "this PC cannot reach Microsoft. Check its internet connection.")
+add("assistant_cause:other", "een onbekende fout.", "an unknown error.")
+add("assistant_detail:mailbox_error", "Sinds {since}: {cause}", "Since {since}: {cause}")
+add("assistant_detail:orders_error", "{folder}, sinds {since}: {cause}", "{folder}, since {since}: {cause}")
+add("assistant_detail:disk_low", "Nog {gb} GB vrij. Is hij vol, dan staat de assistent stil. Maak ruimte vrij.",
+    "{gb} GB free. When it is full the assistant stands still. Free some space.")
+add("assistant_detail:slip", "Regel {line}, teken {char}.", "Line {line}, character {char}.")
+add("assistant_detail:copilot_down", "Sinds {since}. Oorzaak: {cause}.", "Since {since}. Cause: {cause}.")
+add("assistant_detail:service_wait", "Controleer daar de sleutel en de velden.", "Check the key and the fields there.")
+add("assistant_detail:damaged_one", "Zaak {ids}. Geef het document nog eens aan de assistent; het staat in inbox/processed.",
+    "Case {ids}. Give its document to the assistant again; it is in inbox/processed.")
+add("assistant_detail:damaged_many", "Zaken {ids}. Geef de documenten nog eens aan de assistent; ze staan in inbox/processed.",
+    "Cases {ids}. Give their documents to the assistant again; they are in inbox/processed.")
+add("assistant_verdict:damaged_one_text", "De assistent controleert het dan vanaf het begin, ook als de zaak al was afgehandeld.",
+    "The assistant then checks it from the start, also when the case was already closed.")
+add("assistant_verdict:damaged_many_text", "De assistent controleert ze dan vanaf het begin, ook zaken die al waren afgehandeld.",
+    "The assistant then checks them from the start, also cases that were already closed.")
 add("assistant_digest_note",
-    "Komt het dagoverzicht na {time} niet binnen, dan staat de assistent stil: dubbelklik op Inkoopassistent starten.",
-    "If the daily digest has not arrived by {time}, the assistant is not running: double-click Inkoopassistent starten.")
+    "Komt het dagoverzicht na {time} niet binnen, dan staat de assistent stil.",
+    "If the daily digest has not arrived by {time}, the assistant is not running.")
 add("settings_slip_place", " (regel {line}, teken {char})", " (line {line}, character {char})")
 add("settings_slip_digest",
     "Het instellingenbestand kan sinds {since} niet worden gelezen{place}: de assistent werkt met de oude waarden. Herstel het bestand, of zet "
     "onder Instellingen de laatste werkende versie terug.",
     "The settings file has not been readable since {since}{place}: the assistant works with the old values. Repair the file, or put the last "
     "working version back under Settings.")
-add("settings_file_slip", "Regel {line}, teken {char} van het bestand klopt niet.", "Line {line}, character {char} of the file is wrong.")
+add("settings_file_slip", ": regel {line}, teken {char} klopt niet", ": line {line}, character {char} is wrong")
+add("settings_file_ask", "Geef dit door aan uw beheerder.", "Tell your administrator.")
 add("settings_restore", "Herstel de laatste werkende versie", "Restore the last working version")
 add("settings_restored",
     "Hersteld: de instellingen van {when} gelden weer. Wijzigingen van na dat moment zijn weg. Het bestand met de fout is bewaard als "
@@ -464,13 +483,11 @@ add("settings_restore_none", "Er is nog geen werkende versie bewaard.", "No work
 add("settings_restore_failed", "Herstellen lukte niet ({code}).", "Restoring did not work ({code}).")
 add("settings_limit_set", "De fiatteringsgrens is ingesteld. Het bedrag staat niet op deze pagina.",
     "The authorization limit is set. The amount is not shown on this page.")
+add("settings_limit_none", "nog geen fiatteringsgrens ingesteld", "no authorization limit set yet")
 add("settings_limit_unset",
     "Er is geen fiatteringsgrens ingesteld: de assistent vraagt de fiatteur nooit om een inkooporder opnieuw te fiatteren. De grens wordt ingesteld "
     "door uw beheerder.",
     "No authorization limit is set: the assistant never asks the approver to approve a PO again. The limit is set by your administrator.")
-add("assistant_row:limit", "Fiatteringsgrens", "Authorization limit")
-add("assistant_word:limit_set", "Ingesteld", "Set")
-add("assistant_word:limit_unset", "Niet ingesteld", "Not set")
 
 
 # --- the self-test (aid/selftest.py) ---
@@ -481,6 +498,8 @@ add("selftest_intro",
     "hooguit een minuut en raakt uw zaken, bestanden en instellingen niet aan.",
     "Let the assistant check a few made-up confirmations of the program itself, without AI and without sending anything. It takes a minute at most "
     "and does not touch your cases, files or settings.")
+add("selftest_line", "Een paar verzonnen bevestigingen nakijken. Hooguit een minuut, zonder iets te versturen.",
+    "Check a few made-up confirmations. A minute at most, without sending anything.")
 add("selftest_button", "Zelftest starten", "Start the self-test")
 add("selftest_running", "De zelftest loopt. Even geduld, dit duurt hooguit een minuut.", "The self-test is running. A moment, it takes a minute at most.")
 add("selftest_result", "{good} van {total} goed", "{good} of {total} good")
@@ -503,13 +522,21 @@ add("selftest_fix:ocr", "Tekstherkenning werkt niet, dus scans lezen kan niet. O
     "Text recognition does not work, so scans cannot be read. Reinstalling goes through your administrator.")
 
 
-# --- the block "Klaar voor gebruik?" (aid/review/ready.py) ---
+# --- "Klaar voor gebruik" (aid/review/ready.py): one row of "Stand van de assistent" and a page of its own ---
 
-add("ready_title", "Klaar voor gebruik?", "Ready for use?")
+add("ready_title", "Klaar voor gebruik", "Ready for use")
 add("ready_label_done", "Klaar voor gebruik? Alles is gedaan", "Ready for use? All done")
 add("ready_label_todo", "Klaar voor gebruik? Nog {n} te doen", "Ready for use? {n} still to do")
-add("ready_lead", "Wat er klaar is en wat nog moet, voor wie de assistent instelt. Elke knop opent de plek waar het gebeurt.",
-    "What is ready and what is still to do, for whoever sets the assistant up. Each button opens the place where it is done.")
+add("ready_lead", "Wat er nog moet, voor wie de assistent instelt. Elke link opent de plek waar het gebeurt.",
+    "What is still to do, for whoever sets the assistant up. Each link opens the place where it is done.")
+add("ready_all", "Alles wat de assistent nodig heeft, is ingesteld.", "Everything the assistant needs is set up.")
+add("ready_all_word", "Alles is gedaan", "All done")
+add("ready_todo_word", "Nog {n} te doen", "{n} still to do")
+add("ready_open", "Bekijken", "View")
+add("ready_todo", "Nog te doen ({n})", "Still to do ({n})")
+add("ready_later", "Mag ook later", "May wait")
+add("ready_done", "Klaar: {names}.", "Done: {names}.")
+add("ready_fill", "Invullen", "Fill in")
 for _key, _nl, _en in (("addresses", "Adressen van inkoper en fiatteur", "Addresses of buyer and approver"),
                        ("limit", "Fiatteringsgrens", "Authorization limit"), ("mailbox", "Postvak", "Mailbox"),
                        ("send", "Berichten versturen", "Sending messages"), ("read", "Documenten lezen", "Reading documents"),
@@ -526,49 +553,29 @@ for _key, _nl, _en in (("set", "Ingesteld", "Set"), ("not_set", "Nog niet ingest
                        ("came_in", "Binnengekomen", "Came in"), ("none_yet", "Nog geen", "None yet"), ("unknown", "Onbekend", "Unknown"),
                        ("on", "Aan", "On")):
     add(f"ready_word:{_key}", _nl, _en)
-add("ready_detail:addresses",
-    "Het adres van de inkoper of dat van de fiatteur is nog een voorbeeld (example.com). Vul de echte adressen in onder Uw regels.",
-    "The address of the buyer or of the approver is still an example (example.com). Enter the real addresses under Your rules.")
-add("ready_detail:mailbox",
-    "Zonder postvak komen bevestigingen alleen binnen via de bewaakte map. Verbind een postvak onder Postvak en AI.",
-    "Without a mailbox confirmations come in only through the watched folder. Connect a mailbox under Mailbox and AI.")
-add("ready_detail:lapsed", "De aanmelding bij Microsoft is verlopen. Meld u opnieuw aan onder Postvak en AI.",
-    "The Microsoft sign-in has lapsed. Sign in again under Mailbox and AI.")
-add("ready_detail:send",
-    "Vragen aan leveranciers worden alleen als bestand bewaard en niet verstuurd. Kies onder Postvak en AI, stap 4, hoe berichten weggaan.",
-    "Questions to suppliers are only kept as files and not sent. Choose under Mailbox and AI, step 4, how messages leave.")
-add("ready_detail:send_way",
-    "De assistent verstuurt nu niets: er is geen postvak gekoppeld en geen mailserver ingesteld. Kies onder Postvak en AI, stap 4, hoe "
-    "berichten weggaan.",
-    "The assistant sends nothing now: no mailbox is connected and no mail server is set. Choose under Mailbox and AI, step 4, how messages "
-    "leave.")
-add("ready_detail:send_user",
-    "De assistent verstuurt nu niets: bij de mailserver staat geen gebruikersnaam (smtp_user in het instellingenbestand). Kies het postvak "
-    "onder Postvak en AI, stap 4, of vraag uw beheerder.",
-    "The assistant sends nothing now: the mail server has no user name (smtp_user in the settings file). Choose the mailbox under Mailbox "
-    "and AI, step 4, or ask your administrator.")
+add("ready_detail:addresses", "Het adres van de inkoper of dat van de fiatteur is nog een voorbeeld (example.com).",
+    "The address of the buyer or of the approver is still an example (example.com).")
+add("ready_detail:limit", "Zonder grens vraagt de assistent de fiatteur nooit iets. De grens wordt ingesteld door uw beheerder.",
+    "Without a limit the assistant never asks the approver anything. The limit is set by your administrator.")
+add("ready_detail:mailbox", "Bevestigingen komen nu alleen binnen via de bewaakte map.", "Confirmations now come in only through the watched folder.")
+add("ready_detail:lapsed", "De aanmelding bij Microsoft is verlopen.", "The Microsoft sign-in has lapsed.")
+add("ready_detail:send", "Vragen aan leveranciers worden alleen als bestand bewaard.", "Questions to suppliers are only kept as files.")
+add("ready_detail:send_way", "Er is geen postvak gekoppeld en geen mailserver ingesteld.", "No mailbox is connected and no mail server is set.")
+add("ready_detail:send_user", "Bij de mailserver staat geen gebruikersnaam (smtp_user in het instellingenbestand).",
+    "The mail server has no user name (smtp_user in the settings file).")
 add("ready_detail:send_password",
-    "De assistent verstuurt nu niets: het wachtwoord van de mailserver ontbreekt (Windows-gebruikersvariabele AID_MAIL_PASSWORD, daarna de pc "
-    "opnieuw starten). Kies het postvak onder Postvak en AI, stap 4, of vraag uw beheerder.",
-    "The assistant sends nothing now: the password of the mail server is missing (Windows user variable AID_MAIL_PASSWORD, then restart the "
-    "PC). Choose the mailbox under Mailbox and AI, step 4, or ask your administrator.")
-add("ready_detail:copilot",
-    "Let op: Copilot leest echte documenten alleen als uw bedrijf dat toestaat, en Copilot vraagt een licentie.",
+    "Het wachtwoord van de mailserver ontbreekt: zet de Windows-gebruikersvariabele AID_MAIL_PASSWORD en start de pc opnieuw.",
+    "The password of the mail server is missing: set the Windows user variable AID_MAIL_PASSWORD and restart the PC.")
+add("ready_detail:copilot", "Let op: Copilot leest echte documenten alleen als uw bedrijf dat toestaat, en Copilot vraagt een licentie.",
     "Note: Copilot reads real documents only when your company allows it, and Copilot asks for a licence.")
-add("ready_detail:read_problem", "Het lezen lukt nu niet. Zie het bericht bovenaan het tabblad Beoordelen en onder Postvak en AI.",
-    "Reading does not work now. See the message at the top of the tab Review and under Mailbox and AI.")
-add("ready_detail:parser",
-    "De assistent leest alleen met bekende indelingen, zonder AI. Voor andere documenten kiest u onder Postvak en AI een AI-dienst.",
-    "The assistant reads with known layouts only, without AI. For other documents choose an AI service under Mailbox and AI.")
-add("ready_detail:service",
-    "Deze AI-dienst leest alleen verzonnen documenten, geen echte. Kies onder Postvak en AI hoe echte documenten worden gelezen.",
-    "This AI service reads made-up documents only, not real ones. Choose under Mailbox and AI how real documents are read.")
-add("ready_detail:orders", "De laatste kwam binnen op {date}.", "The last one came in on {date}.")
-add("ready_detail:orders_none",
-    "Er zijn nog geen inkooporders binnengekomen. Zonder inkooporders kan de assistent niets vergelijken. Zie Koppeling met Exact.",
-    "No purchase orders have come in yet. Without purchase orders the assistant cannot compare anything. See Connection with Exact.")
-add("ready_detail:export", "Het tabblad Prijslijst biedt dan niets. Stel het in onder Koppeling met Exact, deel 3.",
-    "The tab Price list then offers nothing. Set it up under Connection with Exact, part 3.")
+add("ready_detail:read_problem", "Het lezen lukt nu niet. Onder Documenten lezen staat waarom.",
+    "Reading does not work now. Reading documents says why.")
+add("ready_detail:parser", "Alleen bekende indelingen. Voor andere documenten kiest u een AI-dienst.",
+    "Known layouts only. For other documents choose an AI service.")
+add("ready_detail:service", "Deze AI-dienst leest alleen verzonnen documenten, geen echte.", "This AI service reads made-up documents only, not real ones.")
+add("ready_detail:orders", "de laatste kwam binnen op {date}", "the last one came in on {date}")
+add("ready_detail:orders_none", "Zonder inkooporders kan de assistent niets vergelijken.", "Without purchase orders the assistant cannot compare anything.")
+add("ready_detail:export", "Het tabblad Prijslijst biedt dan niets.", "The tab Price list then offers nothing.")
 add("ready_detail:autostart",
     "De assistent start dan niet vanzelf als u zich aanmeldt. Dubbelklik op Inkoopassistent starten: daarna start hij bij elke aanmelding.",
     "The assistant then does not start by itself when you sign in. Double-click Inkoopassistent starten: it then starts at every sign-in.")
@@ -576,11 +583,4 @@ add("ready_detail:autostart_unknown", "Dit is geen Windows-pc, dus dit is niet t
 add("ready_detail:test",
     "Berichten gaan alleen naar uw eigen adressen en wijzigingen alleen naar de testomgeving van Exact. Zet de proefstand uit bij de overdracht.",
     "Messages go to your own addresses only and changes to the test environment of Exact only. Switch the test mode off at the hand-over.")
-add("ready_detail:help",
-    "Vul in wie u helpt als er iets misgaat: die naam komt in de teksten van de pagina. Dat kan hieronder bij Hulp nodig.",
-    "Enter who helps you when something goes wrong: that name appears in the texts of the page. You can do it below under Need help.")
-add("ready_go:regels", "Naar Uw regels", "To Your rules")
-add("ready_go:koppelingen", "Naar Postvak en AI", "To Mailbox and AI")
-add("ready_go:exact", "Naar Koppeling met Exact", "To Connection with Exact")
-add("ready_go:assistent", "Hier invullen", "Fill in here")
-add("ready_go:extras", "Naar Extra functies", "To Extra functions")
+add("ready_detail:help", "Die naam komt in de teksten van de pagina.", "That name appears in the texts of the page.")

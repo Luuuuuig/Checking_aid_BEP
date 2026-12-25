@@ -84,17 +84,18 @@ def test_the_note_stands_open_where_it_is_the_reason_and_the_free_answer_in_a_fo
     assert 'class="ia-point-model"' in html and "P40 while the order says K40" in html and "<details" not in html.split("P40")[0].split("ia-point-model")[0]
     assert "<a " not in html and "[link]" in html and "49,20" in html
     built = build(c)
-    assert "&lt;b&gt;bold&lt;/b&gt;" in built.above["nl"] and "<details" in built.above["nl"]
-    assert "49.20" in built.above["en"] and "<a " not in built.above["nl"] and "zoals geschreven" in built.above["nl"]
+    assert "&lt;b&gt;bold&lt;/b&gt;" in built.free["nl"] and "<details" in built.free["nl"] and built.above["nl"] == ""
+    assert "49.20" in built.free["en"] and "<a " not in built.free["nl"] and "zoals geschreven" in built.free["nl"]
+    assert ">Wat de AI-dienst schreef</summary>" in built.free["nl"]       # its whole title says that nobody checked it
 
 
 def test_no_step_or_no_notes_shows_nothing(tmp_path, madeup_out):
     from aid.review.point_facts import build
     from aid.tests.test_p25_review import unsure_case
     d, c = unsure_case(tmp_path, madeup_out)
-    assert build(c).above == {"nl": "", "en": ""}
+    assert build(c).free == build(c).above == {"nl": "", "en": ""}
     c.write_step(2, "order_check", {"used": False})
-    assert build(c).above["nl"] == ""
+    assert build(c).free["nl"] == ""
 
 
 def test_the_case_that_the_finding_describes_gives_an_alarm():

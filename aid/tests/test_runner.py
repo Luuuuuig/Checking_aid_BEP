@@ -3835,10 +3835,8 @@ def test_a_file_that_stays_as_an_error_for_three_passes_becomes_a_review_item_on
     [item] = aid_status.review_items(root, now[0])
     assert (item.file, item.reason, item.state, item.sha256, item.handled_at) == ("kapot.pdf", "stuck", "look", digest, None)
     assert STUCK == "file stays as an error for three passes" and aid_status.LOOK_REASONS[STUCK] == "stuck"
-    assert aid_status.look_text("stuck", "nl") == ("het bestand kon drie rondes achter elkaar niet worden gelezen en staat nog in de map van "
-                                                   "de assistent")
-    assert aid_status.look_text("stuck", "en") == ("the file could not be read in three passes in a row and is still in the folder of the "
-                                                   "assistant")
+    assert aid_status.look_text("stuck", "nl") == "de assistent kan dit bestand niet lezen; het staat nog in zijn map"
+    assert aid_status.look_text("stuck", "en") == "the assistant cannot read this file; it is still in its folder"
     now[0] = NINE + 31 * DAY                                                    # the file is set aside after STAY_DAYS days
     _pass(loop)
     assert (inbox / "processed" / "kapot.pdf").is_file() and not (inbox / "kapot.pdf").exists()

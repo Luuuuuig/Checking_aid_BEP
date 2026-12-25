@@ -218,7 +218,7 @@ def test_the_second_table_of_a_sheet_has_the_day_that_stands_above_it(browser, t
 
 def test_the_refusal_goes_once_the_row_of_the_titles_is_named(browser, tmp_path):
     browser.set("list", cells(tmp_path / "l.xlsx", [["Kaskade"], ["Kenmerk", "Bedrag"], *([f"KM-{i:04d}", money(i, 1.03)] for i in N)]))
-    assert "Kolomtitels staan in rij" in browser["note"]
+    assert "Titels in rij" in browser["note"]
     assert browser.set("header", "2")["note"] == ""
 
 

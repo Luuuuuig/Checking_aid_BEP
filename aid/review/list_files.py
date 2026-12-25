@@ -11,8 +11,8 @@ Exact.
 
 A list that waits (remember_list, waiting). A list whose prices start on a later day is copied, as it is, to
 <cases_root>/pricelists/waiting/ and noted in waiting.jsonl there with its supplier, its start day and its digest. From its start
-day waiting names it (until the same file has been put on the list, which the record of aid/pricelist.py shows by its digest), and
-open_again gives the copy back, for the page to put into the list field. The copy stays in the aid's own folder and is never sent
+day waiting gives it (until the same file has been put on the list, which the record of aid/pricelist.py shows by its digest) for the
+tab to name in the list of suppliers, at the start and in step 2 (aid/review/lists_view.py), and open_again gives the copy back, for the page to put into the list field. The copy stays in the aid's own folder and is never sent
 anywhere. Everything here may fail; the page then shows nothing extra."""
 import csv
 import hashlib
@@ -28,7 +28,6 @@ from aid.execution.by_hand import ARTICLE_KIND, FOLDER, open_changes
 from aid.execution.writer import WriteLog
 from aid.pricelist import (PRICELISTS_FOLDER, _STORING, _as_text, _write_whole, compared, list_of, same_supplier, stored_prices,
                            supplier_named)
-from aid.review.i18n import STRINGS
 
 WAITING_FOLDER = "waiting"                      # under <cases_root>/pricelists: the copies of lists that wait for their start day
 WAITING_FILE = "waiting.jsonl"                  # in that folder: one line for each list kept
@@ -143,11 +142,3 @@ def waiting(cases_root: Path, today: date) -> list[Waiting]:
         except (ValueError, TypeError):
             continue
     return found
-
-
-def waiting_line(entries: list[Waiting], language: str, literal=str) -> str:
-    """The sentence of the block above the supplier for each list that waits: "S04: een prijslijst die vanaf 01-01-2027 geldt staat klaar:
-    geef de export opnieuw en klik Bekijken." "" for none."""
-    key = "pricelist_waiting"
-    return "\n\n".join(STRINGS[language][key].format(supplier=literal(one.supplier), day=date.fromisoformat(one.start).strftime("%d-%m-%Y"),
-                                                     file=literal(one.file)) for one in entries[:3])

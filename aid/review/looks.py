@@ -18,20 +18,22 @@ The style rules (LOOK_CSS) come after today's PAGE_CSS of aid/review/look.py in 
 aid/review/__main__.py) and touch nothing of today's look: every rule names a new look by its name, so "standaard" keeps every
 token and rule of aid/review/look.py. In order:
 - for each new look a block of its tokens (LOOK_TOKENS): every variable --ia-* of IA_TOKENS_CSS, the wallpaper (--ia-wall), the
-  glass (--ia-glass, --ia-glass-rim, --ia-glass-blur, --ia-glass-shadow), the fill of a field (--ia-field), of a ticked box
-  (--ia-check), and whether the browser's own pieces (scroll bars, the lists of a dropdown) are light or dark (--ia-scheme);
+  glass (--ia-glass, --ia-glass-rim, --ia-glass-blur, --ia-glass-shadow), the fill of a field (--ia-field), and whether the
+  browser's own pieces (scroll bars, the lists of a dropdown) are light or dark (--ia-scheme);
 - the mapping of those tokens onto the page library's own theme variables, by which its components take the look;
 - the ground of the page and its wallpaper, a layer fixed behind the page (a wallpaper painted as the body's fixed background is
   painted again on every scrolled frame);
 - today's rules again, each colour, shadow and card corner of them written as its variable (repaint): a value of PAGE_CSS cannot be
   reached by a variable, so each such rule stands here once more with the weight of the looks' parent, above today's;
-- the rules of the lanes of the build (RAIL_CSS to STATE_CSS of aid/review/look.py) again in the same place, written on the variables
+- the rules of the list and of the shared parts of the settings (RAIL_CSS and RULES_CSS of aid/review/look.py) again in the same place, written on the variables
   already, so that they keep their place above today's in a new look as well (a lane rule that starts with :root or
   .gradio-container itself does not match there; it then keeps its place by its own weight);
 - the rules of Grootboek of its own (flat and ruled on one white pane: no card box, no tile on a radio choice, a rule under a
   heading of a group, no shadows, corners of 4 px) and of the two glass looks (the bar, the rail, the save bar and the bar of "In
   Exact invoeren" of glass; the page's ground transparent, so that the wallpaper shows);
-- Grootboek's navy bar on every tab (round 2, Task 7): the head and the page tabs in the navy and the colours of the rail.
+- the colours, grounds, edges, corners and shadows of round 3's rules (ROUND3_CSS of aid/review/look.py) again (restated), last, so
+  that a rule of the new layout wins over an older one of the same weight in a new look as it does in today's. Their rules for
+  forced colours, which would lose from these, stand in the head as well (forced, the style element look-forced).
 
 How the page library treats these rules (gradio 6.31.0, read in its bundled script and tried on the page in the feasibility test of 2
 December): it writes each top-level rule twice, as written and with ".gradio-container.gradio-container-6-31-0 .contain" before it;
@@ -62,7 +64,7 @@ TODAY_TOKENS = dict(re.findall(r"(--ia-[\w-]+): ([^;]+);", look.IA_TOKENS_CSS))
 # the colours of the state words on the rail of the settings tab, which a new look sets (today's look takes the page's tones)
 RAIL_TONES = ("--ia-rail-done", "--ia-rail-attention", "--ia-rail-problem", "--ia-rail-waiting")
 TOKEN_NAMES = (*TODAY_TOKENS, "--ia-wall", "--ia-glass", "--ia-glass-rim", "--ia-glass-blur", "--ia-glass-shadow", "--ia-field",
-               "--ia-check", "--ia-scheme", *RAIL_TONES)
+               "--ia-scheme", *RAIL_TONES)
 
 # The colours of the wallpaper of a glass look: its ground and four soft fields (blue, sky, sea green, sand), as DESIGN.glas.md
 # gives them; the lightest and the darkest of them are the worst a translucent ground can lie on.
@@ -99,10 +101,16 @@ LOOK_TOKENS: dict[str, dict[str, str]] = {
         "--ia-accent": "#29235C", "--ia-accent-hover": "#17104C", "--ia-accent-tint": "#E9E8FF", "--ia-on-accent": "#FFFFFF",
         "--ia-rail": "#29235C", "--ia-rail-ink": "#FFFFFF", "--ia-rail-muted": "#D0CFDF", "--ia-rail-active": "#3A3478",
         "--ia-rail-mark": "#F7941D", "--ia-ring": "#4945FF",
+        "--ia-hair": "#E4E3EE", "--ia-rule": "#D0CFDF", "--ia-soft": "#F6F6FA", "--ia-bar": "#29235C", "--ia-bar-brand": "#FFFFFF",
+        "--ia-bar-ink": "#FFFFFF", "--ia-bar-muted": "#D0CFDF", "--ia-bar-active": "#3A3478", "--ia-bar-mark": "#F7941D",
+        "--ia-bar-edge": "#7C799B", "--ia-bar-badge": "#FFFFFF", "--ia-bar-badge-ink": "#17104C", "--ia-bar-ring": "#FFFFFF",
+        "--ia-bar-done": "#9FE0B6", "--ia-bar-attention": "#F6D584", "--ia-bar-problem": "#FFB9AE", "--ia-bar-shadow": "none",
+        "--ia-list": "#F6F6FA", "--ia-list-active": "#E3E1FF", "--ia-list-mark": "#4945FF", "--ia-list-shadow": "inset -1px 0 0 #E4E3EE",
+        "--ia-float": "0px", "--ia-pane-r": "0px", "--ia-tab-in": "0px", "--ia-tab-r": "0px", "--ia-check": "#4945FF",
         **_tones(("#1C6B3A", "#E1F2E6"), ("#7A4D00", "#FFF1CC"), ("#A82A1F", "#FBE6E3"), ("#5F5B84", "#ECECF2")),
         "--ia-radius-s": "4px", "--ia-radius-m": "4px", "--ia-radius-l": "6px", "--ia-shadow": "none",
         "--ia-wall": "none", "--ia-glass": "#ECECF2", "--ia-glass-rim": "none", "--ia-glass-blur": "none", "--ia-glass-shadow": "none",
-        "--ia-field": "#FFFFFF", "--ia-check": "#4945FF", "--ia-scheme": "light",
+        "--ia-field": "#FFFFFF", "--ia-scheme": "light",
         "--ia-rail-done": "#9FE0B6", "--ia-rail-attention": "#F6D584", "--ia-rail-problem": "#FFB9AE", "--ia-rail-waiting": "#D0CFDF",
     },
     "glas": {
@@ -111,13 +119,20 @@ LOOK_TOKENS: dict[str, dict[str, str]] = {
         "--ia-accent": "#1A62C7", "--ia-accent-hover": "#1456B3", "--ia-accent-tint": "#E3EEFB", "--ia-on-accent": "#FFFFFF",
         "--ia-rail": "rgb(236 242 245 / 0.66)", "--ia-rail-ink": "#14212B", "--ia-rail-muted": "#3F4B54",
         "--ia-rail-active": "rgb(20 33 43 / 0.1)", "--ia-rail-mark": "#1456B3", "--ia-ring": "#1A62C7",
+        "--ia-hair": "#DDE3E7", "--ia-rule": "#C5CED4", "--ia-soft": "#F1F5F7", "--ia-bar": "rgb(255 255 255 / 0.56)",
+        "--ia-bar-brand": "#14212B", "--ia-bar-ink": "#1456B3", "--ia-bar-muted": "#3F4B54", "--ia-bar-active": "rgb(26 98 199 / 0.13)",
+        "--ia-bar-mark": "transparent", "--ia-bar-edge": "#7D8992", "--ia-bar-badge": "#1A62C7", "--ia-bar-badge-ink": "#FFFFFF",
+        "--ia-bar-ring": "#1A62C7", "--ia-bar-done": "#155E34", "--ia-bar-attention": "#734900", "--ia-bar-problem": "#9E2017",
+        "--ia-bar-shadow": "var(--ia-glass-shadow)", "--ia-list": "rgb(250 252 253 / 0.62)", "--ia-list-active": "rgb(20 33 43 / 0.09)",
+        "--ia-list-mark": "#1456B3", "--ia-list-shadow": "var(--ia-glass-shadow)", "--ia-float": "12px", "--ia-pane-r": "16px",
+        "--ia-tab-in": "4px", "--ia-tab-r": "12px", "--ia-check": "#1A62C7",
         **_tones(("#17693A", "#E2F1E7"), ("#7D4F00", "#FBEFCF"), ("#B3261A", "#FBE6E3"), ("#46545E", "#E9EEF1")),
         "--ia-radius-s": "8px", "--ia-radius-m": "16px", "--ia-radius-l": "12px", "--ia-shadow": "none",
         "--ia-wall": _wall(*WALL_COLOURS["glas"]), "--ia-glass": "rgb(255 255 255 / 0.6)",
         "--ia-glass-rim": ("linear-gradient(135deg, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.35) 30%, rgb(255 255 255 / 0.12) 55%, "
                            "rgb(255 255 255 / 0.7) 100%)"),
         "--ia-glass-blur": _GLASS_BLUR, "--ia-glass-shadow": "inset 0 1px 0 rgb(255 255 255 / 0.75), 0 8px 28px rgb(20 40 60 / 0.14)",
-        "--ia-field": "#FCFDFE", "--ia-check": "#1A62C7", "--ia-scheme": "light",
+        "--ia-field": "#FCFDFE", "--ia-scheme": "light",
         "--ia-rail-done": "#155E34", "--ia-rail-attention": "#734900", "--ia-rail-problem": "#9E2017", "--ia-rail-waiting": "#46545E",
     },
     "glas-donker": {
@@ -126,19 +141,28 @@ LOOK_TOKENS: dict[str, dict[str, str]] = {
         "--ia-accent": "#2A68D0", "--ia-accent-hover": "#1F5BC0", "--ia-accent-tint": "#1C3557", "--ia-on-accent": "#FFFFFF",
         "--ia-rail": "rgb(16 28 36 / 0.66)", "--ia-rail-ink": "#EEF3F6", "--ia-rail-muted": "#D3DBE0",
         "--ia-rail-active": "rgb(238 243 246 / 0.14)", "--ia-rail-mark": "#8BBCFF", "--ia-ring": "#8BBCFF",
+        "--ia-hair": "#2C3A44", "--ia-rule": "#4A5864", "--ia-soft": "#1F2C35", "--ia-bar": "rgb(24 38 48 / 0.72)",
+        "--ia-bar-brand": "#EEF3F6", "--ia-bar-ink": "#FFFFFF", "--ia-bar-muted": "#D3DBE0", "--ia-bar-active": "rgb(139 188 255 / 0.2)",
+        "--ia-bar-mark": "transparent", "--ia-bar-edge": "#7B8894", "--ia-bar-badge": "#2A68D0", "--ia-bar-badge-ink": "#FFFFFF",
+        "--ia-bar-ring": "#8BBCFF", "--ia-bar-done": "#78D6A1", "--ia-bar-attention": "#F0BF63", "--ia-bar-problem": "#FFAFA7",
+        "--ia-bar-shadow": "var(--ia-glass-shadow)", "--ia-list": "rgb(20 32 41 / 0.72)", "--ia-list-active": "rgb(238 243 246 / 0.14)",
+        "--ia-list-mark": "#8BBCFF", "--ia-list-shadow": "var(--ia-glass-shadow)", "--ia-float": "12px", "--ia-pane-r": "16px",
+        "--ia-tab-in": "4px", "--ia-tab-r": "12px", "--ia-check": "#2A68D0",
         **_tones(("#6FD39B", "#163527"), ("#F0BF63", "#3A2C0B"), ("#FF9388", "#43201D"), ("#BCC7CF", "#26333C")),
         "--ia-radius-s": "8px", "--ia-radius-m": "16px", "--ia-radius-l": "12px", "--ia-shadow": "none",
         "--ia-wall": _wall(*WALL_COLOURS["glas-donker"]), "--ia-glass": "rgb(46 58 68 / 0.86)",
         "--ia-glass-rim": ("linear-gradient(135deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.1) 30%, rgb(255 255 255 / 0.04) 55%, "
                            "rgb(255 255 255 / 0.22) 100%)"),
         "--ia-glass-blur": _GLASS_BLUR, "--ia-glass-shadow": "inset 0 1px 0 rgb(255 255 255 / 0.16), 0 8px 28px rgb(0 0 0 / 0.4)",
-        "--ia-field": "#1F2C35", "--ia-check": "#2A68D0", "--ia-scheme": "dark",
+        "--ia-field": "#1F2C35", "--ia-scheme": "dark",
         "--ia-rail-done": "#78D6A1", "--ia-rail-attention": "#F0BF63", "--ia-rail-problem": "#FFAFA7", "--ia-rail-waiting": "#BCC7CF",
     },
 }
 
-# What a translucent token lies on, for its contrast: the rail and the glass on the wallpaper, the chosen rail item on the rail.
-LIES_ON = {"--ia-rail": "--ia-wall", "--ia-glass": "--ia-wall", "--ia-rail-active": "--ia-rail"}
+# What a translucent token lies on, for its contrast: the bar, the list, the rail and the glass on the wallpaper, a chosen tab on the
+# bar, a chosen row on the list and a chosen rail item on the rail.
+LIES_ON = {"--ia-bar": "--ia-wall", "--ia-list": "--ia-wall", "--ia-bar-active": "--ia-bar", "--ia-list-active": "--ia-list",
+           "--ia-rail": "--ia-wall", "--ia-glass": "--ia-wall", "--ia-rail-active": "--ia-rail"}
 
 # The ground of the page in each new look: Grootboek's content is one white pane (its ground colour is kept for the bars, the heads
 # of tables and the fixed fields), a glass look shows its ground under the wallpaper.
@@ -171,11 +195,16 @@ def look_contrast_pairs(look_id: str) -> list[tuple[str, str, float]]:
     marks += [("--ia-ring", ground) for ground in (*grounds, "--ia-accent-tint")]              # the focus ring
     marks += [("--ia-check", "--ia-surface"), ("--ia-on-accent", "--ia-check"), ("--ia-accent", "--ia-surface")]    # ticked box, filled button
     marks += [("--ia-rail-mark", "--ia-rail-active"), ("--ia-rail-mark", "--ia-rail")]
-    if look_id == "grootboek":                  # the navy bar (_navy_bar): its texts and marks on the rail's colours
-        text += [("--ia-rail-attention", "--ia-rail-active")]                               # the chip "Proefstand aan"
-        marks += [("--ia-rail-ink", "--ia-rail"), ("--ia-rail-ink", "--ia-rail-active"),    # the focus ring on the bar
-                  ("--ia-rail-muted", "--ia-rail"), ("--ia-surface", "--ia-rail"),          # the language switch's edge, its choice
-                  ("--ia-rail-attention", "--ia-rail"), ("--ia-rail-attention", "--ia-rail-active")]     # the chip's edge and icon
+    # round 3: the bar at the left (its tabs, its foot, the language switch) and the list beside it
+    text += [(ink, ground) for ink in ("--ia-bar-ink", "--ia-bar-brand") for ground in ("--ia-bar", "--ia-bar-active")]
+    text += [(ink, "--ia-bar") for ink in ("--ia-bar-muted", "--ia-bar-done", "--ia-bar-attention", "--ia-bar-problem")]
+    text += [("--ia-bar-badge-ink", "--ia-bar-badge")]
+    text += [(ink, ground) for ink in ("--ia-ink", "--ia-muted", "--ia-attention", "--ia-problem") for ground in ("--ia-list", "--ia-list-active")]
+    text += [(ink, "--ia-soft") for ink in ("--ia-ink", "--ia-muted", "--ia-ring")]
+    marks += [("--ia-bar-edge", "--ia-bar"), ("--ia-bar-ring", "--ia-bar"), ("--ia-bar-ring", "--ia-bar-active"),    # no badge: its digits tell
+              ("--ia-list-mark", "--ia-list-active"), ("--ia-ring", "--ia-list"), ("--ia-control", "--ia-soft")]
+    if tokens["--ia-bar-mark"] != "transparent":                    # a glass look marks the chosen tab by its ground alone
+        marks += [("--ia-bar-mark", "--ia-bar-active")]
     have = set(look_tokens(look_id)) | {"--ia-wall"}
     return [(one, two, minimum) for pairs, minimum in ((text, 4.5), (marks, 3)) for one, two in pairs if {one, two} <= have]
 
@@ -208,15 +237,16 @@ def _script(text: str) -> str:
 #   chosen tab, where the keyboard lands in a tab list, must still show. Every tab of both lists has an edge of that width in the
 #   colour of the window's ground, so that choosing a tab moves nothing; the focus ring of a rail tab, which stands on the tab,
 #   stands 2 px off it, so that it is not read as a thicker edge. The state words of the rail keep their icon (a mask over the
-#   colour of the words, which the browser would drop as a picture) in the colour of text. Grootboek's navy bar draws no band,
-#   which the browser would leave under the theme's text.
+#   colour of the words, which the browser would drop as a picture) in the colour of text. The bar and the list at the left say
+#   themselves what they are in forced colours (SKELETON_CSS of aid/review/layout.py).
 # - Less motion: only colours change. No animation, no transition of a size, a place or a turn, and no smooth scrolling.
 # The rules of forced colours and of less motion name no look, so they hold in standaard too, on purpose: layout 1, and so the rail,
 # is drawn in every look, and a PC that asks for forced colours or less motion asks it of the whole page.
 # The rules of a narrow window (the page tabs on a row of their own below 1280 px, the rail a row of tabs above the content below
 # 1100 px and so at 200 percent zoom) name no root and no look, so the page library's copy matches them in every look: they stay in
 # RAIL_CSS of aid/review/look.py.
-OPAQUE = {"--ia-glass": "--ia-surface", "--ia-rail": "--ia-surface"}      # what the glass and the rail take where the PC asks for less glass
+OPAQUE = {"--ia-bar": "--ia-surface", "--ia-list": "--ia-surface", "--ia-glass": "--ia-surface",
+          "--ia-rail": "--ia-surface"}      # what the bar, the list, the glass and the rail take where the PC asks for less glass
 GLASS_LOOKS = ("glas", "glas-donker")
 
 
@@ -246,15 +276,11 @@ _FORCED_RULES = [
     _head_rule("html:root[data-look], html:root[data-look] body", {"--ia-wall": "none", "--ia-glass-blur": "none"}),
     _head_rule("html:root[data-look] body::before", {"display": "none"}),
     _head_rule("html:root[data-look] body #settings-sections#settings-sections > .tab-wrapper", {"border-color": "CanvasText", "background": "Canvas"}),
-    _head_rule("html:root[data-look] body #settings-sections#settings-sections .ia-savebar", {"border": "1px solid CanvasText", "background": "Canvas"}),
     _head_rule(", ".join(_TAB_LISTS), {"border": "2px solid Canvas"}),
     _head_rule(", ".join(f'{tabs}[aria-selected="true"]' for tabs in _TAB_LISTS), {"border-color": "Highlight"}),
     _head_rule(f"{_TAB_LISTS[1]}:focus-visible", {"outline-offset": "2px"}),
     _head_rule('html:root[data-look] body #settings-sections#settings-sections > .tab-wrapper > [role="tablist"] > [role="tab"]::after',
                {"forced-color-adjust": "none", "color": "CanvasText"}),
-    # Grootboek's navy bar (_navy_bar): the browser leaves its band, an image, under the theme's text, so it draws none
-    _head_rule('html:root[data-look="grootboek"] body #page-head#page-head, '
-               'html:root[data-look="grootboek"] body .page-tabs > .tab-wrapper:not(#ia-still)', {"border-image": "none"}),
 ]
 _MOTION_RULES = [
     _head_rule("html:root", {"scroll-behavior": "auto"}),
@@ -380,8 +406,9 @@ def _variable_of(colour: str, name: str, selector: str) -> str:
     return _var(_BY_COLOUR[colour])
 
 
-def _top_rules(css: str) -> list[tuple[str, str]]:
-    """The top-level style rules of a style sheet without its comments, as (selector, body), each on one line; at-rules are left out."""
+def _top_rules(css: str, media: str = "") -> list[tuple[str, str]]:
+    """The top-level style rules of a style sheet without its comments, as (selector, body), each on one line; at-rules are left out.
+    With `media` the rules inside the at-rules of that head instead."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     found, depth, last, start, head = [], 0, 0, 0, ""
     for at, char in enumerate(css):
@@ -392,7 +419,9 @@ def _top_rules(css: str) -> list[tuple[str, str]]:
         elif char == "}":
             depth -= 1
             if depth == 0:
-                if not head.startswith("@"):
+                if media:
+                    found += _top_rules(css[start:at]) if head == media else []
+                elif not head.startswith("@"):
                     found.append((head, " ".join(css[start:at].split())))
                 last = at + 1
     return found
@@ -422,81 +451,56 @@ def _todays_rules() -> str:
 
 
 def _lanes() -> str:
-    """The rules of the lanes of the build, as aid/review/look.py joins them into PAGE_CSS after the variables."""
-    return "".join(getattr(look, name) for name in ("RAIL_CSS", "RULES_CSS", "SUPPLIERS_CSS", "MAILBOX_CSS", "EXACT_CSS", "STATE_CSS"))
+    """The rules of the list and of the shared parts of the settings, as aid/review/look.py joins them into PAGE_CSS after the variables."""
+    return look.RAIL_CSS + look.RULES_CSS
 
 
 _GLASS = ("glas", "glas-donker")
 
 
-def _boxes(today: str) -> list[str]:
-    """The selectors of today's rules that draw a box: a ground with a hairline edge all round (the cards, the fold of all cases,
-    the answer, the idle card, the preview of the next case)."""
-    edge = f"border: 1px solid {look.LINE}"
-    return [selector.strip() for head, body in _top_rules(today) if edge in body and "background:" in body for selector in head.split(",")]
-
-
-def _flat(today: str) -> list[str]:
-    """Grootboek's own rules (DESIGN.grootboek.md): flat and ruled on one white pane. No box of today's rules keeps its edge, ground,
-    corner or shadow, no state of one lifts it, and its content stands level with the rest of the pane; the strip and the fold of all
-    cases end with a hairline; a heading of a group has a rule under it; a radio choice has no tile (on the root, LOOK_CSS); only what
-    must be a box stays one, at 6 px (the pages of the two documents; the samples and the log keep the page library's own box). No
-    shadow on a button or a field, corners of 4 px; the bar over the list of "In Exact invoeren" on the white pane; a disabled filled
-    button on the ground colour, where its muted words hold 4.5:1 (on the hairline colour they would not)."""
-    return [f"{', '.join(_boxes(today))} {{ background: none; border: 0; border-radius: 0; box-shadow: none; }}",
-            "#review-answer-row:has(#review-next:not(.hidden)) { box-shadow: none; }",
-            # with no edge, a box's content stands at the edge of the pane, level with what lies between the boxes; the settings
-            # tab keeps its room beside its sections (the rail of Task 2)
-            f"{', '.join(box for box in _boxes(today) if box != '#settings-sections > .tabitem')} {{ padding-inline: 0; }}",
-            "#review-strip-row, #review-all { border-bottom: 1px solid var(--ia-line); }",
-            ".prose h2, #exact-block .prose h3 { padding-bottom: 8px; border-bottom: 1px solid var(--ia-line-strong); }",
+def _flat() -> list[str]:
+    """Grootboek's own rules (DESIGN.grootboek.md): flat and ruled on one white pane. A heading of a group has a rule under it; a
+    radio choice has no tile (on the root, LOOK_CSS); only what must be a box stays one, at 6 px (the pages of the two documents;
+    the samples and the log keep the page library's own box). No shadow on a button or a field; a disabled filled button on the
+    ground colour, where its muted words hold 4.5:1 (on the hairline colour they would not)."""
+    return [".prose h2 { padding-bottom: 8px; border-bottom: 1px solid var(--ia-line-strong); }",
             ".block.doc-view .grid-wrap, .block.doc-view .gallery-container { border-radius: var(--ia-radius-l); }",
-            "#hand-actions { background: var(--ia-surface); }",
             "button.primary:disabled { background: var(--ia-surface-2); border-color: var(--ia-line); }",
             "button.primary:not(:disabled), button.primary:hover:not(:disabled), button.secondary:not(:disabled), "
             "button.secondary:hover:not(:disabled) { box-shadow: none; }",
-            ".chip { border-radius: var(--ia-radius-s); }",
-            '.page-tabs > .tab-wrapper > .tab-container [role="tab"], .page-tabs > .tab-wrapper > .overflow-menu > button '
-            "{ border-radius: var(--ia-radius-m); }",
-            ".block.language-switch .wrap, .block.language-switch label, .block.language-switch label.selected "
-            "{ border-radius: var(--ia-radius-m); }",
             'input[type="text"], input[type="number"], textarea, .wrap:has(> .wrap-inner) { box-shadow: none; }']
 
 
-def _navy_bar() -> list[str]:
-    """Grootboek's bar (round 2, Task 7, the owner's request of 4 December 2026): the navy of the settings rail on every tab, so that
-    the look shows on every tab and not only in the rail. The head draws the navy from the top of the window and from side to side,
-    with no hairline under it. The list of the page tabs draws the same band: at 1280 px and wider it lies on the head's, in its
-    line, and the name (its heading as wide as its words, so that the tabs beside it keep their clicks), the chip and the
-    language switch stand above it; below 1280 px, where the tabs take a row of their own under the head (RAIL_CSS of
-    aid/review/look.py), it makes that row and the gap above it navy too, with no rule inside @media.
-    On it the rail's colours: the name and a chosen tab in the rail's ink, an unchosen tab and language in its muted ink, a tab or
-    a language under the pointer on the rail's active fill; the chosen tab on that fill with the orange of the rail's mark as a bar
-    of 3 px at its foot, under its words and never under text; the language switch with an edge in the muted ink and the chosen
-    language a white segment in the ink; the chip "Proefstand aan", with its icon and its word, in the rail's tone of attention on
-    the active fill; the focus ring white. look_contrast_pairs names each pair."""
-    tab = '.page-tabs > .tab-wrapper > .tab-container [role="tab"]'
-    switch = "#page-head .block.language-switch"
-    return ["#page-head { border-image: linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // 100vmax 100vmax 0; box-shadow: none; }",
-            "#page-head > #test-mode-chip, #page-head > .form { position: relative; z-index: 3; }",
-            "#page-head .prose h1 { position: relative; z-index: 3; width: max-content; color: var(--ia-rail-ink); }",
-            ".page-tabs > .tab-wrapper { border-image: linear-gradient(var(--ia-rail), var(--ia-rail)) fill 0 // var(--layout-gap) 100vmax 0; }",
-            f"{tab} {{ color: var(--ia-rail-muted); }}",
-            f'{tab}:hover:not([aria-selected="true"]) {{ color: var(--ia-rail-ink); background: var(--ia-rail-active); }}',
-            f'{tab}[aria-selected="true"] {{ color: var(--ia-rail-ink); font-weight: 600; background: linear-gradient(var(--ia-rail-mark), '
-            "var(--ia-rail-mark)) 0 100% / 100% 3px no-repeat, var(--ia-rail-active); }",
-            f"{tab}:focus-visible {{ outline-color: var(--ia-rail-ink); }}",
-            f"{switch} .wrap {{ background: transparent; box-shadow: inset 0 0 0 1px var(--ia-rail-muted); }}",
-            f"{switch} label {{ color: var(--ia-rail-muted); }}",
-            f"{switch} label:hover {{ color: var(--ia-rail-ink); background: var(--ia-rail-active); }}",
-            f"{switch} label.selected {{ color: var(--ia-ink); background: var(--ia-surface); box-shadow: none; }}",
-            f"{switch} label:has(input:focus-visible) {{ outline: 2px solid var(--ia-rail-ink); }}",
-            "#page-head .ia-chip.tone-attention { color: var(--ia-rail-attention); background: var(--ia-rail-active); "
-            "box-shadow: inset 0 0 0 1px var(--ia-rail-attention); }"]
+# The properties by which an older rule, repeated in the new looks (repaint, _lanes), would win over a rule of round 3: what repaint
+# writes again, and what the lanes of round 1 set.
+_PAINT = ("color", "background", "border", "border-top", "border-right", "border-bottom", "border-left", "border-radius", "box-shadow",
+          "backdrop-filter", "outline")
 
 
-def build_look_css(today: str, lanes: str) -> str:
-    """The style rules of the new looks, on today's rules and the lanes' rules given (see the module docstring for their order)."""
+def restated(css: str) -> str:
+    """The rules of css again, nested in the new looks, with only their declarations of colour, ground, edge, corner and shadow, as
+    they stand: they are written on the variables of the looks already. A rule inside @media is left out, as it stands in the page
+    library's own copy, whose weight is less; there a view changes a width or a place, no colour."""
+    lines = []
+    for selector, body in _top_rules(css):
+        kept = [declaration for declaration in filter(None, (part.strip() for part in body.split(";")))
+                if declaration.split(":", 1)[0].strip() in _PAINT or declaration.split(":", 1)[0].strip().startswith(("background-", "border-"))]
+        if kept:
+            lines.append(f"{selector} {{ {'; '.join(kept)}; }}")
+    return _nested(NEW_LOOKS, lines)
+
+
+def forced(css: str) -> str:
+    """The rules of css for forced colours again, for the head: inside the page they stand in the page library's own copy, which weighs
+    less than the colours that restated() writes last for each new look."""
+    root = "html:root[data-look] body .gradio-container .contain"
+    return _media("(forced-colors: active)", [f"{', '.join(f'{root} {one.strip()}' for one in selector.split(','))} {{ {body} }}"
+                                              for selector, body in _top_rules(css, "@media (forced-colors: active)")])
+
+
+def build_look_css(today: str, lanes: str, views: str = "") -> str:
+    """The style rules of the new looks, on today's rules, the lanes' rules and round 3's rules given (see the module docstring for their
+    order)."""
     def root(looks: tuple[str, ...]) -> str:                 # the root and the body of each look named
         return ", ".join(f'{_scope((look_id,))}, {_scope((look_id,), " body")}' for look_id in looks)
 
@@ -511,27 +515,11 @@ def build_look_css(today: str, lanes: str) -> str:
         _rule(root(("grootboek",)), {"--body-background-fill": _var("surface"), **untiled, "--checkbox-label-shadow": "none"}),
         _rule(root(_GLASS), {"--body-background-fill": "transparent"}))) + "\n"
     lane = _nested(NEW_LOOKS, [line for line in lanes.strip().splitlines()]) if lanes.strip() else ""
-    flat = _flat(today)
-    # the bar is one band of glass from the top of the window to the head's hairline, with the page tabs in its line (RAIL_CSS of
-    # aid/review/look.py); the hairline is the last pixel of the head's own image, since the shadows that draw it in today's look
-    # would show through the glass beside the head; the tabs' list draws no glass of its own, so that no second layer lies over
-    # the name and the language switch, and below 1280 px, where the tabs take a row of their own, they stand on the wallpaper
-    glass = ["#page-head { border-image: linear-gradient(var(--ia-glass) calc(100% - 1px), var(--ia-line) calc(100% - 1px)) "
-             "fill 0 // 100vmax 100vmax 0; box-shadow: none; }",
-             ".page-tabs > .tab-wrapper { border-image: none; box-shadow: none; }",
-             "#hand-actions { background: var(--ia-glass); backdrop-filter: var(--ia-glass-blur); }",
-             ".block.language-switch .wrap { background: var(--ia-glass); box-shadow: inset 0 0 0 1px var(--ia-line); "
-             "backdrop-filter: var(--ia-glass-blur); }",
-             "#settings-sections > .tab-wrapper { border: 1px solid transparent; border-radius: var(--ia-radius-l); "
-             "background: linear-gradient(var(--ia-rail), var(--ia-rail)) padding-box, var(--ia-glass-rim) border-box; "
-             "box-shadow: var(--ia-glass-shadow); backdrop-filter: var(--ia-glass-blur); }",
-             ".ia-savebar { border: 1px solid transparent; border-radius: 24px; "
-             "background: linear-gradient(var(--ia-glass), var(--ia-glass)) padding-box, var(--ia-glass-rim) border-box; "
-             "box-shadow: var(--ia-glass-shadow); backdrop-filter: var(--ia-glass-blur); }"]
     return (f"\n/* the looks of aid/review/looks.py: their tokens, the page library's theme on them, the page's ground and wallpaper */"
             f"{tokens}{mapping}{page}"
             f"/* today's rules with their colours as variables, then the lanes' rules, then the looks' own */\n"
-            f"{repaint(today)}{lane}{_nested(('grootboek',), flat)}{_nested(_GLASS, glass)}{_nested(('grootboek',), _navy_bar())}")
+            f"{repaint(today)}{lane}{_nested(('grootboek',), _flat())}{restated(views)}")
 
 
-LOOK_CSS = build_look_css(_todays_rules(), _lanes())
+LOOK_CSS = build_look_css(_todays_rules(), _lanes(), look.ROUND3_CSS)
+LOOK_HEAD += f'<style id="look-forced">{forced(look.ROUND3_CSS)}</style>'

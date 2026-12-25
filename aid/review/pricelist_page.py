@@ -70,7 +70,7 @@ cannot be written does not stop a press: carry_out does the rest and raises LogN
 page to say that the aid cannot put these changes back itself.
 
 The record, the reminder and the overview. The page saves and logs each press (note_compared of aid/pricelist.py), also one that
-put no price on the list. record_text is the block above the supplier, from that record and from the list "In Exact invoeren":
+put no price on the list. record_text is the block under the steps, from that record and from the list "In Exact invoeren":
 to_enter_line, the price lists whose article prices still wait on that list, each named by its file as the record holds it;
 without_line, the suppliers with purchase prices that have no price list put on the list this year; and saved_line, the
 comparisons saved last. tier_line is the line under the column fields that names the price column kept for the supplier, the
@@ -371,7 +371,7 @@ def others_named(names: list[str], language: str) -> str:
 
 
 def count_line(result: ImportResult, language: str) -> str:
-    """The line under the table: how many prices change, how many stay the same and how many rows were passed over, each count of one in
+    """The line above the table: how many prices change, how many stay the same and how many rows were passed over, each count of one in
     the singular; the advice to ask the supplier for a current list when a row is expired; and, when the tab's check held a row back
     because its price differs strongly (DIFFERS), that the aid puts no such price on the list."""
     strings = STRINGS[language]
@@ -487,8 +487,8 @@ def without_line(missing: list[tuple[str, datetime | None]], year: int, any_supp
 
 def saved_line(records: list[Compared], language: str, literal: Callable[[str], str] = str) -> str:
     """The comparisons saved last, the newest first by their time (of two of one time the one written last), at most SAVED_NAMED:
-    when, the supplier, the list, the price column compared,
-    how many price changes it left on the list, and the file of its table under the cases root. "" for none."""
+    when, the supplier, the list, the price column compared, how many price changes it left on the list, and the file of its table
+    under the cases root, each on a line of its own. "" for none."""
     if not records:
         return ""
     strings = STRINGS[language]
@@ -496,7 +496,7 @@ def saved_line(records: list[Compared], language: str, literal: Callable[[str], 
         time=f"{datetime.fromisoformat(one.at):%d-%m-%Y %H:%M}", supplier=literal(one.supplier), file=literal(one.file),
         column=literal(one.price_column), prices=counted("pricelist_record_prices", one.on_list, language), table=literal(one.table))
         for one in sorted(reversed(records), key=lambda one: datetime.fromisoformat(one.at), reverse=True)[:SAVED_NAMED]]
-    return strings["pricelist_record_saved"].format(comparisons="; ".join(parts))
+    return strings["pricelist_record_saved"].format(comparisons="  \n".join(parts))
 
 
 def tier_line(supplier: str, column: str | None, language: str, literal: Callable[[str], str] = str) -> str:
@@ -510,7 +510,7 @@ def tier_line(supplier: str, column: str | None, language: str, literal: Callabl
 
 
 def record_text(cases_root: Path, now: datetime, language: str, literal: Callable[[str], str] = str) -> str:
-    """The block above the supplier, as Markdown paragraphs: the reminder (to_enter_line: the price lists that the tab "In Exact
+    """The block under the steps, as Markdown paragraphs: the reminder (to_enter_line: the price lists that the tab "In Exact
     invoeren" offers as having article prices to enter, hand_list.price_lists, each named by its file as the record holds it), the
     overview of the year of `now` (without_line) and the comparisons saved last (saved_line); "" when none has anything to say. A
     part whose files cannot be read is left out."""
@@ -529,12 +529,7 @@ def record_text(cases_root: Path, now: datetime, language: str, literal: Callabl
         any_supplier = bool(stored_prices(root))
     except (OSError, ValueError):
         any_supplier = False
-    try:                                         # the lists that wait for their start day come first; a fault leaves them out
-        from aid.review import list_files
-        waits = list_files.waiting_line(list_files.waiting(root, now.date()), language, literal)
-    except Exception:
-        waits = ""
-    lines = [waits, to_enter_line(waiting, language, literal), without_line(without_list(root, now.year), now.year, any_supplier, language, literal),
+    lines = [to_enter_line(waiting, language, literal), without_line(without_list(root, now.year), now.year, any_supplier, language, literal),
              saved_line(records, language, literal)]
     return "\n\n".join(line for line in lines if line)
 
@@ -1117,7 +1112,7 @@ def refusal_text(error: ValueError, name: str, language: str, literal: Callable[
         if error.reason == "sheets":
             return strings["pricelist_refused:sheets"].format(names=", ".join(literal(one) for one in error.names))
         if error.reason == "heading":
-            return strings["pricelist_refused:heading"] + strings["pricelist_title_row_hint"]
+            return strings["pricelist_refused:heading"]
         if error.reason == "password":
             return strings["pricelist_refused:password"].format(name=name)
         if error.reason == "old_excel":
@@ -1144,8 +1139,8 @@ def when(stored_at: str) -> str:
 
 
 def state_line(supplier: str, stored: StoredPrices | None, language: str) -> str:
-    """What the tab says of the supplier chosen: to choose one first, that no purchase prices of it are filed yet, or when its prices
-    were filed, from which file, and how many articles. `supplier` and the file of `stored` are shown as they are given."""
+    """What the tab says under the name of the supplier chosen: to choose one, that no purchase prices of it are filed yet, or when its
+    prices were filed and how many articles; the file they came from stands in the line of step 1. `supplier` is shown as it is given."""
     strings = STRINGS[language]
     if not supplier:
         return strings["pricelist_choose_supplier"]

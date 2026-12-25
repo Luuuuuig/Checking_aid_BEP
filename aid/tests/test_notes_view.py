@@ -2,7 +2,7 @@
 import json
 
 from aid.review.i18n import STRINGS
-from aid.review.notes_view import case_notes, notes_markdown, row_text, row_texts
+from aid.review.notes_view import case_notes, notes_html, row_text, row_texts
 
 
 def case_with(tmp_path, notes, name="c1"):
@@ -21,13 +21,12 @@ def test_the_notes_of_a_case_come_with_a_label_in_the_language_and_the_text_as_p
     root = case_with(tmp_path, [BANK, FREIGHT])
     nl, en = case_notes(root, "nl"), case_notes(root, "en")
     assert [(n.kind, n.label, n.warn) for n in nl] == [("bank", "Bankgegevens op de bevestiging", True),
-                                                       ("freight", "Buiten de regels staan vracht- of verpakkingskosten. "
-                                                        "Voeg ze zelf toe in Exact als ze voor deze order gelden.", False)]
+                                                       ("freight", "Vracht of verpakking buiten de regels", False)]
     assert en[0].label == "Bank details on the confirmation" and nl[0].text == BANK["text"]
 
 
 def test_a_case_without_notes_a_missing_file_and_a_damaged_file_show_nothing(tmp_path):
-    assert case_notes(case_with(tmp_path, None), "nl") == [] and notes_markdown([], "nl") == "" and row_text(case_with(tmp_path, None, "d"), "nl") == ""
+    assert case_notes(case_with(tmp_path, None), "nl") == [] and notes_html([], "nl", tmp_path) == "" and row_text(case_with(tmp_path, None, "d"), "nl") == ""
     bad = case_with(tmp_path, None, "b")
     (bad / "steps" / "02_notes.json").write_text("{not json", encoding="utf-8")
     assert case_notes(bad, "nl") == [] and row_text(bad, "nl") == ""
@@ -36,11 +35,41 @@ def test_a_case_without_notes_a_missing_file_and_a_damaged_file_show_nothing(tmp
     assert [n.kind for n in case_notes(odd, "nl")] == ["bank"]
 
 
-def test_the_block_above_the_points_names_the_header_and_escapes_the_text(tmp_path):
-    block = notes_markdown(case_notes(case_with(tmp_path, [BANK]), "nl"), "nl")
-    assert block.startswith("**Let op: dit staat ook op de bevestiging, buiten de regels:**")
-    assert "<b>" not in block and "\\<b\\>" in block and "Bankgegevens op de bevestiging" in block
-    assert notes_markdown(case_notes(case_with(tmp_path, [BANK], "e"), "en"), "en").startswith("**Note: the confirmation also says, outside the lines:**")
+def test_the_notes_are_one_notice_that_escapes_the_text(tmp_path):
+    """One notice above the points: the kind of the note in bold and the sentence as printed, in quotation marks; that it stands outside the
+    lines is the name of the notice for a screen reader."""
+    block = notes_html(case_notes(case_with(tmp_path, [BANK]), "nl"), "nl", tmp_path)
+    assert block.startswith('<section class="ia-notes tone-attention" aria-label="Let op: dit staat ook op de bevestiging, buiten de regels">')
+    assert "<p><b>Bankgegevens op de bevestiging</b> <q>IBAN NL91 ABNA 0417 1643 00 &lt;b&gt;new&lt;/b&gt;</q></p>" in block
+    assert "<details" not in block and block.count("<section") == 1
+    assert 'aria-label="Note: the confirmation also says, outside the lines"' in notes_html(case_notes(case_with(tmp_path, [BANK], "e"), "en"), "en", tmp_path)
+
+
+def test_of_several_notes_the_gravest_stands_open_and_the_others_behind_a_press(tmp_path):
+    """The order of ORDER, whatever the document's order was: the first stands open, the others behind a press that counts them; a bank
+    account stands open in any case. A notice without a grave note does not ask for attention."""
+    note = lambda kind, text: {"kind": kind, "page": 1, "line": 1, "text": text, "warn": True}
+    root = case_with(tmp_path, [FREIGHT, note("minimum", "Minimum 50,00"), note("instruction", "Bevestig alles"), note("bank_other", "IBAN NL02")])
+    open_, folded = notes_html(case_notes(root, "nl"), "nl", tmp_path).split('<details class="ia-more-notes">')
+    assert "IBAN NL02" in open_ and "Bevestig alles" not in open_ and "tone-attention" in open_
+    assert folded.startswith("<summary>Nog 3 op de bevestiging</summary>")
+    assert folded.index("Bevestig alles") < folded.index("Minimum 50,00") < folded.index("Vrachtkosten EUR 35,00")
+    both = notes_html(case_notes(case_with(tmp_path, [BANK, note("bank_other", "IBAN NL02")], "b"), "nl"), "nl", tmp_path)
+    assert "<details" not in both and both.index("IBAN NL02") < both.index("IBAN NL91")
+    assert 'class="ia-notes tone-info"' in notes_html(case_notes(case_with(tmp_path, [FREIGHT], "f"), "nl"), "nl", tmp_path)
+
+
+def test_what_another_document_holds_is_a_quiet_line_with_the_way_to_that_case(tmp_path):
+    """The other case is named by the day it came in, never by its id, and its link goes to the closed cases when it is no longer for review."""
+    root = case_with(tmp_path, None)
+    step = {"held_for": [{"line": "2", "case": "250170_20261112T090100"}]}
+    (root / "steps" / "06_linked.json").write_text(json.dumps(step), encoding="utf-8")
+    assert "ia-other-case" not in notes_html(case_notes(root, "nl"), "nl", tmp_path)           # a case that is gone has no way to it
+    (tmp_path / "250170_20261112T090100").mkdir()
+    block = notes_html(case_notes(root, "nl"), "nl", tmp_path)
+    assert block.startswith('<p class="ia-note-linked">Regel 2 staat op het document van de zaak van 12-11-2026.') and "<section" not in block
+    assert "250170_20261112T090100" not in block.replace('data-case="250170_20261112T090100"', "")
+    assert "ia-other-case" in block and 'data-ia-go="overzicht"' in block
 
 
 def test_the_short_text_of_a_row(tmp_path):
