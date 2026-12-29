@@ -61,7 +61,8 @@ def _spans(words: Words) -> str:
 def _whole_codes(words: Words) -> str:
     """Words in both languages, as _spans gives them, with each code of an article and each day in an element of its own, which the style
     rules keep on one line: a browser breaks a line after a hyphen too."""
-    return "".join(f'<span lang="{language}">{_HYPHENED.sub(r"<bdi>\g<0></bdi>", escape(text))}</span>' for language, text in words.items())
+    whole = r"<bdi>\g<0></bdi>"                                 # a name of its own: Python 3.11 takes no backslash inside the braces of an f-string
+    return "".join(f'<span lang="{language}">{_HYPHENED.sub(whole, escape(text))}</span>' for language, text in words.items())
 
 
 def _titled(words: Words) -> str:
