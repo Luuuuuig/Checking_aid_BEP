@@ -232,6 +232,20 @@ def test_newest_first_and_the_cases_left_out_over_the_limit(cases):
     assert find(cases, "s07", None, NOW, limit=0) == Found([], 7, 0)
 
 
+def test_whether_the_page_has_one_case_open_is_told_as_a_search_tells_it_by_its_own_files(cases, monkeypatch):
+    """The press on a case of the start page asks it of that case alone, of any age and in any state, and looks at no other folder."""
+    ids = [put_case(cases, f"2501{at:02}", ago=(1 + 40 * at) * DAY, state=state).name for at, state in enumerate((*RESULT, "reading"))]
+    undone = put_case(cases, "250150", state="closed_itself")
+    WriteLog(undone).append(entry("po_line_price", "12.50", "14.00", "e1").model_copy(update={"case_id": undone.name, "status": "done"}))
+    found = {case.case_id: case.open for case in find(cases, "", None, NOW).cases}
+    assert set(found) == {*ids, undone.name} and found[undone.name] and set(found.values()) == {True, False}
+    monkeypatch.setattr(finder, "_cases", lambda *_: pytest.fail("every folder was looked at"))
+    assert {case_id: finder.is_open(cases, case_id) for case_id in found} == found
+    (cases / "empty").mkdir()
+    (undone / "case.json").write_text("{", encoding="utf-8")
+    assert not any(finder.is_open(cases, case_id) for case_id in (undone.name, "empty", "no-such-case", "", "..", "../cases", "."))
+
+
 def test_the_default_limit_is_fifty(cases):
     assert LIMIT == 50
     for number in range(53):

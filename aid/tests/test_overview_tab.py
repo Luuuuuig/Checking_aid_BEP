@@ -675,7 +675,7 @@ def test_the_tab_is_a_list_with_its_search_and_its_views_and_the_work_beside_it(
     assert held(block_of(page, "overview-view-open")) == ["overview-note", "overview-open", "overview-all"]
     assert held(block_of(page, "overview-view-changed")) == ["overview-changed-note", "overview-changed"]
     hidden = [block.elem_id for block in inside(whole) if "ia-hidden-carrier" in (getattr(block, "elem_classes", None) or [])]
-    assert hidden == ["overview-intro", "overview-refresh", "overview-find-go", "overview-all-help", "overview-found-close", "overview-case-close"]
+    assert hidden == ["overview-intro", "overview-refresh", "overview-find-go", "overview-all-help", "overview-found-close", "overview-case-from", "overview-case-close"]
 
 
 def test_the_line_of_the_old_orders_stands_with_the_orders_left_out_and_is_wired(tmp_path):

@@ -9,7 +9,8 @@ of two parts.
 The start page has a head with the number of cases that wait for the buyer (head_html), a notice for each problem of the assistant and
 one for the questions that did not go out (notices_html), and one table of the last 7 days (table_html), of which the buyer sees one of
 the four VIEWS; the heading over it is the switch between them (views_html). Each block holds both languages, as the parts of
-aid/review/layout.py do. Names and values are escaped, and a row names its case in data-case, by which the script opens it."""
+aid/review/layout.py do. Names and values are escaped, and a row names its case in data-case, by which the script opens it: a case
+that waits for the buyer on this tab, one that is closed or that waits for something else as a case file on the tab "Overzicht"."""
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -26,6 +27,7 @@ from aid.review.start_facts import CHANGES, Asked, Change, Facts
 
 VIEWS = ("closed", "supplier", "busy", "all")    # in the order of their buttons; "busy" only while a case stands in it
 IN_VIEW = {"closed_itself": "closed", "waiting": "supplier", "waiting_po": "busy", "copilot_wait": "busy", "reading": "busy"}
+OPENED = ("review", "failed", "look")            # what the buyer decides or looks at: a press in its row opens it on "Beoordelen"
 # The tone of each state in the table; one that is not named here is as it should be and has none.
 TONES = {"review": "attention", "look": "attention", "failed": "problem", "waiting_po": "waiting", "copilot_wait": "waiting",
          "reading": "waiting", "waiting": "waiting"}
@@ -328,6 +330,13 @@ class Row(NamedTuple):
     attach: str = ""                             # what its confirmation still asks in Exact: "attach", "status" (the status alone) or ""
     noted: Words | None = None                   # what the notes of a closed case say (row_texts of aid/review/notes_view.py)
     note: str = ""                               # the gravest of those notes, by its kind (first_kinds of aid/review/notes_view.py)
+    file: bool = False                           # the tab "Overzicht" is there to show its case file
+
+    @property
+    def pressed(self) -> bool:
+        """Whether a press on the row opens its case file on the tab "Overzicht": a case that is closed or that waits. One that the buyer
+        decides or looks at opens on "Beoordelen", by its own press (_todo)."""
+        return self.file and self.of.state not in OPENED
 
 
 def table_html(rows: Sequence[Row], reader: str, foot: Words | None = None, folder: str = "") -> str:
@@ -357,8 +366,10 @@ def _unseen(html: str) -> str:
 
 
 def _row(row: Row, reader: str, folder: str) -> str:
-    """A row of the table. The number of the order is the head of the row, and stands in the name of each of its buttons. A long name of a
-    supplier or a document is cut at the end of its cell and has a title; the day the case came in has the time as its title."""
+    """A row of the table. The number of the order is the head of the row, and stands in the name of each of its buttons. In a row that opens
+    its case file (Row.pressed) it is a button itself, for the keyboard, and the row around it takes a press too, as in the other tables of
+    the page (START_JS of aid/review/view_start.py). A long name of a supplier or a document is cut at the end of its cell and has a title;
+    the day the case came in has the time as its title."""
     of, item = row.of, isinstance(row.of, aid_status.LookItem)
     if item:                                     # the name of a file is longer than a number, and a document has no supplier
         name = escape(document_name(of.file))
@@ -367,14 +378,17 @@ def _row(row: Row, reader: str, folder: str) -> str:
         name = _name(_order(of))
         supplier = of.supplier or ""
         title = _titled(dict.fromkeys(STRINGS, supplier)) if len(supplier) > _WHOLE_NAME else ""
-        first = f'<th scope="row" class="c-order"><span>{name}</span></th><td class="c-supplier"><span{title}>{escape(supplier)}</span></td>'
+        opens = _titled(_each(lambda language, strings: strings["start_file"].format(tab=strings["overview_tab"])))
+        number = f'<button type="button" class="ia-ov-open" data-act="file"{opens}>{name}</button>' if row.pressed else f"<span>{name}</span>"
+        first = f'<th scope="row" class="c-order">{number}</th><td class="c-supplier"><span{title}>{escape(supplier)}</span></td>'
     again = "" if not row.again else (
         f'<button type="button" class="ia-icon-btn" data-act="again"{_titled(_each(lambda language, strings: strings["review_recheck"]))}>'
         f'{ICONS["recheck"]}{_unseen(both("start_again", order=_order(of)))}</button>')
     mark = f' <span class="start-quiet">{both("hand_tryout")}</span>' if row.tryout else ""
     tone, state = _state(row, reader)
     came = _titled(_each(lambda language, strings: f"{strings['all_column:time']}: {_moment(row).strftime('%d-%m-%Y %H:%M')}"))
-    return (f'<tr data-case="{escape(of.item_id if item else of.case_id)}" data-view="{IN_VIEW.get(of.state, "")}">'
+    press = ' class="is-press"' if row.pressed else ""
+    return (f'<tr{press} data-case="{escape(of.item_id if item else of.case_id)}" data-view="{IN_VIEW.get(of.state, "")}">'
             f'{first}<td class="c-time"><span{came}>{_moment(row).strftime("%d-%m")}</span></td>'
             f'<td class="c-state">{layout.word(tone, _spans(state))}</td><td class="c-did">{_did(row, reader, folder)}{mark}</td>'
             f'<td class="c-todo">{_todo(row, name, reader, folder)}</td><td class="c-again">{again}</td></tr>')

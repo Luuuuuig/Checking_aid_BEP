@@ -1,13 +1,20 @@
 """Tests of the list at the left of the tab 'Overzicht' of the review page and of the script of the tab (aid/review/overview_page.py): the
 rows and their words, that the script presses and shows only parts that the page has, that it knows every answer of the tab by its words in
-both languages, and the style rules that show one view at a time. No browser: the script is read as text."""
+both languages, and the style rules that show one view at a time. The script is read as text, and played on a small document of its own for
+the file of a case, which comes from a search or from the start page of "Beoordelen"."""
+import json
 import re
+import shutil
+import subprocess
+
+import pytest
 
 from aid.review import look, overview, overview_page
 from aid.review.i18n import STRINGS
 from aid.review.overview_page import ANSWERS, FIGURES, ORDERS, SCRIPT
 from aid.tests.css_rules import blocks, rule, selectors
 from aid.tests.test_overview import Node, order, listed, read, words
+from aid.tests.test_view_start import START_HARNESS
 from aid.tests.test_overview_tab import inside, overview_page as page_of, tab_of
 
 NL, EN = STRINGS["nl"], STRINGS["en"]
@@ -45,8 +52,16 @@ def test_the_head_of_the_list_and_the_field_have_a_sign_with_its_name_in_both_la
         [name] = button.find("span", "ia-sr")
         assert button.attrs["data-overview"] == what and tuple(in_language(name, language) for language in ("nl", "en")) == names and button.find("svg")
     assert in_language(read(overview_page.list_head()).find("h2")[0], "nl") == "Overzicht"
-    [back] = read(overview_page.back()).find("button", "ia-back")
-    assert (back.attrs["data-act"], in_language(back, "nl"), in_language(back, "en")) == ("overview-back", "Gevonden zaken", "Cases found")
+
+
+def test_the_file_of_a_case_leads_back_to_where_it_was_opened():
+    """To the cases found, or to the start page of "Beoordelen"; the script says which (data-from), and the style rules show that one alone."""
+    found, start = read(overview_page.back()).find("button", "ia-back")
+    assert (found.attrs["data-act"], in_language(found, "nl"), in_language(found, "en")) == ("overview-back", "Gevonden zaken", "Cases found")
+    assert (start.attrs["data-ia-go"], in_language(start, "nl"), in_language(start, "en")) == ("beoordelen", "Startpagina", "Start page")
+    assert "data-ia-go" not in found.attrs and "data-act" not in start.attrs
+    for shown in ("#overview-page:not([data-from]) #overview-case-back [data-ia-go]", "#overview-page[data-from] #overview-case-back [data-act]"):
+        assert rule(look.OVERVIEW_CSS + look.FIND_CSS, shown)["display"] == "none"
 
 
 def test_the_script_presses_and_shows_only_parts_that_the_tab_has(tmp_path):
@@ -123,3 +138,87 @@ def test_a_copy_that_does_not_work_says_so_as_an_error_above_the_table_and_over_
     refused = rule(look.OVERVIEW_CSS, ".ia-ov-said.refused")
     assert refused["grid-area"] == rule(look.OVERVIEW_CSS, '.ia-ov-view .block.ia-ov-note[data-tone="problem"]')["grid-area"] == "say"
     assert rule(look.OVERVIEW_CSS, ".ia-ov-foot")["grid-area"] == "foot"
+
+
+# --- the file of a case, from a search and from the start page ---
+
+# The script of the tab on a document that holds the views alone; the elements are those of the harness of the start page. `server` puts in the
+# page what the server leaves there: the cases found, the file of a case with the mark of its press, or neither.
+PLAYED = START_HARNESS[:START_HARNESS.index("const morph")].replace("const { script, own, pages, asked }", "const { script, asked, rows, back }") + r"""
+const html = new Element('html', { lang: 'nl' }), page = new Element('div', { id: 'overview-page' }), pressed = [], late = [];
+html.put(page);
+page.put(read('<div id="overview-rows">' + rows + '</div>'
+  + '<div id="overview-work" class="ia-work"><div id="overview-view-open"></div><div id="overview-view-changed"></div><div id="overview-results"></div></div>'));
+const work = page.querySelector('#overview-work'), results = page.querySelector('#overview-results');
+let away = false, watch = null;
+const shown = (el) => html.contains(el) && !away && (!el.closest('#overview-case') || page.dataset.view === 'case') &&
+  (!el.matches('.ia-back') || Boolean(el.dataset.iaGo) === Boolean(page.dataset.from));
+const body = html, box = () => ({ top: 0, bottom: 0, left: 0, right: 0 }), presses = () => {};
+const fire = (type, event) => {
+  const within = [];
+  for (let up = event.target; up; up = up.parent) if (up.listens && up.listens[type]) within.push(up.listens[type]);
+  within.forEach((listener) => listener(event));
+  const { attrs } = event.target;
+  if (type === 'click' && /^overview-(case|found)-close$/.test(attrs.id || '')) pressed.push(attrs.id);
+  return true;
+};
+const server = (found, file, mark) => {
+  results.nodes = [];
+  if (found) results.put(read('<div id="overview-found" class="column"><button data-case="a1"></button><button id="overview-found-close"></button></div>').inner[0]);
+  if (file) results.put(read('<div id="overview-case" class="column"><div id="overview-case-back">' + back + '</div><div id="overview-case-from">' + (mark ? '<span data-at="' + mark + '" data-case="' + file + '"></span>' : '')
+    + '</div><button id="overview-case-close"></button></div>').inner[0]);
+  watch();
+};
+const state = () => [page.dataset.view, page.dataset.from || '', active && shown(active) ? active.dataset.iaGo || active.dataset.act || active.dataset.case || active.dataset.value : ''].filter(Boolean).join(' ');
+const run = new Function('element', 'MutationObserver', 'document', 'setTimeout', 'Element', 'CSS', script);
+run(page.querySelector('#overview-rows'), class { constructor(call) { watch = call; } observe() {} }, { documentElement: html }, (call) => { late.push(call); }, Element, { escape: (text) => text });
+new Function('server', 'say', 'press', 'search', 'hide', 'drop', 'empty', asked)(server, () => answers.push(state()), (selector) => { page.querySelector(selector).click(); late.splice(0).forEach((call) => call()); },
+  () => { page.listens.keydown({ key: 'Enter', target: Object.assign(page.querySelector('#overview-rows'), { closest: () => true }) }); late.splice(0).forEach((call) => call()); }, (on) => { away = on; }, () => { active = null; },
+  () => { page.listens.input({ target: Object.assign(new Element('input'), { closest: () => ({ value: '' }) }) }); });
+process.stdout.write(JSON.stringify([answers, pressed]));
+"""
+
+
+def played(asked: str) -> list:
+    """What the tab shows at each say() of `asked`, "<view> <from> <where the keyboard is>", and the presses that reach the server."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node")
+    done = subprocess.run([node, "-e", PLAYED], capture_output=True, encoding="utf-8", timeout=60,
+                          input=json.dumps({"script": SCRIPT, "asked": asked, "rows": overview_page.rows(), "back": overview_page.back()}))
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_the_file_of_a_case_of_the_start_page_is_shown_with_the_way_back_there():
+    """It comes with no search and no press on this tab. The keyboard goes to the way back, once the tab is on screen; the way back closes the
+    file, and the view that stood before it is there again."""
+    shown, pressed = played("say(); press('[data-value=\"changed\"]'); say(); hide(true); server(false, 'a2', '1'); say(); hide(false); server(false, 'a2', '1'); say();"
+                            "press('.ia-back[data-ia-go]'); server(false); say();")
+    assert shown == ["open", "changed", "case start", "case start beoordelen", "changed"] and pressed == ["overview-case-close"]
+
+
+def test_the_file_of_another_case_takes_the_place_of_the_one_that_stands_open():
+    shown, _ = played("server(false, 'a2', '1'); say(); drop(); server(false, 'a3', '2'); say(); drop(); server(false, 'a3', '2'); say();")
+    assert shown == ["case start beoordelen", "case start beoordelen", "case start"]            # the same press again moves the keyboard no more
+
+
+def test_a_view_of_the_list_takes_the_file_of_a_case_away_that_no_search_opened():
+    shown, pressed = played("server(false, 'a2', '1'); press('[data-value=\"changed\"]'); say(); server(false); say();")
+    assert shown == ["changed start", "changed"] and pressed == ["overview-case-close"]
+
+
+def test_a_search_and_the_start_page_each_have_their_own_way_back():
+    """The cases of an earlier search stand behind the file that the start page opened, and a press on one of them has its own way back."""
+    shown, pressed = played("search(); server(true); say(); press('[data-case=\"a1\"]'); server(true, 'a1', ''); say(); press('.ia-back[data-act]'); server(true); say();"
+                            "server(true, 'a2', '1'); say(); press('.ia-back[data-ia-go]'); server(true); say(); press('[data-case=\"a1\"]'); server(true, 'a1', '1'); say();"
+                            "press('[data-value=\"open\"]'); say();")
+    assert shown == ["found", "case overview-back", "found a1", "case start beoordelen", "found", "case overview-back", "open"]
+    assert pressed == ["overview-case-close", "overview-case-close", "overview-found-close"]
+
+
+def test_the_first_search_from_a_file_of_the_start_page_shows_what_it_finds():
+    """The answer of a search takes the file away a moment before the page library has drawn the cases found: the view waits for them. Words
+    typed and taken out again leave the file where it is, since it came without a search."""
+    shown, _ = played("server(false, 'a2', '1'); empty(); say(); search(); server(false); say(); server(true); say(); empty(); say();")
+    assert shown == ["case start beoordelen", "case", "found", "open"]

@@ -94,6 +94,8 @@ CSS = """
 .start-table tbody th > span { display: block; }
 .start-table tbody th:not([colspan]) > span { margin-right: -14px; }      /* the number of an order is never cut: it may use the space before the supplier */
 .start-table tbody th[colspan] > span, .start-table tbody .c-supplier > span { display: block; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.start-table tbody th .ia-ov-open { display: block; margin-right: -14px; }          /* as the number of a case to decide: its line, its room and the height of its row */
+.start-table tr.is-press:hover th { background: var(--ia-soft); }         /* the head of a row that opens its case file, with its cells */
 .start-table tbody .c-time { white-space: nowrap; color: var(--ia-muted); }
 .start-table tbody .c-todo, .start-table tbody .c-again { padding-top: 3px; padding-bottom: 3px; }
 .start-table .c-again .ia-icon-btn { width: 28px; height: 28px; margin-left: auto; }
@@ -143,11 +145,14 @@ CSS = """
 # The script of the table of the start page and of the question of a check once more (js_on_load of the two): a press on "Opnieuw
 # controleren" of a row, or of the question, goes to the server with the case it stands for (start_rechecked of
 # aid/review/page.py), and so does a case that the list on the screen does not hold, which the script of the view names in the event
-# "start-open" on the table (start_opened).
+# "start-open" on the table (start_opened). A press on a row that opens its case file, but not on another press in it, goes to the tab
+# "Overzicht" (overview_find_opened of aid/review/overview_find.py).
 START_JS = """
 element.addEventListener('click', (event) => {
   const press = event.target.closest('button[data-act="again"], button[data-act="again-yes"]');
   if (press) trigger('click', { act: press.dataset.act, case: press.closest('[data-case]').dataset.case });
+  const row = event.target.closest('a, button:not([data-act="file"])') ? null : event.target.closest('tr.is-press');
+  if (row && !(event.detail && String(getSelection()))) trigger('submit', { case: row.dataset.case });        // not where the buyer marked words to copy
 });
 element.addEventListener('start-open', (event) => trigger('select', event.detail));
 """
@@ -176,6 +181,7 @@ JS = """
   let startOpened = false;                                    // whether a case was open when the page was last drawn
   let startOpens = false, startLeft = false;                  // a press that opens a case; one that leaves it, until the list follows
   let startWanted = '', startUntil = 0;                       // the case of the last press, until it opens, another press or the end of its time
+  let startFile = '';                                         // the case whose file was opened last
   let startRepeats = false;                                   // whether the last key that went down only repeats, as one that is held
   const startWork = () => document.getElementById('review-work');
   const startAll = (selector) => Array.from(document.querySelectorAll(selector));
@@ -372,6 +378,20 @@ JS = """
     startOpens = true;
     const listed = wanted && startListed(wanted);
     if (listed) listed.click(); else if (wanted) startSought(wanted); else if (!carrierPressed('#review-oldest')) startRefreshed();
+  });
+  // The file of a case opens on the tab "Overzicht"; its way back leads to this tab, and the keyboard to the case that it left from.
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    startFile = event.target.closest('#review-start-table tr.is-press')?.dataset.case || startFile;
+    if (!event.target.closest('.ia-back[data-ia-go="beoordelen"]')) return;
+    if (!startSeen()) startChose(startView);                  // a case was opened on this tab meanwhile: left, as the row "Startpagina" does
+    let tries = 0;
+    const back = () => {
+      const row = startAll('#review-start-table tr.is-press').find((one) => one.dataset.case === startFile);
+      const press = row && row.querySelector('[data-act="file"]');
+      if (shownNow(press)) press.focus(); else if (tries++ < 40) setTimeout(back, 50);
+    };
+    back();
   });
   const startWatched = () => {
     if (!startWork()) { setTimeout(startWatched, 50); return; }

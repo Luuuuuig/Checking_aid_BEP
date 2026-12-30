@@ -1,10 +1,12 @@
 """A case found again, on the tab "Overzicht" of the review page (aid/review/overview_tab.py builds it): the field at the top of its list
 (field), a search (aid/review/finder.py), the cases it finds and the case file of one that is pressed (aid/review/dossier.py) with its
 documents, each a view of the tab of its own, and the way to the tab "Beoordelen" for a case that the page has open (build). It takes `gr` as
-a parameter, as the other tabs of the page do, and imports no page library itself. All of it only reads.
+a parameter, as the other tabs of the page do, and imports no page library itself. A closed or waiting case of the start page of
+"Beoordelen" opens its case file here as well. All of it only reads.
 
 What is read, and when. Nothing when the page is built or loaded or when the tab is opened: the cases are searched on Enter in the field
-(and on the sign in it, which presses "Zoeken") and when another period is chosen, a case file when a result is pressed, its pages when
+(and on the sign in it, which presses "Zoeken") and when another period is chosen, a case file when a result or a case of the start page
+is pressed, its pages when
 "Documenten bekijken" is pressed. Each of the three shows its waiting line first. A search closes the case file that was open. A search, or
 a case file, that cannot be read is one line in its place.
 
@@ -15,10 +17,16 @@ value of "Zaak"), after a look at whether the case is still offered, and the pag
 bekijken", in the place of the pages, draws the pages of each document with _pages of aid/review/app.py, each document by itself, so that
 one that cannot be drawn is named in a line and the others are shown.
 
+A press on a closed or waiting case of the start page (Review.start) opens this tab with the case file of that case, by the same steps as a
+press on a result and without a search: the results of an earlier search stay as they are behind it. A case that cannot be read is the
+line of its case file. The mark that comes with it (overview_page.opened_mark) tells the script of the tab that the way back leads to the
+start page.
+
 The language switch draws what is shown again in the other language (the results, the case file, the line of a document that could not be
 drawn) and closes nothing that is open; the pages that were drawn stay as they are (their captions are the names of the files).
 """
 import io
+import time
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
@@ -45,12 +53,15 @@ element.addEventListener('click', (event) => {
 
 
 class Review(NamedTuple):
-    """What a press needs to open a case on the tab "Beoordelen", as the page has it (aid/review/page.py)."""
+    """What a press needs to open a case on the tab "Beoordelen", and one there to open its case file here, as the page has it
+    (aid/review/page.py)."""
     tabs: object                                 # the page's gr.Tabs
     tab_id: str                                  # the id of the tab "Beoordelen"
     case: object                                 # the gr.Dropdown "Zaak", whose value is the case that the tab shows
     choices: Callable[[str], list]               # the case list of the tab in a language: (label, case id) pairs
     follow: dict                                 # what the page chains after every listener that sets "Zaak": its case list follows
+    start: object                                # the gr.HTML of the table of the start page, which sends a press on a row as "submit"
+    here: str                                    # the id of this tab
 
 
 def unsearched() -> dict:
@@ -149,6 +160,22 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
         return (gr.update(visible=True), gr.update(visible=case.open), _line(STRINGS[language_now]["overview_find_reading"]),
                 gr.update(visible=False), "", "", gr.update(value=None, visible=False), {**st, "case": case.case_id, "pending": True, "unshown": []})
 
+    def overview_find_opened(language_now: str, st: dict | None, evt: gr.EventData) -> tuple:
+        """A press on a closed or waiting case of the start page: this tab with the case panel and its waiting line, "Openen bij Beoordelen"
+        for a case that the page has open, and the mark of the press; the case file follows (overview_find_opened_case)."""
+        st = {**unsearched(), **(st or {})}
+        data = getattr(evt, "_data", None)
+        case_id = data.get("case") if isinstance(data, dict) else None
+        if not isinstance(case_id, str) or not case_id:
+            return (*(gr.update() for _ in range(9)), {**st, "pending": False})
+        try:
+            on_page = finder.is_open(cases, case_id)
+        except Exception:                            # the case file says what cannot be read
+            on_page = False
+        return (gr.update(selected=review.here), gr.update(visible=True), gr.update(visible=on_page),
+                _line(STRINGS[language_now]["overview_find_reading"]), gr.update(visible=False), "", "", gr.update(value=None, visible=False),
+                overview_page.opened_mark(case_id, time.time_ns()), {**st, "case": case_id, "pending": True, "unshown": []})
+
     def overview_find_case(language_now: str, st: dict | None) -> tuple:
         """The case file of the case that was pressed, and "Documenten bekijken" for one that has pages to draw."""
         st = {**unsearched(), **(st or {})}
@@ -159,6 +186,11 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
         except Exception:                            # the case file says what cannot be read
             drawable = False
         return case_file_html(st["case"], language_now), gr.update(visible=drawable), {**st, "pending": False}
+
+    def overview_find_opened_case(language_now: str, st: dict | None) -> tuple:
+        """After overview_find_opened: the case file, as overview_find_case gives it after a press on a result. It leaves the state as the last
+        press made it, and one follows for every press, so that the file of the case that was pressed last is the one that stays."""
+        return overview_find_case(language_now, st)[:2]
 
     def overview_find_drawing(language_now: str) -> str:
         """"Documenten bekijken": the waiting line (the pages follow)."""
@@ -230,6 +262,8 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
         found_close = gr.Button(first["compact_close"], elem_id="overview-found-close", elem_classes=["ia-hidden-carrier"])
     with gr.Column(visible=False, elem_id="overview-case", elem_classes=["ia-ov-view"]) as case_part:
         gr.HTML(overview_page.back(), elem_id="overview-case-back", apply_default_css=False, container=False, padding=False, js_on_load=None)
+        mark = gr.HTML("", elem_id="overview-case-from", elem_classes=["ia-hidden-carrier"], apply_default_css=False, container=False, padding=False,
+                       js_on_load=None)
         open_review = gr.Button(first["overview_find_review"].format(tab=first["review_tab"]), variant="primary", elem_id="overview-case-open",
                                 scale=0, min_width=0, visible=False)
         case_close = gr.Button(first["compact_close"], elem_id="overview-case-close", elem_classes=["ia-hidden-carrier"])
@@ -249,6 +283,10 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
     results.click(overview_find_press, inputs=[language, state],
                   outputs=[case_part, open_review, case_file, docs, case_note, pages_note, pages, state], show_progress="hidden", queue=False).then(
         overview_find_case, inputs=[language, state], outputs=[case_file, docs, state], show_progress_on=[case_file])
+    review.start.submit(overview_find_opened, inputs=[language, state],
+                        outputs=[review.tabs, case_part, open_review, case_file, docs, case_note, pages_note, pages, mark, state],
+                        show_progress="hidden", queue=False).then(
+        overview_find_opened_case, inputs=[language, state], outputs=[case_file, docs], show_progress_on=[case_file], trigger_mode="multiple")
     docs.click(overview_find_drawing, inputs=language, outputs=pages_note, show_progress="hidden", queue=False).then(
         overview_find_documents, inputs=[language, state], outputs=[docs, pages_note, pages, state], show_progress_on=[pages_note])
     open_review.click(overview_find_open_review, inputs=[language, state], outputs=[review.tabs, review.case, open_review, case_note],

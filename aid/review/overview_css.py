@@ -249,6 +249,7 @@ FIND_CSS = """
 
 #overview-case { max-width: none; grid-template-columns: var(--ia-panel-w) minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto minmax(0, 1fr); grid-template-areas: "back back back" "title title acts" "line line acts" "say say say" "body papers papers"; gap: 0 28px; }
 #overview-case-back { grid-area: back; justify-self: start; width: auto; }
+#overview-page:not([data-from]) #overview-case-back [data-ia-go], #overview-page[data-from] #overview-case-back [data-act] { display: none; }      /* back to where the case was opened */
 #overview-case-open { grid-area: acts; align-self: start; }
 #overview-case-papers { grid-area: papers; gap: 8px; min-width: 0; min-height: 0; }
 #overview-case-papers > button { flex: none; }
@@ -272,8 +273,8 @@ FIND_CSS = """
 .ia-dossier-part p.ia-dossier-unreadable, p.ia-dossier-unreadable { grid-area: body; align-self: start; margin: 0 0 8px; padding: 8px 14px; color: var(--ia-ink); background: var(--ia-soft); border-radius: var(--ia-radius-m); }
 @media (max-width: 1099.98px) {
   #overview-case { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; grid-template-areas: "back back" "title acts" "line acts" "say say" "body body" "papers papers"; }
-  .ia-dossier-parts { max-width: 640px; overflow: visible; }
-  #overview-case-pages { flex: none; height: 80vh; }
+  .ia-dossier-parts { min-height: auto; max-width: 640px; overflow: visible; }      /* as high as its text: the documents stand under it */
+  #overview-case-papers:has(> #overview-case-pages) { height: 80vh; }      /* the pane fills it: the page library gives it 100% as its height */
 }
 @media (max-width: 799.98px) {
   .ia-find th:nth-child(1) { width: 92px; }

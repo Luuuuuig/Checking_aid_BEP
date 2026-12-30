@@ -11,7 +11,7 @@ from aid.review import app as app_module
 from aid.review import dossier, finder, look, overview_find
 from aid.review.i18n import STRINGS
 from aid.review.page import import_gradio
-from aid.tests.css_rules import rule
+from aid.tests.css_rules import blocks, rule, selectors
 from aid.tests.fakes import case_result
 from aid.tests.figures_fixture import put_case
 from aid.tests.test_overview_tab import NOW, block_of, function, handler, held, inside, overview_page, tab_of
@@ -84,7 +84,7 @@ def test_the_field_stands_at_the_top_of_the_list_and_its_results_and_a_case_file
     assert found.elem_classes == case.elem_classes == ["ia-ov-view"]
     assert held(found) == ["overview-find-title", "overview-found-list", "overview-found-close"]
     assert held(found.children[1]) == ["overview-find-period"]                                            # in the frame that the page library puts round it
-    assert held(case) == ["overview-case-back", "overview-case-open", "overview-case-close", "overview-case-note", "overview-case-file",
+    assert held(case) == ["overview-case-back", "overview-case-from", "overview-case-open", "overview-case-close", "overview-case-note", "overview-case-file",
                           "overview-case-papers"]
     assert held(block_of(page, "overview-case-papers")) == ["overview-case-docs", "overview-case-unshown", "overview-case-pages"]
     assert "Gevonden zaken" in words(block_of(page, "overview-case-back").value) and 'data-act="overview-back"' in block_of(page, "overview-case-back").value
@@ -318,6 +318,73 @@ def test_the_case_list_on_beoordelen_is_read_after_the_way_there(tmp_path):
     assert [block.elem_id for block in after.outputs] == ["review-case-list"]
 
 
+# --- a closed or waiting case of the start page of "Beoordelen" ---
+
+OPENED = ("tab", "case", "review", "html", "docs", "note", "unshown", "pages", "mark", "state")          # what overview_find_opened gives, in its order
+
+
+def opened(page, case_id, st=None, language="nl") -> dict:
+    """What a press on a row of the start page gives for the case id that the browser sends, once the case file that follows it is read."""
+    event = import_gradio().EventData(None, {"case": case_id})
+    st = dict(UNSEARCHED) if st is None else st
+    shown = dict(zip(OPENED, handler(page, "overview_find_opened")(language, st, event), strict=True))
+    html, docs = handler(page, "overview_find_opened_case")(language, shown["state"])
+    return shown | ({"html": html, "docs": docs} if shown["state"]["pending"] else {})
+
+
+def test_a_press_on_a_closed_or_waiting_case_of_the_start_page_opens_its_case_file(tmp_path):
+    """It opens on the tab "Overzicht" without a search, also with a tab that was never opened. "Openen bij Beoordelen" stands there only for
+    a case that the page has open, which a case that waits for its order is."""
+    page, d, cases = page_of(tmp_path)
+    for case_id, on_beoordelen in ((a_case(cases, "250101", status="closed"), False), (a_case(cases, "250102", status="waiting"), False),
+                                   (a_case(cases, "250103", status="review", ago=2 * HOUR), True)):
+        shown = opened(page, case_id)
+        assert shown["tab"]["selected"] == "overzicht" and shown["case"].get("visible") is True and shown["review"].get("visible") is on_beoordelen
+        assert f'data-of-case="{case_id}"' in shown["html"] and "ia-dossier-title" in shown["html"] and shown["docs"].get("visible") is True
+        assert shown["note"] == shown["unshown"] == "" and hidden(shown["pages"])
+        assert shown["state"] == UNSEARCHED | {"case": case_id, "pending": True}
+        assert re.fullmatch(rf'<span data-at="\d+" data-case="{re.escape(case_id)}"></span>', shown["mark"])
+    assert opened(page, case_id)["mark"] != opened(page, case_id)["mark"]                       # each press is a new one, of the same case too
+
+
+def test_an_earlier_search_stays_behind_a_case_of_the_start_page(tmp_path):
+    page, d, cases = page_of(tmp_path)
+    first, second = a_case(cases, "250101"), a_case(cases, "250102", status="closed", ago=2 * HOUR)
+    st = press(page, searched(page, "250101")["state"], first)["state"]
+    state = opened(page, second, st)["state"]
+    assert (state["case"], state["text"], state["found"]) == (second, "250101", st["found"])
+    assert handler(page, "overview_find_case_close")(state)[-1]["found"] is st["found"]
+
+
+def test_a_case_of_the_start_page_that_cannot_be_read_is_one_line_and_what_is_no_case_opens_nothing(tmp_path, monkeypatch):
+    page, d, cases = page_of(tmp_path)
+    case_id = a_case(cases, status="closed")
+    (cases / case_id / "case.json").write_text("{", encoding="utf-8")
+    for sent in (case_id, "../cases", "no-such-case"):
+        shown = opened(page, sent)
+        assert words(shown["html"]) == words(f"<p>{NL['dossier_unreadable_case']}</p>") and hidden(shown["review"]) and hidden(shown["docs"])
+    for sent in ("", None, 7, [case_id], {"case": case_id}):
+        shown = opened(page, sent)
+        assert all(shown[name] == {"__type__": "update"} for name in OPENED if name != "state") and shown["state"] == UNSEARCHED
+    monkeypatch.setattr(finder, "is_open", lambda *args: 1 / 0)
+    assert hidden(opened(page, case_id)["review"])
+    marked = opened(page, '"><b>x</b>')["mark"]
+    assert "<b>" not in marked and "&lt;b&gt;" in marked
+
+
+def test_the_press_on_the_start_page_is_bound_once_and_the_file_of_the_last_one_stays(tmp_path):
+    """The case file is read after every press, also while that of an earlier one is on its way, and leaves the state as the last press made it:
+    the page library leaves out a step that is under way already unless it may run more than once (trigger_mode)."""
+    page, d, cases = page_of(tmp_path)
+    press_there, read = function(page, "overview_find_opened"), function(page, "overview_find_opened_case")
+    assert [(page.blocks[block].elem_id, event) for block, event in press_there.targets] == [("review-start-table", "submit")]
+    assert press_there.queue is False and press_there.show_progress == "hidden" and page.fns[read.trigger_after] is press_there
+    before, asked = function(page, "overview_find_press").outputs, press_there.outputs
+    assert [block for block in asked if block in before] == before and "page-tabs" in asked[0].elem_classes and asked[-2].elem_id == "overview-case-from"
+    after_a_result = function(page, "overview_find_case")
+    assert (read.inputs, read.outputs) == (after_a_result.inputs, after_a_result.outputs[:2]) and read.trigger_mode == "multiple"
+
+
 # --- closing and the language ---
 
 def test_the_way_back_takes_the_case_file_away_and_another_view_the_results_too(tmp_path):
@@ -379,3 +446,11 @@ def test_the_case_file_scrolls_beside_the_documents_which_scroll_in_a_pane_of_th
     assert rule(look.FIND_CSS, ".ia-dossier-parts")["overflow"] == "auto"
     pages = rule(look.FIND_CSS, "#overview-case-pages")
     assert (pages["flex"], pages["min-height"]) == ("1 1 0", "0")
+
+
+def test_in_a_small_window_the_documents_stand_under_the_whole_text_of_the_case_file():
+    """The text takes the height it needs there: with a height that may shrink, the press for the documents lay over its last lines. The
+    documents get their height from the column round their pane, since the pane has one of its own on itself (100%), which was then none."""
+    small = {name: body for head, body in blocks(look.FIND_CSS)["(max-width: 1099.98px)"] for name in selectors(head)}
+    assert small[".ia-dossier-parts"]["min-height"] == "auto" and small[".ia-dossier-parts"]["overflow"] == "visible"
+    assert small["#overview-case-papers:has(> #overview-case-pages)"] == {"height": "80vh"} and "#overview-case-pages" not in small

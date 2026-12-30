@@ -3338,6 +3338,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "not_sent:no_mailer": "Er was geen postvak om mee te versturen.",
         # the way back to the start page, at the top of the list; and the table of the last 7 days with its views
         "start_overview": "Startpagina",
+        "start_file": "Openen in {tab}",                          # the title of the number of a closed or waiting case
         "start_week": "Laatste 7 dagen",
         "start_view:closed": "Vanzelf afgesloten",
         "start_view:supplier": "Wacht op leverancier",
@@ -6338,6 +6339,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "not_sent:no_mailer": "There was no mailbox to send with.",
         # the views of the last 7 days, and the table of the one that is chosen
         "start_overview": "Start page",
+        "start_file": "Open in {tab}",
         "start_week": "Last 7 days",
         "start_view:closed": "Closed by itself",
         "start_view:supplier": "Waits for supplier",

@@ -1,6 +1,6 @@
 """The finder of cases: which cases of the cases root a text finds, whatever their age or state, and the list of them as the page shows
-a list. It does not import the page library, and it writes nothing. The tab "Overzicht" of the review page calls find and html, and
-presses of a line open the case file (aid/review/dossier.py) or, for a case the page has open, the case itself.
+a list. It does not import the page library, and it writes nothing. The tab "Overzicht" of the review page calls find and html, and is_open
+for a case that no search found; presses of a line open the case file (aid/review/dossier.py) or, for a case the page has open, the case itself.
 
 What is looked for. The text is cut into words at its white space. A word counts when it is found in one of four things of the case,
 and a case is found when every word is found somewhere in it (not all in one of the four): its order number (KINDS "po"), its supplier
@@ -156,6 +156,13 @@ def find(cases_root: Path, text: str, days: int | None, now: datetime, limit: in
             hits.append((case, matched))
     limit = max(limit, 0)
     return Found([_found(case, matched) for case, matched in hits[:limit]], max(len(hits) - limit, 0), unread)
+
+
+def is_open(cases_root: Path, case_id: str) -> bool:
+    """Whether the page has the case with this id open now, as FoundCase.open says it of a case that a search found, by the files of that
+    case alone; not for a folder that is not there or cannot be read, nor for a case that was replaced."""
+    state = status.case_states(cases_root, [case_id]).get(case_id)
+    return state in _OPEN or (state is not None and _undoable(Path(cases_root) / case_id))
 
 
 def _found(case: _Case, matched: tuple[str, ...]) -> FoundCase:

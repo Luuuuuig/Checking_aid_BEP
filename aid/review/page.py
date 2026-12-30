@@ -247,7 +247,9 @@ blocks holds both languages. "Opnieuw controleren" at the end of a row checks th
 aid/review/recheck.py): at once an open case in which nothing was done, any other after a question, as a second case then opens beside
 it. A row whose case left the list before the press, or came after the list was read, has an answer of its own (start_opened): the
 case opens, or a sentence above the start page says that it is not on the list any more. On a public share link, and without a
-settings file, the start page has no notice of the assistant, no line under its table and no check of a case.
+settings file, the start page has no notice of the assistant, no line under its table and no check of a case, and no row opens a case
+file. On the buyer's own page a press on the row of a case that is closed, or that waits for something else than the buyer, opens its case
+file on the tab "Overzicht" (overview_find_opened of aid/review/overview_find.py).
 
 The strip, the fold of all cases and the line with "Oudste zaak openen", which the start page took the place of, stay in the page out of
 sight, as the carriers of their handlers. The strip shows the state of the aid, read from the aid's own files on this PC and never from
@@ -471,7 +473,7 @@ to the supplier beside the table, to copy or to open in the buyer's own mail pro
 buyer's notes on it ("Ik heb deze verstuurd", "Geen bevestiging nodig", "Gezien", "Weer tonen") and a line that leaves out the orders sent
 before a day. It is read when the tab is opened and never at the start of the page, a part that fails shows one line, and its label counts
 the orders that wait ("Overzicht (4)"). A field at the top of the list finds a case of any age again (aid/review/overview_find.py: the cases
-found, the case file of the one that is pressed, and for a case that "Beoordelen" has open the way to it there). The other views suggest a
+found, the case file of the one that is pressed there or on the start page, and for a case that "Beoordelen" has open the way to it there). The other views suggest a
 fixed rule for what the buyer keeps deciding the same way (aid/review/overview_habits.py) and count what the assistant did and the figures
 per supplier (aid/review/overview_figures.py). The module docstring of aid/review/overview_tab.py has the rest.
 
@@ -4492,7 +4494,7 @@ def _page(gr, deps: Deps, tab: _Tab):
                                case_is_tryout(cases_root, line.case_id),
                                attach="attach" if line.case_id in to_attach else "status" if line.case_id in to_status else "",
                                noted={language: said[line.case_id] for language, said in noted.items()} if all(line.case_id in said for said in noted.values()) else None,
-                               note=kinds.get(line.case_id, ""))
+                               note=kinds.get(line.case_id, ""), file=acting)
                 for line in lines]
         return (start_page.head_html(lines, items, named.get(waiting[1]) if waiting is not None else None),
                 start_page.notices_html(problems, unsent, unable),
@@ -5000,7 +5002,8 @@ def _page(gr, deps: Deps, tab: _Tab):
             follow = dict(fn=case_list_followed, inputs=[case_choice, language], outputs=case_list, show_progress="hidden", preprocess=False,
                           queue=False)
             with gr.Tab(first["overview_tab"], id=overview_tab.TAB) as overview_block:
-                review = overview_find.Review(tabs, REVIEW_TAB, case_choice, choices, follow)    # a case found again opens on "Beoordelen"
+                # a case found again opens on "Beoordelen", and a closed or waiting case of its start page opens its case file here
+                review = overview_find.Review(tabs, REVIEW_TAB, case_choice, choices, follow, start_table, overview_tab.TAB)
                 overview_tab.build(gr, app, language, overview_block, live, tab, cases_root, ticker, review, _served)
             with gr.Tab(first["pricelist_tab"], id=pricelist_page.TAB) as pricelist_tab:
                 pricelist_setup = _pricelist_tab(gr, app, language, pricelist_tab, live, tab, cases_root, hand_tab, hand_label_read)

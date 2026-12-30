@@ -8,10 +8,12 @@ supplier. All of it stands in both languages, so that the language switch asks t
 
 One view is on screen at a time: the script writes it on the tab (data-view), and the style rules of aid/review/overview_css.py show it.
 The tab opens on the orders without a confirmation, and a view stays while the page is open. The cases that a search found, and the file of
-one of them, are views without a row: they come with the search and go with a press on a row or with an empty field.
+one of them, are views without a row: they come with the search and go with a press on a row or with an empty field. A press on a closed or
+waiting case of the start page of "Beoordelen" opens its file here too, without a search; its way back leads to that page.
 """
 import json
 import re
+from html import escape
 
 from aid.review import layout
 from aid.review.i18n import STRINGS
@@ -57,8 +59,15 @@ def rows() -> str:
 
 
 def back() -> str:
-    """The way back from the file of a case to the cases found."""
-    return f'<div class="ia-both">{layout.back(layout.both("find_aria"), act="overview-back")}</div>'
+    """The way back from the file of a case: to the cases found, and to the start page of "Beoordelen" for one that was opened there. The
+    style rules show the one of the two that the script asks for (data-from of the tab)."""
+    return (f'<div class="ia-both">{layout.back(layout.both("find_aria"), act="overview-back")}'
+            f'{layout.back(layout.both("start_overview"), go="beoordelen")}</div>')
+
+
+def opened_mark(case_id: str, at: int) -> str:
+    """The mark of a case file that the start page of "Beoordelen" opened, at the moment `at`, by which the script knows each such press."""
+    return f'<span data-at="{at}" data-case="{escape(case_id)}"></span>'
 
 
 def activity_head() -> str:
@@ -75,8 +84,10 @@ def suppliers_head() -> str:
 # The script of the tab (js_on_load of the rows: `element` is that part). It writes the view on screen on the tab (data-view) and which side
 # of its switch a list shows (data-show on its view), and hands every press to the page's own controls, which are in the page out of sight.
 # `wanted` is the view that the buyer asked for: a row, or "found" from a search on. A search shows its view as soon as the server has
-# opened it, and the file of a case while there is one; until then the view before it stays. A press on a row, or an emptied field, closes
-# the results on the server too. The two folds of the figures are the page library's own and are read when they are opened: the first look at
+# opened it, and the file of a case while there is one; until then the view before it stays. The file of a case that the start page of
+# "Beoordelen" opened comes with a mark of its press (opened_mark): the script then shows it as after a search, with the way back to that page
+# (data-from), and once it is closed the view before it, or the cases of an earlier search. A press on a row, or an emptied field, closes
+# the results, or such a file, on the server too. The two folds of the figures are the page library's own and are read when they are opened: the first look at
 # their view presses the fold, which stays open from then on, so that "Lijst vernieuwen" reads the figures too. The counts of the rows, and
 # the tone of each answer (data-tone, by ANSWERS), are read from the page after every change of it. An answer stands in the place of the line
 # under the title until the next press in its view, or until the buyer goes to another one (data-old), and an error is a notice of its own.
@@ -97,7 +108,7 @@ const answered = '[data-act]:not([data-act="open"]):not([data-act="lang"]), #ove
 const notes = (from) => all('.block.ia-ov-note', from), told = () => all('.block.ia-ov-note, .block.ia-ov-told');
 const day = '#overview-all-day input, #overview-all-day textarea';
 const read = new Set();                                     // the folds of the figures that were opened
-let row = 'open', wanted = 'open', shown = '', opened = '', tops = {}, turn = 0, arrived = false;
+let row = 'open', wanted = 'open', shown = '', opened = '', tops = {}, turn = 0, arrived = false, marked = '', from = '';
 const scrolled = (view) => { const place = one(places[view]); return place ? all('.ia-ov-frame, .ia-fig-scroll', place) : []; };
 const habits = '#overview-habits [data-part], #overview-habits > .block:not(#overview-habits-list)';       // the suggestions, or the line that says they failed
 const part = (view) => one(view === 'habits' ? habits : '.ia-ov[data-part="' + view + '"]');
@@ -107,6 +118,16 @@ const old = (view) => {                                      // the buyer goes o
 };
 const sync = () => {
   const found = one('#overview-found, #overview-results > .block'), file = one('#overview-case');
+  const mark = one('#overview-case-from [data-at]');
+  if (mark && mark.dataset.at !== marked) {                   // opened on the start page, maybe in the place of another file
+    marked = mark.dataset.at;
+    opened = mark.dataset.case;
+    from = 'start';
+    wanted = 'found';
+    if (shown === 'case') { arrived = true; old(); one('#overview-work').scrollTop = 0; }
+  }
+  if (!file) from = '';
+  set(page, 'data-from', from || null);
   if (wanted === 'habits' && !part('habits')) wanted = row = 'open';
   const next = wanted !== 'found' ? wanted : file ? 'case' : found ? 'found' : shown || row;
   if (next !== shown) {
@@ -120,9 +141,10 @@ const sync = () => {
     if (before) old();
     one('#overview-work').scrollTop = 0;
   }
-  if (arrived && one('.ia-back')) {                           // the file of a case is in the page: the keyboard goes on from its way back
+  const back = arrived && one(from ? '.ia-back[data-ia-go]' : '.ia-back:not([data-ia-go])');
+  if (back && back.offsetParent) {                            // the file of a case is in the page: the keyboard goes on from its way back
     arrived = false;
-    one('.ia-back').focus({ preventScroll: true });
+    back.focus({ preventScroll: true });
   }
   if ((shown === 'activity' || shown === 'suppliers') && !read.has(shown)) {
     const fold = one('#overview-' + shown + '-fold > button.label-wrap');
@@ -148,7 +170,7 @@ const sync = () => {
 const chosen = (view) => {
   const left = wanted === 'found' || one('#overview-found');
   wanted = row = view;
-  if (left) press('#overview-found-close');
+  if (left && !press('#overview-found-close')) press('#overview-case-close');      // a file that no search opened
   sync();
 };
 const search = () => { wanted = 'found'; setTimeout(sync); };
@@ -159,8 +181,11 @@ page.addEventListener('click', (event) => {
   if (button.matches('.ia-ov-rows .ia-item')) chosen(button.dataset.value);
   else if (button.dataset.overview === 'refresh') press('#overview-refresh');
   else if (button.dataset.overview === 'search') { press('#overview-find-go'); search(); }
-  else if (button.dataset.act === 'overview-back') press('#overview-case-close');
-  else if (button.dataset.case) opened = button.dataset.case;
+  else if (button.matches('.ia-back')) {
+    if (!one('#overview-found, #overview-results > .block')) wanted = row;      // no search stands behind the file: the view before it is next
+    press('#overview-case-close');
+  }
+  else if (button.dataset.case) { opened = button.dataset.case; from = ''; }
   else if (button.dataset.show && view) {
     if (view.dataset.show !== button.dataset.show) { view.dataset.show = button.dataset.show; old(view); }
     if ('day' in button.dataset) one(day)?.focus();
@@ -178,7 +203,7 @@ page.addEventListener('keydown', (event) => {
 }, true);
 page.addEventListener('input', (event) => {
   const field = event.target instanceof Element ? event.target.closest('#overview-find-text input, #overview-find-text textarea') : null;
-  if (field && !field.value && wanted === 'found') chosen(row);
+  if (field && !field.value && wanted === 'found' && !from) chosen(row);      // a file of the start page came without a search
 });
 page.addEventListener('change', (event) => {                // another period searches again
   if (!(event.target instanceof Element) || !event.target.closest('#overview-find-period')) return;

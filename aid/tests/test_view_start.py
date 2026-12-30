@@ -603,6 +603,49 @@ def test_the_table_says_how_a_case_stands_and_what_the_buyer_does(state, more, s
     assert (press in row["c-todo"]) if press else ("<button" not in row["c-todo"])
 
 
+@pytest.mark.parametrize("state, opens", [
+    ("closed_itself", True), ("closed_by_you", True), ("handled", True), ("waiting", True), ("waiting_po", True), ("copilot_wait", True), ("reading", True),
+    ("review", False), ("failed", False)])
+def test_a_press_on_a_closed_or_waiting_case_opens_its_file_and_a_case_of_the_buyer_keeps_its_own_press(state, opens):
+    """The row takes the press, as the rows of the other tables do, and the number of the order is its button, with a title in the language of
+    the page. A case that the buyer decides or looks at opens on this tab, by the press at its end; and where there is no tab "Overzicht" to
+    open a case on, no row takes one."""
+    case = start_page.Row(line(state), start_facts.Facts("confirmation"), file=True)
+    [row] = rows_of(start_page.table_html([case], "parser"))
+    assert ("ia-ov-open" in row["c-order"]) is ('<tr class="is-press" data-case=' in start_page.table_html([case], "parser")) is opens
+    assert said(row["c-order"]) == "250106" and ('data-act="open"' in row["c-todo"]) is not opens
+    if opens:
+        assert re.fullmatch(r'<button type="button" class="ia-ov-open" data-act="file" data-title-nl="Openen in Overzicht" data-title-en="Open in Overview">250106</button>', row["c-order"])
+    nowhere = start_page.table_html([case._replace(file=False)], "parser")
+    assert "is-press" not in nowhere and 'data-act="file"' not in nowhere
+
+
+def test_a_document_without_an_order_opens_no_file_and_an_unknown_number_does():
+    [item, unknown] = rows_of(start_page.table_html([start_page.Row(document("al.pdf", "looked"), file=True),
+                                                     start_page.Row(line("closed_itself", None, at=NOW - HOUR), file=True)], "parser"))
+    assert "<button" not in item["c-order"] and said(unknown["c-order"]) == "onbekend" and "ia-ov-open" in unknown["c-order"]
+
+
+def test_the_files_of_the_cases_open_from_the_buyers_own_page_only(tmp_path, madeup_out):
+    """On a public link the tab "Overzicht" shows no case."""
+    cases_root, page = buyer_page(tmp_path, madeup_out)
+    (tmp_path / "link").mkdir()
+    link, _, shared, _ = sending_page(tmp_path / "link", madeup_out, share=True)
+    own, other = [], []
+    for root, one, found in ((cases_root, page, own), (tmp_path / "link" / "cases", shared, other)):
+        folder(root, "250101", datetime.now() - HOUR, "closed")
+        found.append(called(one, "start_shown")["review-start-table"])
+    assert "250101" in own[0] and own[0].count('class="is-press"') == own[0].count('data-act="file"') == 1 and "250101" in other[0] and "is-press" not in other[0]
+
+
+def test_the_whole_row_shows_that_it_takes_a_press():
+    """The head of the row has the ground of its cells under the pointer, which the shared rule gives to cells alone; and its number may use the
+    space before the supplier, as the number of a case to decide does: with a hyphen in it, it would take a second line."""
+    assert {name: rule(view_start.CSS, f".start-table tbody th{name}")["margin-right"] for name in (":not([colspan]) > span", " .ia-ov-open")} == {
+        ":not([colspan]) > span": "-14px", " .ia-ov-open": "-14px"}
+    assert rule(view_start.CSS, ".start-table tr.is-press:hover th") == rule(layout.LAYOUT_CSS, ".ia-table tr.is-press:hover td") == {"background": "var(--ia-soft)"}
+
+
 def test_a_document_without_an_order_and_a_case_that_waits_for_a_service_say_so():
     [scan, stuck, looked, waits] = rows_of(start_page.table_html([
         start_page.Row(document("a.pdf")), start_page.Row(document("b.pdf", reason="stuck", at=NOW - HOUR)),
@@ -1227,6 +1270,8 @@ START_HARNESS = r"""
 // library changes them (draw), and a press lands on what stands under the pointer when the button goes down and when it comes up.
 const vm = require('node:vm');
 const { script, own, pages, asked } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+globalThis.getSelection = () => marked;                         // the words that the buyer marked with the mouse
+let marked = '';
 const said = [], sent = [], answers = [], heard = { capture: {}, bubble: {} }, watched = [];
 let clock = 1000, active = null;
 const plain = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
@@ -1363,7 +1408,7 @@ const context = { CustomEvent: class { constructor(type, more) { Object.assign(t
   fireKey: (selector, key) => { fire('keydown', { target: html.querySelector(selector), key, repeat: false }); settle(); },
   dropped: (selector, name) => { const target = html.querySelector(selector); target.removeAttribute(name); watched.filter(({ names }) => names.includes(name)).forEach(({ call }) => call([{ target }])); },
   on: () => { const el = document.activeElement, row = el.closest('tr, label, [data-case]'); return el === body ? '' : [el.dataset.act || el.dataset.iaGo || el.tag, el.attrs.value || row?.dataset.case || el.dataset.iaView].filter(Boolean).join(' '); },
-  took: () => said.splice(0), sent: () => sent.splice(0) };
+  took: () => said.splice(0), sent: () => sent.splice(0), mark: (words) => { marked = words; } };
 morph(body, read(pages[0]));
 // the table and the question run a script of their own (START_JS), which sends a press to the server
 html.querySelectorAll('#review-start-table, #review-start-answer').forEach((element) => new Function('element', 'trigger', own)(element, (event, data) => sent.push([event, data])));
@@ -1552,6 +1597,38 @@ def test_a_check_once_more_goes_to_the_server_with_the_case_of_its_row_or_of_its
                "for (const act of ['again-yes', 'again-no']) { find('#review-start-answer [data-act=\"' + act + '\"]').click(); say(sent()); }")
     assert script_run(presses, page_html(rows, lines), page_html(rows, lines, answer=question)) == [
         [["click", {"act": "again", "case": "a250107"}]], [], [["click", {"act": "again-yes", "case": "a250108"}]], []]
+
+
+def test_a_press_on_a_row_that_opens_its_file_goes_to_the_server_once():
+    """The number and every other place of the row send the case; the presses at its end do their own work alone, and a row of a case that
+    the buyer decides sends nothing."""
+    lines = [*cases("250107", state="closed_itself", again=True, enter=True, file=True), *cases("250106", file=True)]
+    asked = ("press('[data-ia-view=\"all\"]'); down(at('a250107')); up(at('a250107')); say(sent()); enter('[data-case=\"a250107\"] [data-act=\"file\"]'); say(sent());"
+             "for (const one of ['[data-act=\"again\"]', '[data-ia-go=\"invoeren\"]']) { find('[data-case=\"a250107\"]').querySelector(one).click(); say(sent()); }"
+             "down(at('a250106')); up(at('a250106')); say(sent());")
+    file = ["submit", {"case": "a250107"}]
+    assert script_run(asked, page_html([label("250106")], lines)) == [[file], [file], [["click", {"act": "again", "case": "a250107"}]], [], []]
+    # words that the buyer marks in the row to copy them open nothing; with the keyboard the number opens its file all the same
+    marking = "mark('Prijs, regel 1'); down(at('a250107')); up(at('a250107')); say(sent()); enter('[data-case=\"a250107\"] [data-act=\"file\"]'); say(sent());"
+    assert script_run(marking, page_html([], lines)) == [[], [file]]
+
+
+def test_the_way_back_from_a_case_file_leads_to_the_start_page_also_when_a_case_was_opened_meanwhile():
+    """The case that is open is left as with the row "Startpagina" of the list; with the start page in view nothing is pressed."""
+    rows, lines = [label("250106")], cases("250107", state="closed_itself", file=True)
+    back = '<button class="ia-back" data-ia-go="beoordelen">Startpagina</button>'
+    asked = "press('.ia-back'); say(took());"
+    assert script_run(asked, page_html(rows, lines, chosen="a250106", opened=True) + back) == [["review-all-open", "Startpagina"]]
+    assert script_run(asked, page_html(rows, lines) + back) == [["Startpagina"]]
+
+
+def test_the_way_back_from_a_case_file_gives_the_keyboard_to_its_case():
+    """The way back on "Overzicht" opens this tab (data-ia-go); the case it came from has the focus then, and another way back leaves it."""
+    lines = cases("250107", "250108", state="closed_itself", file=True)
+    whole = page_html([], lines) + '<button class="ia-back" data-ia-go="beoordelen">Startpagina</button><button class="ia-back" data-act="overview-back"></button>'
+    asked = ("press('[data-case=\"a250108\"] [data-act=\"file\"]'); find('#review-close').focus(); press('.ia-back[data-act]'); say(on());"
+             "press('.ia-back[data-ia-go]'); say(on());")
+    assert script_run(asked, whole)[1] == "file a250108" and "file" not in script_run(asked, whole)[0]
 
 
 @pytest.mark.parametrize("place, act", [("list a{}", ""), ("a{}", "open")])
