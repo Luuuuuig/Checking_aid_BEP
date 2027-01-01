@@ -165,11 +165,7 @@ AUTO_REPLY = re.compile(_LEAD +                                                 
 MESSAGE_ID = re.compile(r"<([^<>@\s]+)@[^<>\s]*>")    # a Message-ID, "<local part@domain>", whose local part is the aid's message id
 NO_DOMAIN = "aid.invalid"                        # the domain of a Message-ID whose sender has no address
 SMTP_TIMEOUT = 30                                # seconds
-_SUBJECTS = {"question": {"nl": "Vraag over orderbevestiging PO {po}", "en": "Question about order confirmation PO {po}",
-                          "de": "Frage zur Auftragsbestätigung PO {po}"},
-             REAPPROVAL: {"nl": "Inkooporder PO {po} opnieuw ter fiattering", "en": "PO {po} for approval again"},
-             REMINDER: {"nl": "Herinnering: vraag over orderbevestiging PO {po}", "en": "Reminder: question about order confirmation PO {po}",
-                        "de": "Erinnerung: Frage zur Auftragsbestätigung PO {po}"}}
+_REAPPROVAL_SUBJECT = {"nl": "Inkooporder PO {po} opnieuw ter fiattering", "en": "PO {po} for approval again"}
 
 
 # The id that hand_over chose and announced for the message it is giving to the mailer, and how the mailer keeps another one before the
@@ -385,7 +381,7 @@ def render_question(template: str, items: list[dict], po_number: str, case: Case
         return Message(to=[supplier_email], cc=[settings.buyer_email], subject=made[0], body=made[1], template=template, case_id=case.case_id)
     body = _templates(language).get_template(f"{template}.txt").render(
         po=po_number, items=[_row(item) for item in items], wait_days=settings.ask_wait_working_days, buyer_name=settings.buyer_name)
-    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][language].format(po=po_number),
+    return Message(to=[supplier_email], cc=[settings.buyer_email], subject=sentences.subject_of(po_number, language),
                    body=body, template=template, case_id=case.case_id)
 
 
@@ -407,7 +403,7 @@ def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings, 
     body = _templates(settings.language).get_template(f"{REAPPROVAL}.txt").render(
         po=ctx.po_number, supplier=ctx.supplier, changes=ops, buyer_name=settings.buyer_name, cart=ctx.kind == "cart")
     return Message(to=[settings.approver_email], cc=[settings.buyer_email], body=body, template=REAPPROVAL, case_id="",
-                   subject=_SUBJECTS[REAPPROVAL][settings.language].format(po=ctx.po_number))
+                   subject=_REAPPROVAL_SUBJECT[settings.language].format(po=ctx.po_number))
 
 
 def render_reminder(questions: list[SentRecord], case: Case, settings: Settings, result=None) -> Message:
@@ -435,7 +431,7 @@ def render_reminder(questions: list[SentRecord], case: Case, settings: Settings,
     asked = list(dict.fromkeys((question.subject, _day(question.sent_at, language)) for question in questions))     # each line once
     body = _templates(language).get_template(f"{REMINDER}.txt").render(
         po=po, count=len(questions), asked=[{"subject": subject, "sent_on": day} for subject, day in asked], buyer_name=settings.buyer_name)
-    return Message(to=list(questions[-1].to), cc=[settings.buyer_email], subject=_SUBJECTS[REMINDER][language].format(po=po), body=body,
+    return Message(to=list(questions[-1].to), cc=[settings.buyer_email], subject=sentences.subject_of(po, language, again=True), body=body,
                    template=REMINDER, case_id=case.case_id)
 
 

@@ -549,7 +549,7 @@ def test_a_message_that_may_have_left_shows_what_to_look_for_and_its_answers_und
     assert "ia-seg-stacked" in asks.radio.elem_classes and "ia-seg-stacked" not in other.radio.elem_classes
     assert [label for label, _ in asks.radio.choices] == [STRINGS["nl"]["short:sent"], STRINGS["nl"]["short:resend"]]
     said = words(asks.what.value)
-    assert "Aan sales@s12.example.com Onderwerp PO 250112: 1 vraag over uw orderbevestiging" in said and "Onderwerp" not in words(other.what.value)
+    assert "Aan sales@s12.example.com Onderwerp Vraag over orderbevestiging PO 250112" in said and "Onderwerp" not in words(other.what.value)
     assert rule(look.PAGE_CSS, "#review-case .decision-row .ia-seg-stacked > .wrap:not(.hide)")["flex-direction"] == "column"
 
 
@@ -1283,6 +1283,19 @@ def test_the_answer_of_a_press_gives_way_to_the_next_choice():
         text.value = 'x'.repeat(200); caseFoot(); state();
         caseSaidRead(true); state(); text.value = ''; caseFoot(); state();""")
     assert said == ["", "", "read", "", "long", "read", ""]
+
+
+def test_the_answer_of_a_close_goes_when_the_buyer_does_what_it_asked_for():
+    """A close refused while the fields of "Bericht aanpassen" are open says "sla uw bericht op of kies Annuleren": after either press the foot
+    says again what a close does. The same refusal at the next close stands there again."""
+    presses = script_between("    if (press.matches('#review-close > .row button", "    if (press.matches('.case-open-page')")
+    said = played(script_between("const caseSaid = {", "  const caseOrders = ") + "const pressed = (press) => {\n" + presses + "  };", FOOT_HARNESS + """
+        const at = (place) => ({ matches: (found) => found.includes(place), closest: (found) => (found.includes(place) ? {} : null) });
+        text.value = 'Niet afgesloten: sla uw bericht op of kies Annuleren.'; caseFoot(); state();
+        pressed(at('#review-own-acts')); state();
+        pressed(at('#review-close > .row button')); state();
+        pressed(at('.decision-help-field')); state();""")
+    assert said == ["", "read", "", "read"]
 
 
 def test_the_parts_above_the_points_keep_their_height_when_the_panel_is_full():

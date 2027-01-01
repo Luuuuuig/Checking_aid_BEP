@@ -39,7 +39,7 @@ def test_the_fourth_template_is_a_question_and_reads_the_points_as_sentences():
     items = [{"po_line_ids": "1", "doc_line_ids": "1", "field": "price", "po_value": "12.50", "doc_value": "14.00", "line_id": "1",
               "item_code": "KM-0701", "description": "Klephuis DN25"}]
     message = render_question("point_other", items, "250107", case_stub("250107"), SETTINGS, "sales@s07.example.com")
-    assert message.template == "point_other" and message.subject == "PO 250107: 1 vraag over uw orderbevestiging"
+    assert message.template == "point_other" and message.subject == "Vraag over orderbevestiging PO 250107"
     assert "1. Regel 1, KM-0701 (Klephuis DN25): onze prijs is 12,50, uw bevestiging noemt 14,00." in message.body
     assert "|" not in message.body and "Incoterm" not in message.body and message.cc == [SETTINGS.buyer_email]
 
@@ -52,7 +52,7 @@ def test_asking_about_a_price_sends_a_plain_question_about_the_price(tmp_path, m
     result = close_case(c, d)
     [eml] = out.glob("*.eml")
     mail = read_eml(eml)
-    assert mail["X-Aid-Template"] == "point_other" and mail["Subject"] == "PO 250107: 1 vraag over uw orderbevestiging"
+    assert mail["X-Aid-Template"] == "point_other" and mail["Subject"] == "Vraag over orderbevestiging PO 250107"
     text = mail.get_content()
     assert "Regel 1, KM-0701 (Klephuis DN25): onze prijs is EUR 12,50 per st, uw bevestiging noemt EUR 14,00 per st." in text
     assert "Incoterm" not in text and "|" not in text and "-+-" not in text
@@ -219,7 +219,7 @@ def test_with_the_switch_one_confirmation_gets_one_mail_with_a_sentence_for_each
     c, result, mails = run_mine(tmp_path, mine, "MU21", plain_messages=True)
     [mail] = mails
     text = mail.get_content()
-    assert mail["Subject"] == "PO 250121: 3 vragen over uw orderbevestiging" and mail["X-Aid-Case"] == c.case_id
+    assert mail["Subject"] == "Vraag over orderbevestiging PO 250121 (3 vragen)" and mail["X-Aid-Case"] == c.case_id
     assert "|" not in text and "pc" not in text.replace("pc.", "") and "None" not in text
     numbered = [line for line in text.splitlines() if line[:2] in ("1.", "2.", "3.")]
     assert len(numbered) == 3
@@ -233,7 +233,7 @@ def test_with_the_switch_one_confirmation_gets_one_mail_with_a_sentence_for_each
 def test_the_language_of_the_supplier_is_used_for_its_questions(tmp_path, mine):
     c, result, [mail] = run_mine(tmp_path, mine, "MU21", plain_messages=True, supplier_languages={"S21": "de"})
     text = mail.get_content()
-    assert mail["Subject"] == "Bestellung 250121: 3 Fragen zu Ihrer Auftragsbestätigung" and text.startswith("Sehr geehrte Damen und Herren,")
+    assert mail["Subject"] == "Frage zur Auftragsbestätigung PO 250121 (3 Fragen)" and text.startswith("Sehr geehrte Damen und Herren,")
     assert "Wir haben 10 st bestellt, Ihre Bestätigung nennt 12 Stk.\n   Welche Menge ist richtig?" in text
     assert text.rstrip().endswith("Mit freundlichen Grüßen\n\nEinkauf\nPieter Jansen")
 
@@ -260,7 +260,7 @@ def test_a_close_with_the_switch_sends_one_message_for_every_point_asked(tmp_pat
     new = sorted(out.glob("*.eml"), key=lambda p: p.stat().st_mtime)[before:]
     assert len(new) == 1
     mail = read_eml(new[0])
-    assert mail["Subject"].startswith("PO 250112: ") and "|" not in mail.get_content()
+    assert mail["Subject"].startswith("Vraag over orderbevestiging PO 250112") and "|" not in mail.get_content()
     assert result.status == "waiting"
 
 
@@ -301,8 +301,8 @@ def test_the_tables_of_the_three_templates_are_in_german_for_a_german_supplier(t
 def test_the_supplier_language_is_used_by_render_and_not_by_the_other_messages(tmp_path):
     from aid.messaging import render, render_reapproval, supplier_language
     spec = MessageSpec(template="quantity_unit", items=ROWS)
-    assert render(spec, case_stub("250121"), ctx("250121", "S21"), GERMAN, "a@s21.example.com").subject == "Bestellung 250121: 1 Frage zu Ihrer Auftragsbestätigung"
-    assert render(spec, case_stub("250121"), ctx("250121", "S22"), GERMAN, "a@s21.example.com").subject == "PO 250121: 1 vraag over uw orderbevestiging"
+    assert render(spec, case_stub("250121"), ctx("250121", "S21"), GERMAN, "a@s21.example.com").subject == "Frage zur Auftragsbestätigung PO 250121"
+    assert render(spec, case_stub("250121"), ctx("250121", "S22"), GERMAN, "a@s21.example.com").subject == "Vraag over orderbevestiging PO 250121"
     assert supplier_language(GERMAN, "S21") == "de" and supplier_language(GERMAN, "S22") == "nl" and supplier_language(GERMAN, None) == "nl"
     assert render_reapproval([], ctx("250121", "S21"), GERMAN).subject.startswith("Inkooporder PO 250121")
 
@@ -365,19 +365,19 @@ def test_the_reminder_with_the_switch_names_the_open_points_themselves():
              "po_qty": "10", "doc_qty": "12", "po_unit": "st", "doc_unit": "Stk", "line_id": "1", "item_code": "KM-2101", "description": "Klephuis DN25"},
             {"po_line_ids": "2", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-2102", "doc_value": "", "kind": "line_missing",
              "po_qty": "5", "po_unit": "st", "line_id": "2", "item_code": "KM-2102", "description": "Afdichtingsset pomp"}]}]
-    question = SentRecord(message_id="m1", to=["a@s21.example.com"], subject="PO 250121: 2 vragen over uw orderbevestiging",
+    question = SentRecord(message_id="m1", to=["a@s21.example.com"], subject="Vraag over orderbevestiging PO 250121 (2 vragen)",
                           sent_at="2026-11-12T09:00:00", template="quantity_unit")
     settings = SETTINGS.model_copy(update={"plain_messages": True, "buyer_name": "A. Koper"})
     message = render_reminder([question], case_stub("250121"), settings, Result())
-    assert message.subject == "Herinnering PO 250121: 2 open vragen over uw orderbevestiging" and message.template == "reminder"
+    assert message.subject == "Herinnering: vraag over orderbevestiging PO 250121 (2 open vragen)" and message.template == "reminder"
     assert "Op 12-11-2026 stuurden wij u 2 vragen" in message.body
     assert "1. Regel 1, KM-2101 (Klephuis DN25): wij bestelden 10 st, uw bevestiging noemt 12 Stk." in message.body
     assert "2. Regel 2, KM-2102 (Afdichtingsset pomp): deze regel staat niet op uw bevestiging (wij bestelden 5 st)." in message.body
     german = render_reminder([question], case_stub("250121"), settings.model_copy(update={"supplier_languages": {"S21": "de"}}), Result())
-    assert german.subject == "Erinnerung Bestellung 250121: 2 offene Fragen zu Ihrer Auftragsbestätigung" and "am 12.11.2026 haben wir Ihnen" in german.body
+    assert german.subject == "Erinnerung: Frage zur Auftragsbestätigung PO 250121 (2 offene Fragen)" and "am 12.11.2026 haben wir Ihnen" in german.body
     # no record of the question in the result: the reminder is the one of the tables, naming the subjects
     plain_less = render_reminder([question], case_stub("250121"), settings, type("R", (), {"supplier": "S21", "messages": []})())
-    assert plain_less.subject.startswith("Herinnering: vraag over orderbevestiging") and "PO 250121: 2 vragen" in plain_less.body
+    assert plain_less.subject.startswith("Herinnering: vraag over orderbevestiging") and "Vraag over orderbevestiging PO 250121 (2 vragen)" in plain_less.body
 
 
 def test_the_digest_names_every_kind_the_one_message_of_a_confirmation_asks():

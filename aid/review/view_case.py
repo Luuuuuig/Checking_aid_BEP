@@ -838,7 +838,7 @@ JS = """
     const press = event.target.closest('button');
     if (!press) return;
     if (press.matches('#review-close > .row button, #review-undo button, #review-place-go, #review-case-recheck')) caseSaidRead(false);     // its answer may be the one before it again
-    if (press.closest('#review-case .decision-help-field')) caseSaidRead(true);        // what the close asked for is being done
+    if (press.closest('#review-case .decision-help-field, #review-own-acts')) caseSaidRead(true);        // what the close asked for is being done
     if (press.matches('.case-open-page')) casePageOpened(casePageInView(press.parentElement));
     else if (press.matches('#review-again [data-act]')) caseAgainAnswered(press.dataset.act === 'again-yes');
     else if (press.matches('.case-order')) caseOrderPicked(press);

@@ -759,7 +759,7 @@ def test_a_question_is_sent_to_the_supplier_with_the_buyer_in_copy(tmp_path, mad
     out = tmp_path / "outbox"
     c, r = run(mailing(deps(tmp_path, madeup_out), out), madeup_out, "MU17", "250117")
     [eml] = out.glob("*.eml")
-    mail, subject = read_eml(eml), "PO 250117: 1 vraag over uw orderbevestiging"
+    mail, subject = read_eml(eml), "Vraag over orderbevestiging PO 250117"
     assert (mail["From"], mail["To"], mail["Cc"], mail["Subject"]) == ("aid@example.com", SUPPLIER, SETTINGS.buyer_email, subject)
     assert (mail["X-Aid-Template"], mail["X-Aid-Case"], mail["Message-ID"]) == ("line_missing_extra", c.case_id, f"<{eml.stem}@example.com>")
     assert ("1. Regel 3, KM-1703 (Afdichtingsset pomp): deze regel staat niet op uw bevestiging (wij bestelden 2 st).\n"
@@ -2889,7 +2889,7 @@ def test_a_question_the_mailer_could_not_send_is_sent_again_at_the_next_pass(tmp
     now[0] = NOW + timedelta(minutes=1)
     assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
     [eml] = out.glob("*.eml")
-    sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": "PO 250117: 1 vraag over uw orderbevestiging",
+    sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": "Vraag over orderbevestiging PO 250117",
             "sent_at": now[0].isoformat(timespec="seconds"), "refused_cc": 0}
     saved = saved_result(c)
     assert saved.status == "waiting" and saved.review_items == [] and saved.unsent == []
@@ -3255,7 +3255,7 @@ def test_a_bounced_question_is_sent_once_more_to_the_sender_the_case_keeps(tmp_p
     again = sent_records(c)[1]
     assert sent_records(c)[0]["message_id"] == first and "resends" not in sent_records(c)[0]
     assert (again["to"], again["template"], again["resends"], again["subject"], again["sent_at"]) == (
-        [SENDER], "line_missing_extra", first, "PO 250117: 1 vraag over uw orderbevestiging", now[0].isoformat(timespec="seconds"))
+        [SENDER], "line_missing_extra", first, "Vraag over orderbevestiging PO 250117", now[0].isoformat(timespec="seconds"))
     [mail] = [read_eml(path) for path in out.glob("*.eml") if path.stem == again["message_id"]]
     assert (mail["To"], mail["Cc"], mail["X-Aid-Template"]) == (SENDER, SETTINGS.buyer_email, "line_missing_extra") and "KM-1703" in mail.get_content()
     assert escalate_pending(root, now[0], d.settings) == [] and end_empty_waits(root, now[0], d.settings) == []
@@ -3444,7 +3444,7 @@ def test_with_the_setting_off_a_bounce_comes_to_the_buyer_as_before(tmp_path, ma
 
 # --- one reminder at half the wait ---
 
-QUESTION_SUBJECT = "PO 250117: 1 vraag over uw orderbevestiging"
+QUESTION_SUBJECT = "Vraag over orderbevestiging PO 250117"
 
 
 def asked_and_waiting(base, madeup_out, at: datetime = NOW, **changes):
@@ -3472,7 +3472,7 @@ def test_one_reminder_goes_to_the_supplier_when_half_the_wait_has_passed(tmp_pat
     now[0] = datetime(2026, 11, 13, 21, 1)
     assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
     reminder = sent_records(c)[1]
-    assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering PO 250117: 1 open vraag over uw orderbevestiging",
+    assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering: vraag over orderbevestiging PO 250117",
                         "sent_at": "2026-11-13T21:01:00", "template": "reminder", "refused_cc": 0, "reminds": [question],
                         "announced": reminder["announced"]}
     [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
@@ -3501,7 +3501,7 @@ def test_the_reminder_is_in_english_when_the_settings_say_so(tmp_path, madeup_ou
     now[0] = datetime(2026, 11, 13, 21, 1)
     assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == []
     reminder = sent_records(c)[1]
-    assert reminder["subject"] == "Reminder PO 250117: 1 open question about your order confirmation"
+    assert reminder["subject"] == "Reminder: question about order confirmation PO 250117"
     [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
     body = mail.get_content()
     assert body.startswith("Dear Sir or Madam,") and "On 12 November 2026 we sent you a question about" in body

@@ -231,7 +231,7 @@ def test_the_sentences_of_several_points_leave_out_what_says_the_same_twice():
 def test_a_message_numbers_its_sentences_and_says_how_many_questions_in_its_subject():
     items = [item_of(flag("price", "different", "12.50", "14.00")), item_of(flag("quantity", "different", "12", "10"))]
     subject, body = sentences.question(items, "250121", "nl", 3, "Pieter Jansen", plain=True)
-    assert subject == "PO 250121: 2 vragen over uw orderbevestiging"
+    assert subject == "Vraag over orderbevestiging PO 250121 (2 vragen)"
     assert body.startswith("Geachte heer, mevrouw,\n\nHartelijk dank voor uw orderbevestiging van onze inkooporder PO 250121. Wij hebben 2 vragen over de bevestiging:\n\n1. Regel 1")
     assert "\n2. Regel 1, KM-0701 (Klephuis DN25): wij bestelden 12 st" in body
     assert "Wilt u binnen 3 werkdagen antwoorden door op deze e-mail te reageren?" in body and body.endswith("Met vriendelijke groet,\n\nInkoop\nPieter Jansen")
@@ -240,9 +240,9 @@ def test_a_message_numbers_its_sentences_and_says_how_many_questions_in_its_subj
 
 def test_the_subject_of_one_question_and_of_each_language():
     items = [item_of(flag("price", "different", "12.50", "14.00"))]
-    assert sentences.question(items, "250121", "nl", 1, "", plain=True)[0] == "PO 250121: 1 vraag over uw orderbevestiging"
-    assert sentences.question(items, "250121", "en", 1, "", plain=True)[0] == "PO 250121: 1 question about your order confirmation"
-    assert sentences.question(items, "250121", "de", 1, "", plain=True)[0] == "Bestellung 250121: 1 Frage zu Ihrer Auftragsbestätigung"
+    assert sentences.question(items, "250121", "nl", 1, "", plain=True)[0] == "Vraag over orderbevestiging PO 250121"
+    assert sentences.question(items, "250121", "en", 1, "", plain=True)[0] == "Question about order confirmation PO 250121"
+    assert sentences.question(items, "250121", "de", 1, "", plain=True)[0] == "Frage zur Auftragsbestätigung PO 250121"
     assert "Wilt u binnen 1 werkdag antwoorden" in sentences.question(items, "250121", "nl", 1, "", plain=True)[1]
     assert "Bitte antworten Sie innerhalb von 1 Arbeitstag auf diese E-Mail." in sentences.question(items, "250121", "de", 1, "", plain=True)[1]
 
@@ -262,7 +262,7 @@ def test_no_message_is_made_when_nothing_can_be_said():
 def test_a_reminder_names_the_open_points_themselves():
     items = [item_of(flag("price", "different", "12.50", "14.00")), item_of(flag("quantity", "different", "12", "10"))]
     subject, body = sentences.reminder(items, "250121", "nl", ["18-12-2026"], "")
-    assert subject == "Herinnering PO 250121: 2 open vragen over uw orderbevestiging"
+    assert subject == "Herinnering: vraag over orderbevestiging PO 250121 (2 open vragen)"
     assert "Op 18-12-2026 stuurden wij u 2 vragen over uw orderbevestiging van onze inkooporder PO 250121." in body
     assert "1. Regel 1, KM-0701 (Klephuis DN25): onze prijs is EUR 12,50 per st" in body and "2. Regel 1" in body
     assert "Hebt u al geantwoord, dan kunt u deze herinnering negeren." in body

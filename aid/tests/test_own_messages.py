@@ -3,12 +3,13 @@
 import json
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from aid import message_texts, pipeline
-from aid.messaging import SentRecord, ai_text, own_text, render_question, render_reminder, sentences
+from aid.messaging import Message, SentRecord, ai_text, own_text, render_question, render_reminder, sentences
 from aid.message_texts import ASKS, KEYS, LANGUAGES, PLACEHOLDERS, fault, filled
 from aid.review import ai_message, look, texts_section
 from aid.review.app import build_app, close_case, decide
@@ -54,7 +55,7 @@ def test_every_text_of_a_point_says_something_and_then_asks_one_thing(language):
 
 def test_a_message_has_its_question_under_what_is_said_and_no_table():
     message = render_question("quantity_unit", [PRICE, DATE], "250107", case_stub("250107"), SETTINGS, "s@example.com")
-    assert message.subject == "PO 250107: 2 vragen over uw orderbevestiging"
+    assert message.subject == "Vraag over orderbevestiging PO 250107 (2 vragen)"
     assert ("1. Regel 1, KM-0701 (Klephuis DN25): onze prijs is EUR 12,50 per st, uw bevestiging noemt EUR 14,00 per st.\n"
             "   Kunt u dit toelichten of corrigeren?\n\n2. Regel 2, KM-0702 (Kogelkraan DN32): ") in message.body
     assert "|" not in message.body and "---" not in message.body
@@ -163,7 +164,10 @@ def standard_of(c, d):
     return one.message
 
 
-def write(c, d, subject="PO 250107: klopt de prijs?", body="Beste,\n\nKlopt de prijs?"):
+WORDS = "Vraag over orderbevestiging PO 250107"                                  # what the subject of its question keeps
+
+
+def write(c, d, subject="Vraag over orderbevestiging PO 250107: klopt de prijs?", body="Beste,\n\nKlopt de prijs?"):
     subject_now, body_now, of = ai_message.own_fields(c, d)
     assert ai_message.own_save(c, d, subject, body, of, NOW, "nl") == ""
 
@@ -180,7 +184,7 @@ def test_the_own_text_goes_and_the_case_says_that_the_buyer_changed_it(tmp_path,
     assert ai_message.presses(c, d, outgoing_messages(c, d)) == (True, False, True)
     result = close_case(c, d)
     mail = read_eml(next((tmp_path / "outbox").glob("*.eml")))
-    assert mail["Subject"] == "PO 250107: klopt de prijs?" and mail.get_content().strip() == "Beste,\n\nKlopt de prijs?"
+    assert mail["Subject"] == "Vraag over orderbevestiging PO 250107: klopt de prijs?" and mail.get_content().strip() == "Beste,\n\nKlopt de prijs?"
     assert result.messages[0]["changed_by_buyer"] is True and result.messages[0]["items"] and sent_lines(c)[0]["changed_by_buyer"] is True
     assert "U had de tekst van het bericht aangepast." in dossier(d.settings.cases_root, c.case_id, d.settings, "nl")
     assert own_text.read(c) is None                                            # over: a later question starts from its own standard text
@@ -203,15 +207,35 @@ def test_the_standard_text_comes_back_with_its_press_and_with_the_standard_words
     assert log == ["changed", "standard", "changed", "standard"]
 
 
-@pytest.mark.parametrize("subject, body, kind", [("", "x", "subject"), ("PO 250107", " \n ", "body"), ("Uw bevestiging", "x", "order"),
-                                                 ("PO 12501071", "x", "order"), ("PO 250107 " + "x" * 200, "x", "long"), ("PO 250107", "x" * 10001, "long")])
-def test_a_text_without_the_order_number_or_an_empty_one_is_not_kept(tmp_path, madeup_out, subject, body, kind):
+@pytest.mark.parametrize("subject, body, kind", [("", "x", "subject"), (WORDS, " \n ", "body"), ("Uw bevestiging", "x", "words"), ("PO 250107: uw prijs", "x", "words"),
+                                                 (f"{WORDS}1", "x", "words"), (f"{WORDS} " + "x" * 200, "x", "long"), (WORDS, "x" * 10001, "long")])
+def test_a_text_without_the_words_of_the_outlook_rule_or_an_empty_one_is_not_kept(tmp_path, madeup_out, subject, body, kind):
     d = on(tmp_path, madeup_out, ai_messages=False)
     c = asked(d, madeup_out)
     of = ai_message.own_fields(c, d)[2]
     for language in ("nl", "en"):
-        assert ai_message.own_save(c, d, subject, body, of, NOW, language) == STRINGS[language][f"own_fault:{kind}"].format(po="250107")
+        assert ai_message.own_save(c, d, subject, body, of, NOW, language) == STRINGS[language][f"own_fault:{kind}"].format(words=WORDS)
     assert own_text.read(c) is None and not (c.root / "messages" / "edited").exists()
+    write(c, d, f"Spoed!  {WORDS.upper()}, graag vandaag", "x")                # free before and behind them, in any letter case
+    assert own_text.read(c)["subject"] == f"Spoed! {WORDS.upper()}, graag vandaag"
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_an_outlook_rule_made_by_the_manual_finds_the_reply_to_every_question_and_reminder(language):
+    """A reply keeps the subject after its "RE:". The manual and the set-up book have IT make a rule on these words, and a reply that the rule
+    does not find stays in the inbox: it is not filed and nothing reports it. So each subject holds them, and the order number behind them."""
+    words = f"{sentences.RULE_WORDS[language]} 250107"
+    questions = [sentences.question(items, "250107", language, 3, "", plain=plain)[0] for items in ([PRICE], [PRICE, DATE]) for plain in (True, False)]
+    reminders = [sentences.reminder(items, "250107", language, ["1"], "", named=named)[0]
+                 for items, named in (([PRICE], ()), ([PRICE, DATE], ()), ([], [("x", "1")]), ([PRICE], [("x", "1")]))]
+    for subject in (*questions, *reminders):
+        assert words.casefold() in subject.casefold(), subject
+    assert (len(set(questions)), len(set(reminders))) == (2, 2) and "(2 " in questions[2] and "(2 " in reminders[1]
+    for subject in questions:                                                  # and an own subject keeps the same words
+        standard = Message(to=["s@example.com"], cc=[], subject=subject, body="x", template="point_other", case_id="C1")
+        assert own_text.kept_words(standard) == words
+    manual = (Path(sentences.__file__).parents[1] / "MANUAL.md").read_text(encoding="utf-8").split("**What must reach the folder.**")[1].split("\n")[0]
+    assert f'"{sentences.RULE_WORDS[language]}"' in manual
 
 
 def test_points_that_changed_bring_the_standard_text_back_and_the_own_text_stays_to_copy(tmp_path, madeup_out):
@@ -359,13 +383,13 @@ def test_a_reminder_names_a_changed_message_and_asks_the_points_of_the_others(tm
     result = SimpleNamespace(supplier="S07", messages=[{"message_id": "a", "items": [PRICE]}, {"message_id": "b", "items": [DATE]}])
     settings = SETTINGS.model_copy(update={"message_texts": own(reminder_opening="Beste,\n\nOp {datum} mailden wij {aantal} over {order}:", reminder_closing="Groet")})
     one = render_reminder([question("a", True)], case_stub("250107"), settings, result)
-    assert one.subject == "Herinnering PO 250107: uw orderbevestiging" and "KM-0701" not in one.body
+    assert one.subject == "Herinnering: vraag over orderbevestiging PO 250107" and "KM-0701" not in one.body
     assert "changed_by_buyer" not in question("b", False).model_dump()
     assert one.body == 'Beste,\n\nOp 22-12-2026 mailden wij vragen over 250107:\n\n1. Onze e-mail "PO 250107: a" van 22-12-2026.\n\nGroet'
     both = render_reminder([question("a", True), question("b", False)], case_stub("250107"), SETTINGS, result).body
     assert "1. Regel 2, KM-0702" in both and '2. Onze e-mail "PO 250107: a" van 22-12-2026.' in both and "KM-0701" not in both
     plain = render_reminder([question("a", False)], case_stub("250107"), SETTINGS, result)
-    assert plain.subject == "Herinnering PO 250107: 1 open vraag over uw orderbevestiging" and "1. Regel 1, KM-0701" in plain.body
+    assert plain.subject == "Herinnering: vraag over orderbevestiging PO 250107" and "1. Regel 1, KM-0701" in plain.body
 
 
 def test_a_changed_message_that_bounced_goes_once_more_as_the_buyer_wrote_it(tmp_path, madeup_out):

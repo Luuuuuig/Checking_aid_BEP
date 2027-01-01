@@ -10,8 +10,9 @@ question of the case starts from its own standard message. log.jsonl holds a lin
 
 Order. The text of the buyer goes before the accepted text of the AI service, and that before the standard text.
 
-What may be written. Anything, but the subject keeps the order number, by which the supplier and the buyer find the order, and neither
-field is empty (fault). The text leaves the record of the points alone: what was asked is kept as the close made it, beside the text that
+What may be written. Anything, but the subject keeps the words of the standard one with the order number (kept_words): by these an Outlook
+rule finds the reply (section 3.14 of aid/MANUAL.md), and a reply that it does not find is filed nowhere, without a sign. Neither field is
+empty (fault). The text leaves the record of the points alone: what was asked is kept as the close made it, beside the text that
 went (SentRecord.changed_by_buyer says that the two may differ). A fault in reading the file means that there is no text of the buyer."""
 import hashlib
 import json
@@ -41,16 +42,21 @@ def digest_of(standard: Message) -> str:
     return hashlib.sha256(json.dumps([standard.subject, standard.body], ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def fault(subject: str, body: str, po_number: str | None) -> str | None:
-    """Why a subject and a text cannot be kept: "subject" or "body" for an empty one, "order" for a subject without the order number,
-    "long" for one over its limit; None when they can."""
+def kept_words(standard: Message) -> str:
+    """The words that the subject keeps: those of the standard message without the number of questions behind them."""
+    return re.sub(r" \(\d+ [^()]+\)$", "", standard.subject)
+
+
+def fault(subject: str, body: str, standard: Message) -> str | None:
+    """Why a subject and a text cannot be kept in place of the standard message: "subject" or "body" for an empty one, "words" for a subject
+    without the words that it keeps (kept_words; in any letter case), "long" for one over its limit; None when they can."""
     if not subject.strip():
         return "subject"
     if not body.strip():
         return "body"
     if len(subject) > SUBJECT_LIMIT or len(body) > BODY_LIMIT:
         return "long"
-    return "order" if po_number and not re.search(rf"(?<!\d){re.escape(po_number)}(?!\d)", subject) else None
+    return None if re.search(re.escape(kept_words(standard)) + r"(?!\d)", " ".join(subject.split()), re.IGNORECASE) else "words"
 
 
 def same(message: Message, subject: str, body: str) -> bool:

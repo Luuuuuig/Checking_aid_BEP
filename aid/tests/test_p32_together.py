@@ -124,7 +124,7 @@ def test_a_corrected_confirmation_with_the_same_freight_line_leaves_one_row_and_
     [old] = world.cases()
     assert world.status()[old] == "waiting" and [value for kind, value, _ in rows(world) if kind == ADD_KIND] == ["45.00"]
     [question] = mails(world)
-    assert question["Subject"] == f"PO {PO}: 1 vraag over uw orderbevestiging" and "Transportkosten" not in question.get_content()
+    assert question["Subject"] == f"Vraag over orderbevestiging PO {PO}" and "Transportkosten" not in question.get_content()
     world.put("corrected.pdf", confirmed(shown(), carriage()))
     world.run()
     [new] = [case_id for case_id in world.cases() if case_id != old]

@@ -42,16 +42,18 @@ _WEEK = re.compile(r"(\d{4})-W(\d{2})")
 _KINDS = {"merged line": "merged", "unknown unit conversion": "unit_conversion", "total only": "total_only", "match uncertain": "uncertain",
           "different currency": "currency_different", "currency missing": "currency_missing"}
 
+# The words of every subject of a question and of a reminder, before the order number, in any letter case. The Outlook rule that moves the
+# replies into the folder looks for them (section 3.14 of aid/MANUAL.md, and the set-up book): with other words a reply stays in the inbox, is
+# filed nowhere, and nothing reports it. So they never change without that rule.
+RULE_WORDS = {"nl": "Vraag over orderbevestiging PO", "en": "Question about order confirmation PO", "de": "Frage zur Auftragsbestätigung PO"}
+
 _TEXTS = {
     "nl": {
         "greeting": "Geachte heer, mevrouw,", "thanks": "Hartelijk dank voor uw orderbevestiging van onze inkooporder PO {order}.",
         "asks": "Wij hebben {aantal} over de bevestiging:", "one": "een vraag", "many": "{n} vragen", "some": "vragen",
         "wait": "Wilt u binnen {termijn} antwoorden door op deze e-mail te reageren? Stuurt u zo nodig een gecorrigeerde orderbevestiging mee.",
         "day": "{n} werkdag", "days": "{n} werkdagen", "close": "Met vriendelijke groet,", "team": "Inkoop",
-        "subject_other": "Vraag over orderbevestiging PO {po}", "subject_one": "PO {po}: 1 vraag over uw orderbevestiging",
-        "subject_many": "PO {po}: {n} vragen over uw orderbevestiging",
-        "subject_reminder": "Herinnering PO {po}: uw orderbevestiging", "rem_subject_one": "Herinnering PO {po}: 1 open vraag over uw orderbevestiging",
-        "rem_subject_many": "Herinnering PO {po}: {n} open vragen over uw orderbevestiging",
+        "subject_many": " ({n} vragen)", "rem_subject": "Herinnering: ", "rem_subject_many": " ({n} open vragen)",
         "rem_intro": "Op {datum} stuurden wij u {aantal} over uw orderbevestiging van onze inkooporder PO {order}. "
                      "Wij hebben nog geen antwoord ontvangen op:", "rem_mail": "Onze e-mail \"{subject}\" van {date}.",
         "rem_intro_mails": ("U ontving van ons {mails} e-mails met vragen over uw orderbevestiging van onze inkooporder PO {po}, verstuurd op "
@@ -102,10 +104,7 @@ _TEXTS = {
         "asks": "We have {aantal} about it:", "one": "a question", "many": "{n} questions", "some": "questions",
         "wait": "Could you answer within {termijn} by replying to this e-mail? If needed, please send a corrected order confirmation.",
         "day": "{n} working day", "days": "{n} working days", "close": "Kind regards,", "team": "Purchasing",
-        "subject_other": "Question about order confirmation PO {po}", "subject_one": "PO {po}: 1 question about your order confirmation",
-        "subject_many": "PO {po}: {n} questions about your order confirmation",
-        "subject_reminder": "Reminder PO {po}: your order confirmation", "rem_subject_one": "Reminder PO {po}: 1 open question about your order confirmation",
-        "rem_subject_many": "Reminder PO {po}: {n} open questions about your order confirmation",
+        "subject_many": " ({n} questions)", "rem_subject": "Reminder: ", "rem_subject_many": " ({n} open questions)",
         "rem_intro": "On {datum} we sent you {aantal} about your order confirmation of our purchase order PO {order}. "
                      "We have not yet received an answer to:", "rem_mail": "Our e-mail \"{subject}\" of {date}.",
         "rem_intro_mails": ("We sent you {mails} e-mails with questions about your order confirmation of our purchase order PO {po}, on {date}. "
@@ -155,10 +154,7 @@ _TEXTS = {
         "asks": "Wir haben {aantal} dazu:", "one": "eine Frage", "many": "{n} Fragen", "some": "Fragen",
         "wait": "Bitte antworten Sie innerhalb von {termijn} auf diese E-Mail. Senden Sie uns bei Bedarf eine korrigierte Auftragsbestätigung.",
         "day": "{n} Arbeitstag", "days": "{n} Arbeitstagen", "close": "Mit freundlichen Grüßen", "team": "Einkauf",
-        "subject_other": "Frage zur Auftragsbestätigung PO {po}", "subject_one": "Bestellung {po}: 1 Frage zu Ihrer Auftragsbestätigung",
-        "subject_many": "Bestellung {po}: {n} Fragen zu Ihrer Auftragsbestätigung",
-        "subject_reminder": "Erinnerung Bestellung {po}: Ihre Auftragsbestätigung", "rem_subject_one": "Erinnerung Bestellung {po}: 1 offene Frage zu Ihrer Auftragsbestätigung",
-        "rem_subject_many": "Erinnerung Bestellung {po}: {n} offene Fragen zu Ihrer Auftragsbestätigung",
+        "subject_many": " ({n} Fragen)", "rem_subject": "Erinnerung: ", "rem_subject_many": " ({n} offene Fragen)",
         "rem_intro": "am {datum} haben wir Ihnen per E-Mail {aantal} zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {order} gestellt. "
                      "Hierauf haben wir noch keine Antwort erhalten:", "rem_mail": "Unsere E-Mail „{subject}“ vom {date}.",
         "rem_intro_mails": ("wir haben Ihnen {mails} E-Mails mit Fragen zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {po} gesendet, am {date}. "
@@ -817,18 +813,28 @@ def frame(po: str, language: str, wait_days: int, buyer_name: str, n: int, own: 
             filled(texts["closing"], termijn=_term(wait_days, language), naam=" ".join(buyer_name.split())))
 
 
+def subject_of(po: str, language: str, n: int = 1, again: bool = False) -> str:
+    """The subject of a question with `n` points, or of its reminder (`again`): the words of the Outlook rule (RULE_WORDS) with the order
+    number, and the number of questions behind them when there are more."""
+    t, words, many = _TEXTS[language], RULE_WORDS[language], "subject_many"
+    if again:
+        words = t["rem_subject"] + (words if language == "de" else words[0].lower() + words[1:])        # a German noun keeps its capital
+        many = "rem_subject_many"
+    return f"{words} {po}" + (t[many].format(n=n) if n > 1 else "")
+
+
 def question(items: list[dict], po: str, language: str, wait_days: int, buyer_name: str, plain: bool,
              own: dict[str, str] | None = None) -> tuple[str, str] | None:
     """The subject and the text of a question about the points of `items` in the language: the opening with the number of questions, the
     numbered points, each with its question on a line of its own, and the closing with the wait of `wait_days` working days and the
-    buyer's name when there is one. `own` holds the set texts that the buyer changed for the language. The subject says the number of
-    questions; that of the form of before (`plain` false) is the one of the three tables. None when no point can be said."""
-    t = _TEXTS[language]
+    buyer's name when there is one. `own` holds the set texts that the buyer changed for the language. The subject starts with the words by
+    which an Outlook rule finds the replies (section 3.14 of aid/MANUAL.md), and says the number of questions when there are more; that of
+    the form of before (`plain` false) does not. None when no point can be said."""
     found = points(items, language, own)
     if not found:
         return None
     n = len(found)
-    subject = (t["subject_other"] if not plain else t["subject_one"] if n == 1 else t["subject_many"]).format(po=po, n=n)
+    subject = subject_of(po, language, n if plain else 1)
     opening, closing = frame(po, language, wait_days, buyer_name, n, own)
     return subject, "\n\n".join([opening, numbered(found), closing])
 
@@ -845,7 +851,7 @@ def reminder(items: list[dict], po: str, language: str, sent_on: list[str], buye
     if not found:
         return None
     own, n = own or {}, len(found)
-    subject = (t["subject_reminder"] if named else t["rem_subject_one"] if n == 1 else t["rem_subject_many"]).format(po=po, n=n)
+    subject = subject_of(po, language, 1 if named else n, again=True)
     days = sent_on[0] if len(sent_on) == 1 else f"{', '.join(sent_on[:-1])} {t['and']} {sent_on[-1]}"
     texts = standard_texts(language)
     if mails > 1:                                                              # the standard of several e-mails

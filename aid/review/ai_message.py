@@ -210,9 +210,9 @@ def own_save(case: Case, deps: Deps, subject: str, body: str, of: str, now: date
         if len(picked) != 1 or own_text.digest_of(picked[0][0].message) != of:
             return strings["own_changed"]
         [(one, shown)] = picked
-        wrong = own_text.fault(subject, body, one.po_number)
+        wrong = own_text.fault(subject, body, one.message)
         if wrong is not None:
-            return strings[f"own_fault:{wrong}"].format(po=one.po_number)
+            return strings[f"own_fault:{wrong}"].format(words=own_text.kept_words(one.message))
         if own_text.same(shown.message, subject, body):
             return ""
         if own_text.same(one.message, subject, body):
