@@ -473,8 +473,10 @@ def rendered(page, state: dict, language: str = "nl") -> list:
 
 
 def drawn_points(children) -> list:
-    """The drawn blocks of the decision panel but the block of the messages that closing sends, which follows them on every case."""
-    return [child for child in children if getattr(child, "elem_id", None) != "review-outgoing"]
+    """The drawn blocks of the decision panel but the block of the messages that closing sends, with its presses and its fields, which
+    follows them on every case."""
+    message = ("review-outgoing", "review-own-edit", "review-ai-write", "review-ai-standard", "review-own")
+    return [child for child in children if getattr(child, "elem_id", None) not in message and type(child).__name__ != "State"]
 
 
 def test_the_page_draws_the_count_of_the_prices_under_a_basis_from_elsewhere(tmp_path, madeup_out):

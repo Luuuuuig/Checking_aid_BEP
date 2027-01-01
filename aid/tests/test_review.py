@@ -38,7 +38,7 @@ from aid.runner import COULD_NOT_READ
 from aid.schema import DocValue
 from aid.settings import load_settings
 from aid.sources.upload import open_upload_case
-from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, read_csv
+from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, one_question_each, read_csv
 
 
 def test_decide_and_close_writes(tmp_path, madeup_out):
@@ -356,8 +356,7 @@ def test_the_reapproval_lists_the_changes_of_the_close(tmp_path, madeup_out):
     [eml] = out.glob("*.eml")
     mail = read_eml(eml)
     assert (mail["To"], mail["Cc"], mail["X-Aid-Template"], mail["X-Aid-Case"]) == (SETTINGS.approver_email, SETTINGS.buyer_email, "reapproval", c.case_id)
-    assert "- Prijs van de orderregel, regel 1: oude waarde 12.50, nieuwe waarde 14.00" in mail.get_content()
-    assert "- Artikelprijs, artikel KM-0701: oude waarde onbekend, nieuwe waarde 14.00" in mail.get_content()
+    assert "van EUR 12,50 naar EUR 14,00" in mail.get_content() and "De inkoopprijs van artikel KM-0701 wordt ook aangepast." in mail.get_content()
     assert [(m["rule_id"], m["template"], m["status"], m["finding_ids"], [i["kind"] for i in m["items"]]) for m in r2.messages] == [
         ("B01", "reapproval", "sent", ["F1"], ["po_line_price", "article_price"])]
     text = mail.get_content() + "".join(f"{name}: {value}" for name, value in mail.items())
@@ -521,7 +520,7 @@ def test_a_reapproval_the_mailer_cannot_send_is_sent_again_by_the_next_close(tmp
     r3 = close_case(c, d)
     [eml] = out.glob("*.eml")
     content = read_eml(eml).get_content()
-    assert "- Prijs van de orderregel, regel 1: oude waarde 12.50, nieuwe waarde 14.00" in content and "- Artikelprijs, artikel KM-0701" in content
+    assert "van EUR 12,50 naar EUR 14,00" in content and "De inkoopprijs van artikel KM-0701 wordt ook aangepast." in content
     assert r3.status == "closed" and [e.op.kind for e in r3.write_entries] == ["po_line_price", "article_price", "attach_document", "set_status"]
     assert [(m["template"], m["status"]) for m in r3.messages] == [("reapproval", "not sent (OSError)"), ("reapproval", "sent")]
     assert c.read_step("close")["records"][-1]["reapproval_pending"] is None
@@ -1070,7 +1069,7 @@ def test_the_hint_follows_a_decision_and_the_refresh(tmp_path, madeup_out):
     state = shown[[type(block).__name__ for block in show.outputs].index("State")]
     # the lines under "Zaak afsluiten", what is left and what a press does now, follow the saves, chained after them; so do the banner and
     # the message of the close (facts round)
-    saves = [f for f in rendered_saves(app, state) if getattr(f.fn, "__name__", "") not in ("left_counted", "closing_told", "banner_changed", "<lambda>")]
+    saves = [f for f in rendered_saves(app, state) if getattr(f.fn, "__name__", "") == "save" and len(f.outputs) < 4]
     assert len(saves) == 2 and {app.default_config.blocks[target[0]].__class__.__name__ for f in saves for target in f.targets} == {"Radio", "Checkbox"}
     for f in saves:                                                          # the radio updates note, hint and tick; the tick updates note and hint
         target = app.default_config.blocks[f.targets[0][0]].__class__.__name__
@@ -2182,12 +2181,12 @@ def test_the_attachments_of_a_reply_are_named_without_the_pictures_of_its_body(t
 
 @pytest.mark.parametrize("answered", [0, 1], ids=["the first question answered", "the second question answered"])
 def test_a_reply_to_one_of_two_questions_leaves_the_case_waiting_and_confirms_nothing(tmp_path, madeup_out, answered):
-    """One run asks S17 two questions. The supplier answers one of them, and the buyer reads the reply and closes the case: the other
+    """One run asks S17 two questions (one_question_each). The supplier answers one of them, and the buyer reads the reply and closes the case: the other
     question has no reply of its own, so the close confirms nothing. It makes none of the operations that the answer was to allow (no
     confirmation attached, no status set), leaves the case waiting and the page says that a question is open. When the wait of that
     question ends, the case comes back, and then the close confirms the order."""
     out = tmp_path / "outbox"
-    d = mailing(deps(tmp_path, madeup_out), out)
+    d = one_question_each(mailing(deps(tmp_path, madeup_out), out))
     d = d.model_copy(update={"settings": d.settings.model_copy(update={"supplier_emails": {"S17": "sales@s17.example.com"}}), "reader": two_differences})
     c, r = run(d, madeup_out, "MU17", "250117")
     asked = [m["message_id"] for m in r.messages]
@@ -2514,7 +2513,7 @@ def test_a_question_that_could_not_be_sent_leaves_an_item_and_the_page_says_why(
     assert not re.search(r"\d{3}|Error|example|graph", text) and items(c) == [("RI1", "price above threshold"), ("RI2", "message not sent")]
     assert c.read_step("result")["review_items"][1]["finding_id"] is None and sent_lines(c) == []
     record = c.read_step("close")["records"][-1]
-    assert record["carried_out"] == {} and record["unsent_questions"] == {"point_other": "RI2"} and [m["cause"] for m in record["messages"]] == [cause]
+    assert record["carried_out"] == {} and record["unsent_questions"] == {"*": "RI2"} and [m["cause"] for m in record["messages"]] == [cause]
     assert page_rows(load_case_view(c).flags, language)[-1][5] == STRINGS[language]["reason:message not sent"]      # after a reload
     assert shown_choices(page, c) == {"RI1": "ask"}
     text, chosen = after_the_press(page, c, language)                           # pressed again while it still fails: the same item
@@ -3660,7 +3659,7 @@ def test_a_reply_filed_while_a_send_fails_comes_before_the_closes_own_item(tmp_p
     assert close_text(c, failing, "nl") == (not_sent("nl", "unreachable"), True)
     assert [item_id for item_id, _ in items(c)] == ["RI1", "RI2", "RI3", "RI4"]
     assert items(c)[2:] == [("RI3", "supplier answered: read the reply"), ("RI4", "message not sent")]
-    assert c.read_step("close")["records"][-1]["unsent_questions"] == {"point_other": "RI4"}
+    assert c.read_step("close")["records"][-1]["unsent_questions"] == {"*": "RI4"}
     decide(c, "RI3", "keep")
     clock.now = NOW + timedelta(hours=4)
     assert close_text(c, d, "nl") == (f"{WAITING['nl']} {written('nl', 'outbox')}", False)

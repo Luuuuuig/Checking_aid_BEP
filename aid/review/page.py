@@ -989,7 +989,7 @@ from aid.review.points import REVIEW_ITEM, PointGroup, point_groups, points_of
 from aid.review.placing import (Doubt, ItemCopies, ItemCopy, Likely, doubts, email_text, failed_unplaced, held, item_sender, likely_orders,
                                 option_label, option_reason, place_case, place_item)
 from aid.review.layout import BAR_STATES, PROBLEMS, bar_foot_html, both, time_of
-from aid.review import attention, contact, extras, extras_section, ready, setup_pages
+from aid.review import attention, contact, extras, extras_section, ready, setup_pages, texts_section
 from aid.review.progress import quiet, where_waited
 from aid.review.rail import HELP_SIGN_JS, chip_html, help_sign_html, rail_marks, rail_style, waiting_style
 from aid.review.replies import Reply
@@ -1195,11 +1195,15 @@ def replies_html(replies: list[Reply], language: str) -> str:
     return f'<div class="ia-replies">{"".join(parts)}</div>'
 
 
-def outgoing_html(outgoing: list, language: str, opened: int = 0) -> str:
-    """The messages that closing the case would send (outgoing_messages of aid/review/close.py) as their view in the place of the points
-    shows them (view_html of aid/review/ai_message.py): to whom, the subject and the text as the supplier gets them, as text in a block that
-    keeps its line breaks. Several points that go in one message give one. Every text is escaped; "" for no message."""
-    return ai_message.view_html([ai_message.message_html(one, one.message, escape(one.message.body), language) for one in outgoing], language, opened)
+# The keyboard's place after a press of "Bericht aanpassen": the first field when they open; once they are gone the press that opened them, and
+# nowhere while they stay (a field that was refused).
+OWN_FOCUS = "() => {{ setTimeout(() => document.querySelector('{place}')?.focus(), 60); }}"
+OWN_LEFT = "#review-case:not(:has(#review-own)) #review-own-edit"
+
+
+def own_note_html(text: str) -> str:
+    """Why the text of the buyer was not kept, under its fields."""
+    return f'<p class="ia-own-note" role="alert">{escape(text)}</p>'
 
 
 def basis_text(row: FlagRow, language: str, place: bool, markdown: bool = True) -> list[str]:
@@ -3460,7 +3464,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         return held.get("held", 1) if asked and read else 0
 
     def outgoing_for(case_id: str, language_now: str, opened: int = 0) -> str:
-        """The messages that closing the case would send now (outgoing_html), as the close would make them with the
+        """The messages that closing the case would send now (ai_message.preview), as the close would make them with the
         mailer and the settings a close has now (live.sending); "" when there is none, and when anything fails: it only shows.
         What is shown is kept for the window (aid/review/seen.py); `opened` has the view of the messages open by itself (view_html)."""
         held = windows.here()
@@ -3468,14 +3472,10 @@ def _page(gr, deps: Deps, tab: _Tab):
             if aid_status.is_item(case_id):
                 return ""
             case, now = load_case(cases_root, case_id), live.sending()
-            outgoing = outgoing_messages(case, now)
-            if ai_message.on(now.settings):            # ai_messages: the preview shows the text that the close will send
-                picked = ai_message.chosen(case, now, outgoing)
-                html, sent = ai_message.preview(case, now, language_now, opened=opened, picked=picked), [one.message for _, one in picked]
-            else:
-                html, sent = outgoing_html(outgoing, language_now, opened), [one.message for one in outgoing]
+            picked = ai_message.chosen(case, now, outgoing_messages(case, now))         # the text that the close will send, whoever wrote it
+            html = ai_message.preview(case, now, language_now, opened=opened, picked=picked)
             if held is not None:
-                seen.drawn(held, case_id, sent)
+                seen.drawn(held, case_id, [one.message for _, one in picked])
             return html
         except Exception:
             if held is not None:                       # nothing is shown, so nothing was seen: the close is not held up
@@ -3493,54 +3493,86 @@ def _page(gr, deps: Deps, tab: _Tab):
         except Exception:
             return False
 
-    def ai_parts(case_id: str, language_now: str, opened: bool = False) -> tuple:
-        """The preview, and whether the button that asks the AI service for the text and the one for the standard text show, as one
-        update each (ai_message.buttons); only while the page offers the text."""
+    def message_parts(case_id: str, language_now: str) -> tuple:
+        """The preview and the presses under it, one update each: "Bericht aanpassen", the one that asks the AI service for the text, and
+        "Standaardtekst" (ai_message.presses). None of the presses on any fault."""
+        strings = STRINGS[language_now]
         try:
             case, now = load_case(cases_root, case_id), live.sending()
             outgoing = outgoing_messages(case, now)
-            write_shown, standard_shown = ai_message.buttons(case, now, outgoing)
+            shown = ai_message.presses(case, now, outgoing)
             picked = ai_message.chosen(case, now, outgoing)
             if (held := windows.here()) is not None:
                 seen.drawn(held, case_id, [one.message for _, one in picked])
-            return (ai_message.preview(case, now, language_now, opened=opened, picked=picked), gr.update(visible=write_shown, value=STRINGS[language_now]["ai_write"],
-                                                                                    interactive=True),
-                    gr.update(visible=standard_shown, value=STRINGS[language_now]["ai_standard"]))
+            return (ai_message.preview(case, now, language_now, picked=picked), gr.update(visible=shown.edit, value=strings["own_edit"]),
+                    gr.update(visible=shown.write, value=strings["ai_write"], interactive=True),
+                    gr.update(visible=shown.standard, value=strings["ai_standard"]))
         except Exception:
-            return "", gr.update(visible=False), gr.update(visible=False)
+            return "", gr.update(visible=False), gr.update(visible=False), gr.update(visible=False)
 
-    def ai_visible(case_id: str) -> tuple[bool, bool]:
-        """Whether the two buttons of the AI text show now (ai_message.buttons); neither on any fault."""
+    def message_presses(case_id: str) -> ai_message.Presses:
+        """Which presses stand under the message now; none on any fault."""
         try:
             case, now = load_case(cases_root, case_id), live.sending()
-            return ai_message.buttons(case, now, outgoing_messages(case, now))
+            return ai_message.presses(case, now, outgoing_messages(case, now))
         except Exception:
-            return False, False
+            return ai_message.Presses(False, False, False)
 
     def ai_written(case_id: str, language_now: str):
         """The press that asks the AI service for the text: the button says it works, the page stays usable, and then the preview shows the
         text, or the standard text with the line that says so (ai_message.write)."""
-        yield gr.update(), gr.update(value=STRINGS[language_now]["ai_writing"], interactive=False), gr.update()
+        yield gr.update(), gr.update(), gr.update(value=STRINGS[language_now]["ai_writing"], interactive=False), gr.update()
         try:
             ai_message.write(load_case(cases_root, case_id), live.sending(), datetime.now())
         except Exception:
             pass
-        yield ai_parts(case_id, language_now)
+        yield message_parts(case_id, language_now)
 
-    def ai_standard(case_id: str, language_now: str) -> tuple:
+    def standard_again(case_id: str, language_now: str) -> tuple:
         """The press on "Standaardtekst"."""
         try:
-            ai_message.standard(load_case(cases_root, case_id))
+            ai_message.standard(load_case(cases_root, case_id), datetime.now())
         except Exception:
             pass
-        return ai_parts(case_id, language_now)
+        return message_parts(case_id, language_now)
 
-    def ai_offered(case_id: str) -> bool:
-        """Whether the page offers to have the AI service write the message of the case (ai_message.offered); False on any fault."""
+    def drafts() -> dict[str, tuple[str, str, str]]:
+        """What stands in the open fields of "Bericht aanpassen" of this window, by case: the subject, the text and the mark of the standard
+        message they are for. A close waits for them (carried_out), and a case that is drawn anew (the other language, or the case opened again)
+        has its fields open with them."""
+        return {} if (held := windows.here()) is None else held.setdefault("drafts", {})
+
+    def own_typed(case_id: str, subject: str, body: str) -> None:
+        """A field of "Bericht aanpassen" was left: what stands in both is kept for the window."""
+        if case_id in (open_ := drafts()):
+            open_[case_id] = (str(subject or ""), str(body or ""), open_[case_id][2])
+
+    def own_opened(case_id: str, language_now: str) -> tuple:
+        """The press on "Bericht aanpassen": the fields with the subject and the text that would go now, and the mark of the standard message
+        they are for. Nothing opens when the message is gone meanwhile."""
         try:
-            return ai_message.offered(live.sending(), load_case(cases_root, case_id))
+            subject, body, of = ai_message.own_fields(load_case(cases_root, case_id), live.sending())
         except Exception:
-            return False
+            return gr.update(visible=False), gr.update(), gr.update(), "", ""
+        drafts()[case_id] = subject, body, of
+        return gr.update(visible=True), gr.update(value=subject), gr.update(value=body), of, ""
+
+    def own_saved(case_id: str, subject: str, body: str, of: str, language_now: str) -> tuple:
+        """The press on "Opslaan" under the fields: the text of the buyer is kept (ai_message.own_save), and the fields go. A text that is not
+        kept leaves them as they are, with the reason under them."""
+        try:
+            why = ai_message.own_save(load_case(cases_root, case_id), live.sending(), str(subject or ""), str(body or ""), of, datetime.now(), language_now)
+        except Exception as error:
+            why = STRINGS[language_now]["own_failed"].format(code=type(error).__name__)
+        if why:
+            return *(gr.update(),) * 5, own_note_html(why)
+        drafts().pop(case_id, None)
+        return *message_parts(case_id, language_now), gr.update(visible=False), ""
+
+    def own_cancelled(case_id: str) -> tuple:
+        """The press on "Annuleren" under the fields: they go, and the text that goes stays what it was."""
+        drafts().pop(case_id, None)
+        return gr.update(visible=False), ""
 
     def noted(text: str, refused: bool = False) -> dict:
         """The note of a decision row with the text, in the colour of done, or of a problem for a refusal (the class refused)."""
@@ -3603,11 +3635,16 @@ def _page(gr, deps: Deps, tab: _Tab):
                 held[f"overtaken:{case_id}"], held["open"] = said["nl"], case_id
                 return overtaken_held(case, language), gr.update()
             now = live.sending()
-            sent = seen.messages(case, now)
-            if sent and seen.differs(held, case_id, sent):
+            picked = ai_message.chosen(case, now, outgoing_messages(case, now))
+            if picked and case_id in drafts():       # the fields of "Bericht aanpassen" are open: what stands in them is not saved
+                return STRINGS[language]["own_unsaved"], gr.update()
+            overtaken = ai_message.own_overtaken(case, picked)          # the standard text goes in the place of the buyer's own: held once
+            if picked and (seen.differs(held, case_id, [one.message for _, one in picked]) or overtaken and held.get(f"own:{case_id}") != overtaken):
                 held["open"] = held["read"] = case_id             # the view is shown again after a close: the message then stands open
+                held[f"own:{case_id}"] = overtaken
                 return STRINGS[language]["message_changed"], gr.update()
         text, still_open = close_text(case, live.sending(), language)
+        drafts().pop(case_id, None)                # fields that were open for a question that was taken back
         if not still_open and live.now().settings.review_shortcuts:
             after_close()["line"] = after_told(case, STRINGS[language])
         return text, gr.update(choices=choices(language), value=case_id if still_open else None)
@@ -4323,10 +4360,10 @@ def _page(gr, deps: Deps, tab: _Tab):
 
     def closing_more(case: Case, now: Deps) -> tuple[str, bool]:
         """What else the foot says of the close (closing_html): the address of the approver where the choices that stand ask him again, and
-        whether the standard text goes where the buyer had the AI service write one. Neither on any fault."""
+        whether the standard text goes where the buyer wrote another or had the AI service write one. Neither on any fault."""
         try:
             approver = now.settings.approver_email if approval_asked(case) else ""
-            return approver, ai_message.on(now.settings) and ai_message.not_the_text(ai_message.chosen(case, now, outgoing_messages(case, now)))
+            return approver, ai_message.not_the_text(ai_message.chosen(case, now, outgoing_messages(case, now)))
         except Exception:
             return "", False
 
@@ -4827,25 +4864,41 @@ def _page(gr, deps: Deps, tab: _Tab):
                                     outgoing_box = gr.HTML(outgoing_for(current["case_id"], language_now, message_opened(current["case_id"])),
                                                            apply_default_css=False, container=False,
                                                            padding=False, js_on_load=None, elem_id="review-outgoing")
-                                    asking = ai_offered(current["case_id"])
-                                    if asking:           # ai_messages: the two presses under the message, shown only while they apply
-                                        write_now, standard_now = ai_visible(current["case_id"])
-                                        write_btn = gr.Button(strings["ai_write"], size="sm", variant="secondary", visible=write_now,
-                                                              elem_id="review-ai-write")
-                                        standard_btn = gr.Button(strings["ai_standard"], size="sm", variant="secondary", visible=standard_now,
-                                                                 elem_id="review-ai-standard")
-                                        shown_at = [outgoing_box, write_btn, standard_btn]
-                                        write_btn.click(functools.partial(ai_written, current["case_id"]),     # a partial: the press is a generator
-                                                        inputs=[language], outputs=shown_at, show_progress="hidden").then(**closing)
-                                        standard_btn.click(lambda language_then, case_id=current["case_id"]: ai_standard(case_id, language_then),
-                                                           inputs=[language], outputs=shown_at, show_progress="hidden").then(**closing)
+                                    # the presses under the message, each shown only while it applies, and the fields in which the buyer
+                                    # writes it himself (aid/messaging/own_text.py), which stand in its place while they are open
+                                    now_shown, draft = message_presses(current["case_id"]), drafts().get(current["case_id"])
+                                    edit_btn = gr.Button(strings["own_edit"], size="sm", variant="secondary", visible=now_shown.edit, elem_id="review-own-edit")
+                                    write_btn = gr.Button(strings["ai_write"], size="sm", variant="secondary", visible=now_shown.write, elem_id="review-ai-write")
+                                    standard_btn = gr.Button(strings["ai_standard"], size="sm", variant="secondary", visible=now_shown.standard,
+                                                             elem_id="review-ai-standard")
+                                    with gr.Column(visible=draft is not None, elem_id="review-own", elem_classes=["ia-fields"]) as own_form:
+                                        own_subject = gr.Textbox(draft[0] if draft else "", label=strings["outgoing_subject"], lines=1, max_lines=1, interactive=True, elem_id="review-own-subject")
+                                        own_body = gr.Textbox(draft[1] if draft else "", label=strings["own_body"], lines=15, max_lines=15, interactive=True, elem_id="review-own-body")
+                                        own_note = gr.HTML("", apply_default_css=False, container=False, padding=False, js_on_load=None,
+                                                           elem_id="review-own-note")
+                                        with gr.Row(elem_id="review-own-acts"):
+                                            own_save = gr.Button(strings["own_save"], size="sm", variant="primary", elem_id="review-own-save")
+                                            own_cancel = gr.Button(strings["own_cancel"], size="sm", variant="secondary", elem_id="review-own-cancel")
+                                    own_of = gr.State(draft[2] if draft else "")                # the mark of the standard message that the fields are for
+                                    shown_at = [outgoing_box, edit_btn, write_btn, standard_btn]
+                                    write_btn.click(functools.partial(ai_written, current["case_id"]),     # a partial: the press is a generator
+                                                    inputs=[language], outputs=shown_at, show_progress="hidden").then(**closing)
+                                    standard_btn.click(lambda language_then, case_id=current["case_id"]: standard_again(case_id, language_then),
+                                                       inputs=[language], outputs=shown_at, show_progress="hidden").then(**closing)
+                                    edit_btn.click(lambda language_then, case_id=current["case_id"]: own_opened(case_id, language_then), inputs=[language],
+                                                   outputs=[own_form, own_subject, own_body, own_of, own_note], show_progress="hidden", queue=False).then(
+                                        None, None, None, js=OWN_FOCUS.format(place="#review-own-subject input, #review-own-subject textarea"), show_progress="hidden")
+                                    own_save.click(lambda subject, body, of, language_then, case_id=current["case_id"]: own_saved(case_id, subject, body, of, language_then),
+                                                   inputs=[own_subject, own_body, own_of, language], outputs=[*shown_at, own_form, own_note],
+                                                   show_progress="hidden", queue=False).then(None, None, None, js=OWN_FOCUS.format(place=OWN_LEFT), show_progress="hidden").then(**closing)
+                                    own_cancel.click(lambda case_id=current["case_id"]: own_cancelled(case_id), inputs=None, outputs=[own_form, own_note],
+                                                     show_progress="hidden", queue=False).then(None, None, None, js=OWN_FOCUS.format(place=OWN_LEFT), show_progress="hidden")
+                                    for field in (own_subject, own_body):
+                                        field.blur(lambda subject, body, case_id=current["case_id"]: own_typed(case_id, subject, body),
+                                                   inputs=[own_subject, own_body], outputs=None, show_progress="hidden", queue=False)
                                     for chain in chains:
-                                        if asking:
-                                            chain.then(lambda language_then, case_id=current["case_id"]: ai_parts(case_id, language_then),
-                                                       inputs=[language], outputs=shown_at, show_progress="hidden", queue=False)
-                                        else:
-                                            chain.then(lambda language_then, case_id=current["case_id"]: outgoing_for(case_id, language_then),
-                                                       inputs=[language], outputs=outgoing_box, show_progress="hidden", queue=False)
+                                        chain.then(lambda language_then, case_id=current["case_id"]: message_parts(case_id, language_then),
+                                                   inputs=[language], outputs=shown_at, show_progress="hidden", queue=False)
                                 # under the points, the prices compared under a basis their line did not state that have no point
                                 # here (P29), which only the comparison names (basis_note)
                                 noted = basis_note(current["lists"], set(by_item), language_now)
@@ -5085,9 +5138,12 @@ def _page(gr, deps: Deps, tab: _Tab):
         def shown_again(case_id: str | None, language_now: str) -> tuple:
             """The case shown again. After a close that was held (aid/review/seen.py) the state of the view gets a number of its own, so
             that the points and the preview are drawn again also when nothing of the view differs: the preview then shows what the close
-            would send, and the next press sends."""
-            values = list(show(case_id, language_now)[:-1])
+            would send, and the next press sends. A close that waited for the fields of "Bericht aanpassen" leaves all of it as it is, since
+            what stands in them would be lost."""
             held, at = windows.here(), view.index(state)
+            if case_id and held is not None and case_id in held.get("drafts", {}) and held.get("open") != case_id:
+                return tuple(gr.skip() for _ in view)
+            values = list(show(case_id, language_now)[:-1])
             if held is not None and held.get("open") == case_id and isinstance(values[at], dict):
                 held["held"] = held.get("held", 0) + 1
                 values[at] = values[at] | {"held": held["held"]}
@@ -9583,6 +9639,12 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                             rule_row(row, names)
                     else:
                         rule_row(row, names)
+                if group == "messages":                  # the set texts of the e-mails to a supplier: a page of its own (texts_section)
+                    with gr.Row(elem_classes=["ia-rule", "ia-texts-row"]):
+                        texts_name, texts_say = texts_section.row_html()
+                        drawn(gr, texts_name)
+                        with gr.Row(elem_classes=["ia-rule-say"]):
+                            drawn(gr, texts_say, elem_classes=["ia-rule-words"])
             with gr.Column(elem_id="look-part", scale=0, min_width=0):
                 with gr.Row(elem_classes=["ia-rule"]):
                     drawn(gr, look_name_html())
@@ -9596,6 +9658,7 @@ def _buyer_section(gr, app, language, settings_tab, file_line, read: Callable[[d
                 note = gr.Markdown("", elem_id="settings-buyer-note", elem_classes=["answer"])
             undo = gr.Button(first["rules_undo"], visible=False, elem_id="rules-undo", variant="secondary")
             save_button = gr.Button(first["settings_buyer_save"], elem_id="rules-save", variant="primary")
+        texts_section.build(gr, app, language, rules_section, settings_tab, read, write)
         filled = gr.State(None)                      # the fourteen texts the form was filled with
         refusals = gr.State({})                      # the refused fields of the last save (_rules_wired)
     with gr.Tab(first["settings_section:suppliers"], id="leveranciers") as suppliers_section:

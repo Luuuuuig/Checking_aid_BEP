@@ -216,8 +216,8 @@ def test_the_facts_of_this_pc_are_looked_up_without_a_fault(tmp_path):
 def test_the_advised_functions_have_one_line_that_never_counts_as_not_done():
     nl = STRINGS["nl"]
     none = by_key(ready.lines(settings(**DONE), None, GOOD, nl))["advised"]
-    assert (none.place, none.needed, none.tone) == ("extras", False, "info") and none.word == "0 van 10 aan"
+    assert (none.place, none.needed, none.tone) == ("extras", False, "info") and none.word == "0 van 9 aan"
     some = by_key(ready.lines(settings(**DONE, safety_mode=True, scan_reading=True), None, GOOD._replace(ocr=True), nl))["advised"]
-    assert some.word == "2 van 11 aan"
+    assert some.word == "2 van 10 aan"
     found = ready.lines(settings(**DONE), None, GOOD, nl)
     assert ready.missing(found) == 0 and ready.label(found, nl) == "Klaar voor gebruik? Alles is gedaan"

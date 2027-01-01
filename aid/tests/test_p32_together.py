@@ -76,7 +76,7 @@ def rows(world: World) -> list[tuple]:
 
 
 def test_the_switches_are_the_ones_the_settings_leave_out_while_they_are_off():
-    assert {"linked_confirmations", "several_orders_to_buyer", "standard_charges", "safety_mode", "plain_messages", "hand_helpers", "review_shortcuts",
+    assert {"linked_confirmations", "several_orders_to_buyer", "standard_charges", "safety_mode", "hand_helpers", "review_shortcuts",
             "proven_by_amounts", "combined_lines", "pack_size_conversion"} <= set(SWITCHES)
     assert not set(SWITCHES) & set(SETTINGS.model_dump())
 

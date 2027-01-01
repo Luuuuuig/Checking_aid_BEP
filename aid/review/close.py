@@ -26,7 +26,7 @@ from aid.charges import AT_CLOSE, CHECK, HELD, NOT_TAKEN, charge_checks, charge_
 from aid.execution.by_hand import FOLDER, KINDS, link_put_back
 from aid.execution.ops import WriteOp
 from aid.execution.writer import LOG_FILE, WriteLog, WriteLogEntry, WriterError, undo_entry
-from aid.messaging import (MESSAGES, POINT_OTHER, QUESTIONS, REAPPROVAL, SENT_FILE, TEST_MODE, Message, NotOwnAddress, SentRecord, ai_text,
+from aid.messaging import (MESSAGES, POINT_OTHER, QUESTIONS, REAPPROVAL, SENT_FILE, TEST_MODE, Message, NotOwnAddress, SentRecord, ai_text, own_text,
                            announcement, doubtful_sends, hand_over, left_as, may_have_sent, question_ends, record_as_sent, render_ask, render_reapproval,
                            send_again, sentences, settle_unfinished, unfinished_sends)
 # BUYER_RULE: the rule id of the buyer's decisions, in the write log and the disposition log
@@ -55,7 +55,7 @@ CLOSE_STEP, CLOSE_NAME = 9, "close"              # steps/09_close.json: the reco
 REPLACED = "replaced"                            # the action of the record of a case finished as replaced (finish_replaced)
 _WRITES = WRITES                                  # what "confirm" writes (aid/review/effects.py, which the page asks as well)
 _QUESTIONS = {"quantity": "quantity_unit", "unit": "quantity_unit", "line_presence": "line_missing_extra", "required_info": "missing_info"}
-ONE_MESSAGE = "*"                               # the key of the one group of questions of plain_messages, whatever the templates of its points
+ONE_MESSAGE = "*"                               # the key of the one group of questions of a close, whatever the templates of its points
 _ASKED_OTHERWISE = POINT_OTHER                  # the question about a price, a delivery date or an uncompared item: one plain sentence a point
 _DISPOSITIONS = {"keep": "accept the PO value", "confirm": "accept the supplier's value", "ask": "ask the supplier", "unresolved": "unresolved",
                  "sent": "message found in Sent items", "resend": "send the message again"}
@@ -554,7 +554,7 @@ class _Close:
     def add_ask(self, item: ReviewItem, finding: Flag | Uncompared | None) -> None:
         """Put the question about the item with those gathered for its message."""
         template, question_items, finding_ids = self.question_of(item, finding)
-        key = ONE_MESSAGE if self.settings.plain_messages else template      # plain_messages: one message for every kind of point
+        key = ONE_MESSAGE if self.settings.plain_messages else template      # one message for every kind of point, but for the form of before
         self.templates.setdefault(key, template)
         self.asks.setdefault(key, []).append((item, finding, question_items, finding_ids))
 
@@ -577,8 +577,8 @@ class _Close:
         return (record["template"], list(record["items"]), list(record["finding_ids"])) if record is not None else None
 
     def question_item(self, finding: Flag | Uncompared, template: str) -> dict:
-        """The item of the question about the finding: a question is made of every finding. For the fourth template, and with
-        plain_messages on, it holds the facts that the sentence of the point needs (sentences.facts); where they give no clearer
+        """The item of the question about the finding: a question is made of every finding. But for the three tables of before it holds the
+        facts that the sentence of the point needs (sentences.facts); where they give no clearer
         sentence (a reason no sentence says, a value that is not there), the item is of the kind "unclear", whose fixed sentence asks
         the supplier to confirm it, so that no row of dashes is sent and "Vragen" never ends in nothing."""
         item = _question_item(finding)
@@ -791,7 +791,10 @@ class _Close:
             return
         self.record(template, line["items"], self.findings_of(item_ids), item_ids, SENT, message_id=left.message_id, to=left.to,
                     subject=left.subject, sent_at=left.sent_at, refused_cc=left.refused_cc,
-                    **({"unconfirmed": True} if left.unconfirmed else {}))
+                    **({"unconfirmed": True} if left.unconfirmed else {}), **({"changed_by_buyer": True} if left.changed_by_buyer else {}))
+        kept, message = own_text.read(self.case), line.get("message", {})
+        if left.changed_by_buyer and kept is not None and (kept["subject"], kept["body"]) == (message.get("subject"), message.get("body")):
+            own_text.finish(self.case, left.message_id, True)          # the text that left: a later question starts from its own
 
     def waits_for_told(self) -> bool:
         """Whether a question that this close recorded or sent again from a doubtful message is still out."""
@@ -878,21 +881,28 @@ class _Close:
         if (cause := NO_DOCUMENT if self.mark is None else getattr(route, "unrouted", None)) is not None:
             return self.unsent_for(template, items, finding_ids, item_ids, cause)
         address, from_sender = supplier_address(self.settings, self.ctx.supplier, self.case) if made is None else (None, False)
-        ai = None                                 # ai_messages: which text goes and why (ai_text.for_close); None while the setting is off
+        ai, own = None, None                      # ai_messages: which text goes and why (ai_text.for_close), None while the setting is off; the buyer's text
         if made is not None:
             message = render_reapproval(made, self.ctx, self.settings, self.po_lines, self.po_currency,
                                         self.quoted_prices()).model_copy(update={"case_id": self.case.case_id})
         elif address is not None:
             lined = [self.with_po_line(item) for item in items]
-            message = render_ask(template, lined, self.case, self.ctx, self.settings, address)
-            message, ai = ai_text.for_close(self.case, message, lined, self.ctx.po_number, self.ctx.supplier,
+            standard = render_ask(template, lined, self.case, self.ctx, self.settings, address)
+            message, ai = ai_text.for_close(self.case, standard, lined, self.ctx.po_number, self.ctx.supplier,
                                             self.settings)     # ai_messages: what was shown
+            own = own_text.chosen(self.case, standard, message)          # the text that the buyer wrote himself goes before both
+            message = own.message
+            if own.state == "own" and ai is not None:
+                ai = {"source": "fixed", "why": "the buyer wrote the text himself"}
         else:
             self.held = True
             return self.record(template, items, finding_ids, item_ids, f"not sent ({UNADDRESSED})", cause=NO_ADDRESS)
-        whence = ({"address_from": SENDER_ADDRESS} if from_sender else {}) | ({"ai_text": ai} if ai is not None else {})   # the sender's address
-        try:       # (P26) and the text of the AI service, said so; through the route judged: a second look might give the file mailer of no route
-            sent = hand_over(self.case, route, message, items, self.deps.clock(), **({} if made is not None else {"item_ids": item_ids})).record
+        changed = {"changed_by_buyer": True} if own is not None and own.state == "own" else {}
+        whence = (({"address_from": SENDER_ADDRESS} if from_sender else {}) | ({"ai_text": ai} if ai is not None else {})   # the sender's address
+                  | changed)     # (P26), the text of the AI service and the text of the buyer, said so
+        try:                     # through the route judged: a second look might give the file mailer of no route
+            sent = hand_over(self.case, route, message, items, self.deps.clock(),
+                             **({} if made is not None else {"item_ids": item_ids} | changed)).record
         except NotOwnAddress:                     # the test mode: an address of the message is none of the owner's own
             return self.unsent_for(template, items, finding_ids, item_ids, TEST_MODE, **whence)
         except Exception as error:                # whatever stops the mailer: not sent, the case stays in review, the next close sends it
@@ -901,8 +911,10 @@ class _Close:
                                error=f"{type(error).__name__}: {error}", cause=getattr(error, "kind", "refused"), **whence)
         status = self.record(template, items, finding_ids, item_ids, SENT, message_id=sent.message_id, to=sent.to, subject=sent.subject,
                              sent_at=sent.sent_at, refused_cc=sent.refused_cc, **({"unconfirmed": True} if sent.unconfirmed else {}), **whence)
-        if ai is not None and ai["source"] == "ai":
+        if ai is not None and (ai["source"] == "ai" or changed):
             ai_text.mark_sent(self.case, sent.message_id)
+        if own is not None and own.state != "none":
+            own_text.finish(self.case, sent.message_id, bool(changed))
         return status
 
     def unsent_for(self, template: str, items: list[dict], finding_ids: list[str], item_ids: list[str], cause: str, **whence: str) -> str:

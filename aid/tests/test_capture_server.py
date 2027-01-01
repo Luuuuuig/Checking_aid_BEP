@@ -1188,7 +1188,7 @@ def test_the_request_to_the_approver_of_a_carts_case_names_the_cart(tmp_path, ma
         decide(case, item["item_id"], "confirm")
     closed = close_case(case, d)
     assert closed.status == "closed" and [message.template for message in outbox.given] == ["reapproval", "reapproval"]   # the close
-    assert said in " ".join(outbox.given[1].body.split()) and "7.00" in outbox.given[1].body
+    assert said in " ".join(outbox.given[1].body.split()) and {"nl": "7,00", "en": "7.00"}[language] in outbox.given[1].body
     for word in ("orderbevestiging", "order confirmation"):
         assert word not in outbox.given[1].body
 

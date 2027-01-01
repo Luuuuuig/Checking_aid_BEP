@@ -6,13 +6,13 @@ import json
 import re
 import shutil
 import subprocess
-from html import unescape
+from html import escape, unescape
 
 import gradio
 import pytest
 
 from aid.pipeline import LOOKS, ReviewItem
-from aid.review import case_view, look, page as page_module, price_review
+from aid.review import ai_message, case_view, look, page as page_module, price_review
 from aid.review.app import FlagRow, LineBasis, build_app, close_case, decide, load_case_view
 from aid.review.close import _records, standing_decisions
 from aid.review.i18n import STRINGS
@@ -23,7 +23,7 @@ from aid.review.row_notes import ScanNote
 from aid.review.size_facts import day_words
 from aid.review.view_case import CSS, JS
 from aid.schema import DocValue, SourceRef
-from aid.tests.conftest import deps
+from aid.tests.conftest import deps, one_question_each
 from aid.tests.css_rules import blocks, rule, selectors
 from aid.tests.test_p25_review import unsure_case
 from aid.tests.test_point_help import address_case, decision_blocks
@@ -444,12 +444,12 @@ def test_the_foot_says_what_closing_does_as_soon_as_something_is_decided(tmp_pat
     assert closing(c, d) is None and closing_words(c, d) == ""
     decide(c, "RI1", "ask")
     assert closing(c, d) == (0, 1, 1, 1)
-    assert closing_words(c, d) == "Bij afsluiten: 1 vraag." and closing_words(c, d, "en") == "When you close: 1 question."
+    assert closing_words(c, d) == "Bij afsluiten: 1 bericht." and closing_words(c, d, "en") == "When you close: 1 message."
     decide(c, "RI2", "unresolved")
-    assert closing(c, d) == (0, 1, 1, 0) and closing_words(c, d) == "Bij afsluiten: 1 vraag aan S07, 1 punt blijft open."
-    assert closing_words(c, d, "en") == "When you close: 1 question to S07, 1 point stays open."
+    assert closing(c, d) == (0, 1, 1, 0) and closing_words(c, d) == "Bij afsluiten: 1 bericht aan S07, 1 punt blijft open."
+    assert closing_words(c, d, "en") == "When you close: 1 message to S07, 1 point stays open."
     decide(c, "RI2", "ask")                       # both points are about the unit of one line, so they go in one message
-    assert closing(c, d) == (0, 1, 0, 0) and closing_words(c, d) == "Bij afsluiten: 1 vraag aan S07."
+    assert closing(c, d) == (0, 1, 0, 0) and closing_words(c, d) == "Bij afsluiten: 1 bericht aan S07."
     decide(c, "RI1", "keep")
     decide(c, "RI2", "confirm")
     assert closing(c, d) == (0, 0, 0, 0) and closing_words(c, d) == "Bij afsluiten: geen nieuwe wijzigingen in Exact."
@@ -469,18 +469,18 @@ def test_the_foot_carries_whether_points_are_left_to_decide(tmp_path, madeup_out
 def test_the_foot_counts_in_few_words_while_a_point_is_left():
     """The line stands beside no other of its length then: "Nog 2 punten te besluiten." above it, one line each."""
     open_still = lambda writes, asks: does(case_view.closing_html(case_view.Closing(writes, asks, 3, 2), "A supplier with a long name"))       # noqa: E731
-    assert open_still(1, 0) == "Bij afsluiten: 1 wijziging." and open_still(3, 2) == "Bij afsluiten: 3 wijzigingen, 2 vragen."
+    assert open_still(1, 0) == "Bij afsluiten: 1 wijziging." and open_still(3, 2) == "Bij afsluiten: 3 wijzigingen, 2 berichten."
     assert open_still(0, 0) == "Bij afsluiten: geen nieuwe wijzigingen in Exact."
     all_decided = case_view.closing_html(case_view.Closing(2, 0, 3, 0), None)
     assert words(all_decided) == "Bij afsluiten: 2 wijzigingen, 3 punten blijven open."
     assert words(all_decided, "en") == "When you close: 2 changes, 3 points stay open."
     # the name of a supplier can be longer than the two lines, which end in three dots then: the whole of it is the title
     named = case_view.closing_html(case_view.Closing(0, 1, 0, 0), 'Van "Dam" & <b>')
-    assert 'data-title-nl="Bij afsluiten: 1 vraag aan Van &quot;Dam&quot; &amp; &lt;b&gt;."' in named and "data-title-en=" in named
+    assert 'data-title-nl="Bij afsluiten: 1 bericht aan Van &quot;Dam&quot; &amp; &lt;b&gt;."' in named and "data-title-en=" in named
     assert "'#review-work [data-title-nl]'" in look.PAGE_JS 
     # a long name is cut in the line, so that what stands behind it stays in sight
     assert does(case_view.closing_html(case_view.Closing(0, 1, 0, 0), "Van der Laan Bevestigingstechniek B.V.")) == (
-        "Bij afsluiten: 1 vraag aan Van der Laan Bevestigin….")
+        "Bij afsluiten: 1 bericht aan Van der Laan Bevestigin….")
 
 
 def test_the_foot_says_once_that_the_approver_is_asked_again(tmp_path):
@@ -490,13 +490,13 @@ def test_the_foot_says_once_that_the_approver_is_asked_again(tmp_path):
     assert told(0, 0, 0, 0) == "Bij afsluiten: verzoek aan approver@example.com om opnieuw te fiatteren."
     assert told(1, 0, 0, 0) == "Bij afsluiten: 1 wijziging, verzoek aan approver@example.com om opnieuw te fiatteren."
     assert told(1, 0, 0, 2) == "Bij afsluiten: 1 wijziging, opnieuw fiatteren."
-    assert told(2, 1, 0, 0) == "Bij afsluiten: 2 wijzigingen, 1 vraag, opnieuw fiatteren."
+    assert told(2, 1, 0, 0) == "Bij afsluiten: 2 wijzigingen, 1 bericht, opnieuw fiatteren."
     whole = case_view.closing_html(case_view.Closing(2, 1, 0, 0), "S07", "approver@example.com")
-    assert ('data-title-nl="Bij afsluiten: 2 wijzigingen naar In Exact invoeren, 1 vraag aan S07, verzoek aan approver@example.com om opnieuw te '
+    assert ('data-title-nl="Bij afsluiten: 2 wijzigingen naar In Exact invoeren, 1 bericht aan S07, verzoek aan approver@example.com om opnieuw te '
             'fiatteren."') in whole
     assert "a request to approver@example.com to approve again" in whole
     assert "fiatteren" not in case_view.closing_html(case_view.Closing(2, 1, 0, 0), "S07")
-    assert told(0, 1, 0, 0, standard=True) == "Bij afsluiten: 1 vraag (standaardtekst), opnieuw fiatteren."
+    assert told(0, 1, 0, 0, standard=True) == "Bij afsluiten: 1 bericht (standaardtekst), opnieuw fiatteren."
 
 
 def test_the_foot_leads_to_the_message_that_the_close_sends():
@@ -510,13 +510,16 @@ def test_the_foot_leads_to_the_message_that_the_close_sends():
 def test_the_message_stands_in_the_place_of_the_points(tmp_path, madeup_out):
     """Design section 21.2: the message is not under the points but in their place, opened from the foot (data-view of the panel) and by itself
     once a close was held for it, with the way back and the reason above it."""
-    shown = page_module.outgoing_html([outgoing_one()], "nl")
+    def view(messages, opened=0):
+        return ai_message.view_html([ai_message.message_html(one, one.message, escape(one.message.body), "nl") for one in messages], "nl", opened)
+
+    shown = view([outgoing_one()])
     assert "<details" not in shown and 'data-act="case-points"' in shown and "Terug naar de punten" in shown and "data-open" not in shown
     assert words(shown).startswith("Terug naar de punten Aan orders@s07.example.com Onderwerp:") and "Regel &lt;1&gt;" in shown
-    held = page_module.outgoing_html([outgoing_one()], "nl", 3)
-    assert 'data-open="3"' in held and "Het bericht is veranderd." in held and page_module.outgoing_html([], "nl", 3) == ""
+    held = view([outgoing_one()], 3)
+    assert 'data-open="3"' in held and "Het bericht is veranderd." in held and view([], 3) == ""
     css = look.PAGE_CSS
-    assert '#review-panel:not([data-view="message"]) :is(#review-outgoing, #review-ai-write, #review-ai-standard) { display: none; }' in css
+    assert '#review-panel:not([data-view="message"]) :is(#review-outgoing, #review-own-edit, #review-ai-write, #review-ai-standard, #review-own) { display: none; }' in css
     assert '#review-panel[data-view="message"] #review-case > :not(.column:has(> #review-outgoing))' in css
     assert "caseMessaged()" in look.PAGE_JS and "drawn?.dataset.open" in look.PAGE_JS
 
@@ -546,7 +549,7 @@ def test_a_message_that_may_have_left_shows_what_to_look_for_and_its_answers_und
     assert "ia-seg-stacked" in asks.radio.elem_classes and "ia-seg-stacked" not in other.radio.elem_classes
     assert [label for label, _ in asks.radio.choices] == [STRINGS["nl"]["short:sent"], STRINGS["nl"]["short:resend"]]
     said = words(asks.what.value)
-    assert "Aan sales@s12.example.com Onderwerp Vraag over orderbevestiging PO 250112" in said and "Onderwerp" not in words(other.what.value)
+    assert "Aan sales@s12.example.com Onderwerp PO 250112: 1 vraag over uw orderbevestiging" in said and "Onderwerp" not in words(other.what.value)
     assert rule(look.PAGE_CSS, "#review-case .decision-row .ia-seg-stacked > .wrap:not(.hide)")["flex-direction"] == "column"
 
 
@@ -574,7 +577,7 @@ def test_a_question_that_cannot_go_leaves_its_point_open(tmp_path, madeup_out):
     d = deps(tmp_path, madeup_out)
     c, _ = run(d, madeup_out, "MU07", "250107")
     decide(c, "RI1", "ask")
-    assert closing_words(c, d) == "Bij afsluiten: 1 vraag aan S07."
+    assert closing_words(c, d) == "Bij afsluiten: 1 bericht aan S07."
     assert closing(c, d, goes=False) == (0, 0, 1, 0) and closing_words(c, d, goes=False) == "Bij afsluiten: 1 punt blijft open."
 
 
@@ -592,7 +595,7 @@ def test_a_point_about_a_question_that_did_not_go_stays_open(tmp_path, madeup_ou
     again = close_case(c, d)                      # it leaves an item of its own for the question, which is about the same point
     assert again.status == "review" and [item.item_id for item in again.review_items] == ["RI1", "RI2"]
     assert closing_words(c, d, goes=False) == "Bij afsluiten: 1 punt blijft open."
-    assert closing_words(c, d) == "Bij afsluiten: 1 vraag aan S07."
+    assert closing_words(c, d) == "Bij afsluiten: 1 bericht aan S07."
     decide(c, "RI1", "keep")
     assert closing(c, d) == (0, 0, 0, 0) and close_case(c, d).status == "closed"
 
@@ -608,15 +611,14 @@ def asked_late(tmp_path, madeup_out):
     return c, known
 
 
-def test_two_questions_are_two_and_with_short_messages_one(tmp_path, madeup_out):
-    """The unit and the price are asked with a template each, so in a message each; with the setting plain_messages one message asks all."""
+def test_three_points_are_asked_in_one_message(tmp_path, madeup_out):
+    """The unit and the price, which a template each asked before, go in one message; the form of before sends two."""
     c, d = asked_late(tmp_path, madeup_out)
     for item_id in ("RI1", "RI2", "RI3"):
         decide(c, item_id, "ask")
-    assert closing(c, d) == (0, 2, 0, 0) and closing_words(c, d) == "Bij afsluiten: 2 vragen aan S07."
-    plain = d.model_copy(update={"settings": d.settings.model_copy(update={"plain_messages": True})})
-    assert closing(c, plain) == (0, 1, 0, 0)
-    assert close_case(c, d).status == "waiting" and len(_records(c)[-1]["messages"]) == 2
+    assert closing(c, one_question_each(d)) == (0, 2, 0, 0) and closing_words(c, one_question_each(d)) == "Bij afsluiten: 2 berichten aan S07."
+    assert closing(c, d) == (0, 1, 0, 0) and closing_words(c, d) == "Bij afsluiten: 1 bericht aan S07."
+    assert close_case(c, d).status == "waiting" and len(_records(c)[-1]["messages"]) == 1
 
 
 def test_a_second_close_says_that_nothing_new_is_asked(tmp_path, madeup_out):
@@ -722,7 +724,7 @@ def test_a_question_that_was_written_as_a_file_is_told_as_not_sent(tmp_path, mad
     two, known = asked_late(tmp_path, madeup_out)
     for item_id in ("RI1", "RI2", "RI3"):
         decide(two, item_id, "ask")
-    close_case(two, known)
+    close_case(two, one_question_each(known))
     assert [message["status"] for message in _records(two)[-1]["messages"]] == ["sent", "sent"]
     assert "Vragen niet verstuurd De 2 vragen aan S12 staan als bestand in out. Stuur ze zelf." in ended(two, "out")
     assert "Questions not sent The 2 questions to S12 are files in out. Send them yourself." in ended(two, "out", "en")
@@ -819,7 +821,7 @@ def test_the_line_above_the_foot_follows_each_choice_as_it_is_saved(tmp_path, ma
     assert closing_told(c.case_id, state) == ""
     decide(c, "RI1", "ask")
     told = closing_told(c.case_id, state)
-    assert does(told) == "Bij afsluiten: 1 vraag aan S07." and does(told, "en") == "When you close: 1 question to S07."
+    assert does(told) == "Bij afsluiten: 1 bericht aan S07." and does(told, "en") == "When you close: 1 message to S07."
     decide(c, "RI1", "confirm")
     assert words(closing_told(c.case_id, state)) == "Bij afsluiten: 1 wijziging, verzoek aan approver@example.com om opnieuw te fiatteren."
     items = left_to_the_buyer(d, madeup_out, tmp_path)
@@ -843,7 +845,7 @@ def test_a_question_that_cannot_go_is_not_promised_at_the_foot(tmp_path, madeup_
     assert len(again.outputs) == 2 and again.queue is False
     after = again.fn()
     assert after[0] != before and "geen e-mailadres" not in words(after[0])
-    assert does(closing_told(c.case_id, state)) == "Bij afsluiten: 1 vraag aan S07."
+    assert does(closing_told(c.case_id, state)) == "Bij afsluiten: 1 bericht aan S07."
     pressed_close(page, c)                                                            # and so it is: the case waits for the supplier
     assert c.read_step("result")["status"] == "waiting"
 

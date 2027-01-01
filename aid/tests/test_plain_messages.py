@@ -1,5 +1,5 @@
 """Tests of the questions to a supplier that a person can read: the fourth template for a price, a delivery date or a point that could
-not be compared, the text of the message kept beside its record, the switch plain_messages and the language of the supplier."""
+not be compared, the text of the message kept beside its record, the one e-mail of a confirmation, and the language of the supplier."""
 import json
 from pathlib import Path
 
@@ -15,13 +15,21 @@ from aid.tests.test_messaging import case_stub
 
 # --- the settings ---
 
-def test_the_two_new_settings_are_off_by_default_and_left_out_of_a_dump():
+def test_every_message_is_readable_also_with_a_settings_file_that_says_false(tmp_path):
+    """The settings files of before 2027 hold plain_messages false, as the example did: it no longer counts. Only tables_in_messages, which no
+    page sets, gives the form of before, for the record of the made-up batch."""
     defaults = load_settings(Path("aid/settings.example.json"))
-    assert defaults.plain_messages is False and defaults.supplier_languages == {}
+    assert defaults.plain_messages is True and defaults.tables_in_messages is False and defaults.supplier_languages == {} == defaults.message_texts
     dump = defaults.model_dump(mode="json")
-    assert "plain_messages" not in dump and "supplier_languages" not in dump
-    on = SETTINGS.model_copy(update={"plain_messages": True, "supplier_languages": {"S07": "de"}}).model_dump(mode="json")
-    assert on["plain_messages"] is True and on["supplier_languages"] == {"S07": "de"}
+    assert dump["plain_messages"] is True and not {"tables_in_messages", "message_texts", "supplier_languages"} & set(dump)
+    held = json.loads(Path("aid/settings.example.json").read_text(encoding="utf-8"))
+    for more, plain in (({"plain_messages": False}, True), ({"plain_messages": False, "tables_in_messages": True}, False), ({"tables_in_messages": True}, False)):
+        path = tmp_path / "settings.json"
+        path.write_text(json.dumps({key: value for key, value in held.items() if key not in ("plain_messages", "tables_in_messages", "message_texts")} | more),
+                        encoding="utf-8")
+        assert load_settings(path).plain_messages is plain, more
+    on = SETTINGS.model_copy(update={"supplier_languages": {"S07": "de"}}).model_dump(mode="json")
+    assert on["supplier_languages"] == {"S07": "de"}
 
 
 # --- the fourth template ---
@@ -31,7 +39,7 @@ def test_the_fourth_template_is_a_question_and_reads_the_points_as_sentences():
     items = [{"po_line_ids": "1", "doc_line_ids": "1", "field": "price", "po_value": "12.50", "doc_value": "14.00", "line_id": "1",
               "item_code": "KM-0701", "description": "Klephuis DN25"}]
     message = render_question("point_other", items, "250107", case_stub("250107"), SETTINGS, "sales@s07.example.com")
-    assert message.template == "point_other" and message.subject == "Vraag over orderbevestiging PO 250107"
+    assert message.template == "point_other" and message.subject == "PO 250107: 1 vraag over uw orderbevestiging"
     assert "1. Regel 1, KM-0701 (Klephuis DN25): onze prijs is 12,50, uw bevestiging noemt 14,00." in message.body
     assert "|" not in message.body and "Incoterm" not in message.body and message.cc == [SETTINGS.buyer_email]
 
@@ -44,7 +52,7 @@ def test_asking_about_a_price_sends_a_plain_question_about_the_price(tmp_path, m
     result = close_case(c, d)
     [eml] = out.glob("*.eml")
     mail = read_eml(eml)
-    assert mail["X-Aid-Template"] == "point_other" and mail["Subject"] == "Vraag over orderbevestiging PO 250107"
+    assert mail["X-Aid-Template"] == "point_other" and mail["Subject"] == "PO 250107: 1 vraag over uw orderbevestiging"
     text = mail.get_content()
     assert "Regel 1, KM-0701 (Klephuis DN25): onze prijs is EUR 12,50 per st, uw bevestiging noemt EUR 14,00 per st." in text
     assert "Incoterm" not in text and "|" not in text and "-+-" not in text
@@ -201,8 +209,8 @@ def run_mine(tmp_path, mine, case: str, **settings):
     return c, result, mails
 
 
-def test_without_the_switch_three_kinds_of_difference_give_three_mails(tmp_path, mine):
-    c, result, mails = run_mine(tmp_path, mine, "MU21")
+def test_in_the_form_of_before_three_kinds_of_difference_give_three_mails(tmp_path, mine):
+    c, result, mails = run_mine(tmp_path, mine, "MU21", plain_messages=False)
     assert [m["X-Aid-Template"] for m in mails] == ["line_missing_extra", "missing_info", "quantity_unit"]
     assert all(m["Subject"] == "Vraag over orderbevestiging PO 250121" for m in mails) and "|" in mails[0].get_content()
 
@@ -226,7 +234,7 @@ def test_the_language_of_the_supplier_is_used_for_its_questions(tmp_path, mine):
     c, result, [mail] = run_mine(tmp_path, mine, "MU21", plain_messages=True, supplier_languages={"S21": "de"})
     text = mail.get_content()
     assert mail["Subject"] == "Bestellung 250121: 3 Fragen zu Ihrer Auftragsbestätigung" and text.startswith("Sehr geehrte Damen und Herren,")
-    assert "Wir haben 10 st bestellt, Ihre Bestätigung nennt 12 Stk. Welche Menge ist richtig?" in text
+    assert "Wir haben 10 st bestellt, Ihre Bestätigung nennt 12 Stk.\n   Welche Menge ist richtig?" in text
     assert text.rstrip().endswith("Mit freundlichen Grüßen\n\nEinkauf\nPieter Jansen")
 
 
@@ -283,7 +291,7 @@ ROWS = [{"po_line_ids": "1", "doc_line_ids": "1", "field": "quantity", "po_value
     ("line_missing_extra", "Bei der Prüfung haben wir Positionen gefunden"),
     ("missing_info", "Bei der Prüfung haben wir festgestellt, dass uns eine Angabe fehlt")])
 def test_the_tables_of_the_three_templates_are_in_german_for_a_german_supplier(template, intro):
-    message = render_question(template, ROWS, "250121", case_stub("250121"), GERMAN, "sales@s21.example.com", "de")
+    message = render_question(template, ROWS, "250121", case_stub("250121"), GERMAN.model_copy(update={"plain_messages": False}), "sales@s21.example.com", "de")
     assert message.subject == "Frage zur Auftragsbestätigung PO 250121" and message.body.startswith("Sehr geehrte Damen und Herren,\n\n")
     assert intro in message.body and "Position | Artikelcode | Bezeichnung | Unser Wert | Ihr Wert" in " ".join(message.body.split())
     assert "Bitte antworten Sie innerhalb von 3 Arbeitstagen auf diese E-Mail." in message.body
@@ -293,8 +301,8 @@ def test_the_tables_of_the_three_templates_are_in_german_for_a_german_supplier(t
 def test_the_supplier_language_is_used_by_render_and_not_by_the_other_messages(tmp_path):
     from aid.messaging import render, render_reapproval, supplier_language
     spec = MessageSpec(template="quantity_unit", items=ROWS)
-    assert render(spec, case_stub("250121"), ctx("250121", "S21"), GERMAN, "a@s21.example.com").subject == "Frage zur Auftragsbestätigung PO 250121"
-    assert render(spec, case_stub("250121"), ctx("250121", "S22"), GERMAN, "a@s21.example.com").subject == "Vraag over orderbevestiging PO 250121"
+    assert render(spec, case_stub("250121"), ctx("250121", "S21"), GERMAN, "a@s21.example.com").subject == "Bestellung 250121: 1 Frage zu Ihrer Auftragsbestätigung"
+    assert render(spec, case_stub("250121"), ctx("250121", "S22"), GERMAN, "a@s21.example.com").subject == "PO 250121: 1 vraag over uw orderbevestiging"
     assert supplier_language(GERMAN, "S21") == "de" and supplier_language(GERMAN, "S22") == "nl" and supplier_language(GERMAN, None) == "nl"
     assert render_reapproval([], ctx("250121", "S21"), GERMAN).subject.startswith("Inkooporder PO 250121")
 
@@ -362,7 +370,7 @@ def test_the_reminder_with_the_switch_names_the_open_points_themselves():
     settings = SETTINGS.model_copy(update={"plain_messages": True, "buyer_name": "A. Koper"})
     message = render_reminder([question], case_stub("250121"), settings, Result())
     assert message.subject == "Herinnering PO 250121: 2 open vragen over uw orderbevestiging" and message.template == "reminder"
-    assert "Op 12-11-2026 stuurden wij u een e-mail met 2 vragen" in message.body
+    assert "Op 12-11-2026 stuurden wij u 2 vragen" in message.body
     assert "1. Regel 1, KM-2101 (Klephuis DN25): wij bestelden 10 st, uw bevestiging noemt 12 Stk." in message.body
     assert "2. Regel 2, KM-2102 (Afdichtingsset pomp): deze regel staat niet op uw bevestiging (wij bestelden 5 st)." in message.body
     german = render_reminder([question], case_stub("250121"), settings.model_copy(update={"supplier_languages": {"S21": "de"}}), Result())

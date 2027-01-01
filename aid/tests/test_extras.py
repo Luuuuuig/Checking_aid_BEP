@@ -15,11 +15,11 @@ from aid.tests.conftest import SETTINGS
 
 NINE = ("scan_reading", "pack_size_conversion", "combined_lines", "proven_by_amounts", "follow_up_messages", "templates_after_service_failure",
         "reread_missing_lines", "body_as_confirmation", "stuck_files_to_review")
-ADVISED = ("review_shortcuts", "plain_messages", "hand_helpers", "linked_confirmations", "several_orders_to_buyer", "standard_charges",
+ADVISED = ("review_shortcuts", "hand_helpers", "linked_confirmations", "several_orders_to_buyer", "standard_charges",
            "stuck_files_to_review", "desktop_alerts", "safety_mode", "confirmation_notes", "scan_reading")
 WHOLE = ("scan_reading", "body_as_confirmation", "reread_missing_lines", "templates_after_service_failure", "several_orders_to_buyer",
          "stuck_files_to_review", "parallel_readings", "confirmation_notes", "pack_size_conversion", "combined_lines", "proven_by_amounts", "standard_charges",
-         "linked_confirmations", "review_shortcuts", "safety_mode", "plain_messages", "follow_up_messages", "ai_messages", "non_working_days",
+         "linked_confirmations", "review_shortcuts", "safety_mode", "follow_up_messages", "ai_messages", "non_working_days",
          "hand_helpers", "keep_pricelist_copy", "desktop_alerts")
 FOUND = extras.Facts(ocr=True, layouts=3, windows=True)
 NO_OCR = FOUND._replace(ocr=False)
@@ -33,10 +33,10 @@ def row(name: str) -> extras.Extra:
     return next(extra for extra in extras.EXTRAS if extra.setting == name)
 
 
-def test_the_table_holds_the_twenty_two_rows_under_six_headings_in_the_order_of_the_task():
+def test_the_table_holds_the_twenty_one_rows_under_six_headings_in_the_order_of_the_task():
     assert tuple(extra.setting for extra in extras.EXTRAS) == WHOLE
     assert extras.GROUPS == ("read", "compare", "decide", "messages", "exact", "warn")
-    assert [extra.group for extra in extras.EXTRAS] == ["read"] * 8 + ["compare"] * 5 + ["decide"] * 2 + ["messages"] * 4 + ["exact"] * 2 + ["warn"]
+    assert [extra.group for extra in extras.EXTRAS] == ["read"] * 8 + ["compare"] * 5 + ["decide"] * 2 + ["messages"] * 3 + ["exact"] * 2 + ["warn"]
     assert {extra.kind for extra in extras.EXTRAS} == {"tick", "number", "lines"}
     assert row("parallel_readings").kind == "number" and row("non_working_days").kind == "lines"
     assert row("standard_charges").under == ("standard_charge_words", "standard_charge_max")
@@ -91,7 +91,6 @@ def test_the_labels_are_those_of_the_task():
     nl = STRINGS["nl"]
     assert nl["extra:review_shortcuts:label"] == "Sneller beslissen: één keuze voor alle punten, sneltoetsen, en de volgende zaak vanzelf openen"
     assert nl["extra:safety_mode:label"] == "Veilige stand: sluit een zaak alleen als elke waarde op de bevestiging is teruggevonden"
-    assert nl["extra:plain_messages:label"] == "Berichten in gewone zinnen, één bericht per bevestiging"
     assert nl["extra:standard_charges:label"] == "Vracht- en verpakkingskosten zonder vraag overnemen"
     assert nl["extra:linked_confirmations:label"] == "Een nieuwere bevestiging bij dezelfde order volgen"
     assert nl["extra:several_orders_to_buyer:label"] == "Een document met meer dan één order aan u voorleggen"
@@ -149,7 +148,7 @@ def test_a_row_with_a_need_that_is_partly_there_may_be_ticked_and_says_what_is_m
 
 def test_a_row_that_needs_a_way_to_send_says_so_when_messages_only_go_to_a_file(monkeypatch):
     monkeypatch.setenv("AID_MAIL_PASSWORD", "made-up")
-    for name in ("follow_up_messages", "plain_messages"):
+    for name in ("follow_up_messages",):
         assert extras.need(row(name), settings(send_via="file"), FOUND).state == "partly", name
         assert extras.need(row(name), settings(send_via="smtp", smtp_host="mail.example.org", smtp_user="aid@example.org"),
                            FOUND).state == "ok", name
@@ -292,7 +291,8 @@ def test_the_facts_count_the_example_layouts_of_confirmations_and_look_for_the_t
 # Settings that are a switch and have no row, each with the reason.
 NO_ROW = {"always_take_delivery_date": "it stands in the section Uw regels",
           "sender_as_supplier_address": "it stands in the section Uw regels",
-          "template_first": "it stands in the section Documenten lezen, with the reader"}
+          "template_first": "it stands in the section Documenten lezen, with the reader",
+          "tables_in_messages": "the form of before, for the record of the made-up batch alone: no page sets it"}
 
 
 def switches() -> list[str]:
@@ -311,9 +311,9 @@ def test_the_advised_functions_are_those_of_the_task_and_scans_only_with_text_re
     assert set(extras.ADVISED) == set(ADVISED)
     assert [extra.setting for extra in extras.advised(FOUND)] == [name for name in WHOLE if name in ADVISED]
     assert [extra.setting for extra in extras.advised(NO_OCR)] == [name for name in WHOLE if name in ADVISED and name != "scan_reading"]
-    on = settings(plain_messages=True, safety_mode=True)
+    on = settings(hand_helpers=True, safety_mode=True)
     off = [extra.setting for extra in extras.advised_off(on, FOUND)]
-    assert len(off) == len(ADVISED) - 2 and "plain_messages" not in off
+    assert len(off) == len(ADVISED) - 2 and "hand_helpers" not in off
 
 
 @pytest.mark.parametrize("language", ["nl", "en"])
@@ -326,16 +326,19 @@ def test_every_function_has_a_short_name_and_the_head_promises_only_what_is_true
     assert ("meer punten" in strings["advised_safety"]) or ("more points" in strings["advised_safety"])
 
 
-def test_the_ai_service_writes_messages_only_with_plain_sentences_and_a_reader_that_asks_a_service():
+def test_the_ai_service_writes_messages_only_with_a_reader_that_asks_a_service():
     llm = {"reader": "llm", "ms_tenant_id": "contoso.example.com", "ms_client_id": "11111111-1111-1111-1111-111111111111"}
     extra = row("ai_messages")
-    ready_to = extras.need(extra, settings(plain_messages=True, **llm), FOUND)
+    ready_to = extras.need(extra, settings(**llm), FOUND)
     assert (ready_to.state, ready_to.refuses) == ("ok", False)
-    off = extras.need(extra, settings(**llm), FOUND)
-    assert (off.state, off.refuses, extras.refusal_key(extra, off)) == ("missing", True, "extra_refuse:ai_messages")
-    none = extras.need(extra, settings(plain_messages=True, reader="parser"), FOUND)
+    none = extras.need(extra, settings(reader="parser"), FOUND)
     assert (none.state, none.refuses, extras.refusal_key(extra, none)) == ("noreader", True, "extra_refuse:ai_messages:noreader")
-    for language in ("nl", "en"):
-        for found in (ready_to, off, none):
-            assert extras.need_html(found, extra)
-        assert STRINGS[language]["extra_idle:ai_messages"]
+    for found in (ready_to, none):
+        assert extras.need_html(found, extra)
+
+
+def test_the_readable_messages_are_no_choice_any_more():
+    """Every question is in plain sentences (1 January 2027): the tick and its words are gone, in both languages."""
+    assert "plain_messages" not in {extra.setting for extra in extras.EXTRAS}
+    for strings in STRINGS.values():
+        assert not [key for key in strings if "plain_messages" in key or key in ("extra_idle:ai_messages", "extra_refuse:ai_messages")]

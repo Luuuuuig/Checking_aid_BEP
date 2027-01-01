@@ -3,11 +3,13 @@ replies filed to the case and the wait for an answer (design specification, sect
 
 render gives the question of an ASK action (the template of its MessageSpec: quantity_unit, line_missing_extra or missing_info) as a
 Message to the supplier's address with the buyer in copy; render_reapproval gives the request to the approver, the buyer in copy, to
-approve a PO again after the aid changed it while it is above the buyer's authorization. The text is in the templates of
-templates/nl/, templates/en/ and templates/de/, in the language of the settings: plain text that Jinja2 renders without escaping, and a variable a
-template lacks fails the rendering. A question lists its items in a table (line, item code, description, our value, your value)
-and asks for an answer by reply within the wait of the settings (ask_wait_working_days); the request lists the changes. Besides
-that wait, a message shows no setting but the buyer's name and the addresses: never the authorization limit, nor a PO's total.
+approve a PO again after the aid changed it while it is above the buyer's authorization. Both are made by sentences.py, in plain sentences:
+a question says for each point what was ordered and what the confirmation says and asks one thing about it, in the language of the
+supplier, with the set texts that the buyer changed (aid/message_texts.py), and asks for an answer by reply within the wait of the
+settings (ask_wait_working_days); the request says each change. The buyer may write the text of one question himself (own_text.py). The
+templates of templates/nl/, templates/en/ and templates/de/ hold the form of before, with a table (line, item code, description, our value, your
+value), which tables_in_messages gives for the record of the made-up batch: plain text that Jinja2 renders without escaping, and a variable a
+template lacks fails the rendering. Besides that wait, a message shows no setting but the buyer's name and the addresses: never the authorization limit, nor a PO's total.
 
 A mailer sends a Message and returns its SentRecord. FileMailer writes each message as a complete e-mail, <message id>.eml, and
 sends nothing: for the made-up set and the demonstration, and for a run in which nothing may leave (send_via "file"); one given
@@ -38,6 +40,7 @@ The messages of a case are kept in <case root>/messages/:
     bounces/         the bounces, copied there by file_reply
     auto/            the automatic messages, such as an out-of-office notice or a mail server's notice of a delay
     own/             the messages of the aid's own side, such as the buyer's own reply to all
+    edited/          the text that the buyer wrote himself for a question (own_text.py)
     escalated.jsonl  a JSON line {"case_id", "message_id", "reason", "at"} per question whose wait ended in review (record_escalation)
     sending.jsonl    two JSON lines per message handed to a mailer: {"id", "state": "sending", "template", "items", "at"} before it leaves
                      and {"id", "state": "done", "outcome", "at"} after it (hand_over); a case that sent nothing has no such file
@@ -216,6 +219,9 @@ class SentRecord(BaseModel):
     # The message ids of the questions that a reminder (the template REMINDER) is about, so that a reply to the reminder belongs to
     # them (_belonging); empty for any other message, and then left out of the JSON.
     reminds: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    # True for a question whose text the buyer changed before it went (aid/messaging/own_text.py): what it asks may differ from the items of
+    # its record, so a reminder names it as an e-mail and a second sending sends its text; left out of a record's JSON otherwise.
+    changed_by_buyer: bool = Field(default=False, exclude_if=lambda value: not value)
     # The message id of the bounced question that this question asks again, to the sender the case kept (follow_up_messages of
     # aid/settings.py): the bounced question is settled by it (_settled). None for any other message, and then left out of the JSON.
     resends: str | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -365,17 +371,18 @@ def render_ask(template: str, items: list[dict], case: Case, ctx: CaseContext, s
 def render_question(template: str, items: list[dict], po_number: str, case: Case, settings: Settings, supplier_email: str,
                     language: str | None = None) -> Message:
     """render for a question that is made from what a case keeps (its template, its items and its PO number) and not from the
-    context of a run: the same question, as it is sent once more after a bounce (follow_up of aid/pipeline.py). The fourth template
-    (POINT_OTHER) is said in plain sentences, one for each point (aid/messaging/sentences.py), and raises ValueError when no point can
-    be said; `language` is the supplier's, else that of the settings."""
+    context of a run: the same question, as it is sent once more after a bounce (follow_up of aid/pipeline.py). It says and asks each
+    point in plain sentences (aid/messaging/sentences.py), with the set texts that the buyer changed (message_texts); a point that holds too
+    little for its own text asks the supplier to confirm it. Only the form of before (tables_in_messages) sends the three tables, and it
+    raises ValueError for the fourth template (POINT_OTHER) when no point can be said. `language` is the supplier's, else that of the settings."""
     language = language or settings.language
     if template == POINT_OTHER or settings.plain_messages:
-        made = sentences.question(items, po_number, language, settings.ask_wait_working_days, settings.buyer_name, plain=settings.plain_messages)
-        if made is not None:
-            return Message(to=[supplier_email], cc=[settings.buyer_email], subject=made[0], body=made[1], template=template, case_id=case.case_id)
-        if template == POINT_OTHER:
+        made = sentences.question(sentences.sayable(items, language) if settings.plain_messages else items, po_number, language,
+                                  settings.ask_wait_working_days, settings.buyer_name, plain=settings.plain_messages,
+                                  own=settings.message_texts.get(language))
+        if made is None:
             raise ValueError("no point of the question can be said")
-        # plain_messages, but no point of this question can be said (its items hold too little): the table of its template, as before
+        return Message(to=[supplier_email], cc=[settings.buyer_email], subject=made[0], body=made[1], template=template, case_id=case.case_id)
     body = _templates(language).get_template(f"{template}.txt").render(
         po=po_number, items=[_row(item) for item in items], wait_days=settings.ask_wait_working_days, buyer_name=settings.buyer_name)
     return Message(to=[supplier_email], cc=[settings.buyer_email], subject=_SUBJECTS["question"][language].format(po=po_number),
@@ -388,7 +395,7 @@ def render_reapproval(ops: list[WriteOp], ctx: CaseContext, settings: Settings, 
     supplier's confirmation differs from the order while the PO is above the buyer's authorization; for a case of the kind cart
     (ctx.kind), which has no confirmation yet, because the cart at the supplier differs from the order. Each change is listed with
     its kind, its line or article and its old and new value. The context names no case, so the message's case_id is empty and the
-    caller sets it. With plain_messages on and the lines of the order given (by line id, with their currency), it is made of one
+    caller sets it. With the lines of the order given (by line id, with their currency), it is made of one
     sentence for each change instead: the article, how many, from what to what and what it costs more or less on that line
     (sentences.approval), still never the total of the order or the limit; `quoted` then holds, by line id, the price the confirmation
     prints where it is not the price that is written (sentences.quoted_prices)."""
@@ -407,16 +414,21 @@ def render_reminder(questions: list[SentRecord], case: Case, settings: Settings,
     """The reminder of questions that have no answer yet (the setting follow_up_messages), in the language of the supplier (its entry
     of supplier_languages, else that of the settings): to the address the latest of the questions went to, the buyer in copy. Its text
     names each question by its subject and the day it was sent, once when several share both, and asks for the answer to be given by
-    replying to that e-mail; a supplier who has answered already may ignore it. With plain_messages on and the saved result of the
-    case given, it names the open points themselves, as the sentences of the questions (the items of the records of `result` for these
-    questions), when it finds them; from more than one e-mail it names their days and asks for one answer to all. It is no question: it has the template REMINDER, which is not among QUESTIONS."""
+    replying to that e-mail; a supplier who has answered already may ignore it. With the saved result of the case given, it names the
+    open points themselves, as the questions ask them (the items of the records of `result` for these questions), when it finds them, but a
+    question whose text the buyer changed by its subject and day; from more than one e-mail it names their days and asks for one answer to
+    all. Its opening and closing are the buyer's where he changed them (message_texts). It is no question: it has the template REMINDER,
+    which is not among QUESTIONS."""
     po = case.po_number or ""
     language = supplier_language(settings, getattr(result, "supplier", None))
     if settings.plain_messages and result is not None:
         ids = {question.message_id for question in questions}
-        items = [item for record in result.messages if record.get("message_id") in ids for item in record.get("items", [])]
+        as_asked = {question.message_id for question in questions if not question.changed_by_buyer}
+        items = [item for record in result.messages if record.get("message_id") in as_asked for item in record.get("items", [])]
         days = [sentences.day_text(datetime.fromisoformat(question.sent_at).date(), language) for question in questions]
-        made = sentences.reminder(items, po, language, list(dict.fromkeys(days)), settings.buyer_name, mails=len(ids))
+        named = [(question.subject, day) for question, day in zip(questions, days) if question.changed_by_buyer]
+        made = sentences.reminder(sentences.sayable(items, language), po, language, list(dict.fromkeys(days)), settings.buyer_name, mails=len(ids),
+                                  own=settings.message_texts.get(language), named=list(dict.fromkeys(named)))
         if made is not None:
             return Message(to=list(questions[-1].to), cc=[settings.buyer_email], subject=made[0], body=made[1], template=REMINDER,
                            case_id=case.case_id)

@@ -13,7 +13,7 @@ with its live state. The HTML of a row stands here as well (name_html, about_htm
 A need has a state: "none" (nothing is needed), "ok" (what is needed is there), "partly" (the setting may be ticked, and the line
 says what is missing: an AI service is not chosen, no messages can be sent) and "missing" (the tick is refused, with the reason and what
 to do: refusal_key). Two rows have a need that refuses: scan_reading (text recognition that starts on this PC, ocr_found) and
-ai_messages (plain_messages on and a reader that asks an AI service). Nothing here makes a web call or writes a file. Every tick is off by
+ai_messages (a reader that asks an AI service). Nothing here makes a web call or writes a file. Every tick is off by
 default, except scan_reading (on since 22 December 2026).
 """
 import os
@@ -53,28 +53,26 @@ EXTRAS = (
     Extra("standard_charges", "compare", "tick", ("standard_charge_words", "standard_charge_max")),
     Extra("linked_confirmations", "compare", "tick"),
     Extra("review_shortcuts", "decide", "tick"), Extra("safety_mode", "decide", "tick"),
-    Extra("plain_messages", "messages", "tick"), Extra("follow_up_messages", "messages", "tick"), Extra("ai_messages", "messages", "tick"),
+    Extra("follow_up_messages", "messages", "tick"), Extra("ai_messages", "messages", "tick"),
     Extra("non_working_days", "messages", "lines"),
     Extra("hand_helpers", "exact", "tick"), Extra("keep_pricelist_copy", "exact", "tick"),
     Extra("desktop_alerts", "warn", "tick"),
 )
 _STATES = {"scan_reading": ("ok", "missing"), "body_as_confirmation": ("ok", "partly"), "reread_missing_lines": ("ok", "partly"),
            "templates_after_service_failure": ("ok", "partly"), "parallel_readings": ("ok", "partly"), "linked_confirmations": ("ok", "partly"),
-           "safety_mode": ("ok", "partly"), "plain_messages": ("ok", "partly"), "follow_up_messages": ("ok", "partly"),
-           "desktop_alerts": ("ok", "partly"), "ai_messages": ("ok", "missing", "noreader")}
+           "safety_mode": ("ok", "partly"), "follow_up_messages": ("ok", "partly"),
+           "desktop_alerts": ("ok", "partly"), "ai_messages": ("ok", "noreader")}
 _TONES = {"ok": "done", "partly": "attention", "missing": "attention", "noreader": "attention"}
 # Where the buyer sets what a row still needs: the id of the section of the settings with the text of its name.
 _MAILBOX, _READER = ("koppelingen", "settings_connections"), ("lezen", "settings_section:reading")
-_SET_AT = {("body_as_confirmation", "partly"): _MAILBOX, ("linked_confirmations", "partly"): _MAILBOX, ("plain_messages", "partly"): _MAILBOX,
+_SET_AT = {("body_as_confirmation", "partly"): _MAILBOX, ("linked_confirmations", "partly"): _MAILBOX,
            ("follow_up_messages", "partly"): _MAILBOX, ("reread_missing_lines", "partly"): _READER,
            ("templates_after_service_failure", "partly"): _READER, ("parallel_readings", "partly"): _READER, ("safety_mode", "partly"): _READER,
            ("ai_messages", "noreader"): _READER}
 # The functions advised for the start (a star in the list, and the one button in the head of the section); scan_reading is advised only on a PC
 # with text recognition (advised). Every one but scan_reading, which is on by default, stays off until the buyer turns it on.
-ADVISED = frozenset({"review_shortcuts", "plain_messages", "hand_helpers", "linked_confirmations", "several_orders_to_buyer", "standard_charges",
+ADVISED = frozenset({"review_shortcuts", "hand_helpers", "linked_confirmations", "several_orders_to_buyer", "standard_charges",
                      "stuck_files_to_review", "desktop_alerts", "safety_mode", "confirmation_notes", "scan_reading"})
-# A switch that does nothing while the key is off: it stays as the buyer set it, and turning the key off says so.
-IDLE_WITHOUT = {"plain_messages": "ai_messages"}
 
 
 class Facts(NamedTuple):
@@ -194,11 +192,9 @@ def need(extra: Extra, settings: Settings, facts: Facts) -> Need:
         return Need("ok" if reader in AI_READERS else "partly", {"n": facts.layouts}, False)
     if name in ("parallel_readings", "safety_mode"):
         return Need("ok" if reader in AI_READERS else "partly", {}, False)
-    if name in ("plain_messages", "follow_up_messages"):
+    if name == "follow_up_messages":
         return Need("ok" if sends(settings) else "partly", {}, False)
     if name == "ai_messages":
-        if not settings.plain_messages:
-            return Need("missing", {}, True)
         from aid.review.ai_message import PageWriter          # whether the reader asks a service, as the page's button asks it
         return Need("ok", {}, False) if PageWriter().available(settings) else Need("noreader", {}, True)
     if name == "desktop_alerts":

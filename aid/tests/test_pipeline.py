@@ -43,7 +43,7 @@ from aid.schema import BasisDoubt, DocValue, SourceRef
 from aid.settings import Settings
 from aid.sources.upload import open_upload_case
 from aid.tests import made_up_batch
-from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, read_csv
+from aid.tests.conftest import REPO_ROOT, SETTINGS, deps, one_question_each, read_csv
 from aid.tests.fakes import CLIENT_ID, TENANT_ID, USERNAME, FakeApp, FakeDecider, FakeResponse, copilot_session
 from aid.tests.helpers import ANDERS_LAYOUT, ANDERS_PO, EXPORT_COLUMNS, confirmation_again, filed_on, given_on, newer_po
 from aid.tests.test_incomplete_reading import StandIn, outcome, whole
@@ -201,12 +201,16 @@ def test_a_correction_within_the_threshold_is_written_and_the_case_closes(tmp_pa
     assert sorted(path.name for path in (c.root / "steps").iterdir()) == STEP_FILES and c.read_step("result") == r.model_dump(mode="json")
 
 
+MISSING_LINE = {"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-1703", "doc_value": "", "kind": "line_missing",
+                "line_id": "3", "item_code": "KM-1703", "description": "Afdichtingsset pomp", "po_unit": "st", "po_qty": "2"}
+
+
 def test_a_question_waits_for_the_supplier(tmp_path, madeup_out):
-    """MU17: the missing line is a question to the supplier (R07). Without a mailer it is recorded as not sent, and the case waits."""
+    """MU17: the missing line is a question to the supplier (R07). Without a mailer it is recorded as not sent, and the case waits. Its item
+    holds the strings of the routing and the facts that its sentence needs."""
     c, r = run(deps(tmp_path, madeup_out), madeup_out, "MU17", "250117")
     assert r.status == "waiting" and r.write_entries == [] and r.review_items == []
-    assert r.messages == [{"rule_id": "R07", "template": "line_missing_extra",
-                           "items": [{"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-1703", "doc_value": ""}],
+    assert r.messages == [{"rule_id": "R07", "template": "line_missing_extra", "items": [MISSING_LINE],
                            "finding_ids": ["F1"], "status": "not sent (no mailer)", "timestamp": NOW.isoformat()}]
     assert audit(c)["messages"] == r.messages
 
@@ -750,18 +754,18 @@ class Unreachable:
 
 def test_a_question_is_sent_to_the_supplier_with_the_buyer_in_copy(tmp_path, madeup_out):
     """MU17 with the file mailer: the question about the missing line goes to the address the settings give S17, the buyer in copy,
-    as one e-mail whose table shows the item code and the description of the PO line. The message is recorded as sent, with its
+    as one e-mail that says the item code and the description of the PO line and asks for it. The message is recorded as sent, with its
     id, addressee, subject and time, in the result, the audit and messages/sent.jsonl, and the case waits for the supplier."""
     out = tmp_path / "outbox"
     c, r = run(mailing(deps(tmp_path, madeup_out), out), madeup_out, "MU17", "250117")
     [eml] = out.glob("*.eml")
-    mail, subject = read_eml(eml), "Vraag over orderbevestiging PO 250117"
+    mail, subject = read_eml(eml), "PO 250117: 1 vraag over uw orderbevestiging"
     assert (mail["From"], mail["To"], mail["Cc"], mail["Subject"]) == ("aid@example.com", SUPPLIER, SETTINGS.buyer_email, subject)
     assert (mail["X-Aid-Template"], mail["X-Aid-Case"], mail["Message-ID"]) == ("line_missing_extra", c.case_id, f"<{eml.stem}@example.com>")
-    assert "KM-1703" in mail.get_content() and "Afdichtingsset pomp" in mail.get_content()        # the description is the PO line's
+    assert ("1. Regel 3, KM-1703 (Afdichtingsset pomp): deze regel staat niet op uw bevestiging (wij bestelden 2 st).\n"
+            "   Levert u deze regel ook?\n") in mail.get_content()                                    # the description is the PO line's
     sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": subject, "sent_at": "2026-11-12T09:00:00", "refused_cc": 0}
-    assert r.messages == [{"rule_id": "R07", "template": "line_missing_extra",
-                           "items": [{"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_value": "KM-1703", "doc_value": ""}],
+    assert r.messages == [{"rule_id": "R07", "template": "line_missing_extra", "items": [MISSING_LINE],
                            "finding_ids": ["F1"], "status": "sent", "timestamp": NOW.isoformat()} | sent]
     assert audit(c)["messages"] == r.messages and c.read_step("execute")["messages"] == r.messages
     lines = (c.root / "messages" / "sent.jsonl").read_text(encoding="utf-8").splitlines()
@@ -781,8 +785,8 @@ def test_a_refused_copy_is_recorded_and_the_question_waits(tmp_path, madeup_out)
 
 
 def test_a_question_over_two_po_lines_shows_both_lines(tmp_path, madeup_out, monkeypatch):
-    """An item of the routing over PO lines "1, 2" (routed here by hand on MU11): its row shows both lines, with the item code and
-    the description of the first, and the record keeps the routing's item."""
+    """An item of the routing over PO lines "1, 2" (routed here by hand on MU11): its point names both lines, and the record keeps the
+    routing's item with the facts of its finding."""
     item = {"po_line_ids": "1, 2", "doc_line_ids": "1", "field": "quantity", "po_value": "35", "doc_value": "37"}
     asked = Action(route="ASK", rule_id="R06", finding_ids=["F1"], message=MessageSpec(template="quantity_unit", items=[item]),
                    reason="ask the supplier about the quantity or unit")
@@ -790,8 +794,9 @@ def test_a_question_over_two_po_lines_shows_both_lines(tmp_path, madeup_out, mon
     out = tmp_path / "outbox"
     c, r = run(mailing(deps(tmp_path, madeup_out), out), madeup_out, "MU11", "250111")
     [eml] = out.glob("*.eml")
-    rows = [[cell.strip() for cell in line.split("|")] for line in read_eml(eml).get_content().splitlines() if "|" in line]
-    assert rows[1:] == [["1, 2", "KM-1101", "Slangklem 20-32 mm", "35", "37"]] and r.messages[0]["items"] == [item]
+    text = read_eml(eml).get_content()
+    assert "1. Regels 1, 2: wij bestelden " in text and "Welk aantal klopt?" in text and "|" not in text
+    assert [{key: asked[key] for key in item} for asked in r.messages[0]["items"]] == [item]
 
 
 def test_the_reapproval_is_sent_to_the_approver_and_names_no_amount(tmp_path, madeup_out):
@@ -803,10 +808,9 @@ def test_the_reapproval_is_sent_to_the_approver_and_names_no_amount(tmp_path, ma
     c, r = run(limited, madeup_out, "MU08", "250108")
     [eml] = out.glob("*.eml")
     mail = read_eml(eml)
-    assert (mail["To"], mail["Cc"], mail["Subject"]) == (SETTINGS.approver_email, SETTINGS.buyer_email, "Inkooporder PO 250108 opnieuw ter fiattering")
+    assert (mail["To"], mail["Cc"], mail["Subject"]) == (SETTINGS.approver_email, SETTINGS.buyer_email, "PO 250108 (S08): wijziging ter fiattering")
     assert (mail["X-Aid-Template"], mail["X-Aid-Case"]) == ("reapproval", c.case_id)
-    assert "- Prijs van de orderregel, regel 1: oude waarde 12.50, nieuwe waarde 12.70" in mail.get_content()
-    assert "- Artikelprijs, artikel KM-0801: oude waarde onbekend, nieuwe waarde 12.70" in mail.get_content()
+    assert "van EUR 12,50 naar EUR 12,70" in mail.get_content() and "De inkoopprijs van artikel KM-0801 wordt ook aangepast." in mail.get_content()
     assert [(m["rule_id"], m["template"], m["status"], m["to"], m["message_id"]) for m in r.messages] == [
         ("R10", "reapproval", "sent", [SETTINGS.approver_email], eml.stem)]
     assert r.status == "closed" and r.review_items == [] and [e.op.kind for e in r.write_entries] == [
@@ -1106,7 +1110,7 @@ def two_asked(tmp_path, madeup_out):
     three questions at once on Thursday at 9:00. Returns the Deps, the case and the ids of the last two, in the order sent."""
     made = tmp_path / "made"
     generate(Path(__file__).parent / "fixtures" / "messages_specs", made)
-    base = mailing(deps(tmp_path, made), tmp_path / "outbox")
+    base = one_question_each(mailing(deps(tmp_path, made), tmp_path / "outbox"))
     d = base.model_copy(update={"settings": base.settings.model_copy(update={"supplier_emails": {"S21": "sales@s21.example.com"}})})
     c, r = run(d, made, "MU21", "250121")
     assert r.status == "waiting" and [m["status"] for m in r.messages] == ["sent", "sent", "sent"]
@@ -1552,13 +1556,17 @@ def test_select_version_gets_the_pdf_versions_for_a_store_of_pdfs(tmp_path, made
         assert [PoVersion.model_validate(v) for v in case.read_step("po_versions")["versions"]] == both
 
 
-def test_the_made_up_batch_writes_the_files_it_wrote(tmp_path, capsys):
+def test_the_made_up_batch_writes_the_files_it_wrote(tmp_path, capsys, monkeypatch):
     """A golden comparison (rule 7 of Task 40): the made-up batch, run as python3 -B -m aid.demo runs it, writes the summary and, for
     each of its 22 cases, the step files, the disposition log and the write log that the code of e26bbb7, before Task 40, wrote. They
     are held against the record of that run (aid/tests/fixtures/made_up_batch.json, made by aid/tests/made_up_batch.py, whose
     docstring says how to make it again), by path and by the sha256 of the normalised content. Step 01 of the two carts is included:
-    the look keeps the export's path and its sha256. Only the PO store differs, by design: e1 where it held v1."""
-    run = tmp_path / "run"
+    the look keeps the export's path and its sha256. Only the PO store differs, by design: e1 where it held v1. The record is that of the
+    questions with the three tables, so this one run has the setting tables_in_messages on: the record stays as it is (1 January 2027)."""
+    run, example = tmp_path / "run", tmp_path / "settings.example.json"
+    settings = json.loads(demo.EXAMPLE_SETTINGS.read_text(encoding="utf-8"))
+    example.write_text(json.dumps(settings | {"tables_in_messages": True}), encoding="utf-8")
+    monkeypatch.setattr(demo, "EXAMPLE_SETTINGS", example)
     assert demo.main(["--out", str(run)]) == 0
     capsys.readouterr()
     recorded = json.loads(made_up_batch.FIXTURE.read_text(encoding="utf-8"))
@@ -2881,7 +2889,7 @@ def test_a_question_the_mailer_could_not_send_is_sent_again_at_the_next_pass(tmp
     now[0] = NOW + timedelta(minutes=1)
     assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
     [eml] = out.glob("*.eml")
-    sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": "Vraag over orderbevestiging PO 250117",
+    sent = {"message_id": eml.stem, "to": [SUPPLIER], "subject": "PO 250117: 1 vraag over uw orderbevestiging",
             "sent_at": now[0].isoformat(timespec="seconds"), "refused_cc": 0}
     saved = saved_result(c)
     assert saved.status == "waiting" and saved.review_items == [] and saved.unsent == []
@@ -3013,7 +3021,7 @@ def test_a_message_whose_hand_over_is_not_confirmed_at_a_try_again_counts_as_sen
 
 
 def test_two_messages_kept_for_the_next_pass_are_each_tried_again_and_recorded_in_their_place(tmp_path, madeup_out, monkeypatch):
-    """A run that makes two questions (two templates) whose mailbox cannot be reached keeps both. The first try again sends the
+    """A run that makes two questions (two templates, one_question_each) whose mailbox cannot be reached keeps both. The first try again sends the
     second only (the mailer fails once more first), and leaves the first waiting with one try counted; the next pass sends the first.
     Each message record of the result becomes the record of its own message, in its place, and the case waits for the answers."""
     items = {"quantity_unit": {"po_line_ids": "1", "doc_line_ids": "1", "field": "quantity", "po_value": "5", "doc_value": "6"},
@@ -3023,7 +3031,7 @@ def test_two_messages_kept_for_the_next_pass_are_each_tried_again_and_recorded_i
     monkeypatch.setattr("aid.pipeline.route", lambda findings, ctx, settings: actions)
     now = [NOW]
     mailer = Flaky(tmp_path / "outbox", failures=3, clock=lambda: now[0])           # the run's two tries fail, and the first of the next pass
-    d = following(deps(tmp_path, madeup_out), mailer)
+    d = one_question_each(following(deps(tmp_path, madeup_out), mailer))
     c, r = run(d, madeup_out, "MU17", "250117")
     assert r.status == "waiting" and [(u.template, u.index, u.attempts) for u in r.unsent] == [("line_missing_extra", 0, 0), ("quantity_unit", 1, 0)]
     now[0] = NOW + timedelta(minutes=1)
@@ -3247,7 +3255,7 @@ def test_a_bounced_question_is_sent_once_more_to_the_sender_the_case_keeps(tmp_p
     again = sent_records(c)[1]
     assert sent_records(c)[0]["message_id"] == first and "resends" not in sent_records(c)[0]
     assert (again["to"], again["template"], again["resends"], again["subject"], again["sent_at"]) == (
-        [SENDER], "line_missing_extra", first, "Vraag over orderbevestiging PO 250117", now[0].isoformat(timespec="seconds"))
+        [SENDER], "line_missing_extra", first, "PO 250117: 1 vraag over uw orderbevestiging", now[0].isoformat(timespec="seconds"))
     [mail] = [read_eml(path) for path in out.glob("*.eml") if path.stem == again["message_id"]]
     assert (mail["To"], mail["Cc"], mail["X-Aid-Template"]) == (SENDER, SETTINGS.buyer_email, "line_missing_extra") and "KM-1703" in mail.get_content()
     assert escalate_pending(root, now[0], d.settings) == [] and end_empty_waits(root, now[0], d.settings) == []
@@ -3436,7 +3444,7 @@ def test_with_the_setting_off_a_bounce_comes_to_the_buyer_as_before(tmp_path, ma
 
 # --- one reminder at half the wait ---
 
-QUESTION_SUBJECT = "Vraag over orderbevestiging PO 250117"
+QUESTION_SUBJECT = "PO 250117: 1 vraag over uw orderbevestiging"
 
 
 def asked_and_waiting(base, madeup_out, at: datetime = NOW, **changes):
@@ -3454,7 +3462,7 @@ def asked_and_waiting(base, madeup_out, at: datetime = NOW, **changes):
 def test_one_reminder_goes_to_the_supplier_when_half_the_wait_has_passed(tmp_path, madeup_out):
     """The wait is three working days, so half of it is a working day and a half: for a question sent on Thursday at 9:00, Friday at
     21:00. Before that nothing goes. After it one reminder goes to the address the question went to, the buyer in copy, with its own
-    Dutch text that names the question, in an e-mail of the template "reminder"; it is recorded in messages/sent.jsonl as a message
+    Dutch text that asks the open point again, in an e-mail of the template "reminder"; it is recorded in messages/sent.jsonl as a message
     that reminds of the question, in the audit record and in messages/follow_up.jsonl, and changes nothing else: the result is as it
     was and the wait still ends at its deadline, with "no answer in 3 working days", as without the setting. No second reminder goes."""
     now, mailer, d, c, question = asked_and_waiting(tmp_path, madeup_out)
@@ -3464,14 +3472,14 @@ def test_one_reminder_goes_to_the_supplier_when_half_the_wait_has_passed(tmp_pat
     now[0] = datetime(2026, 11, 13, 21, 1)
     assert pipeline.follow_up(root, d, now[0]) == [] and mailer.tries == 2
     reminder = sent_records(c)[1]
-    assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering: vraag over orderbevestiging PO 250117",
+    assert reminder == {"message_id": reminder["message_id"], "to": [SUPPLIER], "subject": "Herinnering PO 250117: 1 open vraag over uw orderbevestiging",
                         "sent_at": "2026-11-13T21:01:00", "template": "reminder", "refused_cc": 0, "reminds": [question],
                         "announced": reminder["announced"]}
     [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
     body = mail.get_content()
     assert (mail["To"], mail["Cc"], mail["Subject"], mail["X-Aid-Template"]) == (SUPPLIER, SETTINGS.buyer_email, reminder["subject"], "reminder")
-    assert body.startswith("Geachte heer, mevrouw,") and "onze inkooporder PO 250117" in body and "stelden wij u een vraag" in body
-    assert f"- {QUESTION_SUBJECT}, verstuurd op 12-11-2026" in body and "Hebt u al geantwoord, dan kunt u deze herinnering negeren." in body
+    assert body.startswith("Geachte heer, mevrouw,") and "Op 12-11-2026 stuurden wij u een vraag over" in body and "onze inkooporder PO 250117" in body
+    assert "1. Regel 3, KM-1703 (Afdichtingsset pomp): deze regel staat niet op uw bevestiging" in body and "Hebt u al geantwoord, dan kunt u deze herinnering negeren." in body
     assert body.rstrip().endswith("Met vriendelijke groet,\n\nInkoop")
     assert c.read_step("result") == before and sent_records(c)[0]["message_id"] == question
     [line] = audit(c)["follow_ups"]
@@ -3493,11 +3501,11 @@ def test_the_reminder_is_in_english_when_the_settings_say_so(tmp_path, madeup_ou
     now[0] = datetime(2026, 11, 13, 21, 1)
     assert pipeline.follow_up(d.settings.cases_root, d, now[0]) == []
     reminder = sent_records(c)[1]
-    assert reminder["subject"] == "Reminder: question about order confirmation PO 250117"
+    assert reminder["subject"] == "Reminder PO 250117: 1 open question about your order confirmation"
     [mail] = [read_eml(path) for path in (tmp_path / "outbox").glob("*.eml") if path.stem == reminder["message_id"]]
     body = mail.get_content()
-    assert body.startswith("Dear Sir or Madam,") and "we asked you a question, to which we have not yet received an answer" in body
-    assert "- Question about order confirmation PO 250117, sent on 2026-11-12" in body
+    assert body.startswith("Dear Sir or Madam,") and "On 12 November 2026 we sent you a question about" in body
+    assert "1. Line 3, KM-1703 (Afdichtingsset pomp): this line is not on your confirmation" in body
     assert "If you have already answered, please ignore this reminder." in body and body.rstrip().endswith("Kind regards,\n\nPurchasing\nJ. Jansen")
 
 

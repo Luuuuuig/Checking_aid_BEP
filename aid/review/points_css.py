@@ -90,8 +90,8 @@ POINTS_CSS = """
 
 /* the messages that closing the case sends, in the place of the points while the panel shows them (data-view, set by the script of
    aid/review/view_case.py); with more than one a line between them. Under the text what the AI service has to do with it, and its presses */
-#review-panel:not([data-view="message"]) :is(#review-outgoing, #review-ai-write, #review-ai-standard) { display: none; }
-#review-panel[data-view="message"] #review-case > :not(.column:has(> #review-outgoing)), #review-panel[data-view="message"] #review-case > .column > :not(#review-outgoing, #review-ai-write, #review-ai-standard) { display: none; }
+#review-panel:not([data-view="message"]) :is(#review-outgoing, #review-own-edit, #review-ai-write, #review-ai-standard, #review-own) { display: none; }
+#review-panel[data-view="message"] #review-case > :not(.column:has(> #review-outgoing)), #review-panel[data-view="message"] #review-case > .column > :not(#review-outgoing, #review-own-edit, #review-ai-write, #review-ai-standard, #review-own) { display: none; }
 #review-panel[data-view="message"] #review-case > .column { display: flex; flex-flow: row wrap; align-items: baseline; gap: 0 20px; }
 #review-panel[data-view="message"] #review-case #review-outgoing { flex: 1 0 100%; min-width: 0; }
 #review-panel .ia-messages > .ia-notice { margin: 6px 0 0; padding: 10px 14px; }
@@ -101,8 +101,16 @@ POINTS_CSS = """
 #review-panel .ia-outgoing-subject { margin: 2px 0 10px; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: break-word; color: var(--ia-ink); }
 #review-panel .ia-outgoing .ia-reply-text { font-size: 13px; line-height: 18px; }
 #review-panel .ia-ai-note { margin: 10px 0 0; font-size: 13px; line-height: 18px; color: var(--ia-muted); }
+#review-panel .ia-own-kept { margin: 10px 0 0; }
+#review-panel .ia-own-kept > summary { width: fit-content; font-size: 13px; line-height: 24px; font-weight: 600; color: var(--ia-ring); cursor: pointer; }
+/* while the buyer writes the message himself its fields stand in its place, and the presses under it wait */
+#review-panel #review-case > .column:has(> #review-own) :is(.ia-outgoing, #review-own-edit, #review-ai-write, #review-ai-standard) { display: none; }
+#review-panel[data-view="message"] #review-case #review-own { flex: 1 0 100%; min-width: 0; gap: 10px; padding: 10px 0; }
+#review-panel .ia-own-note { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ia-problem); }
+#review-panel #review-own-acts { gap: 8px; justify-content: flex-start; }
+#review-panel #review-own-acts > button { flex: 0 0 auto; min-width: 0; }
 #review-panel .ia-ai-part { padding: 0 2px; color: inherit; background: var(--ia-accent-tint); border-bottom: 1px solid var(--ia-ring); }
-#review-panel :is(#review-ai-write, #review-ai-standard) { flex: 0 0 auto; width: auto; min-width: 0; min-height: 24px; margin: 0; padding: 0; font-size: 13px; line-height: 24px; font-weight: 600; color: var(--ia-ring); background: none; border: 0; box-shadow: none; }
-#review-panel :is(#review-ai-write, #review-ai-standard):hover { background: none; text-decoration: underline; }
-#review-panel :is(#review-ai-write, #review-ai-standard):focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 1px; }
+#review-panel :is(#review-own-edit, #review-ai-write, #review-ai-standard) { flex: 0 0 auto; width: auto; min-width: 0; min-height: 24px; margin: 0; padding: 0; font-size: 13px; line-height: 24px; font-weight: 600; color: var(--ia-ring); background: none; border: 0; box-shadow: none; }
+#review-panel :is(#review-own-edit, #review-ai-write, #review-ai-standard):hover { background: none; text-decoration: underline; }
+#review-panel :is(#review-own-edit, #review-ai-write, #review-ai-standard):focus-visible { outline: 2px solid var(--ia-ring); outline-offset: 1px; }
 """

@@ -115,7 +115,7 @@ def test_the_option_is_off_by_default_and_then_a_fitting_confirmation_still_goes
                  "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages",
                  "stuck_files_to_review", "linked_confirmations", "several_orders_to_buyer", "standard_charges", "standard_charge_words",
                  "standard_charge_max", "safety_mode", "confirmation_notes", "parallel_readings", "desktop_alerts", "non_working_days",
-                 "plain_messages", "supplier_languages", "hand_helpers", "review_shortcuts", "keep_pricelist_copy", "ai_messages", "help_contact"} # left out while at their default (P26, P31, P32)
+                 "tables_in_messages", "message_texts", "supplier_languages", "hand_helpers", "review_shortcuts", "keep_pricelist_copy", "ai_messages", "help_contact"} # left out while at their default (P26, P31, P32)
     assert "template_first" not in record["settings"] and list(record["settings"]) == [
         name for name in Settings.model_fields if name not in left_out]
     assert [(call["kind"], call["output_tokens"]) for call in record["calls"]] == [("reader", 900)]

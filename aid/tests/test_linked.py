@@ -19,7 +19,7 @@ from aid.case import load_case, open_case
 from aid.execution.by_hand import mark, open_changes
 from aid.madeup import generate as G
 from aid.execution.writer import PreparedWriter
-from aid.messaging import FileMailer, SentRecord, record_sent
+from aid.messaging import QUESTIONS, FileMailer, SentRecord, record_sent
 from aid.pipeline import CaseResult
 from aid.review.close import replaced
 from aid.review.intake import shown
@@ -115,11 +115,11 @@ class World:
         return {case_id: self.result(case_id).status for case_id in self.cases() if (self.root / case_id / "steps" / "08_result.json").exists()}
 
     def questions(self) -> list[dict]:
-        """The e-mails of the aid that are questions to a supplier (subject "Vraag ..."), as {"id", "subject", "to"}, in the order sent."""
+        """The e-mails of the aid that are questions to a supplier (the template of a question), as {"id", "subject", "to"}, in the order sent."""
         found = []
         for path in sorted(self.out.glob("*.eml"), key=lambda path: path.stat().st_mtime_ns) if self.out.is_dir() else []:
             message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
-            if str(message["Subject"]).startswith("Vraag"):
+            if str(message["X-Aid-Template"]) in QUESTIONS:
                 found.append({"id": str(message["Message-ID"]), "subject": str(message["Subject"]), "to": str(message["To"])})
         return found
 

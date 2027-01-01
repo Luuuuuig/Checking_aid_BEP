@@ -409,7 +409,7 @@ def test_the_second_part_answers_the_question_about_the_missing_line(story, foll
     assert w.result(first).status == "closed" and w.result(second).status == "closed"
     assert w.status_set() == ["Bevestigd"]
     w.silence()
-    assert len(subjects(w)) - len([s for s in subjects(w) if "Vraag" not in s]) == 1 and not any("Herinnering" in s for s in subjects(w))
+    assert len([s for s in subjects(w) if "1 vraag" in s]) == 1 and not any("Herinnering" in s for s in subjects(w))
     assert w.result(first).status == "closed" and not w.reasons(first)
     text = row_texts(w.root, [first], "nl")[first]
     assert text == f"De andere regel staat op de bevestiging van zaak {second}."

@@ -212,19 +212,19 @@ def test_one_press_turns_the_advised_functions_on_and_a_second_puts_exactly_thos
     path, page, _ = tab(tmp_path, madeup_out, safety_mode=True, combined_lines=True, scan_reading=False)
     nl = STRINGS["nl"]
     listed, press = named(page, "advised_shown")("nl")[:2]
-    assert "nog 10 uit." in listed and "10 still off." in listed              # more than three are counted, not named
-    assert press["value"] == nl["advised_button_many"].format(n=10) and press["visible"] is True and press["variant"] == "primary"
+    assert "nog 9 uit." in listed and "9 still off." in listed              # more than three are counted, not named
+    assert press["value"] == nl["advised_button_many"].format(n=9) and press["visible"] is True and press["variant"] == "primary"
     before = json.loads(path.read_text(encoding="utf-8"))
     answer, put_on = named(page, "advised_pressed")([], "nl")
     wanted = {extra.setting for extra in extras.advised(extras.Facts(True, 0, True))} - {"safety_mode"}
     assert set(put_on) == wanted and on_in(path) >= wanted | {"safety_mode", "combined_lines"}
-    assert answer["value"].startswith("10 functies aangezet.") and "ia-went" in answer["elem_classes"]
+    assert answer["value"].startswith("9 functies aangezet.") and "ia-went" in answer["elem_classes"]
     assert {k: v for k, v in json.loads(path.read_text(encoding="utf-8")).items() if k not in wanted} == {k: v for k, v in before.items() if k not in wanted}
     listed, press = named(page, "advised_shown")("nl")[:2]
     assert f"alle {len(wanted) + 1} staan aan." in listed and press["visible"] is False
     back, left = named(page, "advised_put_back")(put_on, "nl")
     assert left == [] and on_in(path) & (wanted | {"safety_mode"}) == {"safety_mode"} and load_settings(path).combined_lines is True
-    assert back["value"] == nl["advised_put_back_done"].format(n=10)
+    assert back["value"] == nl["advised_put_back_done"].format(n=9)
 
 
 def test_without_text_recognition_the_press_leaves_scans_alone(tmp_path, madeup_out, monkeypatch):
@@ -320,16 +320,12 @@ def test_the_answer_of_the_one_press_names_what_still_lacks_something(tmp_path, 
     assert STRINGS["nl"]["extra:hand_helpers:short"] not in rest[-1] and "ia-lacks" in answer["elem_classes"]
 
 
-def test_the_ai_message_tick_is_refused_without_plain_messages_and_turning_them_off_says_that_it_does_nothing(tmp_path, madeup_out):
-    path, page, _ = tab(tmp_path, madeup_out, **LLM)
-    nl = STRINGS["nl"]
+def test_the_ai_message_tick_is_refused_without_a_reader_that_asks_a_service(tmp_path, madeup_out):
+    path, page, _ = tab(tmp_path, madeup_out)
     refused = saver(page, "ai_messages")(True, "nl")
-    assert refused[0] is False and refused[1]["value"] == nl["extra_refuse:ai_messages"] and load_settings(path).ai_messages is False
-    saver(page, "plain_messages")(True, "nl")
-    assert saver(page, "ai_messages")(True, "nl")[0] is True
-    off = saver(page, "plain_messages")(False, "nl")
-    assert off[1]["value"] == f"{nl['extra_saved']} {nl['extra_idle:ai_messages']}"
-    assert load_settings(path).ai_messages is True and load_settings(path).plain_messages is False
+    assert refused[0] is False and refused[1]["value"] == STRINGS["nl"]["extra_refuse:ai_messages:noreader"] and load_settings(path).ai_messages is False
+    path, page, _ = tab(tmp_path / "llm", madeup_out, **LLM)
+    assert saver(page, "ai_messages")(True, "nl")[0] is True and load_settings(path).ai_messages is True
 
 
 def test_the_button_under_the_safe_mode_first_says_to_wait_then_gives_the_one_sentence_and_changes_nothing(tmp_path, madeup_out, monkeypatch):

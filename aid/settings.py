@@ -221,13 +221,15 @@ is empty. Each entry is a day ("25-12-2026") or a period ("28-12-2026 t/m 1-1-20
 names do not count as working days in the wait on a supplier's answer, besides Saturday and Sunday (aid/messaging/working_days.py). An entry that
 cannot be read refuses the settings, with its place in the list and the sentence NOT_A_DAY. dutch_public_holidays of that module gives the
 public holidays of a year for a button of the settings page.
-plain_messages and supplier_languages (the messages round of 22 December 2026) are off and empty by default, and left out of a dump
-while they are. On, plain_messages gives each confirmation one question to the supplier, whatever the kinds of its points, with one
-numbered plain sentence for each point, a subject that says how many questions it holds, a reminder that names the open points and a
-request to the approver that says for each change which article, how many, from what to what and what it costs more or less on
-that line (never the total of the order or the limit). Off, the three table templates send what they sent. supplier_languages
-names "nl", "en" or "de" for a supplier: its questions and reminders go in that language, in both styles; the digest, the approver
-and the page keep the language above.
+plain_messages is always true (Yijie, 1 January 2027: a message must be readable without a tick): each confirmation gets one question to
+the supplier, whatever the kinds of its points, with a numbered plain sentence and a question for each point, a subject that says how many
+questions it holds, a reminder that names the open points and a request to the approver that says for each change which article, how many,
+from what to what and what it costs more or less on that line (never the total of the order or the limit). The key stays, because the
+settings files of before hold it with false, which no longer counts. The form of before, with the three table templates, is kept for the
+record of the made-up batch alone: tables_in_messages, which no page sets and which is left out of a dump while it is off, gives it.
+message_texts holds the set texts of these messages that the buyer changed, by language (aid/message_texts.py); empty by default, and left
+out of a dump while it is. supplier_languages (empty by default, left out of a dump while it is) names "nl", "en" or "de" for a supplier: its
+questions and reminders go in that language; the digest, the approver and the page keep the language above.
 
 reread_missing_lines (package P31, design of 7 December 2026, row 4.2 of its table) is off by default, and is left out of a dump of the
 settings while it is, as the settings of P26 are, so that the audit record and the freeze record of a case are what they were before
@@ -269,6 +271,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 
 from aid.charges import DEFAULT_WORDS
 from aid.durable import sync
+from aid.message_texts import checked as checked_texts
 from aid.patient_replace import patient_replace
 from aid.readers.po_layout import PoLayout
 from aid.schema import normalize_date
@@ -362,13 +365,15 @@ class Settings(BaseModel):
     # P31: the runner follows its messages up (see the docstring): a message that could not be sent is sent again at the next passes,
     # a bounced question once more to the sender the case kept, and one reminder goes at half the wait. Left out of a dump while false.
     follow_up_messages: bool = Field(default=False, exclude_if=lambda value: not value)
-    # The questions to a supplier in plain sentences, one message for each confirmation (aid/messaging/sentences.py), and the language of
-    # each supplier's questions and reminders, by the supplier as the PO names it (empty: the language above). Each left out of a dump
-    # while off or empty.
-    plain_messages: bool = Field(default=False, exclude_if=lambda value: not value)
+    # The questions to a supplier in plain sentences, one message for each confirmation (aid/messaging/sentences.py): always, whatever the
+    # file says (see the docstring), but for the made-up batch with the tables of before. Then the set texts that the buyer changed, and the
+    # language of each supplier's questions and reminders, by the supplier as the PO names it (empty: the language above).
+    tables_in_messages: bool = Field(default=False, exclude_if=lambda value: not value)
+    plain_messages: bool = Field(default=True, validate_default=True)
+    message_texts: dict[str, dict[str, str]] = Field(default_factory=dict, exclude_if=lambda value: not value)
     supplier_languages: dict[str, Literal["nl", "en", "de"]] = Field(default_factory=dict, exclude_if=lambda value: not value)
     # The message to the supplier written by the AI service when the buyer asks for it on the review page, every fact in it checked by code
-    # (aid/messaging/ai_text.py). Works only with plain_messages, whose text is the fallback. Left out of a dump while off.
+    # (aid/messaging/ai_text.py); the plain sentences are the fallback. Left out of a dump while off.
     ai_messages: bool = Field(default=False, exclude_if=lambda value: not value)
     po_number_pattern: str = r"(?i:PO|Inkooporder|Bestelling|Bestellung|Order)[\s:#-]*(\d{6,8})"
     cases_root: Path
@@ -500,6 +505,18 @@ class Settings(BaseModel):
     # Who helps the buyer when something goes wrong: a name and a phone number or an address, on one line (at most CONTACT_LENGTH
     # characters, no braces). Empty (null): the page's sentences name "de onderzoeker" as they always did. Left out of a dump while empty.
     help_contact: str | None = Field(default=None, exclude_if=lambda value: not value)
+
+    @field_validator("plain_messages")
+    @classmethod
+    def _always_plain(cls, value: bool, info: ValidationInfo) -> bool:
+        """True, also for a file of before that holds false; the tables only with tables_in_messages."""
+        return not info.data.get("tables_in_messages", False)
+
+    @field_validator("message_texts")
+    @classmethod
+    def _set_texts(cls, value: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+        """Each text can be used (aid/message_texts.py); the error names the language and the text, never what it says."""
+        return checked_texts(value)
 
     @field_validator("help_contact", mode="before")
     @classmethod

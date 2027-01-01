@@ -29,7 +29,7 @@ where a later version renames one, that part keeps the page library's own look.
 import json
 from typing import NamedTuple
 
-from aid.review import view_case, view_enter, view_exact, view_extras, view_lists, view_rules, view_settings, view_start
+from aid.review import view_case, view_enter, view_exact, view_extras, view_lists, view_rules, view_settings, view_start, view_texts
 from aid.review.i18n import STRINGS
 from aid.review.layout import LAYOUT_CSS, LAYOUT_JS
 from aid.review.order_blocks_look import CSS as BLOCKS_CSS
@@ -403,7 +403,7 @@ COMPACT_CSS = """
 # the two, one module for each part: the set-up of the assistant (setup_css.py), what a point and its case say (points_css.py), the tab
 # "Overzicht" (overview_css.py); after them those of the orders on "In Exact invoeren" (order_blocks_look.py), which go on where
 # those of its view end.
-VIEWS = (view_settings, view_rules, view_extras, view_exact, view_start, view_case, view_enter, view_lists)
+VIEWS = (view_settings, view_rules, view_extras, view_texts, view_exact, view_start, view_case, view_enter, view_lists)
 VIEWS_CSS = LAYOUT_CSS + "".join(view.CSS for view in VIEWS)
 PIECES_CSS = SETUP_CSS + POINTS_CSS + FIGURES_CSS + OVERVIEW_CSS + FIND_CSS
 ROUND3_CSS = PIECES_CSS + VIEWS_CSS + BLOCKS_CSS             # what aid/review/looks.py repeats for its looks, in this order

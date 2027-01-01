@@ -2,8 +2,8 @@
 digest of the subjects and texts of the messages that its preview shows, and a close that would now send another text sends nothing,
 draws the preview again and says so; a second press sends.
 
-Rules. The messages are made by the code that sends them (outgoing_messages of aid/review/close.py and, with the text of the AI service,
-ai_message.chosen). Only subjects and texts count: not the time of day, a Message-ID or a token, which stand in neither. A case whose
+Rules. The messages are made by the code that sends them (outgoing_messages of aid/review/close.py and ai_message.chosen, which puts the
+text of the buyer or of the AI service in the place of the standard one). Only subjects and texts count: not the time of day, a Message-ID or a token, which stand in neither. A case whose
 preview was never drawn in this window is not held up, and neither is a close that would send no message. The page keeps the digests in
 its memory, a dict for each browser window (Windows, by the session of the request), so that no handler gets another input for it."""
 import hashlib
@@ -39,8 +39,6 @@ class Windows:
 def messages(case: Case, deps: Deps, outgoing: list[Outgoing] | None = None) -> list[Message]:
     """The messages that closing the case would send now, as the preview shows them."""
     outgoing = outgoing_messages(case, deps) if outgoing is None else outgoing
-    if not ai_message.on(deps.settings):
-        return [one.message for one in outgoing]
     return [chosen.message for _, chosen in ai_message.chosen(case, deps, outgoing)]
 
 

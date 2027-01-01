@@ -751,6 +751,8 @@ def _asked_sentence(read: _Reading, record: dict, answers: dict[str, tuple[str, 
         who = ", ".join(str(address) for address in record.get("to") or []) or strings["dossier_who:supplier"]
         sentences = [strings[f"dossier_asked{how}"].format(to=who, subject=_subject(read, template, items), **when)]
         sentences += [_item(read, item) for item in items]
+        if record.get("changed_by_buyer"):           # what it asked may differ from the points above
+            sentences.append(strings["dossier_own_text"])
     if was_sent and record.get("unconfirmed"):
         sentences.append(strings["dossier_unconfirmed"])
     if was_sent and template != REAPPROVAL:

@@ -112,6 +112,12 @@ def read_csv(path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def one_question_each(d):
+    """The Deps with the questions of before 2027 (the three tables, an e-mail for each kind of point), which the record of the made-up batch
+    keeps: for the tests of what happens while more than one question of a case is out, which a run no longer asks by itself."""
+    return d.model_copy(update={"settings": d.settings.model_copy(update={"plain_messages": False})})
+
+
 def deps(tmp_path, madeup_out, writer=None, settings=None):
     """The dependencies of a pipeline run on the made-up set (Deps of aid/pipeline.py): the settings (SETTINGS unless given) with the
     cases under tmp_path/cases; a PO store in tmp_path/store, read with the settings' authorization limit, holding every PO PDF of

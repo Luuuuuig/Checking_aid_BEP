@@ -243,10 +243,10 @@ def test_a_request_to_the_approver_is_waited_for_by_nobody(tmp_path, madeup_out,
     path.write_text(path.read_text(encoding="utf-8").replace('"template": "point_other"', '"template": "reapproval"'), encoding="utf-8")
     said = doubtful_points(c)[item.item_id]
     assert said["nl"]["sent"] == STRINGS["nl"]["effect_doubt_sent_approval"].format(
-        to="sales@s12.example.com", subject="Vraag over orderbevestiging PO 250112")
+        to="sales@s12.example.com", subject="PO 250112: 1 vraag over uw orderbevestiging")
     assert "antwoord" not in said["nl"]["sent"] and "reply" not in said["en"]["sent"]
     assert said["nl"]["resend"] == STRINGS["nl"]["effect_doubt_resend"].format(
-        to="sales@s12.example.com", subject="Vraag over orderbevestiging PO 250112")
+        to="sales@s12.example.com", subject="PO 250112: 1 vraag over uw orderbevestiging")
 
 
 def test_a_case_whose_only_open_point_is_a_request_found_in_sent_items_closes(tmp_path, madeup_out, monkeypatch):

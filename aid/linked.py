@@ -436,7 +436,7 @@ def other_orders(run) -> list[str]:
 
 def _item_key(item: dict) -> tuple:
     """What makes two questions the same thing: the line, the field and the two values. The template is none of it: the field says it, and
-    with plain_messages one message holds the points of every kind under the template of its first."""
+    one message holds the points of every kind under the template of its first."""
     return item.get("po_line_ids", ""), item.get("field", ""), item.get("po_value", ""), item.get("doc_value", "")
 
 

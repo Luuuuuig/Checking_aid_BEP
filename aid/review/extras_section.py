@@ -197,11 +197,7 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
                 if saved is None:
                     out = (current, refused_note(strings, refused, extra.setting), need_html(extra, before, facts), gr.update())
                 else:
-                    words = strings["extra_saved"]
-                    idle = extras.IDLE_WITHOUT.get(extra.setting)
-                    if idle and not value and getattr(saved, idle, False):
-                        words = f"{words} {strings[f'extra_idle:{idle}']}"
-                    out = (bool(getattr(saved, extra.setting)), toned(words, True, extra.setting), need_html(extra, saved, facts),
+                    out = (bool(getattr(saved, extra.setting)), toned(strings["extra_saved"], True, extra.setting), need_html(extra, saved, facts),
                            gr.update(visible=bool(getattr(saved, extra.setting))))
             return out if under else out[:3]
         return extra_tick_saved
@@ -345,8 +341,6 @@ def build(gr, app, language, settings_tab, read: Callable, write: Callable, tick
             event = control.input(make_tick(extra), inputs=[control, language], outputs=[control, note, needs[extra.setting], *column],
                                   show_progress="hidden")
             saves.append(event)
-            if extra.setting in extras.IDLE_WITHOUT:          # the row that works with this one says at once what it lacks
-                event.then(extras_needs_shown, inputs=language, outputs=need_outputs, show_progress="hidden")
             if extra.setting in extras.ADVISED:
                 event.then(advised_shown, inputs=language, outputs=advised_outputs, show_progress="hidden")
         elif extra.kind == "number":

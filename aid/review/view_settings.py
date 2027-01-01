@@ -13,7 +13,7 @@ language is switched (their own handlers follow seconds later with the same word
 field that an answer refuses, and the focus back to what takes the place of a pressed button that was drawn again."""
 import json
 
-from aid.review import view_exact, view_extras, view_rules
+from aid.review import view_exact, view_extras, view_rules, view_texts
 from aid.review.i18n import STRINGS
 from aid.review.mail_ai import SEND_ORDER, SERVICES, answer_starts
 
@@ -199,7 +199,7 @@ def _words() -> dict:
               [f"#settings-template-first {help_text}", _both("stair:first_say")],
               ["#settings-template-first label .label-text", _both("settings_template_first")], ["#settings-restore", _both("settings_restore")]]
     parts += [[f'.ia-f-send label:has(input[value="{value}"]) > span', _both(f"mailbox_send:{value}")] for value in SEND_ORDER]
-    parts += [[place, _both(key)] for place, key in (view_rules.WORDS | view_exact.WORDS | view_extras.WORDS).items()]
+    parts += [[place, _both(key)] for place, key in (view_rules.WORDS | view_exact.WORDS | view_extras.WORDS | view_texts.WORDS).items()]
     return {
         "names": {section: _both(key) for section, key in SECTION_NAMES.items()}, "parts": parts,
         "empty": [[".ia-f-folder input", _both("stair:choose")], *([place, _both(key)] for place, key in (view_rules.EMPTY | view_exact.EMPTY).items())], "none": list(_both("settings_order_folder_none").values()),

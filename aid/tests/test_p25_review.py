@@ -543,7 +543,7 @@ def test_the_point_of_a_line_that_could_not_be_paired_shows_the_message_that_ask
     [sent] = outgoing_messages(c, d)
     assert fold is not None and 'aria-label="Bericht dat bij afsluiten naar S10 gaat"' in fold.value and escape(sent.message.subject) in fold.value
     assert escape(sent.message.body.splitlines()[0]) in fold.value and "niet met zekerheid koppelen" in fold.value
-    assert [f for f in page.default_config.fns.values() if f.outputs == [fold] and f.trigger_after is not None]
+    assert [f for f in page.default_config.fns.values() if f.outputs[:1] == [fold] and f.trigger_after is not None]
     for item in LINE_1:
         decide(c, item, "keep")
     state = handler_of(page, "show").fn(c.case_id, "nl")[7]

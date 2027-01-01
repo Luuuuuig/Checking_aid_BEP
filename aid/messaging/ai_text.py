@@ -12,7 +12,7 @@ stands, without a closing or a quote nothing stands there, and when nothing at a
 
 When. Only for a message that the buyer sends from the review page, and only after he pressed "Laat de AI-dienst dit bericht schrijven"
 under the points decided "Vragen": nothing is asked before that press. The runner and every message that leaves without the buyer keep the
-fixed sentences. It works only together with plain_messages, whose message is the one that is written around.
+fixed sentences. A text that the buyer wrote himself (aid/messaging/own_text.py) goes before the text of the service.
 
 What goes out (facts_of, request_of). JSON that code makes: language, order number, the number of questions, the working days within which
 an answer is asked and for each point an id (P1, P2, ...), its line, article code and description and the sentence that the program writes
@@ -119,14 +119,14 @@ class Shown(NamedTuple):
 
 # --- the facts ---
 
-def facts_of(items: list[dict], po_number: str, supplier: str | None, language: str, wait_days: int) -> dict:
+def facts_of(items: list[dict], po_number: str, supplier: str | None, language: str, wait_days: int, own: dict[str, str] | None = None) -> dict:
     """The facts of a message about the points of `items` (each as the close gives it to the sentences, with its line, code and
     description) in the language; raises Unfit when no point can be said. Points whose fixed sentence is the same are one point, as the
-    fixed message makes them. `supplier` is not told: the opening may hold no name."""
+    fixed message makes them. `supplier` is not told: the opening may hold no name. `own`: the set texts that the buyer changed."""
     t = sentences._TEXTS[language]
     points, said = [], set()
     for item in sentences.asked_points(items):
-        fixed = sentences.sentence(item, language)
+        fixed = sentences.sentence(item, language, own)
         if fixed is None or fixed in said:
             continue
         said.add(fixed)
@@ -140,10 +140,11 @@ def facts_of(items: list[dict], po_number: str, supplier: str | None, language: 
             "points": points}
 
 
-def frame_of(language: str, wait_days: int, buyer_name: str) -> list[str]:
-    """The fixed parts of the message that surround the text of the service: the greeting, the sentence with the days and the signature."""
-    t = sentences._TEXTS[language]
-    return [t["greeting"], t["wait"].format(n=wait_days, days=t["day"] if wait_days == 1 else t["days"]), sentences._close(language, buyer_name)]
+def frame_of(language: str, wait_days: int, buyer_name: str, own: dict[str, str] | None = None) -> list[str]:
+    """The fixed parts of the message that surround the text of the service: its first paragraph (the greeting), the sentence with the days
+    and the signature; with a set text of the buyer the whole opening and closing."""
+    opening, closing = sentences.frame("", language, wait_days, buyer_name, 1, own)
+    return [opening, closing] if own else [opening.partition("\n\n")[0], *closing.split("\n\n", 1)]
 
 
 def digest_of(facts: dict, frame: list[str]) -> str:
@@ -208,23 +209,32 @@ def verdict(facts: dict, text: str, po_pattern: str, lines: list[str]) -> Verdic
 
 def compose(body: str, facts: dict, parts: dict) -> list[tuple[str, bool]]:
     """The fixed message `body` with the parts of the service put into it, in pieces (text, whether the service wrote it): the opening in
-    the place of the paragraph before the numbered points, each quote behind its point and the closing after the points. Every other
-    character is that of the fixed message. Raises Unfit for a body whose numbered points are not those of the facts (a table, say)."""
+    the place of the paragraph before the numbered points, each quote on a line of its own under its point and the closing after the points.
+    An opening that the buyer set himself stays whole: that of the service comes behind its first paragraph, the greeting, and is left out
+    when there is no other. Every other character is that of the fixed message. Raises Unfit for a body whose numbered points are not those
+    of the facts (a table, say)."""
     paragraphs = body.split("\n\n")
     numbered = [f"{number}. {point['sentence']}" for number, point in enumerate(facts["points"], 1)]
-    at = next((index for index, paragraph in enumerate(paragraphs) if paragraph == "\n".join(numbered)), None)
-    if at is None or at < 2:
+    said = [" ".join(paragraph.split()) for paragraph in paragraphs]
+    at = next((index for index in range(len(said)) if said[index:index + len(numbered)] == numbered), None)
+    if not at:
         raise Unfit("the fixed message does not hold the numbered points of the facts")
-    pieces: list[tuple[str, bool]] = [("\n\n".join(paragraphs[:at - 1]) + "\n\n", False)]
-    pieces.append((parts["opening"], True) if parts["opening"] else (paragraphs[at - 1], False))
-    for index, (line, point) in enumerate(zip(numbered, facts["points"])):
-        pieces.append(("\n\n" if index == 0 else "\n", False))
-        pieces.append((line, False))
+    standard = sentences.frame(facts["order_number"], facts["language"], 1, "", facts["number_of_questions"])[0].split("\n\n")
+    first, rest = paragraphs[:at], []
+    if parts["opening"] and paragraphs[:at] == standard:
+        first = paragraphs[:at - 1]
+    elif parts["opening"] and at > 1:
+        first, rest = paragraphs[:1], paragraphs[1:at]
+    pieces: list[tuple[str, bool]] = [("\n\n".join(first), False)]
+    if len(first) < at:
+        pieces += [("\n\n", False), (parts["opening"], True), ("".join("\n\n" + paragraph for paragraph in rest), False)]
+    for paragraph, point in zip(paragraphs[at:], facts["points"]):
+        pieces.append(("\n\n" + paragraph, False))
         if quote := parts["quotes"].get(point["id"]):
-            pieces += [(" ", False), (QUOTED[facts["language"]].format(quote), True)]
+            pieces += [("\n   ", False), (QUOTED[facts["language"]].format(quote), True)]
     if parts["closing"]:
         pieces += [("\n\n", False), (parts["closing"], True)]
-    pieces.append(("".join("\n\n" + paragraph for paragraph in paragraphs[at + 1:]), False))
+    pieces.append(("".join("\n\n" + paragraph for paragraph in paragraphs[at + len(numbered):]), False))
     joined: list[tuple[str, bool]] = []
     for text, written in pieces:
         if joined and not written and not joined[-1][1]:
@@ -324,14 +334,16 @@ def _audit_call(case: Case, response: LlmResponse) -> None:
         return
 
 
-_HELD: ContextVar[dict] = ContextVar("held", default={})          # a case folder -> its record as it was when its close began
+_HELD: ContextVar[dict] = ContextVar("held", default={})          # a case folder -> its record and the buyer's own text as they were when its close began
 
 
 @contextlib.contextmanager
 def as_it_is(case: Case):
     """While this runs, the record of the case is the one that stood there at its start: a close checks that what it sends is what the
-    page showed, and a text of the service that arrives after that check is not what was shown."""
-    token = _HELD.set(_HELD.get() | {str(case.root): _read(case)})
+    page showed, and a text of the service that arrives after that check is not what was shown. So it is with the text that the buyer wrote
+    himself (aid/messaging/own_text.py), which another browser window could change meanwhile."""
+    from aid.messaging import own_text
+    token = _HELD.set(_HELD.get() | {str(case.root): (_read(case), own_text.read(case))})
     try:
         yield
     finally:
@@ -343,11 +355,16 @@ def held_as_it_is(case: Case) -> bool:
     return str(case.root) in _HELD.get()
 
 
+def held_own(case: Case) -> dict | None:
+    """The buyer's own text of a case that is held, as it stood at the start of its close."""
+    return _HELD.get()[str(case.root)][1]
+
+
 def _read(case: Case) -> dict | None:
     """The record kept by the last press (text.json), None when there is none or it cannot be read; while the case is held (as_it_is) the
     record of that moment."""
     if held_as_it_is(case):
-        return _HELD.get()[str(case.root)]
+        return _HELD.get()[str(case.root)][0]
     try:
         record = json.loads((case.root / MESSAGES / FOLDER / "text.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -400,9 +417,12 @@ def basis(items: list[dict], po_number: str, supplier: str | None, settings) -> 
     supplier, for the settings; what the press, the preview and the close all make in the same way."""
     from aid.messaging import supplier_language
     language = supplier_language(settings, supplier)
-    frame = frame_of(language, settings.ask_wait_working_days, settings.buyer_name)
+    own = settings.message_texts.get(language)
+    frame = frame_of(language, settings.ask_wait_working_days, settings.buyer_name, own)
     try:
-        return facts_of(items, po_number, supplier, language, settings.ask_wait_working_days), frame
+        if settings.plain_messages:
+            items = sentences.sayable(items, language)
+        return facts_of(items, po_number, supplier, language, settings.ask_wait_working_days, own), frame
     except Unfit:
         return None, frame
 

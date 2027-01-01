@@ -220,20 +220,6 @@ _need("safety_mode", "ok", "een AI-lezer, ingesteld", "an AI reader, set")
 _need("safety_mode", "partly", "een AI-lezer: nu leest de assistent zonder AI en houdt dit alleen een document van een andere order en een zin aan "
       "een programma tegen", "an AI reader: the assistant reads without AI now, so this stops only a document of another order and a sentence to a program")
 
-_row("plain_messages",
-     ("Berichten in gewone zinnen, één bericht per bevestiging",
-      "Een vraag aan een leverancier is één bericht per bevestiging, met per punt een duidelijke zin met wat besteld is en wat u vraagt.",
-      "Het onderwerp zegt hoeveel vragen er zijn, eenheden, prijzen en data staan zoals de leverancier ze kent, en één antwoord dekt het "
-      "bericht. U beoordeelt of het antwoord alles dekt. Ook de herinnering en de vraag aan de fiatteur zijn korter en duidelijker."),
-     ("Messages in plain sentences, one message per confirmation",
-      "A question to a supplier is one message per confirmation, with a clear sentence for each point of what was ordered and what you ask.",
-      "The subject says how many questions there are, units, prices and dates are written as the supplier knows them, and one answer covers "
-      "the message. You judge whether the answer covers everything. The reminder and the request to the approver are also shorter and "
-      "clearer."))
-_need("plain_messages", "ok", "een manier om te versturen, ingesteld", "a way to send, set")
-_need("plain_messages", "partly", "een manier om te versturen: nu worden berichten alleen als bestand bewaard",
-      "a way to send: messages are only kept as files now")
-
 _row("follow_up_messages",
      ("Berichten opvolgen",
       "Een vraag die niet verstuurd kon worden wordt nog drie keer geprobeerd, een teruggekomen vraag gaat nog eens naar de afzender van de "
@@ -312,15 +298,10 @@ _row("ai_messages",
       "and the confirmation go to the AI service. The assistant writes the questions and the numbers itself. The AI service writes the opening "
       "and the closing and may quote a sentence word for word from the confirmation behind a question; those parts are marked. What fails the "
       "check is left out. Messages that leave by themselves keep the fixed sentences."))
-_need("ai_messages", "ok", "berichten in gewone zinnen en een AI-lezer, ingesteld", "messages in plain sentences and an AI reader, set")
-_need("ai_messages", "missing", "eerst Berichten in gewone zinnen aanzetten", "first turn on Messages in plain sentences")
+_need("ai_messages", "ok", "een AI-lezer, ingesteld", "an AI reader, set")
 _need("ai_messages", "noreader", "een AI-lezer: nu leest de assistent zonder AI", "an AI reader: the assistant reads without AI now")
-add("extra_refuse:ai_messages", "Zet eerst Berichten in gewone zinnen aan: die tekst geldt als de AI-tekst niet klopt.",
-    "First turn on Messages in plain sentences: that text is used when the AI text is not right.")
 add("extra_refuse:ai_messages:noreader", "Kies eerst onder Documenten lezen een lezer die een AI-dienst gebruikt.",
     "First choose a reader that uses an AI service, under Reading documents.")
-add("extra_idle:ai_messages", "Berichten door de AI-dienst laten schrijven staat nog aan, maar doet nu niets.",
-    "Have the AI service write messages is still on, but does nothing now.")
 
 
 # --- the short names in the list, the line of the advised functions and the trial of the safe mode ---
@@ -332,7 +313,6 @@ for _setting, _nl, _en in (
         ("standard_charges", "Vracht en verpakking overnemen", "Take over freight and packing"),
         ("linked_confirmations", "Nieuwere bevestiging volgen", "Follow a newer confirmation"),
         ("review_shortcuts", "Sneller beslissen", "Decide faster"), ("safety_mode", "Veilige stand", "Safety mode"),
-        ("plain_messages", "Berichten in gewone zinnen", "Messages in plain sentences"),
         ("hand_helpers", "Hulp bij invoeren in Exact", "Help entering in Exact"), ("desktop_alerts", "Melding op het scherm", "Message on the screen"),
         ("body_as_confirmation", "E-mail zonder bijlage lezen", "Read e-mail without attachment"),
         ("reread_missing_lines", "Gemiste regels opnieuw lezen", "Read missed lines again"),

@@ -828,7 +828,7 @@ def test_the_views_join_the_style_rules_and_the_script_last():
     """Each view of round 3 is a module of its own with CSS and JS (aid/review/view_*.py). Its rules stand after every older rule and
     its script in the one function of PAGE_JS, and each new look repeats the colours of its rules last."""
     names = [view.__name__.rsplit(".", 1)[1] for view in look.VIEWS]
-    assert names == ["view_settings", "view_rules", "view_extras", "view_exact", "view_start", "view_case", "view_enter", "view_lists"]
+    assert names == ["view_settings", "view_rules", "view_extras", "view_texts", "view_exact", "view_start", "view_case", "view_enter", "view_lists"]
     assert look.VIEWS_CSS == layout.LAYOUT_CSS + "".join(view.CSS for view in look.VIEWS)
     assert look.PAGE_CSS.endswith(look.VIEWS_CSS + look.BLOCKS_CSS)      # the rows of the orders go on where a view ends
     assert layout.LAYOUT_JS in look.PAGE_JS and look.PAGE_JS.rstrip().endswith("}")

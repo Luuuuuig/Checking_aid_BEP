@@ -263,7 +263,7 @@ def test_a_reminder_names_the_open_points_themselves():
     items = [item_of(flag("price", "different", "12.50", "14.00")), item_of(flag("quantity", "different", "12", "10"))]
     subject, body = sentences.reminder(items, "250121", "nl", ["18-12-2026"], "")
     assert subject == "Herinnering PO 250121: 2 open vragen over uw orderbevestiging"
-    assert "Op 18-12-2026 stuurden wij u een e-mail met 2 vragen over uw orderbevestiging van onze inkooporder PO 250121." in body
+    assert "Op 18-12-2026 stuurden wij u 2 vragen over uw orderbevestiging van onze inkooporder PO 250121." in body
     assert "1. Regel 1, KM-0701 (Klephuis DN25): onze prijs is EUR 12,50 per st" in body and "2. Regel 1" in body
     assert "Hebt u al geantwoord, dan kunt u deze herinnering negeren." in body
 

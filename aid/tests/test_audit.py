@@ -406,7 +406,7 @@ def test_the_settings_are_dumped_as_json_with_paths_as_strings(tmp_path):
                  "templates_after_service_failure", "reread_missing_lines", "body_as_confirmation", "proven_by_amounts", "follow_up_messages",
                  "stuck_files_to_review", "linked_confirmations", "several_orders_to_buyer", "standard_charges", "standard_charge_words",
                  "standard_charge_max", "safety_mode", "confirmation_notes", "parallel_readings", "desktop_alerts", "non_working_days",
-                 "plain_messages", "supplier_languages", "hand_helpers", "review_shortcuts", "keep_pricelist_copy", "ai_messages", "help_contact"} # left out while at their default (P26, P31, P32)
+                 "tables_in_messages", "message_texts", "supplier_languages", "hand_helpers", "review_shortcuts", "keep_pricelist_copy", "ai_messages", "help_contact"} # left out while at their default (P26, P31, P32)
     assert list(dumped) == [name for name in Settings.model_fields if name not in left_out]
     assert (dumped["price_pct"], dumped["price_abs"]) == ("2.0", "25.00")                      # decimals as strings
     assert dumped["model"] == SETTINGS.model                                                    # kept as it is

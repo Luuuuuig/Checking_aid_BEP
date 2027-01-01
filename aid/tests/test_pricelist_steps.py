@@ -34,7 +34,8 @@ class Browser:
         self.visible = {number: getattr(block, "visible", True) for number, block in self.page.blocks.items()}
         [self.view_kept] = {block._id for f in self.page.fns.values() if getattr(f.fn, "__name__", "") == "pricelist_carried_out"
                             for block in f.outputs if isinstance(block, gr.State)}
-        [self.language] = [block._id for block in self.page.blocks.values() if isinstance(block, gr.Radio) and block.value == "nl"]
+        [self.language] = [block._id for block in self.page.blocks.values() if isinstance(block, gr.Radio) and block.value == "nl"
+                           and block.elem_id != "texts-language"]                            # that of the set texts is not the page's
 
     def __getitem__(self, name: str):
         return self.values[self.ids[FIELD[name]]]

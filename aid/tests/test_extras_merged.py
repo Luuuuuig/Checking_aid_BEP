@@ -14,7 +14,7 @@ from aid.settings import Settings, load_settings
 from aid.tests.test_extras_tab import named, saver
 from aid.tests.test_settings_tab import tab
 
-TICKS = ("several_orders_to_buyer", "standard_charges", "linked_confirmations", "review_shortcuts", "safety_mode", "plain_messages", "hand_helpers",
+TICKS = ("several_orders_to_buyer", "standard_charges", "linked_confirmations", "review_shortcuts", "safety_mode", "hand_helpers",
          "desktop_alerts")
 
 

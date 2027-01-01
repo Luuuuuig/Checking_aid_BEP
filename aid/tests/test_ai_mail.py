@@ -90,11 +90,10 @@ def test_the_points_stay_word_for_word_and_the_service_writes_around_them(langua
     assert result.ok and not failed(result)
     parts = ai_text.compose(body, f, result.parts)
     text = "".join(part for part, _ in parts)
-    greeting, intro, points, wait, *close = body.split("\n\n")
-    first, second = points.split("\n")
+    greeting, intro, first, second, wait, *close = body.split("\n\n")
     frame = {"nl": "U schrijft daarbij", "en": "Your confirmation says", "de": "Sie schreiben dazu"}[language]
     quoted = f'{frame}: "Levertijd langer door feestdagen."'
-    assert text == "\n\n".join([greeting, opening, f"{first}\n{second} {quoted}", closing, wait, *close])
+    assert text == "\n\n".join([greeting, opening, first, f"{second}\n   {quoted}", closing, wait, *close])
     assert [part for part, written in parts if written] == [opening, quoted, closing]
 
 
@@ -371,7 +370,7 @@ def test_a_fault_in_keeping_the_record_stops_nothing(tmp_path):
 
 def test_for_close_changes_nothing_while_the_setting_is_off_or_plain_messages_is_off():
     case = Case(case_id="x", root=Path("/nonexistent"), kind="confirmation", po_number="1", input_files=[])
-    for update in ({}, {"ai_messages": True}, {"plain_messages": True}):
+    for update in ({}, {"ai_messages": True, "plain_messages": False}):
         fixed = fixed_message()
         assert ai_text.for_close(case, fixed, [PRICE], "250107", "S07", SETTINGS.model_copy(update=update)) == (fixed, None)
     message, record = ai_text.for_close(case, fixed_message(), [PRICE], "250107", "S07",
@@ -429,8 +428,8 @@ def test_a_text_that_was_shown_is_the_text_the_close_sends_and_its_record_says_s
     result = close_case(c, d)
     mail = read_eml(next((tmp_path / "outbox").glob("*.eml")))
     body = mail.get_content().strip()
-    sentence = sentences.sentences(one.items, "nl")[0]
-    assert f'1. {sentence} U schrijft daarbij: "Lieferbedingungen: FCA Rotterdam"' in body and mail["Subject"] == one.message.subject
+    [point] = sentences.points(one.items, "nl")
+    assert f'1. {point.fact}\n   {point.ask}\n   U schrijft daarbij: "Lieferbedingungen: FCA Rotterdam"\n' in body and mail["Subject"] == one.message.subject
     assert body.startswith("Geachte heer, mevrouw,") and "Wilt u binnen 3 werkdagen" in body and OPENING in body and CLOSING in body
     assert "<mark" not in body and "Door de AI-dienst" not in body
     assert result.messages[0]["ai_text"]["source"] == "ai" and sent_lines(c)[0]["template"] == one.message.template

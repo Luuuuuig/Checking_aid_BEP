@@ -349,7 +349,7 @@ def test_the_section_is_relabelled_by_one_listener(tmp_path, madeup_out):
     assert f.inputs == [language, *bound(page, "rules_typed").inputs[:N + 1]]
     assert [block.elem_id for block in f.outputs] == ["rules-changes", "rules-undo", "settings-buyer-note"]
     drawn = [block for block in inside(section(page, "regels")) if isinstance(block, import_gradio().HTML) and "ia-both" in (block.value or "")]
-    assert sum("ia-rule-name" in block.value for block in drawn) == 11 and sum(block.elem_classes == ["ia-rule-words"] for block in drawn) == 13
+    assert sum("ia-rule-name" in block.value for block in drawn) == 12 and sum(block.elem_classes == ["ia-rule-words"] for block in drawn) == 14
     assert all(block.value.count('lang="nl"') == block.value.count('lang="en"') > 0 for block in drawn)
     assert not [g for g in page.fns.values() for block in drawn if block in g.outputs]
     changes, undo, note = f.fn("en", *typed(price_pct="3"), FILLED)

@@ -3,15 +3,16 @@
 A question is a list of points. Each point is one item: the strings the routing gives (po_line_ids, doc_line_ids, field, po_value,
 doc_value) and the facts that `facts` adds from the finding and the lines of the two documents: its kind, the quantities and units
 as each side prints them, the prices with their basis, the delivery dates, the codes of merged lines and so on, all as plain
-strings that hold no language, so that a record keeps them and the same point can be said in any language later. `sentence` says
-one point in a language, `sentences` all the points of a question, and `question` and `reminder` make the subject and the text of the
+strings that hold no language, so that a record keeps them and the same point can be said in any language later. `point_of` says
+one point in a language, `points` all the points of a question, and `question` and `reminder` make the subject and the text of the
 message. The rules of the wording:
-- One sentence per point: what we ordered, what the confirmation says and what we ask, with the line, the item code and the
-  description so that the supplier finds the line.
+- Each point says what we ordered and what the confirmation says, with the line, the item code and the description so that the supplier
+  finds the line, and then what we ask, which the message puts on a line of its own (Point, numbered). The opening, the closing and the
+  question behind the usual points are set texts that the buyer may change (aid/message_texts.py; standard_texts gives the standard).
 - Numbers, prices and days are written as the language writes them (12,50 or 12.50; 16-11-2026, 16 November 2026 or 16.11.2026; a
   week with its days), a price with its basis ("per 100 st"). The unit is the one each side printed; the aid's normal form "pc" is
   never shown. A value that is not there is not shown either: the sentence is said without it, or the point is not said at all
-  (`sentence` gives None, and a question without sentences is not made).
+  (`point_of` gives None, and a question without points is not made; `sayable` turns such a point into one that asks to confirm it).
 - A price of the confirmation is quoted as printed, so that the supplier finds each number on it: the printed amount with the basis it
   was printed with ("EUR 12,50 per 100 st", a pack as "per doos"), a discount as "EUR 4,10 min 5 % korting", a printed net price as it
   stands, a line total with the quantity it is for. Where the comparison needed the order's basis, or the net price, that exact value
@@ -24,8 +25,10 @@ import re
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
+from typing import NamedTuple
 
 from aid.comparison import Flag, Uncompared, _net, date_span
+from aid.message_texts import filled
 from aid.schema import DocLine, DocValue, normalize_number
 
 LANGUAGES = ("nl", "en", "de")
@@ -41,29 +44,29 @@ _KINDS = {"merged line": "merged", "unknown unit conversion": "unit_conversion",
 
 _TEXTS = {
     "nl": {
-        "greeting": "Geachte heer, mevrouw,", "thanks": "Hartelijk dank voor uw orderbevestiging van onze inkooporder PO {po}.",
-        "one": "Wij hebben een vraag over de bevestiging:", "many": "Wij hebben {n} vragen over de bevestiging:",
-        "wait": "Wilt u binnen {n} {days} antwoorden door op deze e-mail te reageren? Stuurt u zo nodig een gecorrigeerde orderbevestiging mee.",
-        "day": "werkdag", "days": "werkdagen", "close": "Met vriendelijke groet,", "team": "Inkoop",
+        "greeting": "Geachte heer, mevrouw,", "thanks": "Hartelijk dank voor uw orderbevestiging van onze inkooporder PO {order}.",
+        "asks": "Wij hebben {aantal} over de bevestiging:", "one": "een vraag", "many": "{n} vragen", "some": "vragen",
+        "wait": "Wilt u binnen {termijn} antwoorden door op deze e-mail te reageren? Stuurt u zo nodig een gecorrigeerde orderbevestiging mee.",
+        "day": "{n} werkdag", "days": "{n} werkdagen", "close": "Met vriendelijke groet,", "team": "Inkoop",
         "subject_other": "Vraag over orderbevestiging PO {po}", "subject_one": "PO {po}: 1 vraag over uw orderbevestiging",
         "subject_many": "PO {po}: {n} vragen over uw orderbevestiging",
-        "rem_subject_one": "Herinnering PO {po}: 1 open vraag over uw orderbevestiging",
+        "subject_reminder": "Herinnering PO {po}: uw orderbevestiging", "rem_subject_one": "Herinnering PO {po}: 1 open vraag over uw orderbevestiging",
         "rem_subject_many": "Herinnering PO {po}: {n} open vragen over uw orderbevestiging",
-        "rem_intro_one": "Op {date} stuurden wij u een e-mail met een vraag over uw orderbevestiging van onze inkooporder PO {po}. "
-                         "Wij hebben nog geen antwoord ontvangen op:",
-        "rem_intro_many": "Op {date} stuurden wij u een e-mail met {n} vragen over uw orderbevestiging van onze inkooporder PO {po}. "
-                          "Wij hebben nog geen antwoord ontvangen op:",
+        "rem_intro": "Op {datum} stuurden wij u {aantal} over uw orderbevestiging van onze inkooporder PO {order}. "
+                     "Wij hebben nog geen antwoord ontvangen op:", "rem_mail": "Onze e-mail \"{subject}\" van {date}.",
         "rem_intro_mails": ("U ontving van ons {mails} e-mails met vragen over uw orderbevestiging van onze inkooporder PO {po}, verstuurd op "
                             "{date}. Hierop hebben wij nog geen antwoord:"),
         "rem_close_mails": "Wilt u in één antwoord op alle vragen reageren? Hebt u al geantwoord, dan kunt u deze herinnering negeren.",
         "and": "en",
-        "rem_close": "Wilt u op die e-mail reageren? Hebt u al geantwoord, dan kunt u deze herinnering negeren.",
+        "rem_close": "Wilt u antwoorden door op deze e-mail te reageren? Hebt u al geantwoord, dan kunt u deze herinnering negeren.",
         "line": "Regel", "lines": "Regels", "per": "per", "per_unit": "per eenheid", "the_unit": "de eenheid {unit}",
         "discount": "na {discount} % korting", "less_discount": "min {discount} % korting", "for_qty": "voor", "head_capital": False,
         "quantity_different": "wij bestelden {po_qty}, uw bevestiging noemt {doc_qty}. Welk aantal klopt?",
         "quantity_missing": "uw bevestiging noemt geen aantal; wij bestelden {po_qty}. Kunt u het aantal bevestigen?",
         "unit_different": "wij bestelden {po_qty}, uw bevestiging noemt {doc_qty}. Welke eenheid klopt?",
         "unit_missing": "uw bevestiging noemt geen eenheid; wij bestelden {po_qty}. Kunt u de eenheid bevestigen?",
+        "unit_alone": "onze order heeft de eenheid {po_unit}, uw bevestiging {doc_unit}. Welke eenheid klopt?",
+        "unit_missing_alone": "uw bevestiging noemt geen eenheid; onze order heeft de eenheid {po_unit}. Kunt u de eenheid bevestigen?",
         "line_missing": "deze regel staat niet op uw bevestiging (wij bestelden {po_qty}). Levert u deze regel ook?",
         "line_missing_alt": "deze regel staat niet op uw bevestiging. Levert u deze regel ook?",
         "line_extra": "Uw bevestiging bevat een regel die wij niet hebben besteld: {doc_line}. "
@@ -95,29 +98,29 @@ _TEXTS = {
         "currency_different": "uw bevestiging noemt de valuta {doc_currency}; onze order is in {po_currency}. Welke valuta geldt?",
         "currency_missing": "uw bevestiging noemt geen valuta; onze order is in {po_currency}. Kunt u de valuta bevestigen?"},
     "en": {
-        "greeting": "Dear Sir or Madam,", "thanks": "Thank you for your order confirmation of our purchase order PO {po}.",
-        "one": "We have a question about it:", "many": "We have {n} questions about it:",
-        "wait": "Could you answer within {n} working {days} by replying to this e-mail? If needed, please send a corrected order confirmation.",
-        "day": "day", "days": "days", "close": "Kind regards,", "team": "Purchasing",
+        "greeting": "Dear Sir or Madam,", "thanks": "Thank you for your order confirmation of our purchase order PO {order}.",
+        "asks": "We have {aantal} about it:", "one": "a question", "many": "{n} questions", "some": "questions",
+        "wait": "Could you answer within {termijn} by replying to this e-mail? If needed, please send a corrected order confirmation.",
+        "day": "{n} working day", "days": "{n} working days", "close": "Kind regards,", "team": "Purchasing",
         "subject_other": "Question about order confirmation PO {po}", "subject_one": "PO {po}: 1 question about your order confirmation",
         "subject_many": "PO {po}: {n} questions about your order confirmation",
-        "rem_subject_one": "Reminder PO {po}: 1 open question about your order confirmation",
+        "subject_reminder": "Reminder PO {po}: your order confirmation", "rem_subject_one": "Reminder PO {po}: 1 open question about your order confirmation",
         "rem_subject_many": "Reminder PO {po}: {n} open questions about your order confirmation",
-        "rem_intro_one": "On {date} we sent you an e-mail with a question about your order confirmation of our purchase order PO {po}. "
-                         "We have not yet received an answer to:",
-        "rem_intro_many": "On {date} we sent you an e-mail with {n} questions about your order confirmation of our purchase order PO {po}. "
-                          "We have not yet received an answer to:",
+        "rem_intro": "On {datum} we sent you {aantal} about your order confirmation of our purchase order PO {order}. "
+                     "We have not yet received an answer to:", "rem_mail": "Our e-mail \"{subject}\" of {date}.",
         "rem_intro_mails": ("We sent you {mails} e-mails with questions about your order confirmation of our purchase order PO {po}, on {date}. "
                             "We have no answer yet to the following:"),
         "rem_close_mails": "Could you answer them all in one reply? If you have already answered, please ignore this reminder.",
         "and": "and",
-        "rem_close": "Could you reply to that e-mail? If you have already answered, please ignore this reminder.",
+        "rem_close": "Could you answer by replying to this e-mail? If you have already answered, please ignore this reminder.",
         "line": "Line", "lines": "Lines", "per": "per", "per_unit": "per unit", "the_unit": "the unit {unit}",
         "discount": "after {discount}% discount", "less_discount": "less {discount}% discount", "for_qty": "for", "head_capital": False,
         "quantity_different": "we ordered {po_qty}; your confirmation says {doc_qty}. Which quantity is correct?",
         "quantity_missing": "your confirmation gives no quantity; we ordered {po_qty}. Could you confirm the quantity?",
         "unit_different": "we ordered {po_qty}; your confirmation says {doc_qty}. Which unit is correct?",
         "unit_missing": "your confirmation gives no unit; we ordered {po_qty}. Could you confirm the unit?",
+        "unit_alone": "our order has the unit {po_unit}; your confirmation has {doc_unit}. Which unit is correct?",
+        "unit_missing_alone": "your confirmation gives no unit; our order has the unit {po_unit}. Could you confirm the unit?",
         "line_missing": "this line is not on your confirmation (we ordered {po_qty}). Will you deliver it as well?",
         "line_missing_alt": "this line is not on your confirmation. Will you deliver it as well?",
         "line_extra": "Your confirmation has a line that we did not order: {doc_line}. Could you remove it, or explain why it is there?",
@@ -148,18 +151,16 @@ _TEXTS = {
         "currency_different": "your confirmation gives the currency {doc_currency}; our order is in {po_currency}. Which currency applies?",
         "currency_missing": "your confirmation gives no currency; our order is in {po_currency}. Could you confirm the currency?"},
     "de": {
-        "greeting": "Sehr geehrte Damen und Herren,", "thanks": "vielen Dank für Ihre Auftragsbestätigung zu unserer Bestellung PO {po}.",
-        "one": "Wir haben eine Frage dazu:", "many": "Wir haben {n} Fragen dazu:",
-        "wait": "Bitte antworten Sie innerhalb von {n} {days} auf diese E-Mail. Senden Sie uns bei Bedarf eine korrigierte Auftragsbestätigung.",
-        "day": "Arbeitstag", "days": "Arbeitstagen", "close": "Mit freundlichen Grüßen", "team": "Einkauf",
+        "greeting": "Sehr geehrte Damen und Herren,", "thanks": "vielen Dank für Ihre Auftragsbestätigung zu unserer Bestellung PO {order}.",
+        "asks": "Wir haben {aantal} dazu:", "one": "eine Frage", "many": "{n} Fragen", "some": "Fragen",
+        "wait": "Bitte antworten Sie innerhalb von {termijn} auf diese E-Mail. Senden Sie uns bei Bedarf eine korrigierte Auftragsbestätigung.",
+        "day": "{n} Arbeitstag", "days": "{n} Arbeitstagen", "close": "Mit freundlichen Grüßen", "team": "Einkauf",
         "subject_other": "Frage zur Auftragsbestätigung PO {po}", "subject_one": "Bestellung {po}: 1 Frage zu Ihrer Auftragsbestätigung",
         "subject_many": "Bestellung {po}: {n} Fragen zu Ihrer Auftragsbestätigung",
-        "rem_subject_one": "Erinnerung Bestellung {po}: 1 offene Frage zu Ihrer Auftragsbestätigung",
+        "subject_reminder": "Erinnerung Bestellung {po}: Ihre Auftragsbestätigung", "rem_subject_one": "Erinnerung Bestellung {po}: 1 offene Frage zu Ihrer Auftragsbestätigung",
         "rem_subject_many": "Erinnerung Bestellung {po}: {n} offene Fragen zu Ihrer Auftragsbestätigung",
-        "rem_intro_one": "am {date} haben wir Ihnen eine E-Mail mit einer Frage zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {po} gesendet. "
-                         "Auf diese Frage haben wir noch keine Antwort erhalten:",
-        "rem_intro_many": "am {date} haben wir Ihnen eine E-Mail mit {n} Fragen zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {po} gesendet. "
-                          "Auf diese Fragen haben wir noch keine Antwort erhalten:",
+        "rem_intro": "am {datum} haben wir Ihnen per E-Mail {aantal} zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {order} gestellt. "
+                     "Hierauf haben wir noch keine Antwort erhalten:", "rem_mail": "Unsere E-Mail „{subject}“ vom {date}.",
         "rem_intro_mails": ("wir haben Ihnen {mails} E-Mails mit Fragen zu Ihrer Auftragsbestätigung zu unserer Bestellung PO {po} gesendet, am {date}. "
                             "Hierauf haben wir noch keine Antwort:"),
         "rem_close_mails": "Bitte beantworten Sie alle Fragen in einer Antwort. Falls Sie bereits geantwortet haben, können Sie diese Erinnerung ignorieren.",
@@ -171,6 +172,8 @@ _TEXTS = {
         "quantity_missing": "Ihre Bestätigung nennt keine Menge; wir haben {po_qty} bestellt. Können Sie die Menge bestätigen?",
         "unit_different": "Wir haben {po_qty} bestellt, Ihre Bestätigung nennt {doc_qty}. Welche Einheit ist richtig?",
         "unit_missing": "Ihre Bestätigung nennt keine Einheit; wir haben {po_qty} bestellt. Können Sie die Einheit bestätigen?",
+        "unit_alone": "Unsere Bestellung hat die Einheit {po_unit}, Ihre Bestätigung {doc_unit}. Welche Einheit ist richtig?",
+        "unit_missing_alone": "Ihre Bestätigung nennt keine Einheit; unsere Bestellung hat die Einheit {po_unit}. Können Sie die Einheit bestätigen?",
         "line_missing": "Diese Position fehlt auf Ihrer Bestätigung (bestellt: {po_qty}). Liefern Sie diese Position ebenfalls?",
         "line_missing_alt": "Diese Position fehlt auf Ihrer Bestätigung. Liefern Sie diese Position ebenfalls?",
         "line_extra": "Ihre Bestätigung enthält eine Position, die wir nicht bestellt haben: {doc_line}. "
@@ -579,9 +582,36 @@ def _head(item: dict, language: str) -> str:
     return f"{t['line']} {line}" + (f", {who}" if who else "")
 
 
-def sentence(item: dict, language: str) -> str | None:
-    """The sentence that asks about one point in the language, or None when nothing can be said about it (no kind, or a value the
-    sentence rests on is not there)."""
+# The set text that a question of a point comes from (ASKS of aid/message_texts.py), by the name of its text above. The questions that
+# are not named here ask something of their own (a unit to convert, several articles on one line) and are no set text.
+_ASKS = {"price": "ask_price", "price_missing": "ask_price", "delivery": "ask_delivery_date", "delivery_missing": "ask_delivery_date",
+         "quantity_different": "ask_quantity", "quantity_missing": "ask_quantity", "unit_different": "ask_unit", "unit_missing": "ask_unit",
+         "unit_alone": "ask_unit", "unit_missing_alone": "ask_unit",
+         "line_missing": "ask_line_missing", "line_missing_alt": "ask_line_missing", "line_extra": "ask_line_extra",
+         "incoterm_missing": "ask_terms", "incoterm_different": "ask_terms"}
+
+
+class Point(NamedTuple):
+    """A point of a message: what the order and the confirmation say, and the question about it ("" for a line that asks nothing)."""
+    fact: str
+    ask: str
+
+    @property
+    def text(self) -> str:
+        """Both on one line."""
+        return f"{self.fact} {self.ask}".strip()
+
+
+def sentence(item: dict, language: str, own: dict[str, str] | None = None) -> str | None:
+    """What a message says and asks about one point, on one line (point_of), or None when nothing can be said about it."""
+    point = point_of(item, language, own)
+    return point.text if point is not None else None
+
+
+def point_of(item: dict, language: str, own: dict[str, str] | None = None) -> Point | None:
+    """What a message says about one point in the language and what it asks, or None when nothing can be said about it (no kind, or a value
+    the text rests on is not there). `own` holds the set texts that the buyer changed for the language (aid/message_texts.py): the
+    question behind the point is then his, for the kinds that have a set text."""
     kind = kind_of(item)
     t = _TEXTS[language]
     if not kind or kind not in t:
@@ -610,24 +640,24 @@ def sentence(item: dict, language: str) -> str | None:
              "currency_different": ("po_currency", "doc_currency"), "currency_missing": ("po_currency",)}.get(kind, ())
     if any(not v[key] for key in needs):
         return None
-    template = t[kind]
+    name = kind                                                               # which of the texts above
     if kind in _UNIT_KINDS and po_unit and not doc_unit and v["po_qty"] and _differs(_get(item, "po_qty"), _get(item, "doc_qty")):
         v["doc_qty"] = number_text(_get(item, "doc_qty"), language)          # no unit, and another quantity: both are asked
-        template = t["qty_no_unit_price" if kind == "unit_conversion" and v["doc_price"] else "qty_no_unit"]
+        name = "qty_no_unit_price" if kind == "unit_conversion" and v["doc_price"] else "qty_no_unit"
     elif kind == "unit_conversion" and not (po_unit and doc_unit):              # no unit on one side: ask which one is meant
         v["po_qty"] = _quantity(_get(item, "po_qty"), po_unit, language)
         v["doc_qty"] = number_text(_get(item, "doc_qty"), language) if _get(item, "doc_qty") else ""
-        template = t["no_unit_price" if v["doc_price"] and v["po_qty"] else "no_unit_qty" if v["doc_qty"] and v["po_qty"] else "no_unit" if v["po_qty"] else "no_unit_bare"]
+        name = "no_unit_price" if v["doc_price"] and v["po_qty"] else "no_unit_qty" if v["doc_qty"] and v["po_qty"] else "no_unit" if v["po_qty"] else "no_unit_bare"
     elif kind == "line_missing" and not v["po_qty"]:
-        template = t["line_missing_alt"]
+        name = "line_missing_alt"
     elif kind in ("merged", "unit_conversion", "total_only", "uncertain"):
         if kind == "merged":
             v["doc_paren"] = _DOC_PAREN.format(what=v["doc_qty"]) if v["doc_qty"] else ""
-            template = t["merged"] if v["codes"] else t["merged_alt"]
+            name = "merged" if v["codes"] else "merged_alt"
         elif kind == "unit_conversion":
             v["doc_what"] = v["doc_qty"] if _get(item, "doc_qty") else t["the_unit"].format(unit=v["doc_unit"])
             if _get(item, "doc_qty") and v["po_qty"]:                        # both quantities: one question for the line
-                template = t["conversion"]
+                name = "conversion"
         elif kind == "total_only":
             total, currency = _get(item, "doc_total"), _get(item, "currency")
             if total and currency:                                  # the amount as printed, with the currency in its place
@@ -641,14 +671,17 @@ def sentence(item: dict, language: str) -> str | None:
             code = _get(item, "item_code")
             v["ours"] = t["ours_line"].format(line=f"{line} ({code})" if code and "," not in line else line) if line else t["ours_none"]
             if not v["doc_text"]:
-                template = t["uncertain_alt"]
-    text = template.format(**v)
+                name = "uncertain_alt"
+    if name in ("unit_different", "unit_missing") and not _get(item, "po_qty"):      # a record made for the tables holds the units alone
+        name = {"unit_different": "unit_alone", "unit_missing": "unit_missing_alone"}[name]
+    fact, _, ask = t[name].rpartition(". ")                                    # the last sentence of each text is its question
+    text, asked = f"{fact}.".format(**v), (own or {}).get(_ASKS.get(name, "")) or ask.format(**v)
     head = "" if kind in _HEADLESS else _head(item, language)
     if kind not in _HEADLESS and not head:
         text = text[:1].upper() + text[1:]
     elif head:
         text = f"{head}: {text}"
-    return " ".join(text.split())
+    return Point(" ".join(text.split()), " ".join(asked.split()))
 
 
 _UNIT_KINDS = ("unit_conversion", "unit_missing")
@@ -723,53 +756,104 @@ def _one_per_line(items: list[dict]) -> list[dict]:
     return found
 
 
+def points(items: list[dict], language: str, own: dict[str, str] | None = None) -> list[Point]:
+    """The points of a question in order, each once: as the message asks them (asked_points), a point that cannot be said is left out, and
+    so is one that an earlier point said already (the points of a merged line, one for each field)."""
+    return list(dict.fromkeys(point for item in asked_points(items) if (point := point_of(item, language, own)) is not None))
+
+
 def sentences(items: list[dict], language: str) -> list[str]:
-    """The sentences of the points of a question in order, each once: the points as the message asks them (asked_points), a point
-    that cannot be said is left out, and so is a sentence an earlier point said already (the points of a merged line, one for each
-    field)."""
-    return list(dict.fromkeys(text for item in asked_points(items) if (text := sentence(item, language)) is not None))
+    """The points of a question, each on one line."""
+    return [point.text for point in points(items, language)]
+
+
+def sayable(items: list[dict], language: str) -> list[dict]:
+    """The items, each so that something can be said of it: one that holds too little for its own text asks the supplier to confirm what it
+    is about (the kind "unclear"), so that no point of a question is left out in silence."""
+    return [item if sentence(item, language) is not None else item | {"kind": "unclear"} for item in items]
 
 
 # --- the messages ---
 
 def _close(language: str, buyer_name: str) -> str:
+    """The end of the request to the approver: "Met vriendelijke groet," and the name of the buyer when there is one."""
     t = _TEXTS[language]
     return "\n\n".join([t["close"], "\n".join(part for part in (t["team"], " ".join(buyer_name.split())) if part)])
 
 
-def question(items: list[dict], po: str, language: str, wait_days: int, buyer_name: str, plain: bool) -> tuple[str, str] | None:
-    """The subject and the text of a question about the points of `items` in the language: the greeting, the thanks, the number of
-    questions, one numbered sentence per point, the wait of `wait_days` working days, and the closing with the buyer's name when there
-    is one. The subject of plain messages (the setting plain_messages) says the number of questions; the other keeps the subject of the
-    questions of the three tables. None when no point can be said."""
+def standard_texts(language: str) -> dict[str, str]:
+    """The standard of each set text in the language, with its placeholders (KEYS of aid/message_texts.py); of a question that is asked in two
+    ways the one for a value that differs."""
     t = _TEXTS[language]
-    texts = sentences(items, language)
-    if not texts:
+    sign = f"{t['close']}\n\n{t['team']}\n{{naam}}"
+    asks = {"ask_price": "price", "ask_delivery_date": "delivery", "ask_quantity": "quantity_different", "ask_unit": "unit_different",
+            "ask_line_missing": "line_missing", "ask_line_extra": "line_extra", "ask_terms": "incoterm_different"}
+    return {"opening": f"{t['greeting']}\n\n{t['thanks']} {t['asks']}", "closing": f"{t['wait']}\n\n{sign}",
+            **{key: t[name].rpartition(". ")[2] for key, name in asks.items()},
+            "reminder_opening": f"{t['greeting']}\n\n{t['rem_intro']}", "reminder_closing": f"{t['rem_close']}\n\n{sign}"}
+
+
+def _counted(n: int | None, language: str) -> str:
+    """"een vraag", "3 vragen", or "vragen" when it is not known how many."""
+    t = _TEXTS[language]
+    return t["some"] if n is None else t["one"] if n == 1 else t["many"].format(n=n)
+
+
+def _term(days: int, language: str) -> str:
+    """"1 werkdag", "3 werkdagen"."""
+    return _TEXTS[language]["day" if days == 1 else "days"].format(n=days)
+
+
+def numbered(found: list[Point]) -> str:
+    """The points as a message shows them: each with its number, its question on a line of its own under it, and an empty line between two."""
+    return "\n\n".join(f"{number}. {point.fact}" + (f"\n{' ' * len(str(number))}  {point.ask}" if point.ask else "")
+                       for number, point in enumerate(found, 1))
+
+
+def frame(po: str, language: str, wait_days: int, buyer_name: str, n: int, own: dict[str, str] | None = None) -> tuple[str, str]:
+    """What stands before and after the points of a question: the opening and the closing, the buyer's where he changed them."""
+    texts = standard_texts(language) | (own or {})
+    return (filled(texts["opening"], order=po, aantal=_counted(n, language)),
+            filled(texts["closing"], termijn=_term(wait_days, language), naam=" ".join(buyer_name.split())))
+
+
+def question(items: list[dict], po: str, language: str, wait_days: int, buyer_name: str, plain: bool,
+             own: dict[str, str] | None = None) -> tuple[str, str] | None:
+    """The subject and the text of a question about the points of `items` in the language: the opening with the number of questions, the
+    numbered points, each with its question on a line of its own, and the closing with the wait of `wait_days` working days and the
+    buyer's name when there is one. `own` holds the set texts that the buyer changed for the language. The subject says the number of
+    questions; that of the form of before (`plain` false) is the one of the three tables. None when no point can be said."""
+    t = _TEXTS[language]
+    found = points(items, language, own)
+    if not found:
         return None
-    n = len(texts)
+    n = len(found)
     subject = (t["subject_other"] if not plain else t["subject_one"] if n == 1 else t["subject_many"]).format(po=po, n=n)
-    intro = f"{t['thanks'].format(po=po)} {t['one'] if n == 1 else t['many'].format(n=n)}"
-    wait = t["wait"].format(n=wait_days, days=t["day"] if wait_days == 1 else t["days"])
-    body = "\n\n".join([t["greeting"], intro, "\n".join(f"{number}. {text}" for number, text in enumerate(texts, 1)), wait,
-                        _close(language, buyer_name)])
-    return subject, body
+    opening, closing = frame(po, language, wait_days, buyer_name, n, own)
+    return subject, "\n\n".join([opening, numbered(found), closing])
 
 
-def reminder(items: list[dict], po: str, language: str, sent_on: list[str], buyer_name: str, mails: int = 1) -> tuple[str, str] | None:
+def reminder(items: list[dict], po: str, language: str, sent_on: list[str], buyer_name: str, mails: int = 1,
+             own: dict[str, str] | None = None, named: list[tuple[str, str]] = ()) -> tuple[str, str] | None:
     """The subject and the text of the reminder of the questions whose points are `items`: the days they were sent (`sent_on`, each
-    once), how many questions, the sentences of the open points and the request to reply to that e-mail. When they went in more than
-    one e-mail (`mails`), it says how many and on which days, and asks for one answer to all. None when no point can be said."""
+    once), how many questions, the open points and the request to reply to that e-mail. When they went in more than one e-mail (`mails`),
+    it says how many and on which days, and asks for one answer to all. `named` holds the subject and the day of each e-mail whose text the
+    buyer changed: it is named as an e-mail, because its points may no longer be the ones it asks, and the number of questions is then
+    not said. `own`: the set texts that the buyer changed for the language. None when nothing can be said."""
     t = _TEXTS[language]
-    texts = sentences(items, language)
-    if not texts:
+    found = [*points(items, language, own), *(Point(t["rem_mail"].format(subject=subject, date=day), "") for subject, day in named)]
+    if not found:
         return None
-    n = len(texts)
-    subject = (t["rem_subject_one"] if n == 1 else t["rem_subject_many"]).format(po=po, n=n)
+    own, n = own or {}, len(found)
+    subject = (t["subject_reminder"] if named else t["rem_subject_one"] if n == 1 else t["rem_subject_many"]).format(po=po, n=n)
     days = sent_on[0] if len(sent_on) == 1 else f"{', '.join(sent_on[:-1])} {t['and']} {sent_on[-1]}"
-    intro = t["rem_intro_mails" if mails > 1 else "rem_intro_one" if n == 1 else "rem_intro_many"].format(po=po, n=n, date=days, mails=mails)
-    body = "\n\n".join([t["greeting"], intro, "\n".join(f"{number}. {text}" for number, text in enumerate(texts, 1)), t["rem_close_mails" if mails > 1 else "rem_close"],
-                        _close(language, buyer_name)])
-    return subject, body
+    texts = standard_texts(language)
+    if mails > 1:                                                              # the standard of several e-mails
+        texts |= {"reminder_opening": f"{t['greeting']}\n\n{t['rem_intro_mails'].format(po='{order}', mails=mails, date='{datum}')}",
+                  "reminder_closing": texts["reminder_closing"].replace(t["rem_close"], t["rem_close_mails"])}
+    texts |= own
+    opening = filled(texts["reminder_opening"], order=po, datum=days, aantal=_counted(None if named else n, language))
+    return subject, "\n\n".join([opening, numbered(found), filled(texts["reminder_closing"], naam=" ".join(buyer_name.split()))])
 
 
 # --- the request to the approver ---

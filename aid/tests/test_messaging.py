@@ -59,9 +59,9 @@ def at_time(path: Path, when: datetime) -> Path:
 
 
 def test_render_quantity_question(tmp_path):
-    msg = render(MessageSpec(template="quantity_unit", items=[{"line_id": "1", "item_code": "KM-1001", "po_value": "3 pc", "doc_value": "5 pc"}]), case_stub("250101"), ctx(), SETTINGS, "sales@supplier.example.com")
+    msg = render(MessageSpec(template="quantity_unit", items=[{"line_id": "1", "item_code": "KM-1001", "po_value": "3 pc", "doc_value": "5 pc"}]), case_stub("250101"), ctx(), TABLES, "sales@supplier.example.com")
     assert msg.subject == "Vraag over orderbevestiging PO 250101" and "KM-1001" in msg.body and msg.cc == [SETTINGS.buyer_email]
-    assert render(MessageSpec(template="quantity_unit", items=[]), case_stub("250101"), ctx(), SETTINGS.model_copy(update={"language": "en"}), "supplier@example.com").subject.startswith("Question about order confirmation")
+    assert render(MessageSpec(template="quantity_unit", items=[]), case_stub("250101"), ctx(), TABLES.model_copy(update={"language": "en"}), "supplier@example.com").subject.startswith("Question about order confirmation")
 
 def test_file_mailer_and_pending(tmp_path):
     m = FileMailer(tmp_path, clock=lambda: SENT); rec = m.send(Message(to=["supplier@example.com"], cc=["buyer@example.com"], subject="s", body="b", template="quantity_unit", case_id="250101_20261120T160000"))
@@ -83,8 +83,11 @@ ITEM = {"po_line_ids": "3", "doc_line_ids": "", "field": "line_presence", "po_va
         "item_code": "KM-1703", "description": "Afdichtingsset pomp"}
 CHANGES = [WriteOp(kind="po_line_price", po_number="250108", version=1, line_id="1", old_value="12.50", new_value="12.70"),
            WriteOp(kind="article_price", po_number="250108", version=1, article_code="KM-0801", new_value="12.70")]
-ENGLISH = SETTINGS.model_copy(update={"language": "en"})
-NAMED = SETTINGS.model_copy(update={"buyer_name": "A. Koper"})          # a made-up name
+# The form of before 2027, with the three tables, which the record of the made-up batch keeps (tables_in_messages of aid/settings.py); the plain
+# sentences that every message has now are tested in test_plain_messages.py and test_sentences.py.
+TABLES = SETTINGS.model_copy(update={"plain_messages": False})
+ENGLISH = TABLES.model_copy(update={"language": "en"})
+NAMED = TABLES.model_copy(update={"buyer_name": "A. Koper"})          # a made-up name
 MESSAGE = Message(to=["sales@supplier.example.com"], cc=["buyer@example.com"], subject="Vraag over orderbevestiging PO 250101",
                   body="Geachte heer, mevrouw,\n\nCoördinatie: één regel.\n", template="quantity_unit", case_id="250101_20261120T160000")
 
@@ -144,7 +147,7 @@ def test_a_question_in_dutch_and_in_english():
 
 
 def test_each_question_asks_its_own_question():
-    asked = {template: render(MessageSpec(template=template, items=[ITEM]), case_stub("250117"), ctx(), SETTINGS, "s@example.com").body
+    asked = {template: render(MessageSpec(template=template, items=[ITEM]), case_stub("250117"), ctx(), TABLES, "s@example.com").body
              for template in QUESTIONS[:3]}
     assert "verschil in het aantal of de eenheid" in asked["quantity_unit"] and "Klopt het aantal of de eenheid" in asked["quantity_unit"]
     assert "regels die wij hebben besteld maar die op uw" in asked["line_missing_extra"]
@@ -156,7 +159,7 @@ def test_an_item_shows_its_po_lines_without_a_line_id_and_blanks_without_a_code_
     several PO lines: the line is its po_line_ids, and the item code and the description are blank."""
     items = [{"po_line_ids": "1, 2", "doc_line_ids": "1", "field": "quantity", "po_value": "10", "doc_value": "12"},
              {"po_line_ids": "", "doc_line_ids": "3", "field": "line_presence", "po_value": "", "doc_value": "KM-1803"}]
-    message = render(MessageSpec(template="quantity_unit", items=items), case_stub("250101"), ctx(), SETTINGS, "s@example.com")
+    message = render(MessageSpec(template="quantity_unit", items=items), case_stub("250101"), ctx(), TABLES, "s@example.com")
     assert table(message.body)[1:] == [["1, 2", "-", "-", "10", "12"], ["-", "-", "-", "-", "KM-1803"]]
 
 
@@ -164,17 +167,17 @@ def test_the_wait_and_the_signature_follow_the_settings():
     def body(settings):
         return render(MessageSpec(template="quantity_unit", items=[ITEM]), case_stub("250101"), ctx(), settings, "s@example.com").body
 
-    assert "binnen 1 werkdag antwoorden" in body(SETTINGS.model_copy(update={"ask_wait_working_days": 1}))
-    assert "binnen 5 werkdagen antwoorden" in body(SETTINGS.model_copy(update={"ask_wait_working_days": 5}))
+    assert "binnen 1 werkdag antwoorden" in body(TABLES.model_copy(update={"ask_wait_working_days": 1}))
+    assert "binnen 5 werkdagen antwoorden" in body(TABLES.model_copy(update={"ask_wait_working_days": 5}))
     assert "within 1 working day by" in body(ENGLISH.model_copy(update={"ask_wait_working_days": 1}))
-    assert body(SETTINGS).endswith("Met vriendelijke groet,\n\nInkoop\n") and body(ENGLISH).endswith("Kind regards,\n\nPurchasing\n")
+    assert body(TABLES).endswith("Met vriendelijke groet,\n\nInkoop\n") and body(ENGLISH).endswith("Kind regards,\n\nPurchasing\n")
 
 
 def test_a_variable_a_template_lacks_fails_the_rendering():
     with pytest.raises(UndefinedError):
         _templates("nl").from_string("PO {{ po_number }}").render(po="250101")
     with pytest.raises(KeyError):
-        render(MessageSpec(template="quantity_unit", items=[{"line_id": "1", "po_value": "3"}]), case_stub("250101"), ctx(), SETTINGS, "s@example.com")
+        render(MessageSpec(template="quantity_unit", items=[{"line_id": "1", "po_value": "3"}]), case_stub("250101"), ctx(), TABLES, "s@example.com")
 
 
 def test_the_request_to_the_approver():

@@ -361,11 +361,11 @@ Execution carries out the actions in their order, so that R01, the routing's las
   a look in Exact (<the write>)",
   without an entry and without a line in the write log, so that a PO is never confirmed (R01's set_status) over a correction that
   was not made. An R10 action then sends its request to the approver to approve the PO again (template "reapproval",
-  render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none. With
-  plain_messages on the case sends one request, after its last write, that names the changes of all its R10 actions.
+  render_reapproval of aid/messaging) for the changes it made before such a failure, and no request when it made none. The
+  case sends one request, after its last write, that names the changes of all its R10 actions.
 - An ASK action sends its question to the supplier (render of aid/messaging), to the address settings.supplier_emails gives the PO's
   supplier, or, with sender_as_supplier_address and none there, to the sender the case kept (supplier_address; its record then
-  holds "address_from": "sender"), the buyer in copy; its table shows each item's PO lines as the routing joins them ("1, 2"), with the item code and the
+  holds "address_from": "sender"), the buyer in copy; the questions of all ASK actions go in one e-mail (asked_once), which names each item's PO lines as the routing joins them ("1, 2"), with the item code and the
   description of the first of them in the selected version.
 - Each finding of a REVIEW action is a review item, and an action about the whole case (no version, a new supplier without findings)
   is one item without a finding. Review items are numbered RI1, RI2, ... in the order they arise.
@@ -510,8 +510,8 @@ from aid.execution.writer import LOG_FILE, WriteLog, WriteLogEntry, Writer, Writ
 from aid.matching import MatchResult, match_lines
 from aid.own_words import pair_own_words
 from aid.messaging import (MESSAGES, QUESTIONS, REAPPROVAL, REPLIES, SENDING_FILE, SENT_FILE, TEST_MODE, EndedWait, Mailer, Message, NotOwnAddress,
-                           SentRecord, decision_lines, doubtful_sends, due_reminders, ended_waits, escalation_line, file_reply, hand_over, kind_of, may_have_sent,
-                           named_ids, note_outcome, outstanding_questions, record_escalation, record_follow_up, render_ask, render_question,
+                           SentRecord, decision_lines, doubtful_sends, due_reminders, ended_waits, escalation_line, file_reply, hand_over, kept_text, kind_of,
+                           may_have_sent, named_ids, note_outcome, outstanding_questions, record_escalation, record_follow_up, render_ask, render_question,
                            render_reapproval, render_reminder, repair_unrecorded, sent_questions, sent_with_token, sentences,
                            settle_unfinished, supplier_language, unfinished_sends, unrecorded_sends)
 from aid.messaging.working_days import wait_days      # the wait in working days, with the days the settings say do not count
@@ -770,7 +770,7 @@ class _Run:
         self.by_id: dict[str, Flag | Uncompared] = {}
         self.supplier: str | None = None
         self.po_lines: dict[str, DocLine] = {}   # the lines of the selected version by line id, which a question's table shows
-        self.po_currency = self.doc_currency = None     # the currency of the order and of the document, for the sentences of plain_messages
+        self.po_currency = self.doc_currency = None     # the currency of the order and of the document, for the sentences of the messages
         # the lines of the document by line id, the last of an id that repeats as the comparison takes them, whose price bases K01 reads
         self.doc_lines: dict[str, DocLine] = {}
         self.listed = False                          # the list "In Exact invoeren" was read for the selected version (entered)
@@ -1664,7 +1664,7 @@ class _Run:
         log = WriteLog(self.case.root)
         writer = tryout_writer(self.deps.writer, self.settings) if tryout_case(self.case) else self.deps.writer
         stopped = None                               # why no later operation goes to the writer, once a write waits for the buyer
-        requests: list[tuple[Action, list[WriteOp]]] = []      # with plain_messages on, the changes above the authorization: one request, after the writes
+        requests: list[tuple[Action, list[WriteOp]]] = []      # the changes above the authorization: one request, after the writes (but for the form of before)
         for action in self.asked_once(self.actions) if self.settings.plain_messages else self.actions:
             if action.route == "AUTO":
                 evidence = {"finding_ids": action.finding_ids, "findings": self.covered(action)}
@@ -1700,7 +1700,7 @@ class _Run:
             self.message(requests[0][0].model_copy(update={"finding_ids": finding_ids}), REAPPROVAL, [_change(op) for op in made], made)
 
     def asked_once(self, actions: list[Action]) -> list[Action]:
-        """With plain_messages on, the actions with the questions of the confirmation joined in one, at the place of the first (the
+        """The actions with the questions of the confirmation joined in one, at the place of the first (the
         decisions of step 06 stay as they are): its items are those of every ASK action, each with the facts its sentence needs
         (sentences.facts), its finding ids theirs, its template and rule the first's."""
         asks = [action for action in actions if action.route == "ASK" and action.message is not None]
@@ -2677,14 +2677,17 @@ def _ask_the_sender(root: Path, deps: Deps, now: datetime, wait: EndedWait) -> N
     items = [_with_po_line(item, _po_lines(deps, case, result)) for item in record["items"]]
     message = render_question(record["template"], items, case.po_number or "", case, deps.settings, sender,
                               supplier_language(deps.settings, result.supplier))
-    delivery = _deliver(deps, case, message, result.supplier, record["items"], resends=wait.message_id, item_ids=record.get("item_ids", []))
+    changed = {}
+    if question.changed_by_buyer and (text := kept_text(case, wait.message_id)) is not None:        # the same e-mail once more: the buyer's text
+        message, changed = message.model_copy(update={"subject": text[0], "body": text[1]}), {"changed_by_buyer": True}
+    delivery = _deliver(deps, case, message, result.supplier, record["items"], resends=wait.message_id, item_ids=record.get("item_ids", []), **changed)
     line = _follow_up_line("bounce", now, delivery, question=wait.message_id)
     if delivery.sent is not None:
         sent = delivery.sent
         again = {"rule_id": record["rule_id"], "template": record["template"], "items": record["items"], "finding_ids": record["finding_ids"],
                  **({"item_ids": record["item_ids"]} if record.get("item_ids") else {}), "status": SENT, "timestamp": now.isoformat(),
                  "message_id": sent.message_id, "to": sent.to, "subject": sent.subject, "sent_at": sent.sent_at, "refused_cc": sent.refused_cc,
-                 **delivery.unconfirmed, "address_from": SENDER_ADDRESS, "after_bounce_of": wait.message_id}
+                 **delivery.unconfirmed, **changed, "address_from": SENDER_ADDRESS, "after_bounce_of": wait.message_id}
         case.write_step(8, "result", result.model_copy(update={"messages": [*result.messages, again]}))
     _note_follow_up(case, line)
 

@@ -1,6 +1,7 @@
 """The messages that closing a case sends, as the review page shows them before the close: in the place of the points (view_html), where the
-foot of the case opens them. And its part of the message written by the AI service (aid/messaging/ai_text.py): under the message the button
-that asks for the text, the text with its one line, and the button for the standard text.
+foot of the case opens them. Under the message stand the presses on its text: "Bericht aanpassen", with which the buyer writes it himself
+(aid/messaging/own_text.py), the one that has the AI service write it (aid/messaging/ai_text.py), and "Standaardtekst", which takes either back;
+and one line that says which text it is.
 
 Rules. Nothing is asked of the service before the press on "Laat de AI-dienst dit schrijven". A press asks once, checks, and keeps
 the answer in the case's folder; what the preview shows is read from there, with the fixed message (ai_text.shown), so that the preview and
@@ -11,9 +12,10 @@ import os
 from collections.abc import Mapping
 from datetime import datetime
 from html import escape
+from typing import NamedTuple
 
 from aid.case import Case
-from aid.messaging import Message, ai_text
+from aid.messaging import Message, ai_text, own_text
 from aid.pipeline import Deps
 from aid.readers import exploration, stand_in
 from aid.readers.llm_client import LlmRequest, LlmResponse, ReaderError
@@ -22,7 +24,14 @@ from aid.review.i18n import STRINGS
 from aid.review.layout import back, notice
 from aid.settings import Settings
 
-_STATES = {"ai": "ai_note", "refused": "ai_refused", "stale": "ai_stale", "declined": "ai_declined"}
+_STATES = {"ai": "ai_note", "refused": "ai_refused", "stale": "ai_stale", "declined": "ai_declined", "own": "own_note", "own_stale": "own_stale"}
+
+
+class Presses(NamedTuple):
+    """Which presses stand under the message now."""
+    edit: bool                                   # the buyer writes the text himself: there is one message, and he is not writing it already
+    write: bool                                  # the AI service writes it (offered)
+    standard: bool                               # back to the standard text: another one goes now
 
 
 class PageWriter:
@@ -56,13 +65,13 @@ class PageWriter:
 
 
 def on(settings: Settings) -> bool:
-    """Whether a kept text can go out with these settings (ai_text.for_close), so that the preview has to show the choice."""
+    """Whether a kept text of the AI service can go out with these settings (ai_text.for_close)."""
     return bool(settings.ai_messages and settings.plain_messages)
 
 
 def offered(deps: Deps, case: Case) -> bool:
-    """Whether the page offers the text of the service for the case: ai_messages with plain_messages on, a writer that asks a service, and
-    a confirmation to send as the document of the request."""
+    """Whether the page offers the text of the service for the case: ai_messages on, a writer that asks a service, and a confirmation to send
+    as the document of the request."""
     writer = deps.message_writer
     if writer is None or not on(deps.settings) or ai_text.document_of(case) is None:
         return False
@@ -77,8 +86,16 @@ def _writer(deps: Deps):
 
 
 def _shown(case: Case, one: Outgoing, deps: Deps) -> ai_text.Shown:
-    facts, frame = ai_text.basis(one.items, one.po_number, one.supplier, deps.settings)
-    return ai_text.shown(case, one.message, facts, frame)
+    """What goes of a message now: the text of the buyer where he wrote one for these points (the state "own"), else that of the AI service
+    where it goes, else the standard one; "own_stale" when the buyer wrote one for other points."""
+    written = ai_text.Shown(one.message, "fixed", "", "none")
+    if on(deps.settings):
+        facts, frame = ai_text.basis(one.items, one.po_number, one.supplier, deps.settings)
+        written = ai_text.shown(case, one.message, facts, frame)
+    own = own_text.chosen(case, one.message, written.message)
+    if own.state == "own":
+        return ai_text.Shown(own.message, "buyer", "the buyer wrote the text himself", "own")
+    return written if own.state == "none" or written.state == "ai" else written._replace(state="own_stale")     # he had it written since
 
 
 def _body(chosen: ai_text.Shown, strings: dict[str, str]) -> str:
@@ -91,7 +108,7 @@ def _body(chosen: ai_text.Shown, strings: dict[str, str]) -> str:
 
 
 def chosen(case: Case, deps: Deps, outgoing: list[Outgoing]) -> list[tuple[Outgoing, ai_text.Shown]]:
-    """Each message a close would send with what goes of it now: the text of the service where it goes, else the fixed one."""
+    """Each message a close would send with what goes of it now (_shown)."""
     return [(one, _shown(case, one, deps)) for one in outgoing]
 
 
@@ -117,30 +134,47 @@ def view_html(messages: list[str], language: str, opened: int = 0) -> str:
 
 
 def not_the_text(picked: list[tuple[Outgoing, ai_text.Shown]]) -> bool:
-    """Whether the standard text goes where the buyer had the AI service write one: it was refused, or the points changed since."""
-    return any(shown.state in ("refused", "stale") for _, shown in picked)
+    """Whether the standard text goes where the buyer wrote another or had the AI service write one: it was refused, or the points changed
+    since."""
+    return any(shown.state in ("refused", "stale", "own_stale") for _, shown in picked)
+
+
+def own_overtaken(case: Case, picked: list[tuple[Outgoing, ai_text.Shown]]) -> str:
+    """A mark of the text that goes in the place of the buyer's own, which was written for other points: the close is held once for each such
+    mark (carried_out of aid/review/page.py). "" when no text of the buyer was overtaken."""
+    return next((own_text.digest_of(shown.message) for _, shown in picked if shown.state == "own_stale"), "")
+
+
+def _kept_html(case: Case, strings: dict[str, str]) -> str:
+    """The buyer's own text that no longer goes, folded under the message, for copying."""
+    kept = own_text.read(case)
+    if kept is None:
+        return ""
+    return (f'<details class="ia-own-kept"><summary>{escape(strings["own_kept"])}</summary><p class="ia-outgoing-subject">{escape(kept["subject"])}</p>'
+            f'<div class="ia-reply-text">{escape(kept["body"])}</div></details>')
 
 
 def preview(case: Case, deps: Deps, language: str, outgoing: list[Outgoing] | None = None, opened: int = 0,
             picked: list[tuple[Outgoing, ai_text.Shown]] | None = None) -> str:
-    """The view of the messages that closing sends, as outgoing_html draws it, with the text of the service where it goes and the one line
-    that says which text it is."""
+    """The view of the messages that closing sends, each with the text that goes and the one line that says which text it is; under a message
+    that took the place of the buyer's own text that text, for copying."""
     strings = STRINGS[language]
     if picked is None:
         picked = chosen(case, deps, outgoing_messages(case, deps) if outgoing is None else outgoing)
     parts = []
     for one, shown in picked:
         note = f'<p class="ia-ai-note">{escape(strings[_STATES[shown.state]])}</p>' if shown.state in _STATES else ""
-        parts.append(message_html(one, shown.message, _body(shown, strings), language, note))
+        parts.append(message_html(one, shown.message, _body(shown, strings), language, note)
+                     + (_kept_html(case, strings) if own_text.chosen(case, one.message, one.message).state == "stale" else ""))
     return view_html(parts, language, opened)
 
 
-def buttons(case: Case, deps: Deps, outgoing: list[Outgoing]) -> tuple[bool, bool]:
-    """Whether the button that asks for the text shows (there is a message and the page offers the text), and whether the one for the standard
-    text does (the text of the service is what goes now). Without facts for any message there is nothing to ask for."""
-    if not offered(deps, case) or all(ai_text.basis(one.items, one.po_number, one.supplier, deps.settings)[0] is None for one in outgoing):
-        return False, False
-    return True, any(_shown(case, one, deps).state == "ai" for one in outgoing)
+def presses(case: Case, deps: Deps, outgoing: list[Outgoing]) -> Presses:
+    """Which presses stand under the message. The one that asks the AI service does not while the text of the buyer goes, which it would put
+    aside, and not without facts for any message."""
+    states = {_shown(case, one, deps).state for one in outgoing}
+    asked = offered(deps, case) and any(ai_text.basis(one.items, one.po_number, one.supplier, deps.settings)[0] is not None for one in outgoing)
+    return Presses(len(outgoing) == 1, asked and "own" not in states, bool(states & {"ai", "own"}))
 
 
 def write(case: Case, deps: Deps, now: datetime) -> None:
@@ -155,6 +189,42 @@ def write(case: Case, deps: Deps, now: datetime) -> None:
         return
 
 
-def standard(case: Case) -> None:
-    """The press on "Standaardtekst"."""
+def own_fields(case: Case, deps: Deps) -> tuple[str, str, str] | None:
+    """What the fields of "Bericht aanpassen" open with: the subject and the text that would go now, and the mark of the standard message they
+    are written from, which own_save asks for. None when there is no message, or more than one."""
+    picked = chosen(case, deps, outgoing_messages(case, deps))
+    if len(picked) != 1:
+        return None
+    [(one, shown)] = picked
+    return shown.message.subject, shown.message.body, own_text.digest_of(one.message)
+
+
+def own_save(case: Case, deps: Deps, subject: str, body: str, of: str, now: datetime, language: str) -> str:
+    """The press on "Opslaan" under those fields: the text of the buyer is kept for the message that it was written from. "" when it is, else why
+    not, in the language: the message became another one meanwhile, a field that cannot be taken, or a folder that cannot be written. A text
+    that says what goes already changes nothing (that of the AI service stays the service's), and the standard text is the press on
+    "Standaardtekst"."""
+    strings = STRINGS[language]
+    try:
+        picked = chosen(case, deps, outgoing_messages(case, deps))
+        if len(picked) != 1 or own_text.digest_of(picked[0][0].message) != of:
+            return strings["own_changed"]
+        [(one, shown)] = picked
+        wrong = own_text.fault(subject, body, one.po_number)
+        if wrong is not None:
+            return strings[f"own_fault:{wrong}"].format(po=one.po_number)
+        if own_text.same(shown.message, subject, body):
+            return ""
+        if own_text.same(one.message, subject, body):
+            standard(case, now)
+            return ""
+        own_text.save(case, one.message, subject, body, now)
+    except Exception as error:
+        return strings["own_failed"].format(code=type(error).__name__)
+    return ""
+
+
+def standard(case: Case, now: datetime) -> None:
+    """The press on "Standaardtekst": the text of the buyer goes no more, and neither does that of the AI service."""
+    own_text.decline(case, now)
     ai_text.decline(case)

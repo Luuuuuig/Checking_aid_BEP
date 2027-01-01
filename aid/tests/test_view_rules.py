@@ -10,7 +10,7 @@ from html import escape, unescape
 
 import pytest
 
-from aid.review import layout, look, rules_view, view_rules
+from aid.review import layout, look, rules_view, view_rules, view_texts
 from aid.review.buyer_settings import BUYER_FIELDS, BUYER_SWITCHES, SUPPLIER_TICKS
 from aid.review.i18n import STRINGS
 from aid.review.layout import both
@@ -93,8 +93,8 @@ def test_no_words_of_a_rule_are_left_over():
     rows, fields = {row for row, _ in ROWS}, set(BUYER_FIELDS)
     for key in (key for key in NL if key.startswith("rule_")):
         family, name = key.split(":")
-        assert name in {"rule_name": rows, "rule_end": rows, "rule_say": fields, "rule_tick": set(BUYER_SWITCHES),
-                        "rule_ticked": set(BUYER_SWITCHES), "rule_placeholder": fields}[family], key
+        assert name in {"rule_name": rows | {"texts"}, "rule_end": rows, "rule_say": fields | {"texts"},
+                        "rule_tick": set(BUYER_SWITCHES), "rule_ticked": set(BUYER_SWITCHES), "rule_placeholder": fields}[family], key    # texts: the page
     assert all(f"rule_tick:{field}" in NL for field in BUYER_SWITCHES) and all(f"rule_name:{row}" in NL for row in rows)
 
 
@@ -337,7 +337,9 @@ def test_the_headings_of_the_two_sections_skip_no_level(tmp_path, madeup_out):
         shown = "".join(block.value or "" for block in inside(section(page, tab_id)) if isinstance(block, gr.HTML))
         return [f"{level} {words(text, 'nl')}" for level, text in re.findall(r"<(h[1-6])[^>]*>(.*?)</h[1-6]>", shown)]
 
-    assert headings("regels") == ["h2 Uw regels", "h3 Zelf afhandelen", "h3 Vragen en fiattering", "h3 Dagoverzicht en uiterlijk"]
+    assert headings("regels") == ["h2 Uw regels", "h3 Zelf afhandelen", "h3 Vragen en fiattering", "h3 Dagoverzicht en uiterlijk",
+                                  "h2 Teksten van de vragen", "h3 Een vraag over een bevestiging", "h3 De vraag achter een verschil",
+                                  "h3 De herinnering"]                       # the page of the set texts, which stands in place of the rules
     assert headings("leveranciers") == ["h2 Leveranciers", "h3 Nieuwe leverancier", "h4 Uitzonderingen"]
 
 
@@ -819,7 +821,7 @@ def test_the_words_of_every_part_of_the_library_come_at_the_press_on_the_languag
         if "ia-hidden-carrier" in (getattr(block, "elem_classes", None) or []):
             return []
         return [block, *[found for child in getattr(block, "children", []) for found in shown(child)]]
-    places = [*view_rules.WORDS, *view_rules.EMPTY]
+    places = [*view_rules.WORDS, *view_rules.EMPTY, *view_texts.WORDS]                  # those of the set texts are written by its own script
     for name in ("regels", "leveranciers"):
         for block in shown(section(page, name)):
             classes = getattr(block, "elem_classes", None) or []

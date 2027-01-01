@@ -83,7 +83,7 @@ def test_rules_stand_under_three_headings_in_order(tmp_path, madeup_out):
             assert flat.index(shown[ORDER.index(COMPACT_GROUPS[at - 1][1][-1])]) < flat.index(heads[at])
     sentences = [[labels[block.label] for block in inside(row) if getattr(block, "label", None) in labels]
                  for row in flat if getattr(row, "elem_classes", None) == ["ia-rule-say"]]
-    assert ["digest", "digest_time"] in sentences and len(sentences) == 10                    # the look has a row without a sentence
+    assert ["digest", "digest_time"] in sentences and len(sentences) == 11                    # the look has a row without a sentence
     assert by_id(page, "look-part") in flat and flat.index(by_id(page, "look-part")) > flat.index(shown[ORDER.index("language")])
 
 

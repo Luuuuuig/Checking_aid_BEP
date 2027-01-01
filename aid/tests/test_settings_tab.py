@@ -23,6 +23,7 @@ from aid.connections.microsoft import COPILOT_SCOPES, MAIL_SCOPES, SHARED_SCOPES
 from aid.connections.secrets import SecretStore
 from aid.execution.by_hand import mark, open_changes
 from aid.madeup.generate import TRYOUT_PO_LAYOUT, Row, Text, pdf_bytes, tryout_po_pages
+from aid.message_texts import KEYS
 from aid.po_store import PoStore
 from aid.readers.po_export import read_export
 from aid.review.__main__ import company_values, launch_options, refuse_share
@@ -822,7 +823,8 @@ def test_a_number_or_a_time_of_the_rules_stands_in_a_short_field(tmp_path, madeu
 
     def inside(block) -> list:
         return [block, *[found for child in getattr(block, "children", []) for found in inside(child)]]
-    fields = [block for block in inside(section(page, "regels")) if isinstance(block, gr.Textbox)]
+    [texts] = [block for block in inside(section(page, "regels")) if getattr(block, "elem_id", None) == "texts-page"]      # whole lines and paragraphs
+    fields = [block for block in inside(section(page, "regels")) if isinstance(block, gr.Textbox) and block not in inside(texts)]
     short = ("price_pct", "price_abs", "lead_time_tolerance_days", "first_cases_review", "ask_wait_working_days", "digest_time")
     assert [block.label for block in fields if {"is-number", "is-amount"} & set(block.elem_classes)] == [nl[f"settings_field:{field}"] for field in short]
     assert len(fields) == 10 and all(block.elem_classes[0] == "ia-inline" for block in fields)
@@ -3406,6 +3408,7 @@ def test_the_buyers_part_is_wired_as_the_page_shows_it(tmp_path, madeup_out):
                                                                          if field == nl["settings_field:approver_email"] else (field,))),
                       "rules-head-digest", *rules["digest"], nl["look_choice"], note, f"button {nl['rules_undo']}",
                       f"button {nl['settings_buyer_save']}",
+                      nl["texts_language"], "texts-note", *(text for key in KEYS for text in (nl[f"texts_field:{key}"], f"button {nl['ai_standard']}")),
                       headings[7], nl["settings_suppliers_help"], nl["suppliers_search"], f"button {nl['settings_supplier_new']}", "table",
                       "settings-suppliers-empty", f"button {nl['compact_close']}", choice, *supplier_form[:3], supplier_form[-1], *supplier_form[3:-1],
                       f"button {nl['settings_supplier_save']}", f"button {nl['settings_supplier_remove']}",
