@@ -2,6 +2,7 @@
 aid/review/dossier.py): the search, the cases it shows, the case file of a press, its documents, the way to the tab "Beoordelen" and
 the language switch, all through the handlers of the page by name, no browser. The cases are made up under tmp_path."""
 import re
+from copy import deepcopy
 from datetime import timedelta
 from html import unescape
 
@@ -22,7 +23,7 @@ HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 PRINTED = pdf_bytes([[Row([Text(0, "Orderbevestiging 250101", BOLD, 14)])], [Row([Text(0, "Tweede blad", BOLD, 14)])]], "made-up confirmation")
 SEARCHED = ("found", "html", "case", "state")                    # what overview_find_search gives, in the order of its outputs
 PRESSED = ("case", "review", "html", "docs", "note", "unshown", "pages", "state")
-UNSEARCHED = {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None}
+UNSEARCHED = {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None, "press": 0, "now": {"press": 0, "drawn": False}}
 
 
 def page_of(tmp_path, **values):
@@ -40,7 +41,7 @@ def a_case(cases, po="250101", supplier="S01", status="review", ago=HOUR, name="
 
 def searched(page, text="", period="all", language="nl", st=None) -> dict:
     """What "Zoeken" gives, by the names of its outputs."""
-    st = dict(UNSEARCHED) if st is None else st
+    st = deepcopy(UNSEARCHED) if st is None else st
     return dict(zip(SEARCHED, handler(page, "overview_find_search")(language, st, text, period), strict=True))
 
 
@@ -102,7 +103,7 @@ def test_building_loading_and_opening_the_tab_reads_no_case(tmp_path, monkeypatc
     page = page_of(tmp_path)[0]
     handler(page, "overview_open_read")("nl", {"open": None, "lang": "nl", "read": False})       # the tab opened
     handler(page, "overview_changed_read")("nl", {"open": None, "lang": "nl", "read": False})
-    handler(page, "overview_find_relabel")("en", dict(UNSEARCHED))                              # and the language switched
+    handler(page, "overview_find_relabel")("en", deepcopy(UNSEARCHED))                              # and the language switched
     for f in page.fns.values():
         if getattr(f.fn, "__name__", "").startswith("overview_find"):
             assert (page._id, "load") not in f.targets and (tab_of(page)._id, "select") not in f.targets
@@ -203,7 +204,7 @@ def test_a_case_id_that_was_not_among_the_results_opens_nothing(tmp_path):
     for sent in (other, "../cases", "", None, 7, [found], {"case": found}):
         shown = press(page, st, sent)
         assert all(shown[name] == {"__type__": "update"} for name in PRESSED if name != "state") and shown["state"]["case"] is None
-    assert press(page, dict(UNSEARCHED), found)["html"] == {"__type__": "update"}              # nothing was searched: nothing to press
+    assert press(page, deepcopy(UNSEARCHED), found)["html"] == {"__type__": "update"}              # nothing was searched: nothing to press
 
 
 def test_a_case_that_is_damaged_after_the_search_is_one_line(tmp_path):
@@ -269,7 +270,7 @@ def test_the_documents_are_drawn_on_a_press_each_by_itself(tmp_path):
     assert all(image.size[0] > 500 for image, _ in pages["value"])
     assert [name for name, _ in st["unshown"]] == ["damaged.pdf"] and note == overview_find.unshown_note("nl", st["unshown"])
     assert note.startswith("damaged")
-    assert handler(page, "overview_find_documents")("nl", dict(UNSEARCHED))[2] == {"__type__": "update"}            # no case open
+    assert handler(page, "overview_find_documents")("nl", deepcopy(UNSEARCHED))[2] == {"__type__": "update"}            # no case open
 
 
 def test_a_case_without_a_drawable_document_offers_no_press(tmp_path):
@@ -326,7 +327,7 @@ OPENED = ("tab", "case", "review", "html", "docs", "note", "unshown", "pages", "
 def opened(page, case_id, st=None, language="nl") -> dict:
     """What a press on a row of the start page gives for the case id that the browser sends, once the case file that follows it is read."""
     event = import_gradio().EventData(None, {"case": case_id})
-    st = dict(UNSEARCHED) if st is None else st
+    st = deepcopy(UNSEARCHED) if st is None else st
     shown = dict(zip(OPENED, handler(page, "overview_find_opened")(language, st, event), strict=True))
     html, docs = handler(page, "overview_find_opened_case")(language, shown["state"])
     return shown | ({"html": html, "docs": docs} if shown["state"]["pending"] else {})
@@ -342,7 +343,7 @@ def test_a_press_on_a_closed_or_waiting_case_of_the_start_page_opens_its_case_fi
         assert shown["tab"]["selected"] == "overzicht" and shown["case"].get("visible") is True and shown["review"].get("visible") is on_beoordelen
         assert f'data-of-case="{case_id}"' in shown["html"] and "ia-dossier-title" in shown["html"] and shown["docs"].get("visible") is True
         assert shown["note"] == shown["unshown"] == "" and hidden(shown["pages"])
-        assert shown["state"] == UNSEARCHED | {"case": case_id, "pending": True}
+        assert shown["state"] == UNSEARCHED | {"case": case_id, "pending": True, "press": 1, "now": {"press": 1, "drawn": False}}
         assert re.fullmatch(rf'<span data-at="\d+" data-case="{re.escape(case_id)}"></span>', shown["mark"])
     assert opened(page, case_id)["mark"] != opened(page, case_id)["mark"]                       # each press is a new one, of the same case too
 
@@ -385,6 +386,127 @@ def test_the_press_on_the_start_page_is_bound_once_and_the_file_of_the_last_one_
     assert (read.inputs, read.outputs) == (after_a_result.inputs, after_a_result.outputs[:2]) and read.trigger_mode == "multiple"
 
 
+# --- what comes late ---
+
+NOTHING = {"__type__": "update"}
+
+
+def meanwhile(monkeypatch, where, name: str, act) -> list:
+    """`act` happens once, while the function `name` of the module `where` is at work: as another press of the buyer does, which the page answers
+    beside a step that takes long. Gives the list of what it gave."""
+    real, given = getattr(where, name), []
+
+    def slow(*args, **more):
+        result = real(*args, **more)
+        if not given:
+            given.append(None)
+            given[0] = act()
+        return result
+
+    monkeypatch.setattr(where, name, slow)
+    return given
+
+
+def two_cases(tmp_path, **values):
+    """The page with two closed cases, their ids, and the state after a search that found both."""
+    page, d, cases = page_of(tmp_path, **values)
+    first, second = a_case(cases, "250101", status="closed"), a_case(cases, "250102", status="closed", ago=2 * HOUR)
+    return page, first, second, searched(page)["state"]
+
+
+def test_the_pages_of_a_case_that_come_late_do_not_stand_beside_another_case(tmp_path, monkeypatch):
+    """Found on 30 December 2026: a document of 30 pages takes seconds, and its pages came beside the case that the buyer had opened by then.
+    They are left out, and the state stays that of the case that is open, so that its own documents, and the language switch, are its own."""
+    for opens in (press, opened):
+        page, first, second, st = two_cases(tmp_path / opens.__name__)
+        shown = opens(page, first, st) if opens is opened else opens(page, st, first)
+        documents = handler(page, "overview_find_documents")
+        other = meanwhile(monkeypatch, overview_find, "_pages_of", lambda: opened(page, second, shown["state"]))
+        assert documents("nl", shown["state"]) == (NOTHING,) * 4, opens.__name__
+        docs, note, pages, state = documents("nl", other[0]["state"])
+        assert hidden(docs) and note == "" and [caption for _, caption in pages["value"]] == ["conf.pdf (1/2)", "conf.pdf (2/2)"] and state["case"] == second
+        monkeypatch.undo()
+
+
+def test_the_pages_of_a_case_that_was_closed_meanwhile_are_not_shown(tmp_path, monkeypatch):
+    """By the way back, by a view of the list and by a search; also when its documents cannot be drawn."""
+    for name, give in (("overview_find_case_close", lambda page, st: (st,)), ("overview_find_close", lambda page, st: (st,)),
+                       ("overview_find_search", lambda page, st: ("nl", st, "2501", "all"))):
+        page, first, second, st = two_cases(tmp_path / name)
+        shown = press(page, st, first)
+        meanwhile(monkeypatch, overview_find, "_pages_of", lambda: handler(page, name)(*give(page, shown["state"])))
+        assert handler(page, "overview_find_documents")("nl", shown["state"]) == (NOTHING,) * 4, name
+        monkeypatch.undo()
+    page, first, second, st = two_cases(tmp_path / "broken")
+    shown = press(page, st, first)
+
+    def broken(paths):
+        handler(page, "overview_find_case_close")(shown["state"])
+        raise OSError("gone")
+
+    monkeypatch.setattr(overview_find, "_pages_of", broken)
+    assert handler(page, "overview_find_documents")("nl", shown["state"]) == (NOTHING,) * 4
+
+
+def test_the_pages_are_drawn_once_for_a_press_that_came_twice_and_again_for_a_case_that_is_opened_again(tmp_path, monkeypatch):
+    page, first, second, st = two_cases(tmp_path)
+    drawn, real = [], overview_find._pages_of
+    monkeypatch.setattr(overview_find, "_pages_of", lambda paths: drawn.append(1) or real(paths))
+    documents, shown = handler(page, "overview_find_documents"), press(page, st, first)
+    after = documents("nl", shown["state"])[-1]
+    for state in (shown["state"], after):                                                         # the second press began before the first was done, or after
+        docs, note, pages, kept = documents("nl", state)
+        assert note == "" and docs == pages == kept == NOTHING
+    assert len(drawn) == 1
+    assert handler(page, "overview_find_drawing")("nl", after) == NL["overview_find_drawing"]
+    assert documents("nl", after)[2]["visible"] is True and drawn.pop() == 1                      # a press after them asks anew: what was drawn may not have arrived
+    again = press(page, after, first)
+    assert documents("nl", again["state"])[2]["visible"] is True and len(drawn) == 2
+
+
+def test_a_step_from_before_a_case_was_opened_again_changes_nothing(tmp_path, monkeypatch):
+    """The same case, opened again after another search: the state of before would bring back the cases of the first search, and take the press
+    that is still to be read for one that was."""
+    page, first, second, st = two_cases(tmp_path)
+    shown = press(page, searched(page, "250101")["state"], first)["state"]
+
+    def again():
+        event = import_gradio().EventData(None, {"case": first})
+        return handler(page, "overview_find_press")("nl", searched(page, "", st=handler(page, "overview_find_case_close")(shown)[-1])["state"], event)[-1]
+
+    now = meanwhile(monkeypatch, overview_find, "_pages_of", again)
+    assert handler(page, "overview_find_documents")("nl", shown) == (NOTHING,) * 4
+    assert now[0]["pending"] and {case.case_id for case in now[0]["found"].cases} == {first, second}
+    assert f'data-of-case="{first}"' in handler(page, "overview_find_case")("nl", now[0])[0]
+
+
+def test_a_case_file_that_comes_late_does_not_take_the_place_of_another(tmp_path, monkeypatch):
+    """The file of the case that was pressed last stays, whichever of the two is read first, from a search and from the start page; so does
+    the language switch leave a file that was opened while it drew the one before in the other language."""
+    page, first, second, st = two_cases(tmp_path)
+    event = import_gradio().EventData(None, {"case": first})
+    before = handler(page, "overview_find_press")("nl", st, event)[-1]
+    other = meanwhile(monkeypatch, dossier, "dossier", lambda: opened(page, second, before))
+    assert handler(page, "overview_find_case")("nl", before) == (NOTHING,) * 3 and f'data-of-case="{second}"' in other[0]["html"]
+    monkeypatch.undo()
+    before = handler(page, "overview_find_opened")("nl", other[0]["state"], event)[-1]
+    other = meanwhile(monkeypatch, dossier, "dossier", lambda: press(page, before, second))
+    assert handler(page, "overview_find_opened_case")("nl", before) == (NOTHING,) * 2 and other[0]["state"]["case"] == second
+    monkeypatch.undo()
+    state = press(page, before, second)["state"]
+    meanwhile(monkeypatch, dossier, "dossier", lambda: opened(page, first, state))
+    relabelled = handler(page, "overview_find_relabel")("en", {**state, "unshown": [("bon.pdf", "PdfiumError")]})
+    assert relabelled[9] == relabelled[11] == NOTHING                            # nor the line that names the documents that could not be drawn
+
+
+def test_each_press_has_a_step_of_its_own_also_while_that_of_an_earlier_one_is_under_way(tmp_path):
+    """The page library leaves out a step that is under way already, unless it may run more than once: the case that was pressed last would
+    then keep its waiting line."""
+    page = page_of(tmp_path)[0]
+    for name in ("overview_find_case", "overview_find_opened_case", "overview_find_documents"):
+        assert function(page, name).trigger_mode == "multiple", name
+
+
 # --- closing and the language ---
 
 def test_the_way_back_takes_the_case_file_away_and_another_view_the_results_too(tmp_path):
@@ -394,7 +516,7 @@ def test_the_way_back_takes_the_case_file_away_and_another_view_the_results_too(
     case, html, pages, note, unshown, state = handler(page, "overview_find_case_close")(st)
     assert hidden(case) and html == "" and hidden(pages) and note == unshown == "" and state["case"] is None and state["found"] is not None
     found, case, state = handler(page, "overview_find_close")(st)
-    assert hidden(found) and hidden(case) and state == UNSEARCHED
+    assert hidden(found) and hidden(case) and state == UNSEARCHED | {"press": state["press"], "now": {"press": state["press"], "drawn": False}}
 
 
 def test_the_language_switch_draws_what_is_shown_again_and_closes_nothing(tmp_path):
@@ -403,7 +525,7 @@ def test_the_language_switch_draws_what_is_shown_again_and_closes_nothing(tmp_pa
     relabel = lambda st: handler(page, "overview_find_relabel")("en", st)                              # noqa: E731
     outputs = function(page, "overview_find_relabel").outputs
     names = [block.elem_id for block in outputs if block.elem_id]
-    quiet = dict(zip(names, [value for block, value in zip(outputs, relabel(dict(UNSEARCHED)), strict=True) if block.elem_id]))
+    quiet = dict(zip(names, [value for block, value in zip(outputs, relabel(deepcopy(UNSEARCHED)), strict=True) if block.elem_id]))
     assert quiet["overview-find-go"]["value"] == "Search" and quiet["overview-found-list"] == {"__type__": "update"}
     assert [label for label, _ in quiet["overview-find-period"]["choices"]] == ["30 days", "12 months", "Any time"]
     assert [quiet[f"overview-{name}-close"]["value"] for name in ("found", "case")] == ["Close", "Close"]

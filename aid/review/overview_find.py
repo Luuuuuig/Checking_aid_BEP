@@ -22,6 +22,11 @@ press on a result and without a search: the results of an earlier search stay as
 line of its case file. The mark that comes with it (overview_page.opened_mark) tells the script of the tab that the way back leads to the
 start page.
 
+What comes late. Reading a case file and drawing the pages of a long document take their time, and the buyer may have opened another case
+when they are done. Each press that opens or closes a case gets a number ("press"), and the state holds one object that all its copies share
+("now"), where the last number stands at once. A step that took long looks there at its end, and leaves the page and the state as they are when
+the number is not that of its own copy any more. Each press has a step of its own (trigger_mode), also while that of an earlier one is under way.
+
 The language switch draws what is shown again in the other language (the results, the case file, the line of a document that could not be
 drawn) and closes nothing that is open; the pages that were drawn stay as they are (their captions are the names of the files).
 """
@@ -66,8 +71,20 @@ class Review(NamedTuple):
 
 def unsearched() -> dict:
     """The state before a search: nothing found and no text that found it, no case open or about to be read, no document that could not be
-    drawn, no search that failed."""
-    return {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None}
+    drawn, no search that failed. "now" is the one object that the copies of a state share (see "What comes late" in the module docstring)."""
+    return {"found": None, "text": "", "case": None, "pending": False, "unshown": [], "failed": None, "press": 0,
+            "now": {"press": 0, "drawn": False}}
+
+
+def _opened(st: dict, case_id: str | None) -> dict:
+    """The state after a press that opened this case, its case file about to be read, or closed the one that was open (None)."""
+    st["now"].update(press=st["now"]["press"] + 1, drawn=False)
+    return {**st, "case": case_id, "pending": case_id is not None, "unshown": [], "press": st["now"]["press"]}
+
+
+def _left(st: dict) -> bool:
+    """Whether a case was opened or closed since a step began with this state."""
+    return st["now"]["press"] != st["press"]
 
 
 def unshown_note(language: str, unshown: list) -> str:
@@ -137,14 +154,14 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
 
     def overview_find_search(language_now: str, st: dict | None, text: str | None, period_now: str | None) -> tuple:
         """The cases that the text finds in the period, newest first (finder.find), or one line when they cannot be read."""
-        st = {**unsearched(), **(st or {}), "case": None, "pending": False, "unshown": []}
+        st = {**unsearched(), **(st or {})}
         try:
             found = finder.find(cases, text or "", PERIODS.get(period_now), live.now().clock())
             markup, failed = finder.html(found, STRINGS[language_now], text or ""), None
         except Exception as error:
             found, failed = None, type(error).__name__
             markup = overview.failed_line(language_now, failed)
-        return gr.update(visible=True), markup, gr.update(visible=False), {**st, "found": found, "text": text or "", "failed": failed}
+        return gr.update(visible=True), markup, gr.update(visible=False), {**_opened(st, None), "found": found, "text": text or "", "failed": failed}
 
     def overview_find_press(language_now: str, st: dict | None, evt: gr.EventData) -> tuple:
         """A press on a result (see "The presses" in the module docstring): the case panel with its waiting line, and "Openen
@@ -158,7 +175,7 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
         if case is None:
             return (*(gr.update() for _ in range(7)), {**st, "pending": False})
         return (gr.update(visible=True), gr.update(visible=case.open), _line(STRINGS[language_now]["overview_find_reading"]),
-                gr.update(visible=False), "", "", gr.update(value=None, visible=False), {**st, "case": case.case_id, "pending": True, "unshown": []})
+                gr.update(visible=False), "", "", gr.update(value=None, visible=False), _opened(st, case.case_id))
 
     def overview_find_opened(language_now: str, st: dict | None, evt: gr.EventData) -> tuple:
         """A press on a closed or waiting case of the start page: this tab with the case panel and its waiting line, "Openen bij Beoordelen"
@@ -174,10 +191,11 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
             on_page = False
         return (gr.update(selected=review.here), gr.update(visible=True), gr.update(visible=on_page),
                 _line(STRINGS[language_now]["overview_find_reading"]), gr.update(visible=False), "", "", gr.update(value=None, visible=False),
-                overview_page.opened_mark(case_id, time.time_ns()), {**st, "case": case_id, "pending": True, "unshown": []})
+                overview_page.opened_mark(case_id, time.time_ns()), _opened(st, case_id))
 
     def overview_find_case(language_now: str, st: dict | None) -> tuple:
-        """The case file of the case that was pressed, and "Documenten bekijken" for one that has pages to draw."""
+        """The case file of the case that was pressed, and "Documenten bekijken" for one that has pages to draw; nothing when another case was
+        opened meanwhile, or this one closed."""
         st = {**unsearched(), **(st or {})}
         if not st["pending"]:
             return gr.update(), gr.update(), st
@@ -185,26 +203,37 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
             drawable = any(path.suffix.lower() in PICTURES for path in dossier.documents(cases, st["case"]))
         except Exception:                            # the case file says what cannot be read
             drawable = False
-        return case_file_html(st["case"], language_now), gr.update(visible=drawable), {**st, "pending": False}
+        markup = case_file_html(st["case"], language_now)
+        if _left(st):
+            return gr.update(), gr.update(), gr.update()
+        return markup, gr.update(visible=drawable), {**st, "pending": False}
 
     def overview_find_opened_case(language_now: str, st: dict | None) -> tuple:
-        """After overview_find_opened: the case file, as overview_find_case gives it after a press on a result. It leaves the state as the last
-        press made it, and one follows for every press, so that the file of the case that was pressed last is the one that stays."""
+        """After overview_find_opened: the case file, as overview_find_case gives it after a press on a result."""
         return overview_find_case(language_now, st)[:2]
 
-    def overview_find_drawing(language_now: str) -> str:
-        """"Documenten bekijken": the waiting line (the pages follow)."""
+    def overview_find_drawing(language_now: str, st: dict | None) -> str:
+        """"Documenten bekijken": the waiting line (the pages follow). Each press asks anew, as pages that were drawn may not have arrived: a
+        picture that is too large to save is an error of the page library after they were given."""
+        {**unsearched(), **(st or {})}["now"]["drawn"] = False
         return STRINGS[language_now]["overview_find_drawing"]
 
     def overview_find_documents(language_now: str, st: dict | None) -> tuple:
-        """The pages of the documents of the case that is open, each document by itself; the button goes once they are drawn."""
+        """The pages of the documents of the case that is open, each document by itself; the button goes once they are drawn. They are drawn
+        once for a press that came twice, and not shown when another case was opened meanwhile, or this one closed."""
         st = {**unsearched(), **(st or {})}
-        if not st["case"]:
-            return gr.update(), gr.update(), gr.update(), st
+        nothing = (gr.update(), gr.update(), gr.update(), gr.update())
+        if not st["case"] or _left(st):
+            return nothing
+        if st["now"]["drawn"]:
+            return gr.update(), unshown_note(language_now, st["unshown"]), gr.update(), gr.update()
         try:
             pages, unshown = _pages_of(dossier.documents(cases, st["case"]))
         except Exception as error:
-            return gr.update(), STRINGS[language_now]["settings_failed"].format(code=type(error).__name__), gr.update(), st
+            return nothing if _left(st) else (gr.update(), STRINGS[language_now]["settings_failed"].format(code=type(error).__name__), gr.update(), st)
+        if _left(st):
+            return nothing
+        st["now"]["drawn"] = True
         return gr.update(visible=False), unshown_note(language_now, unshown), gr.update(value=pages, visible=bool(pages)), {**st, "unshown": unshown}
 
     def overview_find_open_review(language_now: str, st: dict | None) -> tuple:
@@ -224,12 +253,12 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
 
     def overview_find_close(st: dict | None) -> tuple:
         """Another view chosen, or the field emptied: the results and the case file taken away; the words typed stay."""
-        return gr.update(visible=False), gr.update(visible=False), unsearched()
+        st = _opened({**unsearched(), **(st or {})}, None)
+        return gr.update(visible=False), gr.update(visible=False), {**unsearched(), "press": st["press"], "now": st["now"]}
 
     def overview_find_case_close(st: dict | None) -> tuple:
         """The way back above the case file: the case file and its pages taken away; the results stay."""
-        st = {**unsearched(), **(st or {}), "case": None, "pending": False, "unshown": []}
-        return gr.update(visible=False), "", gr.update(value=None, visible=False), "", "", st
+        return gr.update(visible=False), "", gr.update(value=None, visible=False), "", "", _opened({**unsearched(), **(st or {})}, None)
 
     def overview_find_relabel(language_now: str, st: dict | None) -> tuple:
         """The language switched: the words of the finder and of the case file, and what is shown drawn again in the language, without
@@ -244,12 +273,15 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
                 results_now = overview.failed_line(language_now, type(error).__name__)
         elif st["failed"]:
             results_now = overview.failed_line(language_now, st["failed"])
+        file, unshown = case_file_html(st["case"], language_now) if st["case"] else gr.update(), unshown_note(language_now, st["unshown"])
+        if _left(st):
+            file = unshown = gr.update()
         return (_title(language_now), gr.update(placeholder=strings["overview_find_placeholder"], label=strings["overview_find_field"]),
                 gr.update(choices=periods(strings), label=strings["overview_find_period"]), gr.update(value=strings["overview_find_go"]),
                 results_now, gr.update(value=strings["compact_close"]),
                 gr.update(value=strings["overview_find_review"].format(tab=strings["review_tab"])), gr.update(value=strings["compact_close"]),
-                "", case_file_html(st["case"], language_now) if st["case"] else gr.update(),
-                gr.update(value=strings["overview_find_documents"]), unshown_note(language_now, st["unshown"]))
+                "", file,
+                gr.update(value=strings["overview_find_documents"]), unshown)
 
     def through(value: str, name: str, js: str | None):
         """HTML of the page itself whose pieces take places of their own in the grid of their view (aid/review/overview_css.py)."""
@@ -282,13 +314,14 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
                    show_progress_on=[results])
     results.click(overview_find_press, inputs=[language, state],
                   outputs=[case_part, open_review, case_file, docs, case_note, pages_note, pages, state], show_progress="hidden", queue=False).then(
-        overview_find_case, inputs=[language, state], outputs=[case_file, docs, state], show_progress_on=[case_file])
+        overview_find_case, inputs=[language, state], outputs=[case_file, docs, state], show_progress_on=[case_file], trigger_mode="multiple")
     review.start.submit(overview_find_opened, inputs=[language, state],
                         outputs=[review.tabs, case_part, open_review, case_file, docs, case_note, pages_note, pages, mark, state],
                         show_progress="hidden", queue=False).then(
         overview_find_opened_case, inputs=[language, state], outputs=[case_file, docs], show_progress_on=[case_file], trigger_mode="multiple")
-    docs.click(overview_find_drawing, inputs=language, outputs=pages_note, show_progress="hidden", queue=False).then(
-        overview_find_documents, inputs=[language, state], outputs=[docs, pages_note, pages, state], show_progress_on=[pages_note])
+    docs.click(overview_find_drawing, inputs=[language, state], outputs=pages_note, show_progress="hidden", queue=False).then(
+        overview_find_documents, inputs=[language, state], outputs=[docs, pages_note, pages, state], show_progress_on=[pages_note],
+        trigger_mode="multiple")
     open_review.click(overview_find_open_review, inputs=[language, state], outputs=[review.tabs, review.case, open_review, case_note],
                       show_progress="hidden").then(**review.follow)
     found_close.click(overview_find_close, inputs=state, outputs=[found_part, case_part, state], show_progress="hidden", queue=False)
