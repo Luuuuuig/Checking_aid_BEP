@@ -268,7 +268,7 @@ def test_the_lines_of_the_stored_prices_count_one_in_the_singular(tmp_path):
 
 
 def test_the_articles_that_exact_does_not_know_have_a_line_of_their_own(tmp_path):
-    """Johan, 17 November (reported by Yijie): a price list sometimes holds new articles that Exact does not know. The rows that the
+    """The purchasing manager, 17 November (reported by Yijie): a price list sometimes holds new articles that Exact does not know. The rows that the
     supplier's export does not hold ("artikel niet bekend in Exact") are named in a line of their own: how many articles, each item code
     once in the order of the file, the first ten and then how many more, with what the buyer does with a new one. A row of such an
     article that is expired is not named, its validity being checked first. No such row, no line."""
@@ -2341,7 +2341,7 @@ REDESIGN = {
     ),
 }
 
-# The line of the articles that Exact does not know (Johan, 17 November, reported by Yijie: a price list sometimes holds new articles),
+# The line of the articles that Exact does not know (the purchasing manager, 17 November, reported by Yijie: a price list sometimes holds new articles),
 # word for word: for one article, for more, and the list of item codes that goes on after the tenth.
 NEW_ARTICLES = {
     "pricelist_unknown_one": ("1 artikel van deze lijst is niet bekend in Exact: {articles}. Kijk in Exact of het er al staat, bijvoorbeeld bij "

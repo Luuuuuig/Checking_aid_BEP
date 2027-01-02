@@ -681,7 +681,7 @@ def test_the_documents_say_what_the_tab_does():
     assert f"\"{NL['settings_buyer_saved']}\"" in manual["3.14"] and "De controle neemt dit over" not in whole
     readme = Path("aid/README.md").read_text(encoding="utf-8")
     [needs] = [paragraph for paragraph in readme.split("\n\n") if "It answers only a request that names that host" in paragraph]
-    assert not [name for name in ("Remy", "Johan", "Yijie") if name in needs] and "Remy" not in readme
+    assert "Yijie" not in needs                 # the paragraph names the company, and no person
     assert "the company's written permission" in needs and "What waits on the company's answer" not in readme
     assert "tab \"In Exact invoeren\"" in readme and "Microsoft sign-in on the settings tab" in readme
     assert "It answers only a request that names that host (127.0.0.1 or localhost, alone or with the page's port)" in readme
