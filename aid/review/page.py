@@ -988,7 +988,7 @@ from aid.review.pairs import Pair, cause_text, pair_html
 from aid.review.points import REVIEW_ITEM, PointGroup, point_groups, points_of
 from aid.review.placing import (Doubt, ItemCopies, ItemCopy, Likely, doubts, email_text, failed_unplaced, held, item_sender, likely_orders,
                                 option_label, option_reason, place_case, place_item)
-from aid.review.layout import BAR_STATES, PROBLEMS, bar_foot_html, both, time_of
+from aid.review.layout import BAR_STATES, PROBLEMS, bar_foot_html, both, stamp, time_of
 from aid.review import attention, contact, extras, extras_section, ready, setup_pages, texts_section
 from aid.review.progress import quiet, where_waited
 from aid.review.rail import HELP_SIGN_JS, chip_html, help_sign_html, rail_marks, rail_style, waiting_style
@@ -4466,7 +4466,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         beside this one (a case in which something was decided, written or sent), in the words of the tables of the start page; for any other
         case, which the new one replaces, the word that the check goes on without a question (case_rechecked, whose button the page's script
         then presses). The case comes as the browser sent it (as_sent)."""
-        case_id, at = as_sent(case_id), time.time_ns()
+        case_id, at = as_sent(case_id), stamp()
         try:
             case = load_case(cases_root, case_id)
             asks = not recheck._is_untouched_open(case)
@@ -4559,7 +4559,7 @@ def _page(gr, deps: Deps, tab: _Tab):
             offered = choices(language_now, keep=case_id if data.get("open") else None)
             if case_id in {value for _, value in offered}:
                 return gr.update(), gr.update(choices=offered, value=case_id)
-            return start_page.gone_html(time.time_ns(), case_id, *gone_why(case_id)), gr.update()
+            return start_page.gone_html(stamp(), case_id, *gone_why(case_id)), gr.update()
         except (OSError, ValueError):
             return gr.update(), gr.update()
 
@@ -4570,7 +4570,7 @@ def _page(gr, deps: Deps, tab: _Tab):
         page's script reads the page again. Nothing else is written."""
         data = getattr(event, "_data", None)
         act, case_id = (data.get("act"), as_sent(data.get("case"))) if isinstance(data, dict) else (None, None)
-        at = time.time_ns()
+        at = stamp()
         refused = start_page.answer_html(at, "problem", "review_recheck_failed", case_id or "")
         if act not in ("again", "again-yes") or case_id not in {offered for _, offered in recheck_choices(language_now)}:
             return refused

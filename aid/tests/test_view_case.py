@@ -1551,7 +1551,7 @@ def test_the_way_to_the_next_open_point_shows_only_while_one_is_out_of_view():
 
 # --- the check of a case again ---
 
-def test_a_check_again_that_opens_a_second_case_is_asked_first(tmp_path, madeup_out):
+def test_a_check_again_that_opens_a_second_case_is_asked_first(tmp_path, madeup_out, monkeypatch):
     """"Opnieuw controleren" of a case in which something was decided opens a second one beside it, so the page asks first, with the sentence and
     the two answers of the tables of the start page. A case that the new one replaces needs no question: the script then goes on by itself.
     A value that no browser sends, and a case that cannot be read, go on too: the check itself says what is wrong with them."""
@@ -1567,6 +1567,7 @@ def test_a_check_again_that_opens_a_second_case_is_asked_first(tmp_path, madeup_
     assert re.findall(r'data-act="([\w-]+)"', question) == ["again-no", "again-yes"] and "data-goes" not in question
     for other in (None, "", [], "../elsewhere", "no-such-case"):
         assert 'data-goes="1"' in asked(other), other
+    monkeypatch.setattr("time.time_ns", lambda: 1_798_906_920_317_629_900)                  # a clock that steps seldom, as on Windows before Python 3.13
     first = re.search(r'data-at="(\d+)"', asked(c.case_id))[1]
     assert first != re.search(r'data-at="(\d+)"', asked(c.case_id))[1]                      # so that the page sees the same question asked twice
 

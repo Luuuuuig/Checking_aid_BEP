@@ -14,7 +14,9 @@ page library with its count in it ("Beoordelen (3)"), from which LAYOUT_JS takes
 a badge on the tab's icon. A state is never told by a colour alone: each tone has its icon beside its words.
 """
 import html
+import itertools
 import json
+import time
 from datetime import datetime
 from typing import NamedTuple
 from urllib.parse import quote
@@ -23,6 +25,16 @@ from aid.review.i18n import STRINGS
 from aid.review.rows import _SHAPES, ICONS, ROW_TONES
 
 BUTTON_KINDS = ("primary", "quiet", "danger")          # the one thing to do next; a button without an edge; one that takes something away
+
+
+_STAMPS = itertools.count(time.time_ns())
+
+
+def stamp() -> int:
+    """The number of an answer (its data-at), by which a script of the page sees that the same answer was given once more. No two are the
+    same: the number rises at every call, since a clock may give one time twice (on Windows before Python 3.13 it steps about every 16
+    ms), and it starts at the clock, so that a page that stood open over a restart of the program sees a new one too."""
+    return next(_STAMPS)
 
 
 def both(key: str, **values) -> str:

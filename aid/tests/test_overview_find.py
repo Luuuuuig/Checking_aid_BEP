@@ -333,7 +333,7 @@ def opened(page, case_id, st=None, language="nl") -> dict:
     return shown | ({"html": html, "docs": docs} if shown["state"]["pending"] else {})
 
 
-def test_a_press_on_a_closed_or_waiting_case_of_the_start_page_opens_its_case_file(tmp_path):
+def test_a_press_on_a_closed_or_waiting_case_of_the_start_page_opens_its_case_file(tmp_path, monkeypatch):
     """It opens on the tab "Overzicht" without a search, also with a tab that was never opened. "Openen bij Beoordelen" stands there only for
     a case that the page has open, which a case that waits for its order is."""
     page, d, cases = page_of(tmp_path)
@@ -345,6 +345,7 @@ def test_a_press_on_a_closed_or_waiting_case_of_the_start_page_opens_its_case_fi
         assert shown["note"] == shown["unshown"] == "" and hidden(shown["pages"])
         assert shown["state"] == UNSEARCHED | {"case": case_id, "pending": True, "press": 1, "now": {"press": 1, "drawn": False}}
         assert re.fullmatch(rf'<span data-at="\d+" data-case="{re.escape(case_id)}"></span>', shown["mark"])
+    monkeypatch.setattr("time.time_ns", lambda: 1_798_906_920_317_629_900)                      # a clock that steps seldom, as on Windows before Python 3.13
     assert opened(page, case_id)["mark"] != opened(page, case_id)["mark"]                       # each press is a new one, of the same case too
 
 

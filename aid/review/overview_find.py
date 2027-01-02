@@ -31,7 +31,6 @@ The language switch draws what is shown again in the other language (the results
 drawn) and closes nothing that is open; the pages that were drawn stay as they are (their captions are the names of the files).
 """
 import io
-import time
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
@@ -191,7 +190,7 @@ def build(gr, app, language, live, tab, cases_root: Path, review: Review, field,
             on_page = False
         return (gr.update(selected=review.here), gr.update(visible=True), gr.update(visible=on_page),
                 _line(STRINGS[language_now]["overview_find_reading"]), gr.update(visible=False), "", "", gr.update(value=None, visible=False),
-                overview_page.opened_mark(case_id, time.time_ns()), _opened(st, case_id))
+                overview_page.opened_mark(case_id, layout.stamp()), _opened(st, case_id))
 
     def overview_find_case(language_now: str, st: dict | None) -> tuple:
         """The case file of the case that was pressed, and "Documenten bekijken" for one that has pages to draw; nothing when another case was
