@@ -2,6 +2,17 @@
 
 A tool that checks a supplier's order confirmation, or the webshop cart before ordering, against the purchase order in the ERP system, flags every difference, routes each finding by a settings table (prepare the correction for the buyer to enter, ask the supplier, or hand it to the buyer), and keeps an audit record of every step. It was built for a bachelor end project on operational purchasing; the design specification, the implementation plan, the evaluation protocol and the record of every decision are in the thesis repository, [Luuuuuig/Bachelor-End-Project](https://github.com/Luuuuuig/Bachelor-End-Project) (the `docs/` folder there; docstrings in this code that name `docs/process/...` refer to it). Development continues there; this repository holds a copy of the package `aid/` and the two evaluation templates its tests read, synced from the thesis repository's work branch.
 
+## Start here
+
+| You are | Take | Where |
+|---|---|---|
+| The buyer | The work book (Werkboek), in Dutch: the daily work with the aid, one step and one picture at a time | [PDF](instructieboeken/Werkboek_Inkoopassistent_2027-01-01-v2.pdf) or [Word](instructieboeken/Werkboek_Inkoopassistent_2027-01-01-v2.docx) |
+| IT, or whoever sets up the aid on the buyer's PC | The set-up book (Installatieboek), in Dutch: from the zip file to the first start, the mailbox, Exact, the hand-over, and what to do when something goes wrong | [PDF](instructieboeken/Installatieboek_Inkoopassistent_2027-01-01-v2.pdf) or [Word](instructieboeken/Installatieboek_Inkoopassistent_2027-01-01-v2.docx) |
+| Whoever puts the aid on a Windows PC | The ready folder for Windows, `Inkoopassistent.zip`, which needs no installation. The set-up book starts from this file | [Releases page](https://github.com/Luuuuuig/Checking_aid_BEP/releases/tag/inkoopassistent) |
+| A developer | The rest of this README, and the manual | [aid/MANUAL.md](aid/MANUAL.md) |
+
+Both books are version 2 of 1 January 2027 and describe the aid as it is in this repository. Their pictures show made-up documents only. The Word files are there so that the company can fill in the blanks of the books, for example the contact person and the place of the folder on the PC.
+
 ## Install and test
 
 Python 3.11 or newer (developed on 3.13). From the repository root:
